@@ -2063,6 +2063,13 @@
           ]
         }
       },
+      "packages/client": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@capacitor/core@9.2.1"
+          ]
+        }
+      },
       "packages/geo": {
         "packageJson": {
           "dependencies": [

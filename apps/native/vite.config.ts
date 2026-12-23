@@ -1,0 +1,29 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+
+// Builds the placeholder web layer into `dist/`, which is Capacitor's webDir.
+// TODO(CLI-01): the SvelteKit build replaces this.
+//
+// Live-update test builds set these:
+//   JETLAG_MANIFEST_URL  manifest endpoint, default the local api
+//   JETLAG_CHANNEL       live-update channel, default "internal"
+//   JETLAG_VARIANT       label shown on the page and in the log
+//   JETLAG_FAIL_BOOT=1   fail the boot self-check, to test rollback
+export default defineConfig({
+  root: fileURLToPath(new URL("./placeholder", import.meta.url)),
+  base: "./",
+  define: {
+    __JETLAG_BOOT__: JSON.stringify({
+      manifestUrl: process.env["JETLAG_MANIFEST_URL"] ??
+        "https://localhost:8443/v1/app/bundle",
+      channel: process.env["JETLAG_CHANNEL"] ?? "internal",
+      variant: process.env["JETLAG_VARIANT"] ?? "built-in",
+      failBoot: process.env["JETLAG_FAIL_BOOT"] === "1",
+    }),
+  },
+  build: {
+    outDir: fileURLToPath(new URL("./dist", import.meta.url)),
+    emptyOutDir: true,
+    target: "es2022",
+  },
+});

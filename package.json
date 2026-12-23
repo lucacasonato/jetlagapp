@@ -18,7 +18,8 @@
     "check:lint": "deno lint && eslint .",
     "check:types": "pnpm -r --no-bail run typecheck",
     "check:test": "vitest run",
-    "native:sync": "pnpm --filter @jetlag/native exec cap sync",
+    "native:sync": "pnpm --filter @jetlag/native run sync",
+    "native:live-update-key": "apps/native/scripts/live-update-key.sh",
     "native:build:ios": "apps/native/scripts/build-ios.sh",
     "native:build:android": "apps/native/scripts/build-android.sh"
   },

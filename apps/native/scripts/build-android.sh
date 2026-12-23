@@ -10,6 +10,7 @@ if [ -z "${ANDROID_HOME:-}" ] && [ -d "$HOME/Library/Android/sdk" ]; then
 fi
 
 cd "$(dirname "$0")/.."
+pnpm exec vite build
 pnpm exec cap sync android
 
 [ "$#" -gt 0 ] || set -- assembleDebug assembleRelease

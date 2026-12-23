@@ -1,13 +1,37 @@
+import { existsSync, readFileSync } from "node:fs";
 import type { CapacitorConfig } from "@capacitor/cli";
 
 // The one Capacitor config for both shells. Native-side values that cannot
 // import this file live in `apps/ios/App/Config/Base.xcconfig` and
 // `apps/android/gradle.properties`; `src/config.test.ts` checks they agree.
+
+/**
+ * PEM public key that verifies live-update bundles (05 §1.5). In order:
+ * `JETLAG_LIVE_UPDATE_PUBLIC_KEY` (release builds, from CI), the dev key from
+ * `pnpm native:live-update-key` in `.local/`, and the committed
+ * `live-update/public.pem`.
+ * TODO(PLAT-11): replace the committed key with the public half of the
+ * production signing key. Until then nobody holds its private half, so a
+ * binary built without the other two sources accepts no bundle.
+ */
+function livePublicKey(): string {
+  const fromEnv = process.env["JETLAG_LIVE_UPDATE_PUBLIC_KEY"];
+  if (fromEnv) return fromEnv;
+  const dev = new URL("../../.local/live-update/public.pem", import.meta.url);
+  const committed = new URL("./live-update/public.pem", import.meta.url);
+  return readFileSync(existsSync(dev) ? dev : committed, "utf8");
+}
+
+/** The plugin takes the key as one line, without the line breaks. */
+export const oneLinePem = (pem: string): string =>
+  pem.trim().split(/\r?\n/).join("");
+
 const config: CapacitorConfig = {
   appId: "dev.lcas.jetlagapp",
   appName: "Jet Lag",
+  // The placeholder web layer, built by `vite build`.
   // TODO(CLI-01): switch to the SvelteKit build (`../web/build`).
-  webDir: "placeholder",
+  webDir: "dist",
   ios: {
     path: "../ios",
   },
@@ -19,6 +43,19 @@ const config: CapacitorConfig = {
   },
   android: {
     path: "../android",
+  },
+  plugins: {
+    LiveUpdate: {
+      // Self-hosted: no Capawesome Cloud app id, no automatic updates. The web
+      // layer asks our manifest endpoint and calls `downloadBundle` itself.
+      autoUpdateStrategy: "none",
+      // Without `ready()` inside this time the plugin resets to the built-in
+      // bundle. The web layer deletes old bundles itself instead of using
+      // `autoDeleteBundles`, which would remove the last good bundle that a
+      // rollback restores.
+      readyTimeout: 10000,
+      publicKey: oneLinePem(livePublicKey()),
+    },
   },
 };
 

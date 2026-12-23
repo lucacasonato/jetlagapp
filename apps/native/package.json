@@ -4,16 +4,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync": "cap sync",
+    "build:web": "vite build",
+    "sync": "vite build && cap sync",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
     "@capacitor/core": "9.2.1",
-    "@capacitor/ios": "9.2.1"
+    "@capacitor/ios": "9.2.1",
+    "@capawesome/capacitor-live-update": "9.1.0",
+    "@jetlag/bridge": "workspace:*",
+    "@jetlag/client": "workspace:*"
   },
   "devDependencies": {
     "@capacitor/cli": "9.2.1",
-    "@types/node": "26.6.12"
+    "@types/node": "26.6.12",
+    "vite": "8.4.5"
   }
 }

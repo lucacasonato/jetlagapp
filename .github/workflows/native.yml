@@ -9,6 +9,8 @@ on:
       - "apps/android/**"
       - "apps/native/**"
       - "packages/bridge/**"
+      - "packages/client/**"
+      - "tools/codegen/**"
       - "messages/en/native.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
