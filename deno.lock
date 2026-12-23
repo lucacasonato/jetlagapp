@@ -608,6 +608,18 @@
           ]
         }
       },
+      "packages/ui": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@storybook/svelte-vite@11.1.0",
+            "npm:@sveltejs/ts-content-mapper@0.2.2",
+            "npm:storybook@11.1.0",
+            "npm:svelte-check@4.8.2",
+            "npm:svelte@5.63.0",
+            "npm:typescript@7.1.2"
+          ]
+        }
+      },
       "server": {
         "packageJson": {
           "dependencies": [

@@ -1,5 +1,8 @@
 packages:
+  - apps/*
   - packages/*
   - server
   - tools/dev-stack
   - tools/i18n
+allowBuilds:
+  esbuild: false

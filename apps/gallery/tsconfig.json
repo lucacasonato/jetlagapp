@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext.Temporal"],
+    "types": ["node"]
+  },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
+  "include": [
+    ".storybook",
+    "src",
+    "e2e",
+    "playwright.config.ts"
+  ]
+}

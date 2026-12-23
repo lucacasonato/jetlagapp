@@ -1,0 +1,85 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Page } from "@playwright/test";
+import type { GalleryGlobals } from "../src/globals.ts";
+
+export interface StoryEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly name: string;
+}
+
+interface StorybookIndex {
+  entries: Record<string, StoryEntry & { type: string }>;
+}
+
+/** Every story in the static build (`pnpm build` writes `index.json`). */
+export function readStories(): StoryEntry[] {
+  const path = join(
+    import.meta.dirname,
+    "..",
+    "storybook-static",
+    "index.json",
+  );
+  const index = JSON.parse(readFileSync(path, "utf8")) as StorybookIndex;
+  return Object.values(index.entries)
+    .filter((entry) => entry.type === "story")
+    .map(({ id, title, name }) => ({ id, title, name }));
+}
+
+export interface Variant {
+  readonly name: string;
+  readonly globals: Partial<GalleryGlobals>;
+  /** Viewport in CSS pixels, as [columns, rows]. */
+  readonly viewport: readonly [number, number];
+}
+
+const WIDE = [1800, 1000] as const;
+const PHONE = [390, 844] as const;
+
+/** The toggles the visual-regression and a11y suites cover (04 §6.4). */
+export const VARIANTS: readonly Variant[] = [
+  { name: "light", globals: {}, viewport: WIDE },
+  { name: "dark", globals: { theme: "dark" }, viewport: WIDE },
+  { name: "sunlight", globals: { theme: "sunlight" }, viewport: WIDE },
+  {
+    name: "hider-glove",
+    globals: { role: "hider", density: "glove" },
+    viewport: WIDE,
+  },
+  { name: "rtl-ar", globals: { locale: "ar" }, viewport: WIDE },
+  { name: "pseudo-xa", globals: { locale: "en-XA" }, viewport: WIDE },
+  { name: "pseudo-xb", globals: { locale: "ar-XB" }, viewport: WIDE },
+  { name: "font-200", globals: { fontScale: "200" }, viewport: WIDE },
+  { name: "phone-ios", globals: { look: "ios" }, viewport: PHONE },
+  {
+    name: "phone-android-dark",
+    globals: { look: "android", theme: "dark" },
+    viewport: PHONE,
+  },
+];
+
+/** Opens a story in the preview iframe with the given toolbar globals. */
+export async function openStory(
+  page: Page,
+  story: StoryEntry,
+  variant: Variant,
+): Promise<void> {
+  const globals = Object.entries(variant.globals)
+    .map(([key, value]) => `${key}:${value}`)
+    .join(";");
+  const params = new URLSearchParams({ id: story.id, viewMode: "story" });
+  if (globals !== "") params.set("globals", globals);
+  const [columns, rows] = variant.viewport;
+  await page.setViewportSize({ width: columns, height: rows });
+  await page.goto(`/iframe.html?${params}`);
+  await page.waitForSelector("body.sb-show-main, body.sb-show-errordisplay", {
+    state: "attached",
+  });
+  // A story that throws (for example a missing status) shows the error page.
+  if (await page.locator("body.sb-show-errordisplay").count() > 0) {
+    const message = await page.locator("#error-message").innerText();
+    throw new Error(`Story ${story.id} failed to render: ${message}`);
+  }
+  await page.evaluate(() => document.fonts.ready);
+}

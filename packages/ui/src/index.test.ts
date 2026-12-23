@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
-import * as mod from "./index.ts";
+import { COMPONENT_STATUSES, isComponentStatus } from "./status.ts";
 
-test("@jetlag/ui loads", () => {
-  expect(Object.keys(mod)).toEqual([]);
+// `index.ts` re-exports `.svelte` files, which Vitest does not compile. The
+// logic that is not a component is tested through its own module.
+test("component status values", () => {
+  expect(COMPONENT_STATUSES).toEqual(["draft", "beta", "stable"]);
+  expect(isComponentStatus("beta")).toBe(true);
+  expect(isComponentStatus("released")).toBe(false);
+  expect(isComponentStatus(undefined)).toBe(false);
 });

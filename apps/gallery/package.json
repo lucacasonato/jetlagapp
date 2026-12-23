@@ -1,0 +1,33 @@
+{
+  "name": "@jetlag/gallery",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tokens": "pnpm --filter @jetlag/tokens run build",
+    "dev": "pnpm run tokens && storybook dev -p 6006",
+    "build": "pnpm run tokens && storybook build -o storybook-static",
+    "test:a11y": "playwright test a11y.spec",
+    "test:vr": "playwright test visual.spec",
+    "test:vr:update": "playwright test visual.spec --update-snapshots",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@jetlag/tokens": "workspace:*",
+    "@jetlag/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@storybook/addon-a11y": "11.1.0",
+    "@storybook/svelte-vite": "11.1.0",
+    "@sveltejs/ts-content-mapper": "0.2.2",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "26.6.12",
+    "storybook": "11.1.0",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

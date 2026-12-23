@@ -1,4 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext.Temporal"]
+  },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": ["src"]
 }
