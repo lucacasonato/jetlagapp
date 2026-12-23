@@ -1,0 +1,16 @@
+{
+  "rules.quickstart.title": "Quickstart",
+  "rules.setting_up_your_map.title": "Setting Up Your Map",
+  "rules.seeking.title": "Seeking",
+  "rules.hiding.title": "Hiding",
+  "rules.general_tips.title": "General Tips",
+  "rules.experimental_game_designs.title": "Experimental Game Designs",
+  "rules.expansion_pack_1.title": "Expansion Pack 1",
+  "rules.shared.size.S": "Small",
+  "rules.shared.size.M": "Medium",
+  "rules.shared.size.L": "Large",
+  "rules.shared.unit.length_long": ".input {$units :string} .match $units imperial {{miles}} * {{kilometers}}",
+  "rules.shared.unit.speed": ".input {$units :string} .match $units imperial {{mph}} * {{km/h}}",
+  "rules.shared.unit.area": ".input {$units :string} .match $units imperial {{sq mi}} * {{km²}}",
+  "rules.shared.banner.map_is_referee": "In this app, the game's player map decides what counts as a place, station or border. See {#link to=|app:map-rules|}Map rules{/link}."
+}

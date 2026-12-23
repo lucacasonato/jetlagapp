@@ -1,0 +1,1514 @@
+{
+  "rules.quickstart.overview.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.overview.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.overview.list1.i1": {
+    "status": "draft"
+  },
+  "rules.quickstart.overview.list1.i2": {
+    "status": "draft"
+  },
+  "rules.quickstart.overview.list1.i3": {
+    "status": "draft"
+  },
+  "rules.quickstart.overview.list1.i4": {
+    "status": "draft"
+  },
+  "rules.quickstart.overview.list1.i5": {
+    "status": "draft"
+  },
+  "rules.quickstart.overview.p2": {
+    "status": "draft"
+  },
+  "rules.quickstart.choosing_a_game_size.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.choosing_a_game_size.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.choosing_a_game_size.table1.row1.c2": {
+    "status": "draft"
+  },
+  "rules.quickstart.choosing_a_game_size.table1.row2.c2": {
+    "status": "draft"
+  },
+  "rules.quickstart.choosing_a_game_size.table1.row3.c2": {
+    "status": "draft"
+  },
+  "rules.quickstart.choosing_a_game_size.p2": {
+    "status": "draft"
+  },
+  "rules.quickstart.creating_teams.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.creating_teams.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.setting_your_map.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.setting_your_map.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.p2": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.p3": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.table1.head1": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.table1.head2": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.table1.row1.c2": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.table1.row2.c2": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.table1.row3.c2": {
+    "status": "draft"
+  },
+  "rules.quickstart.round_start.p4": {
+    "status": "draft"
+  },
+  "rules.quickstart.hiding_zones.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.hiding_zones.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.asking_questions.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.asking_questions.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.asking_questions.p2": {
+    "status": "draft"
+  },
+  "rules.quickstart.asking_questions.p3": {
+    "status": "draft"
+  },
+  "rules.quickstart.asking_questions.p4": {
+    "status": "draft"
+  },
+  "rules.quickstart.the_hider_deck.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.the_hider_deck.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.the_end_game.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.the_end_game.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.rotating_rounds.title": {
+    "status": "draft"
+  },
+  "rules.quickstart.rotating_rounds.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.rotating_rounds.p2": {
+    "status": "draft"
+  },
+  "rules.quickstart.rotating_rounds.p3": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.overview.title": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.overview.p1": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.title": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.p1": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.p2": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.table1.head1": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.table1.head2": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.table1.row1.c2": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.table1.row2.c2": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.table1.row3.c2": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.choosing_a_transit_system.p3": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.setting_map_borders.title": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.setting_map_borders.p1": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.setting_map_borders.p2": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.considering_rest_periods.title": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.considering_rest_periods.p1": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.ending_your_game.title": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.ending_your_game.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.overview.title": {
+    "status": "draft"
+  },
+  "rules.seeking.overview.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.overview.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.overview.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.overview.p4": {
+    "status": "draft"
+  },
+  "rules.seeking.overview.p5": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.title": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.if_you_are_using_google_maps.title": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.if_you_are_using_google_maps.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.title": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.image1.alt": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.p4": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.transit.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.commercial_airport.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.commercial_airport.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.transit_line.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.transit_line.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.transit_line.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.transit_line.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.station_names_length.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.station_names_length.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.street_or_path.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.street_or_path.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.street_or_path.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.administrative_divisions.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.1st_administrative_division.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.1st_administrative_division.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.2nd_administrative_division.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.2nd_administrative_division.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.3rd_administrative_division.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.3rd_administrative_division.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.4th_administrative_division.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.4th_administrative_division.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.natural.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.mountain.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.mountain.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.landmass.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.landmass.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.landmass.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.park.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.park.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.park.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.places_of_interest.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.amusement_park.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.amusement_park.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.zoo.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.zoo.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.aquarium.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.aquarium.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.golf_course.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.golf_course.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.golf_course.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.museum.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.museum.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.movie_theater.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.movie_theater.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.public_utilities.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.hospital.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.hospital.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.library.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.library.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.foreign_consulate.title": {
+    "status": "draft"
+  },
+  "rules.seeking.matching_questions.foreign_consulate.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.image1.alt": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.image2.alt": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.p4": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.transit_related.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.commercial_airport.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.commercial_airport.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.high_speed_train_line.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.high_speed_train_line.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.rail_station.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.rail_station.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.borders.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.international_border.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.international_border.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.1st_administrative_division_border.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.1st_administrative_division_border.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.2nd_administrative_division_border.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.2nd_administrative_division_border.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.natural.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.sea_level.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.sea_level.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.sea_level.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.body_of_water.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.body_of_water.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.coastline.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.coastline.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.coastline.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.coastline.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.coastline.image1.alt": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.coastline.p4": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.mountain.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.mountain.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.park.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.park.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.places_of_interest.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.amusement_park.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.amusement_park.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.zoo.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.zoo.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.aquarium.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.aquarium.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.golf_course.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.golf_course.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.golf_course.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.museum.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.museum.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.movie_theater.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.movie_theater.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.public_utilities.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.hospital.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.hospital.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.library.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.library.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.foreign_consulate.title": {
+    "status": "draft"
+  },
+  "rules.seeking.measuring_questions.foreign_consulate.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.title": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.image1.alt": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.p4": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i1": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i2": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i3": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i4": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i5": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i6": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i7": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i8": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i9": {
+    "status": "draft"
+  },
+  "rules.seeking.radar_questions.list1.i10": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.title": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.image1.alt": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.p4": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.list1.i1": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.list1.i2": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.add_medium_large.title": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.add_medium_large.list1.i1": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.add_large.title": {
+    "status": "draft"
+  },
+  "rules.seeking.thermometer_questions.add_large.list1.i1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.any_building_visible_from_transit_station.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.any_building_visible_from_transit_station.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.widest_street.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.widest_street.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tree.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tree.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_structure_in_your_current_sightline.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_structure_in_your_current_sightline.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_structure_in_your_current_sightline.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.you.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.you.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.the_sky.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.the_sky.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.add_medium_large.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.trace_nearest_street_path.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.trace_nearest_street_path.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.trace_nearest_street_path.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.2_buildings.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.2_buildings.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.restaurant_interior.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.restaurant_interior.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.park.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.park.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.grocery_store_aisle.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.grocery_store_aisle.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.place_of_worship.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.place_of_worship.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.train_platform.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.train_platform.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.add_large.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.half_mile_of_streets_traced.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.half_mile_of_streets_traced.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.half_mile_of_streets_traced.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_mountain_visible_from_transit_station.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_mountain_visible_from_transit_station.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.tallest_mountain_visible_from_transit_station.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.the_biggest_body_of_water_in_your_zone.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.the_biggest_body_of_water_in_your_zone.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.5_buildings.title": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.5_buildings.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.photo_questions.5_buildings.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.p2": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.p3": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.image1.alt": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.p4": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.museums_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.museums_within.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.libraries_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.libraries_within.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.movie_theaters_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.movie_theaters_within.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.hospitals_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.hospitals_within.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.add_large.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.metro_lines_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.metro_lines_within.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.zoos_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.zoos_within.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.aquariums_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.aquariums_within.p1": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.amusement_parks_within.title": {
+    "status": "draft"
+  },
+  "rules.seeking.tentacle_questions.amusement_parks_within.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.overview.title": {
+    "status": "draft"
+  },
+  "rules.hiding.overview.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_zones.title": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_zones.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_zones.p2": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_zones.p3": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_zones.p4": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_zones.p5": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_spots.title": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_spots.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_spots.p2": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_spots.p3": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_spots.p4": {
+    "status": "draft"
+  },
+  "rules.hiding.hiding_spots.p5": {
+    "status": "draft"
+  },
+  "rules.hiding.the_hider_deck.title": {
+    "status": "draft"
+  },
+  "rules.hiding.the_hider_deck.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.the_hider_deck.p2": {
+    "status": "draft"
+  },
+  "rules.hiding.the_hider_deck.p3": {
+    "status": "draft"
+  },
+  "rules.hiding.time_bonuses.title": {
+    "status": "draft"
+  },
+  "rules.hiding.time_bonuses.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.title": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.veto.title": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.veto.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.randomize.title": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.randomize.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.discard_1_draw_2_and_discard_2_draw_3.title": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.discard_1_draw_2_and_discard_2_draw_3.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.draw_1_expand_maximum_hand_size_by_1.title": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.draw_1_expand_maximum_hand_size_by_1.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.duplicate.title": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.duplicate.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.move.title": {
+    "status": "draft"
+  },
+  "rules.hiding.powerups.move.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.p2": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.p3": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.p4": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_luxury_car.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_luxury_car.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_bridge_troll.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_bridge_troll.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_drained_brain.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_drained_brain.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_water_weight.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_water_weight.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_zoologist.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_zoologist.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_egg_partner.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_egg_partner.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_jammed_door.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_jammed_door.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_spotty_memory.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_spotty_memory.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_bird_guide.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_bird_guide.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_unguided_tourist.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_unguided_tourist.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_ransom_note.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_ransom_note.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_mediocre_travel_agent.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_mediocre_travel_agent.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_impressionable_consumer.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_impressionable_consumer.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_u_turn.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_u_turn.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_cairn.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_cairn.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_distant_cuisine.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_distant_cuisine.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_lemon_phylactery.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_lemon_phylactery.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_gamblers_feet.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_gamblers_feet.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_hidden_hangman.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_hidden_hangman.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_endless_tumble.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_endless_tumble.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_right_turn.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_right_turn.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_urban_explorer.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_urban_explorer.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_overflowing_chalice.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_overflowing_chalice.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_labyrinth.title": {
+    "status": "draft"
+  },
+  "rules.hiding.curses.curse_of_the_labyrinth.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.customizing_your_deck.title": {
+    "status": "draft"
+  },
+  "rules.hiding.customizing_your_deck.p1": {
+    "status": "draft"
+  },
+  "rules.hiding.customizing_your_deck.p2": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.title": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p1": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p2": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p3": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p4": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p5": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p6": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p7": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p8": {
+    "status": "draft"
+  },
+  "rules.general_tips.overview.p9": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.overview.title": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.overview.p1": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_cars_or_on_foot.title": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_cars_or_on_foot.p1": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_cars_or_on_foot.p2": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_cars_or_on_foot.p3": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_cars_or_on_foot.p4": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_cars_or_on_foot.p5": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_two_teams_of_seekers.title": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p1": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p2": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p3": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p4": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p5": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.global_hide_and_seek.title": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.global_hide_and_seek.p1": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.global_hide_and_seek.p2": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.global_hide_and_seek.p3": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.global_hide_and_seek.p4": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.global_hide_and_seek.p5": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.global_hide_and_seek.p6": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.additional_reference_rules.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.additional_reference_rules.percentage_time_bonuses.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.additional_reference_rules.percentage_time_bonuses.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.additional_reference_rules.time_traps.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.additional_reference_rules.time_traps.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_archaeologist.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_archaeologist.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_bargain_hunter.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_bargain_hunter.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_clone.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_clone.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_curious_explorer.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_curious_explorer.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_data_leak.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_data_leak.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_empty_mind.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_empty_mind.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_express_route.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_express_route.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_featherless_flight.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_featherless_flight.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_gilded_inquiry.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_gilded_inquiry.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_hide_and_seek_ception.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_hide_and_seek_ception.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_impenetrable_fog.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_impenetrable_fog.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_long_shot.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_long_shot.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v2": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v3": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v4": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v5": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v6": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v7": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v8": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v9": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v10": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v11": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v12": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_passenger_princess.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_passenger_princess.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_pomologist.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_pomologist.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_pong_champion.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_pong_champion.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_post_office.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_post_office.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_prosperous_home.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_prosperous_home.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_queue.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_queue.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_quill.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_quill.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_rewind.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_rewind.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_runner.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_runner.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_seabird.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_seabird.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_shark.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_shark.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_shrewd_critic.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_shrewd_critic.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_sniper.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_sniper.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_soothsayer.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_soothsayer.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_tiny_home.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_tiny_home.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_trickster.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_trickster.p1": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_zipped_lip.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.curses.curse_of_the_zipped_lip.p1": {
+    "status": "draft"
+  },
+  "rules.quickstart.title": {
+    "status": "draft"
+  },
+  "rules.setting_up_your_map.title": {
+    "status": "draft"
+  },
+  "rules.seeking.title": {
+    "status": "draft"
+  },
+  "rules.hiding.title": {
+    "status": "draft"
+  },
+  "rules.general_tips.title": {
+    "status": "draft"
+  },
+  "rules.experimental_game_designs.title": {
+    "status": "draft"
+  },
+  "rules.expansion_pack_1.title": {
+    "status": "draft"
+  },
+  "rules.shared.size.S": {
+    "status": "draft"
+  },
+  "rules.shared.size.M": {
+    "status": "draft"
+  },
+  "rules.shared.size.L": {
+    "status": "draft"
+  },
+  "rules.shared.unit.length_long": {
+    "status": "draft"
+  },
+  "rules.shared.unit.speed": {
+    "status": "draft"
+  },
+  "rules.shared.unit.area": {
+    "status": "draft"
+  },
+  "rules.shared.banner.map_is_referee": {
+    "status": "draft"
+  }
+}
