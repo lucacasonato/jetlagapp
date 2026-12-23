@@ -464,6 +464,9 @@ importers:
       '@jetlag/api':
         specifier: workspace:*
         version: link:../packages/api
+      '@jetlag/geo':
+        specifier: workspace:*
+        version: link:../packages/geo
       '@jetlag/i18n':
         specifier: workspace:*
         version: link:../packages/i18n

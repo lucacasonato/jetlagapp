@@ -5,9 +5,10 @@
   "type": "module",
   "dependencies": {
     "@jetlag/api": "workspace:*",
+    "@jetlag/geo": "workspace:*",
     "@jetlag/i18n": "workspace:*",
-    "@jetlag/rules": "workspace:*",
     "@jetlag/maps-protocol": "workspace:*",
+    "@jetlag/rules": "workspace:*",
     "@jetlag/time": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "@orpc/openapi": "1.17.4",

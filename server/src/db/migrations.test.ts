@@ -16,6 +16,7 @@ const MAIN_TABLES = [
   "game_snapshots",
   "game_stream_events",
   "games",
+  "geo_computations",
   "intent_results",
   "invites",
   "jobs",
