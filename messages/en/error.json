@@ -1,4 +1,8 @@
 {
+  "error.auth.code_expired": "This code has expired or was used too often. Ask for a new one.",
+  "error.auth.code_invalid": "That code is wrong. Check the email and try again.",
+  "error.auth.link_invalid": "This link has expired or was already used. Ask for a new code.",
+  "error.auth.passkey_invalid": "The passkey could not be checked. Try again or use an email code.",
   "error.auth.refresh_invalid": "You were signed out. Sign in again.",
   "error.device.not_found": "This device is no longer signed in to your account.",
   "error.push.invalid_registration": "Notifications could not be set up on this device."

@@ -54,7 +54,14 @@ export interface AppOptions {
 }
 
 export interface App {
-  handler(request: Request): Promise<Response>;
+  /**
+   * `info` is what `Deno.serve` passes: the socket peer, used as the client
+   * address when no trusted proxy is configured.
+   */
+  handler(
+    request: Request,
+    info?: { remoteAddr?: { hostname?: string } },
+  ): Promise<Response>;
   /** `/readyz` answers 503 from now on, so the router stops sending traffic (05 §10.4). */
   startDraining(): void;
 }
@@ -65,6 +72,9 @@ const json = (body: unknown, status = 200): Response =>
     headers: { "content-type": "application/json" },
   });
 
+// TODO: credentialed CORS for the web origin (05 §4.3) is not implemented: the
+// allow-list of `WEB_ORIGINS`, preflight answers, and `Access-Control-Allow-
+// Credentials` for the refresh cookie. Web sign-in needs it. No owner yet.
 export function createApp(options: AppOptions): App {
   const { logger } = options;
   const checks = options.readiness ?? [];
@@ -84,7 +94,7 @@ export function createApp(options: AppOptions): App {
           : () => Promise.resolve(null),
       },
       ...(options.realtime ? { catchup: options.realtime.catchup } : {}),
-      rateLimiter: unlimitedRateLimiter,
+      rateLimiter: options.auth?.rateLimiter ?? unlimitedRateLimiter,
       // TODO(SRV-02): the SQLite store.
       idempotency: new MemoryIdempotencyStore(),
       problemTypeBase: "/problems",
@@ -118,6 +128,7 @@ export function createApp(options: AppOptions): App {
   /** Returns the route label for logs, or `null` for the health routes (not logged). */
   async function route(
     request: Request,
+    peer?: string,
   ): Promise<
     {
       route: string | null;
@@ -226,10 +237,13 @@ export function createApp(options: AppOptions): App {
       };
     }
     // Unmatched paths are labelled "unmatched" so tokens in URLs never reach logs.
-    return await api.handle(plain);
+    return await api.handle(plain, peer);
   }
 
-  async function handler(request: Request): Promise<Response> {
+  async function handler(
+    request: Request,
+    info?: { remoteAddr?: { hostname?: string } },
+  ): Promise<Response> {
     const started = performance.now();
     let label: string | null = "unmatched";
     let response: Response;
@@ -238,6 +252,7 @@ export function createApp(options: AppOptions): App {
       let internalError: unknown;
       ({ route: label, response, userId, internalError } = await route(
         request,
+        info?.remoteAddr?.hostname,
       ));
       if (internalError !== undefined) {
         logger.error("http.error", {

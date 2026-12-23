@@ -66,6 +66,11 @@ export const LOG_EVENTS = {
   "location.purged": ["samples", "games"],
   "location.purge_failed": ["errorName"],
   "location.stale_push": ["gameId", "side"],
+  "auth.code_sent": ["challengeId"],
+  "auth.mail_failed": ["errorName"],
+  "auth.rate_limited": ["scope"],
+  "auth.sign_in": ["userId", "method", "isNewUser"],
+  "auth.passkey_registered": ["userId"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

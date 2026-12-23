@@ -58,6 +58,12 @@ export interface Config {
   dataDir: string;
   /** Serve HTTPS with these PEM files (local stack). Unset means plain HTTP. */
   tls?: { certFile: string; keyFile: string };
+  /**
+   * Proxies in front of the server that append to `X-Forwarded-For`. The
+   * client address is that many entries from the right. 1 on Railway (its
+   * edge), 0 locally, where nothing sits in front.
+   */
+  trustedProxyHops: number;
   /** SMTP sink for `MAIL=mailpit`. */
   smtp: { host: string; port: number };
   /**
@@ -89,9 +95,42 @@ export interface Config {
     fcm?: FcmConfig;
     vapid?: VapidConfig;
   };
+  /**
+   * Email and passkey sign-in (05 §5). Local and test runs get development
+   * values. Staging and production need `AUTH_SECRET`, `RP_ID` and
+   * `WEB_ORIGINS`; without them `auth` is unset and the sign-in routes answer
+   * 503.
+   */
+  auth?: AuthConfig;
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
 }
+
+export interface AuthConfig {
+  /** Key of the HMACs behind email codes and rate-limit subjects. */
+  secret: string;
+  /** Apex domain that passkeys belong to. */
+  rpId: string;
+  rpName: string;
+  /** Origins of the web app. Magic links, CSRF checks and passkeys use them. */
+  webOrigins: readonly string[];
+  /** More WebAuthn origins, such as `android:apk-key-hash:...`. */
+  passkeyOrigins: readonly string[];
+}
+
+/** Values for `APP_ENV=local` and `test`. Never used elsewhere. */
+export const DEV_AUTH: AuthConfig = {
+  secret: "jetlag-local-development-secret-do-not-deploy",
+  rpId: "localhost",
+  rpName: "Jet Lag",
+  webOrigins: [
+    "https://localhost:5173",
+    "http://localhost:5173",
+    "https://localhost:4173",
+    "http://localhost:4173",
+  ],
+  passkeyOrigins: [],
+};
 
 export type ConfigErrorCode =
   | "config.invalid"
@@ -167,6 +206,13 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().min(1).optional(),
   VAPID_PRIVATE_KEY: z.string().min(1).optional(),
   VAPID_SUBJECT: z.string().min(1).optional(),
+  AUTH_SECRET: z.string().min(32, "needs at least 32 characters").optional(),
+  RP_ID: z.string().min(1).optional(),
+  RP_NAME: z.string().min(1).default("Jet Lag"),
+  WEB_ORIGINS: z.string().min(1).optional(),
+  PASSKEY_ORIGINS: z.string().min(1).optional(),
+  TRUSTED_PROXY_HOPS: z.string().regex(/^\d+$/, "must be an integer")
+    .transform(Number).pipe(z.number().int().min(0).max(10)).optional(),
   OTEL_DENO: z.string().optional(),
 });
 
@@ -210,6 +256,63 @@ function credentialGroup<T>(
     return undefined;
   }
   return built;
+}
+
+const listOf = (text: string | undefined) =>
+  (text ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "");
+
+/** The sign-in settings, the development ones, or none. */
+function authConfig(
+  parsed: {
+    APP_ENV: AppEnv;
+    AUTH_SECRET?: string | undefined;
+    RP_ID?: string | undefined;
+    RP_NAME: string;
+    WEB_ORIGINS?: string | undefined;
+    PASSKEY_ORIGINS?: string | undefined;
+  },
+  issues: ConfigIssue[],
+): AuthConfig | undefined {
+  const local = parsed.APP_ENV === "local" || parsed.APP_ENV === "test";
+  const given = {
+    AUTH_SECRET: parsed.AUTH_SECRET,
+    RP_ID: parsed.RP_ID,
+    WEB_ORIGINS: parsed.WEB_ORIGINS,
+  };
+  const present = Object.entries(given).filter(([, v]) => v !== undefined);
+  if (present.length === 0) return local ? DEV_AUTH : undefined;
+  if (present.length < 3 && !local) {
+    for (const [variable, value] of Object.entries(given)) {
+      if (value === undefined) {
+        issues.push({
+          code: "config.invalid",
+          variable,
+          message: `required when ${present[0]![0]} is set`,
+        });
+      }
+    }
+    return undefined;
+  }
+  const webOrigins = parsed.WEB_ORIGINS === undefined
+    ? [...DEV_AUTH.webOrigins]
+    : listOf(parsed.WEB_ORIGINS);
+  for (const origin of webOrigins) {
+    if (!URL.canParse(origin) || new URL(origin).origin !== origin) {
+      issues.push({
+        code: "config.invalid",
+        variable: "WEB_ORIGINS",
+        message: "must be a comma-separated list of origins, no path",
+      });
+      return undefined;
+    }
+  }
+  return {
+    secret: parsed.AUTH_SECRET ?? DEV_AUTH.secret,
+    rpId: parsed.RP_ID ?? DEV_AUTH.rpId,
+    rpName: parsed.RP_NAME,
+    webOrigins,
+    passkeyOrigins: listOf(parsed.PASSKEY_ORIGINS),
+  };
 }
 
 /** Parses and validates the environment. Throws a `ConfigError` listing every problem. */
@@ -363,6 +466,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
         : "VAPID_SUBJECT must start with mailto: or https:",
   );
   if (vapid) push.vapid = vapid;
+  const auth = authConfig(parsed, issues);
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -382,6 +486,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     tls: parsed.TLS_CERT_FILE !== undefined && parsed.TLS_KEY_FILE !== undefined
       ? { certFile: parsed.TLS_CERT_FILE, keyFile: parsed.TLS_KEY_FILE }
       : undefined,
+    trustedProxyHops: parsed.TRUSTED_PROXY_HOPS ??
+      (parsed.APP_ENV === "local" || parsed.APP_ENV === "test" ? 0 : 1),
     smtp: { host: parsed.SMTP_HOST, port: parsed.SMTP_PORT },
     mapPipeline: parsed.MAP_PIPELINE_URL !== undefined &&
         parsed.MAP_PIPELINE_TOKEN !== undefined
@@ -399,6 +505,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       : undefined,
     ...(s3 && { s3 }),
     push,
+    ...(auth && { auth }),
     otelEnabled: parsed.OTEL_DENO === "true",
   };
 }

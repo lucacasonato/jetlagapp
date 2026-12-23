@@ -62,7 +62,6 @@ export interface RateLimiter {
 
 /** Lets everything through. */
 export const unlimitedRateLimiter: RateLimiter = {
-  // TODO(AUTH-02): token buckets, persisted for auth-sensitive keys.
   allow: () => Promise.resolve(true),
 };
 
@@ -107,6 +106,12 @@ export interface ApiServices {
   catchup?: StreamCatchupService;
   /** Position uploads. Without it the route answers 503. */
   locations?: LocationUplinkService;
+  /**
+   * How many proxies in front of the server append to `X-Forwarded-For`
+   * (05 §10.1). The client address is that many entries from the right. 0
+   * means no trusted proxy: the header is ignored. Default 0.
+   */
+  trustedProxyHops?: number;
   /** Base URL of the problem `type` URIs. */
   problemTypeBase: string;
 }
@@ -117,7 +122,7 @@ export interface ApiContext {
   requestId: string;
   /** Present for the requests of an authenticated viewer. */
   principal: Principal | null;
-  /** Who the rate limiter counts when nobody is signed in. */
+  /** Who the rate limiter counts when nobody is signed in: the client address. */
   clientKey: string;
   http: {
     method: string;
@@ -125,6 +130,8 @@ export interface ApiContext {
     idempotencyKey: string | null;
     /** SHA-256 of method, path, query and body. `null` for read-only methods. */
     fingerprint: string | null;
+    /** The request headers. Read-only. */
+    headers: Headers;
   };
   /** Written by the middleware, read by the HTTP edge. */
   state: RequestState;
@@ -137,4 +144,6 @@ export interface RequestState {
   route: string | null;
   /** The error that made this a 5xx, for logging. */
   internalError: unknown;
+  /** `Set-Cookie` values for the response (the web refresh cookie). */
+  setCookies: string[];
 }

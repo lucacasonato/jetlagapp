@@ -26,7 +26,8 @@ export class AccountError extends Error {
 }
 
 export interface NewUser {
-  displayName: string;
+  /** Left out when the account has no name yet. Stored as an empty string. */
+  displayName?: string;
   /** BCP 47 tag. */
   locale: string;
   defaultUnits?: UnitSet;
@@ -77,7 +78,9 @@ export class AccountService {
 
   /** Returns the id of the new user. */
   createUser(input: NewUser): string {
-    const displayName = normalizeDisplayName(input.displayName);
+    const displayName = input.displayName === undefined
+      ? ""
+      : normalizeDisplayName(input.displayName);
     const locale = normalizeLocale(input.locale);
     const id = newId("usr");
     const now = instantToDb(this.#clock.now());
@@ -111,7 +114,7 @@ export class AccountService {
     if (row === undefined) return null;
     return {
       userId: row.id,
-      displayName: row.display_name,
+      displayName: row.display_name === "" ? null : row.display_name,
       avatarMediaId: row.avatar_media_id,
       locale: row.locale,
       defaultUnits: row.default_units,

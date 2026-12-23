@@ -1,7 +1,29 @@
 // Handlers for the v1 contract. Each task that adds routes to `@jetlag/api`
 // adds their handlers here, or in a file next to this one.
 import { contract } from "@jetlag/api";
-import { AccountError, type Auth } from "../auth/mod.ts";
+import {
+  AccountError,
+  type Auth,
+  MailFailedError,
+  PasskeyError,
+  RateLimitedError,
+  type SignedInUser,
+  SignInError,
+} from "../auth/mod.ts";
+import {
+  type ClientHeader,
+  deviceOf,
+  parseClientHeader,
+} from "../auth/client.ts";
+import {
+  clearedRefreshCookie,
+  passesCsrfCheck,
+  readCookie,
+  REFRESH_COOKIE,
+  refreshCookie,
+} from "../auth/cookie.ts";
+import { ipPrefix } from "../auth/ip.ts";
+import type { ClientInfo, IssuedSession } from "../auth/sessions.ts";
 import { PushRegistrationError } from "../push/registry.ts";
 import type { ApiContext, UserPrincipal } from "./context.ts";
 import { implementApi, UUID_V7 } from "./implement.ts";
@@ -50,6 +72,110 @@ function profileProblem(error: unknown): never {
   throw error;
 }
 
+/** The services behind the email and passkey routes, or a 503. */
+function emailOf(context: ApiContext) {
+  const email = authOf(context).email;
+  if (email === undefined) throw problem("server.unavailable");
+  return email;
+}
+
+function passkeysOf(context: ApiContext) {
+  const passkeys = authOf(context).passkeys;
+  if (passkeys === undefined) throw problem("server.unavailable");
+  return passkeys;
+}
+
+/** The network of the client (an IPv4 /24 or IPv6 /48), for limits and audit. */
+function networkOf(context: ApiContext): string | null {
+  return ipPrefix(context.clientKey);
+}
+
+/** The `X-Client` header. Sign-in routes need it to know the platform. */
+function clientHeaderOf(context: ApiContext): ClientHeader {
+  const header = parseClientHeader(context.http.headers);
+  if (header === null) throw problem("request.malformed");
+  return header;
+}
+
+function clientInfoOf(context: ApiContext, header: ClientHeader): ClientInfo {
+  const network = networkOf(context);
+  return {
+    userAgentSummary: `${header.platform} ${header.version}`,
+    ...(network === null ? {} : { ipPrefix: network }),
+  };
+}
+
+/**
+ * Web clients get the refresh token as a cookie. A cross-site page must not be
+ * able to start a sign-in in the visitor's browser, so the CSRF check applies.
+ */
+function guardWeb(context: ApiContext, header: ClientHeader | null): void {
+  if (
+    header?.platform === "web" &&
+    !passesCsrfCheck(context.http.headers, authOf(context).webOrigins)
+  ) {
+    throw problem("auth.forbidden");
+  }
+}
+
+function sessionBody(
+  context: ApiContext,
+  header: ClientHeader | null,
+  issued: IssuedSession,
+) {
+  const web = header?.platform === "web";
+  if (web) {
+    context.state.setCookies.push(
+      refreshCookie(
+        issued.refreshToken,
+        issued.refreshExpiresAt,
+        context.services.clock,
+      ),
+    );
+  }
+  return {
+    userId: issued.userId,
+    deviceId: issued.deviceId,
+    accessToken: issued.accessToken,
+    accessExpiresAt: issued.accessExpiresAt,
+    refreshToken: web ? null : issued.refreshToken,
+    refreshExpiresAt: issued.refreshExpiresAt,
+  };
+}
+
+function signedInBody(
+  context: ApiContext,
+  header: ClientHeader,
+  result: SignedInUser,
+) {
+  return {
+    ...sessionBody(context, header, result.session),
+    isNewUser: result.isNewUser,
+    hasPasskey: result.hasPasskey,
+  };
+}
+
+/** Maps the errors of the sign-in services to problems. */
+function signInProblem(error: unknown): never {
+  if (error instanceof RateLimitedError) {
+    throw problem("rate_limit.exceeded", {
+      params: { retryAfter: Math.ceil(error.retryAfter.total("seconds")) },
+    });
+  }
+  if (error instanceof SignInError) {
+    if (error.code === "code_invalid") {
+      throw problem("auth.code_invalid", {
+        params: { attemptsLeft: error.attemptsLeft ?? 0 },
+      });
+    }
+    if (error.code === "link_invalid") throw problem("auth.link_invalid");
+    throw problem("auth.code_expired");
+  }
+  if (error instanceof MailFailedError) throw problem("server.unavailable");
+  if (error instanceof PasskeyError) throw problem("auth.passkey_invalid");
+  throw error;
+}
+
 export const router = os.router({
   media: mediaRouter,
   server: {
@@ -59,30 +185,145 @@ export const router = os.router({
     })),
   },
   auth: {
-    // TODO(AUTH-02): the web client keeps the refresh token in an HttpOnly,
-    // Secure, SameSite=Strict cookie scoped to this path (05 §5.4). Missing:
-    // reading the cookie when the body has no token, the Set-Cookie header on
-    // the response, and the CSRF check (Origin allow-list plus `X-Client`).
+    email: {
+      start: os.auth.email.start.handler(async ({ context, input }) => {
+        try {
+          return await emailOf(context).start({
+            email: input.email,
+            locale: input.locale,
+            deviceId: input.deviceId,
+            ipPrefix: networkOf(context),
+          });
+        } catch (error) {
+          signInProblem(error);
+        }
+      }),
+      verify: os.auth.email.verify.handler(async ({ context, input }) => {
+        requireKey(context);
+        const header = clientHeaderOf(context);
+        guardWeb(context, header);
+        try {
+          const result = await emailOf(context).verify({
+            challengeId: input.challengeId,
+            code: input.code,
+            linkToken: input.linkToken,
+            device: deviceOf(header, input.deviceId),
+            client: clientInfoOf(context, header),
+          }, networkOf(context));
+          return signedInBody(context, header, result);
+        } catch (error) {
+          signInProblem(error);
+        }
+      }),
+      link: os.auth.email.link.handler(async ({ context, input }) => {
+        let found;
+        try {
+          found = await emailOf(context).lookupLink(
+            input.token,
+            networkOf(context),
+          );
+        } catch (error) {
+          signInProblem(error);
+        }
+        if (found === null) throw problem("auth.link_invalid");
+        return found;
+      }),
+    },
+    passkey: {
+      registerOptions: os.auth.passkey.registerOptions.handler(
+        async ({ context }) => {
+          try {
+            return await passkeysOf(context).registrationOptions(
+              userOf(context).userId,
+            );
+          } catch (error) {
+            signInProblem(error);
+          }
+        },
+      ),
+      register: os.auth.passkey.register.handler(
+        async ({ context, input }) => {
+          try {
+            return await passkeysOf(context).register(
+              userOf(context).userId,
+              input,
+              networkOf(context),
+            );
+          } catch (error) {
+            signInProblem(error);
+          }
+        },
+      ),
+      authenticateOptions: os.auth.passkey.authenticateOptions.handler(
+        async ({ context }) => {
+          try {
+            return await passkeysOf(context).authenticationOptions();
+          } catch (error) {
+            signInProblem(error);
+          }
+        },
+      ),
+      authenticate: os.auth.passkey.authenticate.handler(
+        async ({ context, input }) => {
+          requireKey(context);
+          const header = clientHeaderOf(context);
+          guardWeb(context, header);
+          try {
+            const result = await passkeysOf(context).authenticate({
+              challengeId: input.challengeId,
+              response: input.response,
+              device: deviceOf(header, input.deviceId),
+              client: clientInfoOf(context, header),
+            }, networkOf(context));
+            return signedInBody(context, header, result);
+          } catch (error) {
+            signInProblem(error);
+          }
+        },
+      ),
+    },
     refresh: os.auth.refresh.handler(async ({ context, input }) => {
       const key = requireKey(context);
-      const issued = await authOf(context).sessions.refresh(
-        input.refreshToken,
-        {},
-        key,
-      );
-      if (issued === null) throw problem("auth.refresh_invalid");
-      return {
-        userId: issued.userId,
-        deviceId: issued.deviceId,
-        accessToken: issued.accessToken,
-        accessExpiresAt: issued.accessExpiresAt,
-        refreshToken: issued.refreshToken,
-        refreshExpiresAt: issued.refreshExpiresAt,
-      };
+      const header = parseClientHeader(context.http.headers);
+      const web = header?.platform === "web";
+      let token = input.refreshToken;
+      if (web) {
+        // The browser attaches the cookie by itself, so the request has to
+        // prove that our own page sent it (05 §5.6).
+        guardWeb(context, header);
+        token ??= readCookie(context.http.headers, REFRESH_COOKIE) ??
+          undefined;
+      }
+      const issued = token === undefined
+        ? null
+        : await authOf(context).sessions.refresh(token, {}, key);
+      if (issued === null) {
+        if (web) context.state.setCookies.push(clearedRefreshCookie());
+        throw problem("auth.refresh_invalid");
+      }
+      return sessionBody(context, header, issued);
     }),
     logout: os.auth.logout.handler(async ({ context, input }) => {
       requireKey(context);
-      await authOf(context).sessions.logout(input.refreshToken);
+      const auth = authOf(context);
+      const header = parseClientHeader(context.http.headers);
+      if (header?.platform === "web") {
+        guardWeb(context, header);
+        context.state.setCookies.push(clearedRefreshCookie());
+      }
+      if (input.refreshToken !== undefined) {
+        await auth.sessions.logout(input.refreshToken);
+      } else if (
+        context.principal?.kind === "user" &&
+        context.principal.deviceId !== null
+      ) {
+        // Web clients cannot send the cookie to this path. The access token
+        // names the session instead.
+        auth.sessions.revokeDevice(
+          context.principal.userId,
+          context.principal.deviceId,
+        );
+      }
       return {};
     }),
   },

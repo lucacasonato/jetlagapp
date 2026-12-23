@@ -83,12 +83,20 @@ async function main(): Promise<void> {
     readiness: storageReadiness(storage),
     clock: time.clock,
     storage,
-    auth: createAuth({ db: storage.main, clock: time.clock, logger }),
     realtime: {
       gateway,
       catchup: new StreamCatchup({ games: directory, members, streams }),
     },
     ...(time.sim ? { sim: time.sim } : {}),
+    auth: (drivers, serverLogger) =>
+      createAuth({
+        db: storage.main,
+        clock: time.clock,
+        logger: serverLogger,
+        ...(config.auth && {
+          signIn: { mailer: drivers.mailer, config: config.auth },
+        }),
+      }),
   });
   for (const database of ["main", "ephemeral"] as const) {
     server.logger.info("db.migrated", {

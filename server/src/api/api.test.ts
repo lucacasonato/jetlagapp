@@ -220,6 +220,7 @@ Deno.test("admin routes need the scope", async () => {
 Deno.test("rate limits apply per policy key and subject", async () => {
   const seen: string[] = [];
   const h = createHarness({
+    trustedProxyHops: 1,
     rateLimiter: {
       allow: (k, subject) => {
         seen.push(`${k}:${subject}`);
@@ -230,7 +231,7 @@ Deno.test("rate limits apply per policy key and subject", async () => {
   const res = await h.call("POST", "/v1/test/public", {
     body: { value: "x" },
     key: key(50),
-    headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" },
+    headers: { "x-forwarded-for": "198.51.100.1, 203.0.113.9" },
   });
   assertEquals(res.status, 429);
   assertEquals((await problemOf(res)).code, "rate_limit.exceeded");
@@ -745,4 +746,42 @@ Deno.test("the real app answers /v1 with problems and logs without paths", async
     [["server.status", 200], ["me.get", 401], ["unmatched", 404]],
   );
   assertFalse(JSON.stringify(lines).includes("SECRET-TOKEN"));
+});
+
+Deno.test("a spoofed X-Forwarded-For does not change the client key", async () => {
+  const seen: string[] = [];
+  const subjects = (hops: number) =>
+    createHarness({
+      trustedProxyHops: hops,
+      rateLimiter: {
+        allow: (_k, subject) => {
+          seen.push(subject);
+          return Promise.resolve(true);
+        },
+      },
+    });
+  const post = async (hops: number, forwarded: string, n: number) => {
+    const h = subjects(hops);
+    await (await h.call("POST", "/v1/test/public", {
+      body: { value: "x" },
+      key: key(n),
+      headers: { "x-forwarded-for": forwarded },
+    })).body?.cancel();
+  };
+  // One trusted proxy: whatever the client puts on the left is ignored.
+  await post(1, "1.1.1.1, 203.0.113.9", 70);
+  await post(1, "9.9.9.9, 8.8.8.8, 203.0.113.9", 71);
+  // Two trusted proxies: the second from the right.
+  await post(2, "1.1.1.1, 198.51.100.7, 203.0.113.9", 72);
+  // No trusted proxy: the header is not read at all.
+  await post(0, "1.1.1.1", 73);
+  // Fewer entries than hops: not from a proxy we trust.
+  await post(2, "1.1.1.1", 74);
+  assertEquals(seen, [
+    "203.0.113.9",
+    "203.0.113.9",
+    "198.51.100.7",
+    "unknown",
+    "unknown",
+  ]);
 });
