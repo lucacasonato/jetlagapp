@@ -33,6 +33,9 @@ jobs:
       # Installs the Node, pnpm and Deno versions pinned in mise.toml.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         timeout-minutes: 5
+        with:
+          # Ruby and Java are only for the native builds.
+          install_args: node pnpm deno
       # deno check resolves npm packages from node_modules.
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
@@ -48,6 +51,9 @@ jobs:
         timeout-minutes: 3
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         timeout-minutes: 5
+        with:
+          # Ruby and Java are only for the native builds.
+          install_args: node pnpm deno
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
       - run: pnpm check

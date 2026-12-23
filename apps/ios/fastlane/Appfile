@@ -1,0 +1,2 @@
+app_identifier("dev.lcas.jetlagapp")
+team_id(ENV["APPLE_TEAM_ID"])

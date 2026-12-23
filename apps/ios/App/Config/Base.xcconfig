@@ -11,7 +11,8 @@ JETLAG_LINK_DOMAIN = jetlag.example
 // from there to write CapApp-SPM/Package.swift (05 §8.1).
 SWIFT_VERSION = 6.0
 
-// TODO(PLAT-10): marketing version and build number come from the release tag.
+// Defaults for local builds. The release lane overrides both from the tag
+// (apps/ios/fastlane/Fastfile).
 MARKETING_VERSION = 1.0
 CURRENT_PROJECT_VERSION = 1
 

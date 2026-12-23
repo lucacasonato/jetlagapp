@@ -1,0 +1,166 @@
+name: Native release
+
+# Tagging `app-vYYYY.M.P` on main builds and signs both apps and uploads them
+# to TestFlight (internal group) and the Play internal testing track
+# (05 §10.6.2). The secrets live in the `store-release` environment, which
+# requires approval, so no other workflow can read them.
+on:
+  push:
+    tags:
+      - "app-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Version and build number
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check the tag and number the build
+        id: version
+        timeout-minutes: 2
+        env:
+          TAG: ${{ github.ref_name }}
+          OFFSET: ${{ vars.NATIVE_BUILD_OFFSET }}
+        run: |
+          set -eu
+          if ! echo "$TAG" | grep -Eq '^app-v[0-9]{4}\.[0-9]{1,2}\.[0-9]+$'; then
+            echo "::error::Tag $TAG is not app-vYYYY.M.P"
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main"
+            exit 1
+          fi
+          # One number for both stores: CFBundleVersion and versionCode.
+          build=$((GITHUB_RUN_NUMBER + ${OFFSET:-0}))
+          echo "version=${TAG#app-v}" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Releasing ${TAG#app-v} (build $build)"
+
+  ios:
+    name: iOS to TestFlight
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: store-release
+    env:
+      # Xcode 26.6 is the image default; named here so an image change cannot
+      # move the toolchain silently.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      BUNDLE_FROZEN: "true"
+      MARKETING_VERSION: ${{ needs.prepare.outputs.version }}
+      NATIVE_BUILD: ${{ needs.prepare.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Node, pnpm and the Ruby that Fastlane runs on, from mise.toml.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: node pnpm ruby
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: |
+          pnpm install --frozen-lockfile
+          bundle install
+      # TODO(CLI-01): build the web bundle first, so it is embedded in the binary.
+      - name: Sync Capacitor
+        timeout-minutes: 5
+        run: pnpm --filter @jetlag/native exec cap sync ios
+      - name: Build, sign and upload
+        timeout-minutes: 40
+        working-directory: apps/ios
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          MATCH_GIT_URL: ${{ vars.MATCH_GIT_URL }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_P8_BASE64 }}
+        run: bundle exec fastlane ios internal
+      - name: Upload the IPA and dSYMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-${{ needs.prepare.outputs.build }}
+          path: |
+            apps/ios/build/store/JetLag.ipa
+            apps/ios/build/store/JetLag.app.dSYM.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  android:
+    name: Android to Play internal
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: store-release
+    env:
+      BUNDLE_FROZEN: "true"
+      JETLAG_VERSION_NAME: ${{ needs.prepare.outputs.version }}
+      JETLAG_VERSION_CODE: ${{ needs.prepare.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Node, pnpm, Java 21 and Ruby from mise.toml. The runner image has Android SDK 37.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: node pnpm java ruby
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: |
+          pnpm install --frozen-lockfile
+          bundle install
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+      # TODO(CLI-01): build the web bundle first, so it is embedded in the binary.
+      - name: Sync Capacitor
+        timeout-minutes: 5
+        run: pnpm --filter @jetlag/native exec cap sync android
+      - name: Write the upload keystore
+        timeout-minutes: 1
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          set -eu
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "JETLAG_UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Build, sign and upload
+        timeout-minutes: 30
+        working-directory: apps/android
+        env:
+          JETLAG_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          JETLAG_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          JETLAG_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS }}
+        run: bundle exec fastlane android internal
+      - name: Remove the upload keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+      - name: Upload the bundle and R8 mapping
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-${{ needs.prepare.outputs.build }}
+          path: |
+            apps/android/app/build/outputs/bundle/release/app-release.aab
+            apps/android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 30

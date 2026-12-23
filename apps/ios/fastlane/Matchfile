@@ -1,0 +1,10 @@
+# Certificates and profiles live in a private, encrypted git repo.
+# MATCH_PASSWORD encrypts it. MATCH_GIT_BASIC_AUTHORIZATION is
+# base64("<github user>:<token with read/write on the repo>").
+git_url(ENV["MATCH_GIT_URL"])
+storage_mode("git")
+type("appstore")
+# TODO(NAT-04a): add the Live Activity and widget extension bundle ids.
+app_identifier(["dev.lcas.jetlagapp"])
+# CI never creates or renews certificates; `fastlane certificates` does.
+readonly(ENV["CI"] == "true")
