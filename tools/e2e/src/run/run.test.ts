@@ -34,6 +34,19 @@ Deno.test("stackUrls follow the port offset", () => {
   });
 });
 
+Deno.test("stackUrls use the external Mailpit", () => {
+  assertEquals(
+    stackUrls(10_000, {
+      mailpit: {
+        url: "http://mailpit:8025",
+        smtpHost: "mailpit",
+        smtpPort: 1025,
+      },
+    }),
+    { api: "https://localhost:18443", mailpit: "http://mailpit:8025" },
+  );
+});
+
 Deno.test("dumpEventLog reads game_events in order", async () => {
   const file = await Deno.makeTempFile({ suffix: ".db" });
   try {

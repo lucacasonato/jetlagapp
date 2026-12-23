@@ -8,7 +8,7 @@ import { MailpitClient } from "../mailpit.ts";
 import { ProbeClient } from "../probe.ts";
 import { SimClockClient } from "../clock.ts";
 import type { NativeDriver } from "./native.ts";
-import type { Stack } from "./stack.ts";
+import { type Stack, usesDocker } from "./stack.ts";
 
 /** `node:sqlite` rows hold bigints and byte arrays, which JSON can't write. */
 function jsonSafe(_key: string, value: unknown): unknown {
@@ -51,29 +51,33 @@ export async function collectFailure(
       JSON.stringify(value, jsonSafe, 2) + "\n",
     );
 
-  await step("containers", async () => {
-    const result = await new Deno.Command("docker", {
-      args: [
-        "compose",
-        "-f",
-        COMPOSE_FILE,
-        "--profile",
-        "pipeline",
-        "logs",
-        "--no-color",
-        "--timestamps",
-      ],
-      env: composeEnvFor(stack.offset),
-      stdin: "null",
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
-    const decoder = new TextDecoder();
-    await Deno.writeTextFile(
-      `${dir}/containers.log`,
-      decoder.decode(result.stdout) + decoder.decode(result.stderr),
-    );
-  });
+  // Services that run outside the stack (CI service containers) have no
+  // compose project; the runner's log has them.
+  if (usesDocker()) {
+    await step("containers", async () => {
+      const result = await new Deno.Command("docker", {
+        args: [
+          "compose",
+          "-f",
+          COMPOSE_FILE,
+          "--profile",
+          "pipeline",
+          "logs",
+          "--no-color",
+          "--timestamps",
+        ],
+        env: composeEnvFor(stack.offset),
+        stdin: "null",
+        stdout: "piped",
+        stderr: "piped",
+      }).output();
+      const decoder = new TextDecoder();
+      await Deno.writeTextFile(
+        `${dir}/containers.log`,
+        decoder.decode(result.stdout) + decoder.decode(result.stderr),
+      );
+    });
+  }
   await step("mailpit messages", async () => {
     await json(
       "mailpit-messages.json",

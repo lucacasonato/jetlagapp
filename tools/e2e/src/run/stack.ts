@@ -5,6 +5,9 @@
 import {
   COMPOSE_FILE,
   composeEnvFor,
+  EXTERNAL,
+  type ExternalServices,
+  managedServices,
   portsFor,
   ROOT,
   TLS,
@@ -42,13 +45,20 @@ export interface Stack {
   stop(): Promise<void>;
 }
 
-export function stackUrls(offset: number): { api: string; mailpit: string } {
+/** `external`: services that run outside the stack (`JETLAG_MAILPIT_URL`). */
+export function stackUrls(
+  offset: number,
+  external: ExternalServices = EXTERNAL,
+): { api: string; mailpit: string } {
   const ports = portsFor(offset);
   return {
     api: `https://localhost:${ports.api}`,
-    mailpit: `http://localhost:${ports.mailpitUi}`,
+    mailpit: external.mailpit?.url ?? `http://localhost:${ports.mailpitUi}`,
   };
 }
+
+/** Whether the stack starts any container, so Docker has to be there. */
+export const usesDocker = (): boolean => managedServices().length > 0;
 
 export async function trustedFetch(): Promise<typeof fetch> {
   const client = Deno.createHttpClient({
@@ -148,6 +158,7 @@ export async function startStack(options: StackOptions): Promise<Stack> {
         // Already gone.
       }
       // Only this suite's own project: SIGKILL skips the stack's cleanup.
+      if (!usesDocker()) return;
       await new Deno.Command("docker", {
         args: ["compose", "-f", COMPOSE_FILE, "--profile", "pipeline", "down"],
         env: composeEnvFor(options.offset),

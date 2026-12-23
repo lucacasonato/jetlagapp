@@ -77,3 +77,23 @@ in the `jetlag-dev_s3-data` volume (`docker volume rm` to reset it).
 Local S3 server: versitygw (pinned by tag and digest in `compose.yaml`). It
 supports SigV4 presigned PUT/GET, multipart with `ListParts`, CORS and Range,
 and serves TLS itself.
+
+## Without Docker (CI container jobs)
+
+A CI job that runs in a container has no Docker, but can get S3 and Mailpit as
+service containers. Point the stack at them and it starts no container:
+
+```sh
+JETLAG_S3_ENDPOINT=http://s3:9000 \
+JETLAG_MAILPIT_URL=http://mailpit:8025 JETLAG_MAILPIT_SMTP=mailpit:1025 \
+pnpm dev:stack
+```
+
+`JETLAG_MAILPIT_URL` and `JETLAG_MAILPIT_SMTP` (`host:port`) go together; either
+service can be external alone. The stack still creates the buckets and still
+serves the api over the mkcert certificate
+(`pnpm dev:setup --skip-trust
+--skip-images` makes it without Docker). The S3
+server is plain http there, so a page can't use it from the browser (mixed
+content). `--pipeline` can't be combined with `JETLAG_S3_ENDPOINT`. See
+`.github/workflows/e2e.yml`.

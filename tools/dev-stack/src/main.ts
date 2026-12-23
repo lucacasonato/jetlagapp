@@ -26,7 +26,8 @@ const USAGE = `usage: deno task dev:<command>
                                           (default: Monaco; needs network). A feed id is
                                           a Transitous one like mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco,
                                           or mdb:<Mobility Database id>
-  dev:setup [--skip-trust]                mkcert CA and certificate, pull images
+  dev:setup [--skip-trust] [--skip-images]
+                                          mkcert CA and certificate, pull images
   dev:smoke                               S3 upload smoke test against a running stack
 `;
 
@@ -35,6 +36,7 @@ export function parseArgs(args: string[]): {
   command: "stack" | "setup" | "smoke" | "maps" | "route";
   seed: string | null;
   skipTrust: boolean;
+  skipImages: boolean;
   pipeline: boolean;
   maps: Record<string, string>;
   devices: {
@@ -51,6 +53,7 @@ export function parseArgs(args: string[]): {
   }
   let seed: string | null = "demo";
   let skipTrust = false;
+  let skipImages = false;
   let pipeline = false;
   const mapsArgs: Record<string, string> = {};
   const devices = {
@@ -65,6 +68,7 @@ export function parseArgs(args: string[]): {
     if (arg === "--no-seed") seed = null;
     else if (arg === "--seed" && rest[i + 1]) seed = rest[++i];
     else if (arg === "--skip-trust") skipTrust = true;
+    else if (arg === "--skip-images") skipImages = true;
     else if (arg === "--pipeline") pipeline = true;
     else if (command === "maps" && arg === "--no-osm") mapsArgs["no-osm"] = "1";
     else if (
@@ -103,6 +107,7 @@ export function parseArgs(args: string[]): {
     command: command as "stack",
     seed,
     skipTrust,
+    skipImages,
     pipeline,
     maps: mapsArgs,
     devices,
@@ -113,8 +118,9 @@ export function parseArgs(args: string[]): {
 async function main(): Promise<void> {
   try {
     const args = parseArgs(Deno.args);
-    if (args.command === "setup") await setup({ skipTrust: args.skipTrust });
-    else if (args.command === "smoke") await smoke();
+    if (args.command === "setup") {
+      await setup({ skipTrust: args.skipTrust, skipImages: args.skipImages });
+    } else if (args.command === "smoke") await smoke();
     else if (args.command === "maps") await maps(args.maps);
     else if (args.command === "route") {
       await route({ ...args.route, ...args.devices });
