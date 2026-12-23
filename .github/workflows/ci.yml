@@ -29,11 +29,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
       # Installs the Node, pnpm and Deno versions pinned in mise.toml.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
       # deno check resolves npm packages from node_modules.
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
       - run: deno task check
+        timeout-minutes: 10
 
   pnpm:
     name: pnpm check
@@ -41,6 +45,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
       - run: pnpm check
+        timeout-minutes: 10
