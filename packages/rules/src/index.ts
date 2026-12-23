@@ -145,3 +145,64 @@ export type {
   MapDeckInput,
   RatioBucket,
 } from "./catalog/deck-builder.ts";
+export {
+  elapsed,
+  hiderClock,
+  isPausedAt,
+  NO_EXCLUSIONS,
+  pausedBy,
+  projectedEndAt,
+  remaining,
+  wallElapsed,
+  WHAT_PAUSES_WHAT,
+  withRun,
+} from "./game/clocks.ts";
+export type {
+  ClockCondition,
+  ClockTimer,
+  Effect,
+  Exclusions,
+  HiderClockInput,
+  Interval,
+  RunExclusions,
+  TimerKind,
+} from "./game/clocks.ts";
+export { gameMachine, gateGameIntent } from "./game/machine.ts";
+export type { GameMachine } from "./game/machine.ts";
+export { scheduleProblem, shortRests } from "./game/schedule.ts";
+export {
+  activePlayers,
+  clockStateOf,
+  currentDay,
+  exclusionsOf,
+  gameLifecycleVisibility,
+  initialGameState,
+  openPause,
+  sideOf,
+} from "./game/state.ts";
+export type {
+  ClockState,
+  DayStartCheck,
+  DayStartConfirmation,
+  EndReason,
+  GameConfig,
+  GameDayRecord,
+  GameIntent,
+  GameLifecycleEvent,
+  GameLifecycleEventType,
+  GameState,
+  GameStatus,
+  HardOutRunPolicy,
+  MembershipId,
+  PauseReason,
+  PauseRecord,
+  PinnedFix,
+  RestRecord,
+  ResumeApproval,
+  ResumePosition,
+  Roster,
+  RosterMember,
+  ScheduledGameDay,
+  Side,
+  TeamId,
+} from "./game/state.ts";
