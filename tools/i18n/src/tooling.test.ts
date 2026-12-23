@@ -497,14 +497,17 @@ Deno.test("content keys count as used only when the catalog has them", async () 
 Deno.test("lint skips literal units listed in KNOWN_LITERAL_UNITS only", async () => {
   const p = await project({
     "cards.json": {
-      "card.curse_cairn.text": "Wait 5 seconds",
+      "card.curse_ransom_note.clarification": "Wait 5 seconds",
       "card.other.text": "Wait 5 seconds",
     },
   });
   const result = await runChecks({
     dirs: [p.dir],
     sources: [p.src],
-    contentKeys: new Set(["card.curse_cairn.text", "card.other.text"]),
+    contentKeys: new Set([
+      "card.curse_ransom_note.clarification",
+      "card.other.text",
+    ]),
     release: false,
   });
   assertEquals(result.diagnostics.map((d) => [d.rule, d.key]), [

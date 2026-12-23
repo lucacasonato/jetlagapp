@@ -114,6 +114,27 @@ function argSets(): Record<string, Record<string, unknown>[]> {
   ];
   const d = distance.map(({ distance }) => ({ d: distance }));
 
+  const speed = [
+    {
+      speed: {
+        imperial: { unit: "mph", value: 155 },
+        metric: { unit: "km/h", value: 250 },
+      },
+    },
+    {
+      speed: {
+        imperial: { unit: "mph", value: 124 },
+        metric: { unit: "km/h", value: 200 },
+      },
+    },
+    {
+      speed: {
+        imperial: { unit: "mph", value: 1 },
+        metric: { unit: "km/h", value: 1.5 },
+      },
+    },
+  ];
+
   const instants = [
     "2026-03-29T00:59:59Z",
     "2026-03-29T01:00:00Z",
@@ -154,6 +175,8 @@ function argSets(): Record<string, Record<string, unknown>[]> {
     "test.distance.long": d,
     "test.distance.away": [0, 85, 160.9, 161, 850, 999.6, 1000, 3200, 42195]
       .map((metres) => ({ d: { metres } })),
+    "test.speed": speed,
+    "test.speed.long": speed,
     "test.count": counts.map((count) => ({ count })),
     "test.count.exact": counts.map((count) => ({ count })),
     "test.ordinal": [1, 2, 3, 4, 11, 21, 22, 23, 101].map((n) => ({ n })),

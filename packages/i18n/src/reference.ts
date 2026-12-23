@@ -3,7 +3,7 @@
 // (05 §11.6). Not part of the client bundle.
 
 import { MessageFormat, type MessageFormatOptions } from "messageformat";
-import { jlDatetime, jlDistance, jlDuration } from "./jl.ts";
+import { jlDatetime, jlDistance, jlDuration, jlSpeed } from "./jl.ts";
 import type { FormatContext, Val } from "./types.ts";
 
 type ReferenceFunctions = NonNullable<
@@ -34,6 +34,7 @@ export function referenceFunctions(c: FormatContext): ReferenceFunctions {
     "jl:duration": adapt(jlDuration),
     "jl:distance": adapt(jlDistance),
     "jl:datetime": adapt(jlDatetime),
+    "jl:speed": adapt(jlSpeed),
   };
 }
 

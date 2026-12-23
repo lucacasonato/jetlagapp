@@ -441,6 +441,52 @@ describe("photo measures", () => {
   });
 });
 
+describe("printed numbers that content uses as arguments", () => {
+  test("high-speed rail speeds are paired and not converted", () => {
+    const params = getQuestion("measuring.high_speed_line").params;
+    expect(params).toEqual({
+      newLineSpeed: {
+        imperial: { unit: "mph", value: 155 },
+        metric: { unit: "km/h", value: 250 },
+      },
+      upgradedLineSpeed: {
+        imperial: { unit: "mph", value: 124 },
+        metric: { unit: "km/h", value: 200 },
+      },
+    });
+  });
+
+  test("the coastline channel width is 1 mi / 1.6 km", () => {
+    expect(getQuestion("measuring.coastline").params).toEqual({
+      channelWidth: {
+        imperial: { unit: "mi", value: 1 },
+        metric: { unit: "km", value: 1.6 },
+      },
+    });
+  });
+
+  test("the two long-range photos allow 3x zoom", () => {
+    for (
+      const id of [
+        "photo.tallest_mountain_from_station",
+        "photo.biggest_water_in_zone",
+      ]
+    ) {
+      expect(getQuestion(id).params).toEqual({ maxZoom: 3 });
+    }
+  });
+
+  test("no other question has params", () => {
+    expect(QUESTIONS.filter((q) => q.params !== undefined).map((q) => q.id))
+      .toEqual([
+        "measuring.high_speed_line",
+        "measuring.coastline",
+        "photo.tallest_mountain_from_station",
+        "photo.biggest_water_in_zone",
+      ]);
+  });
+});
+
 describe("lookup", () => {
   test("unknown ids throw", () => {
     expect(() => getQuestion("nope.nope")).toThrow(RangeError);

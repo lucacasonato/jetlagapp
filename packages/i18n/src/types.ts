@@ -1,6 +1,11 @@
 // Types shared by the runtime, the `:jl:*` functions and compiled catalogs.
 
-import type { Length, PairedLength, UnitSystem } from "@jetlag/rules";
+import type {
+  Length,
+  PairedLength,
+  PairedSpeed,
+  UnitSystem,
+} from "@jetlag/rules";
 import type { TimeZoneId } from "@jetlag/time";
 
 export type Dir = "ltr" | "rtl" | "auto";
@@ -44,6 +49,9 @@ export type ComputedLength = { readonly metres: number };
 
 /** What `:jl:distance` accepts. */
 export type DistanceOperand = PairedLength | Length | ComputedLength;
+
+/** What `:jl:speed` accepts: a speed printed in both unit systems. */
+export type SpeedOperand = PairedSpeed;
 
 /** What `:jl:datetime` accepts. */
 export type DateTimeOperand =

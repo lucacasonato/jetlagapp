@@ -15,6 +15,7 @@ export type {
   MsgParts,
   MsgRef,
   Options,
+  SpeedOperand,
   Val,
 } from "./types.ts";
 export { MsgError } from "./types.ts";
@@ -30,9 +31,11 @@ export {
   formatDatetime,
   formatDistance,
   formatDuration,
+  formatSpeed,
   jlDatetime,
   jlDistance,
   jlDuration,
+  jlSpeed,
   localeUnits,
 } from "./jl.ts";
 export { ev, Out, pick, plain } from "./runtime.ts";

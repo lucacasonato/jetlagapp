@@ -404,6 +404,14 @@ describe("catalog hygiene (01 §0.6)", () => {
     expect(Object.keys(card("move").messageArgs)).toEqual(["window"]);
   });
 
+  test("Cairn: the tower stands 5 seconds between rocks", () => {
+    const c = card("curse_cairn");
+    expect(c.messageArgs).toEqual({ standTime: "params.standTime" });
+    expect((c.params?.["standTime"] as Temporal.Duration).toString()).toBe(
+      "PT5S",
+    );
+  });
+
   test("hasClarification covers every curse", () => {
     for (const c of byKind("curse")) expect(c.hasClarification).toBe(true);
   });

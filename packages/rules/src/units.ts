@@ -31,6 +31,18 @@ export type PairedLength = {
 };
 export type PairedLengthBySize = BySize<PairedLength>;
 
+export type ImperialSpeed = { readonly unit: "mph"; readonly value: number };
+export type MetricSpeed = { readonly unit: "km/h"; readonly value: number };
+
+/**
+ * A speed printed in both unit systems (high-speed rail, 155 mph and 250
+ * km/h). Like `PairedLength`, the members are not conversions of each other.
+ */
+export type PairedSpeed = {
+  readonly imperial: ImperialSpeed;
+  readonly metric: MetricSpeed;
+};
+
 /** Catalog durations are exact-time Temporal durations (01 §0.5). */
 export type DurationBySize = BySize<Temporal.Duration>;
 
@@ -46,6 +58,17 @@ export function lengthIn(
   paired: PairedLength,
   units: UnitSystem,
 ): ImperialLength | MetricLength {
+  return units === "imperial" ? paired.imperial : paired.metric;
+}
+
+export const mph = (value: number): ImperialSpeed => ({ unit: "mph", value });
+export const kmh = (value: number): MetricSpeed => ({ unit: "km/h", value });
+
+/** The member of a speed pair for a unit system. There is no conversion. */
+export function speedIn(
+  paired: PairedSpeed,
+  units: UnitSystem,
+): ImperialSpeed | MetricSpeed {
   return units === "imperial" ? paired.imperial : paired.metric;
 }
 

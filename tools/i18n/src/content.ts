@@ -135,7 +135,7 @@ export function messageVariables(source: string): Map<string, VariableUse[]> {
   return uses;
 }
 
-type ValueKind = "duration" | "distance" | "number";
+type ValueKind = "duration" | "distance" | "speed" | "number";
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
@@ -146,7 +146,11 @@ function valueKind(v: unknown): ValueKind | undefined {
   if (typeof v === "number") return "number";
   if (v instanceof Temporal.Duration) return "duration";
   if (!isRecord(v)) return undefined;
-  if ("imperial" in v && "metric" in v) return "distance";
+  if ("imperial" in v && "metric" in v) {
+    return isRecord(v["imperial"]) && v["imperial"]["unit"] === "mph"
+      ? "speed"
+      : "distance";
+  }
   if ("unit" in v && "value" in v) return "distance";
   const bySize = ["S", "M", "L"].map((s) => valueKind(v[s]));
   return bySize.every((k) => k !== undefined && k === bySize[0])
@@ -278,6 +282,16 @@ function plan(catalog: ContentCatalog): Plan {
         });
       } else vars.set("measure", "distance");
     }
+    for (const [name, value] of Object.entries(q.params ?? {})) {
+      const kind = valueKind(value);
+      if (kind === undefined) {
+        problems.push({
+          file: "questions",
+          key: group,
+          message: `param ${name} is not a number, speed or length`,
+        });
+      } else vars.set(name, kind);
+    }
     const subjectRequired = TEMPLATE_VARS[q.category].subject ||
       (q.param !== undefined && "kind" in q.param);
     if (subjectRequired) {
@@ -285,6 +299,7 @@ function plan(catalog: ContentCatalog): Plan {
     }
     add("questions", `${group}.clarification`, group, false, vars);
     if (q.measures !== undefined) need(group, ["measure"]);
+    need(group, Object.keys(q.params ?? {}));
   }
 
   // Cards and the texts that belong to a card's effects and costs.
@@ -318,11 +333,26 @@ function plan(catalog: ContentCatalog): Plan {
       file: keyof ContentFiles,
       key: string,
     ) => add(file, key, group, true, vars);
-    for (const cost of card.costs) {
-      if (cost.type === "condition") {
-        secondary("conditions", `condition.${cost.id}.label`);
+    card.costs.forEach((cost, index) => {
+      if (cost.type !== "condition") return;
+      secondary("conditions", `condition.${cost.id}.label`);
+      // A condition label is shared by every card with the condition, and it
+      // takes the condition's own distance as `$distance`. A card that uses
+      // `distance` for another value would fill the label with that value.
+      const own = [cost.params?.minDistance, cost.params?.maxDistance]
+        .some((d) => d !== undefined);
+      const ref = card.messageArgs["distance"];
+      if (
+        own && ref !== undefined && !ref.startsWith(`costs[${index}].params.`)
+      ) {
+        problems.push({
+          file: "cards",
+          key: group,
+          message:
+            `argument distance is ${ref}, but condition ${cost.id} takes its own distance as $distance (costs[${index}].params)`,
+        });
       }
-    }
+    });
     for (const effect of eachEffect(card.effects)) {
       switch (effect.type) {
         case "gate":
@@ -355,6 +385,11 @@ export function expectedContentKeys(
   catalog: ContentCatalog,
 ): ReadonlySet<string> {
   return new Set(plan(catalog).expected.keys());
+}
+
+/** Problems in the catalogs' message arguments, before any content is read. */
+export function catalogProblems(catalog: ContentCatalog): ContentProblem[] {
+  return plan(catalog).problems;
 }
 
 /** Prefixes each content file may hold. */

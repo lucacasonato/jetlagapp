@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { ALL_CARDS, CATEGORIES, QUESTIONS } from "@jetlag/rules";
 import {
+  catalogProblems,
   checkContent,
   type ContentFiles,
   KNOWN_LITERAL_UNITS,
@@ -156,7 +157,10 @@ Deno.test("a literal number and unit fails unless listed", () => {
     'cards: card.curse_bridge_troll.cost: literal number and unit "5 mi": use a catalog value',
   ]);
   const stale = report(checkContent(
-    changed("cards", (m) => m["card.curse_cairn.text"] = "Build a tower."),
+    changed(
+      "cards",
+      (m) => m["card.curse_ransom_note.clarification"] = "Ask any question.",
+    ),
     catalog,
   ));
   assert(stale.some((p) => p.includes("remove it from KNOWN_LITERAL_UNITS")));
@@ -212,4 +216,68 @@ Deno.test("messageVariables reads variables, options and selectors", () => {
     ".input {$n :integer} .local $m = {$n :offset add=1} .match $n one {{{$n} {$who}}} * {{{$m :number minimumFractionDigits=$digits} {#b}x{/b}}}",
   );
   assertEquals([...uses.keys()].sort(), ["digits", "n", "who"]);
+});
+
+Deno.test("question params are typed: a speed needs :jl:speed", () => {
+  const key = "question.measuring.high_speed_line.clarification";
+  const problems = report(checkContent(
+    changed("questions", (m) => {
+      m[key] =
+        "{$newLineSpeed :jl:distance} and {$upgradedLineSpeed :jl:speed}";
+    }),
+    catalog,
+  ));
+  assert(
+    problems.some((p) =>
+      p.includes(key) &&
+      p.includes("$newLineSpeed is a speed but is used with :jl:distance")
+    ),
+    problems.join("\n"),
+  );
+});
+
+Deno.test("a question param that no message uses fails", () => {
+  const problems = report(checkContent(
+    changed("questions", (m) => {
+      m["question.photo.biggest_water_in_zone.clarification"] = "Max zoom.";
+    }),
+    catalog,
+  ));
+  assertEquals(problems, [
+    "-: question.photo.biggest_water_in_zone: catalog argument maxZoom is not used by any message",
+  ]);
+});
+
+Deno.test("a card duration param that no message uses fails", () => {
+  const problems = report(checkContent(
+    changed("cards", (m) => {
+      m["card.curse_cairn.text"] = "Build a tower.";
+    }),
+    catalog,
+  ));
+  assertEquals(problems, [
+    "-: card.curse_cairn: catalog argument standTime is not used by any message",
+  ]);
+});
+
+Deno.test("a condition's $distance must be the condition's own distance", () => {
+  const blindWanderer = ALL_CARDS.find((c) =>
+    c.id === "x_curse_blind_wanderer"
+  )!;
+  assertEquals(
+    catalogProblems({ ...catalog, cards: ALL_CARDS }).map((p) => p.message),
+    [],
+  );
+  const wrong = {
+    ...blindWanderer,
+    messageArgs: {
+      ...blindWanderer.messageArgs,
+      distance: "params.askDistance",
+    },
+  };
+  const problems = catalogProblems({ ...catalog, cards: [wrong] })
+    .map((p) => `${p.key}: ${p.message}`);
+  assertEquals(problems, [
+    "card.x_curse_blind_wanderer: argument distance is params.askDistance, but condition seekers_far_from_hider takes its own distance as $distance (costs[0].params)",
+  ]);
 });

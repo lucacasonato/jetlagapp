@@ -1,9 +1,14 @@
-// The `:jl:*` functions (05 §15.2): durations, distances and date-times.
+// The `:jl:*` functions (05 §15.2): durations, distances, speeds and date-times.
 // `formatDuration`, `formatDistance` and `formatDatetime` are the plain
 // functions for places that format a value outside a message (a timer
 // display), so the output is identical.
 
-import { lengthIn, type PairedLength, type UnitSystem } from "@jetlag/rules";
+import {
+  lengthIn,
+  type PairedLength,
+  speedIn,
+  type UnitSystem,
+} from "@jetlag/rules";
 import { balance } from "@jetlag/time";
 import { isVal, unwrap, val } from "./functions.ts";
 import { cached, localeDir } from "./intl.ts";
@@ -14,6 +19,7 @@ import {
   type FormatContext,
   MsgError,
   type Options,
+  type SpeedOperand,
   type Val,
 } from "./types.ts";
 
@@ -289,6 +295,65 @@ export function jlDistance(
     localeDir(c.locale),
     value,
     () => formatDistance(value as DistanceOperand, options, c),
+    options,
+  );
+}
+
+// --- :jl:speed ------------------------------------------------------------
+
+const SPEED_DISPLAYS = ["short", "long"] as const;
+
+const INTL_SPEED_UNIT = {
+  "mph": "mile-per-hour",
+  "km/h": "kilometer-per-hour",
+} as const;
+
+/**
+ * Formats a speed printed in both unit systems (`PairedSpeed`). The member
+ * for the game's unit system is used and never converted. `display`: `short`
+ * (default) writes `mph` and `km/h`, `long` spells the unit out.
+ */
+export function formatSpeed(
+  speed: SpeedOperand,
+  options: Options,
+  c: FormatContext,
+): string {
+  const display = optionString(options, "display", SPEED_DISPLAYS, "short");
+  const member = speedIn(speed, c.units ?? localeUnits(c.locale));
+  const unit = INTL_SPEED_UNIT[member.unit as keyof typeof INTL_SPEED_UNIT] as
+    | string
+    | undefined;
+  if (unit === undefined || typeof member.value !== "number") {
+    throw new MsgError("bad-operand", "Input is not a speed");
+  }
+  const unitOptions = {
+    style: "unit",
+    unit,
+    unitDisplay: display,
+    maximumFractionDigits: 2,
+  } as const;
+  return cached(
+    "nf",
+    c.locale,
+    unitOptions,
+    () => new Intl.NumberFormat(c.locale, unitOptions),
+  ).format(member.value);
+}
+
+export function jlSpeed(c: FormatContext, operand: unknown, o: Options): Val {
+  const { value, options: base } = unwrap(operand);
+  const options = merged(base, o);
+  if (
+    typeof value !== "object" || value === null ||
+    !("imperial" in value) || !("metric" in value)
+  ) {
+    throw new MsgError("bad-operand", "Input is not a speed");
+  }
+  return val(
+    "jl:speed",
+    localeDir(c.locale),
+    value,
+    () => formatSpeed(value as SpeedOperand, options, c),
     options,
   );
 }
