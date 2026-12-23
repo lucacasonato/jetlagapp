@@ -18,8 +18,9 @@ export type WorkerMapData = {
   readonly streets?: readonly StreetWay[];
   /**
    * Describes the DEM. The worker's `createDem` turns it into a reader. The
-   * DEM tile reader is a later task (TODO(MAP-DEM)); without one, sea-level
-   * constraints need the seekers' elevation in the question.
+   * default worker reads the bytes of the map's DEM file (a `Uint8Array`);
+   * without a DEM, sea-level constraints need the seekers' elevation in the
+   * question.
    */
   readonly dem?: unknown;
 };

@@ -7,6 +7,7 @@ export {
   GeoMaps,
   MEMORY_FACTOR,
   noExtras,
+  storeExtras,
 } from "./maps.ts";
 export type {
   ExtrasLoader,

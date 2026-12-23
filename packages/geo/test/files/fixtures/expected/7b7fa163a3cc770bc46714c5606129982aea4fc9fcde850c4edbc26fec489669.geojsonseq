@@ -1,0 +1,1 @@
+{ "type": "Feature", "properties": { "id": "w301", "name": null }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 7.4, 43.776981 ], [ 7.5, 43.776981 ] ] ] } }

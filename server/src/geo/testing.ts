@@ -7,6 +7,11 @@ import {
   parseMapManifest,
   sha256Hex,
 } from "@jetlag/geo/format";
+import {
+  fixture,
+  fixtureText,
+  physicalManifest,
+} from "../../../packages/geo/src/test-support/files.ts";
 import type { MemoryBlobStore } from "../drivers/blob.ts";
 import {
   buildGoldenMap,
@@ -71,7 +76,7 @@ export async function publishBundle(
   return manifestKey;
 }
 
-/** The golden map's layer files, streets and DEM, as the layer readers (GEO-07) will give them. */
+/** The golden map's layer files, streets and DEM, as the layer readers give them. */
 export function goldenExtras(golden: GoldenMap): MapExtras {
   return {
     layers: golden.layers,
@@ -83,4 +88,27 @@ export function goldenExtras(golden: GoldenMap): MapExtras {
 /** The same map under another version id, to fill the cache. */
 export function otherVersion(bundle: MapBundle, letter: string): MapBundle {
   return { ...bundle, mapVersionId: `mv_${letter.repeat(64)}` as never };
+}
+
+/**
+ * A map version the map pipeline built (coastline, water, border, streets and
+ * DEM of a made-up place), published as the pipeline does. Returns its id.
+ */
+export async function publishPipelineMap(
+  store: MemoryBlobStore,
+): Promise<string> {
+  const manifest = physicalManifest();
+  for (const file of manifest.files) {
+    // The fixtures hold what the geo engine reads, not the basemap.
+    if (file.status !== "present" || file.role === "basemap") continue;
+    const name = file.path.split("/").at(-1)!;
+    await store.put(file.path, fixture(`physical/${name}`));
+  }
+  const name =
+    "74697301afb95f4eaf2f3bdc00f7d9e481dce891816f82836cfe57d4bf7b5e5a.manifest.json";
+  await store.put(
+    `maps/pm/${manifest.mapVersionId}/${name}`,
+    new TextEncoder().encode(fixtureText(`physical/${name}`)),
+  );
+  return manifest.mapVersionId;
 }

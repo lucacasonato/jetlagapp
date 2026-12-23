@@ -1,0 +1,54 @@
+{
+  "layer:coastline": {
+    "ids": [
+      "caa9bd9694795",
+      "c4196481520ef",
+      "c694b19495cd2",
+      "c5f28b61b4ec5"
+    ],
+    "sha256": "4b79f298ea72544428a42db5fb7f9e84c8e924e0126f230333b402bfb8717eb8"
+  },
+  "layer:international_border": {
+    "ids": [
+      "w301"
+    ],
+    "sha256": "35321fe808d5352bebe7c70664c601011af7565578824cfec9ec72f9b81b46dd"
+  },
+  "layer:body_of_water": {
+    "ids": [
+      "a402",
+      "seaea89e16c4046"
+    ],
+    "sha256": "2a437962bfd9bcd566a92a43b61e377fe6425a7961b385fa4f86234c343ea0f9"
+  },
+  "streets": {
+    "ids": [
+      "s404",
+      "s403",
+      "s401"
+    ],
+    "sha256": "e3a4a1868f15a0438ea53667aa2c75b1c6ddd240914b6b094163d7cc3de0b309"
+  },
+  "layer:admin_division_2": {
+    "count": 36,
+    "sha256": "24adfe2ebebebbfdcac49e3e0d5fd1a3615a9e6ba221280a3b62e39995cfce84"
+  },
+  "layer:admin_border_1": {
+    "count": 40,
+    "sha256": "cfad933a9c77e76cd317f2ad0259fae98342a3e62eeb1a5a8d8949515f2ef191"
+  },
+  "bbox": [
+    "d2-10",
+    "d2-11",
+    "d2-01",
+    "d2-00"
+  ],
+  "dem": [
+    0,
+    100.02098464249866,
+    250.11166372417938,
+    10.242116053414065,
+    321.8688314477331,
+    0
+  ]
+}
