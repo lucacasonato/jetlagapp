@@ -1,5 +1,5 @@
 import type { Clock } from "@jetlag/time";
-import type { Auth } from "./auth/mod.ts";
+import { AccountData, type Auth } from "./auth/mod.ts";
 import {
   type DeadlineSource,
   DeployState,
@@ -13,6 +13,7 @@ import { DevRoutes } from "./dev.ts";
 import { createClock, createDrivers, type Drivers } from "./drivers/mod.ts";
 import { S3ObjectStorage } from "./drivers/s3.ts";
 import type { SimTime } from "./game/time-source.ts";
+import { JobRunner } from "./jobs/runner.ts";
 import { Logger } from "./log.ts";
 import { MapBuilds } from "./maps/builds.ts";
 import { JobQueue } from "./media/jobs.ts";
@@ -88,12 +89,13 @@ export function startServer(
       (config.appEnv === "local" || config.appEnv === "test")
     ? new MapBuilds({ client: new PipelineClient(config.mapPipeline), logger })
     : undefined;
+  const caCert = config.s3?.caFile === undefined
+    ? undefined
+    : Deno.readTextFileSync(config.s3.caFile);
   const s3 = config.s3 !== undefined && options.storage !== undefined
     ? new S3ObjectStorage({
       ...config.s3,
-      ...(config.s3.caFile === undefined
-        ? {}
-        : { caCert: Deno.readTextFileSync(config.s3.caFile) }),
+      ...(caCert === undefined ? {} : { caCert }),
     }, clock)
     : undefined;
   const mediaStore = options.storage && new MediaStore(options.storage.main);
@@ -120,6 +122,37 @@ export function startServer(
   mediaProcessor?.start();
   mediaRetention?.start();
   const deployState = new DeployState();
+  // Account deletion and export need the databases and the sessions. Their
+  // files live in the bucket: without one, only accounts without files can be
+  // deleted and exports are off.
+  const bucketHttp = caCert === undefined
+    ? undefined
+    : Deno.createHttpClient({ caCerts: [caCert] });
+  const auth = typeof options.auth === "function"
+    ? options.auth(drivers, logger)
+    : options.auth;
+  let jobs: JobRunner | undefined;
+  let accountData: AccountData | undefined;
+  if (options.storage !== undefined && auth !== undefined) {
+    accountData = new AccountData({
+      main: options.storage.main,
+      ephemeral: options.storage.ephemeral,
+      clock,
+      sessions: auth.sessions,
+      mailer: drivers.mailer,
+      storage: s3,
+      logger,
+      tempDir: `${config.dataDir}/tmp`,
+      ...(bucketHttp && {
+        fetch: (input: string | URL | Request, init?: RequestInit) =>
+          fetch(input, { ...init, client: bucketHttp } as RequestInit),
+      }),
+    });
+    jobs = new JobRunner({ db: options.storage.main, clock, logger });
+    accountData.register(jobs);
+    // TODO(SRV-07b): the media worker's `media.process` handler joins this runner.
+    jobs.start();
+  }
   const app = createApp({
     logger,
     deploy: {
@@ -135,12 +168,9 @@ export function startServer(
       clock,
       trustedProxyHops: config.trustedProxyHops,
       ...(media && { media }),
+      ...(accountData && { accountData }),
     },
-    ...(options.auth === undefined ? {} : {
-      auth: typeof options.auth === "function"
-        ? options.auth(drivers, logger)
-        : options.auth,
-    }),
+    ...(auth === undefined ? {} : { auth }),
   });
 
   const tls = config.tls && {
@@ -177,6 +207,7 @@ export function startServer(
           finish: async () => {
             await mediaProcessor?.stop();
             await mediaRetention?.stop();
+            await jobs?.stop();
             await options.deploy?.hooks?.finish?.();
           },
         },
@@ -184,6 +215,7 @@ export function startServer(
         options: options.deploy?.drain,
       });
       s3?.close();
+      bucketHttp?.close();
       logger.info("server.stopped");
     },
   };

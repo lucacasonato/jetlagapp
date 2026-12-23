@@ -22,6 +22,8 @@ import { SocialService } from "./social.ts";
 import { bearerToken } from "./tokens.ts";
 import { UnlockService } from "./unlock.ts";
 
+export { AccountData, AccountDataError } from "./account-data.ts";
+export type { AccountDataOptions } from "./account-data.ts";
 export {
   AccountError,
   AccountService,

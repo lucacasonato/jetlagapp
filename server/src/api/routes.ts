@@ -2,6 +2,8 @@
 // adds their handlers here, or in a file next to this one.
 import { contract, type SocialSignIn } from "@jetlag/api";
 import {
+  type AccountData,
+  AccountDataError,
   AccountError,
   type Auth,
   MailFailedError,
@@ -76,6 +78,19 @@ async function refusals<T>(run: () => T | Promise<T>): Promise<T> {
     }
     throw error;
   }
+}
+
+/** The deletion and export service, or a 503 when this server has none. */
+function accountDataOf(context: ApiContext): AccountData {
+  const data = context.services.accountData;
+  if (data === undefined) throw problem("server.unavailable");
+  return data;
+}
+
+/** A job service that cannot run without the bucket answers 503. */
+function unavailable(error: unknown): never {
+  if (error instanceof AccountDataError) throw problem("server.unavailable");
+  throw error;
 }
 
 /** The policy guarantees a verified user. This only narrows the type. */
@@ -547,6 +562,35 @@ export const router = os.router({
       if (profile === null) throw problem("auth.unauthenticated");
       return profile;
     }),
+    delete: os.me.delete.handler(({ context }) => {
+      const user = userOf(context);
+      // TODO(AUTH-02): step-up. Deleting an account needs a fresh
+      // authentication, less than 5 minutes old (05 §5.4). Check it here and
+      // answer with a "sign in again" problem when it is missing.
+      const result = accountDataOf(context).deleteAccount(user.userId);
+      if (result === null) throw problem("auth.unauthenticated");
+      return { deletedAt: result.deletedAt };
+    }),
+    export: {
+      request: os.me.export.request.handler(async ({ context }) => {
+        try {
+          return await accountDataOf(context).requestExport(
+            userOf(context).userId,
+          );
+        } catch (error) {
+          unavailable(error);
+        }
+      }),
+      get: os.me.export.get.handler(async ({ context }) => {
+        try {
+          return await accountDataOf(context).exportStatus(
+            userOf(context).userId,
+          );
+        } catch (error) {
+          unavailable(error);
+        }
+      }),
+    },
     devices: {
       list: os.me.devices.list.handler(({ context, input }) => {
         const user = userOf(context);

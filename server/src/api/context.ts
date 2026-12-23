@@ -1,8 +1,8 @@
 import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
 import type { MediaService } from "../media/service.ts";
-import type { Auth } from "../auth/mod.ts";
 import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
+import type { AccountData, Auth } from "../auth/mod.ts";
 import type { IdempotencyStore } from "./idempotency.ts";
 
 /** A signed-in person, identified by the session behind the access token. */
@@ -101,6 +101,8 @@ export interface ApiServices {
   access: AccessResolver;
   rateLimiter: RateLimiter;
   idempotency: IdempotencyStore;
+  /** Account deletion and export. Without it those routes answer 503. */
+  accountData?: AccountData;
   /** Media uploads. Without it the media routes answer 503. */
   media?: MediaService;
   catchup?: StreamCatchupService;

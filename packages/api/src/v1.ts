@@ -4,6 +4,8 @@ import { zDuration, zInstant } from "@jetlag/time";
 import { z } from "zod";
 import {
   pushRegistration,
+  zAccountDeletion,
+  zDataExport,
   zDevice,
   zOpaqueToken,
   zProfile,
@@ -163,6 +165,34 @@ export const contract = defineContract({
       input: zProfileUpdate,
       output: zProfile,
     }),
+    delete: route({
+      method: "DELETE",
+      path: "/v1/me",
+      summary: "Delete the account and its personal data",
+      tags: ["me"],
+      policy: { kind: "user", verified: true, rateLimit: "user.default" },
+      output: zAccountDeletion,
+    }),
+    export: {
+      request: route({
+        method: "POST",
+        path: "/v1/me/export",
+        summary: "Start an export of the account's data",
+        tags: ["me"],
+        policy: { kind: "user", verified: true, rateLimit: "user.default" },
+        output: zDataExport,
+        errors: problemErrors("server.unavailable"),
+      }),
+      get: route({
+        method: "GET",
+        path: "/v1/me/export",
+        summary: "State of the latest export, with a download link when ready",
+        tags: ["me"],
+        policy: { kind: "user", verified: true },
+        output: zDataExport,
+        errors: problemErrors("server.unavailable"),
+      }),
+    },
     devices: {
       list: route({
         method: "GET",
