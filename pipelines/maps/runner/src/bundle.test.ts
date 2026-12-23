@@ -24,7 +24,7 @@ Deno.test("the version id depends on inputs, snapshot and pipeline version", asy
   );
   assert(
     id !==
-      await versionIdOf(TEST_INPUTS, { ...snapshot, pipelineVersion: "2" }),
+      await versionIdOf(TEST_INPUTS, { ...snapshot, pipelineVersion: "99" }),
   );
   assert(
     id !== await versionIdOf(

@@ -1,4 +1,5 @@
 import type { BBoxDeg } from "@jetlag/maps-protocol";
+import { type FeatureTools, ProcessFeatureTools } from "./features/tools.ts";
 
 /** What the build needs from the command-line tools. Tests replace it with a fake. */
 export interface Tools {
@@ -17,6 +18,8 @@ export interface Tools {
   ): Promise<void>;
   /** Versions of every tool in the image. */
   versions(): Promise<Record<string, string>>;
+  /** MAP-04a: admin divisions and point categories. */
+  readonly features: FeatureTools;
 }
 
 export class ToolError extends Error {
@@ -67,6 +70,8 @@ async function exec(
 const bboxArg = (b: BBoxDeg) => b.join(",");
 
 export class ProcessTools implements Tools {
+  readonly features: FeatureTools = new ProcessFeatureTools(exec);
+
   async replicationTimestamp(pbf: string): Promise<Temporal.Instant> {
     const header = await exec("osmium", [
       "fileinfo",

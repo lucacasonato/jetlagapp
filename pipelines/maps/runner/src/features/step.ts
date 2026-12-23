@@ -1,0 +1,345 @@
+// The `features` part of the `layers` step: admin divisions (02 §1.8) and the
+// point and line categories (02 §1.9, §1.10). It reads the unclipped OSM
+// extract, because boundaries and large parks must be whole to assemble.
+//
+// TODO(MAP-06b): re-apply curation decisions here. Today every candidate is
+// rated by the rules alone and the review queue is only flagged.
+import type { LayerFileKey } from "@jetlag/geo/format";
+import type { BBoxDeg, BuildInputs } from "@jetlag/maps-protocol";
+import {
+  type AdminPolygon,
+  countryOf,
+  coveragePct,
+  defaultsFor,
+  type Division,
+  evaluateRules,
+  GAME_LEVELS,
+  type GameLevel,
+} from "./admin.ts";
+import { buildCandidates, type CategoryResult } from "./candidates.ts";
+import { FEATURE_CATEGORY_KEYS, osmFilters } from "./categories.ts";
+import type { Geometry } from "./geometry.ts";
+import {
+  readOsmFeatures,
+  readSeq,
+  toQuantizedMultiLine,
+  toQuantizedMultiPolygon,
+  writeSeq,
+} from "./seq.ts";
+import { loadSignals } from "./signals.ts";
+import type { FeatureTools } from "./tools.ts";
+import type { ObjectStore } from "../store.ts";
+
+/** Geometry of layer files is simplified to 1 m (`LAYER_FILE_REQUIREMENTS`). */
+const SIMPLIFY_M = 1;
+/** Objects up to 100 m outside the border still show as "outside" in the queue. */
+const PAD_DEG = 0.002;
+const ADMIN_TAGS = [
+  "name",
+  "admin_level",
+  "boundary",
+  "type",
+  "ISO3166-1",
+  "ISO3166-1:alpha2",
+  "ISO3166-2",
+];
+
+export interface DivisionReport {
+  level: GameLevel;
+  applicable: boolean;
+  /** The author's name for the level, when set. */
+  name?: string;
+  coveragePct: number;
+  /** Polygons in the layer. */
+  count: number;
+  /** The rules are the country default, not the author's. */
+  fromDefault: boolean;
+}
+
+export interface LayerOutput {
+  layer: LayerFileKey;
+  /** FlatGeobuf in the work directory. */
+  path: string;
+  features: number;
+}
+
+export interface FeatureStepResult {
+  categories: CategoryResult[];
+  divisions: DivisionReport[];
+  /** ISO 3166-1 alpha-2 of the country the border centre lies in. */
+  country?: string;
+  /** Country defaults were used and the country is not one the table knows. */
+  genericAdminDefaults: boolean;
+  layers: LayerOutput[];
+}
+
+export interface FeatureStepArgs {
+  inputs: BuildInputs;
+  /** The unclipped regional extract. */
+  source: string;
+  work: string;
+  store: ObjectStore;
+  tools: FeatureTools;
+  progress: (code: string, count?: number) => void;
+}
+
+function pad(bbox: BBoxDeg): BBoxDeg {
+  return [
+    Math.max(-180, bbox[0] - PAD_DEG),
+    Math.max(-90, bbox[1] - PAD_DEG),
+    Math.min(180, bbox[2] + PAD_DEG),
+    Math.min(90, bbox[3] + PAD_DEG),
+  ];
+}
+
+function intOrUndefined(v: unknown): number | undefined {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+async function readAdmin(path: string): Promise<AdminPolygon[]> {
+  const out: AdminPolygon[] = [];
+  for await (const { geometry, properties: p } of readSeq(path)) {
+    if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon") {
+      continue;
+    }
+    const type = String(p["@type"]);
+    const id = intOrUndefined(p["@id"]);
+    // Closed ways that carry boundary tags are parts of relations: skip them.
+    if (id === undefined || type !== "relation") continue;
+    const osmLevel = intOrUndefined(p.admin_level);
+    if (osmLevel === undefined) continue;
+    const iso = p["ISO3166-1:alpha2"] ?? p["ISO3166-1"] ??
+      (typeof p["ISO3166-2"] === "string"
+        ? p["ISO3166-2"].split("-")[0]
+        : undefined);
+    const name = typeof p.name === "string" && p.name !== ""
+      ? p.name
+      : undefined;
+    out.push({
+      ref: `osm:r${id}`,
+      relationId: id,
+      osmLevel,
+      ...(name === undefined ? {} : { name }),
+      ...(typeof iso === "string" ? { iso } : {}),
+      geometry,
+    });
+  }
+  return out.sort((a, b) => (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0));
+}
+
+async function readCustom(path: string): Promise<AdminPolygon[]> {
+  const out: AdminPolygon[] = [];
+  for await (const { geometry, properties: p } of readSeq(path)) {
+    out.push({
+      ref: String(p.ref),
+      ruleIndex: Number(p.rule),
+      gameLevel: Number(p.level),
+      ...(typeof p.name === "string" && p.name !== "" ? { name: p.name } : {}),
+      geometry,
+    });
+  }
+  return out;
+}
+
+export async function runFeatureStep(
+  args: FeatureStepArgs,
+): Promise<FeatureStepResult> {
+  const { inputs, source, work, store, tools, progress } = args;
+  const bbox = inputs.border.bbox;
+  const signals = await loadSignals(store, inputs.signals, inputs.region);
+  const layers: LayerOutput[] = [];
+
+  // ---- Categories ----
+  const enabled = FEATURE_CATEGORY_KEYS.filter((key) =>
+    inputs.categories?.[key]?.enabled !== false
+  );
+  progress("features.export");
+  const poiSeq = enabled.length === 0 ? undefined : await tools.exportOsm(
+    source,
+    work,
+    "poi",
+    pad(bbox),
+    osmFilters(enabled),
+  );
+  const osm = poiSeq ? await readOsmFeatures(poiSeq) : [];
+  progress("features.objects", osm.length);
+
+  const built = buildCandidates({
+    features: osm,
+    bbox,
+    config: inputs.categories,
+    signals,
+  });
+  const categories = FEATURE_CATEGORY_KEYS.map((key) => built.get(key)!);
+  for (const c of categories) {
+    progress(
+      `features.category.${c.key}`,
+      c.candidates.filter((x) => x.status === "included").length,
+    );
+  }
+
+  // The high-speed line layer: the included ways, clipped to the border.
+  const hsl = categories.find((c) => c.key === "high_speed_line")!;
+  const hslIds = new Set(
+    hsl.candidates.filter((c) => c.status === "included").map((c) => c.id),
+  );
+  if (hslIds.size > 0) {
+    const lines = osm.filter((f) =>
+      hslIds.has(f.ref) && f.geometry.type === "LineString"
+    );
+    const input = `${work}/high_speed_line.in.geojsonseq`;
+    const clipped = `${work}/high_speed_line.clipped.geojsonseq`;
+    await writeSeq(
+      input,
+      lines.map((f) => ({
+        geometry: f.geometry,
+        properties: {
+          id: f.ref,
+          ...(f.tags.name === undefined ? {} : { name: f.tags.name }),
+        },
+      })),
+    );
+    await tools.clip(input, clipped, bbox, "line", SIMPLIFY_M);
+    const features = [];
+    for await (const { geometry, properties } of readSeq(clipped)) {
+      const coordinates = toQuantizedMultiLine(geometry);
+      if (!coordinates) continue;
+      features.push({
+        geometry: { type: "MultiLineString", coordinates },
+        properties: {
+          id: String(properties.id),
+          ...(typeof properties.name === "string"
+            ? { name: properties.name }
+            : {}),
+        },
+      });
+    }
+    features.sort((a, b) => (a.properties.id < b.properties.id ? -1 : 1));
+    const layerSeq = `${work}/high_speed_line.layer.geojsonseq`;
+    if (await writeSeq(layerSeq, features) > 0) {
+      const path = `${work}/layer-high_speed_line.fgb`;
+      await tools.toFlatGeobuf(layerSeq, path, "high_speed_line", "line");
+      layers.push({
+        layer: "high_speed_line",
+        path,
+        features: features.length,
+      });
+    }
+  }
+
+  // ---- Admin divisions ----
+  progress("features.admin");
+  const adminSeq = await tools.exportOsm(
+    source,
+    work,
+    "admin",
+    bbox,
+    ["r/boundary=administrative"],
+    { tags: ADMIN_TAGS, polygonsOnly: true },
+  );
+  const adminClipped = `${work}/admin.clipped.geojsonseq`;
+  await tools.clip(adminSeq, adminClipped, bbox, "polygon", SIMPLIFY_M);
+  const polygons = await readAdmin(adminClipped);
+
+  // Author polygons go through the same clipping.
+  const customIn: {
+    geometry: Geometry;
+    properties: Record<string, unknown>;
+  }[] = [];
+  for (const level of GAME_LEVELS) {
+    const config = inputs.adminLevels?.[String(level) as "1"];
+    config?.rules.forEach((rule, ruleIndex) => {
+      if (rule.kind !== "custom") return;
+      rule.features.features.forEach((f, i) => {
+        customIn.push({
+          geometry: f.geometry as Geometry,
+          properties: {
+            ref: `custom:${level}:${ruleIndex}:${i}`,
+            level,
+            rule: ruleIndex,
+            ...(f.properties?.name ? { name: f.properties.name } : {}),
+          },
+        });
+      });
+    });
+  }
+  let custom: AdminPolygon[] = [];
+  if (customIn.length > 0) {
+    const input = `${work}/custom.in.geojsonseq`;
+    const clipped = `${work}/custom.clipped.geojsonseq`;
+    await writeSeq(input, customIn);
+    await tools.clip(input, clipped, bbox, "polygon", SIMPLIFY_M);
+    custom = await readCustom(clipped);
+  }
+
+  const country = countryOf(polygons, bbox);
+  const defaults = defaultsFor(country);
+  const divisions: DivisionReport[] = [];
+  let usedDefaults = false;
+  for (const level of GAME_LEVELS) {
+    const config = inputs.adminLevels?.[String(level) as "1"];
+    const rules = config ? config.rules : defaults.rules[level];
+    const { divisions: found, notApplicable } = evaluateRules(
+      rules,
+      polygons,
+      custom.filter((p) => p.gameLevel === level),
+    );
+    // A default that finds nothing here means "no such division", not a gap.
+    const applicable = !notApplicable &&
+      (config !== undefined || found.length > 0);
+    if (!config) usedDefaults = true;
+    divisions.push({
+      level,
+      applicable,
+      ...(config?.name === undefined ? {} : { name: config.name }),
+      coveragePct: applicable ? coveragePct(bbox, found) : 0,
+      count: applicable ? found.length : 0,
+      fromDefault: config === undefined,
+    });
+    progress(`features.admin.level.${level}`, found.length);
+    if (applicable && found.length > 0) {
+      const layer = `admin_division_${level}` as LayerFileKey;
+      const written = await writeDivisionLayer(
+        tools,
+        work,
+        layer,
+        level,
+        found,
+      );
+      if (written) layers.push(written);
+    }
+  }
+
+  return {
+    categories,
+    divisions,
+    ...(country === undefined ? {} : { country }),
+    genericAdminDefaults: usedDefaults && !defaults.known,
+    layers,
+  };
+}
+
+async function writeDivisionLayer(
+  tools: FeatureTools,
+  work: string,
+  layer: LayerFileKey,
+  level: GameLevel,
+  divisions: readonly Division[],
+): Promise<LayerOutput | null> {
+  const features = [];
+  for (const d of divisions) {
+    const coordinates = toQuantizedMultiPolygon(d.geometry);
+    if (!coordinates) continue;
+    features.push({
+      geometry: { type: "MultiPolygon", coordinates },
+      properties: { id: d.id, name: d.name ?? d.id, level },
+    });
+  }
+  if (features.length === 0) return null;
+  const seq = `${work}/${layer}.geojsonseq`;
+  await writeSeq(seq, features);
+  const path = `${work}/layer-${layer}.fgb`;
+  await tools.toFlatGeobuf(seq, path, layer, "polygon");
+  return { layer, path, features: features.length };
+}
