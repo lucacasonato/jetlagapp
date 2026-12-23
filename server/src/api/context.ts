@@ -1,5 +1,6 @@
 import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
+import type { MediaService } from "../media/service.ts";
 import type { IdempotencyStore } from "./idempotency.ts";
 
 /** A signed-in person. Sessions are AUTH-01. */
@@ -69,6 +70,8 @@ export interface ApiServices {
   access: AccessResolver;
   rateLimiter: RateLimiter;
   idempotency: IdempotencyStore;
+  /** Media uploads. Without it the media routes answer 503. */
+  media?: MediaService;
   /** Base URL of the problem `type` URIs. */
   problemTypeBase: string;
 }

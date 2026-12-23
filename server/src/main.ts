@@ -60,6 +60,7 @@ async function main(): Promise<void> {
   const server = startServer(config, {
     readiness: storageReadiness(storage),
     clock: time.clock,
+    storage,
   });
   for (const database of ["main", "ephemeral"] as const) {
     server.logger.info("db.migrated", {

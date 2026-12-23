@@ -22,6 +22,9 @@ import main0005 from "../../migrations/main/0005_event_store.sql" with {
 import main0006 from "../../migrations/main/0006_media_ops.sql" with {
   type: "text",
 };
+import main0007 from "../../migrations/main/0007_media_thumb_hash.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -36,6 +39,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0004_rooms_games": main0004,
   "0005_event_store": main0005,
   "0006_media_ops": main0006,
+  "0007_media_thumb_hash": main0007,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({

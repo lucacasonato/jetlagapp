@@ -3,6 +3,7 @@
 import { zInstant } from "@jetlag/time";
 import { z } from "zod";
 import { defineContract, route } from "./contract.ts";
+import { mediaRoutes } from "./media.ts";
 
 export const contract = defineContract({
   server: {
@@ -18,6 +19,7 @@ export const contract = defineContract({
       }),
     }),
   },
+  media: mediaRoutes,
   me: {
     // TODO(AUTH-01): the full profile.
     get: route({

@@ -20,6 +20,10 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
   expect(doc["openapi"]).toMatch(/^3\.1\./);
   expect(Object.keys(doc["paths"]).sort()).toEqual([
     "/v1/me",
+    "/v1/media",
+    "/v1/media/{id}",
+    "/v1/media/{id}/complete",
+    "/v1/media/{id}/upload",
     "/v1/server/status",
   ]);
 });
