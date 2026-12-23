@@ -9,14 +9,17 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 21 / 138
-- Merging (reviewed, queued for the merge worker): 7
-- In progress: 5
-- Blocked: 1 (partly)
+- Done: 31 / 138
+- Merging (PRs open): NAT-01 #26, MAP-02 #30, SRV-03 #33, I18N-05 #34
+- In progress: 10, plus a fix worker
+- Blocked: `main` is red on `deno task check` (two merge interactions:
+  RULES-05 + SRV-04 visibility type, and I18N-02's `i18n:check` over
+  I18N-04's content). PR #35 fixes both; open PRs and newly unblocked
+  tasks (GEO-04, GEO-05) wait for it.
 
 Merging is done by a dedicated merge worker: PRs for all reviewed tasks are
-opened at once, CI runs in parallel, and each green PR is squash-merged on
-GitHub. The coordinator reviews and starts tasks.
+opened, CI runs in parallel, and each green PR is squash-merged on GitHub.
+The merge worker reports each merge or failure to the coordinator.
 
 ## Tasks
 
@@ -41,7 +44,7 @@ GitHub. The coordinator reviews and starts tasks.
 | `DS-02` | Design system | done | #19 | Storybook 11 with triptych and toggles. Linux visual baselines are generated in CI on first run. |
 | `GEO-01` | Geo | done | #16 | Karney geodesics, kdbush/flatbush indexes, bundle reader. |
 | `I18N-01` | Client | done | #17 | MF2 compiler and runtime. CI failure fixed: golden tests no longer depend on ICU data; Deno pinned to 2.9.5. |
-| `PLAT-05` | Platform | merging | | Railway project `jetlagapp` (EU West): staging and production, `api` service, volume, 5 buckets; staging serves `/readyz`. Railway GitHub app now has repo access; after merge the worker attaches `main` → staging auto-deploy. Production can't start until real drivers exist. |
+| `PLAT-05` | Platform | done | #25 | Railway project, staging and production, api with volume, 5 buckets. A follow-up worker is attaching `main` → staging auto-deploy now that the GitHub app has access. |
 | `GEO-02` | Geo | done | #18 | 277 golden answer cases; run as GEO-03/04 implement answers. |
 
 | `RULES-03b` | Rules | done | #20 | 80 expansion cards and presets. Balanced preset adjusted in RULES-03c (R13). |
@@ -52,11 +55,20 @@ GitHub. The coordinator reviews and starts tasks.
 | `I18N-02` | Platform | merging | | Release gate `deno task i18n:release`; `messages/VOICE.md` written. Tree-shaken reachability waits for the web build. |
 | `GEO-03` | Geo | merging | | 155 golden cases pass (radar, thermometer, measuring, admin divisions). DEM and FlatGeobuf readers still needed (later task). |
 | `I18N-04` | Content | merging | | Drafts from the rulebook, all `draft`. Product owner review list in `content/en/REVIEW_NOTES.md`: rulebook text that conflicts with V2-1 ("your mapping app", Google Maps, compass), six literal numbers the catalog can't hold yet (e.g. high-speed rail speeds), wording the agent wrote. |
-| `I18N-05` | Content | in progress | | Same as I18N-04. |
+| `I18N-05` | Content | merging | | 50 articles, 504 draft messages, rendered for every size and unit system. Product owner: decide on the mapping-apps article (contradicts V2-1; banner added), metric gaps (found distance, ½ mile). Follow-up needed: move its review file to the I18N-02 format, and fix the compiler typing of `.match $units`. |
+| `CI-gallery` | Platform | merging | | Gallery job in its own workflow, runs only on gallery-relevant paths (incl. `mise.toml`). `ci.yml` skips when only `plan/`, `rules/` or `PLAN.md` change (Markdown, workflows and native dirs still trigger it: fmt and NAT-01's config test read them). |
 | `PLAT-04` | Platform | waiting | | Needs `NAT-01` merged. |
-| `RULES-03c` | Rules | in progress | | 12 base + 24 expansion curses (R13). |
-| `RULES-05b` | Rules | waiting | | New follow-up (R14 hiding-spot correction and flags, R15 outage grace). Needs `RULES-05` and `SRV-04` merged. |
+| `RULES-03c` | Rules | merging | | Balanced deck: 12 base + 24 expansion curses, 36 of 142 cards (25.4%). Dice count as app-provided, not props. |
+| `RULES-05b` | Rules | in progress | | R14 hiding spot and flags, R15 run outage grace. |
 
+| `RULES-06` | Rules | in progress | |  |
+| `RULES-07` | Rules | in progress | |  |
+| `DS-03` | Design system | in progress | | Includes the Svelte lint port (from PLAT-02) and the V2-17 import rule. |
+| `SRV-08` | Server | in progress | |  |
+| `TEST-01b` | Geo | in progress | |  |
+| `PLAT-07` | Platform | in progress | | Off-Railway backup target still to be chosen (PLAN Q21). |
+| `PLAT-08` | Platform | in progress | | Pager relay destination still to be chosen. |
+| `I18N-06` | Content | in progress | | Draft from the rulebook transcription. |
 Note: three earlier PRs (#1, #6) were closed rather than merged: #1 was
 rebased before merge, #6 was opened by mistake. #12 and #13 were the
 SRV-02 and RULES-03a PRs.
