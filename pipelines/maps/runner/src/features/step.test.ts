@@ -95,6 +95,16 @@ Deno.test("categories, divisions and layer files from a small map", async () => 
     );
     assert(result.divisions[0]!.fromDefault);
 
+    // The division borders get the level 1 polygons, and none for level 2 (no divisions).
+    assertEquals(Object.keys(result.adminBorderSources), ["1"]);
+    const sources = [];
+    for await (const f of readSeq(result.adminBorderSources[1]!)) {
+      sources.push(f.properties.id);
+    }
+    assertEquals(sources, ["osm:r10", "osm:r11"]);
+    // The fast line, then the boundaries cut to the border and to the border plus a margin.
+    assertEquals(s.tools.calls.filter((c) => c === "clip").length, 3);
+
     // Layer files: the three that have features, with properties of the format.
     assertEquals(
       result.layers.map((l) => [l.layer, l.features]),
@@ -263,8 +273,10 @@ Deno.test("a build with features publishes layer files, a bundle with features a
     assertEquals(present, [
       "coastline",
       "international_border",
+      "admin_border_1",
       "admin_division_1",
       "admin_division_3",
+      "landmass",
       "high_speed_line",
       "body_of_water",
     ]);

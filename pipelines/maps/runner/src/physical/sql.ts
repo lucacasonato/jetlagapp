@@ -10,6 +10,8 @@ import {
   BORDER_COAST_TOLERANCE_M,
   BUFFER_QUAD_SEGMENTS,
   COAST_CORNER_SHARE,
+  COAST_REVIEW_MIN_M,
+  COAST_REVIEW_SHARE,
   COAST_SEGMENT_M,
   COORD_STEP_DEG,
   GREAT_LAKE_WIKIDATA,
@@ -18,6 +20,8 @@ import {
   SIMPLIFY_M,
   STREET_BUFFER_M,
   STREET_JOIN_M,
+  WATER_MIN_NAMED_M2,
+  WATER_MIN_UNNAMED_M2,
 } from "./constants.ts";
 import {
   bboxWkt,
@@ -63,6 +67,21 @@ export interface SetupInputs {
   bordersFile: string | null;
   streetsFile: string | null;
 }
+
+/** Splits lines into pieces of at most `COAST_SEGMENT_M`. Columns of `extra` are carried along. */
+function pieces(src: string, dst: string, extra: readonly string[] = []) {
+  const carry = extra.map((c) => `m.${c}, `).join("");
+  const inner = extra.map((c) => `${c}, `).join("");
+  return `CREATE OR REPLACE TABLE ${dst} AS
+SELECT ${carry}ST_LineSubstring(m.g, t.i::DOUBLE / m.n, (t.i + 1)::DOUBLE / m.n) AS g
+FROM (SELECT ${inner}g, ceil(ST_Length(g) / ${COAST_SEGMENT_M}.0)::INTEGER AS n
+      FROM ${src} WHERE ST_Length(g) > 0) m,
+     LATERAL generate_series(0, m.n - 1) AS t(i);
+`;
+}
+
+const hashId = (prefix: string) =>
+  `'${prefix}' || substr(md5(ST_AsText(ST_ReducePrecision(g, 0.01))), 1, 12)`;
 
 function loadJson(
   table: string,
@@ -167,6 +186,27 @@ ${
 export function coastlineSql(p: SqlParams): string {
   const r = p.widthM / 2;
   const q = BUFFER_QUAD_SEGMENTS;
+  // The zones for the review band use the corner buffer of the main width, so
+  // that the zone of a wider channel always lies inside the zone of a narrower one.
+  const zone = (suffix: string, open: number) => `
+CREATE OR REPLACE TABLE opened_parts${suffix} AS
+SELECT unnest(ST_Dump(ST_Buffer(ST_Buffer(ST_SimplifyPreserveTopology(g, ${SIMPLIFY_M}.0), ${-open}, ${q}), ${open}, ${q}))).geom AS g
+FROM water_all;
+
+CREATE OR REPLACE TABLE coastal_zone${suffix} AS
+SELECT ST_Buffer(COALESCE(ST_Union_Agg(p.g), ${EMPTY_POLYGON}), ${
+    r * COAST_CORNER_SHARE
+  }, ${q}) AS g
+FROM opened_parts${suffix} p, region r, great_lakes gl
+WHERE ST_Intersects(p.g, ST_Buffer(ST_Boundary(r.frame), ${open + 1}))
+   OR ST_Intersects(p.g, gl.g);
+`;
+  const lo = r * (1 - COAST_REVIEW_SHARE);
+  const hi = r * (1 + COAST_REVIEW_SHARE);
+  // The shore inside `zone` and the border, as lines.
+  const shore = (zoneSql: string, from: string) =>
+    `SELECT ST_Intersection(ST_Intersection(ST_Boundary(w.g), ST_Buffer(r.frame, -1.0)), ST_Intersection(${zoneSql}, k.g)) AS g
+FROM water_all w, region r, clip k, ${from}`;
   return `${preamble(p)}
 CREATE OR REPLACE TABLE water_all AS
 SELECT ST_Union(
@@ -174,22 +214,10 @@ SELECT ST_Union(
   COALESCE((SELECT ST_Union_Agg(ST_Intersection(g, r.frame)) FROM osm_water), ${EMPTY_POLYGON})
 ) AS g FROM region r, land l;
 
-CREATE OR REPLACE TABLE opened_parts AS
-SELECT unnest(ST_Dump(ST_Buffer(ST_Buffer(ST_SimplifyPreserveTopology(g, ${SIMPLIFY_M}.0), ${-r}, ${q}), ${r}, ${q}))).geom AS g
-FROM water_all;
-
 CREATE OR REPLACE TABLE great_lakes AS
 SELECT COALESCE(ST_Union_Agg(g), ${EMPTY_POLYGON}) AS g FROM osm_water
 WHERE wikidata IN (${list(GREAT_LAKE_WIKIDATA)});
-
-CREATE OR REPLACE TABLE coastal_zone AS
-SELECT ST_Buffer(COALESCE(ST_Union_Agg(p.g), ${EMPTY_POLYGON}), ${
-    r * COAST_CORNER_SHARE
-  }, ${q}) AS g
-FROM opened_parts p, region r, great_lakes gl
-WHERE ST_Intersects(p.g, ST_Buffer(ST_Boundary(r.frame), ${r + 1}))
-   OR ST_Intersects(p.g, gl.g);
-
+${zone("", r)}${zone("_lo", lo)}${zone("_hi", hi)}
 CREATE OR REPLACE TABLE coastal_water AS
 SELECT ST_Intersection(w.g, z.g) AS g FROM water_all w, coastal_zone z;
 
@@ -198,33 +226,61 @@ SELECT unnest(ST_Dump(ST_LineMerge(ST_CollectionExtract(
   ST_Intersection(ST_Intersection(ST_Boundary(w.g), ST_Buffer(r.frame, -1.0)), ST_Intersection(z.g, k.g)), 2)))).geom AS g
 FROM water_all w, region r, coastal_zone z, clip k;
 
-CREATE OR REPLACE TABLE coast_pieces AS
-SELECT ST_LineSubstring(m.g, t.i::DOUBLE / m.n, (t.i + 1)::DOUBLE / m.n) AS g
-FROM (SELECT g, ceil(ST_Length(g) / ${COAST_SEGMENT_M}.0)::INTEGER AS n
-      FROM coast_merged WHERE ST_Length(g) > 0) m,
-     LATERAL generate_series(0, m.n - 1) AS t(i);
-
+${pieces("coast_merged", "coast_pieces")}
 CREATE OR REPLACE TABLE coastline_out AS
-SELECT 'c' || substr(md5(ST_AsText(ST_ReducePrecision(g, 0.01))), 1, 12) AS id,
+SELECT ${hashId("c")} AS id,
   NULL::VARCHAR AS name, ST_Multi(to_out(g)) AS geom
 FROM coast_pieces
 WHERE NOT ST_IsEmpty(to_out(g))
 ORDER BY id;
+
+-- Review (02 §2.3 step 5): shore that is coast with a channel ${
+    100 * (1 - COAST_REVIEW_SHARE)
+  }% of the width but not with ${
+    100 * (1 + COAST_REVIEW_SHARE)
+  }%. "included" is what the main width decides.
+CREATE OR REPLACE TABLE coast_review_raw AS
+SELECT true AS included, g FROM (${
+    shore("ST_Difference(zm.g, zh.g)", "coastal_zone zm, coastal_zone_hi zh")
+  })
+UNION ALL
+SELECT false AS included, g FROM (${
+    shore("ST_Difference(zl.g, zm.g)", "coastal_zone zm, coastal_zone_lo zl")
+  });
+
+CREATE OR REPLACE TABLE coast_review_merged AS
+SELECT included, unnest(ST_Dump(ST_LineMerge(ST_CollectionExtract(g, 2)))).geom AS g
+FROM coast_review_raw;
+
+${pieces("coast_review_merged", "coast_review_pieces", ["included"])}
+CREATE OR REPLACE TABLE coast_review AS
+SELECT ${hashId("r")} AS id, included,
+  round(ST_Length(g))::INTEGER AS length_m,
+  ST_AsGeoJSON(to_out(g))::VARCHAR AS geometry
+FROM coast_review_pieces
+WHERE ST_Length(g) >= ${COAST_REVIEW_MIN_M} AND NOT ST_IsEmpty(to_out(g))
+ORDER BY id;
 `;
 }
 
+/** The review rows of the coastline, for the candidates file. */
+export const coastReviewQuery =
+  `SELECT id, included, length_m AS "lengthM", geometry FROM coast_review ORDER BY id;`;
+
 /**
- * Water bodies (02 §1.9, `body_of_water`): named OSM water polygons and the
- * sea along the coast. Named river lines are not here: the layer holds
- * polygons only.
- * Table: `water_out`.
+ * Water bodies (02 §1.9, `body_of_water`): named OSM water polygons of at
+ * least 0.1 ha and the sea along the coast. Named river lines are not here:
+ * the layer holds polygons only. Smaller named water and unnamed water of
+ * 10 ha or more are review items (medium confidence), not in the layer.
+ * Tables: `water_out`, `water_review`.
  */
 export function waterSql(p: SqlParams): string {
   return `${preamble(p)}
 CREATE OR REPLACE TABLE water_parts AS
 SELECT w.id, w.name, ST_CollectionExtract(ST_Intersection(w.g, k.g), 3) AS g
 FROM osm_water w, clip k
-WHERE w.name IS NOT NULL AND ST_Intersects(w.g, k.g)
+WHERE w.name IS NOT NULL AND ST_Area(w.g) >= ${WATER_MIN_NAMED_M2}
+  AND ST_Intersects(w.g, k.g)
 UNION ALL
 SELECT 'sea' || substr(md5(ST_AsText(ST_ReducePrecision(s.g, 0.01))), 1, 12), NULL::VARCHAR, s.g
 FROM (SELECT unnest(ST_Dump(ST_CollectionExtract(ST_Intersection(c.g, k.g), 3))).geom AS g
@@ -235,8 +291,22 @@ SELECT id, name, ST_Multi(ST_CollectionExtract(to_out(g), 3)) AS geom
 FROM water_parts
 WHERE NOT ST_IsEmpty(g) AND NOT ST_IsEmpty(to_out(g))
 ORDER BY id;
+
+CREATE OR REPLACE TABLE water_review AS
+SELECT w.id, w.name, round(ST_Area(w.g))::BIGINT AS area_m2,
+  ST_X(to_deg(ST_PointOnSurface(ST_Intersection(w.g, k.g)))) AS lon,
+  ST_Y(to_deg(ST_PointOnSurface(ST_Intersection(w.g, k.g)))) AS lat
+FROM osm_water w, clip k
+WHERE ST_Intersects(w.g, k.g)
+  AND ((w.name IS NOT NULL AND ST_Area(w.g) < ${WATER_MIN_NAMED_M2})
+    OR (w.name IS NULL AND ST_Area(w.g) >= ${WATER_MIN_UNNAMED_M2}))
+ORDER BY w.id;
 `;
 }
+
+/** The review rows of the water bodies, for the candidates file. */
+export const waterReviewQuery =
+  `SELECT id, name, area_m2 AS "areaM2", lon, lat FROM water_review ORDER BY id;`;
 
 /**
  * International borders (02 §1.9, §2.3): admin_level 2 boundary ways, on land
@@ -295,6 +365,78 @@ CREATE OR REPLACE TABLE streets_out AS
 SELECT id, name, highway, ST_Multi(ST_CollectionExtract(g, 2)) AS geom
 FROM street_clipped
 WHERE NOT ST_IsEmpty(ST_CollectionExtract(g, 2))
+ORDER BY id;
+`;
+}
+
+/**
+ * Borders between divisions of game level 1 or 2 (02 §1.9, §2.3): the
+ * boundary lines of the division polygons, on land only, minus the stretches
+ * along the coast and minus the edge of the map. `file` holds the polygons cut
+ * to the border plus a margin, so that the edge of the border only shows up
+ * where a division really ends there. Needs the tables of `bordersSql`.
+ * Table: `admin_border_{level}_out`.
+ */
+export function adminBorderSql(
+  p: SqlParams,
+  level: 1 | 2,
+  file: string,
+): string {
+  const t = `admin_border_${level}`;
+  return `${preamble(p)}
+CREATE OR REPLACE TABLE ${t}_src AS
+SELECT ST_MakeValid(to_m(geom)) AS g FROM ST_Read(${sqlString(file)});
+
+CREATE OR REPLACE TABLE ${t}_lines AS
+SELECT unnest(ST_Dump(ST_LineMerge(ST_CollectionExtract(
+  ST_Intersection(ST_Difference(ST_Intersection(b.g, l.g), m.g), k.g), 2)))).geom AS g
+FROM (SELECT ST_Union_Agg(ST_Boundary(g)) AS g FROM ${t}_src) b, land l, coast_mask m, clip k;
+
+${pieces(`${t}_lines`, `${t}_pieces`)}
+CREATE OR REPLACE TABLE ${t}_out AS
+SELECT ${
+    hashId(`ab${level}`)
+  } AS id, NULL::VARCHAR AS name, ST_Multi(to_out(g)) AS geom
+FROM ${t}_pieces
+WHERE NOT ST_IsEmpty(to_out(g))
+ORDER BY id;
+`;
+}
+
+/**
+ * Landmasses (02 §2.3): connected land inside the working frame, cut to the
+ * border. Land in a hole of a larger landmass (an island in an inland sea)
+ * joins that landmass. Needs `land` and `clip`.
+ * Table: `landmass_out`.
+ */
+export function landmassSql(p: SqlParams): string {
+  return `${preamble(p)}
+CREATE OR REPLACE TABLE land_parts AS
+SELECT row_number() OVER (ORDER BY ST_XMin(g), ST_YMin(g), ST_Area(g))::INTEGER AS n, g,
+  ST_XMin(g) AS x0, ST_YMin(g) AS y0, ST_XMax(g) AS x1, ST_YMax(g) AS y1, ST_Area(g) AS area
+FROM (SELECT unnest(ST_Dump(g)).geom AS g FROM land);
+
+CREATE OR REPLACE TABLE land_roots AS
+SELECT a.n, a.g, COALESCE((
+  SELECT b.n FROM land_parts b
+  WHERE b.n <> a.n AND b.area > a.area
+    AND b.x0 <= a.x0 AND b.y0 <= a.y0 AND b.x1 >= a.x1 AND b.y1 >= a.y1
+    AND ST_Contains(ST_MakePolygon(ST_ExteriorRing(b.g)), a.g)
+  ORDER BY b.area DESC, b.n LIMIT 1), a.n) AS root
+FROM land_parts a;
+
+CREATE OR REPLACE TABLE land_masses AS
+SELECT root, ST_Union_Agg(g) AS g FROM land_roots GROUP BY root;
+
+CREATE OR REPLACE TABLE landmass_parts AS
+SELECT ST_CollectionExtract(ST_Intersection(m.g, k.g), 3) AS g
+FROM land_masses m, clip k WHERE ST_Intersects(m.g, k.g);
+
+CREATE OR REPLACE TABLE landmass_out AS
+SELECT ${hashId("l")} AS id, NULL::VARCHAR AS name,
+  ST_Multi(ST_CollectionExtract(to_out(g), 3)) AS geom
+FROM landmass_parts
+WHERE NOT ST_IsEmpty(g) AND NOT ST_IsEmpty(to_out(g))
 ORDER BY id;
 `;
 }

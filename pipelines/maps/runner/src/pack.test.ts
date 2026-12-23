@@ -31,6 +31,7 @@ Deno.test("a build publishes a pack manifest that lists every file", async () =>
       "bundle",
       "layer:coastline",
       "layer:international_border",
+      "layer:landmass",
       "layer:body_of_water",
       "streets",
       "dem",
@@ -92,6 +93,7 @@ Deno.test("a new version publishes the delta from the previous one", async () =>
     assertEquals(delta.reuse.map((r) => r.id), [
       "layer:coastline",
       "layer:international_border",
+      "layer:landmass",
       "layer:body_of_water",
       "streets",
       "dem",

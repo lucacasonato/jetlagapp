@@ -25,6 +25,15 @@ export const COAST_CORNER_SHARE = 0.5;
 /** Coastline features are cut into pieces of at most this length. */
 export const COAST_SEGMENT_M = 5_000;
 
+/**
+ * Coast whose narrowest channel is within this share of the width (either
+ * way) goes to the review queue (02 §2.3 step 5).
+ */
+export const COAST_REVIEW_SHARE = 0.2;
+
+/** Doubtful shore shorter than this is the rounding of a harbour corner, not a decision. */
+export const COAST_REVIEW_MIN_M = 50;
+
 /** Segments of a circle quadrant in buffers. 16 keeps the error near 1 m at r = 800 m. */
 export const BUFFER_QUAD_SEGMENTS = 16;
 
@@ -69,6 +78,12 @@ export const GREAT_LAKE_WIKIDATA = [
   "Q5492", // Lake Erie
   "Q1062", // Lake Ontario
 ] as const;
+
+/** Named water below this area is a review item, not in the layer (02 §1.9: 0.1 ha). */
+export const WATER_MIN_NAMED_M2 = 1_000;
+
+/** Unnamed water from this area up is a review item (02 §1.9: 10 ha). */
+export const WATER_MIN_UNNAMED_M2 = 100_000;
 
 /** Highway classes that are not walkable streets (02 §1.9). */
 export const NON_STREET_HIGHWAYS = [
