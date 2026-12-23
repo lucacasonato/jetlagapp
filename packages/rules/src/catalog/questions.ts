@@ -10,9 +10,12 @@ import {
   ft,
   type ImperialLength,
   km,
+  kmh,
   m,
   mi,
+  mph,
   type PairedLength,
+  type PairedSpeed,
   type Size,
 } from "../units.ts";
 import { MAP_LAYER_IDS, type MapLayerId } from "./map-layers.ts";
@@ -59,6 +62,12 @@ export type { MapLayerId };
 export type QuestionMeasure =
   | PairedLength
   | { readonly imperial: ImperialLength; readonly metric: null };
+
+/**
+ * A number printed in a question's specification, for content to use as a
+ * message argument.
+ */
+export type QuestionValue = number | PairedLength | PairedSpeed;
 
 /** Cards the hider draws and keeps for one answered question. */
 export type QuestionReward = {
@@ -125,6 +134,11 @@ export interface QuestionDef {
    * content to use as message arguments.
    */
   readonly measures?: readonly QuestionMeasure[];
+  /**
+   * Other numbers the specification prints (a speed, a zoom factor), by the
+   * name of the message argument. Not `param`, the question's own distance.
+   */
+  readonly params?: Readonly<Record<string, QuestionValue>>;
 }
 
 const ALL: readonly Size[] = ["S", "M", "L"];
@@ -242,6 +256,7 @@ type Extra = {
   preconditions?: readonly QuestionPrecondition[];
   seekerInputs?: readonly SeekerInputSpec[];
   measures?: readonly QuestionMeasure[];
+  params?: Readonly<Record<string, QuestionValue>>;
 };
 
 function question(
@@ -270,6 +285,7 @@ function question(
     preconditions,
     seekerInputs: extra.seekerInputs ?? [ASK_FIX],
     ...(extra.measures === undefined ? {} : { measures: extra.measures }),
+    ...(extra.params === undefined ? {} : { params: extra.params }),
   };
 }
 
@@ -296,11 +312,17 @@ const containing = (
     requiredLayers: [layer],
   });
 
-const distanceTo = (slug: string, group: QuestionGroup, layer: MapLayerId) =>
+const distanceTo = (
+  slug: string,
+  group: QuestionGroup,
+  layer: MapLayerId,
+  params?: Readonly<Record<string, QuestionValue>>,
+) =>
   question("measuring", slug, {
     group,
     computation: { kind: "measuring_distance", layer },
     requiredLayers: [layer],
+    ...(params === undefined ? {} : { params }),
   });
 
 const radar = (slug: string, param: PairedLength) =>
@@ -322,7 +344,13 @@ const photo = (
   slug: string,
   sizes: readonly Size[],
   measures?: readonly QuestionMeasure[],
-) => question("photo", slug, { sizes, ...(measures ? { measures } : {}) });
+  params?: Readonly<Record<string, QuestionValue>>,
+) =>
+  question("photo", slug, {
+    sizes,
+    ...(measures ? { measures } : {}),
+    ...(params ? { params } : {}),
+  });
 
 const tentacle = (
   slug: string,
@@ -374,9 +402,29 @@ const matching: readonly QuestionDef[] = [
   nearest("foreign_consulate", "public_utilities", L.consulate),
 ];
 
+// The EU definition of high-speed rail the rules recommend: 155 mph / 250 km/h
+// on lines built for it, about 124 mph / 200 km/h on upgraded lines.
+const HIGH_SPEED_NEW_LINE: PairedSpeed = {
+  imperial: mph(155),
+  metric: kmh(250),
+};
+const HIGH_SPEED_UPGRADED_LINE: PairedSpeed = {
+  imperial: mph(124),
+  metric: kmh(200),
+};
+// A body of water that joins the ocean counts as coast if the waterway is never
+// narrower than this (1 mi / 1.6 km).
+const COASTLINE_CHANNEL_WIDTH: PairedLength = {
+  imperial: mi(1),
+  metric: km(1.6),
+};
+
 const measuring: readonly QuestionDef[] = [
   distanceTo("commercial_airport", "transit", L.airport),
-  distanceTo("high_speed_line", "transit", L.highSpeedLines),
+  distanceTo("high_speed_line", "transit", L.highSpeedLines, {
+    newLineSpeed: HIGH_SPEED_NEW_LINE,
+    upgradedLineSpeed: HIGH_SPEED_UPGRADED_LINE,
+  }),
   distanceTo("rail_station", "transit", L.railStations),
   distanceTo("international_border", "borders", L.borderInternational),
   distanceTo("admin_1_border", "borders", L.borderAdmin1),
@@ -387,7 +435,9 @@ const measuring: readonly QuestionDef[] = [
     requiredLayers: [L.dem],
   }),
   distanceTo("body_of_water", "natural", L.waterNamed),
-  distanceTo("coastline", "natural", L.coastline),
+  distanceTo("coastline", "natural", L.coastline, {
+    channelWidth: COASTLINE_CHANNEL_WIDTH,
+  }),
   distanceTo("mountain", "natural", L.mountain),
   distanceTo("park", "natural", L.park),
   distanceTo("amusement_park", "places_of_interest", L.amusementPark),
@@ -431,6 +481,9 @@ const thermometers: readonly QuestionDef[] = [
 // section with three distinct elements (place of worship, train platform).
 const FIVE_FT_TWO_M: PairedLength = { imperial: ft(5), metric: m(2) };
 
+// "Max 3x zoom" for the two long-range photos.
+const PHOTO_MAX_ZOOM = { maxZoom: 3 } as const;
+
 const photos: readonly QuestionDef[] = [
   photo("building_from_station", ALL),
   photo("widest_street", ALL),
@@ -448,8 +501,8 @@ const photos: readonly QuestionDef[] = [
   photo("train_platform", M_UP, [FIVE_FT_TWO_M]),
   // TODO(Q-CAT-1): the metric length is not printed in the transcription.
   photo("half_mile_streets", L_ONLY, [{ imperial: mi(0.5), metric: null }]),
-  photo("tallest_mountain_from_station", L_ONLY),
-  photo("biggest_water_in_zone", L_ONLY),
+  photo("tallest_mountain_from_station", L_ONLY, undefined, PHOTO_MAX_ZOOM),
+  photo("biggest_water_in_zone", L_ONLY, undefined, PHOTO_MAX_ZOOM),
   photo("five_buildings", L_ONLY),
 ];
 

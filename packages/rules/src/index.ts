@@ -2,14 +2,30 @@ export type {
   BySize,
   DurationBySize,
   ImperialLength,
+  ImperialSpeed,
   Length,
   MetricLength,
+  MetricSpeed,
   PairedLength,
   PairedLengthBySize,
+  PairedSpeed,
   Size,
   UnitSystem,
 } from "./units.ts";
-export { cm, forSize, ft, inch, km, lengthIn, m, mi, SIZES } from "./units.ts";
+export {
+  cm,
+  forSize,
+  ft,
+  inch,
+  km,
+  kmh,
+  lengthIn,
+  m,
+  mi,
+  mph,
+  SIZES,
+  speedIn,
+} from "./units.ts";
 export {
   BASE_HAND_LIMIT,
   BETWEEN_RUN_PLANNING_MAX,

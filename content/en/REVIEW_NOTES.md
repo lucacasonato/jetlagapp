@@ -36,8 +36,7 @@ CI: `tools/i18n/src/content.test.ts` runs `checkContent` (`content.ts`). It
 fails when a catalog ID has no key, when a key has no catalog ID, when a message
 uses a variable the catalog entry does not have (or the wrong kind of value),
 when a catalog argument is used by no message, and when a message has a literal
-number followed by a unit (except the list in "Numbers the catalog does not
-hold").
+number followed by a unit (except the list in "Numbers kept as prose").
 
 ## Q-CAT items
 
@@ -142,24 +141,30 @@ a rewrite or a cut.
 - Unguided Tourist keeps Google Street View (Q-RULE-29: card content, not the
   referee map).
 
-## Numbers the catalog does not hold
+## Numbers kept as prose
 
-V2-6: numbers and units are arguments. These messages still have a literal
-number and unit, because the catalog has no value to point at. They are listed
-in `KNOWN_LITERAL_UNITS` in `tools/i18n/src/content.ts`. A new literal fails CI.
-They need a catalog value in the Rules lane (a `params` entry or a `measures`
-entry), then the message can use it.
+V2-6: numbers and units are arguments. A message may keep a literal number and
+unit only when it is prose and not a game value. They are listed in
+`KNOWN_LITERAL_UNITS` in `tools/i18n/src/literal_units.ts`. A new literal fails
+CI.
 
-- `card.curse_cairn.text`: "stand for at least 5 seconds" (also "five seconds"
-  spelled out in the same card text).
-- `card.curse_ransom_note.clarification`: the thermometer example "Went 5 mi (10
-  km)". Printed as a paired value.
-- `question.measuring.coastline.clarification`: "never less than 1 mi (1.6 km)
-  across". Printed as a paired value.
-- `question.measuring.high_speed_line.clarification`: 155 mph (250 km/h) and 124
-  mph (200 km/h). `PairedLength` cannot hold a speed.
-- `question.photo.tallest_mountain_from_station.clarification`,
-  `question.photo.biggest_water_in_zone.clarification`: "Max 3x zoom".
+- `card.curse_ransom_note.clarification`: the example question "Went 5 mi (10
+  km). Hotter/colder?". It is an example of cut-out text, not a thermometer
+  distance (the thermometer values are 0.5, 3, 10 and 50 mi). The rulebook
+  prints it as a pair, so a metric room still sees both numbers.
+- `card.x_curse_strider.text`: the example "3 miles" in the sentence.
+- `card.x_curse_okaihau_express.clarification`: the lyrics ("30 miles", "10
+  miles an hour"). Song text, not a rules value.
+
+These used to be in the list and now take catalog values (RULES-03d):
+
+- Cairn: `params.standTime` (5 seconds), both mentions in the card text. The
+  printed "five seconds" now reads "5 seconds".
+- Coastline: `params.channelWidth` (1 mi / 1.6 km), shown for one unit system.
+- High-speed rail: `params.newLineSpeed` (155 mph / 250 km/h) and
+  `params.upgradedLineSpeed` (124 mph / 200 km/h), with `:jl:speed`.
+- Tallest mountain, biggest body of water: `params.maxZoom` (3), as "{$maxZoom
+  :integer}x zoom".
 
 Literal numbers with no unit, kept as printed, some of which repeat catalog
 values and could drift from them:
@@ -287,21 +292,22 @@ Check against the physical expansion:
   a duration, the message renders it, so "the next {duration}" reads "the next 1
   hour" in some sizes (Post Office, Curious Explorer, Plagued Word).
 
-### Numbers the catalog does not hold (expansion)
+### Expansion numbers (RULES-03d)
 
-Literal number and unit, in `KNOWN_LITERAL_UNITS`:
+Bound to catalog values: Runner "5 seconds" (`params.stillTime`), Impenetrable
+Fog "the next hour" (`effects[0].duration`, reads "the next 1 hour"), Tiny Home
+"50% extra" (`params.bonus`, `:percent`) and Prosperous Home "by 50%"
+(`params.expansion`, `:percent`). Blind Wanderer: `$distance` is the casting
+condition's distance, `$askDistance` the distance for the next question.
 
-- `card.x_curse_runner.clarification`: "5 seconds" (both feet down).
+Kept as prose (listed under "Numbers kept as prose" above):
+
 - `card.x_curse_strider.text`: the example "3 miles".
 - `card.x_curse_okaihau_express.clarification`: lyrics "30 miles" and "10 miles
   an hour". Song text, not a rules value.
 
 Literal numbers kept as printed, with no argument in the catalog:
 
-- Tiny Home "50% extra" and Prosperous Home "by 50%" (the catalog has factors
-  1.5 and 0.5 but no `messageArgs`).
-- Impenetrable Fog "For the next hour" (`effects[0].duration` exists, no
-  `messageArgs`).
 - Counts written as words: "three questions" (Void, Chasm, Trickster,
   Freewheeler), "three extra cards" (Gilded Inquiry), "three times in a row"
   (Oracle), "three cards" (Empty Mind), "three attempts" (Pong), "five cards"

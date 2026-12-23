@@ -413,6 +413,9 @@ const CURSES: readonly CardDef[] = [
     count: 1,
     hasClarification: true,
     lock: "gating",
+    messageArgs: { standTime: "params.standTime" },
+    // How long the tower must stand before the next rock is added.
+    params: { standTime: seconds(5) },
     costs: [
       {
         type: "physical",

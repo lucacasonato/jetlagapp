@@ -7,6 +7,7 @@ export type OperandKind =
   | "string"
   | "duration"
   | "distance"
+  | "speed"
   | "datetime";
 
 export type OptionSpec =
@@ -114,6 +115,12 @@ export const FUNCTIONS: Readonly<Record<string, FunctionSpec>> = {
     operand: "distance",
     selector: false,
     options: { display: oneOf("fraction", "value", "long") },
+  },
+  "jl:speed": {
+    impl: "jlSpeed",
+    operand: "speed",
+    selector: false,
+    options: { display: oneOf("short", "long") },
   },
   "jl:datetime": {
     impl: "jlDatetime",

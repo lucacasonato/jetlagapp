@@ -142,6 +142,10 @@ const CURSES: readonly CardDef[] = [
     count: 1,
     hasClarification: true,
     notInEndGame: true,
+    messageArgs: { bonus: "params.bonus" },
+    // The extra value of held time bonuses, as a ratio. One plus this is the
+    // `score` multiplier below.
+    params: { bonus: 0.5 },
     costs: [{ type: "zone_radius", factor: 0.5, mustBeInsideNewZone: true }],
     effects: [
       { type: "zone_radius", factor: 0.5 },
@@ -225,6 +229,7 @@ const CURSES: readonly CardDef[] = [
     kind: "curse",
     count: 1,
     hasClarification: true,
+    messageArgs: { duration: "effects[0].duration" },
     costs: [{ type: "dice", sides: 6, noEffectOn: [1, 3, 5] }],
     effects: [{
       type: "timed_restriction",
@@ -316,7 +321,10 @@ const CURSES: readonly CardDef[] = [
     messageArgs: {
       duration: "effects[0].duration",
       minutes: "costs[0].atLeast",
+      stillTime: "params.stillTime",
     },
+    // How long both feet must stay on the ground to count as being still.
+    params: { stillTime: seconds(5) },
     costs: [{ type: "discard_time_minutes", atLeast: mins(4, 6, 10) }],
     effects: [{
       type: "timed_restriction",
@@ -518,7 +526,13 @@ const CURSES: readonly CardDef[] = [
     kind: "curse",
     count: 1,
     hasClarification: true,
-    messageArgs: { minutes: "costs[0].atLeast" },
+    messageArgs: {
+      minutes: "costs[0].atLeast",
+      expansion: "params.expansion",
+    },
+    // The growth of the hiding zone radius, as a ratio. One plus this is the
+    // `zone_radius` factor below.
+    params: { expansion: 0.5 },
     costs: [{ type: "discard_time_minutes", atLeast: mins(10, 15, 20) }],
     effects: [{ type: "zone_radius", factor: 1.5 }],
   }),
@@ -847,9 +861,12 @@ const CURSES: readonly CardDef[] = [
     kind: "curse",
     count: 1,
     lock: "gating",
+    // `distance` is the casting condition's, as in every condition label
+    // (`condition.seekers_far_from_hider.label`). The distance the seekers
+    // must keep when they ask is `askDistance`.
     messageArgs: {
-      distance: "params.askDistance",
-      minDistance: "costs[0].params.minDistance",
+      distance: "costs[0].params.minDistance",
+      askDistance: "params.askDistance",
     },
     params: { askDistance: distBySize([1, 2], [3, 5], [10, 15]) },
     costs: [{

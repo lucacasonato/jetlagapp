@@ -352,6 +352,43 @@ describe("curse values by size and unit", () => {
     expect(dist(ask, "metric")).toEqual([2, 5, 15]);
   });
 
+  test("Blind Wanderer: $distance is the casting condition's distance", () => {
+    const c = card("x_curse_blind_wanderer");
+    expect(c.messageArgs).toEqual({
+      distance: "costs[0].params.minDistance",
+      askDistance: "params.askDistance",
+    });
+    expect(resolveCatalogRef(c, c.messageArgs["distance"]!)).not.toBe(
+      resolveCatalogRef(c, c.messageArgs["askDistance"]!),
+    );
+  });
+
+  test("Runner stillness, Fog duration, Tiny and Prosperous Home percentages", () => {
+    const runner = card("x_curse_runner");
+    expect(runner.messageArgs["stillTime"]).toBe("params.stillTime");
+    expect((runner.params?.["stillTime"] as Temporal.Duration).toString())
+      .toBe("PT5S");
+    const fog = card("x_curse_impenetrable_fog");
+    expect(
+      (resolveCatalogRef(
+        fog,
+        fog.messageArgs["duration"]!,
+      ) as Temporal.Duration)
+        .toString(),
+    ).toBe("PT1H");
+    // The ratios the messages show agree with the numbers the rules use.
+    const tiny = card("x_curse_tiny_home");
+    const score = tiny.effects.find((e) => e.type === "score");
+    expect(1 + (tiny.params?.["bonus"] as number)).toBe(
+      score?.type === "score" ? score.value : undefined,
+    );
+    const prosperous = card("x_curse_prosperous_home");
+    const radius = prosperous.effects.find((e) => e.type === "zone_radius");
+    expect(1 + (prosperous.params?.["expansion"] as number)).toBe(
+      radius?.type === "zone_radius" ? radius.factor : undefined,
+    );
+  });
+
   test("Plagued Word", () => {
     const e = card("x_curse_plagued_word").effects[0];
     if (e?.type !== "question_area_ban") throw new Error("area ban");

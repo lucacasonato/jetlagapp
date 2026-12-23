@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
-import type { PairedLength } from "@jetlag/rules";
+import type { PairedLength, PairedSpeed } from "@jetlag/rules";
 import type { TimeZoneId } from "@jetlag/time";
 import {
   formatDatetime as formatDatetimeRaw,
   formatDistance,
   formatDuration,
+  formatSpeed,
 } from "./jl.ts";
 import { Out, pick, plain } from "./runtime.ts";
 import { integer, string } from "./functions.ts";
@@ -82,6 +83,22 @@ test(":jl:distance uses the locale's units outside a game", () => {
     "2 mi",
   );
   expect(formatDistance({ metres: 3200 }, {}, { locale: "de" })).toBe("3,2 km");
+});
+
+test(":jl:speed picks the paired value and never converts", () => {
+  const rail: PairedSpeed = {
+    imperial: { unit: "mph", value: 155 },
+    metric: { unit: "km/h", value: 250 },
+  };
+  expect(formatSpeed(rail, {}, EN)).toBe("155 mph");
+  expect(formatSpeed(rail, {}, METRIC)).toBe("250 km/h");
+  expect(formatSpeed(rail, { display: "long" }, EN)).toBe("155 miles per hour");
+  expect(formatSpeed(rail, { display: "long" }, METRIC)).toBe(
+    "250 kilometers per hour",
+  );
+  expect(formatSpeed(rail, {}, { locale: "en-US" })).toBe("155 mph");
+  expect(formatSpeed(rail, {}, { locale: "de" })).toBe("250 km/h");
+  expect(() => formatSpeed(rail, { display: "tiny" }, EN)).toThrow();
 });
 
 test(":jl:datetime formats in the room zone, not the device zone", () => {

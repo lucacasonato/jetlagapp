@@ -49,8 +49,9 @@ const RESERVED = new Set(
     "await async arguments eval undefined NaN Infinity " +
     // Names the generated module imports or declares itself.
     "Out plain ev pick string number integer percent offset implicit " +
-    "jlDuration jlDistance jlDatetime Temporal MessageArgs MessageKey " +
-    "FormatContext Msg MsgParts MsgParam DistanceOperand DateTimeOperand")
+    "jlDuration jlDistance jlSpeed jlDatetime Temporal MessageArgs MessageKey " +
+    "FormatContext Msg MsgParts MsgParam DistanceOperand SpeedOperand " +
+    "DateTimeOperand")
     .split(" "),
 );
 
@@ -145,6 +146,9 @@ class MessageCompiler {
       case "distance":
         this.typeImports.add("DistanceOperand");
         return "DistanceOperand";
+      case "speed":
+        this.typeImports.add("SpeedOperand");
+        return "SpeedOperand";
       case "datetime":
         this.typeImports.add("DateTimeOperand");
         return "DateTimeOperand";

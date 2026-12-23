@@ -13,6 +13,8 @@
   "test.distance.value": "{$d :jl:distance display=value}",
   "test.distance.long": "{$d :jl:distance display=long}",
   "test.distance.away": "Seekers are {$d :jl:distance} away.",
+  "test.speed": "Minimum speed of {$speed :jl:speed} on new lines.",
+  "test.speed.long": "{$speed :jl:speed display=long}",
   "test.count": ".input {$count :integer} .match $count one {{Waiting for {$count} player}} * {{Waiting for {$count} players}}",
   "test.count.exact": ".input {$count :integer} .match $count 0 {{Nobody is waiting}} 1 {{Just one is waiting}} one {{plural one}} * {{{$count} are waiting}}",
   "test.ordinal": ".input {$n :integer select=ordinal} .match $n one {{{$n}st}} two {{{$n}nd}} few {{{$n}rd}} * {{{$n}th}}",
