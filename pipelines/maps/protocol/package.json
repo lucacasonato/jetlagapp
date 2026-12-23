@@ -1,0 +1,11 @@
+{
+  "name": "@jetlag/maps-protocol",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/mod.ts",
+  "dependencies": {
+    "@jetlag/geo": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

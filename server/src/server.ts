@@ -1,3 +1,5 @@
+import { BuildInputs } from "@jetlag/maps-protocol";
+import type { MapBuilds } from "./maps/builds.ts";
 import type { Logger } from "./log.ts";
 
 /** Throws if the dependency isn't usable. SRV-02 adds the SQLite checks. */
@@ -9,6 +11,12 @@ export interface ReadinessCheck {
 export interface AppOptions {
   logger: Logger;
   readiness?: readonly ReadinessCheck[];
+  /**
+   * Dev-only stub that drives a map build end to end. Routes exist only when
+   * this is set. TODO(MAP-06a): replaced by the maps API (drafts, publish,
+   * versions) with auth and entitlement checks.
+   */
+  mapBuilds?: MapBuilds;
 }
 
 export interface App {
@@ -69,6 +77,58 @@ export function createApp(options: AppOptions): App {
           ? json({ status: "ok" })
           : await readyz(),
       };
+    }
+    const builds = options.mapBuilds;
+    if (builds && pathname.startsWith("/internal/map-builds")) {
+      if (pathname === "/internal/map-builds" && request.method === "POST") {
+        const inputs = BuildInputs.safeParse(
+          (await request.json().catch(() => null) as
+            | { inputs?: unknown }
+            | null)
+            ?.inputs,
+        );
+        if (!inputs.success) {
+          return {
+            route: "map_builds.start",
+            response: json({ code: "request.invalid" }, 400),
+          };
+        }
+        const record = await builds.start(inputs.data);
+        return {
+          route: "map_builds.start",
+          response: json(
+            {
+              buildId: record.buildId,
+              inputHash: record.inputHash,
+              state: record.state,
+            },
+            202,
+          ),
+        };
+      }
+      const match = /^\/internal\/map-builds\/([^/]+)$/.exec(pathname);
+      if (match && readOnly) {
+        const record = builds.get(match[1]!);
+        if (!record) {
+          return {
+            route: "map_builds.get",
+            response: json({ code: "build.not_found" }, 404),
+          };
+        }
+        const after = Number(
+          new URL(request.url).searchParams.get("after") ?? 0,
+        );
+        return {
+          route: "map_builds.get",
+          response: json({
+            buildId: record.buildId,
+            inputHash: record.inputHash,
+            state: record.state,
+            result: record.result,
+            events: record.events.filter((e) => e.seq > after),
+          }),
+        };
+      }
     }
     // TODO(SRV-03): oRPC handler for /v1/*, RFC 9457 errors.
     // Unmatched paths are labelled "unmatched" so tokens in URLs never reach logs.

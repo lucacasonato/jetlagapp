@@ -1,0 +1,9 @@
+.git
+.claude
+.local
+**/node_modules
+plan
+rules
+PLAN.md
+**/dist
+**/out

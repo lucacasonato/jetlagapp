@@ -1,0 +1,12 @@
+{
+  "name": "@jetlag/maps-pipeline",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jetlag/geo": "workspace:*",
+    "@jetlag/maps-protocol": "workspace:*",
+    "aws4fetch": "1.0.20",
+    "zod": "4.6.7"
+  }
+}

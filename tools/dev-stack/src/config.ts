@@ -18,13 +18,19 @@ export const PORTS = {
   s3: 9443,
   mailpitUi: 8025,
   mailpitSmtp: 1025,
+  /** Map pipeline container, published through the `s3` service (`compose.yaml`). */
+  pipeline: 8090,
 } as const;
 
 export const URLS = {
   api: `https://localhost:${PORTS.api}`,
   s3: `https://localhost:${PORTS.s3}`,
   mailpit: `http://localhost:${PORTS.mailpitUi}`,
+  pipeline: `http://localhost:${PORTS.pipeline}`,
 } as const;
+
+/** Must match `PIPELINE_TOKEN` of the `map-pipeline` service in `compose.yaml`. */
+export const PIPELINE_TOKEN = "jetlag-dev-pipeline-token";
 
 /** Must match the flags of the `s3` service in `compose.yaml`. */
 export const S3_CREDENTIALS = {

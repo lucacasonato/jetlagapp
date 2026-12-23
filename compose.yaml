@@ -19,6 +19,8 @@ services:
       - /data
     ports:
       - "127.0.0.1:9443:9443"
+      # The map pipeline shares this container's network (see `map-pipeline`).
+      - "127.0.0.1:8090:8090"
     volumes:
       - ./.local/tls:/tls:ro
       - s3-data:/data
@@ -31,6 +33,30 @@ services:
       - "127.0.0.1:1025:1025"
     environment:
       MP_MAX_MESSAGES: "500"
+
+  # Map pipeline (02 §2.1): osmium, GDAL, DuckDB, tippecanoe, pmtiles and the
+  # Deno program. Opt-in because the image takes a few minutes to build:
+  # `pnpm dev:stack --pipeline`. It shares the network of `s3`, so
+  # `https://localhost:9443` is the bucket with its mkcert certificate and the
+  # pipeline's own port 8090 is published by `s3` above.
+  map-pipeline:
+    profiles: ["pipeline"]
+    build:
+      context: .
+      dockerfile: pipelines/maps/Dockerfile
+    image: jetlag-map-pipeline:dev
+    network_mode: "service:s3"
+    depends_on:
+      - s3
+    environment:
+      PORT: "8090"
+      PIPELINE_TOKEN: jetlag-dev-pipeline-token
+      S3_ENDPOINT: https://localhost:9443
+      S3_ACCESS_KEY_ID: jetlag-dev
+      S3_SECRET_ACCESS_KEY: jetlag-dev-secret
+      DENO_CERT: /tls/rootCA.pem
+    volumes:
+      - ./.local/tls/rootCA.pem:/tls/rootCA.pem:ro
 
 volumes:
   s3-data:

@@ -1,0 +1,5 @@
+{
+  "name": "@jetlag/maps-pipeline",
+  "version": "0.0.0",
+  "exports": "./src/main.ts"
+}

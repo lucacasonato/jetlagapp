@@ -1,0 +1,100 @@
+import { BuildRequest } from "@jetlag/maps-protocol";
+import { runBuild } from "./build.ts";
+import { ConfigError, parseConfig } from "./config.ts";
+import { createHandler } from "./http.ts";
+import { JobManager } from "./jobs.ts";
+import { createLogger } from "./log.ts";
+import { selftest } from "./selftest.ts";
+import { S3Store } from "./store.ts";
+import { ProcessTools } from "./tools.ts";
+
+const USAGE = `usage: maps-pipeline <command>
+
+  serve                 HTTP service for the api (default)
+  run <request.json>    run one build request, print its events as NDJSON
+  selftest              build the fixture map offline with the tools in this image
+  doctor                print the versions of the tools in this image
+`;
+
+const now = () => Temporal.Now.instant();
+
+function services() {
+  const config = parseConfig(Deno.env.toObject());
+  const logger = createLogger(now);
+  const store = new S3Store(config.s3);
+  const tools = new ProcessTools();
+  const deps = { store, tools, config, now, logger };
+  return { config, logger, deps };
+}
+
+async function serve(): Promise<void> {
+  const { config, logger, deps } = services();
+  const jobs = new JobManager({
+    run: (request, emit) => runBuild(request, deps, emit),
+    now,
+    logger,
+    concurrency: config.concurrency,
+  });
+  const server = Deno.serve({
+    hostname: config.host,
+    port: config.port,
+    onListen: (addr) => logger.info("server.listening", { port: addr.port }),
+  }, createHandler({ jobs, token: config.token }));
+
+  const stop = async () => {
+    logger.info("server.draining");
+    // New jobs are refused, running ones finish, then the connections close.
+    await jobs.drain();
+    await server.shutdown();
+    Deno.exit(0);
+  };
+  Deno.addSignalListener("SIGTERM", stop);
+  Deno.addSignalListener("SIGINT", stop);
+  await server.finished;
+}
+
+async function runOne(file: string): Promise<void> {
+  const { deps } = services();
+  const request = BuildRequest.parse(JSON.parse(await Deno.readTextFile(file)));
+  let seq = 0;
+  const summary = await runBuild(request, deps, (body) => {
+    console.log(JSON.stringify({ seq: ++seq, at: now().toString(), ...body }));
+  });
+  console.log(JSON.stringify({ type: "summary", ...summary }));
+}
+
+async function doctor(): Promise<void> {
+  const versions = await new ProcessTools().versions();
+  console.log(JSON.stringify(versions, null, 2));
+  if (Object.values(versions).some((v) => v === "missing" || v === "error")) {
+    Deno.exit(1);
+  }
+}
+
+async function main(): Promise<void> {
+  const [command = "serve", ...rest] = Deno.args;
+  try {
+    switch (command) {
+      case "serve":
+        return await serve();
+      case "run":
+        if (!rest[0]) throw new Error(USAGE);
+        return await runOne(rest[0]);
+      case "selftest":
+        return await selftest(Deno.env.get("FIXTURES_DIR") ?? "/opt/fixtures");
+      case "doctor":
+        return await doctor();
+      default:
+        throw new Error(USAGE);
+    }
+  } catch (error) {
+    console.error(
+      error instanceof ConfigError || error instanceof Error
+        ? error.message
+        : String(error),
+    );
+    Deno.exit(1);
+  }
+}
+
+if (import.meta.main) await main();

@@ -2,6 +2,8 @@ import type { Clock } from "@jetlag/time";
 import type { Config } from "./config.ts";
 import { createClock, createDrivers, type Drivers } from "./drivers/mod.ts";
 import { Logger } from "./log.ts";
+import { MapBuilds } from "./maps/builds.ts";
+import { PipelineClient } from "./maps/pipeline-client.ts";
 import { createApp } from "./server.ts";
 import type { App, ReadinessCheck } from "./server.ts";
 
@@ -40,7 +42,12 @@ export function startServer(
     otelEnabled: config.otelEnabled,
   });
   const drivers = createDrivers(config, clock);
-  const app = createApp({ logger, readiness: options.readiness });
+  // The stub routes are for local runs and tests only (see `AppOptions.mapBuilds`).
+  const mapBuilds = config.mapPipeline &&
+      (config.appEnv === "local" || config.appEnv === "test")
+    ? new MapBuilds({ client: new PipelineClient(config.mapPipeline), logger })
+    : undefined;
+  const app = createApp({ logger, readiness: options.readiness, mapBuilds });
 
   const tls = config.tls && {
     cert: Deno.readTextFileSync(config.tls.certFile),

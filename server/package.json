@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@jetlag/rules": "workspace:*",
+    "@jetlag/maps-protocol": "workspace:*",
     "@jetlag/time": "workspace:*",
     "@opentelemetry/api": "1.10.0",
     "zod": "4.6.7"
