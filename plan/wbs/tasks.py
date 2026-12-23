@@ -160,6 +160,10 @@ TASKS = [
      "PLAN R13; 01 §5.6",
      "The balanced preset keeps 12 base curses and 24 expansion curses (about 25% curses), both chosen by the R13 filter, with tests for the resulting ratio.",
      ["RULES-03b"]),
+    ("RULES-03d", "rules", "S", "Catalog values for numbers still literal in content",
+     "01 §0.6; 00 V2-6",
+     "The card and question catalogs hold the values content currently states literally (high-speed rail speeds, Cairn and Runner durations, coastline width, zoom factors, Tiny/Prosperous Home percentages, Impenetrable Fog duration), content binds them as MF2 arguments, Blind Wanderer gets its own condition arguments, and `KNOWN_LITERAL_UNITS` shrinks to prose examples only.",
+     ["RULES-03b", "I18N-06"]),
     ("RULES-04", "rules", "L", "Game lifecycle, clocks, pauses and game days",
      "01 §2.3, §2.8, §3.1–3.2, §3.7–3.8; 00 V2-13",
      "Game, pause and game-day state machines and the three clocks follow the what-pauses-what matrix. Resume needs the pauser plus one member per side or a confirmed host force-resume. Game-day start by host or one confirmation per team. Hard-out ends the game. Each transition has scenario tests on the `FakeClock`.",
@@ -248,6 +252,10 @@ TASKS = [
      ["GEO-04"]),
 
     # ---------------- MAP ----------------
+    ("GEO-07", "geo", "M", "Layer file readers for the geo engine",
+     "02 §2.5; 05 §2.5",
+     "`@jetlag/geo` reads the pipeline's FlatGeobuf layer files, the street file and the Terrarium PMTiles DEM into the `AnswerMap` the answer engine uses, with tests against fixture artifacts produced by the map pipeline.",
+     ["GEO-04", "MAP-04b"]),
     ("MAP-01", "maps", "M", "Map artifact contract and synthetic map generator",
      "02 §1.1, §2.5–2.6",
      "Schemas for the map bundle, layer files and manifest are published in a package, with a generator that emits a synthetic map (small and Japan-scale) in that format.",

@@ -147,9 +147,9 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | Lane | Tasks | S / M / L | Waves active |
 |---|---|---|---|
 | **Platform** | 17 | 5 / 12 / 0 | 1–8 |
-| **Rules** | 20 | 4 / 12 / 4 | 2–9 |
+| **Rules** | 21 | 5 / 12 / 4 | 2–9 |
 | **Server** | 17 | 2 / 14 / 1 | 2–6 |
-| **Geo and map rendering** | 12 | 1 / 7 / 4 | 3–9 |
+| **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 12 | 2 / 6 / 4 | 2–9 |
 | **Design system** | 12 | 0 / 6 / 6 | 2–7 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
@@ -158,7 +158,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 137 tasks (28 S, 85 M, 24 L) in 11 waves.
+Total: 139 tasks (29 S, 86 M, 24 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -210,6 +210,7 @@ Total: 137 tasks (28 S, 85 M, 24 L) in 11 waves.
 | `RULES-05b` | Hiding-spot correction, station flags and run outage grace | Rules | S | PLAN R14, R15; 01 §3, §8.2 | `CorrectHidingSpot` works once per run within 30 m and inside the zone, station distance warns at 150 m and audit-flags at 300 m, and the run machine handles the outage-grace intent for found-claim auto-confirm only. Scenario tests cover each. | `RULES-05`, `SRV-04` | 5 |
 | `RULES-06` | Questions engine | Rules | L | 01 §2.5, §3.4, §4.3–4.8 | Ask validation (one pending, disabled reasons, repeat cost), deadlines with reminders at T−2 min, T−30 s, T+0 and every 2 min, overdue pausing the hider clock, computed/asserted/human answers through a `GeoPort` interface, veto and randomize, two-phase thermometer, null and cannot-answer. Scenario tests use a fake `GeoPort`. | `RULES-02`, `RULES-05` | 5 |
 | `RULES-07` | Deck, hand, rewards and scoring | Rules | M | 01 §6, §7 | Shuffle and draw-keep offers, hand limit with forced overflow, reward modifier order, settlement and the exact score formula order, winner and tie rules pass tests, including Duplicate at round end. | `RULES-03a`, `RULES-05` | 5 |
+| `RULES-03d` | Catalog values for numbers still literal in content | Rules | S | 01 §0.6; 00 V2-6 | The card and question catalogs hold the values content currently states literally (high-speed rail speeds, Cairn and Runner durations, coastline width, zoom factors, Tiny/Prosperous Home percentages, Impenetrable Fog duration), content binds them as MF2 arguments, Blind Wanderer gets its own condition arguments, and `KNOWN_LITERAL_UNITS` shrinks to prose examples only. | `I18N-06` | 6 |
 | `RULES-08` | Powerups and the Move window | Rules | M | 01 §2.7, §5.3, §6.5 | Veto, randomize, discard/draw, expand, duplicate and Move (window state machine, hider clock paused, seekers frozen, station reveal, pending deadline frozen) pass tests. | `RULES-06`, `RULES-07` | 6 |
 | `RULES-09` | Curse framework | Rules | L | 01 §2.6, §3.5, §5.4 | Curse state machine, all casting-cost types (discards, minutes of time bonuses, evidence, computed or asserted conditions via ports), the curse lock, timers, cooldowns, clear conditions, penalty watches and next-question constraints work with two reference curses. | `RULES-06`, `RULES-07` | 6 |
 | `RULES-10a` | Base curses: question-gating and next-question | Rules | M | 01 §5.5 | Every base curse that blocks questions until cleared or constrains the next question is implemented with its edge cases from 01 §10. | `RULES-09` | 7 |
@@ -230,6 +231,7 @@ Total: 137 tasks (28 S, 85 M, 24 L) in 11 waves.
 | `GEO-04` | Answers: nearest-feature matching, landmass, streets, transit, tentacles | Geo and map rendering | L | 02 §4.2, §4.8; 01 §4.4 | Remaining matching variants and tentacles match the golden fixtures, and every answer returns its explanation data for `AnswerExplanationVisual`. | `GEO-03` | 5 |
 | `GEO-05` | Curse conditions and classifiers | Geo and map rendering | M | 02 §5.4–5.6 | Computable curse conditions from 02 §5.5, on/off-transit and in-zone classifiers, end-game detection with debounce, U-Turn next station and time-trap pass-through match fixtures. | `GEO-03` | 5 |
 | `GEO-06` | Seeker elimination engine | Geo and map rendering | L | 02 §4.1, §4.3–4.5 | In a Web Worker, station-level elimination from public answers (per-constraint overlap, strict mode after end game, implicit constraints) and mask polygons match fixtures. It never takes hider data as input (type-level). | `GEO-04` | 6 |
+| `GEO-07` | Layer file readers for the geo engine | Geo and map rendering | M | 02 §2.5; 05 §2.5 | `@jetlag/geo` reads the pipeline's FlatGeobuf layer files, the street file and the Terrarium PMTiles DEM into the `AnswerMap` the answer engine uses, with tests against fixture artifacts produced by the map pipeline. | `GEO-04`, `MAP-04b` | 6 |
 
 ### MAP — Map pipeline and authoring backend
 
@@ -408,7 +410,7 @@ flowchart LR
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
 | 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
-| 6 | 21 | `CLI-02a`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
+| 6 | 23 | `CLI-02a`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
 | 7 | 18 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
 | 8 | 11 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
 | 9 | 13 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16` |
@@ -495,6 +497,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   classDef ext stroke-dasharray: 5 5
+  I18N_06["I18N-06"]:::ext
   PLAT_01["PLAT-01"]:::ext
   SRV_04["SRV-04"]:::ext
   RULES_01["RULES-01<br/>Rules foundations"]
@@ -506,6 +509,7 @@ flowchart LR
   RULES_03a["RULES-03a<br/>Base card catalog and deck composition"]
   RULES_03b["RULES-03b<br/>Expansion card catalog data"]
   RULES_03c["RULES-03c<br/>Balanced expansion preset per R13"]
+  RULES_03d["RULES-03d<br/>Catalog values for numbers still literal in content"]
   RULES_05b["RULES-05b<br/>Hiding-spot correction, station flags and run outage grace"]
   RULES_07["RULES-07<br/>Deck, hand, rewards and scoring"]
   RULES_08["RULES-08<br/>Powerups and the Move window"]
@@ -527,6 +531,7 @@ flowchart LR
   RULES_01 --> RULES_03a
   RULES_03a --> RULES_03b
   RULES_03b --> RULES_03c
+  I18N_06 --> RULES_03d
   RULES_05 --> RULES_05b
   SRV_04 --> RULES_05b
   RULES_03a --> RULES_07
@@ -557,6 +562,7 @@ flowchart LR
 flowchart LR
   classDef ext stroke-dasharray: 5 5
   MAP_01["MAP-01"]:::ext
+  MAP_04b["MAP-04b"]:::ext
   RULES_01["RULES-01"]:::ext
   GEO_01["GEO-01<br/>Geo foundations and bundle reader"]
   GEO_02["GEO-02<br/>Geo golden fixtures and benchmarks"]
@@ -564,6 +570,7 @@ flowchart LR
   GEO_04["GEO-04<br/>Answers: nearest-feature matching, landmass, streets, transit, tentacles"]
   GEO_06["GEO-06<br/>Seeker elimination engine"]
   GEO_05["GEO-05<br/>Curse conditions and classifiers"]
+  GEO_07["GEO-07<br/>Layer file readers for the geo engine"]
   RULES_01 --> GEO_01
   MAP_01 --> GEO_01
   MAP_01 --> GEO_02
@@ -572,6 +579,8 @@ flowchart LR
   GEO_03 --> GEO_04
   GEO_04 --> GEO_06
   GEO_03 --> GEO_05
+  GEO_04 --> GEO_07
+  MAP_04b --> GEO_07
 ```
 
 ### MAP
@@ -584,9 +593,9 @@ flowchart LR
   PLAT_03["PLAT-03"]:::ext
   MAP_01["MAP-01<br/>Map artifact contract and synthetic map generator"]
   MAP_02["MAP-02<br/>Pipeline skeleton and job protocol"]
+  MAP_04b["MAP-04b<br/>Coastline, water, DEM, streets and borders"]
   MAP_03["MAP-03<br/>Transit layer"]
   MAP_04a["MAP-04a<br/>Admin divisions and POI categories"]
-  MAP_04b["MAP-04b<br/>Coastline, water, DEM, streets and borders"]
   MAP_05["MAP-05<br/>Validation report and question availability"]
   MAP_06a["MAP-06a<br/>Drafts, publish, versions and sharing API"]
   MAP_06b["MAP-06b<br/>Curation API"]
@@ -595,9 +604,9 @@ flowchart LR
   PLAT_01 --> MAP_01
   MAP_01 --> MAP_02
   PLAT_03 --> MAP_02
+  MAP_02 --> MAP_04b
   MAP_02 --> MAP_03
   MAP_02 --> MAP_04a
-  MAP_02 --> MAP_04b
   MAP_03 --> MAP_05
   MAP_04a --> MAP_05
   MAP_04b --> MAP_05
@@ -1077,10 +1086,11 @@ flowchart LR
   GEO -- 2 --> SRV
   I18N -- 1 --> AUTH
   I18N -- 1 --> DS
+  I18N -- 1 --> RULES
   I18N -- 2 --> SCR
   I18N -- 1 --> SPK
   I18N -- 1 --> SRV
-  MAP -- 2 --> GEO
+  MAP -- 3 --> GEO
   MAP -- 1 --> NAT
   MAP -- 5 --> SCR
   MAP -- 2 --> SPK

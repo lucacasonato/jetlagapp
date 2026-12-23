@@ -9,11 +9,11 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 31 / 138 (plus fix PR #35 and docs PR #36)
-- Merging (PRs open, CI running): NAT-01 #26, MAP-02 #30, SRV-03 #33,
-  I18N-05 #34, TEST-01b #37, RULES-05b #38
-- In progress: 11 (incl. GEO-04, GEO-05, and a CI timeout fix)
-- Blocked: none. `main` is green again after #35.
+- Done: 35 / 140 tasks (plus CI and fix PRs)
+- Merging (PR open or queued): 4
+- In progress: 14
+- Waiting (dependencies or devices): 6
+- Blocked: none
 
 Merging is done by a dedicated merge worker: PRs for all reviewed tasks are
 opened, CI runs in parallel, and each green PR is squash-merged on GitHub.
@@ -37,8 +37,8 @@ The merge worker reports each merge or failure to the coordinator.
 | `RULES-03a` | Rules | done | #13 | Map layer ids shared with questions (`map-layers.ts`). `post_office` id to be added with RULES-03b. |
 | `PLAT-03` | Platform | done | #14 | Local S3 is versitygw (beat Garage and SeaweedFS on native TLS and CORS). `pnpm dev:setup` has been run on the dev machine. |
 | `RULES-04` | Rules | done | #15 | Positions on pause/day end moved into owner-only `ResumePositionPinned` events. |
-| `NAT-01` | Native A | merging | | App id `dev.lcas.jetlagapp`. Debug and release build on Xcode 26.2 and Android SDK 37. |
-| `SRV-03` | Server | merging | | oRPC 1.17.4; policy on every route enforced at type level and startup. |
+| `NAT-01` | Native A | done | #26 | App id `dev.lcas.jetlagapp`. Debug and release build on Xcode 26.2 and Android SDK 37. |
+| `SRV-03` | Server | merging | #33 | oRPC 1.17.4; policy on every route enforced at type level and startup. |
 | `DS-02` | Design system | done | #19 | Storybook 11 with triptych and toggles. Linux visual baselines are generated in CI on first run. |
 | `GEO-01` | Geo | done | #16 | Karney geodesics, kdbush/flatbush indexes, bundle reader. |
 | `I18N-01` | Client | done | #17 | MF2 compiler and runtime. CI failure fixed: golden tests no longer depend on ICU data; Deno pinned to 2.9.5. |
@@ -46,30 +46,46 @@ The merge worker reports each merge or failure to the coordinator.
 | `GEO-02` | Geo | done | #18 | 277 golden answer cases; run as GEO-03/04 implement answers. |
 
 | `RULES-03b` | Rules | done | #20 | 80 expansion cards and presets. Balanced preset adjusted in RULES-03c (R13). |
-| `RULES-05` | Rules | merging | | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |
-| `TEST-01a` | Geo | merging | | Fixtures; map loader needs an alias in Storybook (DS-03 to check). |
-| `SRV-04` | Server | merging | | Actors, scheduler, sim clock, outage-grace hook. Which timers get grace is still open (PLAN Q19). |
-| `MAP-02` | Maps | merging | | Ran end to end on the local stack with Monaco. Map size cap is a placeholder (60,000 km², 2 GiB extract; PLAN Q5 open). No CI job builds the pipeline image yet. |
-| `I18N-02` | Platform | merging | | Release gate `deno task i18n:release`; `messages/VOICE.md` written. Tree-shaken reachability waits for the web build. |
-| `GEO-03` | Geo | merging | | 155 golden cases pass (radar, thermometer, measuring, admin divisions). DEM and FlatGeobuf readers still needed (later task). |
-| `I18N-04` | Content | merging | | Drafts from the rulebook, all `draft`. Product owner review list in `content/en/REVIEW_NOTES.md`: rulebook text that conflicts with V2-1 ("your mapping app", Google Maps, compass), six literal numbers the catalog can't hold yet (e.g. high-speed rail speeds), wording the agent wrote. |
-| `I18N-05` | Content | merging | | 50 articles, 504 draft messages, rendered for every size and unit system. Product owner: decide on the mapping-apps article (contradicts V2-1; banner added), metric gaps (found distance, ½ mile). Follow-up needed: move its review file to the I18N-02 format, and fix the compiler typing of `.match $units`. |
-| `CI-gallery` | Platform | merging | | Gallery job in its own workflow, runs only on gallery-relevant paths (incl. `mise.toml`). `ci.yml` skips when only `plan/`, `rules/` or `PLAN.md` change (Markdown, workflows and native dirs still trigger it: fmt and NAT-01's config test read them). |
-| `PLAT-04` | Platform | waiting | | Needs `NAT-01` merged. |
-| `RULES-03c` | Rules | merging | | Balanced deck: 12 base + 24 expansion curses, 36 of 142 cards (25.4%). Dice count as app-provided, not props. |
-| `RULES-05b` | Rules | merging | | R14 and R15 implemented. Note for `SRV-06`: the server's `GameDefinition` still uses the lifecycle machine; wire the play machine and `outageGraceIntent` there. |
+| `RULES-05` | Rules | done | #22 | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |
+| `TEST-01a` | Geo | done | #23 | Fixtures; map loader needs an alias in Storybook (DS-03 to check). |
+| `SRV-04` | Server | done | #24 | Actors, scheduler, sim clock, outage-grace hook. Which timers get grace is still open (PLAN Q19). |
+| `MAP-02` | Maps | done | #30 | Ran end to end on the local stack with Monaco. Map size cap is a placeholder (60,000 km², 2 GiB extract; PLAN Q5 open). No CI job builds the pipeline image yet. |
+| `I18N-02` | Platform | done | #27 | Release gate `deno task i18n:release`; `messages/VOICE.md` written. Tree-shaken reachability waits for the web build. |
+| `GEO-03` | Geo | done | #28 | 155 golden cases pass (radar, thermometer, measuring, admin divisions). DEM and FlatGeobuf readers still needed (later task). |
+| `I18N-04` | Content | done | #29 | Drafts from the rulebook, all `draft`. Product owner review list in `content/en/REVIEW_NOTES.md`: rulebook text that conflicts with V2-1 ("your mapping app", Google Maps, compass), six literal numbers the catalog can't hold yet (e.g. high-speed rail speeds), wording the agent wrote. |
+| `I18N-05` | Content | done | #34 | 50 articles, 504 draft messages, rendered for every size and unit system. Product owner: decide on the mapping-apps article (contradicts V2-1; banner added), metric gaps (found distance, ½ mile). Follow-up needed: move its review file to the I18N-02 format, and fix the compiler typing of `.match $units`. |
+| `CI-gallery` | Platform | done | #32 | Gallery job in its own workflow, runs only on gallery-relevant paths (incl. `mise.toml`). `ci.yml` skips when only `plan/`, `rules/` or `PLAN.md` change (Markdown, workflows and native dirs still trigger it: fmt and NAT-01's config test read them). |
+| `PLAT-04` | Platform | in progress |  | |
+| `RULES-03c` | Rules | done | #31 | Balanced deck: 12 base + 24 expansion curses, 36 of 142 cards (25.4%). Dice count as app-provided, not props. |
+| `RULES-05b` | Rules | done | #38 | R14 and R15 implemented. Note for `SRV-06`: the server's `GameDefinition` still uses the lifecycle machine; wire the play machine and `outageGraceIntent` there. |
 
-| `RULES-06` | Rules | in progress | |  |
-| `RULES-07` | Rules | in progress | |  |
-| `DS-03` | Design system | in progress | | Includes the Svelte lint port (from PLAT-02) and the V2-17 import rule. |
-| `SRV-08` | Server | in progress | |  |
-| `TEST-01b` | Geo | merging | | 24 game and run states generated through the real play machine. Question and curse states are extension points (RULES-06/09). |
-| `PLAT-07` | Platform | in progress | | Off-Railway backup target still to be chosen (PLAN Q21). |
-| `PLAT-08` | Platform | in progress | | Pager relay destination still to be chosen. |
-| `I18N-06` | Content | in progress | | Draft from the rulebook transcription. |
-| `GEO-04` | Geo | in progress | | Remaining matching variants and tentacles. |
-| `GEO-05` | Geo | in progress | | Curse conditions, transit/zone classifiers, end-game detection. |
-| `CI-timeouts` | Platform | in progress | | Product owner request: per-step CI timeouts, and fix the gallery browser install hang. |
+| `RULES-06` | Rules | merging | | Questions engine done (98 new tests). Lands after RULES-07; `createPlayMachine` takes a ports object. Plan docs §4.6/§3.4 need updating for veto/randomize system intents and reminder timing. Move windows (RULES-08) only tested with hand-built state. |
+| `RULES-07` | Rules | merging | #44 | Deck, hand, scoring, standings done. Adding a settlement timeout (PT5M game clock, then automatic resolution) so an unresponsive hider can't block scoring. Gap for later: `error.*` rejection codes from rules have no catalog messages yet. |
+| `DS-03` | Design system | in progress |  | Includes the Svelte lint port (from PLAT-02) and the V2-17 import rule. |
+| `SRV-08` | Server | merging | #45 | APNs, FCM, Web Push and local drivers, token registry, per-event policy, catalog rendering, outbox; privacy test passes. Notes for later: renderer uses the reference MF2 runtime until there's a server build step; token registration route waits for SRV-03; `PUSH=local` needs `--allow-run=xcrun,adb` in `dev:server`; NAT-05 must listen for broadcast action `app.jetlag.debug.DEV_PUSH`. |
+| `TEST-01b` | Geo | done | #37 | 24 game and run states generated through the real play machine. Question and curse states are extension points (RULES-06/09). |
+| `PLAT-07` | Platform | merging | | Litestream to the backups bucket, volume backup schedules, nightly cron restoring from the replica with a state-hash check, age-encrypted off-site copy. Off-site provider not chosen (PLAN Q21): production's nightly job fails until configured. |
+| `PLAT-08` | Platform | done | #43 | Code done (metrics, tracing, dashboards, pager relay); OTEL must be set at compile time (fixed in Dockerfile). Not yet verified on Railway: custom metrics ingestion (docs say OTLP is traces-only), monitors and webhook need the Railway UI. Security follow-up: Deno's built-in spans record `url.full`/`url.query`, which can carry tokens; scrub before production (PLAT-09). Product owner: pick the alert destination. |
+| `I18N-06` | Content | done | #41 | All 80 expansion cards drafted; finishing after #35 (key check uses all cards). Rules-lane follow-ups found: Blind Wanderer's condition label reads the wrong argument; Tiny/Prosperous Home 50% and Impenetrable Fog's hour have no catalog arg. |
+| `GEO-04` | Geo | done | #42 | All 277 golden cases pass. Layer, street and DEM file readers still missing (new task GEO-07). |
+| `GEO-05` | Geo | merging | | Curse conditions, transit/zone classifiers, end-game detection, Time Trap pass-through; 139 fixture cases. Later: Strider/Data Leak trail checks and the bus same-side-of-road check (`TODO(GEO-05b)`); street layer joins GEO-04's street graph via GEO-07. |
+| `CI-timeouts` | Platform | done | #40 | Hang was apt stalling on a slow Ubuntu mirror during `playwright install --with-deps` on cache misses. Browser download and system deps split, apt retries/timeouts, per-step timeouts, gallery job 20 min. |
+| `RULES-03d` | Rules | in progress |  | Catalog values for numbers still literal in content; Blind Wanderer argument fix. |
+| `MAP-03` | Maps | in progress |  | Transit layer: Transitous catalog, GTFS, OSM routes, stations, stop patterns. |
+| `MAP-04a` | Maps | in progress |  | Admin divisions and POI categories. |
+| `MAP-04b` | Maps | in progress |  | Coastline, water, DEM, streets, borders. |
+| `MAP-07` | Maps | in progress |  | Offline map packs. |
+| `PLAT-10` | Platform | merging | | PR native builds and tag-driven release lanes; signed paths need the accounts and secrets in `apps/ios/README.md` / `apps/android/README.md` (product owner). |
+| `I18N-03` | Native B | merging |  | Native string catalogs generated; both shells build. Native messages are draft, so the release gate flags them until reviewed. |
+| `SPK-S6` | Native B | in progress |  | Live-update round trip on simulators. |
+| `SPK-S2` | Native A | waiting |  | Waiting: staggered so only a few native builds run at once. |
+| `SPK-S5` | Native A | in progress |  | Native tab bar over the WebView, on the iOS 26.3 simulator (no iOS 18 runtime installed). |
+| `SPK-S7` | Client | waiting |  | Waiting: staggered native builds. |
+| `SPK-S1` | Native B | waiting |  | Needs physical reference devices (Pixel 6a, iPhone 12) or a decision to run on simulators. |
+| `SPK-S3` | Native B | waiting |  | Needs a real device and a staging domain for passkeys. |
+| `SPK-S4` | Native A | waiting |  | Needs physical phones for the 8-hour battery soak. |
+| `GEO-06` | Geo | in progress |  | Seeker elimination engine (Web Worker). |
+| `GEO-07` | Geo | waiting |  | New follow-up: FlatGeobuf, street file and DEM readers. Needs GEO-04 and MAP-04b merged. |
 Note: three earlier PRs (#1, #6) were closed rather than merged: #1 was
 rebased before merge, #6 was opened by mistake. #12 and #13 were the
 SRV-02 and RULES-03a PRs.
