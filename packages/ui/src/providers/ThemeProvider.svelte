@@ -88,6 +88,8 @@
 
 <style>
   .wp-root {
+    /* Overlay layers (dialogs, sheets, toasts) are positioned inside it. */
+    position: relative;
     display: flow-root;
     background-color: var(--wp-sys-surface-base);
     color: var(--wp-sys-text-primary);

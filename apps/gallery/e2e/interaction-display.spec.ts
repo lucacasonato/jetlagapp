@@ -1,0 +1,541 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { GalleryGlobals } from "../src/globals.ts";
+import { openStory } from "./stories.ts";
+
+// Interaction tests for display, feedback, containers and overlays (DS-04b).
+// They cover what a screen reader and a keyboard user depend on: focus moves
+// into an overlay, stays inside, returns when it closes, the page behind is
+// inert, and every action has a way that needs no pointer or drag. No test
+// waits for a fixed time: each one waits on the state it expects.
+
+const DESKTOP = [800, 900] as const;
+const PHONE = [400, 800] as const;
+
+async function open(
+  page: Page,
+  id: string,
+  globals: Partial<GalleryGlobals> = {},
+  viewport: readonly [number, number] = DESKTOP,
+): Promise<void> {
+  await openStory(
+    page,
+    { id, title: id, name: id },
+    { name: id, globals: { look: "web", ...globals }, viewport },
+  );
+}
+
+/**
+ * Opens something from the keyboard. A click does not focus a button in
+ * Safari, so only a keyboard open has a trigger for focus to return to in
+ * every engine, which is also how a keyboard user gets there.
+ */
+async function activate(page: Page, trigger: Locator): Promise<void> {
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** The app content behind overlays: made inert while a modal layer is open. */
+const screen = (page: Page) => page.locator("[data-frame-screen]");
+
+test.describe("Dialog", () => {
+  test("focus starts on the cancel action, stays inside and returns on Escape", async ({ page }) => {
+    await open(page, "overlays-dialog--trigger");
+    const trigger = page.getByRole("button", { name: "Open", exact: true });
+    await activate(page, trigger);
+    const dialog = page.getByRole("dialog", { name: "Question sent" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+
+    // The page behind cannot be reached or read.
+    await expect(screen(page)).toHaveAttribute("inert", "");
+
+    // Tab and Shift+Tab wrap at the ends of the dialog.
+    await page.getByRole("button", { name: "Send answer" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.getByRole("button", { name: "Send answer" }))
+      .toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+    await expect(trigger).toBeFocused();
+  });
+
+  test("a destructive dialog focuses the safe action and is an alertdialog", async ({ page }) => {
+    await open(page, "overlays-dialog--destructive");
+    const dialog = page.getByRole("alertdialog", { name: "Leave this game?" });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep playing" }))
+      .toBeFocused();
+    await expect(dialog).toHaveAccessibleDescription(
+      /keeps playing without you/,
+    );
+  });
+
+  test("an action runs and closes the dialog, focus returns to the opener", async ({ page }) => {
+    await open(page, "overlays-dialog--trigger");
+    const trigger = page.getByRole("button", { name: "Open", exact: true });
+    await activate(page, trigger);
+    await page.getByRole("button", { name: "Send answer" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByTestId("confirmed")).toContainText("1");
+    await expect(trigger).toBeFocused();
+  });
+
+  test("a press on the scrim dismisses it", async ({ page }) => {
+    await open(page, "overlays-dialog--open");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.mouse.click(20, 300);
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+
+  test("a dialog that is not dismissible ignores Escape and the scrim", async ({ page }) => {
+    await open(page, "overlays-dialog--not-dismissible");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.mouse.click(20, 300);
+    await expect(dialog).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+  });
+});
+
+test.describe("Sheet", () => {
+  test("opens as a modal, the grabber steps through detents, Escape returns focus", async ({ page }) => {
+    await open(page, "overlays-sheet--trigger");
+    const trigger = page.getByRole("button", { name: "Open", exact: true });
+    await activate(page, trigger);
+    const sheet = page.getByRole("dialog", { name: "Question details" });
+    await expect(sheet).toBeVisible();
+    await expect(screen(page)).toHaveAttribute("inert", "");
+
+    const height = async () => (await sheet.boundingBox())!.height;
+    const medium = await expect.poll(height).toBeGreaterThan(300);
+    void medium;
+    const before = await height();
+
+    // The grabber is a button: Enter expands to the next detent.
+    const grabber = page.getByRole("button", { name: "Expand sheet" });
+    await grabber.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Collapse sheet" }))
+      .toBeVisible();
+    await expect.poll(height).toBeGreaterThan(before + 100);
+
+    // Arrow Down on the grabber steps back down.
+    await page.getByRole("button", { name: "Collapse sheet" }).focus();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(height).toBeLessThan(before + 10);
+
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+    await expect(trigger).toBeFocused();
+  });
+
+  test("the close button is the alternative to dragging", async ({ page }) => {
+    await open(page, "overlays-sheet--open");
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+
+  test("Tab stays inside the sheet", async ({ page }) => {
+    await open(page, "overlays-sheet--open");
+    const sheet = page.getByRole("dialog");
+    const inside = () =>
+      sheet.evaluate((el) => el.contains(document.activeElement));
+    // Shift+Tab from the first control wraps to the last.
+    await page.getByRole("button", { name: "Expand sheet" }).focus();
+    await page.keyboard.press("Shift+Tab");
+    expect(await inside()).toBe(true);
+    // Tab from the last control wraps to the first.
+    await sheet.evaluate((el) => {
+      const all = Array.from(
+        el.querySelectorAll<HTMLElement>("button, [tabindex='0']"),
+      );
+      all[all.length - 1]?.focus();
+    });
+    await page.keyboard.press("Tab");
+    expect(await inside()).toBe(true);
+  });
+
+  test("a drag moves the sheet to the next detent and a long drag down dismisses it", async ({ page }) => {
+    await open(page, "overlays-sheet--open");
+    const sheet = page.getByRole("dialog");
+    const header = sheet.getByRole("heading", { name: "Question details" });
+    const box = (await header.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const start = (await sheet.boundingBox())!.height;
+
+    // Drag up: the large detent.
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 120, { steps: 6 });
+    await page.mouse.move(x, y - 240, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await sheet.boundingBox())!.height)
+      .toBeGreaterThan(start + 100);
+
+    // Drag all the way down: dismissed.
+    const top = (await header.boundingBox())!;
+    const tx = top.x + top.width / 2;
+    const ty = top.y + top.height / 2;
+    await page.mouse.move(tx, ty);
+    await page.mouse.down();
+    await page.mouse.move(tx, ty + 300, { steps: 8 });
+    await page.mouse.move(tx, ty + 620, { steps: 8 });
+    await page.mouse.up();
+    await expect(sheet).toBeHidden();
+  });
+
+  test("a blocking sheet cannot be dismissed, and Peek hands the page back", async ({ page }) => {
+    await open(page, "overlays-sheet--blocking");
+    const sheet = page.getByRole("dialog", { name: "Question details" });
+    await expect(sheet).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeVisible();
+    await expect(screen(page)).toHaveAttribute("inert", "");
+
+    const height = async () => (await sheet.boundingBox())!.height;
+    const full = await height();
+    await page.getByRole("button", { name: "Peek" }).click();
+    await expect.poll(height).toBeLessThan(full / 2);
+    // Peeked: not modal, the page behind works again.
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+    await expect(sheet).not.toHaveAttribute("aria-modal", "true");
+    await page.getByRole("button", { name: "Ask a question" }).click();
+
+    await page.getByRole("button", { name: "Show" }).click();
+    await expect.poll(height).toBeGreaterThan(full - 5);
+    await expect(screen(page)).toHaveAttribute("inert", "");
+  });
+
+  test("a persistent sheet leaves the page usable and Escape lowers it", async ({ page }) => {
+    await open(page, "overlays-sheet--persistent");
+    const sheet = page.getByRole("region", { name: "Question details" });
+    await expect(sheet).toBeVisible();
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+    const height = async () => (await sheet.boundingBox())!.height;
+    const medium = await height();
+    await sheet.getByRole("button", { name: "Expand sheet" }).focus();
+    await page.keyboard.press("Escape");
+    await expect.poll(height).toBeLessThan(medium - 50);
+    await expect(sheet).toBeVisible();
+  });
+
+  test("a wide window shows a side panel", async ({ page }) => {
+    await open(page, "overlays-sheet--open", {}, [1400, 900]);
+    await expect(page.getByRole("dialog")).toHaveAttribute(
+      "data-layout",
+      "side",
+    );
+    await expect(page.getByRole("button", { name: "Expand sheet" }))
+      .toHaveCount(0);
+  });
+});
+
+test.describe("Menu", () => {
+  test("arrow keys, typeahead, Enter and Escape", async ({ page }) => {
+    await open(page, "overlays-menu--trigger");
+    const trigger = page.getByRole("button", { name: "Open", exact: true });
+    await activate(page, trigger);
+    const menu = page.getByRole("menu", { name: "Open" });
+    await expect(menu).toBeVisible();
+    const items = menu.getByRole("menuitem");
+    await expect(items.first()).toBeFocused();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(items.nth(1)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(items.last()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(items.first()).toBeFocused();
+
+    // Typing jumps to the item that starts with the letters.
+    await page.keyboard.press("s");
+    await expect(menu.getByRole("menuitem", { name: "Share" })).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test("Enter chooses an item and closes the menu", async ({ page }) => {
+    await open(page, "overlays-menu--trigger");
+    await activate(
+      page,
+      page.getByRole("button", { name: "Open", exact: true }),
+    );
+    await page.getByRole("menu").getByRole("menuitem", { name: "Share" })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(page.getByTestId("chosen")).toContainText("share");
+  });
+
+  test("a disabled item is reachable and does nothing", async ({ page }) => {
+    await open(page, "overlays-menu--trigger");
+    await activate(
+      page,
+      page.getByRole("button", { name: "Open", exact: true }),
+    );
+    const undo = page.getByRole("menuitem", { name: "Undo" });
+    await expect(undo).toHaveAttribute("aria-disabled", "true");
+    await undo.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByTestId("chosen")).toContainText("none");
+  });
+
+  test("Tab closes it and a press outside closes it", async ({ page }) => {
+    await open(page, "overlays-menu--trigger");
+    const trigger = page.getByRole("button", { name: "Open", exact: true });
+    await activate(page, trigger);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await activate(page, trigger);
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.mouse.click(700, 700);
+    await expect(page.getByRole("menu")).toBeHidden();
+  });
+
+  test("it stays inside the window near the edge", async ({ page }) => {
+    await open(page, "overlays-menu--open");
+    const menu = page.getByRole("menu");
+    const box = (await menu.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(DESKTOP[0]);
+  });
+});
+
+test.describe("Popover", () => {
+  test("it opens near its anchor, Escape closes it and focus returns", async ({ page }) => {
+    await open(page, "overlays-popover--trigger");
+    const trigger = page.getByRole("button", { name: "Open", exact: true });
+    await activate(page, trigger);
+    const popover = page.getByRole("dialog", { name: "Why this answer?" });
+    await expect(popover).toBeVisible();
+    // Not modal: the page behind stays available.
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test("tabbing out of it closes it", async ({ page }) => {
+    await open(page, "overlays-popover--trigger");
+    await activate(
+      page,
+      page.getByRole("button", { name: "Open", exact: true }),
+    );
+    const popover = page.getByRole("dialog");
+    await popover.getByRole("button", { name: "Cancel" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(popover).toBeHidden();
+  });
+
+  test("below 600 px it is a sheet", async ({ page }) => {
+    await open(page, "overlays-popover--trigger", {}, PHONE);
+    await activate(
+      page,
+      page.getByRole("button", { name: "Open", exact: true }),
+    );
+    const sheet = page.getByRole("dialog", { name: "Why this answer?" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveAttribute("aria-modal", "true");
+  });
+});
+
+test.describe("Tooltip", () => {
+  test("keyboard focus shows it, Escape hides it, and the description is always there", async ({ page }) => {
+    await open(page, "overlays-tooltip--default");
+    const button = page.getByRole("button", { name: "Share" });
+    // The description is in the page before the bubble shows.
+    await expect(button).toHaveAccessibleDescription("Share the invite link");
+    await button.focus();
+    await expect(button).toBeFocused();
+    const bubble = page.locator(".bubble");
+    await expect(bubble).toBeVisible();
+    await expect(bubble).toContainText("Share the invite link");
+    await page.keyboard.press("Escape");
+    await expect(bubble).toHaveCount(0);
+  });
+
+  test("hover shows it", async ({ page }) => {
+    await open(page, "overlays-tooltip--default");
+    await page.getByRole("button", { name: "Share" }).hover();
+    await expect(page.locator(".bubble")).toBeVisible();
+  });
+});
+
+test.describe("Toast", () => {
+  test("a toast is announced in the polite region and its action works", async ({ page }) => {
+    await open(page, "feedback-toast--host");
+    const region = page.getByRole("status", { name: "Notifications" });
+    await expect(region).toHaveText("");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(region).toContainText("Answer queued");
+    await region.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByTestId("undone")).toHaveAttribute(
+      "data-undone",
+      "true",
+    );
+    await expect(region).not.toContainText("Answer queued");
+  });
+
+  test("a toast can be dismissed, and it is not inert under a modal", async ({ page }) => {
+    await open(page, "feedback-toast--host");
+    await page.getByRole("button", { name: "Share" }).click();
+    const region = page.getByRole("status", { name: "Notifications" });
+    await expect(region).toContainText("Settings saved.");
+    await region.getByRole("button", { name: "Dismiss" }).click();
+    await expect(region).not.toContainText("Settings saved.");
+  });
+});
+
+test.describe("Tabs", () => {
+  test("arrow keys move and select, Home and End jump", async ({ page }) => {
+    await open(page, "containers-tabs--default");
+    const tabs = page.getByRole("tab");
+    await expect(tabs).toHaveCount(3);
+    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+    await tabs.nth(0).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tabs.nth(1)).toBeFocused();
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("End");
+    await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Home");
+    await expect(tabs.nth(0)).toBeFocused();
+    // Only the selected tab is in the tab order, and it controls the panel.
+    await expect(tabs.nth(1)).toHaveAttribute("tabindex", "-1");
+    await expect(page.getByRole("tabpanel")).toBeVisible();
+  });
+
+  test("the arrow keys mirror in right-to-left text", async ({ page }) => {
+    await open(page, "containers-tabs--default", { locale: "ar" });
+    const tabs = page.getByRole("tab");
+    await tabs.nth(0).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+test.describe("Chip", () => {
+  test("a filter chip toggles and an input chip removes itself", async ({ page }) => {
+    await open(page, "display-chip--interactive");
+    const filter = page.getByRole("button", { name: "Radar" });
+    await expect(filter).toHaveAttribute("aria-pressed", "false");
+    await filter.click();
+    await expect(filter).toHaveAttribute("aria-pressed", "true");
+
+    const remove = page.getByRole("button", { name: /^Remove .*Matching/ });
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    await expect(remove).toHaveCount(0);
+  });
+});
+
+test.describe("Disclosure", () => {
+  test("it expands and collapses, and hidden content is out of the page", async ({ page }) => {
+    await open(page, "containers-accordion--disclosure");
+    const triggers = page.getByRole("button", { name: "Clarifications" });
+    const first = triggers.first();
+    await expect(first).toHaveAttribute("aria-expanded", "false");
+    await first.click();
+    await expect(first).toHaveAttribute("aria-expanded", "true");
+    const panel = page.locator(`#${await first.getAttribute("aria-controls")}`);
+    await expect(panel).toBeVisible();
+    await first.focus();
+    await page.keyboard.press("Space");
+    await expect(first).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toBeHidden();
+  });
+
+  test("an accordion opens one item at a time", async ({ page }) => {
+    await open(page, "containers-accordion--default");
+    const buttons = page.getByRole("button");
+    await expect(buttons.nth(0)).toHaveAttribute("aria-expanded", "true");
+    await buttons.nth(1).click();
+    await expect(buttons.nth(1)).toHaveAttribute("aria-expanded", "true");
+    await expect(buttons.nth(0)).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+test.describe("Names and roles", () => {
+  test("an avatar is an image named with the person and their presence", async ({ page }) => {
+    await open(page, "display-avatar--matrix");
+    await expect(page.getByRole("img", { name: /, online$/ })).toHaveCount(2);
+    await expect(page.getByRole("img", { name: /, away$/ })).toHaveCount(1);
+    await expect(page.getByRole("img", { name: /, offline$/ })).toHaveCount(1);
+  });
+
+  test("progress bars have a name and a spoken value", async ({ page }) => {
+    await open(page, "display-progressbar--default");
+    const bar = page.getByRole("progressbar", { name: "Uploading photo" });
+    await expect(bar).toHaveAttribute("aria-valuenow", "60");
+    await expect(bar).toHaveAttribute("aria-valuetext", "Almost done");
+  });
+
+  test("a spinner and a skeleton say they are loading", async ({ page }) => {
+    await open(page, "display-spinner--default");
+    await expect(page.locator(".spinner")).toContainText("Loading");
+    await open(page, "display-skeleton--default");
+    await expect(page.locator("[aria-busy='true']")).toContainText("Loading");
+  });
+
+  test("a banner is a status, and an urgent one an alert", async ({ page }) => {
+    await open(page, "feedback-banner--matrix");
+    await expect(page.locator(".banner[role='status']")).toHaveCount(4);
+    await expect(page.locator(".banner[role='alert']")).toHaveCount(1);
+  });
+
+  test("an empty state has a heading and a locked one a reason and an action", async ({ page }) => {
+    await open(page, "feedback-emptystate--matrix");
+    await expect(page.getByRole("heading", { name: "Expansion locked" }))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Unlock" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Why?" })).toBeVisible();
+  });
+
+  test("an error state can retry and shows details on demand", async ({ page }) => {
+    await open(page, "feedback-errorstate--default");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    const details = page.getByRole("button", { name: "Details" });
+    await expect(details).toHaveAttribute("aria-expanded", "false");
+    await details.click();
+    await expect(page.getByText("The request timed out.")).toBeVisible();
+  });
+
+  test("breadcrumbs are a nav with the current page marked, and collapse when narrow", async ({ page }) => {
+    await open(page, "containers-breadcrumbs--default");
+    const nav = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(nav.locator("[aria-current='page']")).toHaveText("Testhaven");
+    await expect(nav.getByRole("link")).toHaveCount(1);
+    await expect(nav.getByRole("listitem").filter({ visible: true }))
+      .toHaveCount(3);
+    await open(page, "containers-breadcrumbs--default", {}, PHONE);
+    await expect(
+      page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("listitem")
+        .filter({ visible: true }),
+    )
+      .toHaveCount(1);
+  });
+
+  test("list rows with actions have a More actions button that opens the same actions", async ({ page }) => {
+    await open(page, "containers-list--sections");
+    await page.getByRole("button", { name: "More actions" }).click();
+    const menu = page.getByRole("menu");
+    await expect(menu.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  });
+});

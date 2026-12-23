@@ -1,0 +1,10 @@
+{
+  "a11y.sheet.expand": "Expand sheet",
+  "a11y.sheet.collapse": "Collapse sheet",
+  "a11y.breadcrumbs.label": "Breadcrumb",
+  "a11y.toast.region": "Notifications",
+  "a11y.avatar.online": "{$name}, online",
+  "a11y.avatar.away": "{$name}, away",
+  "a11y.avatar.offline": "{$name}, offline",
+  "a11y.chip.remove": "Remove {$name}"
+}

@@ -23,5 +23,16 @@
   "a11y.codeInput.digit": "Digit {$position} of {$length}",
   "a11y.codeInput.character": "Character {$position} of {$length}",
   "a11y.codeInput.complete": "Code complete",
-  "a11y.search.results": ".input {$count :integer} .match $count 0 {{No suggestions}} one {{{$count} suggestion}} * {{{$count} suggestions}}"
+  "a11y.search.results": ".input {$count :integer} .match $count 0 {{No suggestions}} one {{{$count} suggestion}} * {{{$count} suggestions}}",
+  "common.action.close": "Close",
+  "common.action.dismiss": "Dismiss",
+  "common.action.remove": "Remove",
+  "common.action.retry": "Try again",
+  "common.action.details": "Details",
+  "common.action.why": "Why?",
+  "common.action.moreActions": "More actions",
+  "common.sheet.peek": "Peek",
+  "common.sheet.unpeek": "Show",
+  "common.badge.count": "{$count :integer}",
+  "common.badge.overflow": "{$max :integer}+"
 }
