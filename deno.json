@@ -11,7 +11,8 @@
     "@std/assert": "jsr:@std/assert@1.0.19"
   },
   "tasks": {
-    "dev:stack": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local tools/dev-stack/src/main.ts stack",
+    "dev:stack": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/dev-stack/src/main.ts stack",
+    "dev:route": "deno run --allow-run --allow-env --allow-read tools/dev-stack/src/main.ts route",
     "dev:setup": "deno run --allow-run --allow-env --allow-read --allow-write=.local tools/dev-stack/src/main.ts setup",
     "dev:maps": "deno run --allow-net=localhost,build.protomaps.com --allow-env --allow-read=.local tools/dev-stack/src/main.ts maps",
     "dev:smoke": "deno run --allow-net=localhost --allow-env --allow-read=.local tools/dev-stack/src/main.ts smoke",

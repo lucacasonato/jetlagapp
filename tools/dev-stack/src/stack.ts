@@ -11,26 +11,36 @@ import {
 import { capture, run, waitFor } from "./proc.ts";
 import { seed } from "./seed.ts";
 import { ensureBucket, S3 } from "./s3.ts";
+import { createDevices, type DeviceSelection } from "./native.ts";
 
 export interface StackOptions {
   /** Fixture set to load, or `null` to skip seeding. */
   seed: string | null;
   /** Also build and start the map pipeline container (`compose.yaml`, profile `pipeline`). */
   pipeline: boolean;
+  /** Simulator and emulator to boot (`--ios`, `--android`, `--all`). */
+  devices: DeviceSelection;
 }
 
 const compose = (...args: string[]) => ["compose", "-f", COMPOSE_FILE, ...args];
 
-/** Flags of `deno task dev:server`, run directly so the supervisor owns the process. */
-const API_ARGS = [
-  "run",
-  "--watch",
-  "--allow-net",
-  "--allow-env",
-  "--allow-read=.local",
-  "--allow-write=.local",
-  "server/src/main.ts",
-];
+/**
+ * Flags of `deno task dev:server`, run directly so the supervisor owns the
+ * process. With a simulator or emulator the local push driver needs `xcrun`
+ * and `adb` (05 §17.4).
+ */
+function apiArgs(devices: DeviceSelection): string[] {
+  return [
+    "run",
+    "--watch",
+    "--allow-net",
+    "--allow-env",
+    "--allow-read=.local",
+    "--allow-write=.local",
+    ...(devices.ios || devices.android ? ["--allow-run=xcrun,adb"] : []),
+    "server/src/main.ts",
+  ];
+}
 
 async function requireFile(path: string, hint: string): Promise<void> {
   try {
@@ -90,11 +100,16 @@ export async function stack(options: StackOptions): Promise<void> {
   let api: Deno.ChildProcess | undefined;
   let logs: Deno.ChildProcess | undefined;
   let stopping = false;
+  const devices = createDevices(options.devices);
+  let prepared: Promise<void>[] = [];
 
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
     console.log("\nstopping");
+    // A device that is still booting or building must settle before it can stop.
+    await Promise.allSettled(prepared);
+    await Promise.all(devices.map((d) => d.stop()));
     try {
       api?.kill("SIGTERM");
     } catch {
@@ -129,6 +144,11 @@ export async function stack(options: StackOptions): Promise<void> {
   };
 
   try {
+    // Booting and building take longest, so they run next to the containers
+    // and the api. The apps start once the api is up.
+    prepared = devices.map((d) => d.prepare());
+    for (const promise of prepared) promise.catch(() => {});
+
     console.log("starting containers");
     await run(
       "docker",
@@ -181,7 +201,7 @@ export async function stack(options: StackOptions): Promise<void> {
     );
 
     api = new Deno.Command("deno", {
-      args: API_ARGS,
+      args: apiArgs(options.devices),
       cwd: ROOT,
       env: {
         APP_ENV: "local",
@@ -219,6 +239,9 @@ export async function stack(options: StackOptions): Promise<void> {
 
     if (options.seed !== null) await seed(options.seed, { urls: URLS });
 
+    await Promise.all(prepared);
+    await Promise.all(devices.map((d) => d.launch()));
+
     console.log(
       [
         "",
@@ -230,6 +253,10 @@ export async function stack(options: StackOptions): Promise<void> {
         `  mailpit  ${URLS.mailpit}  (SMTP localhost:${PORTS.mailpitSmtp})`,
         ...(options.pipeline
           ? [`  pipeline ${URLS.pipeline}  (run a build: pnpm dev:maps)`]
+          : []),
+        ...devices.map((d) => `  ${d.describe()}`),
+        ...(devices.length > 0
+          ? ["  play a route: pnpm dev:route walking"]
           : []),
         "  Ctrl-C stops everything",
         "",

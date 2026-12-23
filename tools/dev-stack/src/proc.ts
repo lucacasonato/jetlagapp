@@ -21,6 +21,34 @@ export async function run(
   }
 }
 
+/**
+ * Runs a long command with all its output going to `logFile`. Throws with the
+ * end of the log on failure, so the console stays quiet on success.
+ */
+export async function runLogged(
+  command: string,
+  args: string[],
+  options: { logFile: string; env?: Record<string, string>; cwd?: string },
+): Promise<void> {
+  const result = await new Deno.Command(command, {
+    args,
+    env: options.env,
+    cwd: options.cwd,
+    stdin: "null",
+  }).output();
+  const decoder = new TextDecoder();
+  const text = decoder.decode(result.stdout) + decoder.decode(result.stderr);
+  await Deno.writeTextFile(options.logFile, text);
+  if (!result.success) {
+    const tail = text.trimEnd().split("\n").slice(-20).join("\n");
+    throw new Error(
+      `${command} ${
+        args.join(" ")
+      } failed (exit ${result.code}), log: ${options.logFile}\n${tail}`,
+    );
+  }
+}
+
 /** Runs a command and returns its trimmed stdout. */
 export async function capture(
   command: string,

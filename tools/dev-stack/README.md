@@ -20,6 +20,41 @@ too. The container shares the network of the `s3` service, so it reaches the
 bucket at `https://localhost:9443` with the mkcert certificate. Offline check of
 the image: `docker run --rm jetlag-map-pipeline:dev selftest`.
 
+## Simulator and emulator
+
+```sh
+pnpm dev:stack --ios        # iOS simulator "jetlag-dev"
+pnpm dev:stack --android    # Android emulator "jetlag-dev"
+pnpm dev:stack --all        # both; add --headless for no device window
+pnpm dev:route walking      # play packages/fixtures/gpx/walking.gpx on both
+```
+
+While the containers and the api start, each device is booted (created on first
+use), gets the mkcert root, and gets the debug shell built and installed. The
+apps open once the api is ready. Devices that this run booted are shut down on
+Ctrl-C (`--keep-devices` leaves them running).
+
+- iOS: `xcrun simctl keychain <device> add-root-cert`. The simulator uses the
+  host's network, so `localhost` works as is.
+- Android: `adb reverse` for every port in `REVERSE_PORTS`, and the root goes
+  into the user CA store (`/data/misc/user/0/cacerts-added`), which only the
+  debug variant trusts. This needs `adb root`, so the AVD uses the newest
+  `google_apis` system image (Google Play images are production builds and can't
+  be rooted). The AVD is created from `config.ini` if missing (no `avdmanager`
+  needed). `ANDROID_HOME` defaults to `~/Library/Android/sdk`.
+- The shell loads the bundle in `apps/native/placeholder`, which for now only
+  checks that the api is reachable over trusted TLS. Android's log shows the
+  result (`[android] bundle: ...`); on iOS take a screenshot
+  (`xcrun simctl io <udid> screenshot x.png`).
+- `dev:route <walking|train|end_game_approach|file.gpx> [--ios] [--android]
+  [--speed <x>]`
+  plays a route on the running devices: `simctl location start` on iOS,
+  `adb emu geo fix` per fix on Android. `--speed 10` is ten times the recorded
+  speed. Ctrl-C stops it.
+- Build logs and the emulator log are in `.local/logs/`.
+- The api gets `--allow-run=xcrun,adb` when a device is selected, for the local
+  push driver (05 §17.4).
+
 `dev:setup` is the only command that changes the system trust store: it runs
 `mkcert -install` (macOS keychain, browsers; it may ask for your password). Use
 `pnpm dev:setup --skip-trust` to only create the certificate in `.local/tls/`,
