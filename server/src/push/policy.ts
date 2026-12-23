@@ -173,11 +173,34 @@ export const notificationPolicy: NotificationPolicy = {
   HiderFoundDisputed: both(() => push("found_disputed", "found")),
   ClaimDeadlineExtended: quiet,
   RunHardOutSettled: inApp,
-  RunScored: both((p) =>
-    push("run_scored", "run.end", { args: { hidingTime: p.hidingTime } })
-  ),
+  // Hider-team only until the run is revealed (RULES-07), and a hider-only
+  // event may not carry text on a lock screen: in-app for the hider team, and
+  // seekers see the score at RunRevealed.
+  RunScored: { hider_team: () => "inApp", seeker_side: () => null },
   RunAborted: both((p) =>
     push("run_aborted", "run.end", { args: { reason: p.reason } })
   ),
   RunRevealed: inApp,
+
+  // -- Deck and scoring (RULES-07) -----------------------------------------
+  // The deck, the offers and the hand are the hider team's, and only in-app:
+  // a card name on a lock screen would leak what the hider holds.
+  DeckShuffled: quiet,
+  DiscardPileReshuffled: quiet,
+  RewardPlanned: quiet,
+  DrawQueued: quiet,
+  DrawOfferCreated: { hider_team: () => "inApp", seeker_side: () => null },
+  DrawOfferResolved: quiet,
+  CardsDrawnDirect: quiet,
+  CardsDiscarded: quiet,
+  HandLimitChanged: quiet,
+  RewardModifierChanged: quiet,
+  PickWindowExtended: quiet,
+  WatchRegistered: quiet,
+  SettlementPromptAnswered: inApp,
+  BonusAwarded: inApp,
+  // The Duplicate choice is silent (01 §9).
+  DuplicateAssigned: quiet,
+  SettlementWindowExtended: quiet,
+  RunScoreFinalized: inApp,
 };
