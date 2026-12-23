@@ -9,6 +9,9 @@ RUN corepack enable
 WORKDIR /src
 COPY . .
 RUN pnpm install --frozen-lockfile --filter "@jetlag/server..."
+# `deno compile` bakes in the OTel switch from the build environment. Setting
+# OTEL_DENO only at runtime leaves a compiled binary without any export.
+ENV OTEL_DENO=true
 RUN deno compile \
   --allow-net --allow-env --allow-read=/data --allow-write=/data \
   --output /out/jetlag-server server/src/main.ts

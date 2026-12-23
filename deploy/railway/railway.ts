@@ -9,7 +9,8 @@
 //   media-worker, map-pipeline, catalog-sync, transit-router: no code yet.
 //   web, apex, gallery Websites: wait for CLI-01 and the web app.
 //   TODO(PLAT-07): volume backup schedules, Litestream, off-Railway copy.
-//   TODO(PLAT-08): tracing, monitors, webhooks.
+//   Monitors, webhooks and dashboard panels (PLAT-08) are not in the IaC
+//   schema. `deploy/railway/observability.md` lists them and how they were made.
 //   Custom domains: no domain is bought yet. Staging uses its Railway domain.
 import {
   bucket,
@@ -47,6 +48,8 @@ export default defineRailway((ctx) => {
       restartPolicyMaxRetries: 10,
       drainingSeconds: 30,
     },
+    // Railway injects OTEL_EXPORTER_OTLP_* on the next deploy (05 §9.1).
+    tracing: { enabled: true },
     regions: { "europe-west4-drams3a": 1 },
     volumeMounts: {
       "/data": volume("data", {
@@ -60,6 +63,10 @@ export default defineRailway((ctx) => {
       LOG_LEVEL: "info",
       BLOB_DIR: "/data/blobs",
       RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "30",
+      // Deno's OTel export. The Dockerfile also sets OTEL_DENO at build time,
+      // which is what a compiled binary reads. stdout is already Railway logs.
+      OTEL_DENO: "true",
+      OTEL_DENO_CONSOLE: "ignore",
       // Drivers. Staging runs the local drivers that SRV-01 accepts outside
       // production, because the real drivers don't exist yet. Production sets
       // none: it refuses to start until they do.

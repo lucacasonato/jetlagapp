@@ -1,0 +1,5 @@
+{
+  "name": "@jetlag/pager-relay",
+  "version": "0.0.0",
+  "exports": "./src/relay.ts"
+}

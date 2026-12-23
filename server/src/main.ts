@@ -8,6 +8,7 @@ import {
 import type { Storage } from "./db/mod.ts";
 import { createTimeSource, gameDefinition, GameRuntime } from "./game/mod.ts";
 import { Logger } from "./log.ts";
+import { startEventLoopMonitor } from "./metrics.ts";
 import { startServer } from "./start.ts";
 
 async function main(): Promise<void> {
@@ -67,6 +68,7 @@ async function main(): Promise<void> {
       to: storage.migrations[database].to,
     });
   }
+  startEventLoopMonitor();
   const stop = () => {
     server.shutdown().then(() => games.stop()).then(() => {
       storage.close();

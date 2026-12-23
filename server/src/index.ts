@@ -1,5 +1,6 @@
 export * from "./config.ts";
 export * from "./log.ts";
+export * from "./metrics.ts";
 export * from "./otel.ts";
 export * from "./server.ts";
 export * from "./start.ts";
