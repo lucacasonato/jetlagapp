@@ -1,0 +1,117 @@
+// Wire schemas for accounts, sessions and devices (05 §4.2, §5.4, §5.6).
+import { zInstant } from "@jetlag/time";
+import { z } from "zod";
+
+export const DISPLAY_NAME_MAX = 50;
+export const LOCALE_MAX = 35;
+
+/** Trimmed, 1 to 50 characters, no control characters. */
+export const zDisplayName = z.string().trim().min(1).max(DISPLAY_NAME_MAX)
+  .refine((s) => !/\p{Cc}/u.test(s), "must not contain control characters");
+
+export const zLocale = z.string().min(2).max(LOCALE_MAX).refine((s) => {
+  try {
+    return Intl.getCanonicalLocales(s).length === 1;
+  } catch {
+    return false;
+  }
+}, "must be a BCP 47 language tag");
+
+export const UNIT_SETS = ["metric", "imperial"] as const;
+export const zUnitSet = z.enum(UNIT_SETS);
+export type UnitSet = z.infer<typeof zUnitSet>;
+
+export const PLATFORMS = ["web", "ios", "android"] as const;
+export const zPlatform = z.enum(PLATFORMS);
+export type Platform = z.infer<typeof zPlatform>;
+
+/** A reference to a media object. Uploads are the media routes (SRV-07a). */
+export const zMediaRef = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/** Tokens are opaque to clients. The cap only bounds what the server parses. */
+export const zOpaqueToken = z.string().min(1).max(512);
+
+/** Both tokens of a session. Shown once, never stored in clear text. */
+export const zSession = z.object({
+  userId: z.string(),
+  deviceId: z.string(),
+  accessToken: z.string(),
+  accessExpiresAt: zInstant,
+  refreshToken: z.string(),
+  refreshExpiresAt: zInstant,
+});
+export type Session = z.infer<typeof zSession>;
+
+export const zProfile = z.object({
+  userId: z.string(),
+  displayName: z.string(),
+  avatarMediaId: z.string().nullable(),
+  locale: z.string(),
+  defaultUnits: zUnitSet,
+  emailVerified: z.boolean(),
+  /** The primary verified email, for the owner only. */
+  email: z.string().nullable(),
+  createdAt: zInstant,
+});
+export type Profile = z.infer<typeof zProfile>;
+
+export const zProfileUpdate = z.object({
+  displayName: zDisplayName.optional(),
+  avatarMediaId: zMediaRef.nullable().optional(),
+  locale: zLocale.optional(),
+  defaultUnits: zUnitSet.optional(),
+}).strict();
+export type ProfileUpdate = z.infer<typeof zProfileUpdate>;
+
+export const zDevice = z.object({
+  deviceId: z.string(),
+  platform: zPlatform,
+  nativeBuild: z.string().nullable(),
+  /** When the device's current session started. */
+  signedInAt: zInstant,
+  lastSeenAt: zInstant.nullable(),
+  pushRegistered: z.boolean(),
+  /** The device that made this request. */
+  current: z.boolean(),
+});
+export type Device = z.infer<typeof zDevice>;
+
+const zPushLocale = z.string().min(2).max(LOCALE_MAX).optional();
+const zNativeToken = z.string().min(8).max(4096).regex(/^\S+$/);
+// 65 bytes (uncompressed P-256 key) and 16 bytes, base64url without padding.
+const zP256dh = z.string().regex(/^[A-Za-z0-9_-]{87}$/);
+const zAuthSecret = z.string().regex(/^[A-Za-z0-9_-]{22}$/);
+
+/**
+ * Push registration of a device, with `extra` fields (such as the path
+ * parameter) added to every variant, so the document keeps the `oneOf`. The
+ * server's registry validates again and is the authority (it also checks the
+ * platform of the device).
+ */
+export function pushRegistration<S extends z.ZodRawShape>(extra: S) {
+  return z.discriminatedUnion("provider", [
+    z.object({
+      provider: z.literal("apns"),
+      token: zNativeToken,
+      environment: z.enum(["sandbox", "production"]),
+      bundleId: z.string().min(1).max(200),
+      timeSensitiveEnabled: z.boolean().default(false),
+      locale: zPushLocale,
+    }).extend(extra),
+    z.object({
+      provider: z.literal("fcm"),
+      token: zNativeToken,
+      bundleId: z.string().min(1).max(200),
+      locale: zPushLocale,
+    }).extend(extra),
+    z.object({
+      provider: z.literal("webpush"),
+      endpoint: z.url({ protocol: /^https$/ }).max(2048),
+      keys: z.object({ p256dh: zP256dh, auth: zAuthSecret }),
+      locale: zPushLocale,
+    }).extend(extra),
+  ]);
+}
+
+export const zPushRegistration = pushRegistration({});
+export type PushRegistrationInput = z.input<typeof zPushRegistration>;

@@ -17,7 +17,14 @@ import { z } from "zod";
 import { type Policy, zPolicy } from "./policy.ts";
 import { type ProblemCode, problemStatus, zProblemData } from "./problems.ts";
 
-export type RouteMeta = { policy?: Policy };
+export type RouteMeta = {
+  policy?: Policy;
+  /**
+   * The request or the response carries a secret (a token). The server marks
+   * the response `no-store` and keeps the result out of the idempotency store.
+   */
+  secretOutput?: boolean;
+};
 
 /** Marks the schema a wire output was built from (see `wireOutput`). */
 export const WIRE_SCHEMA = Symbol.for("jetlag.api.wireSchema");
@@ -85,6 +92,8 @@ export interface RouteDef<
   errors?: E;
   /** Defaults to 200. */
   successStatus?: number;
+  /** See `RouteMeta.secretOutput`. */
+  secretOutput?: boolean;
 }
 
 type InputSchema<I> = I extends z.ZodType ? I : Schema<unknown, unknown>;
@@ -115,7 +124,10 @@ export function route<
     summary: def.summary,
     tags: [...def.tags],
     successStatus: def.successStatus ?? 200,
-  }).meta({ policy: def.policy }).errors(def.errors ?? {});
+  }).meta({
+    policy: def.policy,
+    ...(def.secretOutput === true ? { secretOutput: true } : {}),
+  }).errors(def.errors ?? {});
   if (def.input !== undefined) {
     builder = builder.input(
       def.input as AnySchema,

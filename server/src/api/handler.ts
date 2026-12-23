@@ -7,6 +7,7 @@ import {
   listRoutes,
   type ProblemCode,
   type RouteInfo,
+  type RouteMeta,
 } from "@jetlag/api";
 import type { ApiContext, ApiServices, RequestState } from "./context.ts";
 import { assertPoliciesEnforceable } from "./policy.ts";
@@ -95,6 +96,11 @@ export function createApiHandler(options: {
   assertPolicies(contract);
   const routes = listRoutes(contract);
   assertPoliciesEnforceable(routes, services);
+  const secretRoutes = new Set(
+    routes.filter((r) =>
+      (r.procedure["~orpc"].meta as RouteMeta).secretOutput === true
+    ).map((r) => r.path.join(".")),
+  );
   const matchers = routes.map((r) => ({
     method: r.method,
     pattern: pathMatcher(r.httpPath),
@@ -205,6 +211,9 @@ export function createApiHandler(options: {
       response = problemResponse(core, info);
     }
     if (state.replayed) response.headers.set("idempotency-replayed", "true");
+    if (secretRoutes.has(route)) {
+      response.headers.set("cache-control", "no-store");
+    }
     return Object.assign(finish(response, route, principal?.userId), {
       internalError: state.internalError,
     });

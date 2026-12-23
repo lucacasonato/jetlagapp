@@ -30,6 +30,7 @@ const MAIN_TABLES = [
   "rooms",
   "schedule_index",
   "security_audit",
+  "session_refresh_history",
   "sessions",
   "teams",
   "unlock_attempts",

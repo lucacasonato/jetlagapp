@@ -215,6 +215,8 @@ export const verifiedUser = (
 ): Principal => ({
   kind: "user",
   userId,
+  sessionId: `ses_${userId}`,
+  deviceId: null,
   emailVerified: true,
   entitlements: [],
   adminScopes: [],

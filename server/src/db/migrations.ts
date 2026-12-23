@@ -28,6 +28,9 @@ import main0007 from "../../migrations/main/0007_media_thumb_hash.sql" with {
 import main0008 from "../../migrations/main/0008_geo_computations.sql" with {
   type: "text",
 };
+import main0009 from "../../migrations/main/0009_session_tokens.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -44,6 +47,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0006_media_ops": main0006,
   "0007_media_thumb_hash": main0007,
   "0008_geo_computations": main0008,
+  "0009_session_tokens": main0009,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({

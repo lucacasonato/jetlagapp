@@ -4,6 +4,7 @@ export * from "./metrics.ts";
 export * from "./otel.ts";
 export * from "./server.ts";
 export * from "./start.ts";
+export * from "./auth/mod.ts";
 export * from "./drivers/mod.ts";
 export * from "./db/mod.ts";
 export * from "./game/mod.ts";

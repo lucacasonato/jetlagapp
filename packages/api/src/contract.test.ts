@@ -83,7 +83,12 @@ test("public routes are on the reviewed allow-list", () => {
   expect(publicRoutes).toEqual(PUBLIC_ROUTES);
 });
 
-const PUBLIC_ROUTES = ["GET /v1/server/status"];
+// The auth routes prove themselves with a refresh token in the body.
+const PUBLIC_ROUTES = [
+  "GET /v1/server/status",
+  "POST /v1/auth/logout",
+  "POST /v1/auth/refresh",
+];
 
 test("the Policy type and the runtime schema agree", () => {
   const policies: Policy[] = [

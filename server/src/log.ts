@@ -49,6 +49,9 @@ export const LOG_EVENTS = {
   "push.token_removed": ["deviceId", "platform"],
   "push.render_failed": ["messageId", "locale"],
   "push.failed": ["deviceId", "errorName"],
+  "auth.session_created": ["userId", "sessionId", "deviceId", "platform"],
+  "auth.session_revoked": ["userId", "sessionId", "reason"],
+  "auth.refresh_reuse": ["userId", "sessionId"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

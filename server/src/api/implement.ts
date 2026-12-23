@@ -19,7 +19,7 @@ const base = os.$context<ApiContext>();
 
 const READ_ONLY = new Set(["GET", "HEAD", "OPTIONS"]);
 
-const UUID_V7 =
+export const UUID_V7: RegExp =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** How long results are kept (05 §4.3). Game intents are kept for good. */
@@ -47,6 +47,10 @@ function storable(error: unknown): error is ORPCError<ProblemCode, unknown> {
 const idempotencyMiddleware = base.middleware(
   async ({ context, procedure, next }, _input, output) => {
     const { http, services, principal } = context;
+    // Results with tokens in them are never stored.
+    if ((procedure["~orpc"].meta as RouteMeta).secretOutput === true) {
+      return await next();
+    }
     if (READ_ONLY.has(http.method) || http.fingerprint === null) {
       return await next();
     }

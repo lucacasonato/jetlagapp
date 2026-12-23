@@ -1,3 +1,4 @@
+import { createAuth } from "./auth/mod.ts";
 import { ConfigError, parseConfig } from "./config.ts";
 import {
   durationToDb,
@@ -61,6 +62,7 @@ async function main(): Promise<void> {
     readiness: storageReadiness(storage),
     clock: time.clock,
     storage,
+    auth: createAuth({ db: storage.main, clock: time.clock, logger }),
   });
   for (const database of ["main", "ephemeral"] as const) {
     server.logger.info("db.migrated", {

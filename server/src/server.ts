@@ -10,6 +10,7 @@ import {
   router,
   unlimitedRateLimiter,
 } from "./api/mod.ts";
+import type { Auth } from "./auth/mod.ts";
 import type { Logger } from "./log.ts";
 import { recordHttpDuration } from "./metrics.ts";
 
@@ -28,6 +29,11 @@ export interface AppOptions {
    * versions) with auth and entitlement checks.
    */
   mapBuilds?: MapBuilds;
+  /**
+   * Accounts and sessions. Without it every request is anonymous and the
+   * routes that need accounts answer 503.
+   */
+  auth?: Auth;
   /** Overrides for the API layer. The defaults suit tests and the local stack. */
   api?: Partial<ApiServices>;
 }
@@ -53,7 +59,8 @@ export function createApp(options: AppOptions): App {
     services: {
       clock: systemClock,
       version: "0.0.0-dev",
-      authenticator: anonymousAuthenticator,
+      authenticator: options.auth?.authenticator ?? anonymousAuthenticator,
+      ...(options.auth === undefined ? {} : { auth: options.auth }),
       access: {},
       rateLimiter: unlimitedRateLimiter,
       // TODO(SRV-02): the SQLite store.
