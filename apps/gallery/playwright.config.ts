@@ -2,16 +2,25 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 6007;
 const CI = process.env["CI"] !== undefined;
+// The test titles are matched with their file name.
+const CORE = /@core|interaction\.spec/;
 
 // The suites run against the static Storybook build (`pnpm build`), served
-// by `vite preview`, so what is tested is what is deployed.
+// by e2e/serve.ts, so what is tested is what is deployed.
 export default defineConfig({
   testDir: "./e2e",
   snapshotPathTemplate:
     "{testDir}/__screenshots__/{projectName}-{platform}/{arg}{ext}",
   fullyParallel: true,
   forbidOnly: CI,
-  retries: CI ? 1 : 0,
+  // A failure is a failure: a retry of a bad baseline only doubles the time.
+  retries: 0,
+  // CI runners have two or four cores and the work is mostly browser time.
+  ...(CI ? { workers: "100%" } : {}),
+  // A missing baseline fails the test instead of writing one. Baselines are
+  // only written on request (`pnpm test:vr:update`, or the "Gallery
+  // baselines" workflow).
+  updateSnapshots: "none",
   reporter: CI ? [["github"], ["html", { open: "never" }]] : "list",
   expect: {
     toHaveScreenshot: {
@@ -29,13 +38,26 @@ export default defineConfig({
     deviceScaleFactor: 1,
   },
   projects: [
+    // Chromium runs everything: every variant of every story, and axe.
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    // WebKit and Firefox take the interaction tests and only the core
+    // variants of each story (tagged @core in visual.spec.ts). Axe runs on
+    // the DOM, so once is enough.
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+      grep: CORE,
+      testIgnore: /a11y\.spec/,
+    },
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"] },
+      grep: CORE,
+      testIgnore: /a11y\.spec/,
+    },
   ],
   webServer: {
-    command:
-      `pnpm exec vite preview --outDir storybook-static --host 127.0.0.1 --port ${PORT} --strictPort`,
+    command: `node e2e/serve.ts storybook-static ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !CI,
   },

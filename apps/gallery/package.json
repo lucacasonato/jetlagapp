@@ -8,10 +8,10 @@
     "messages": "deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --out=apps/gallery/src/generated/messages && deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --dir=packages/fixtures/messages/en --out=apps/gallery/src/generated/fixture-messages",
     "dev": "pnpm run tokens && pnpm run messages && storybook dev -p 6006",
     "build": "pnpm run tokens && pnpm run messages && storybook build -o storybook-static",
-    "test:a11y": "playwright test a11y.spec",
-    "test:interaction": "playwright test interaction.spec",
+    "test:a11y": "playwright test a11y.spec --project=chromium",
+    "test:interaction": "playwright test interaction.spec --project=chromium",
     "test:vr": "playwright test visual.spec",
-    "test:vr:update": "playwright test visual.spec --update-snapshots",
+    "test:vr:update": "playwright test visual.spec --update-snapshots=all",
     "typecheck": "pnpm run messages && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {

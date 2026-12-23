@@ -34,11 +34,6 @@ on:
       - "mise.toml"
       - ".github/workflows/gallery.yml"
   workflow_dispatch:
-    inputs:
-      update_baselines:
-        description: Regenerate the gallery visual baselines and upload them
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -47,11 +42,75 @@ concurrency:
   group: gallery-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs run side by side, so the run takes as long as the slowest one.
+# Each builds the static Storybook once and runs its share of the suites
+# against it. Chromium screenshots every variant of every story, split in
+# three; WebKit and Firefox take the interaction tests and the core variants.
+# Baselines are committed per browser (apps/gallery/e2e/__screenshots__/
+# <browser>-linux). Until a browser has any, its visual tests are skipped with
+# a notice; once it has some, a missing or changed one fails the job. To write
+# them, run the "Gallery baselines" workflow (see apps/gallery/README.md).
 jobs:
   gallery:
-    name: gallery (build, a11y, visual)
+    name: gallery (${{ matrix.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: a11y-1
+            name: a11y 1/3, interaction
+            run: >-
+              pnpm --filter @jetlag/gallery run test:a11y --shard=1/3 &&
+              pnpm --filter @jetlag/gallery run test:interaction
+          - id: a11y-2
+            name: a11y 2/3
+            run: pnpm --filter @jetlag/gallery run test:a11y --shard=2/3
+          - id: a11y-3
+            name: a11y 3/3
+            run: pnpm --filter @jetlag/gallery run test:a11y --shard=3/3
+          - id: chromium-1
+            name: visual chromium 1/3
+            browser: chromium
+            fallback: "true"
+            run: >-
+              pnpm --filter @jetlag/gallery run test:vr
+              --project=chromium --shard=1/3
+          - id: chromium-2
+            name: visual chromium 2/3
+            browser: chromium
+            fallback: "true"
+            run: >-
+              pnpm --filter @jetlag/gallery run test:vr
+              --project=chromium --shard=2/3
+          - id: chromium-3
+            name: visual chromium 3/3
+            browser: chromium
+            fallback: "true"
+            run: >-
+              pnpm --filter @jetlag/gallery run test:vr
+              --project=chromium --shard=3/3
+          - id: webkit
+            name: webkit
+            browser: webkit
+            # No baselines yet: the interaction tests still run.
+            fallback: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              interaction.spec --project=webkit
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=webkit
+          - id: firefox
+            name: firefox
+            browser: firefox
+            # No baselines yet: the interaction tests still run.
+            fallback: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              interaction.spec --project=firefox
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=firefox
     # The official Playwright image has the browsers and their system
     # libraries preinstalled, so the job needs no apt at run time. The tag
     # must equal the Playwright version in pnpm-lock.yaml; the check in
@@ -69,52 +128,52 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
+        with:
+          # The baselines are in Git LFS.
+          lfs: true
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         timeout-minutes: 5
         with:
           # Ruby and Java are only for the native builds.
           install_args: node pnpm deno
-      - run: pnpm install --frozen-lockfile
-        timeout-minutes: 5
-      # Builds the tokens, then the static Storybook that the tests serve.
-      - run: pnpm --filter @jetlag/gallery build
-        timeout-minutes: 8
-      - name: Accessibility (axe)
-        timeout-minutes: 8
-        run: pnpm --filter @jetlag/gallery run test:a11y
-      - name: Interaction
-        run: pnpm --filter @jetlag/gallery run test:interaction
-        timeout-minutes: 8
-      # Baselines are per platform and only the Linux ones are committed. Until
-      # they are committed, visual regression does not run on pull requests or
-      # pushes: it only writes the baselines on a manual run with
-      # `update_baselines`, and uploads them to commit.
-      # TODO(DS-02): commit the baselines and compare on every run.
-      - name: Visual regression skipped until baselines are committed
-        if: ${{ !inputs.update_baselines && hashFiles('apps/gallery/e2e/__screenshots__/**/*-linux/**') == '' }}
-        run: echo "::notice::Visual regression is skipped until the Linux baselines are committed"
-      - name: Visual regression
-        if: ${{ inputs.update_baselines || hashFiles('apps/gallery/e2e/__screenshots__/**/*-linux/**') != '' }}
-        timeout-minutes: 10
-        run: |
-          if [ "${{ inputs.update_baselines }}" = "true" ]; then
-            pnpm --filter @jetlag/gallery run test:vr:update
-          else
-            pnpm --filter @jetlag/gallery run test:vr
-          fi
-      - name: Upload baselines
-        if: always() && inputs.update_baselines
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         timeout-minutes: 3
         with:
-          name: gallery-baselines
-          path: apps/gallery/e2e/__screenshots__
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+      # Only the gallery and what it depends on.
+      - run: pnpm install --frozen-lockfile --filter "@jetlag/gallery..."
+        timeout-minutes: 5
+      # Builds the tokens and messages, then the static Storybook that the
+      # tests serve (e2e/serve.ts).
+      - run: pnpm --filter @jetlag/gallery build
+        timeout-minutes: 5
+      - id: baselines
+        name: Baselines of ${{ matrix.browser || 'none' }}
+        # The jobs without a browser (a11y) need none.
+        run: >-
+          echo "present=${{ matrix.browser == '' ||
+          hashFiles(format('apps/gallery/e2e/__screenshots__/{0}-linux/**',
+          matrix.browser)) != '' }}" >> "$GITHUB_OUTPUT"
+      - name: ${{ matrix.name }}
+        if: steps.baselines.outputs.present == 'true'
+        run: ${{ matrix.run }}
+        timeout-minutes: 6
+      - name: ${{ matrix.name }} (no baselines)
+        if: steps.baselines.outputs.present != 'true'
+        run: |
+          echo "::notice::Visual regression for ${{ matrix.browser }} is skipped until its Linux baselines are committed"
+          ${{ matrix.fallback }}
+        timeout-minutes: 6
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         timeout-minutes: 3
         with:
-          name: gallery-test-results
+          name: gallery-test-results-${{ matrix.id }}
           path: |
             apps/gallery/test-results
             apps/gallery/playwright-report

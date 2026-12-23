@@ -1,0 +1,55 @@
+name: Gallery baselines
+
+# Writes the Linux visual baselines of the gallery in the same container
+# image the Gallery workflow compares them in, and uploads them. Run it when
+# a visual change is intended, then commit the files from the artifacts:
+# see apps/gallery/README.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baselines:
+    name: baselines (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit, firefox]
+    # Keep the tag equal to the one in gallery.yml (tools/ci checks both).
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --init --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          # The baselines are in Git LFS.
+          lfs: true
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm deno
+      - run: pnpm install --frozen-lockfile --filter "@jetlag/gallery..."
+        timeout-minutes: 5
+      - run: pnpm --filter @jetlag/gallery build
+        timeout-minutes: 5
+      # Start from nothing, so baselines of removed stories do not stay.
+      - run: rm -rf "apps/gallery/e2e/__screenshots__/${{ matrix.project }}-linux"
+      - name: Write baselines
+        run: >-
+          pnpm --filter @jetlag/gallery run test:vr:update
+          --project=${{ matrix.project }}
+        timeout-minutes: 10
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 3
+        with:
+          name: gallery-baselines-${{ matrix.project }}
+          path: apps/gallery/e2e/__screenshots__/${{ matrix.project }}-linux
+          if-no-files-found: error
+          retention-days: 7
