@@ -4,6 +4,7 @@
 // types) still passes.
 import { readFileSync } from "node:fs";
 import { assertEquals } from "@std/assert";
+import { computeGoldenAnswers } from "./test-support/answers.ts";
 import { computeGolden } from "./test-support/golden.ts";
 import { smallMap } from "./test-support/synthetic.ts";
 
@@ -19,6 +20,17 @@ Deno.test("geo results match the golden snapshot under Deno", async () => {
   const expected = JSON.parse(
     readFileSync(
       new URL("./test-support/golden.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assertEquals(actual, expected);
+});
+
+Deno.test("geo answers match the golden snapshot under Deno", async () => {
+  const actual = JSON.parse(JSON.stringify(await computeGoldenAnswers()));
+  const expected = JSON.parse(
+    readFileSync(
+      new URL("./test-support/answers.json", import.meta.url),
       "utf8",
     ),
   );

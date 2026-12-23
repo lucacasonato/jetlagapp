@@ -1,7 +1,5 @@
-import type { GoldenMap } from "./map.ts";
-
-// Shapes of the golden expectations (GEO-02) and of the `computeAnswer`
-// function they will run against (GEO-03, GEO-04).
+// Shapes of the golden expectations (GEO-02). `adapter.ts` turns an input into
+// the `computeAnswer` input of `@jetlag/geo` (GEO-03, GEO-04).
 //
 // Sources: 02 §4.2.1 (inputs, fix usability, ties, boundaries, null), §4.2.2
 // (per-question computation), 01 §4.4 (catalog ids and answer kinds), 01 §4.7
@@ -11,13 +9,6 @@ import type { GoldenMap } from "./map.ts";
 export type PointE7 = readonly [lonE7: number, latE7: number];
 
 export type UnitSystem = "metric" | "imperial";
-
-// TODO(GEO-01): import these from the geo package once the usability check
-// exists there. Canonical values: 02 §4.2.1.
-/** A fix is usable when its age is at most this (`Temporal.Duration` string). */
-export const FIX_MAX_AGE = "PT60S";
-/** A fix is usable when its accuracy is at most this many metres. */
-export const FIX_MAX_ACCURACY_M = 50;
 
 /** The hider anchor's fix, as sent with the answer intent. */
 export type HiderFix = {
@@ -255,17 +246,8 @@ export type AnswerResult =
      */
     borderline?: boolean;
   }
-  /** No usable hider fix (`FIX_MAX_AGE` / `FIX_MAX_ACCURACY`): the hider asserts (02 §4.2.3). */
+  /** No usable hider fix (`FIX_MAX_AGE` / `FIX_MAX_ACCURACY`, from `@jetlag/geo`): the hider asserts (02 §4.2.3). */
   | { status: "location_unavailable" };
-
-/**
- * The shape GEO-03/04 are expected to provide. The golden harness calls it
- * with the golden map and one input.
- */
-export type ComputeAnswer = (
-  map: GoldenMap,
-  input: AnswerInput,
-) => AnswerResult;
 
 export type Tag =
   /** Plain case with a wide margin. */

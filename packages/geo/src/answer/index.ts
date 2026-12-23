@@ -1,0 +1,32 @@
+export { computeAnswer } from "./compute.ts";
+export {
+  AreaLayer,
+  BOUNDARY_TOLERANCE_M,
+  LineLayer,
+  prepareAnswerMap,
+  type PreparedMap,
+} from "./prepared.ts";
+export {
+  ADMIN_MATCHING_IDS,
+  type AdminMatchingId,
+  type AnswerExplanation,
+  type AnswerInput,
+  type AnswerMap,
+  type AnswerResult,
+  type AnswerValue,
+  type Dem,
+  type DivisionFact,
+  type FeatureRef,
+  type LayerFeature,
+  type LonLatTuple,
+  MEASURING_AREA_LAYER,
+  MEASURING_LINE_LAYER,
+  MEASURING_POINT_CATEGORY,
+  type MeasuringId,
+  type NearestFact,
+  RADAR_FIXED_IDS,
+  type RadarFixedId,
+  type SeekerPoint,
+  THERMOMETER_IDS,
+  type ThermometerId,
+} from "./types.ts";

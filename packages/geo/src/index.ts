@@ -1,5 +1,6 @@
 // @jetlag/geo: geodesic distance, exact unit lengths, spatial indexes, the
-// map bundle reader and the location fix rule. Answer computation is GEO-03+.
+// map bundle reader, the location fix rule and answer computation (radar,
+// thermometer, measuring, admin divisions; the rest follows in GEO-04).
 // The map artifact contract is in `@jetlag/geo/format`.
 export {
   boxesAround,
@@ -16,6 +17,7 @@ export {
 } from "./geodesic.ts";
 export {
   lengthToCm,
+  lengthToCmExact,
   lengthToMetres,
   lengthToTenthMm,
   pairedToCm,
@@ -67,3 +69,30 @@ export {
   type StationSet,
   unpackToDegrees,
 } from "./map-index.ts";
+export {
+  ADMIN_MATCHING_IDS,
+  type AdminMatchingId,
+  type AnswerExplanation,
+  type AnswerInput,
+  type AnswerMap,
+  type AnswerResult,
+  type AnswerValue,
+  BOUNDARY_TOLERANCE_M,
+  computeAnswer,
+  type Dem,
+  type DivisionFact,
+  type FeatureRef,
+  type LayerFeature,
+  MEASURING_AREA_LAYER,
+  MEASURING_LINE_LAYER,
+  MEASURING_POINT_CATEGORY,
+  type MeasuringId,
+  type NearestFact,
+  prepareAnswerMap,
+  type PreparedMap,
+  RADAR_FIXED_IDS,
+  type RadarFixedId,
+  type SeekerPoint,
+  THERMOMETER_IDS,
+  type ThermometerId,
+} from "./answer/index.ts";

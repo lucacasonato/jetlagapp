@@ -4,29 +4,23 @@
 // quoted in the expectations, and the pure-distance answers against an
 // independent reference). These run now.
 //
-// Part 2 runs every case against `computeAnswer`. It is skipped until GEO-03
-// and GEO-04 provide the function.
+// Part 2 runs the cases against `computeAnswer` (`adapter.ts`). GEO-03 covers
+// radar, thermometer, measuring and admin-division matching. The other
+// families stay skipped until GEO-04.
 import { describe, expect, test } from "vitest";
 import { QUESTIONS } from "../../../rules/src/catalog/questions.ts";
 import { GOLDEN_CASES } from "./expectations.ts";
 import { buildGoldenMap, type GoldenMap, PATTERN, STATIONS } from "./map.ts";
 import { equatorDistanceCm, vincentyM } from "./reference.ts";
+import { FIX_MAX_ACCURACY, FIX_MAX_AGE } from "../../src/index.ts";
+import { isImplemented, runGolden } from "./adapter.ts";
 import {
   ALL_QUESTION_IDS,
   type AnswerInput,
   type AnswerResult,
-  type ComputeAnswer,
-  FIX_MAX_ACCURACY_M,
-  FIX_MAX_AGE,
   type GoldenCase,
   type PointE7,
 } from "./types.ts";
-
-// TODO(GEO-03): import `computeAnswer` from `@jetlag/geo` and delete this
-// stub. GEO-04 extends the same function to the remaining variants. Adapt the
-// golden map (layers, streets, DEM stand-ins in map.ts) to the real reader's
-// input if its signature differs.
-const computeAnswer = undefined as ComputeAnswer | undefined;
 
 const family = (c: GoldenCase) => c.input.question.split(".")[0]!;
 const byQuestion = (q: string) =>
@@ -36,9 +30,8 @@ function usable(input: AnswerInput): boolean {
   const h = input.hider;
   if (h === null) return false;
   const age = Temporal.Duration.from(h.age);
-  return Temporal.Duration.compare(age, Temporal.Duration.from(FIX_MAX_AGE)) <=
-      0 &&
-    h.accuracyM <= FIX_MAX_ACCURACY_M;
+  return Temporal.Duration.compare(age, FIX_MAX_AGE) <= 0 &&
+    h.accuracyM <= FIX_MAX_ACCURACY.value;
 }
 
 const STATION_BASED = new Set([
@@ -252,25 +245,24 @@ describe("golden data", () => {
   });
 });
 
-describe.skipIf(computeAnswer === undefined)(
-  "computeAnswer against the golden cases",
-  () => {
-    // TODO(GEO-03): remove skipIf once `computeAnswer` exists.
-    for (const c of GOLDEN_CASES) {
-      test(`${c.id}: ${c.why}`, async () => {
-        const map = await buildGoldenMap();
-        const got: AnswerResult = computeAnswer!(map, c.input);
-        if (c.expected.status === "location_unavailable") {
-          expect(got).toEqual({ status: "location_unavailable" });
-          return;
-        }
-        expect(got.status).toBe("answer");
-        if (got.status !== "answer") return;
-        expect(got.answer).toEqual(c.expected.answer);
-        if (c.expected.borderline !== undefined) {
-          expect(got.borderline ?? false).toBe(c.expected.borderline);
-        }
-      });
-    }
-  },
-);
+describe("computeAnswer against the golden cases", () => {
+  // One map for all cases, so the engine builds its indexes once.
+  const mapOnce = buildGoldenMap();
+  for (const c of GOLDEN_CASES) {
+    // TODO(GEO-04): the remaining matching variants and tentacles.
+    const run = isImplemented(c.input.question) ? test : test.skip;
+    run(`${c.id}: ${c.why}`, async () => {
+      const got: AnswerResult = runGolden(await mapOnce, c.input);
+      if (c.expected.status === "location_unavailable") {
+        expect(got.status).toBe("location_unavailable");
+        return;
+      }
+      expect(got.status).toBe("answer");
+      if (got.status !== "answer") return;
+      expect(got.answer).toEqual(c.expected.answer);
+      if (c.expected.borderline !== undefined) {
+        expect(got.borderline ?? false).toBe(c.expected.borderline);
+      }
+    });
+  }
+});

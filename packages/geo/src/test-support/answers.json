@@ -1,0 +1,2284 @@
+{
+  "radar.r1.metric.inside": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 10000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 40000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 50000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.1cm-inside": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 49999,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.1cm-outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 50001,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.outside-clear": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 2000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 52000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.borderline-wide-accuracy": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 500,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 50500,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.borderline-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 2000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 48000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.not-borderline": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 2000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 48000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.metric.same-point": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 50000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 0,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.imperial.450m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 4766,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 45000,
+      "radiusCm": 40233.6
+    }
+  },
+  "radar.r1.metric.450m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 5000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 45000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.imperial.402.30m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 4,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 40230,
+      "radiusCm": 40233.6
+    }
+  },
+  "radar.r1.imperial.402.40m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 6,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 40240,
+      "radiusCm": 40233.6
+    }
+  },
+  "radar.r1.metric.diagonal": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 2929,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 47071,
+      "radiusCm": 50000
+    }
+  },
+  "radar.r1.imperial.diagonal": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 6837,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 47071,
+      "radiusCm": 40233.6
+    }
+  },
+  "radar.r2.metric.1cm-inside": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 99999,
+      "radiusCm": 100000
+    }
+  },
+  "radar.r2.metric.just-outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 2,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 100002,
+      "radiusCm": 100000
+    }
+  },
+  "radar.r2.imperial.850m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 4533,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 85000,
+      "radiusCm": 80467.2
+    }
+  },
+  "radar.r2.metric.850m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 15000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 85000,
+      "radiusCm": 100000
+    }
+  },
+  "radar.r3.metric.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 200000,
+      "radiusCm": 200000
+    }
+  },
+  "radar.r3.imperial.1800m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 19066,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 180000,
+      "radiusCm": 160934.4
+    }
+  },
+  "radar.r3.metric.1800m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 20000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 180000,
+      "radiusCm": 200000
+    }
+  },
+  "radar.r4.metric.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 500000,
+      "radiusCm": 500000
+    }
+  },
+  "radar.r4.imperial.4900m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 7196,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 489999,
+      "radiusCm": 482803.2
+    }
+  },
+  "radar.r4.metric.4900m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 10001,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 489999,
+      "radiusCm": 500000
+    }
+  },
+  "radar.r5.metric.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 1000000,
+      "radiusCm": 1000000
+    }
+  },
+  "radar.r5.imperial.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 804672,
+      "radiusCm": 804672
+    }
+  },
+  "radar.r5.imperial.1cm-outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 804673,
+      "radiusCm": 804672
+    }
+  },
+  "radar.r5.imperial.9000m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 95328,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 900000,
+      "radiusCm": 804672
+    }
+  },
+  "radar.r5.metric.9000m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 100000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 900000,
+      "radiusCm": 1000000
+    }
+  },
+  "radar.r6.metric.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 1500000,
+      "radiusCm": 1500000
+    }
+  },
+  "radar.r6.imperial.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 1609344,
+      "radiusCm": 1609344
+    }
+  },
+  "radar.r6.imperial.1cm-outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 1609345,
+      "radiusCm": 1609344
+    }
+  },
+  "radar.r6.metric.15500m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 50000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 1550000,
+      "radiusCm": 1500000
+    }
+  },
+  "radar.r6.imperial.15500m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 59344,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 1550000,
+      "radiusCm": 1609344
+    }
+  },
+  "radar.r7.metric.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 4000000,
+      "radiusCm": 4000000
+    }
+  },
+  "radar.r7.metric.1cm-outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 4000001,
+      "radiusCm": 4000000
+    }
+  },
+  "radar.r7.metric.40100m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 10000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 4010000,
+      "radiusCm": 4000000
+    }
+  },
+  "radar.r7.imperial.40100m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 13360,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 4010000,
+      "radiusCm": 4023360
+    }
+  },
+  "radar.r8.metric.on-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 8000000,
+      "radiusCm": 8000000
+    }
+  },
+  "radar.r8.metric.1cm-outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 8000001,
+      "radiusCm": 8000000
+    }
+  },
+  "radar.r8.metric.80200m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 20000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 8020000,
+      "radiusCm": 8000000
+    }
+  },
+  "radar.r8.imperial.80200m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 26720,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 8020000,
+      "radiusCm": 8046720
+    }
+  },
+  "radar.r9.metric.159500m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 50000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 15950000,
+      "radiusCm": 16000000
+    }
+  },
+  "radar.r9.metric.160500m": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 50000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 16050000,
+      "radiusCm": 16000000
+    }
+  },
+  "radar.r9.imperial.160500m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 43440,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 16050000,
+      "radiusCm": 16093440
+    }
+  },
+  "radar.r8.metric.off-equator-far": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 3131798,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 11131798,
+      "radiusCm": 8000000
+    }
+  },
+  "radar.r9.metric.off-equator-near": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 4868202,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 11131798,
+      "radiusCm": 16000000
+    }
+  },
+  "radar.choose.imperial-2mi.inside": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 1869,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 320000,
+      "radiusCm": 321868.8
+    }
+  },
+  "radar.choose.imperial-2mi.outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 1131,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 323000,
+      "radiusCm": 321868.8
+    }
+  },
+  "radar.choose.metric-3.2km.inside": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 1000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 319000,
+      "radiusCm": 320000
+    }
+  },
+  "radar.choose.metric-3.2km.outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 1000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 321000,
+      "radiusCm": 320000
+    }
+  },
+  "radar.choose.imperial-1000ft.inside": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 979,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 29501,
+      "radiusCm": 30480
+    }
+  },
+  "radar.choose.imperial-1000ft.outside": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 1021,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 31501,
+      "radiusCm": 30480
+    }
+  },
+  "radar.fix.age-exactly-60s": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 10000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 40000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.fix.accuracy-exactly-50m": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 10000,
+    "explanation": {
+      "kind": "radar",
+      "distanceCm": 40000,
+      "radiusCm": 50000
+    }
+  },
+  "radar.fix.stale-60.001s": {
+    "status": "location_unavailable",
+    "reason": "stale"
+  },
+  "radar.fix.inaccurate-50.01m": {
+    "status": "location_unavailable",
+    "reason": "inaccurate"
+  },
+  "radar.fix.stale-and-inaccurate": {
+    "status": "location_unavailable",
+    "reason": "stale"
+  },
+  "radar.fix.none": {
+    "status": "location_unavailable",
+    "reason": "missing"
+  },
+  "thermometer.t1.hotter": {
+    "status": "answer",
+    "answer": "hotter",
+    "borderline": false,
+    "marginCm": 140000,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 200000,
+      "endDistanceCm": 80000,
+      "startEndDistanceCm": 120000
+    }
+  },
+  "thermometer.t1.colder": {
+    "status": "answer",
+    "answer": "colder",
+    "borderline": false,
+    "marginCm": 110000,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 50000,
+      "endDistanceCm": 170000,
+      "startEndDistanceCm": 120000
+    }
+  },
+  "thermometer.t1.tie-on-axis": {
+    "status": "answer",
+    "answer": "colder",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 55660,
+      "endDistanceCm": 55660,
+      "startEndDistanceCm": 111319
+    }
+  },
+  "thermometer.t1.tie-off-axis": {
+    "status": "answer",
+    "answer": "colder",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 64795,
+      "endDistanceCm": 64795,
+      "startEndDistanceCm": 111319
+    }
+  },
+  "thermometer.t1.imperial.hotter": {
+    "status": "answer",
+    "answer": "hotter",
+    "borderline": false,
+    "marginCm": 69574,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 111319,
+      "endDistanceCm": 27830,
+      "startEndDistanceCm": 83490
+    }
+  },
+  "thermometer.t2.hotter": {
+    "status": "answer",
+    "answer": "hotter",
+    "borderline": false,
+    "marginCm": 333958,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 612656,
+      "endDistanceCm": 59892,
+      "startEndDistanceCm": 556597
+    }
+  },
+  "thermometer.t2.imperial.colder": {
+    "status": "answer",
+    "answer": "colder",
+    "borderline": false,
+    "marginCm": 500938,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 222639,
+      "endDistanceCm": 779236,
+      "startEndDistanceCm": 556597
+    }
+  },
+  "thermometer.t3.hotter": {
+    "status": "answer",
+    "answer": "hotter",
+    "borderline": false,
+    "marginCm": 278299,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 1197844,
+      "endDistanceCm": 710934,
+      "startEndDistanceCm": 1669792
+    }
+  },
+  "thermometer.t3.imperial.colder": {
+    "status": "answer",
+    "answer": "colder",
+    "borderline": false,
+    "marginCm": 1168855,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 400543,
+      "endDistanceCm": 2015918,
+      "startEndDistanceCm": 1669792
+    }
+  },
+  "thermometer.t4.colder": {
+    "status": "answer",
+    "answer": "colder",
+    "borderline": false,
+    "marginCm": 5009299,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 598914,
+      "endDistanceCm": 9464603,
+      "startEndDistanceCm": 8905438
+    }
+  },
+  "thermometer.t4.imperial.hotter": {
+    "status": "answer",
+    "answer": "hotter",
+    "borderline": false,
+    "marginCm": 3339536,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 7793039,
+      "endDistanceCm": 1118658,
+      "startEndDistanceCm": 8905438
+    }
+  },
+  "thermometer.t4.tie": {
+    "status": "answer",
+    "answer": "colder",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "thermometer",
+      "startDistanceCm": 4453123,
+      "endDistanceCm": 4453123,
+      "startEndDistanceCm": 8905559
+    }
+  },
+  "thermometer.t1.fix-stale": {
+    "status": "location_unavailable",
+    "reason": "stale"
+  },
+  "matching.admin_1.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 1,
+      "seeker": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_1.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 1,
+      "seeker": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d1-b",
+        "name": "East Prefecture",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_1.on-boundary-lower-id": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 1,
+      "seeker": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": [
+          "d1-b"
+        ]
+      }
+    }
+  },
+  "matching.admin_1.on-boundary-lower-id-other-side": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 1,
+      "seeker": {
+        "id": "d1-b",
+        "name": "East Prefecture",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": [
+          "d1-b"
+        ]
+      }
+    }
+  },
+  "matching.admin_1.within-0.5m-of-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 1,
+      "seeker": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": [
+          "d1-b"
+        ]
+      }
+    }
+  },
+  "matching.admin_1.beyond-0.5m-of-boundary": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 1,
+      "seeker": {
+        "id": "d1-b",
+        "name": "East Prefecture",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d1-b",
+        "name": "East Prefecture",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_1.beyond-0.5m-of-boundary-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 1,
+      "seeker": {
+        "id": "d1-a",
+        "name": "West Prefecture",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d1-b",
+        "name": "East Prefecture",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_2.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 2,
+      "seeker": {
+        "id": "d2-a",
+        "name": "North West District",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d2-a",
+        "name": "North West District",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_2.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 2,
+      "seeker": {
+        "id": "d2-a",
+        "name": "North West District",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d2-c",
+        "name": "South West District",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_2.on-boundary-lower-id": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 2,
+      "seeker": {
+        "id": "d2-a",
+        "name": "North West District",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d2-a",
+        "name": "North West District",
+        "tiedWith": [
+          "d2-c"
+        ]
+      }
+    }
+  },
+  "matching.admin_3.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 3,
+      "seeker": {
+        "id": "d3-b",
+        "name": "Mitte",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d3-b",
+        "name": "Mitte",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_3.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 3,
+      "seeker": {
+        "id": "d3-b",
+        "name": "Mitte",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d3-c",
+        "name": "Oststadt",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_4.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 4,
+      "seeker": {
+        "id": "d4-a",
+        "name": "Altstadt",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d4-a",
+        "name": "Altstadt",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_4.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 4,
+      "seeker": {
+        "id": "d4-a",
+        "name": "Altstadt",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d4-b",
+        "name": "Enge",
+        "tiedWith": []
+      }
+    }
+  },
+  "matching.admin_4.one-side-covered": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 4,
+      "seeker": {
+        "id": "d4-a",
+        "name": "Altstadt",
+        "tiedWith": []
+      },
+      "hider": null
+    }
+  },
+  "matching.admin_4.neither-covered": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 4,
+      "seeker": null,
+      "hider": null
+    }
+  },
+  "matching.admin_4.on-boundary-lower-id": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_division",
+      "level": 4,
+      "seeker": {
+        "id": "d4-a",
+        "name": "Altstadt",
+        "tiedWith": []
+      },
+      "hider": {
+        "id": "d4-a",
+        "name": "Altstadt",
+        "tiedWith": [
+          "d4-b"
+        ]
+      }
+    }
+  },
+  "measuring.mountain.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20324,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "mountain",
+      "seeker": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.mountain.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302574,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "mountain",
+      "seeker": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "mtn-2",
+        "name": "Mountain 2",
+        "distanceCm": 333955
+      }
+    }
+  },
+  "measuring.mountain.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "mountain",
+      "seeker": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "mtn-2",
+        "name": "Mountain 2",
+        "distanceCm": 31381
+      }
+    }
+  },
+  "measuring.park.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20324,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "park",
+      "seeker": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.park.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302574,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "park",
+      "seeker": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-2",
+        "name": "Park 2",
+        "distanceCm": 333955
+      }
+    }
+  },
+  "measuring.park.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "park",
+      "seeker": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-2",
+        "name": "Park 2",
+        "distanceCm": 31381
+      }
+    }
+  },
+  "measuring.amusement_park.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20324,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "amusement_park",
+      "seeker": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.amusement_park.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302574,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "amusement_park",
+      "seeker": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "ap-2",
+        "name": "Amusement Park 2",
+        "distanceCm": 333955
+      }
+    }
+  },
+  "measuring.amusement_park.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "amusement_park",
+      "seeker": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "ap-2",
+        "name": "Amusement Park 2",
+        "distanceCm": 31381
+      }
+    }
+  },
+  "measuring.zoo.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20324,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "zoo",
+      "seeker": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.zoo.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302574,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "zoo",
+      "seeker": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "zoo-2",
+        "name": "Zoo 2",
+        "distanceCm": 333955
+      }
+    }
+  },
+  "measuring.zoo.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "zoo",
+      "seeker": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "zoo-2",
+        "name": "Zoo 2",
+        "distanceCm": 31381
+      }
+    }
+  },
+  "measuring.golf_course.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20323,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "golf_course",
+      "seeker": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.golf_course.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302571,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "golf_course",
+      "seeker": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "golf-2",
+        "name": "Golf Course 2",
+        "distanceCm": 333951
+      }
+    }
+  },
+  "measuring.golf_course.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "golf_course",
+      "seeker": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "golf-2",
+        "name": "Golf Course 2",
+        "distanceCm": 31380
+      }
+    }
+  },
+  "measuring.movie_theater.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20323,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "movie_theater",
+      "seeker": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.movie_theater.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302571,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "movie_theater",
+      "seeker": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mov-2",
+        "name": "Cinema 2",
+        "distanceCm": 333951
+      }
+    }
+  },
+  "measuring.movie_theater.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "movie_theater",
+      "seeker": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mov-2",
+        "name": "Cinema 2",
+        "distanceCm": 31380
+      }
+    }
+  },
+  "measuring.hospital.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20323,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "hospital",
+      "seeker": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.hospital.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302571,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "hospital",
+      "seeker": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "hos-2",
+        "name": "Hospital 2",
+        "distanceCm": 333951
+      }
+    }
+  },
+  "measuring.hospital.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "hospital",
+      "seeker": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "hos-2",
+        "name": "Hospital 2",
+        "distanceCm": 31380
+      }
+    }
+  },
+  "measuring.library.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20323,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "library",
+      "seeker": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.library.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302571,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "library",
+      "seeker": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "lib-2",
+        "name": "Library 2",
+        "distanceCm": 333951
+      }
+    }
+  },
+  "measuring.library.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "library",
+      "seeker": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "lib-2",
+        "name": "Library 2",
+        "distanceCm": 31380
+      }
+    }
+  },
+  "measuring.foreign_consulate.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20323,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "foreign_consulate",
+      "seeker": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.foreign_consulate.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302565,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "foreign_consulate",
+      "seeker": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "con-2",
+        "name": "Consulate 2",
+        "distanceCm": 333945
+      }
+    }
+  },
+  "measuring.foreign_consulate.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "foreign_consulate",
+      "seeker": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "con-2",
+        "name": "Consulate 2",
+        "distanceCm": 31380
+      }
+    }
+  },
+  "measuring.museum.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20323,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.museum.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302565,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-2",
+        "name": "Museum 2",
+        "distanceCm": 333945
+      }
+    }
+  },
+  "measuring.museum.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-2",
+        "name": "Museum 2",
+        "distanceCm": 31380
+      }
+    }
+  },
+  "measuring.rail_station.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 20323,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "rail_station",
+      "seeker": {
+        "id": "rail-1",
+        "name": "Rail Stop 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "rail-1",
+        "name": "Rail Stop 1",
+        "distanceCm": 11057
+      }
+    }
+  },
+  "measuring.rail_station.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 302565,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "rail_station",
+      "seeker": {
+        "id": "rail-1",
+        "name": "Rail Stop 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "rail-2",
+        "name": "Rail Stop 2",
+        "distanceCm": 333945
+      }
+    }
+  },
+  "measuring.rail_station.tie-is-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "rail_station",
+      "seeker": {
+        "id": "rail-1",
+        "name": "Rail Stop 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "rail-2",
+        "name": "Rail Stop 2",
+        "distanceCm": 31380
+      }
+    }
+  },
+  "measuring.museum.borderline-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 419,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 30961
+      }
+    }
+  },
+  "measuring.commercial_airport.empty": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "commercial_airport",
+      "seeker": null,
+      "hider": null
+    }
+  },
+  "measuring.aquarium.empty": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "aquarium",
+      "seeker": null,
+      "hider": null
+    }
+  },
+  "measuring.high_speed_line.empty": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "high_speed_line",
+      "seeker": null,
+      "hider": null
+    }
+  },
+  "measuring.international_border.empty": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "international_border",
+      "seeker": null,
+      "hider": null
+    }
+  },
+  "measuring.coastline.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 552871,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "coastline",
+      "seeker": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 1105735
+      },
+      "hider": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 552864
+      }
+    }
+  },
+  "measuring.coastline.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 2211487,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "coastline",
+      "seeker": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 1105735
+      },
+      "hider": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 3317222
+      }
+    }
+  },
+  "measuring.coastline.tie-mirror": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "coastline",
+      "seeker": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 1105735
+      },
+      "hider": {
+        "id": "coast-s",
+        "name": "South shore",
+        "distanceCm": 1105735
+      }
+    }
+  },
+  "measuring.coastline.on-the-shore": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 1105727,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "coastline",
+      "seeker": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 1105735
+      },
+      "hider": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 8
+      }
+    }
+  },
+  "measuring.coastline.lake-is-not-coastline": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 552870,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "coastline",
+      "seeker": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 1216317
+      },
+      "hider": {
+        "id": "coast-n",
+        "name": "North shore",
+        "distanceCm": 1769187
+      }
+    }
+  },
+  "measuring.body_of_water.closer-to-lake": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 1434962,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "body_of_water",
+      "seeker": {
+        "id": "w-sea",
+        "name": "Central Sea",
+        "distanceCm": 1657597
+      },
+      "hider": {
+        "id": "w-lake",
+        "name": "Mirror Lake",
+        "distanceCm": 222635
+      }
+    }
+  },
+  "measuring.body_of_water.inside-water": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 1657597,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "body_of_water",
+      "seeker": {
+        "id": "w-sea",
+        "name": "Central Sea",
+        "distanceCm": 1657597
+      },
+      "hider": {
+        "id": "w-lake",
+        "name": "Mirror Lake",
+        "distanceCm": 0
+      }
+    }
+  },
+  "measuring.body_of_water.both-inside-tie": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "body_of_water",
+      "seeker": {
+        "id": "w-lake",
+        "name": "Mirror Lake",
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "w-lake",
+        "name": "Mirror Lake",
+        "distanceCm": 0
+      }
+    }
+  },
+  "measuring.body_of_water.in-sea": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 1657597,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "body_of_water",
+      "seeker": {
+        "id": "w-sea",
+        "name": "Central Sea",
+        "distanceCm": 1657597
+      },
+      "hider": {
+        "id": "w-sea",
+        "name": "Central Sea",
+        "distanceCm": 0
+      }
+    }
+  },
+  "measuring.body_of_water.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 2211550,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "body_of_water",
+      "seeker": {
+        "id": "w-sea",
+        "name": "Central Sea",
+        "distanceCm": 1657597
+      },
+      "hider": {
+        "id": "w-sea",
+        "name": "Central Sea",
+        "distanceCm": 3869147
+      }
+    }
+  },
+  "measuring.admin_1_border.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 779234,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "admin_border_1",
+      "seeker": {
+        "id": "ab1-1",
+        "name": null,
+        "distanceCm": 1113180
+      },
+      "hider": {
+        "id": "ab1-1",
+        "name": null,
+        "distanceCm": 333946
+      }
+    }
+  },
+  "measuring.admin_1_border.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 2226400,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "admin_border_1",
+      "seeker": {
+        "id": "ab1-1",
+        "name": null,
+        "distanceCm": 1113180
+      },
+      "hider": {
+        "id": "ab1-1",
+        "name": null,
+        "distanceCm": 3339580
+      }
+    }
+  },
+  "measuring.admin_1_border.tie-mirror": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "admin_border_1",
+      "seeker": {
+        "id": "ab1-1",
+        "name": null,
+        "distanceCm": 1113180
+      },
+      "hider": {
+        "id": "ab1-1",
+        "name": null,
+        "distanceCm": 1113180
+      }
+    }
+  },
+  "measuring.admin_2_border.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": 7437,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "admin_border_2",
+      "seeker": {
+        "id": "ab2-1",
+        "name": null,
+        "distanceCm": 1113180
+      },
+      "hider": {
+        "id": "ab2-2",
+        "name": null,
+        "distanceCm": 1105743
+      }
+    }
+  },
+  "measuring.admin_2_border.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": 3309792,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "admin_border_2",
+      "seeker": {
+        "id": "ab2-1",
+        "name": null,
+        "distanceCm": 1113180
+      },
+      "hider": {
+        "id": "ab2-2",
+        "name": null,
+        "distanceCm": 4422972
+      }
+    }
+  },
+  "measuring.admin_2_border.tie-mirror-x": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "admin_border_2",
+      "seeker": {
+        "id": "ab2-1",
+        "name": null,
+        "distanceCm": 1113180
+      },
+      "hider": {
+        "id": "ab2-1",
+        "name": null,
+        "distanceCm": 1113180
+      }
+    }
+  },
+  "measuring.admin_2_border.tie-mirror-equator": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "measuring_distance",
+      "layer": "admin_border_2",
+      "seeker": {
+        "id": "ab2-1",
+        "name": null,
+        "distanceCm": 1113180
+      },
+      "hider": {
+        "id": "ab2-1",
+        "name": null,
+        "distanceCm": 1113180
+      }
+    }
+  },
+  "measuring.sea_level.closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": 60
+    }
+  },
+  "measuring.sea_level.further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": 160
+    }
+  },
+  "measuring.sea_level.tie-abs-equal": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": -100
+    }
+  },
+  "measuring.sea_level.below-sea-level-further": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": -140
+    }
+  },
+  "measuring.sea_level.below-sea-level-closer": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": -60
+    }
+  },
+  "measuring.sea_level.tie-after-rounding": {
+    "status": "answer",
+    "answer": "closer",
+    "borderline": true,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": 100
+    }
+  },
+  "measuring.sea_level.just-further-after-rounding": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": true,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": 101
+    }
+  },
+  "measuring.sea_level.usable-fix-at-limits": {
+    "status": "answer",
+    "answer": "further",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "measuring_elevation",
+      "seekerDm": 100,
+      "hiderDm": 160
+    }
+  },
+  "measuring.coastline.fix-none": {
+    "status": "location_unavailable",
+    "reason": "missing"
+  },
+  "measuring.museum.fix-stale": {
+    "status": "location_unavailable",
+    "reason": "stale"
+  }
+}
