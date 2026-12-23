@@ -1,7 +1,7 @@
 // Self-test of the physical layers with the real tools (in the image, or on a
 // machine that has them). It builds the made-up fixture place
 // (`fixtures/physical-fixtures.ts` describes it) and checks the layers.
-import { MapManifest, parseArtifactKey } from "@jetlag/geo/format";
+import { MapBundle, MapManifest, parseArtifactKey } from "@jetlag/geo/format";
 import {
   type BuildInputs,
   makeBuildRequest,
@@ -94,7 +94,7 @@ ${sql}`,
     }))) AS lagoon
       FROM ST_Read('${coast}')`);
     assert(
-      lengths!.total > 13_500 && lengths!.total < 15_500,
+      lengths!.total > 17_000 && lengths!.total < 19_500,
       `coast length ${Math.round(lengths!.total)} m`,
     );
     assert(lengths!.bay > 8_500, `bay coast ${Math.round(lengths!.bay)} m`);
@@ -146,6 +146,119 @@ ${sql}`,
         ]),
       `streets ${JSON.stringify(found)}`,
     );
+
+    // Division borders: the line between the two level 4 divisions, along y = 2000.
+    const adminBorders = await fileOf("layer:admin_border_1");
+    const [adminLength] = await query<{ n: number; length: number }>(
+      `SELECT count(*) AS n, sum(ST_Length(to_m(geom))) AS length FROM ST_Read('${adminBorders}')`,
+    );
+    assert(
+      adminLength!.length > 7_900 && adminLength!.length < 8_200,
+      `division border length ${Math.round(adminLength!.length)} m`,
+    );
+    assert(
+      manifest.files.some((f) =>
+        f.id === "layer:admin_border_2" && f.status === "absent"
+      ),
+      "level 2 has no borders",
+    );
+
+    // Landmass: the mainland with the island of the inland sea, and the sea island.
+    const landmass = await fileOf("layer:landmass");
+    const [lands] = await query<{ n: number; joined: number }>(
+      `SELECT count(*) AS n, count(*) FILTER (WHERE
+        ST_Contains(to_m(geom), ST_Point(2000, 4050)) AND
+        ST_Contains(to_m(geom), ST_Point(0, 3000))) AS joined
+       FROM ST_Read('${landmass}')`,
+    );
+    assert(
+      lands!.n === 2 && lands!.joined === 1,
+      `landmasses ${JSON.stringify(lands)}`,
+    );
+
+    // The review queues are in the candidates file next to the manifest.
+    const gunzip = async (bytes: Uint8Array) =>
+      new Uint8Array(
+        await new Response(
+          new Blob([bytes as BlobPart]).stream().pipeThrough(
+            new DecompressionStream("gzip"),
+          ),
+        ).arrayBuffer(),
+      );
+    const candidatesKey = [...store.objects.keys()].find((k) =>
+      k.startsWith(`pm/${summary.mapVersionId}/`) &&
+      k.endsWith(".candidates.json.gz")
+    );
+    assert(candidatesKey, "there is a candidates file");
+    const { review } = JSON.parse(
+      new TextDecoder().decode(await gunzip(store.objects.get(candidatesKey)!)),
+    ) as {
+      review: {
+        coastline: { included: boolean; lengthM: number }[];
+        bodyOfWater: { ref: string; signals: string[] }[];
+      };
+    };
+    const doubtful = review.coastline.filter((c) => c.lengthM > 1_000);
+    assert(
+      doubtful.length === 2 && doubtful.every((c) => !c.included),
+      `coast review ${JSON.stringify(review.coastline)}`,
+    );
+    assert(
+      JSON.stringify(
+        review.bodyOfWater.map((w) => [w.ref, w.signals[0]]),
+      ) === JSON.stringify([
+        ["osm:w203", "below_size_threshold"],
+        ["osm:w204", "name_missing"],
+      ]),
+      `water review ${JSON.stringify(review.bodyOfWater)}`,
+    );
+
+    // The feature index of the fixture's station, at (0, 1000): 500 m from the bay,
+    // 1 km from the line between the divisions, 150 m up a slope of 5 m per 100 m.
+    const bundleFile = manifest.files.find((f) => f.id === "bundle");
+    assert(bundleFile?.status === "present", "the bundle is in the manifest");
+    const bundle = MapBundle.parse(
+      JSON.parse(
+        new TextDecoder().decode(
+          await gunzip(store.objects.get(objectKey(bundleFile.path))!),
+        ),
+      ),
+    );
+    const index = bundle.featureIndex;
+    const dist = (layer: string) => index.nearest[layer]!.dCm[0]! / 100;
+    assert(
+      Math.abs(dist("coastline") - 500) < 2,
+      `coast is ${dist("coastline")} m away`,
+    );
+    assert(
+      Math.abs(dist("admin_border_1") - 1_000) < 2,
+      `division border is ${dist("admin_border_1")} m away`,
+    );
+    assert(
+      Math.abs(dist("international_border") - 2_000) < 2,
+      `international border is ${dist("international_border")} m away`,
+    );
+    assert(index.nearest.high_speed_line!.feature[0] === -1, "no fast lines");
+    const divisions = index.near.admin_division_1!;
+    assert(
+      divisions.start.join() === "0,2" &&
+        JSON.stringify(divisions.dCm.map((d) => Math.round(d / 100))) ===
+          "[1000,-1000]",
+      `divisions near the station ${JSON.stringify(divisions)}`,
+    );
+    assert(index.near.landmass!.dCm[0]! < 0, "the station is on a landmass");
+    const elevation = index.elev.centerDm[0]! / 10;
+    assert(Math.abs(elevation - 150) < 3, `station is ${elevation} m up`);
+    index.elev.radiiM.forEach((radius, k) => {
+      const min = index.elev.minAbsDm[k]![0]! / 10;
+      const max = index.elev.maxAbsDm[k]![0]! / 10;
+      const slope = radius * 0.05;
+      assert(
+        min <= elevation - slope + 3 && min > elevation - slope - 6 &&
+          max >= elevation + slope - 3 && max < elevation + slope + 6,
+        `elevation over ${radius} m: ${min} to ${max} m`,
+      );
+    });
 
     // DEM: sea level at sea, 5 m per 100 m inland (see the fixture).
     const dem = await PmtilesReader.open(

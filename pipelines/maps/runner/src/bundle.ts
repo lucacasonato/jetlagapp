@@ -9,6 +9,7 @@ import {
   degToE6,
   deltaEncode,
   type FeedVersionRef,
+  FIXED_LAYER_KEYS,
   graphemeCount,
   LAYER_FILE_KEYS,
   type LayerFileKey,
@@ -34,9 +35,7 @@ import { GEO_ALGO_VERSION, PIPELINE_VERSION } from "./config.ts";
 import type { TransitLayer } from "./transit/layer.ts";
 import { DEM_ATTRIBUTION, DEM_SNAPSHOT_ID } from "./physical/mod.ts";
 import type { PhysicalResult } from "./physical/mod.ts";
-
-/** Radii of the elevation index (m). TODO(MAP-04b): from the unit sets once there is a DEM. */
-const ELEV_RADII_M = [402.336, 500, 804.672, 1000];
+import { ELEV_RADII_M, type StationIndex } from "./station-index/mod.ts";
 
 const EMPTY_FEATURES = {
   id: [],
@@ -175,6 +174,50 @@ function transitValidation(layer: TransitLayer): ValidationEntry[] {
 }
 
 /**
+ * The feature index tables (02 §2.5). Without an index (tests) every column is
+ * zero or empty, which is valid.
+ */
+function featureIndexTables(
+  n: number,
+  index: StationIndex | undefined,
+  strings: StringTable,
+) {
+  const ref = (id: string) => id === "" ? -1 : strings.add(id);
+  if (index === undefined) {
+    return {
+      nearest: {},
+      near: Object.fromEntries(
+        NEAR_LAYER_KEYS.map((
+          key,
+        ) => [key, { start: new Array(n + 1).fill(0), feature: [], dCm: [] }]),
+      ),
+      elev: {
+        radiiM: ELEV_RADII_M,
+        centerDm: new Array(n).fill(0),
+        minAbsDm: ELEV_RADII_M.map(() => new Array(n).fill(0)),
+        maxAbsDm: ELEV_RADII_M.map(() => new Array(n).fill(0)),
+      },
+    };
+  }
+  return {
+    nearest: Object.fromEntries(
+      FIXED_LAYER_KEYS.map((key) => [key, {
+        dCm: index.nearest[key].dCm,
+        feature: index.nearest[key].feature.map(ref),
+      }]),
+    ),
+    near: Object.fromEntries(
+      NEAR_LAYER_KEYS.map((key) => [key, {
+        start: index.near[key].start,
+        feature: index.near[key].feature.map(ref),
+        dCm: index.near[key].dCm,
+      }]),
+    ),
+    elev: index.elev,
+  };
+}
+
+/**
  * The bundle of a build: the border (the bbox), the transit tables of the
  * layer, and the feature tables of the feature step. TODO(MAP-05): the full
  * validation report. TODO(MAP-06a): rules page data comes from the publish
@@ -187,11 +230,13 @@ export function makeBundle(
   features?: BundleFeatures,
   layer: TransitLayer = EMPTY_LAYER,
   physical?: Pick<PhysicalResult, "featureCounts" | "demHasSource">,
+  stationIndex?: StationIndex,
 ): MapBundle {
   const strings = new StringTable();
   for (const text of features?.strings ?? []) strings.add(text);
   const transit = transitTables(layer, strings);
   const n = layer.stations.length;
+  const featureIndex = featureIndexTables(n, stationIndex, strings);
   const [minLon, minLat, maxLon, maxLat] = inputs.border.bbox.map(degToE6) as [
     number,
     number,
@@ -249,21 +294,7 @@ export function makeBundle(
           : {}),
       };
     }),
-    featureIndex: {
-      nearest: {},
-      near: Object.fromEntries(
-        NEAR_LAYER_KEYS.map((
-          key,
-        ) => [key, { start: new Array(n + 1).fill(0), feature: [], dCm: [] }]),
-      ),
-      // TODO(MAP-04b): real values once there is a DEM. Zeros keep the columns valid.
-      elev: {
-        radiiM: ELEV_RADII_M,
-        centerDm: new Array(n).fill(0),
-        minAbsDm: ELEV_RADII_M.map(() => new Array(n).fill(0)),
-        maxAbsDm: ELEV_RADII_M.map(() => new Array(n).fill(0)),
-      },
-    },
+    featureIndex,
     questionAvailability: {},
     validation: [
       ...transitValidation(layer),

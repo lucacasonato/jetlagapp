@@ -72,8 +72,8 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
     assert(written.at(-2)!.endsWith(".manifest.json"));
     const prefix = `pm/${summary.mapVersionId}/`;
     const artifacts = written.filter((k) => k.startsWith(prefix));
-    // Bundle, four layer files, the DEM, basemap, candidates file, manifest, pack.
-    assertEquals(artifacts.length, 10);
+    // Bundle, five layer files, the DEM, basemap, candidates file, manifest, pack.
+    assertEquals(artifacts.length, 11);
 
     const manifestKey = objectKey(summary.manifestPath);
     const manifestBytes = deps.store.objects.get(manifestKey)!;
@@ -624,6 +624,128 @@ Deno.test("missing land polygons fail the layers step", async () => {
     assertEquals(error.step, "layers");
     assertEquals(error.failure.code, "source.unavailable");
     assertEquals(error.failure.params.source, "land");
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+/** The bundle and the candidates file a build published. */
+async function published(deps: TestDeps, manifestPath: string) {
+  const manifest = MapManifest.parse(
+    JSON.parse(
+      new TextDecoder().decode(
+        deps.store.objects.get(objectKey(manifestPath))!,
+      ),
+    ),
+  );
+  const file = manifest.files.find((f) => f.role === "bundle")!;
+  assert(file.status === "present");
+  const bundle = MapBundle.parse(
+    JSON.parse(
+      new TextDecoder().decode(
+        await gunzip(deps.store.objects.get(objectKey(file.path))!),
+      ),
+    ),
+  );
+  const key = [...deps.store.objects.keys()].find((k) =>
+    k.endsWith(".candidates.json.gz")
+  )!;
+  const candidates = JSON.parse(
+    new TextDecoder().decode(await gunzip(deps.store.objects.get(key)!)),
+  ) as {
+    review: {
+      transit: unknown[];
+      coastline: { id: string }[];
+      bodyOfWater: { ref: string }[];
+    };
+  };
+  return { manifest, bundle, candidates };
+}
+
+Deno.test("a region without any station still builds: the bundle says so", async () => {
+  // A place without railway stations, or without any stop: no stations, not a failed build.
+  const deps = await makeDeps();
+  try {
+    const summary = await runBuild(
+      await testRequest({
+        ...TEST_INPUTS,
+        transit: TransitInputs.parse({ osm: { enabled: false } }),
+      }),
+      deps,
+      () => {},
+    );
+    assertEquals(summary.stationCount, 0);
+    const { bundle } = await published(deps, summary.manifestPath);
+    assertEquals(bundle.stations.id, []);
+    assertEquals(
+      bundle.validation.map((v) => [v.code, v.severity]),
+      [["NO_STATIONS", "error"]],
+    );
+    // Every column of the feature index has the length of the station table: zero.
+    assertEquals(bundle.featureIndex.elev.centerDm, []);
+    assertEquals(bundle.featureIndex.near.landmass!.start, [0]);
+    assertEquals(bundle.featureIndex.nearest.coastline!.dCm, []);
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("the review queues of every part go into the one candidates file", async () => {
+  const deps = await makeDeps();
+  try {
+    deps.tools.coastReviewRows = [{
+      id: "r1",
+      included: false,
+      lengthM: 1500,
+      geometry: JSON.stringify({
+        type: "LineString",
+        coordinates: [[7.41, 43.71], [7.42, 43.71]],
+      }),
+    }];
+    deps.tools.waterReviewRows = [
+      { id: "a246", name: "Pond", areaM2: 400, lon: 7.45, lat: 43.75 },
+    ];
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { candidates } = await published(deps, summary.manifestPath);
+    assertEquals(candidates.review.coastline.map((c) => c.id), ["r1"]);
+    assertEquals(candidates.review.bodyOfWater.map((w) => w.ref), [
+      "osm:w123",
+    ]);
+    assert(Array.isArray(candidates.review.transit));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("the feature index measures the stations to the layer files and the DEM", async () => {
+  const deps = await makeDeps();
+  try {
+    // The fake reads the coastline file as one line, a little east of the stations.
+    deps.tools.layerRows = {
+      "coastline.fgb": [{
+        id: "c1",
+        geometry: {
+          type: "MultiLineString",
+          coordinates: [[[7.5, 43.6], [7.5, 43.9]]],
+        },
+      }],
+    };
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { bundle } = await published(deps, summary.manifestPath);
+    const index = bundle.featureIndex;
+    // The columns exist for all six fixed layers; the ones without features are empty.
+    assertEquals(Object.keys(index.nearest).length, 6);
+    assert(index.nearest.body_of_water!.feature.every((f) => f === -1));
+    const coast = index.nearest.coastline!;
+    assertEquals(coast.dCm.length, bundle.stations.id.length);
+    assert(coast.dCm.every((d) => d > 0));
+    assertEquals(bundle.strings[coast.feature[0]!], "c1");
+    // The fake DEM is about 500 m up; the centre is stored in decimetres.
+    const { centerDm, minAbsDm, maxAbsDm } = index.elev;
+    assert(centerDm.every((d) => d > 1_000));
+    centerDm.forEach((d, i) => {
+      assert(minAbsDm[0]![i]! <= d && d <= maxAbsDm[0]![i]!);
+    });
   } finally {
     await deps.cleanup();
   }

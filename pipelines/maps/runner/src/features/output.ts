@@ -12,6 +12,8 @@ import type { BuiltCandidate, CategoryResult } from "./candidates.ts";
 import { compareIds } from "./candidates.ts";
 import type { FeatureCategoryKey } from "./categories.ts";
 import type { DivisionReport, FeatureStepResult } from "./step.ts";
+import type { CoastReviewSegment, WaterReviewItem } from "../physical/mod.ts";
+import type { ReviewItem } from "../transit/stations.ts";
 
 /** Interned strings of the bundle. Index 0 is added by the caller if it wants "". */
 export class StringTable {
@@ -111,6 +113,17 @@ export function bundleFeatures(result: FeatureStepResult): BundleFeatures {
 export const CANDIDATES_FORMAT = "jetlag.map-candidates";
 export const CANDIDATES_FORMAT_VERSION = 1;
 
+/**
+ * What the author still has to decide besides the point categories above
+ * (02 §1.10): the station merge and name questions of the transit layer, and
+ * the physical layers' doubtful segments. One list per kind, newest build only.
+ */
+export interface ReviewQueues {
+  transit: ReviewItem[];
+  coastline: CoastReviewSegment[];
+  bodyOfWater: WaterReviewItem[];
+}
+
 export interface CandidatesFile {
   format: typeof CANDIDATES_FORMAT;
   formatVersion: typeof CANDIDATES_FORMAT_VERSION;
@@ -120,6 +133,7 @@ export interface CandidatesFile {
   /** The author has not set a level and the country is not in the defaults table. */
   genericAdminDefaults: boolean;
   divisions: DivisionReport[];
+  review: ReviewQueues;
   categories: Record<
     string,
     {
@@ -148,6 +162,7 @@ function countsOf(r: CategoryResult): Record<string, number> {
 export function candidatesFile(
   result: FeatureStepResult,
   mapVersionId: string,
+  review: ReviewQueues = { transit: [], coastline: [], bodyOfWater: [] },
 ): CandidatesFile {
   return {
     format: CANDIDATES_FORMAT,
@@ -156,6 +171,7 @@ export function candidatesFile(
     ...(result.country === undefined ? {} : { country: result.country }),
     genericAdminDefaults: result.genericAdminDefaults,
     divisions: result.divisions,
+    review,
     categories: Object.fromEntries(
       result.categories.map((r) => [r.key, {
         enabled: r.enabled,

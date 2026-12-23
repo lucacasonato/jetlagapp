@@ -1,4 +1,5 @@
 import type { BBoxDeg } from "@jetlag/maps-protocol";
+import { readSeq } from "./features/seq.ts";
 import { type FeatureTools, ProcessFeatureTools } from "./features/tools.ts";
 
 /** What the build needs from the command-line tools. Tests replace it with a fake. */
@@ -51,8 +52,26 @@ export interface Tools {
   cutLand(source: string, output: string, bbox: BBoxDeg): Promise<void>;
   /** Runs a DuckDB script against a database file and returns what it prints. */
   duckdb(run: DuckdbRun): Promise<string>;
+  /** Reads every feature of a layer file (FlatGeobuf). */
+  readLayer(path: string): Promise<LayerRow[]>;
   /** Samples a Web Mercator window of the elevation source. Metres, row by row. */
   elevation(request: ElevationRequest): Promise<Float32Array>;
+}
+
+/** One feature of a layer file: what the feature index measures to. */
+export interface LayerRow {
+  id: string;
+  name?: string;
+  /** GeoJSON, `[lon, lat]` degrees, rings closed. */
+  geometry:
+    | {
+      type: "MultiLineString";
+      coordinates: [number, number][][];
+    }
+    | {
+      type: "MultiPolygon";
+      coordinates: [number, number][][][];
+    };
 }
 
 export interface ExportOptions {
@@ -143,6 +162,8 @@ export const TRANSIT_FILTER = [
   `r/route=${ROUTE_VALUES}`,
   `r/route_master=${ROUTE_VALUES}`,
 ];
+
+const sqlLiteral = (s: string) => `'${s.replaceAll("'", "''")}'`;
 
 const bboxArg = (b: BBoxDeg) => b.join(",");
 
@@ -346,6 +367,33 @@ export class ProcessTools implements Tools {
     } finally {
       await Deno.remove(file).catch(() => {});
     }
+  }
+
+  async readLayer(path: string): Promise<LayerRow[]> {
+    const out = `${path}.read.geojsonseq`;
+    const dir = path.slice(0, path.lastIndexOf("/")) || "/";
+    // GDAL writes GeoJSON text sequences, one feature per line, geometry in degrees.
+    const script = `LOAD spatial;
+SET geometry_always_xy = true;
+COPY (SELECT * FROM ST_Read(${sqlLiteral(path)})) TO ${
+      sqlLiteral(out)
+    } WITH (FORMAT GDAL, DRIVER 'GeoJSONSeq');`;
+    await exec("duckdb", ["-bail", "-c", script], undefined, dir);
+    const rows: LayerRow[] = [];
+    try {
+      for await (const { geometry, properties } of readSeq(out)) {
+        rows.push({
+          id: String(properties.id),
+          ...(typeof properties.name === "string"
+            ? { name: properties.name }
+            : {}),
+          geometry: geometry as unknown as LayerRow["geometry"],
+        });
+      }
+    } finally {
+      await Deno.remove(out).catch(() => {});
+    }
+    return rows;
   }
 
   async elevation(request: ElevationRequest): Promise<Float32Array> {
