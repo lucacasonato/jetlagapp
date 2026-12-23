@@ -280,3 +280,24 @@ Deno.test("without a build service the stub routes don't exist", async () => {
   );
   assertEquals(response.status, 404);
 });
+
+Deno.test("the previous version reaches the pipeline with the request", async () => {
+  const seen: (string | undefined)[] = [];
+  const service = pipeline((request) => {
+    seen.push(request.previousVersion);
+    return Promise.resolve(SUMMARY);
+  });
+  try {
+    const previous = SUMMARY.mapVersionId;
+    const builds = new MapBuilds({
+      client: new PipelineClient({ url: service.url, token: TOKEN }),
+      logger: logger().logger,
+      newId: () => "mb_1",
+    });
+    const record = await builds.start(INPUTS, previous);
+    await builds.settled(record.buildId);
+    assertEquals(seen, [previous]);
+  } finally {
+    await service.close();
+  }
+});

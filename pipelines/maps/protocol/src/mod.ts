@@ -29,6 +29,7 @@ export const BUILD_STEPS = [
   "bundle",
   "basemap",
   "publish",
+  "pack",
 ] as const;
 export type BuildStep = (typeof BUILD_STEPS)[number];
 
@@ -77,6 +78,11 @@ export const BuildRequest = z.object({
   buildId: z.string().min(1).max(80),
   inputHash: Sha256Hex,
   inputs: BuildInputs,
+  /**
+   * The version this one replaces, if any (02 §7.4): the pack step then also
+   * publishes the delta from its pack. A hint, not part of the input hash.
+   */
+  previousVersion: MapVersionId.optional(),
 });
 export type BuildRequest = z.infer<typeof BuildRequest>;
 
@@ -84,6 +90,7 @@ export type BuildRequest = z.infer<typeof BuildRequest>;
 export async function makeBuildRequest(
   buildId: string,
   inputs: BuildInputs,
+  previousVersion?: MapVersionId,
 ): Promise<BuildRequest> {
   const parsed = BuildInputs.parse(inputs);
   return {
@@ -91,6 +98,7 @@ export async function makeBuildRequest(
     buildId,
     inputHash: await computeInputHash(parsed),
     inputs: parsed,
+    ...(previousVersion === undefined ? {} : { previousVersion }),
   };
 }
 
@@ -118,6 +126,12 @@ const Base = {
 
 const Step = z.enum(BUILD_STEPS);
 
+/** A published pack file: `maps/pm/{mapVersionId}/{sha256}.{pack,delta}.json`. */
+const PackFileRef = z.object({
+  path: z.string().min(1),
+  sha256: Sha256Hex,
+});
+
 export const BuildSummary = z.object({
   mapVersionId: MapVersionId,
   /** `maps/pm/{mapVersionId}/{sha256}.manifest.json`: bucket `maps`, key without the first segment. */
@@ -128,6 +142,16 @@ export const BuildSummary = z.object({
   stationCount: z.int().min(0),
   gameDataBytes: z.int().min(0),
   basemapBytes: z.int().min(0),
+  /** The offline pack manifest and its size estimate (02 §7.4). */
+  pack: PackFileRef.extend({
+    gameDataBytes: z.int().min(0),
+    totalBytes: z.int().min(0),
+  }).optional(),
+  /** Delta from the previous version's pack, when one was requested and found. */
+  delta: PackFileRef.extend({
+    from: MapVersionId,
+    downloadBytes: z.int().min(0),
+  }).optional(),
 });
 export type BuildSummary = z.infer<typeof BuildSummary>;
 

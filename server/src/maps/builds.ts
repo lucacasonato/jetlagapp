@@ -1,6 +1,7 @@
 import {
   type BuildEvent,
   type BuildInputs,
+  type BuildRequest,
   type BuildSummary,
   isTerminal,
   makeBuildRequest,
@@ -44,11 +45,18 @@ export class MapBuilds {
     this.#options = options;
   }
 
-  /** Submits a build. The same inputs return the build that exists, unless it failed. */
-  async start(inputs: BuildInputs): Promise<BuildRecord> {
+  /**
+   * Submits a build. The same inputs return the build that exists, unless it
+   * failed. `previousVersion` is the version this one replaces: the pipeline
+   * then also publishes the pack delta from it (02 §7.4).
+   */
+  async start(
+    inputs: BuildInputs,
+    previousVersion?: BuildRequest["previousVersion"],
+  ): Promise<BuildRecord> {
     const buildId =
       (this.#options.newId ?? (() => `mb_${crypto.randomUUID()}`))();
-    const request = await makeBuildRequest(buildId, inputs);
+    const request = await makeBuildRequest(buildId, inputs, previousVersion);
     const known = this.#byHash.get(request.inputHash);
     if (known && known.state !== "failed" && known.state !== "lost") {
       return known;

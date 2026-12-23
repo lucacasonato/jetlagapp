@@ -10,6 +10,7 @@ const USAGE = `usage: deno task dev:<command>
                                           --pipeline also builds and starts the map pipeline
   dev:maps [--region <geofabrik path>] [--bbox minLon,minLat,maxLon,maxLat]
            [--tz <IANA zone>] [--basemap-build <yyyymmdd>]
+           [--previous <mapVersionId>]
                                           run a map build through the running stack's api
                                           (default: Monaco; needs network)
   dev:setup [--skip-trust]                mkcert CA and certificate, pull images
@@ -40,7 +41,9 @@ export function parseArgs(args: string[]): {
     else if (arg === "--pipeline") pipeline = true;
     else if (
       command === "maps" &&
-      ["--region", "--bbox", "--tz", "--basemap-build"].includes(arg) &&
+      ["--region", "--bbox", "--tz", "--basemap-build", "--previous"].includes(
+        arg,
+      ) &&
       rest[i + 1]
     ) mapsArgs[arg.slice(2)] = rest[++i];
     else if (["--ios", "--android", "--all"].includes(arg)) {

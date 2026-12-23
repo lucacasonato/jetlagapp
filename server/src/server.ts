@@ -1,4 +1,4 @@
-import { BuildInputs } from "@jetlag/maps-protocol";
+import { BuildInputs, BuildRequest } from "@jetlag/maps-protocol";
 import type { MapBuilds } from "./maps/builds.ts";
 import type { Logger } from "./log.ts";
 import { recordHttpDuration } from "./metrics.ts";
@@ -82,19 +82,20 @@ export function createApp(options: AppOptions): App {
     const builds = options.mapBuilds;
     if (builds && pathname.startsWith("/internal/map-builds")) {
       if (pathname === "/internal/map-builds" && request.method === "POST") {
-        const inputs = BuildInputs.safeParse(
-          (await request.json().catch(() => null) as
-            | { inputs?: unknown }
-            | null)
-            ?.inputs,
+        const body = await request.json().catch(() => null) as
+          | { inputs?: unknown; previousVersion?: unknown }
+          | null;
+        const inputs = BuildInputs.safeParse(body?.inputs);
+        const previous = BuildRequest.shape.previousVersion.safeParse(
+          body?.previousVersion,
         );
-        if (!inputs.success) {
+        if (!inputs.success || !previous.success) {
           return {
             route: "map_builds.start",
             response: json({ code: "request.invalid" }, 400),
           };
         }
-        const record = await builds.start(inputs.data);
+        const record = await builds.start(inputs.data, previous.data);
         return {
           route: "map_builds.start",
           response: json(
