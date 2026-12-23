@@ -29,6 +29,7 @@ import type {
 import { durationToDb, instantToDb } from "../db/time.ts";
 import { transaction } from "../db/transaction.ts";
 import type { Logger } from "../log.ts";
+import { recordTimerLateness } from "../metrics.ts";
 import { decodeJson, encodeJson } from "./codec.ts";
 import type { GameDefinition } from "./definition.ts";
 import type { OutageWindow } from "./heartbeat.ts";
@@ -465,6 +466,10 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
         return;
       }
       this.#commit(result.events, result.state, {});
+      recordTimerLateness(
+        deadline.kind,
+        deadline.at.until(now).total("seconds"),
+      );
       logger?.debug("game.tick", {
         gameId: this.gameId,
         kind: deadline.kind,

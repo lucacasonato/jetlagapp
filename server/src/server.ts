@@ -1,6 +1,7 @@
 import { BuildInputs } from "@jetlag/maps-protocol";
 import type { MapBuilds } from "./maps/builds.ts";
 import type { Logger } from "./log.ts";
+import { recordHttpDuration } from "./metrics.ts";
 
 /** Throws if the dependency isn't usable. SRV-02 adds the SQLite checks. */
 export interface ReadinessCheck {
@@ -150,8 +151,15 @@ export function createApp(options: AppOptions): App {
       response = json({ error: "internal" }, 500);
     }
     if (label !== null) {
+      const elapsed = performance.now() - started;
+      recordHttpDuration(
+        label,
+        request.method,
+        response.status,
+        elapsed / 1000,
+      );
       const duration = Temporal.Duration.from({
-        milliseconds: Math.round(performance.now() - started),
+        milliseconds: Math.round(elapsed),
       });
       logger.info("http.request", {
         method: request.method,
