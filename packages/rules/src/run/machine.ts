@@ -539,6 +539,20 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           at,
         ));
 
+    case "RunSniped":
+      // Like a confirmed find, with the clock stopped at the photo.
+      return updateRun(state, id, (r) =>
+        cancelOpenQuestions(
+          endRunPowerups({
+            ...r,
+            phase: "settlement",
+            stoppedAt: event.payload.stoppedAt,
+            endedAt: at,
+            endReason: "sniped",
+          }, at),
+          at,
+        ));
+
     case "RunScored":
       return updateRun(state, id, (r) => ({
         ...r,

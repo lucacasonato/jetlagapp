@@ -16,13 +16,14 @@ import {
 } from "@jetlag/geo";
 import {
   type LayerFileKey,
+  layerStates,
   MapVersionId,
   parseMapManifest,
   POINT_CATEGORY_KEYS,
   sha256Hex,
 } from "@jetlag/geo/format";
 import type { MapManifest } from "@jetlag/geo/format";
-import { MAP_LAYER_IDS, type MapLayerId } from "@jetlag/rules";
+import { MAP_LAYER_IDS, type MapLayerId, QUESTIONS } from "@jetlag/rules";
 import type { BlobStore } from "../drivers/blob.ts";
 import type { Logger } from "../log.ts";
 
@@ -116,29 +117,43 @@ export interface GeoMap {
   readonly bytes: number;
 }
 
-// TODO(MAP-05): take the layer states from `layerStates(bundle.questionAvailability, QUESTIONS)`
-// (available = state !== "disabled") so an empty layer answers null, not unavailable.
+/**
+ * The layers the engine can answer from on this version.
+ *
+ * What the questions need from each layer is the bundle's own report
+ * (`layerStates`, MAP-05): a layer is available unless it is `disabled`, so a
+ * layer with no features answers null rather than being unavailable. The data
+ * that cannot be empty must still be loaded: the street file and the DEM
+ * always, a layer file unless the layer is `alwaysNull` (an absent file reads
+ * as no features). A layer that no question needs has no state; it follows the
+ * category flag, as before.
+ */
 function availableLayers(map: ConditionMap): Set<MapLayerId> {
   const { bundle } = map;
   const enabled = new Set(
     bundle.categories.filter((c) => c.enabled).map((c) => c.key as string),
   );
+  const states = layerStates(bundle.questionAvailability, QUESTIONS);
   const out = new Set<MapLayerId>();
   for (const layer of MAP_LAYER_IDS) {
-    let ok: boolean;
-    if (layer === "patterns") {
-      ok = bundle.patterns.line.length > 0;
-    } else if (POINT_LAYERS.has(layer)) {
+    const state = states.get(layer)?.state;
+    const declared = state !== undefined
+      ? state !== "disabled"
       // Curated but empty counts as available (01 §4.1).
-      ok = enabled.has(layer);
+      : layer === "patterns"
+      ? bundle.patterns.line.length > 0
+      : enabled.has(layer);
+    let ok: boolean;
+    if (layer === "patterns" || POINT_LAYERS.has(layer)) {
+      ok = declared;
     } else if (layer === "street") {
-      ok = enabled.has(layer) && map.streets !== undefined;
+      ok = declared && map.streets !== undefined;
     } else if (layer === "elevation") {
-      ok = enabled.has(layer) && map.dem !== NO_DEM;
+      ok = declared && map.dem !== NO_DEM;
     } else {
       const file = LAYER_FILE_LAYERS[layer];
-      ok = file !== undefined && enabled.has(layer) &&
-        map.layers[file] !== undefined;
+      ok = file !== undefined && declared &&
+        (state === "alwaysNull" || map.layers[file] !== undefined);
     }
     if (ok) out.add(layer);
   }

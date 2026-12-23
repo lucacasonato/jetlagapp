@@ -105,6 +105,7 @@ export const OUTSIDE_VIEW: { [K in GameEvent["type"]]: OutsideView } = {
   HiderFoundDisputed: { base: ["disputedBy"] },
   ClaimDeadlineExtended: { base: ["from", "to", "extendBy"] },
   RunHardOutSettled: { base: ["stoppedAt"] },
+  RunSniped: { base: ["curseId", "by", "stoppedAt"] },
   RunScored: {
     base: [
       "version",
@@ -128,6 +129,28 @@ export const OUTSIDE_VIEW: { [K in GameEvent["type"]]: OutsideView } = {
   RunRevealed: { base: [] },
   DeckShuffled: { base: [], end_of_game: ["order[0].id", "order[0].defId"] },
   DiscardPileReshuffled: { base: [] },
+  DrawPileReshuffled: {
+    base: [],
+    end_of_game: ["order[0].id", "order[0].defId", "cause"],
+  },
+  // The count is public; which cards left the run is not.
+  CardsRemovedFromRun: {
+    base: ["count"],
+    end_of_run: ["cardIds[0]", "cause"],
+  },
+  DeckReorderOpened: {
+    base: [],
+    end_of_run: ["curseId", "cards[0].id", "cards[0].defId"],
+  },
+  DeckReordered: { base: [], end_of_run: ["curseId", "order[0]"] },
+  DeckSearchOpened: {
+    base: [],
+    end_of_run: ["curseId", "picks", "cards[0].id", "cards[0].defId"],
+  },
+  DeckSearched: {
+    base: ["handSize"],
+    end_of_run: ["curseId", "picked[0]", "lapsed"],
+  },
   RewardPlanned: {
     base: [],
     end_of_run: ["questionId", "skipped", "chaliceConsumed"],
@@ -442,6 +465,20 @@ export const OUTSIDE_VIEW: { [K in GameEvent["type"]]: OutsideView } = {
     base: ["curseId", "outcome", "by", "guess", "freeze"],
   },
   LongShotDeadlineExtended: { base: ["curseId", "from", "to", "extendBy"] },
+  // The photo, the verdict and the deadline move are in front of everyone.
+  SniperPhotoSubmitted: {
+    base: [
+      "curseId",
+      "by",
+      "capturedAt",
+      "evidence[0].kind",
+      "evidence[0].ref",
+    ],
+  },
+  SniperResolved: { base: ["curseId", "outcome", "by"] },
+  SniperDeadlineExtended: {
+    base: ["curseId", "target", "from", "to", "extendBy"],
+  },
   // The zones are public: the seekers must know where they cannot ask.
   CurseAreaBanned: {
     base: ["curseId", "questionId", "center.lat", "center.lon"],

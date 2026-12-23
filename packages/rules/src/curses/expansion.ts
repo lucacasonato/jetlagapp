@@ -59,6 +59,8 @@ export interface Emit {
   curse(type: CurseEventType, payload: never): void;
   deck(type: string, payload: unknown, by?: "system" | "actor"): void;
   zone(payload: ZoneVersion): void;
+  /** A run event, drafted but not folded into `state` (the play machine folds it). */
+  runEvent(type: string, payload: unknown): void;
   settle(id: CurseId, reason: CurseEndReason): void;
 }
 
@@ -134,6 +136,19 @@ export function specialParts(
             outcome: null,
           };
         }
+        if (e.kind === "sniper") {
+          const window = def.params?.["window"];
+          if (!(window instanceof Temporal.Duration)) {
+            throw new Error(`${def.id} has no photo window in the catalog`);
+          }
+          special = {
+            kind: "sniper",
+            window: { startedAt: now, duration: window },
+            extension: Temporal.Duration.from("PT0S"),
+            photo: null,
+            outcome: null,
+          };
+        }
         break;
     }
   }
@@ -161,6 +176,7 @@ export function specialLive(c: CurseInstance, run: RunRecord): boolean {
     case "untethered":
       return true;
     case "long_shot":
+    case "sniper":
       return s.outcome === null;
     case "post_office":
     case "area_ban": // its timer keeps the curse
@@ -192,6 +208,16 @@ export function precheckCast(
     currentZone(run) === undefined
   ) {
     return no("error.curse_no_zone");
+  }
+  // One open deck operation of a kind at a time.
+  for (const e of def.effects) {
+    if (e.type !== "deck_modifier") continue;
+    if (e.op === "reorder_top" && run.deck.reorder !== null) {
+      return no("error.reorder_open");
+    }
+    if (e.op === "search_pick" && run.deck.search !== null) {
+      return no("error.search_open");
+    }
   }
   if (def.effects.some((e) => e.type === "secret_question_trap")) {
     if (payload.secret === undefined || !questionExists(payload.secret, size)) {
@@ -275,6 +301,9 @@ export function castEffects(
           );
         }
         break;
+      case "deck_modifier":
+        deckModifier(acc, def, curseId, e);
+        break;
       case "hand_limit":
         // Sniper's limit applies only if the seekers fail its subgame.
         if (
@@ -289,6 +318,33 @@ export function castEffects(
         }
         break;
     }
+  }
+}
+
+/**
+ * 5-Minute King, Prophet and Empty Mind change the deck through the deck
+ * machine's own intents (01 §5.5.2, §6). The hider's part, the new order or
+ * the picks, comes later in `ReorderTop` and `SearchPick`.
+ */
+function deckModifier(
+  acc: Emit,
+  def: CardDef,
+  curseId: CurseId,
+  e: Extract<CardDef["effects"][number], { type: "deck_modifier" }>,
+): void {
+  switch (e.op) {
+    case "remove_def":
+      acc.deck("RemoveFromDeck", {
+        defIds: e.defIds ?? [],
+        cause: def.id,
+      }, "system");
+      break;
+    case "reorder_top":
+      acc.deck("OpenReorder", { curseId, count: e.n ?? 0 }, "system");
+      break;
+    case "search_pick":
+      acc.deck("OpenSearch", { curseId, picks: e.n ?? 0 }, "system");
+      break;
   }
 }
 
@@ -490,6 +546,9 @@ function afterAsk(acc: Emit, events: readonly QDraft[], rng: Rng): void {
     );
   const gilded = outcomeOn("gilded_veto");
   const run = acc.run;
+
+  // Empty Mind: the picks not made before this question are forfeited (Q-RULE-22).
+  if (run.deck.search !== null) acc.deck("LapseSearch", {}, "system");
   const live = liveCurses(acc.state);
 
   // Soothsayer: the prediction is locked by the ask.

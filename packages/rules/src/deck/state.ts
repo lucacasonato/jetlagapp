@@ -74,6 +74,20 @@ export interface RewardModifiers {
   divineBlessing: boolean;
 }
 
+/** Prophet: the hider has seen the top cards and owes their new order. */
+export interface PendingReorder {
+  curseId: Id<"CurseInstance">;
+  /** Cards to reorder (fewer if the pile is smaller). */
+  count: number;
+}
+
+/** Empty Mind: the hider has seen the draw pile and owes the picks. */
+export interface PendingSearch {
+  curseId: Id<"CurseInstance">;
+  /** Cards to pick (fewer if the pile is smaller). */
+  picks: number;
+}
+
 export interface DeckState {
   /** Top is index 0. Order is server-only. */
   drawPile: readonly CardInstance[];
@@ -87,6 +101,10 @@ export interface DeckState {
   queue: readonly PendingDraw[];
   /** Kept cards that cast at once (Empty Mind). RULES-09 casts them. */
   castNow: readonly CardInstance[];
+  /** Prophet. Draws wait for it, so the hider's view of the top stays true. */
+  reorder: PendingReorder | null;
+  /** Empty Mind. It lapses when the next question is asked (Q-RULE-22). */
+  search: PendingSearch | null;
   /** Sum of the Expand powerups played this run. */
   limitBonus: number;
   /** Open Mind cast or Sniper failed. */
@@ -108,6 +126,8 @@ export function emptyDeck(): DeckState {
     offer: null,
     queue: [],
     castNow: [],
+    reorder: null,
+    search: null,
     limitBonus: 0,
     unlimited: false,
     modifiers: { noMoreDraws: false, chaliceCharges: 0, divineBlessing: false },
@@ -132,7 +152,9 @@ export function handOverflow(deck: DeckState): number {
 export type Obligation =
   | { kind: "reduce_hand"; excess: number }
   | { kind: "resolve_draw_offer"; offerId: OfferId }
-  | { kind: "cast_now"; cardId: CardId };
+  | { kind: "cast_now"; cardId: CardId }
+  | { kind: "reorder_top"; count: number }
+  | { kind: "empty_mind_pick"; remaining: number };
 
 /** What the hider owes before the deck moves on (01 §1.5). */
 export function obligations(deck: DeckState): Obligation[] {
@@ -143,6 +165,12 @@ export function obligations(deck: DeckState): Obligation[] {
     out.push({ kind: "resolve_draw_offer", offerId: deck.offer.id });
   }
   for (const c of deck.castNow) out.push({ kind: "cast_now", cardId: c.id });
+  if (deck.reorder !== null) {
+    out.push({ kind: "reorder_top", count: deck.reorder.count });
+  }
+  if (deck.search !== null) {
+    out.push({ kind: "empty_mind_pick", remaining: deck.search.picks });
+  }
   return out;
 }
 
@@ -175,6 +203,45 @@ export type RewardSkipReason =
 export type DeckEvent =
   | DeckEv<"DeckShuffled", { order: readonly CardInstance[] }>
   | DeckEv<"DiscardPileReshuffled", { order: readonly CardInstance[] }>
+  /** The draw pile was shuffled again (5-Minute King, Empty Mind). */
+  | DeckEv<"DrawPileReshuffled", {
+    order: readonly CardInstance[];
+    cause: string;
+  }>
+  /** Cards left the run from the draw and discard piles (5-Minute King). */
+  | DeckEv<"CardsRemovedFromRun", {
+    cardIds: readonly CardId[];
+    /** The curse that removed them. */
+    cause: string;
+    /** How many left the run. The only part everyone sees. */
+    count: number;
+  }>
+  /** Prophet: the hider sees the top cards, in their order. */
+  | DeckEv<"DeckReorderOpened", {
+    curseId: Id<"CurseInstance">;
+    cards: readonly CardInstance[];
+  }>
+  | DeckEv<"DeckReordered", {
+    curseId: Id<"CurseInstance">;
+    /** The new order of the top cards, top first. */
+    order: readonly CardId[];
+  }>
+  /**
+   * Empty Mind: the hider sees the draw pile. `cards` is sorted by card id,
+   * which the shuffle does not touch, so it says nothing of the order.
+   */
+  | DeckEv<"DeckSearchOpened", {
+    curseId: Id<"CurseInstance">;
+    picks: number;
+    cards: readonly CardInstance[];
+  }>
+  | DeckEv<"DeckSearched", {
+    curseId: Id<"CurseInstance">;
+    picked: readonly CardId[];
+    /** The next question was asked first: the picks are forfeited. */
+    lapsed: boolean;
+    handSize: number;
+  }>
   | DeckEv<"RewardPlanned", {
     questionId: Id<"Question">;
     steps: readonly PendingDraw[];
@@ -252,6 +319,26 @@ export const deckVisibility = defineVisibility<DeckEvent>({
     redact: () => ({}),
     reveals: [{ kind: "end_of_game", project: "full" }],
   },
+  // The reshuffled order is as secret as the first one.
+  DrawPileReshuffled: {
+    visibility: "server_only",
+    redact: () => ({}),
+    reveals: [{ kind: "end_of_game", project: "full" }],
+  },
+  // Everyone else sees that cards left the run, and how many.
+  CardsRemovedFromRun: {
+    visibility: "hider_team",
+    redact: (p) => pick(p, ["count"]),
+    reveals: END,
+  },
+  DeckReorderOpened: { visibility: "hider_team", reveals: END },
+  DeckReordered: { visibility: "hider_team", reveals: END },
+  DeckSearchOpened: { visibility: "hider_team", reveals: END },
+  DeckSearched: {
+    visibility: "hider_team",
+    redact: SIZE_ONLY,
+    reveals: END,
+  },
   RewardPlanned: { visibility: "hider_team", reveals: END },
   DrawQueued: { visibility: "hider_team", reveals: END },
   DrawOfferCreated: { visibility: "hider_team", reveals: END },
@@ -299,7 +386,16 @@ export type DeckIntent =
     from: Temporal.Instant;
     to: Temporal.Instant;
   }>
+  // Fed by the deck-changing curses (RULES-11c).
+  /** 5-Minute King: the cards leave the run, then the draw pile is reshuffled. */
+  | Intent<"RemoveFromDeck", { defIds: readonly CardDefId[]; cause: string }>
+  | Intent<"OpenReorder", { curseId: Id<"CurseInstance">; count: number }>
+  | Intent<"OpenSearch", { curseId: Id<"CurseInstance">; picks: number }>
+  /** The next question was asked before Empty Mind's picks were made. */
+  | Intent<"LapseSearch", Record<string, never>>
   // Hider team.
+  | Intent<"ReorderTop", { order: readonly CardId[] }>
+  | Intent<"SearchPick", { cardIds: readonly CardId[] }>
   | Intent<"ResolveDrawOffer", { offerId: OfferId; keep: readonly CardId[] }>
   | Intent<"DiscardCards", {
     cardIds: readonly CardId[];
@@ -316,6 +412,12 @@ export const DECK_INTENT_TYPES: ReadonlySet<string> = new Set<
   "SetRewardModifier",
   "ChangeHandLimit",
   "OutageGrace",
+  "RemoveFromDeck",
+  "OpenReorder",
+  "OpenSearch",
+  "LapseSearch",
+  "ReorderTop",
+  "SearchPick",
   "ResolveDrawOffer",
   "DiscardCards",
 ]);
@@ -328,4 +430,8 @@ export const DECK_SYSTEM_INTENTS: ReadonlySet<string> = new Set<
   "SetRewardModifier",
   "ChangeHandLimit",
   "OutageGrace",
+  "RemoveFromDeck",
+  "OpenReorder",
+  "OpenSearch",
+  "LapseSearch",
 ]);

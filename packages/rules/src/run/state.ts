@@ -100,7 +100,7 @@ export type RunPhase =
   | "scored"
   | "aborted";
 
-export type RunEndReason = "found" | "hard_out" | "aborted";
+export type RunEndReason = "found" | "sniped" | "hard_out" | "aborted";
 
 export type ZoneCause =
   | "hiding_period_end"
@@ -311,6 +311,15 @@ export type RunEvent =
     extendBy: Temporal.Duration;
   }>
   | RunEv<"RunHardOutSettled", { stoppedAt: Temporal.Instant }>
+  /**
+   * The hider confirmed the seekers' Sniper photo (01 §5.5.2). The hider clock
+   * stopped when the photo was taken, so no found claim is needed.
+   */
+  | RunEv<"RunSniped", {
+    curseId: string;
+    by: MembershipId;
+    stoppedAt: Temporal.Instant;
+  }>
   /** `version` is 1 for the first score; a correction scores again (§8.3). */
   | RunEv<"RunScored", { score: RunScore; version: number }>
   | RunEv<"RunAborted", {
@@ -350,6 +359,7 @@ export const runVisibility = defineVisibility<RunEvent>({
   HiderFoundDisputed: PUBLIC,
   ClaimDeadlineExtended: PUBLIC,
   RunHardOutSettled: PUBLIC,
+  RunSniped: PUBLIC,
   // The hand bonus is hider-only until the run is revealed (01 §9). RunRevealed
   // follows at once, so seekers get the full score then.
   RunScored: {

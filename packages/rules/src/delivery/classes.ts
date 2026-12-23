@@ -157,6 +157,17 @@ export const INTENT_CLASSES:
     RollSpottyCategory: "O",
     CompleteForcedAction: "Q",
     // Expansion curses (RULES-11b): both are judged against live state.
+    // Deck operations of the expansion curses (RULES-11c). The system opens and
+    // lapses them; the hider's own picks are judged against live state.
+    RemoveFromDeck: "system",
+    OpenReorder: "system",
+    OpenSearch: "system",
+    LapseSearch: "system",
+    ReorderTop: "O",
+    SearchPick: "O",
+    SubmitSniperPhoto: "O",
+    ConfirmSniperPhoto: "O",
+    RejectSniperPhoto: "O",
     PredictQuestion: "O",
     GuessLongShotStation: "O",
     PostMessage: "Q",

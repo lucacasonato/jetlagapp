@@ -137,6 +137,7 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
   HiderFoundDisputed: { disputedBy: m("ada") },
   ClaimDeadlineExtended: { from: at, to: at, extendBy: seconds(60) },
   RunHardOutSettled: { stoppedAt: at },
+  RunSniped: { curseId: "c1", by: m("cy"), stoppedAt: at },
   RunScored: {
     version: 1,
     score: {
@@ -161,6 +162,31 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     order: [{ id: "c1" as never, defId: "secret_card" as never }],
   },
   DiscardPileReshuffled: { order: [] },
+  DrawPileReshuffled: {
+    order: [{ id: "c1" as never, defId: "secret_card" as never }],
+    cause: "x_curse_five_minute_king",
+  },
+  CardsRemovedFromRun: {
+    cardIds: ["c1" as never],
+    cause: "x_curse_five_minute_king",
+    count: 1,
+  },
+  DeckReorderOpened: {
+    curseId: CURSE,
+    cards: [{ id: "c1" as never, defId: "secret_card" as never }],
+  },
+  DeckReordered: { curseId: CURSE, order: ["c1" as never] },
+  DeckSearchOpened: {
+    curseId: CURSE,
+    picks: 3,
+    cards: [{ id: "c1" as never, defId: "secret_card" as never }],
+  },
+  DeckSearched: {
+    curseId: CURSE,
+    picked: ["c1" as never],
+    lapsed: false,
+    handSize: 4,
+  },
   RewardPlanned: {
     questionId: "q1" as Id<"Question">,
     steps: [],
@@ -515,6 +541,21 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
   },
   LongShotDeadlineExtended: {
     curseId: CURSE,
+    from: at,
+    to: at,
+    extendBy: seconds(60),
+  },
+  // Public: the photo, the verdict and the end of the run are shown to everyone.
+  SniperPhotoSubmitted: {
+    curseId: CURSE,
+    by: m("cy"),
+    capturedAt: at,
+    evidence: [{ kind: "photo", ref: "media_1" }],
+  },
+  SniperResolved: { curseId: CURSE, outcome: "caught", by: m("ada") },
+  SniperDeadlineExtended: {
+    curseId: CURSE,
+    target: "photo",
     from: at,
     to: at,
     extendBy: seconds(60),

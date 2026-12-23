@@ -144,6 +144,7 @@ async function forGame(
     seekers: () => options.seekers ?? [],
     now: () => options.now ?? Temporal.Instant.from("2026-12-22T18:11:03Z"),
     hiderStation: () => options.hiderStation ?? null,
+    hider: () => null,
   });
 }
 

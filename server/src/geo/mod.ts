@@ -1,4 +1,11 @@
+export {
+  centroidOf,
+  EngineCurseConditions,
+  REWIND_TOLERANCE_M,
+} from "./conditions.ts";
+export type { ConditionSource } from "./conditions.ts";
 export { GameGeo, GeoEngine } from "./engine.ts";
+export { EngineTimeTraps } from "./timetrap.ts";
 export type { GameGeoOptions, GeoEngineOptions } from "./engine.ts";
 export {
   buildGeoMap,
