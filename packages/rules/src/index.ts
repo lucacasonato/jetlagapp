@@ -449,8 +449,10 @@ export type {
   CurseState,
   DiscardPayment,
   GateState,
+  HangmanState,
   PublicCondition,
   PublicCost,
+  SubgameState,
 } from "./curses/state.ts";
 export type {
   CurseConditionOutcome,
