@@ -88,6 +88,7 @@ async function main(): Promise<void> {
       gateway,
       catchup: new StreamCatchup({ games: directory, members, streams }),
     },
+    ...(time.sim ? { sim: time.sim } : {}),
   });
   for (const database of ["main", "ephemeral"] as const) {
     server.logger.info("db.migrated", {

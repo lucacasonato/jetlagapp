@@ -33,6 +33,19 @@
     function report(text) {
       document.getElementById("api").textContent = "api: " + text;
       console.log("jetlag-dev-probe: " + text);
+      // The iOS web view console can't be read from tools, so the E2E harness
+      // asks the api what the page shows (PLAT-12, 05 §17.6). A `text/plain`
+      // body keeps this a simple request that needs no CORS preflight.
+      const platform = /iPhone|iPad/.test(navigator.userAgent)
+        ? "ios"
+        : /Android/.test(navigator.userAgent)
+        ? "android"
+        : "web";
+      fetch("https://localhost:8443/internal/dev/probe", {
+        method: "POST",
+        mode: "no-cors",
+        body: JSON.stringify({ platform, state: text }),
+      }).catch(() => {});
     }
     </script>
     <pre id="log"></pre>

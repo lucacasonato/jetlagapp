@@ -1,8 +1,10 @@
 import {
   BUCKETS,
+  COMPOSE_ENV,
   COMPOSE_FILE,
   CORS_BUCKETS,
   PIPELINE_TOKEN,
+  PORT_OFFSET,
   PORTS,
   ROOT,
   S3_CREDENTIALS,
@@ -10,6 +12,7 @@ import {
   URLS,
 } from "./config.ts";
 import { capture, run, waitFor } from "./proc.ts";
+import { assertPortsFree } from "./ports.ts";
 import { seed } from "./seed.ts";
 import { ensureBucket, S3 } from "./s3.ts";
 import { createDevices, type DeviceSelection } from "./native.ts";
@@ -86,6 +89,19 @@ function splitLines(): TransformStream<string, string> {
  */
 export async function stack(options: StackOptions): Promise<void> {
   await requireFile(TLS.cert, "Run `pnpm dev:setup` first.");
+  if (PORT_OFFSET !== 0 && (options.devices.ios || options.devices.android)) {
+    throw new Error(
+      "The native shells are built for the default ports, so --ios, " +
+        "--android and --all can't run with JETLAG_PORT_OFFSET.",
+    );
+  }
+  await assertPortsFree({
+    api: PORTS.api,
+    s3: PORTS.s3,
+    "mailpit ui": PORTS.mailpitUi,
+    "mailpit smtp": PORTS.mailpitSmtp,
+    ...(options.pipeline ? { pipeline: PORTS.pipeline } : {}),
+  });
   try {
     await capture("docker", ["info", "--format", "{{.ServerVersion}}"]);
   } catch {
@@ -128,7 +144,7 @@ export async function stack(options: StackOptions): Promise<void> {
       "--profile",
       "pipeline",
       "down",
-    ]).catch((e) => console.error(String(e)));
+    ], { env: COMPOSE_ENV }).catch((e) => console.error(String(e)));
     if (api) {
       // `deno --watch` keeps running after the server has drained.
       const timer = setTimeout(() => {
@@ -156,7 +172,7 @@ export async function stack(options: StackOptions): Promise<void> {
       options.pipeline
         ? compose("up", "-d", "--build", "s3", "mailpit", "map-pipeline")
         : compose("up", "-d", "s3", "mailpit"),
-      { quiet: true },
+      { quiet: true, env: COMPOSE_ENV },
     );
 
     await waitFor("s3", async () => {
@@ -191,6 +207,7 @@ export async function stack(options: StackOptions): Promise<void> {
         "s3",
         ...(options.pipeline ? ["map-pipeline"] : []),
       ),
+      env: COMPOSE_ENV,
       stdout: "piped",
       stderr: "piped",
     }).spawn();

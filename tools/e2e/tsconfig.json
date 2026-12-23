@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext.Temporal"],
+    "types": ["node"]
+  },
+  "include": ["src", "web", "mixed", "playwright.config.ts"],
+  "exclude": ["src/run", "**/*.test.ts"]
+}

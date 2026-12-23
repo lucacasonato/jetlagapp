@@ -234,7 +234,13 @@ export class AndroidDevice implements NativeDevice {
     ]);
     const target = `/data/misc/user/0/cacerts-added/${hash}.0`;
     try {
-      await this.adb("root");
+      // Right after boot adbd may still restart and answer "closed".
+      await waitFor("adb root", async () => {
+        await this.adb("root");
+      }, {
+        timeout: Temporal.Duration.from({ seconds: 30 }),
+        interval: Temporal.Duration.from({ seconds: 2 }),
+      });
     } catch (error) {
       throw new Error(
         `adb root failed. Use a google_apis system image, not Google Play. ${
