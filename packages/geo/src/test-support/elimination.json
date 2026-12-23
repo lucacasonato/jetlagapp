@@ -1,0 +1,1119 @@
+{
+  "radar-yes-5km": {
+    "remaining": [
+      "st-b",
+      "st-c",
+      "st-d"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false,
+    "mask": {
+      "polygons": 1,
+      "rings": 4,
+      "vertices": 200,
+      "areaM2": 59080916196
+    },
+    "candidates": {
+      "polygons": 3,
+      "rings": 3,
+      "vertices": 195,
+      "areaM2": 2352398
+    },
+    "strict": null
+  },
+  "radar-no-5km": {
+    "remaining": [
+      "st-a",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-b q1 elimination.radar.no",
+      "st-c q1 elimination.radar.no",
+      "st-d q1 elimination.radar.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "radar-no-4.9km": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-c q1 elimination.radar.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "radar-yes-3mi-imperial": {
+    "remaining": [
+      "st-b",
+      "st-c",
+      "st-d"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "thermometer-hotter": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-m1a q1 elimination.thermometer.hotter",
+      "st-m1b q1 elimination.thermometer.hotter"
+    ],
+    "skipped": [],
+    "strictApplied": false,
+    "mask": {
+      "polygons": 1,
+      "rings": 13,
+      "vertices": 785,
+      "areaM2": 59073858982
+    },
+    "candidates": {
+      "polygons": 12,
+      "rings": 12,
+      "vertices": 780,
+      "areaM2": 9409613
+    },
+    "strict": null
+  },
+  "thermometer-colder": {
+    "remaining": [
+      "st-a",
+      "st-m1a",
+      "st-m1b"
+    ],
+    "eliminated": [
+      "st-b q1 elimination.thermometer.colder",
+      "st-c q1 elimination.thermometer.colder",
+      "st-d q1 elimination.thermometer.colder",
+      "st-e q1 elimination.thermometer.colder",
+      "st-f q1 elimination.thermometer.colder",
+      "st-g q1 elimination.thermometer.colder",
+      "st-h q1 elimination.thermometer.colder",
+      "st-m2a q1 elimination.thermometer.colder",
+      "st-m2b q1 elimination.thermometer.colder",
+      "st-m3a q1 elimination.thermometer.colder",
+      "st-m3b q1 elimination.thermometer.colder"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "admin1-yes": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-f",
+      "st-m1a",
+      "st-m1b"
+    ],
+    "eliminated": [
+      "st-d q1 elimination.matching.yes",
+      "st-e q1 elimination.matching.yes",
+      "st-g q1 elimination.matching.yes",
+      "st-h q1 elimination.matching.yes",
+      "st-m2a q1 elimination.matching.yes",
+      "st-m2b q1 elimination.matching.yes",
+      "st-m3a q1 elimination.matching.yes",
+      "st-m3b q1 elimination.matching.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false,
+    "mask": {
+      "polygons": 1,
+      "rings": 7,
+      "vertices": 395,
+      "areaM2": 59078563790
+    },
+    "candidates": {
+      "polygons": 6,
+      "rings": 6,
+      "vertices": 390,
+      "areaM2": 4704805
+    },
+    "strict": null
+  },
+  "admin1-no": {
+    "remaining": [
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-g",
+      "st-h",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.matching.no",
+      "st-b q1 elimination.matching.no",
+      "st-f q1 elimination.matching.no",
+      "st-m1a q1 elimination.matching.no",
+      "st-m1b q1 elimination.matching.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "admin4-yes": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-f",
+      "st-m1a",
+      "st-m1b"
+    ],
+    "eliminated": [
+      "st-d q1 elimination.matching.yes",
+      "st-e q1 elimination.matching.yes",
+      "st-g q1 elimination.matching.yes",
+      "st-h q1 elimination.matching.yes",
+      "st-m2a q1 elimination.matching.yes",
+      "st-m2b q1 elimination.matching.yes",
+      "st-m3a q1 elimination.matching.yes",
+      "st-m3b q1 elimination.matching.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "admin4-no": {
+    "remaining": [
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.matching.no",
+      "st-b q1 elimination.matching.no",
+      "st-f q1 elimination.matching.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "admin4-null": {
+    "remaining": [
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.matching.null",
+      "st-b q1 elimination.matching.null",
+      "st-c q1 elimination.matching.null",
+      "st-d q1 elimination.matching.null",
+      "st-e q1 elimination.matching.null",
+      "st-f q1 elimination.matching.null",
+      "st-g q1 elimination.matching.null",
+      "st-h q1 elimination.matching.null"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "landmass-yes-north": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "landmass-no-north": {
+    "remaining": [],
+    "eliminated": [
+      "st-a q1 elimination.matching.no",
+      "st-b q1 elimination.matching.no",
+      "st-c q1 elimination.matching.no",
+      "st-d q1 elimination.matching.no",
+      "st-e q1 elimination.matching.no",
+      "st-f q1 elimination.matching.no",
+      "st-g q1 elimination.matching.no",
+      "st-h q1 elimination.matching.no",
+      "st-m1a q1 elimination.matching.no",
+      "st-m1b q1 elimination.matching.no",
+      "st-m2a q1 elimination.matching.no",
+      "st-m2b q1 elimination.matching.no",
+      "st-m3a q1 elimination.matching.no",
+      "st-m3b q1 elimination.matching.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "museum-yes-west-cell": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-m1a",
+      "st-m1b"
+    ],
+    "eliminated": [
+      "st-c q1 elimination.matching.yes",
+      "st-d q1 elimination.matching.yes",
+      "st-e q1 elimination.matching.yes",
+      "st-f q1 elimination.matching.yes",
+      "st-g q1 elimination.matching.yes",
+      "st-h q1 elimination.matching.yes",
+      "st-m2a q1 elimination.matching.yes",
+      "st-m2b q1 elimination.matching.yes",
+      "st-m3a q1 elimination.matching.yes",
+      "st-m3b q1 elimination.matching.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "museum-no-west-cell": {
+    "remaining": [
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.matching.no",
+      "st-m1a q1 elimination.matching.no",
+      "st-m1b q1 elimination.matching.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "airport-null": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [],
+    "skipped": [
+      {
+        "constraintId": "q1",
+        "reason": "no_constraint"
+      }
+    ],
+    "strictApplied": false
+  },
+  "name-length-yes": {
+    "remaining": [
+      "st-d",
+      "st-f",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.matching.yes",
+      "st-b q1 elimination.matching.yes",
+      "st-c q1 elimination.matching.yes",
+      "st-e q1 elimination.matching.yes",
+      "st-g q1 elimination.matching.yes",
+      "st-h q1 elimination.matching.yes",
+      "st-m1a q1 elimination.matching.yes",
+      "st-m1b q1 elimination.matching.yes",
+      "st-m2a q1 elimination.matching.yes",
+      "st-m2b q1 elimination.matching.yes",
+      "st-m3a q1 elimination.matching.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "name-length-no": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-e",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a"
+    ],
+    "eliminated": [
+      "st-d q1 elimination.matching.no",
+      "st-f q1 elimination.matching.no",
+      "st-m3b q1 elimination.matching.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "transit-line-express-yes": {
+    "remaining": [
+      "st-a",
+      "st-c",
+      "st-e"
+    ],
+    "eliminated": [
+      "st-b q1 elimination.matching.yes",
+      "st-d q1 elimination.matching.yes",
+      "st-f q1 elimination.matching.yes",
+      "st-g q1 elimination.matching.yes",
+      "st-h q1 elimination.matching.yes",
+      "st-m1a q1 elimination.matching.yes",
+      "st-m1b q1 elimination.matching.yes",
+      "st-m2a q1 elimination.matching.yes",
+      "st-m2b q1 elimination.matching.yes",
+      "st-m3a q1 elimination.matching.yes",
+      "st-m3b q1 elimination.matching.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "transit-line-express-no": {
+    "remaining": [
+      "st-b",
+      "st-d",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.matching.no",
+      "st-c q1 elimination.matching.no",
+      "st-e q1 elimination.matching.no"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "street-yes-alpha": {
+    "remaining": [],
+    "eliminated": [
+      "st-a q1 elimination.matching.yes",
+      "st-b q1 elimination.matching.yes",
+      "st-c q1 elimination.matching.yes",
+      "st-d q1 elimination.matching.yes",
+      "st-e q1 elimination.matching.yes",
+      "st-f q1 elimination.matching.yes",
+      "st-g q1 elimination.matching.yes",
+      "st-h q1 elimination.matching.yes",
+      "st-m1a q1 elimination.matching.yes",
+      "st-m1b q1 elimination.matching.yes",
+      "st-m2a q1 elimination.matching.yes",
+      "st-m2b q1 elimination.matching.yes",
+      "st-m3a q1 elimination.matching.yes",
+      "st-m3b q1 elimination.matching.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "street-no-alpha": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "coastline-closer": {
+    "remaining": [
+      "st-m1a",
+      "st-m2a",
+      "st-m3a"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.measuring.closer",
+      "st-b q1 elimination.measuring.closer",
+      "st-c q1 elimination.measuring.closer",
+      "st-d q1 elimination.measuring.closer",
+      "st-e q1 elimination.measuring.closer",
+      "st-f q1 elimination.measuring.closer",
+      "st-g q1 elimination.measuring.closer",
+      "st-h q1 elimination.measuring.closer",
+      "st-m1b q1 elimination.measuring.closer",
+      "st-m2b q1 elimination.measuring.closer",
+      "st-m3b q1 elimination.measuring.closer"
+    ],
+    "skipped": [],
+    "strictApplied": false,
+    "mask": {
+      "polygons": 1,
+      "rings": 4,
+      "vertices": 200,
+      "areaM2": 59080916194
+    },
+    "candidates": {
+      "polygons": 3,
+      "rings": 3,
+      "vertices": 195,
+      "areaM2": 2352401
+    },
+    "strict": null
+  },
+  "coastline-further": {
+    "remaining": [
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1b",
+      "st-m2b",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.measuring.further",
+      "st-b q1 elimination.measuring.further",
+      "st-c q1 elimination.measuring.further",
+      "st-d q1 elimination.measuring.further",
+      "st-e q1 elimination.measuring.further",
+      "st-m1a q1 elimination.measuring.further",
+      "st-m2a q1 elimination.measuring.further",
+      "st-m3a q1 elimination.measuring.further"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "park-closer": {
+    "remaining": [
+      "st-m1a"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.measuring.closer",
+      "st-b q1 elimination.measuring.closer",
+      "st-c q1 elimination.measuring.closer",
+      "st-d q1 elimination.measuring.closer",
+      "st-e q1 elimination.measuring.closer",
+      "st-f q1 elimination.measuring.closer",
+      "st-g q1 elimination.measuring.closer",
+      "st-h q1 elimination.measuring.closer",
+      "st-m1b q1 elimination.measuring.closer",
+      "st-m2a q1 elimination.measuring.closer",
+      "st-m2b q1 elimination.measuring.closer",
+      "st-m3a q1 elimination.measuring.closer",
+      "st-m3b q1 elimination.measuring.closer"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "sea-level-closer": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b"
+    ],
+    "eliminated": [
+      "st-m2a q1 elimination.measuring.closer",
+      "st-m2b q1 elimination.measuring.closer",
+      "st-m3a q1 elimination.measuring.closer",
+      "st-m3b q1 elimination.measuring.closer"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "sea-level-further": {
+    "remaining": [
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.measuring.further",
+      "st-b q1 elimination.measuring.further",
+      "st-c q1 elimination.measuring.further",
+      "st-d q1 elimination.measuring.further",
+      "st-e q1 elimination.measuring.further",
+      "st-f q1 elimination.measuring.further",
+      "st-g q1 elimination.measuring.further",
+      "st-h q1 elimination.measuring.further"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "sea-level-no-dem": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [],
+    "skipped": [
+      {
+        "constraintId": "q1",
+        "reason": "needs_dem"
+      }
+    ],
+    "strictApplied": false
+  },
+  "sea-level-given-elevation": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b"
+    ],
+    "eliminated": [
+      "st-m2a q1 elimination.measuring.closer",
+      "st-m2b q1 elimination.measuring.closer",
+      "st-m3a q1 elimination.measuring.closer",
+      "st-m3b q1 elimination.measuring.closer"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "tentacle-museum-place": {
+    "remaining": [
+      "st-b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.tentacle.place",
+      "st-c q1 elimination.tentacle.place",
+      "st-d q1 elimination.tentacle.place",
+      "st-e q1 elimination.tentacle.place",
+      "st-f q1 elimination.tentacle.place",
+      "st-g q1 elimination.tentacle.place",
+      "st-h q1 elimination.tentacle.place",
+      "st-m1a q1 elimination.tentacle.place",
+      "st-m1b q1 elimination.tentacle.place",
+      "st-m2a q1 elimination.tentacle.place",
+      "st-m2b q1 elimination.tentacle.place",
+      "st-m3a q1 elimination.tentacle.place",
+      "st-m3b q1 elimination.tentacle.place"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "tentacle-museum-not-within-reach": {
+    "remaining": [
+      "st-a",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-b q1 elimination.tentacle.not_within_reach"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "tentacle-metro-place": {
+    "remaining": [
+      "st-d",
+      "st-e",
+      "st-h",
+      "st-m2a",
+      "st-m2b"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.tentacle.place",
+      "st-b q1 elimination.tentacle.place",
+      "st-c q1 elimination.tentacle.place",
+      "st-f q1 elimination.tentacle.place",
+      "st-g q1 elimination.tentacle.place",
+      "st-m1a q1 elimination.tentacle.place",
+      "st-m1b q1 elimination.tentacle.place",
+      "st-m3a q1 elimination.tentacle.place",
+      "st-m3b q1 elimination.tentacle.place"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "outside-circles": {
+    "remaining": [
+      "st-a",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-b c1 elimination.implicit.outside_circles",
+      "st-c c1 elimination.implicit.outside_circles",
+      "st-d c1 elimination.implicit.outside_circles"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "inside-circles": {
+    "remaining": [
+      "st-b",
+      "st-c",
+      "st-d"
+    ],
+    "eliminated": [
+      "st-a c1 elimination.implicit.inside_circles",
+      "st-e c1 elimination.implicit.inside_circles",
+      "st-f c1 elimination.implicit.inside_circles",
+      "st-g c1 elimination.implicit.inside_circles",
+      "st-h c1 elimination.implicit.inside_circles",
+      "st-m1a c1 elimination.implicit.inside_circles",
+      "st-m1b c1 elimination.implicit.inside_circles",
+      "st-m2a c1 elimination.implicit.inside_circles",
+      "st-m2b c1 elimination.implicit.inside_circles",
+      "st-m3a c1 elimination.implicit.inside_circles",
+      "st-m3b c1 elimination.implicit.inside_circles"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "closer-to": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-m1a",
+      "st-m1b"
+    ],
+    "eliminated": [
+      "st-c c1 elimination.implicit.closer_to",
+      "st-d c1 elimination.implicit.closer_to",
+      "st-e c1 elimination.implicit.closer_to",
+      "st-f c1 elimination.implicit.closer_to",
+      "st-g c1 elimination.implicit.closer_to",
+      "st-h c1 elimination.implicit.closer_to",
+      "st-m2a c1 elimination.implicit.closer_to",
+      "st-m2b c1 elimination.implicit.closer_to",
+      "st-m3a c1 elimination.implicit.closer_to",
+      "st-m3b c1 elimination.implicit.closer_to"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "seekers-in-zone": {
+    "remaining": [
+      "st-a",
+      "st-m2a"
+    ],
+    "eliminated": [
+      "st-b c1 elimination.implicit.seekers_in_zone",
+      "st-c c1 elimination.implicit.seekers_in_zone",
+      "st-d c1 elimination.implicit.seekers_in_zone",
+      "st-e c1 elimination.implicit.seekers_in_zone",
+      "st-f c1 elimination.implicit.seekers_in_zone",
+      "st-g c1 elimination.implicit.seekers_in_zone",
+      "st-h c1 elimination.implicit.seekers_in_zone",
+      "st-m1a c1 elimination.implicit.seekers_in_zone",
+      "st-m1b c1 elimination.implicit.seekers_in_zone",
+      "st-m2b c1 elimination.implicit.seekers_in_zone",
+      "st-m3a c1 elimination.implicit.seekers_in_zone",
+      "st-m3b c1 elimination.implicit.seekers_in_zone"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "long-shot-wrong-guess": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-c c1 elimination.manual.stations_except"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "eliminate-area": {
+    "remaining": [
+      "st-d",
+      "st-e",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [
+      "st-a c1 elimination.manual.area",
+      "st-b c1 elimination.manual.area",
+      "st-c c1 elimination.manual.area",
+      "st-f c1 elimination.manual.area"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "disabled-constraint": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "old-generation": {
+    "remaining": [
+      "st-a",
+      "st-b",
+      "st-c",
+      "st-d",
+      "st-e",
+      "st-f",
+      "st-g",
+      "st-h",
+      "st-m1a",
+      "st-m1b",
+      "st-m2a",
+      "st-m2b",
+      "st-m3a",
+      "st-m3b"
+    ],
+    "eliminated": [],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "two-constraints": {
+    "remaining": [
+      "st-b",
+      "st-c",
+      "st-d"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "moved-between-questions": {
+    "remaining": [],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-b q2 elimination.radar.yes",
+      "st-c q1 elimination.radar.yes",
+      "st-d q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "clip-excluded-zone": {
+    "remaining": [
+      "st-b",
+      "st-d"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-c q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false,
+    "mask": {
+      "polygons": 1,
+      "rings": 3,
+      "vertices": 135,
+      "areaM2": 59081700329
+    },
+    "candidates": {
+      "polygons": 2,
+      "rings": 2,
+      "vertices": 130,
+      "areaM2": 1568266
+    },
+    "strict": null
+  },
+  "no-clip-excluded-zone": {
+    "remaining": [
+      "st-b",
+      "st-c",
+      "st-d"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "strict-off-1800": {
+    "remaining": [
+      "st-c"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-b q2 elimination.radar.yes",
+      "st-d q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": false
+  },
+  "strict-on-1800": {
+    "remaining": [],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-b q2 elimination.radar.yes",
+      "st-c q1+q2 elimination.strict.end_game",
+      "st-d q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": true
+  },
+  "strict-on-2300": {
+    "remaining": [
+      "st-c"
+    ],
+    "eliminated": [
+      "st-a q1 elimination.radar.yes",
+      "st-b q2 elimination.radar.yes",
+      "st-d q1 elimination.radar.yes",
+      "st-e q1 elimination.radar.yes",
+      "st-f q1 elimination.radar.yes",
+      "st-g q1 elimination.radar.yes",
+      "st-h q1 elimination.radar.yes",
+      "st-m1a q1 elimination.radar.yes",
+      "st-m1b q1 elimination.radar.yes",
+      "st-m2a q1 elimination.radar.yes",
+      "st-m2b q1 elimination.radar.yes",
+      "st-m3a q1 elimination.radar.yes",
+      "st-m3b q1 elimination.radar.yes"
+    ],
+    "skipped": [],
+    "strictApplied": true,
+    "mask": {
+      "polygons": 1,
+      "rings": 2,
+      "vertices": 70,
+      "areaM2": 59082484462
+    },
+    "candidates": {
+      "polygons": 1,
+      "rings": 1,
+      "vertices": 65,
+      "areaM2": 784133
+    },
+    "strict": {
+      "polygons": 1,
+      "rings": 1,
+      "vertices": 21,
+      "areaM2": 109420
+    }
+  }
+}

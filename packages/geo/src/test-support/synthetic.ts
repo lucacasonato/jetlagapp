@@ -22,15 +22,21 @@ export type SmallMap = {
   bundleBytes: Uint8Array;
 };
 
-let cached: Promise<SmallMap> | undefined;
+const cached: Partial<Record<"small" | "japan", Promise<SmallMap>>> = {};
 
 export function smallMap(): Promise<SmallMap> {
-  cached ??= (async () => {
+  return syntheticMap("small");
+}
+
+/** The Japan-scale map: 8,500 stations. Takes about a second to generate. */
+export function japanMap(): Promise<SmallMap> {
+  return syntheticMap("japan");
+}
+
+function syntheticMap(preset: "small" | "japan"): Promise<SmallMap> {
+  return cached[preset] ??= (async () => {
     const generator = await import(GENERATOR.href) as Generator;
-    const map = await generator.generateSyntheticMap({
-      preset: "small",
-      seed: 1,
-    });
+    const map = await generator.generateSyntheticMap({ preset, seed: 1 });
     const entry = map.manifest.files.find((f) => f.role === "bundle");
     if (entry === undefined || entry.status !== "present") {
       throw new Error("generator produced no bundle");
@@ -39,7 +45,6 @@ export function smallMap(): Promise<SmallMap> {
     if (file === undefined) throw new Error("bundle file missing");
     return { manifest: map.manifest, bundleBytes: file.bytes };
   })();
-  return cached;
 }
 
 /** Deterministic pseudo-random numbers in [0, 1) (xorshift32; no Math.random). */
