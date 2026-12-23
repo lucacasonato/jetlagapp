@@ -9,7 +9,8 @@ import {
   HIDING_PERIOD,
   HIDING_ZONE_RADIUS,
 } from "../constants.ts";
-import { forSize } from "../units.ts";
+import { ZERO } from "@jetlag/time";
+import { forSize, type Length, lengthIn } from "../units.ts";
 import {
   accept,
   type ClockTick,
@@ -47,11 +48,14 @@ import {
   CLAIM_AUTO_CONFIRM,
   DECLARE_STATION_GRACE,
   END_GAME_DEBOUNCE,
+  HIDING_SPOT_CORRECTION_METERS,
+  STATION_AUDIT_DISTANCE_METERS,
   STATION_WARN_DISTANCE_METERS,
 } from "./constants.ts";
 import {
   activeRun,
   currentRun,
+  currentZone,
   type GeoPoint,
   openMoveWindow,
   type PlayEvent,
@@ -134,6 +138,20 @@ function gameClockDeadline(
   return projectedEndAt(kind, timer, from, ex);
 }
 
+const METERS_PER_UNIT: Record<Length["unit"], number> = {
+  in: 0.0254,
+  ft: 0.3048,
+  mi: 1609.344,
+  cm: 0.01,
+  m: 1,
+  km: 1000,
+};
+
+/** A printed length in meters. */
+function lengthMeters(l: Length): number {
+  return l.value * METERS_PER_UNIT[l.unit];
+}
+
 function planningTimer(run: RunRecord): ClockTimer {
   return {
     startedAt: run.planningStartedAt,
@@ -149,7 +167,10 @@ function hidingTimer(run: RunRecord): ClockTimer {
 }
 
 function claimTimer(run: RunRecord): ClockTimer {
-  return { startedAt: run.claim!.at, duration: CLAIM_AUTO_CONFIRM };
+  return {
+    startedAt: run.claim!.at,
+    duration: CLAIM_AUTO_CONFIRM.add(run.claim!.graceExtension),
+  };
 }
 
 interface RunDeadline extends Deadline {
@@ -262,9 +283,11 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           seekingStartedAt: null,
           station: null,
           stationFarFromAnchor: null,
+          stationAuditFlagged: null,
           anchor: null,
           zones: [],
           endGame: null,
+          hidingSpotCorrection: null,
           claim: null,
           disputes: 0,
           stoppedAt: null,
@@ -288,6 +311,7 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
         ...r,
         station: event.payload.stationId,
         stationFarFromAnchor: event.payload.farFromAnchor,
+        stationAuditFlagged: event.payload.auditFlagged,
       }));
 
     case "LocationAnchorChanged":
@@ -319,6 +343,28 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
         },
       }));
 
+    case "HidingSpotCorrected":
+      return updateRun(state, id, (r) => ({
+        ...r,
+        hidingSpotCorrection: {
+          at,
+          from: event.payload.from,
+          to: event.payload.to,
+        },
+        endGame: r.endGame === null
+          ? null
+          : { ...r.endGame, hidingSpot: event.payload.to },
+      }));
+
+    case "ClaimDeadlineExtended":
+      return updateRun(state, id, (r) => ({
+        ...r,
+        claim: r.claim === null ? null : {
+          ...r.claim,
+          graceExtension: r.claim.graceExtension.add(event.payload.extendBy),
+        },
+      }));
+
     case "EndGameDetected":
     case "EndGameAnnounced":
     case "RunRevealed":
@@ -332,6 +378,7 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           claimantId: event.payload.claimantId,
           claimantSide: event.payload.claimantSide,
           at,
+          graceExtension: ZERO,
         },
         stoppedAt: at,
       }));
@@ -536,8 +583,36 @@ function createPlayMachine(stations: StationPort): PlayMachine {
     const isSystem = ctx.actor === "system";
     const run = activeRun(state);
 
-    if (intent.type === "DetectEndGame" || intent.type === "ScoreRun") {
+    if (
+      intent.type === "DetectEndGame" || intent.type === "ScoreRun" ||
+      intent.type === "OutageGrace"
+    ) {
       if (!isSystem) return no("error.system_only");
+    }
+
+    if (intent.type === "OutageGrace") {
+      // Only the found-claim auto-confirm moves (PLAN R15). The hiding period
+      // and the planning break are real-world timers, and the hard-out is a
+      // scheduled time, so none of them is touched. Not gated: downtime says
+      // nothing about the game's state.
+      const claimRun = activeRun(state);
+      if (claimRun === undefined || claimRun.phase !== "found_pending") {
+        return accept<PlayEvent>();
+      }
+      const { from, to } = intent.payload;
+      const due = gameClockDeadline(
+        "claim_auto_confirm",
+        claimTimer(claimRun),
+        state.game,
+      );
+      if (due === null || cmp(due, from) < 0 || cmp(due, to) > 0) {
+        return accept<PlayEvent>();
+      }
+      return accept<PlayEvent>(bySystem(rdraft(
+        claimRun.id,
+        "ClaimDeadlineExtended",
+        { from, to, extendBy: from.until(to) },
+      )));
     }
 
     if (intent.type === "ScoreRun") {
@@ -603,14 +678,20 @@ function createPlayMachine(stations: StationPort): PlayMachine {
         const center = stations.center(intent.payload.stationId);
         if (center === null) return no("error.unknown_station");
         const fix = intent.payload.anchorFix;
+        const distance = fix === null
+          ? null
+          : stations.distanceMeters(fix, center);
         const acc = new Acc(state, ctx);
         acc.push(rdraft(run.id, "HiderStationDeclared", {
           stationId: intent.payload.stationId,
           declaredBy: who.id,
-          farFromAnchor: fix === null
+          farFromAnchor: distance === null
             ? null
-            : stations.distanceMeters(fix, center) >
-              STATION_WARN_DISTANCE_METERS,
+            : distance > STATION_WARN_DISTANCE_METERS,
+          auditFlagged: distance === null
+            ? null
+            : distance > STATION_AUDIT_DISTANCE_METERS,
+          anchorDistanceMeters: distance === null ? null : Math.round(distance),
         }));
         if (run.anchor === null) {
           acc.push(
@@ -664,6 +745,39 @@ function createPlayMachine(stations: StationPort): PlayMachine {
           }),
           ...announce(run.id, state),
         );
+      }
+
+      case "CorrectHidingSpot": {
+        const who = player("hider_team");
+        if (isRejection(who)) return no(who.code);
+        if (run.phase !== "seeking") return no("error.run_not_seeking");
+        if (run.endGame === null) return no("error.end_game_not_started");
+        if (run.hidingSpotCorrection !== null) {
+          return no("error.hiding_spot_already_corrected");
+        }
+        const original = run.endGame.hidingSpot;
+        const zone = currentZone(run);
+        if (original === null) return no("error.no_hiding_spot");
+        if (zone === undefined) return no("error.no_zone");
+        if (!intent.payload.publiclyAccessible) {
+          return no("error.hiding_spot_not_accessible");
+        }
+        const spot = intent.payload.spot;
+        const moved = stations.distanceMeters(original, spot);
+        if (moved > HIDING_SPOT_CORRECTION_METERS) {
+          return no("error.hiding_spot_too_far");
+        }
+        const radius = lengthMeters(
+          lengthIn(zone.baseRadius, state.settings.units),
+        ) * zone.radiusFactor;
+        if (stations.distanceMeters(zone.center, spot) > radius) {
+          return no("error.hiding_spot_outside_zone");
+        }
+        return accept<PlayEvent>(rdraft(run.id, "HidingSpotCorrected", {
+          from: original,
+          to: spot,
+          distanceMeters: Math.round(moved),
+        }));
       }
 
       case "DetectEndGame": {

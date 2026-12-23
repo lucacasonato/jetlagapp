@@ -22,6 +22,7 @@ import {
   defaultRunSettings,
   type GeoPoint,
   initialPlayState,
+  outageGraceIntent,
   type PlayEvent,
   type PlayIntent,
   type RunSettings,
@@ -324,6 +325,75 @@ describe("hiding period, station declare and lock", () => {
       HOST,
     );
     expect(run(sim).stationFarFromAnchor).toBe(true);
+  });
+
+  test("station distance warns above 150 m and audit-flags above 300 m", () => {
+    const { sim } = setup();
+    start(sim);
+    ok(sim, intent("StartHidingPeriod"), HOST);
+    const declareAt = (lat: number) => {
+      ok(
+        sim,
+        intent("DeclareStation", {
+          stationId: sid("s1"),
+          anchorFix: { lat, lon: 8.0 },
+        }),
+        HOST,
+      );
+      return sim.events.findLast((e) => e.type === "HiderStationDeclared")!
+        .payload as {
+          farFromAnchor: boolean | null;
+          auditFlagged: boolean | null;
+          anchorDistanceMeters: number | null;
+        };
+    };
+    // 111 m: no warning.
+    expect(declareAt(47.001)).toEqual(
+      expect.objectContaining({
+        farFromAnchor: false,
+        auditFlagged: false,
+        anchorDistanceMeters: 111,
+      }),
+    );
+    // 222 m: warned, not flagged.
+    expect(declareAt(47.002)).toEqual(
+      expect.objectContaining({ farFromAnchor: true, auditFlagged: false }),
+    );
+    expect(run(sim)).toMatchObject({
+      stationFarFromAnchor: true,
+      stationAuditFlagged: false,
+    });
+    // 333 m: warned and flagged for the audit.
+    expect(declareAt(47.003)).toEqual(
+      expect.objectContaining({ farFromAnchor: true, auditFlagged: true }),
+    );
+    expect(run(sim)).toMatchObject({
+      stationFarFromAnchor: true,
+      stationAuditFlagged: true,
+    });
+    // No fix: nothing to judge. The declaration is still accepted.
+    declare(sim, "s1");
+    expect(run(sim)).toMatchObject({
+      stationFarFromAnchor: null,
+      stationAuditFlagged: null,
+    });
+  });
+
+  test("the station flags are hider-team only", () => {
+    const { sim } = setup();
+    start(sim);
+    ok(sim, intent("StartHidingPeriod"), HOST);
+    ok(
+      sim,
+      intent("DeclareStation", {
+        stationId: sid("s1"),
+        anchorFix: { lat: 47.003, lon: 8.0 },
+      }),
+      HOST,
+    );
+    const e = sim.events.find((x) => x.type === "HiderStationDeclared")!;
+    expect(e.visibility).toBe("hider_team");
+    expect(gameVisibility.project(e, { class: "seeker_side" })).toBeNull();
   });
 
   test("the station locks and the zone is created when the period ends", () => {
@@ -1152,6 +1222,309 @@ describe("visibility of run events (01 §9)", () => {
       if (e.type === "HiderTeamAssigned") continue;
       expect(e.runId, e.type).toBeDefined();
     }
+  });
+});
+
+describe("hiding-spot correction (PLAN R14)", () => {
+  // The zone is 500 m around s1 (47.0, 8.0): 0.0045 degrees is 499.5 m.
+  const NEAR_EDGE: GeoPoint = { lat: 47.0044, lon: 8.0 };
+  const correct = (spot: GeoPoint, publiclyAccessible = true) =>
+    intent("CorrectHidingSpot", { spot, publiclyAccessible });
+
+  function endGameAt(spot: GeoPoint) {
+    const t = toSeeking();
+    t.sim.advance(minutes(5));
+    ok(t.sim, intent("DeclareEndGame", { hidingSpot: spot }), HOST);
+    return t;
+  }
+
+  test("moves the pin by up to 30 m once, inside the zone", () => {
+    const { sim } = endGameAt(SPOT);
+    sim.advance(minutes(1));
+    // About 22 m north of the original pin.
+    const to = { lat: SPOT.lat + 0.0002, lon: SPOT.lon };
+    expect(ok(sim, correct(to), A2)).toEqual(["HidingSpotCorrected"]);
+    expect(sim.events.at(-1)!.payload).toEqual({
+      from: SPOT,
+      to,
+      distanceMeters: 22,
+    });
+    expect(run(sim).endGame!.hidingSpot).toEqual(to);
+    expect(run(sim).hidingSpotCorrection).toEqual({
+      at: T0.add(minutes(36)),
+      from: SPOT,
+      to,
+    });
+    // Only once, even for a smaller move.
+    expect(code(sim, correct(SPOT), HOST)).toBe(
+      "error.hiding_spot_already_corrected",
+    );
+  });
+
+  test("exactly 30 m is allowed, more is not", () => {
+    const { sim } = endGameAt({ lat: 47.0, lon: 8.0 });
+    // 0.0003 degrees of latitude is 33.3 m with the test's distance.
+    expect(code(sim, correct({ lat: 47.0003, lon: 8.0 }), HOST)).toBe(
+      "error.hiding_spot_too_far",
+    );
+    // 0.00027 degrees is 29.97 m.
+    expect(
+      ok(sim, correct({ lat: 47.00027, lon: 8.0 }), HOST),
+    ).toEqual(["HidingSpotCorrected"]);
+  });
+
+  test("a rejected attempt does not use up the correction", () => {
+    const { sim } = endGameAt(SPOT);
+    expect(code(sim, correct({ lat: 47.01, lon: 8.0 }), HOST)).toBe(
+      "error.hiding_spot_too_far",
+    );
+    expect(run(sim).hidingSpotCorrection).toBeNull();
+    expect(
+      ok(sim, correct({ lat: SPOT.lat + 0.0001, lon: SPOT.lon }), HOST),
+    ).toEqual(["HidingSpotCorrected"]);
+  });
+
+  test("the new pin must be inside the zone", () => {
+    const { sim } = endGameAt(NEAR_EDGE);
+    // 22 m further out: 510 m from the station.
+    expect(
+      code(sim, correct({ lat: 47.0046, lon: 8.0 }), HOST),
+    ).toBe("error.hiding_spot_outside_zone");
+    // 22 m inward is fine.
+    expect(
+      ok(sim, correct({ lat: 47.0042, lon: 8.0 }), HOST),
+    ).toEqual(["HidingSpotCorrected"]);
+  });
+
+  test("the zone's radius factor applies", () => {
+    const { sim } = endGameAt(NEAR_EDGE);
+    // Halve the zone, as Tiny Home would.
+    const zone = run(sim).zones.at(-1)!;
+    sim.state = {
+      ...sim.state,
+      runs: sim.state.runs.map((r) => ({
+        ...r,
+        zones: [...r.zones.slice(0, -1), { ...zone, radiusFactor: 0.5 }],
+      })),
+    };
+    expect(code(sim, correct({ lat: 47.0043, lon: 8.0 }), HOST)).toBe(
+      "error.hiding_spot_outside_zone",
+    );
+  });
+
+  test("the spot must be asserted publicly accessible", () => {
+    const { sim } = endGameAt(SPOT);
+    expect(code(sim, correct(SPOT, false), HOST)).toBe(
+      "error.hiding_spot_not_accessible",
+    );
+  });
+
+  test("only the hider team, only after the end game started", () => {
+    const { sim } = toSeeking();
+    expect(code(sim, correct(SPOT), HOST)).toBe("error.end_game_not_started");
+    ok(sim, intent("DeclareEndGame", { hidingSpot: SPOT }), HOST);
+    expect(code(sim, correct(SPOT), B1)).toBe("error.not_hider_team");
+    expect(code(sim, correct(SPOT), SPEC)).toBe("error.not_a_player");
+  });
+
+  test("not before seeking, not once a claim is open", () => {
+    const planning = setup();
+    start(planning.sim);
+    expect(code(planning.sim, correct(SPOT), HOST)).toBe(
+      "error.run_not_seeking",
+    );
+    const { sim } = endGameAt(SPOT);
+    ok(sim, intent("ClaimFound"), B1);
+    expect(code(sim, correct(SPOT), HOST)).toBe("error.run_not_seeking");
+  });
+
+  test("an end game without a pin cannot be corrected", () => {
+    const { sim } = endGameAt(null as never);
+    expect(code(sim, correct(SPOT), HOST)).toBe("error.no_hiding_spot");
+  });
+
+  test("the corrected spot becomes the next run's start location", () => {
+    const { sim } = endGameAt(SPOT);
+    const to = { lat: SPOT.lat + 0.0001, lon: SPOT.lon };
+    ok(sim, correct(to), HOST);
+    ok(sim, intent("ClaimFound"), B1);
+    ok(sim, intent("ConfirmFound"), HOST);
+    ok(sim, intent("ScoreRun"), "system");
+    expect(sim.state.runs[1]!.startLocation).toEqual(to);
+  });
+
+  test("the correction is hider-team only until the run is revealed", () => {
+    const { sim } = endGameAt(SPOT);
+    ok(sim, correct({ lat: SPOT.lat + 0.0001, lon: SPOT.lon }), HOST);
+    const e = sim.events.at(-1)!;
+    expect(e).toMatchObject({ type: "HidingSpotCorrected", runId: "run-1" });
+    expect(gameVisibility.project(e, { class: "seeker_side" })).toBeNull();
+    expect(gameVisibility.project(e, { class: "spectator" })).toBeNull();
+    expect(gameVisibility.project(e, { class: "hider_team" })).toMatchObject({
+      view: "full",
+    });
+    expect(
+      gameVisibility.project(e, { class: "seeker_side" }, {
+        ...NO_REVEALS,
+        revealedRuns: new Set(["run-1" as Id<"Run">]),
+      }),
+    ).toMatchObject({ view: "revealed", revealedBy: "end_of_run" });
+  });
+});
+
+describe("outage grace (PLAN R15)", () => {
+  const grace = (from: Temporal.Instant, to: Temporal.Instant) =>
+    outageGraceIntent({ from, to });
+
+  /** Claim at 08:50, so it would confirm at 08:52. */
+  function claimed() {
+    const t = toSeeking();
+    t.sim.advance(minutes(20));
+    ok(t.sim, intent("ClaimFound"), B1);
+    return t;
+  }
+
+  test("the intent is a system intent with a stable id", () => {
+    const i = grace(T0, T0.add(minutes(1)));
+    expect(i).toMatchObject({
+      type: "OutageGrace",
+      payload: { from: T0, to: T0.add(minutes(1)) },
+      intentId: `outage-grace:${T0.add(minutes(1)).toString()}`,
+    });
+    const { sim } = claimed();
+    expect(code(sim, i, B1)).toBe("error.system_only");
+    expect(code(sim, i, HOST)).toBe("error.system_only");
+  });
+
+  test("a claim whose deadline fell in the downtime gets the window added", () => {
+    const { clock, sim } = claimed();
+    const from = T0.add(minutes(50)).add(seconds(30));
+    const to = T0.add(minutes(53));
+    // The server was down: nothing ticked, the clock jumps.
+    clock.set(to);
+    expect(sim.nextDeadline()!.at).toEqual(T0.add(minutes(52)));
+    expect(ok(sim, grace(from, to), "system")).toEqual([
+      "ClaimDeadlineExtended",
+    ]);
+    expect(sim.events.at(-1)).toMatchObject({
+      actor: "system",
+      runId: "run-1",
+      payload: { from, to, extendBy: seconds(150) },
+    });
+    expect(run(sim).claim!.graceExtension.total({ unit: "second" })).toBe(150);
+    expect(sim.nextDeadline()).toMatchObject({
+      kind: "claim_auto_confirm",
+      at: T0.add(minutes(52)).add(seconds(150)),
+    });
+    // The other side still has until 08:54:30.
+    sim.advanceTo(T0.add(minutes(54)).add(seconds(29)));
+    expect(run(sim).phase).toBe("found_pending");
+    expect(ok(sim, intent("ConfirmFound"), A2), "confirm in time").toEqual([
+      "HiderFoundConfirmed",
+    ]);
+  });
+
+  test("the claim confirms itself at the extended deadline", () => {
+    const { clock, sim } = claimed();
+    const to = T0.add(minutes(53)).add(seconds(30));
+    clock.set(to);
+    // 150 s of downtime: the claim now confirms at 08:54:30.
+    ok(sim, grace(T0.add(minutes(51)), to), "system");
+    sim.advanceTo(T0.add(minutes(54)));
+    expect(run(sim).phase).toBe("found_pending");
+    sim.advanceTo(T0.add(minutes(55)));
+    expect(run(sim)).toMatchObject({ phase: "settlement", endReason: "found" });
+    // The hider clock stopped at the claim and is not touched.
+    expect(clockAt(sim, T0.add(minutes(90)))).toBe(20);
+  });
+
+  test("a deadline outside the window is left alone", () => {
+    const { clock, sim } = claimed();
+    clock.set(T0.add(minutes(51)));
+    // Downtime before the claim was made, and one that ends before the deadline.
+    expect(ok(sim, grace(T0.add(minutes(40)), T0.add(minutes(45))), "system"))
+      .toEqual([]);
+    expect(sim.nextDeadline()!.at).toEqual(T0.add(minutes(52)));
+    // Downtime that starts after the deadline.
+    expect(ok(sim, grace(T0.add(minutes(53)), T0.add(minutes(60))), "system"))
+      .toEqual([]);
+    expect(run(sim).claim!.graceExtension).toEqual(seconds(0));
+  });
+
+  test("a repeated outage extends again", () => {
+    const { clock, sim } = claimed();
+    clock.set(T0.add(minutes(53)));
+    ok(sim, grace(T0.add(minutes(51)), T0.add(minutes(53))), "system");
+    // New deadline 08:54. A second outage covers it.
+    clock.set(T0.add(minutes(56)));
+    ok(
+      sim,
+      grace(T0.add(minutes(53)).add(seconds(30)), T0.add(minutes(56))),
+      "system",
+    );
+    expect(run(sim).claim!.graceExtension.total({ unit: "second" })).toBe(270);
+    expect(sim.nextDeadline()!.at).toEqual(
+      T0.add(minutes(52)).add(seconds(270)),
+    );
+  });
+
+  test("the hiding period and the planning break do not move", () => {
+    const { clock, sim } = setup();
+    start(sim);
+    const planningEnd = sim.nextDeadline()!;
+    expect(planningEnd).toMatchObject({ kind: "planning_end" });
+    clock.set(T0.add(minutes(11)).add(seconds(0)));
+    const window = [T0.add(minutes(5)), T0.add(minutes(11))] as const;
+    expect(ok(sim, grace(...window), "system")).toEqual([]);
+    expect(sim.nextDeadline()).toEqual(planningEnd);
+
+    // Same for the hiding period, which started at 08:10 on the tick.
+    const t = setup();
+    start(t.sim);
+    ok(t.sim, intent("StartHidingPeriod"), HOST);
+    const hidingEnd = t.sim.nextDeadline()!;
+    expect(hidingEnd).toMatchObject({ kind: "hiding_period_end" });
+    t.clock.set(T0.add(minutes(20)));
+    expect(
+      ok(t.sim, grace(T0.add(minutes(10)), T0.add(minutes(20))), "system"),
+    ).toEqual([]);
+    expect(t.sim.nextDeadline()).toEqual(hidingEnd);
+  });
+
+  test("nothing happens while seeking without a claim, or between runs", () => {
+    const { clock, sim } = toSeeking();
+    clock.set(T0.add(minutes(60)));
+    expect(ok(sim, grace(T0.add(minutes(40)), T0.add(minutes(60))), "system"))
+      .toEqual([]);
+    const fresh = setup();
+    expect(
+      ok(fresh.sim, grace(T0, T0.add(minutes(1))), "system"),
+    ).toEqual([]);
+  });
+
+  test("the hard-out is a scheduled time and never moves", () => {
+    const hardOutAt = Temporal.Instant.from("2026-12-23T09:00:00Z")
+      .toZonedDateTimeISO(ZONE);
+    const { clock, sim } = setup({ hardOutAt });
+    start(sim);
+    declareAndRun(sim);
+    sim.advance(minutes(59));
+    ok(sim, intent("ClaimFound"), B1);
+    const before = sim.nextDeadline()!;
+    clock.set(T0.add(minutes(60)));
+    // The claim deadline (09:01) is in the window, so it moves; the game's
+    // own deadlines (hard-out) do not.
+    ok(
+      sim,
+      grace(T0.add(minutes(59)).add(seconds(30)), T0.add(minutes(61))),
+      "system",
+    );
+    expect(before.kind).not.toBe("claim_auto_confirm");
+    expect(sim.state.game.config.hardOutAt!.toInstant()).toEqual(
+      hardOutAt.toInstant(),
+    );
+    sim.advanceTo(T0.add(minutes(61)));
+    expect(run(sim)).toMatchObject({ endReason: "hard_out" });
   });
 });
 

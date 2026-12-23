@@ -224,6 +224,8 @@ export {
   CLAIM_AUTO_CONFIRM,
   DECLARE_STATION_GRACE,
   END_GAME_DEBOUNCE,
+  HIDING_SPOT_CORRECTION_METERS,
+  STATION_AUDIT_DISTANCE_METERS,
   STATION_WARN_DISTANCE_METERS,
 } from "./run/constants.ts";
 export {
@@ -240,6 +242,7 @@ export {
   initialPlayState,
   isFinal,
   openMoveWindow,
+  outageGraceIntent,
   runVisibility,
   stationObligation,
 } from "./run/state.ts";
@@ -248,6 +251,7 @@ export type {
   EndGameSource,
   FoundClaim,
   GeoPoint,
+  HidingSpotCorrection,
   PlayEvent,
   PlayIntent,
   PlayStartGame,

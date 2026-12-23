@@ -12,10 +12,22 @@ export const CLAIM_AUTO_CONFIRM = minutes(2);
 export const END_GAME_DEBOUNCE = seconds(30);
 
 /**
- * Working default for warning the hider when the anchor's fix is this far
- * from the declared station (§3.3). Open question Q-RULE-33.
+ * The hider is warned when the anchor's fix is farther than this from the
+ * declared station (§3.3, PLAN R14).
  */
 export const STATION_WARN_DISTANCE_METERS = 150;
+
+/**
+ * The declaration is flagged for the post-run audit when the anchor's fix is
+ * farther than this from the station (§3.3, PLAN R14).
+ */
+export const STATION_AUDIT_DISTANCE_METERS = 300;
+
+/**
+ * The hiding-spot pin may be corrected once per run by at most this far
+ * (§8.2 CorrectHidingSpot, PLAN R14).
+ */
+export const HIDING_SPOT_CORRECTION_METERS = 30;
 
 /**
  * Seekers cannot ask until the hider has declared a station, for at most this
