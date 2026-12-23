@@ -354,6 +354,14 @@ export const OUTSIDE_VIEW: { [K in GameEvent["type"]]: OutsideView } = {
   CurseWatchTriggered: { base: ["curseId", "failure", "by", "triggers"] },
   CurseExpired: { base: ["curseId"] },
   CurseEnded: { base: ["curseId", "reason"] },
+  // Time Traps (RULES-11a): the trapped station and its value are public by
+  // design (01 §9).
+  TimeTrapPlaced: {
+    base: ["trapId", "stationId", "placedAtHiderClock", "interval", "step"],
+  },
+  TimeTrapTriggered: {
+    base: ["trapId", "stationId", "value", "passedAt", "by", "override"],
+  },
   CurseHangmanLossLogged: { base: ["curseId", "by", "losses"] },
   // The curse events below are public by their visibility rule (RULES-10b):
   // everything in the payload is shown to the seekers, who are the ones

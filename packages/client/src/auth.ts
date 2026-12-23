@@ -199,7 +199,11 @@ function toStored(session: Session): StoredSession {
     accessExpiresAt: session.accessExpiresAt.toString({
       fractionalSecondDigits: 3,
     }),
-    refreshToken: session.refreshToken,
+    // `null`: the web client's refresh token lives in an HttpOnly cookie
+    // (AUTH-02). The cookie path is not in this client yet, so such a session
+    // cannot refresh and signs out when its access token expires.
+    // TODO(AUTH-02): refresh through the cookie.
+    refreshToken: session.refreshToken ?? "",
     refreshExpiresAt: session.refreshExpiresAt.toString({
       fractionalSecondDigits: 3,
     }),
