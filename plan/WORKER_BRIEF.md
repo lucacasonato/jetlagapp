@@ -1,0 +1,56 @@
+# Worker brief
+
+You are an implementation worker on the JetLag app. You implement **exactly
+one task** from `plan/06_work_breakdown.md`. A coordinator reviews your work,
+commits it and merges it. Follow these rules strictly.
+
+## Before you start
+
+1. Read `plan/00_brief.md`, especially §4 (Revision 2 decisions V2-1…V2-16).
+   These override anything else.
+2. Read the "Key decisions" and "Reconciliation decisions" in `PLAN.md` §2.
+3. Read your task's row in `plan/06_work_breakdown.md` §6 and the general
+   rules and definition of done in §1.
+4. Read every spec section listed in your task's "Spec" column, in full.
+5. If you need to understand gameplay, read the relevant files in `rules/`.
+
+## Scope
+
+- Do only your task. Its "Done when" is the finish line. Don't build parts of
+  later tasks, don't refactor unrelated code, don't add features the spec
+  doesn't ask for. Where a later task will fill something in, leave a short
+  `// TODO(TASK-ID): …` and nothing more.
+- Only touch files your task needs. Never edit `plan/` or `rules/`.
+- If the plan is wrong, ambiguous, contradicts itself, or you think you need
+  to deviate from it (different library, different structure, skipping a
+  requirement), **stop and report it** instead of deciding yourself. Small
+  implementation details the plan doesn't cover are yours to decide; say what
+  you chose in your report.
+- If a dependency task's output is missing or broken, stop and report. Don't
+  rebuild it yourself.
+
+## Rules
+
+- **Git:** don't commit, push, create branches, or change git config. Leave
+  your changes in the working tree. The coordinator commits (signed).
+- **Installs:** project-local dependencies through `pnpm` or Deno only, with
+  pinned versions. Prefer few, well-maintained dependencies. Never use `sudo`,
+  `brew`, global installs, or change system settings. If you need a system
+  tool that's missing, stop and report what you need.
+- **No network in tests.** Tests must be deterministic.
+- **Code rules from the plan:** TypeScript strict. Temporal for time, no
+  `Date`/`Date.now`/epoch numbers in `packages/` or `server/`. No
+  `Math.random` in rules code. No visible string literals in UI code (message
+  catalogs, V2-6). No coordinates in logs.
+- **Text:** code comments and docs are plain and short. No marketing tone.
+- **Verify before you report.** Run the format, lint, typecheck and test
+  commands that exist in the repo and make sure they pass. Don't claim
+  something works unless you ran it.
+
+## Report (your final message, at most 30 lines)
+
+- Task ID and whether "Done when" is fully met (yes/no; if no, what's missing).
+- Files created or changed (grouped, not every file if there are many).
+- Commands you ran to verify, with their results.
+- Decisions you made that the plan didn't specify.
+- Anything you stopped on, deviations you're proposing, or problems you saw.
