@@ -159,6 +159,19 @@ conflicted:
 - **R12** Trickster is cast openly, so seekers know it is active. Every answer
   during its window carries the same "may be false" marker, so the lie can't be
   singled out. The override is revealed when the run ends.
+- **R13** Balanced expansion preset: 12 base curses plus 24 expansion curses
+  (about 25% curses, per the rulebook's 50/25/25 guidance). Both subsets leave
+  out curses that need a map layer, money, props, two seekers or the hider's
+  home address.
+- **R14** Hiding spot: the hider may correct the hiding-spot pin once, by up to
+  30 m, inside the zone, audited (for GPS or pin error, not to move). Station
+  distance: warn the hider at 150 m, audit-flag at 300 m.
+- **R15** Outage grace extends only timers where the player must act in the
+  app: answer deadlines, the Long Shot guess, the Sniper photo, Hangman
+  replies, found-claim auto-confirm and draw-keep picks. Real-world timers are
+  not extended (hiding period, Move window, curse durations and cooldowns,
+  Time Trap growth, planning break), and scheduled times never are (game days,
+  hard-out).
 
 ---
 
@@ -386,7 +399,7 @@ else.
 
 **Rules and geo** (01/02 have defaults for each):
 
-8. Hiding spot correction distance and station-distance thresholds. (Still
+8. ~~Hiding spot correction distance and station-distance thresholds~~ (resolved: R14). (Still
    open from your last answers.)
 9. The hider isn't at a station when the hiding period ends. Default: they
    declare one, seekers wait up to 5 minutes.

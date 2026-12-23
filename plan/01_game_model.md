@@ -1052,7 +1052,7 @@ Notes:
   latest fresh fix ("wherever you are standing at that moment", [04/03]).
   The hider is told at once and may correct the spot once to the nearest
   publicly accessible point. The correction distance threshold is still
-  open (V2-13, Q-RULE-33). If seeker fixes are missing or stale, the
+  decided in PLAN R14. If seeker fixes are missing or stale, the
   hider declares the end game manually (`hider_declared`, flagged). The
   hider may also declare it early at any time. Nothing of this reaches
   seekers unless `announceEndGameToSeekers` (R1).
@@ -1273,6 +1273,16 @@ running during a Move (this is part of Move's price). Anything that *rewards*
 the hider (hider clock, time traps) is paused, so a hider can't profit from the
 window.
 
+#### Outage grace (PLAN R15)
+
+After server downtime, only timers where the player must act in the app are
+extended by the outage window: answer deadlines, the Long Shot guess, the
+Sniper photo, Hangman replies, found-claim auto-confirm and draw-keep picks.
+Real-world timers are not extended: the hiding period, the Move window, curse
+durations and cooldowns, Time Trap growth and the planning break. Scheduled
+times (game-day start and end, hard-out) are never extended. Each machine
+handles the server's outage-grace intent for its own deadlines (SRV-04 hook).
+
 ### 3.3 Hiding period
 
 - Duration S30/M60/L180 min of game clock from `HidingPeriodStarted`.
@@ -1285,7 +1295,7 @@ window.
   station's icon point and warns the hider only. The rules say "if the
   hiding period ends and you're somewhere else, then that's where your hiding
   zone is" ([04/02]). The distance threshold for that warning and for
-  auto-suggesting the nearest station is still open (V2-13, Q-RULE-33).
+  auto-suggesting the nearest station is still decided in PLAN R14.
   Working default: warn above 150 m.
 - **Hiding time does not include the hiding period (V2-3).** This is a fixed
   rule, not a setting. The hider clock starts at `seekingStartedAt` (§3.1),
@@ -2560,7 +2570,7 @@ form), **Clear/end**, **Lock**, flags. Distances list `imperial | metric`.
   curse. The deck builder shows a live ratio bar. Base alone is 55/21/24.
   Base + full expansion is 67 TB (37%) / 39 powerup+neutral (22%) / 74 curses
   (41%) — curse-heavy; the builder suggests presets: "Base", "Base + expansion
-  balanced" (all expansion powerups/bonuses + a curated 24-curse subset, removing
+  balanced" (all expansion powerups/bonuses + a curated 24-curse subset (PLAN R13: keep 12 base curses, not 0), removing
   an equal number of base curses), "Everything".
 - **Removal advisories** shown per curse, from rules and app knowledge: no
   bridges → Bridge Troll; limited Street View → Unguided Tourist; no buying /
@@ -2824,9 +2834,9 @@ connection.
 | ConfirmGameDayStart | any player | resting; first confirmation per team counts | V | R |
 | HostStartGameDay | host | resting; `confirmed: true` | V | O |
 | StartHidingPeriod (early) | hider team | run in Planning | V | R |
-| DeclareStation | hider | official hiding station of the referee map; during hiding period or Move window; ≠ original station on Move; anchor-fix distance to station warned (threshold open, Q-RULE-33) | V + C(warn) | R |
+| DeclareStation | hider | official hiding station of the referee map; during hiding period or Move window; ≠ original station on Move; anchor-fix distance to station warned (warn at 150 m, audit-flag at 300 m; PLAN R14) | V + C(warn) | R |
 | DeclareEndGame (manual) | hider | run Seeking.Roaming, not in Move window; allowed any time (early declaration); automatic detection otherwise (§2.4) | V | R |
-| CorrectHidingSpot | hider | once per run, right after end-game start; target publicly accessible and within the threshold (open, Q-RULE-33) | V + A | R |
+| CorrectHidingSpot | hider | once per run, right after end-game start; target publicly accessible and within 30 m of the original pin and inside the zone (PLAN R14) | V + A | R |
 | ClaimFound | either side | run Seeking; "within 5 ft and spotted" asserted; proximity of fresh fixes shown to the hider team only | V(state) + A | R |
 | ConfirmFound / Dispute | other side | claim open | V | R |
 | StartThermometer | seeker | category available in size; one open per side; not banned | V | R |
@@ -3095,7 +3105,7 @@ Side channels to guard:
 
 | # | Situation | Resolution |
 |---|---|---|
-| E-1 | Hiding period ends while the hider is between stations / hasn't declared | Seeking (and the hider clock) start on time; `declare_station` obligation; the app suggests the referee-map station nearest the anchor fix ("wherever you are is your zone", [04/02]); seekers can't ask until declared (max `PT5M`, then seekers may ask anyway and computed answers use the anchor's current location). Distance threshold for flagging: open (Q-RULE-33). |
+| E-1 | Hiding period ends while the hider is between stations / hasn't declared | Seeking (and the hider clock) start on time; `declare_station` obligation; the app suggests the referee-map station nearest the anchor fix ("wherever you are is your zone", [04/02]); seekers can't ask until declared (max `PT5M`, then seekers may ask anyway and computed answers use the anchor's current location). Distance thresholds: warn at 150 m, audit-flag at 300 m (PLAN R14). |
 | E-2 | Question pending when a curse is cast | Allowed; the pending question must still be answered normally; a gating curse blocks the *next* question. |
 | E-3 | Move played while a question is pending | Allowed; deadline frozen for the window; hider may answer any time. The computed answer uses the anchor fix at the Send tap, wherever the hider is in transit. Overdue logic resumes after the window. |
 | E-4 | Pause during hiding period | Hiding period countdown frozen; everyone returns to paused position. |
@@ -3230,7 +3240,7 @@ documented behaviour; confirm with the product owner):
 - **Q-RULE-32** *(new)* Station-name-length matching: compare the hider's
   **zone station** (default) or the station nearest the hider at answer time?
   The seekers' side uses their nearest official hiding station.
-- **Q-RULE-33** *(still open, V2-13)* Station-distance thresholds: how far may
+- **Q-RULE-33** *(resolved — PLAN R14: warn 150 m, audit-flag 300 m; one hiding-spot correction of up to 30 m)* Station-distance thresholds: how far may
   the anchor be from the declared station at the end of the hiding period
   before the app flags it or suggests another station (working default
   150 m)? And how may the hiding spot be corrected after automatic end-game
