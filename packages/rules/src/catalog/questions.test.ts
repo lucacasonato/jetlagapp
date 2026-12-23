@@ -1,3 +1,4 @@
+import { BASE_CARDS } from "./cards.ts";
 import { describe, expect, test } from "vitest";
 import { QUESTION_CATEGORY_COUNT } from "../constants.ts";
 import { lengthIn, SIZES } from "../units.ts";
@@ -383,8 +384,11 @@ describe("map layers", () => {
     }
   });
 
-  test("every known id is used by some question", () => {
-    const used = new Set(QUESTIONS.flatMap((q) => q.requiredLayers));
+  test("every known id is used by some question or card", () => {
+    const used = new Set<string>([
+      ...QUESTIONS.flatMap((q) => q.requiredLayers),
+      ...BASE_CARDS.flatMap((c) => c.mapDependencies ?? []),
+    ]);
     expect([...MAP_LAYER_IDS].filter((id) => !used.has(id))).toEqual([]);
   });
 

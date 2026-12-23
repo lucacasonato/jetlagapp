@@ -15,6 +15,7 @@ import {
   type PairedLength,
   type Size,
 } from "../units.ts";
+import { MAP_LAYER_IDS, type MapLayerId } from "./map-layers.ts";
 
 export type QuestionCategory =
   | "matching"
@@ -48,43 +49,8 @@ export type AnswerKind =
   | "null"
   | "cannot_answer";
 
-/**
- * Referee-map data a question reads. These are the `CategoryKey` strings of
- * the map format (`@jetlag/geo` format/keys.ts), plus `patterns` for the
- * bundle's stop-pattern table. This package must not import `@jetlag/geo`;
- * a test in `packages/geo` checks that the two stay in step.
- */
-export const MAP_LAYER_IDS = [
-  "commercial_airport",
-  "rail_station",
-  "mountain",
-  "park",
-  "amusement_park",
-  "zoo",
-  "aquarium",
-  "golf_course",
-  "museum",
-  "movie_theater",
-  "hospital",
-  "library",
-  "foreign_consulate",
-  "high_speed_line",
-  "body_of_water",
-  "coastline",
-  "international_border",
-  "admin_border_1",
-  "admin_border_2",
-  "admin_division_1",
-  "admin_division_2",
-  "admin_division_3",
-  "admin_division_4",
-  "landmass",
-  "metro_line",
-  "street",
-  "elevation",
-  "patterns",
-] as const;
-export type MapLayerId = (typeof MAP_LAYER_IDS)[number];
+export { MAP_LAYER_IDS };
+export type { MapLayerId };
 
 /**
  * A distance printed for a photo spec. The metric member is null only where

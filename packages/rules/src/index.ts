@@ -98,3 +98,50 @@ export type {
   QuestionReward,
   SeekerInputSpec,
 } from "./catalog/questions.ts";
+export type {
+  CardDef,
+  CardDefId,
+  CardKind,
+  CardSet,
+  CastingCost,
+  CatalogValue,
+  CatalogValueRef,
+  CheckKind,
+  ClearSpec,
+  ConditionParams,
+  EffectSpec,
+  EvidenceKind,
+  PlayRule,
+  RemovalAdviceId,
+} from "./catalog/card-schema.ts";
+export { resolveCatalogRef } from "./catalog/card-schema.ts";
+export {
+  BASE_CARDS,
+  BASE_DECK_SIZE,
+  baseCard,
+  MAP_LAYER,
+} from "./catalog/cards.ts";
+export {
+  composeDeck,
+  deckAdvisories,
+  deckRatio,
+  deckSize,
+  defaultDeckConfig,
+  expandDeck,
+  LAYER_REMOVAL_ADVICE,
+  MAP_DRIVEN_ADVICE,
+  RATIO_TARGET,
+  ratioBucket,
+  removeDefs,
+  setCount,
+  validateDeckConfig,
+} from "./catalog/deck-builder.ts";
+export type {
+  DeckAdvisory,
+  DeckConfig,
+  DeckEntry,
+  DeckIssue,
+  DeckRatio,
+  MapDeckInput,
+  RatioBucket,
+} from "./catalog/deck-builder.ts";
