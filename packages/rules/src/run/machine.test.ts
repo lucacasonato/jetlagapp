@@ -893,8 +893,8 @@ describe("planning break and rotation", () => {
     expect(sim.state.game.hiderTeamId).toBe(B);
     const scored = sim.events.find((e) => e.type === "RunScored")!;
     expect(mins(
-      (scored.payload as { hidingTime: Temporal.Duration })
-        .hidingTime,
+      (scored.payload as { score: { hiderClock: Temporal.Duration } }).score
+        .hiderClock,
     )).toBe(5);
     expect(scored.runId).toBe("run-1");
     expect(sim.events.at(-1)!.actor).toBe("system");

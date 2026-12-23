@@ -268,3 +268,73 @@ export type {
   ZoneCause,
   ZoneVersion,
 } from "./run/state.ts";
+export {
+  decideDeck,
+  decideDeckTick,
+  deckDeadline,
+  deckDraft,
+  evolveDeck,
+  settleDeck,
+} from "./deck/machine.ts";
+export type { DeckDecision, DeckDraft, DeckEnv } from "./deck/machine.ts";
+export { planReward } from "./deck/rewards.ts";
+export type { RewardInput, RewardPlan } from "./deck/rewards.ts";
+export {
+  deckVisibility,
+  emptyDeck,
+  handLimit,
+  handOverflow,
+  obligations,
+} from "./deck/state.ts";
+export type {
+  CardId,
+  CardInstance,
+  DeckEvent,
+  DeckEventType,
+  DeckIntent,
+  DeckState,
+  DiscardReason,
+  DrawOffer,
+  DrawSource,
+  GrantedDrawSource,
+  Obligation,
+  OfferId,
+  PendingDraw,
+  RewardModifierChange,
+  RewardModifiers,
+  RewardSkipReason,
+} from "./deck/state.ts";
+export {
+  computeRunScore,
+  otherAwardsTotal,
+  publicRunScore,
+  resolveDuplicates,
+  seventhSealTotal,
+} from "./score/score.ts";
+export type {
+  AwardId,
+  AwardSource,
+  BonusAward,
+  DuplicateAssignment,
+  RunScore,
+  ScoreInput,
+} from "./score/score.ts";
+export {
+  emptyScoring,
+  evolveScoring,
+  SCORE_DISPUTE_WINDOW,
+  scoringVisibility,
+  SETTLEMENT_RESOLVE_WINDOW,
+} from "./score/settlement.ts";
+export type {
+  ScoringEvent,
+  ScoringEventType,
+  ScoringIntent,
+  ScoringState,
+  SettlementWatch,
+  WatchId,
+} from "./score/settlement.ts";
+export { rankTeams, showSeconds } from "./score/standings.ts";
+export type { RunResult, Standings, TeamStanding } from "./score/standings.ts";
+export { runResults, standingsOf } from "./run/cards.ts";
+export type { CardsPort } from "./run/cards.ts";

@@ -620,6 +620,21 @@
           ]
         }
       },
+      "pipelines/maps/protocol": {
+        "packageJson": {
+          "dependencies": [
+            "npm:zod@4.6.7"
+          ]
+        }
+      },
+      "pipelines/maps/runner": {
+        "packageJson": {
+          "dependencies": [
+            "npm:aws4fetch@1.0.20",
+            "npm:zod@4.6.7"
+          ]
+        }
+      },
       "server": {
         "packageJson": {
           "dependencies": [

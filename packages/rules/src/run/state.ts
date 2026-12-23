@@ -15,6 +15,13 @@ import type {
   TeamId,
 } from "../game/state.ts";
 import type { Interval, RunExclusions } from "../game/clocks.ts";
+import type { DeckEvent, DeckIntent, DeckState } from "../deck/state.ts";
+import type { RunScore } from "../score/score.ts";
+import type {
+  ScoringEvent,
+  ScoringIntent,
+  ScoringState,
+} from "../score/settlement.ts";
 
 export type RunId = Id<"Run">;
 export type StationId = Id<"Station">;
@@ -144,8 +151,14 @@ export interface RunRecord {
   stoppedAt: Temporal.Instant | null;
   endedAt: Temporal.Instant | null;
   endReason: RunEndReason | null;
+  /** Why the run was aborted. `null` unless `endReason` is `aborted`. */
+  abortReason: "hard_out_void" | "did_not_hide" | "host" | null;
   /** Typed inputs for the hider clock. Filled by RULES-08 and RULES-06. */
   exclusions: RunExclusions;
+  /** Draw pile, hand and offers (RULES-07). */
+  deck: DeckState;
+  /** Awards, settlement prompts and the score (RULES-07). */
+  scoring: ScoringState;
 }
 
 export interface PlayState {
@@ -250,8 +263,8 @@ export type RunEvent =
     extendBy: Temporal.Duration;
   }>
   | RunEv<"RunHardOutSettled", { stoppedAt: Temporal.Instant }>
-  // TODO(RULES-07): the score breakdown. For now the hiding time only.
-  | RunEv<"RunScored", { hidingTime: Temporal.Duration }>
+  /** `version` is 1 for the first score; a correction scores again (§8.3). */
+  | RunEv<"RunScored", { score: RunScore; version: number }>
   | RunEv<"RunAborted", {
     reason: "hard_out_void" | "did_not_hide" | "host";
   }>
@@ -289,13 +302,33 @@ export const runVisibility = defineVisibility<RunEvent>({
   HiderFoundDisputed: PUBLIC,
   ClaimDeadlineExtended: PUBLIC,
   RunHardOutSettled: PUBLIC,
-  RunScored: PUBLIC,
+  // The hand bonus is hider-only until the run is revealed (01 §9). RunRevealed
+  // follows at once, so seekers get the full score then.
+  RunScored: {
+    visibility: "hider_team",
+    redact: (p) => ({
+      version: p.version,
+      score: pick(p.score, [
+        "hiderClock",
+        "seventhSeal",
+        "base",
+        "awards",
+        "computedAt",
+        "finalizedAt",
+      ]),
+    }),
+    reveals: REVEAL_AT_END,
+  },
   RunAborted: PUBLIC,
   RunRevealed: PUBLIC,
 });
 
 /** Every event the play machine produces. */
-export type PlayEvent = GameLifecycleEvent | RunEvent;
+export type PlayEvent =
+  | GameLifecycleEvent
+  | RunEvent
+  | DeckEvent
+  | ScoringEvent;
 
 // ---------------------------------------------------------------------------
 // Intents. The actor is the intent's membership (`ctx.actor`).
@@ -336,13 +369,15 @@ export type RunIntent =
   // if it fell inside the downtime window (PLAN R15). The other run deadlines
   // are real-world or scheduled and stay where they are.
   | Intent<"OutageGrace", { from: Temporal.Instant; to: Temporal.Instant }>
-  // System only. TODO(RULES-07): becomes the settlement and scoring step.
+  // System only. Scores the run once settlement is done (01 §7.2).
   | Intent<"ScoreRun", Record<string, never>>;
 
 export type PlayIntent =
   | Exclude<GameIntent, { type: "StartGame" }>
   | PlayStartGame
-  | RunIntent;
+  | RunIntent
+  | DeckIntent
+  | ScoringIntent;
 
 export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   RunIntent["type"]
