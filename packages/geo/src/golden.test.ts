@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { expect, test } from "vitest";
 import { computeGoldenAnswers } from "./test-support/answers.ts";
+import { computeEliminationSnapshot } from "./test-support/elimination.ts";
 import { computeGolden } from "./test-support/golden.ts";
 import { smallMap } from "./test-support/synthetic.ts";
 
@@ -28,5 +29,16 @@ test("golden answers match the snapshot (also checked under Deno)", async () => 
     writeFileSync(ANSWERS, JSON.stringify(actual, null, 1) + "\n");
   }
   const expected = JSON.parse(readFileSync(ANSWERS, "utf8"));
+  expect(actual).toEqual(expected);
+});
+
+const ELIMINATION = new URL("./test-support/elimination.json", import.meta.url);
+
+test("elimination fixtures match the snapshot (also checked under Deno)", async () => {
+  const actual = JSON.parse(JSON.stringify(await computeEliminationSnapshot()));
+  if (process.env["UPDATE_GOLDEN"] === "1") {
+    writeFileSync(ELIMINATION, JSON.stringify(actual, null, 1) + "\n");
+  }
+  const expected = JSON.parse(readFileSync(ELIMINATION, "utf8"));
   expect(actual).toEqual(expected);
 });

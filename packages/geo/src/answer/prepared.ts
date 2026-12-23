@@ -266,6 +266,8 @@ const vertexKey = (p: LonLatTuple) => `${p[0]},${p[1]}`;
 export class StreetLayer {
   readonly empty: boolean;
   readonly #segments: SegmentIndex;
+  readonly #lines: readonly LineInput[];
+  readonly #perStreet = new Map<string, SegmentIndex>();
   readonly #info: Map<string, { name: string | null; wayIds: string[] }>;
 
   constructor(ways: readonly StreetWay[]) {
@@ -353,7 +355,36 @@ export class StreetLayer {
     }
     for (const info of this.#info.values()) info.wayIds.sort(compareStableIds);
     this.empty = lines.length === 0;
+    this.#lines = lines;
     this.#segments = new SegmentIndex(lines);
+  }
+
+  /**
+   * The two nearest street entities, ordered by (cm, id). The second is null
+   * when the layer has a single street.
+   */
+  nearestTwo(
+    p: LonLat,
+  ): { id: string; distanceM: number; distanceCm: number }[] {
+    const first = this.#segments.nearest(p);
+    if (first === null) return [];
+    let radius = Math.max(first.distanceM * 2, 50);
+    for (;;) {
+      const hits = this.#segments.within(p, radius);
+      if (hits.length >= 2 || radius > 4e7) return hits.slice(0, 2);
+      radius *= 4;
+    }
+  }
+
+  /** Distance in metres to one street entity, or null for an unknown id. */
+  distanceTo(id: string, p: LonLat): number | null {
+    let index = this.#perStreet.get(id);
+    if (index === undefined) {
+      if (!this.#info.has(id)) return null;
+      index = new SegmentIndex(this.#lines.filter((l) => l.id === id));
+      this.#perStreet.set(id, index);
+    }
+    return index.nearest(p)?.distanceM ?? null;
   }
 
   /** The nearest street entity (ties by lower id), or null when empty. */

@@ -1,7 +1,8 @@
 // @jetlag/geo: geodesic distance, exact unit lengths, spatial indexes, the
 // map bundle reader, the location fix rule, answer computation (radar,
-// thermometer, matching, measuring, tentacles) and curse conditions with the
-// transit, zone and end-game classifiers.
+// thermometer, matching, measuring, tentacles), curse conditions with the
+// transit, zone and end-game classifiers, and the seekers' elimination engine
+// (`elimination/`, takes public inputs only).
 // The map artifact contract is in `@jetlag/geo/format`.
 export {
   boxesAround,
@@ -110,3 +111,27 @@ export {
 } from "./answer/index.ts";
 
 export * from "./conditions/index.ts";
+export {
+  type AskedQuestion,
+  type Constraint,
+  type ConstraintSpec,
+  createEliminationClient,
+  createEliminationHost,
+  type EliminatedStation,
+  type EliminationClient,
+  EliminationEngine,
+  type EliminationHost,
+  type EliminationInput,
+  type EliminationMap,
+  type EliminationReason,
+  type EliminationResult,
+  type HostOptions,
+  type MaskResult,
+  type MultiPolygon,
+  type PolygonRings,
+  type SkipReason,
+  type WorkerLike,
+  type WorkerMapData,
+  type WorkerRequest,
+  type WorkerResponse,
+} from "./elimination/index.ts";

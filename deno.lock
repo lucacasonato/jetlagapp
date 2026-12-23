@@ -2069,6 +2069,7 @@
             "npm:geographiclib-geodesic@2.2.0",
             "npm:geokdbush@2.1.0",
             "npm:kdbush@4.1.0",
+            "npm:polyclip-ts@0.16.8",
             "npm:zod@4.6.7"
           ]
         }
