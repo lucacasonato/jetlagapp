@@ -5,11 +5,13 @@
 // abs(elevation) over the disk of each supported radius.
 import {
   FIXED_LAYER_KEYS,
-  type FixedLayerKey,
+  type LayerKey,
+  METRO_LAYER_PREFIX,
   NEAR_LAYER_KEYS,
   type NearLayerKey,
 } from "@jetlag/geo/format";
 import type { LayerFileKey } from "@jetlag/geo/format";
+import { compareStableIds } from "@jetlag/geo";
 import type { LayerRow } from "../tools.ts";
 import { DemSampler } from "./elevation.ts";
 import { AreaLayerIndex, LineLayerIndex } from "./layers.ts";
@@ -20,8 +22,8 @@ export const ELEV_RADII_M = [402.336, 500, 804.672, 1000];
 /** `R_MAX` of the spec: the zone radius of the largest game size (02 §2.5). */
 export const NEAR_RADIUS_M = 1_500;
 
-/** Fixed layers that are lines. The others (`body_of_water`) are areas. */
-const LINE_LAYERS: readonly FixedLayerKey[] = [
+/** Fixed layers that are lines. The others (`body_of_water`) are areas. Metro lines are lines, too. */
+const LINE_LAYERS: readonly LayerKey[] = [
   "coastline",
   "international_border",
   "admin_border_1",
@@ -48,7 +50,8 @@ export interface NearColumns {
 }
 
 export interface StationIndex {
-  nearest: Record<FixedLayerKey, NearestColumns>;
+  /** The fixed layers, then `metro_line:<lineId>` for each line of the metro line layer. */
+  nearest: Record<string, NearestColumns>;
   near: Record<NearLayerKey, NearColumns>;
   elev: {
     radiiM: number[];
@@ -84,7 +87,7 @@ export async function buildStationIndex(
     return path === undefined ? [] : await readLayer(path);
   };
 
-  const nearest = {} as Record<FixedLayerKey, NearestColumns>;
+  const nearest: Record<string, NearestColumns> = {};
   for (const key of FIXED_LAYER_KEYS) {
     const features = await rows(key);
     const cols: NearestColumns = { dCm: [], feature: [] };
@@ -106,6 +109,22 @@ export async function buildStationIndex(
     nearest[key] = cols;
     progress(`layers.index.${key}`, features.length);
   }
+
+  // One entry per metro line: the distance to that line alone.
+  const metro = (await rows("metro_line")).toSorted((a, b) =>
+    compareStableIds(a.id, b.id)
+  );
+  for (const line of metro) {
+    const layer = new LineLayerIndex([line]);
+    const cols: NearestColumns = { dCm: [], feature: [] };
+    for (const p of points) {
+      const hit = layer.nearest(p);
+      cols.dCm.push(hit?.distanceCm ?? -1);
+      cols.feature.push(hit?.id ?? "");
+    }
+    nearest[`${METRO_LAYER_PREFIX}${line.id}`] = cols;
+  }
+  progress("layers.index.metro_line", metro.length);
 
   const near = {} as Record<NearLayerKey, NearColumns>;
   for (const key of NEAR_LAYER_KEYS) {

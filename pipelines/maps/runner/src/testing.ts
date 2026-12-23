@@ -107,6 +107,8 @@ export class FakeTools implements Tools {
   waterReviewRows: unknown[] = [];
   /** What `readLayer` returns for a file, by file name; others read as empty. */
   layerRows: Record<string, LayerRow[]> = {};
+  /** The transit objects `exportTransit` writes (OPL text); the fixture's by default. */
+  transitOpl: string | undefined;
   /** Rows in every layer table. */
   layerFeatures = 2;
   failOn: keyof Tools | undefined;
@@ -133,7 +135,8 @@ export class FakeTools implements Tools {
   async exportTransit(_pbf: string, scratchDir: string): Promise<string> {
     this.#enter("exportTransit");
     const path = `${scratchDir}/transit.opl`;
-    await Deno.copyFile(FIXTURE_OPL, path);
+    if (this.transitOpl === undefined) await Deno.copyFile(FIXTURE_OPL, path);
+    else await Deno.writeTextFile(path, this.transitOpl);
     return path;
   }
 
@@ -196,9 +199,23 @@ export class FakeTools implements Tools {
     return `[{"n": ${this.layerFeatures}}]`;
   }
 
-  readLayer(path: string): Promise<LayerRow[]> {
+  async readLayer(path: string): Promise<LayerRow[]> {
     this.#enter("readLayer");
-    return Promise.resolve(this.layerRows[path.split("/").at(-1)!] ?? []);
+    const name = path.split("/").at(-1)!;
+    const canned = this.layerRows[name];
+    if (canned !== undefined) return canned;
+    // A file the feature tools "wrote": its features, as the sequence holds them.
+    if (name === "layer-metro_line.fgb") {
+      const [, ...lines] = (await Deno.readTextFile(path)).split("\n");
+      return lines.filter((l) => l !== "").map((l) => {
+        const f = JSON.parse(l) as {
+          geometry: LayerRow["geometry"];
+          properties: { id: string; name?: string };
+        };
+        return { ...f.properties, geometry: f.geometry };
+      });
+    }
+    return [];
   }
 
   elevation(request: ElevationRequest): Promise<Float32Array> {

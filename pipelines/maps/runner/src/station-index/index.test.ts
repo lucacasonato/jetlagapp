@@ -149,6 +149,14 @@ Deno.test("the index: nearest, near and elevation per station, in the order of t
   const layers: Record<string, LayerRow[]> = {
     "coast.fgb": [line("c1", [[east, lat - 0.1], [east, lat + 0.1]])],
     "water.fgb": [square("w1", east, north, east + 0.01, north + 0.01)],
+    // Given out of order: the entries come sorted by line id.
+    "metro.fgb": [
+      line("m2", [[lon - 0.01, lat - 0.1], [lon - 0.01, lat + 0.1]]),
+      line("m1", [[lon + 0.003, lat - 0.1], [lon + 0.003, lat + 0.1]], [[
+        lon + 0.003,
+        lat + 0.1,
+      ], [lon + 0.1, lat + 0.1]]),
+    ],
     "div.fgb": [
       square("d1", lon - 0.05, lat - 0.05, lon + 0.002, lat + 0.05),
       square("d2", lon + 0.002, lat - 0.05, lon + 0.05, lat + 0.05),
@@ -161,6 +169,7 @@ Deno.test("the index: nearest, near and elevation per station, in the order of t
       coastline: "coast.fgb",
       body_of_water: "water.fgb",
       admin_division_1: "div.fgb",
+      metro_line: "metro.fgb",
     },
     demArchive: await demOf((px) => 100 + 0.25 * (px - OX)),
     readLayer: (path) => {
@@ -168,17 +177,41 @@ Deno.test("the index: nearest, near and elevation per station, in the order of t
       return Promise.resolve(layers[path]!);
     },
   });
-  assertEquals(read.toSorted(), ["coast.fgb", "div.fgb", "water.fgb"]);
+  assertEquals(read.toSorted(), [
+    "coast.fgb",
+    "div.fgb",
+    "metro.fgb",
+    "water.fgb",
+  ]);
 
   // Every fixed layer has a column per station; layers without a file are empty (-1).
-  assertEquals(Object.keys(index.nearest).sort(), [
+  assertEquals(Object.keys(index.nearest), [
+    "coastline",
+    "international_border",
     "admin_border_1",
     "admin_border_2",
-    "body_of_water",
-    "coastline",
     "high_speed_line",
-    "international_border",
+    "body_of_water",
+    "metro_line:m1",
+    "metro_line:m2",
   ]);
+  // A metro line entry measures to that line alone, and names it by the line id.
+  const here = { lon: stations[0]!.lonE6 / 1e6, lat: stations[0]!.latE6 / 1e6 };
+  assertEquals(index.nearest["metro_line:m1"], {
+    dCm: [
+      geodesicDistanceCm(here, { lon: lon + 0.003, lat: here.lat }),
+      geodesicDistanceCm(
+        { lon: stations[1]!.lonE6 / 1e6, lat: stations[1]!.latE6 / 1e6 },
+        { lon: lon + 0.003, lat: stations[1]!.latE6 / 1e6 },
+      ),
+    ],
+    feature: ["m1", "m1"],
+  });
+  assertEquals(index.nearest["metro_line:m2"]!.feature, ["m2", "m2"]);
+  assert(
+    index.nearest["metro_line:m2"]!.dCm[0]! >
+      index.nearest["metro_line:m1"]!.dCm[0]!,
+  );
   assertEquals(index.nearest.admin_border_1, {
     dCm: [-1, -1],
     feature: ["", ""],

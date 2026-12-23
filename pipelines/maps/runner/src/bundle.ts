@@ -9,7 +9,6 @@ import {
   degToE6,
   deltaEncode,
   type FeedVersionRef,
-  FIXED_LAYER_KEYS,
   graphemeCount,
   LAYER_FILE_KEYS,
   type LayerFileKey,
@@ -32,6 +31,7 @@ import type { BundleFeatures } from "./features/output.ts";
 import { bboxAreaKm2 } from "./sources.ts";
 import { GEO_ALGO_VERSION, PIPELINE_VERSION } from "./config.ts";
 import type { TransitLayer } from "./transit/layer.ts";
+import { metroLineIds } from "./transit/metro.ts";
 import { DEM_ATTRIBUTION, DEM_SNAPSHOT_ID } from "./physical/mod.ts";
 import type { PhysicalResult } from "./physical/mod.ts";
 import { ELEV_RADII_M, type StationIndex } from "./station-index/mod.ts";
@@ -176,9 +176,9 @@ function featureIndexTables(
   }
   return {
     nearest: Object.fromEntries(
-      FIXED_LAYER_KEYS.map((key) => [key, {
-        dCm: index.nearest[key].dCm,
-        feature: index.nearest[key].feature.map(ref),
+      Object.entries(index.nearest).map(([key, cols]) => [key, {
+        dCm: cols.dCm,
+        feature: cols.feature.map(ref),
       }]),
     ),
     near: Object.fromEntries(
@@ -229,6 +229,8 @@ export function makeBundle(
     ...Object.fromEntries(CATEGORY_KEYS.map((key) => [key, 0])),
     ...features?.featureCounts,
     ...physical?.featureCounts,
+    // The metro line layer has a feature per line of a metro mode.
+    metro_line: metroLineIds(layer.network, inputs.border.bbox).length,
   } as Record<CategoryKey, number>;
 
   const body: BundleBody = {

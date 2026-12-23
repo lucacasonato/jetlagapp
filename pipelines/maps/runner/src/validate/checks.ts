@@ -49,12 +49,15 @@ const queueCheck: ValidationCheck = {
   codes: ["REVIEW_QUEUE_UNRESOLVED", "ORPHANED_DECISIONS"],
   run: ({ facts, transit }) => {
     const out: ValidationEntry[] = [];
-    const count = transit.reviewQueue + facts.featureQueue;
+    const count = transit.reviewQueue + facts.featureQueue +
+      facts.coastlineReview + facts.waterReview;
     if (count > 0) {
       out.push(entry("REVIEW_QUEUE_UNRESOLVED", {
         count,
         stations: transit.reviewQueue,
         features: facts.featureQueue,
+        coastline: facts.coastlineReview,
+        water: facts.waterReview,
       }));
     }
     if (transit.orphans > 0) {
