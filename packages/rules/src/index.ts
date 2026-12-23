@@ -431,6 +431,8 @@ export {
   curseVisibility,
   emptyCurses,
 } from "./curses/state.ts";
+export { defaultMapping, SPOTTY_DIE_SIDES } from "./curses/restrictions.ts";
+export type { RestState } from "./curses/restrictions.ts";
 export type {
   CastId,
   CastingRecord,

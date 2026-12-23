@@ -249,6 +249,11 @@ export const notificationPolicy: NotificationPolicy = {
   CurseCounterDecremented: inApp,
   CurseRewardForfeitUsed: quiet,
   CurseWatchTriggered: inApp,
+  // RULES-10b. Both sides act on these in the app, so no push: the seekers
+  // roll and assign Spotty Memory's die themselves, and report the U-Turn.
+  CurseSpottyMappingSet: inApp,
+  CurseCategoryRolled: inApp,
+  CurseForcedActionDone: inApp,
   CurseExpired: inApp,
   CurseEnded: quiet,
 

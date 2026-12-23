@@ -1,8 +1,7 @@
 // How curses reach the questions engine (RULES-06 `QuestionHooks`).
 //
-// Only the ask gate and the reward modifiers are used here. The other hooks
+// Used here: the ask gate, the bans and the reward modifiers. The other hooks
 // belong to the curses that need them:
-// TODO(RULES-10b): `banned` (Drained Brain), Spotty Memory in `askGate`.
 // TODO(RULES-11b): `onAsked` (Gilded, Void, Chasm) and `tricksterAllowance`.
 import type { EvidenceKind } from "../catalog/card-schema.ts";
 import type { Rejection } from "../harness.ts";
@@ -10,6 +9,11 @@ import type {
   QuestionHooks,
   QuestionRewardModifiers,
 } from "../questions/ports.ts";
+import {
+  bannedByCurses,
+  restrictionGate,
+  restrictionOverridden,
+} from "./restrictions.ts";
 import { liveCurses } from "./rules.ts";
 
 /**
@@ -35,7 +39,12 @@ const no = (
 
 export function curseHooks(): QuestionHooks {
   return {
-    askGate({ state }) {
+    banned: bannedByCurses,
+
+    askOverridden: restrictionOverridden,
+
+    askGate(input) {
+      const { state } = input;
       const live = liveCurses(state);
       for (const c of live) {
         if (
@@ -54,7 +63,7 @@ export function curseHooks(): QuestionHooks {
           });
         }
       }
-      return null;
+      return restrictionGate(input);
     },
 
     rewardModifiers(state): QuestionRewardModifiers {
@@ -82,6 +91,8 @@ export function composeHooks(
       }
       return null;
     },
+    askOverridden: (input) =>
+      hooks.some((h) => h.askOverridden?.(input) === true),
     onAsked(input) {
       let out = {};
       for (const h of hooks) out = { ...out, ...h.onAsked?.(input) };

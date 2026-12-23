@@ -8,6 +8,8 @@
 // the outcome of each condition. The condition inputs, the casting in
 // progress, a failed cost and a fizzled curse are hider-team only.
 import type { CardDefId, EvidenceKind } from "../catalog/card-schema.ts";
+import { cardDef } from "../catalog/all-cards.ts";
+import type { QuestionCategory } from "../catalog/questions.ts";
 import type { ClockTimer } from "../game/clocks.ts";
 import type { MembershipId } from "../game/state.ts";
 import type { DomainEvent, Id, Intent } from "../harness.ts";
@@ -16,6 +18,7 @@ import type { PlayState } from "../run/state.ts";
 import type { WatchId } from "../score/settlement.ts";
 import { defineVisibility, pick } from "../visibility.ts";
 import type { CurseConditionOutcome } from "./ports.ts";
+import { initialRest, type RestState } from "./restrictions.ts";
 
 export type CurseId = Id<"CurseInstance">;
 export type CastId = Id<"CurseCast">;
@@ -172,6 +175,8 @@ export interface CurseInstance {
   subgame: SubgameState | null;
   cooldowns: readonly Cooldown[];
   attempts: readonly CurseAttempt[];
+  /** Bans, the rolled category, the transit restriction (RULES-10b). */
+  rest: RestState | null;
 }
 
 /** A cost with a timer or a must-cast-immediately cost in progress (§2.6). */
@@ -287,6 +292,21 @@ export type CurseEvent =
     by: MembershipId;
     triggers: number;
   }>
+  | CEv<"CurseSpottyMappingSet", {
+    curseId: CurseId;
+    mapping: readonly QuestionCategory[];
+    by: MembershipId;
+  }>
+  | CEv<"CurseCategoryRolled", {
+    curseId: CurseId;
+    face: number;
+    category: QuestionCategory;
+    source: "server" | "physical";
+    /** Server dice used, rerolls included: the RNG counter moves. */
+    serverDice: number;
+    by: MembershipId;
+  }>
+  | CEv<"CurseForcedActionDone", { curseId: CurseId; by: MembershipId }>
   | CEv<"CurseExpired", { curseId: CurseId }>
   | CEv<"CurseEnded", { curseId: CurseId; reason: CurseEndReason }>;
 
@@ -319,6 +339,10 @@ export const curseVisibility = defineVisibility<CurseEvent>({
     reveals: REVEAL_AT_END,
   },
   CurseWatchTriggered: PUBLIC,
+  // The seekers and the hider both need the rolled category (01 §9).
+  CurseSpottyMappingSet: PUBLIC,
+  CurseCategoryRolled: PUBLIC,
+  CurseForcedActionDone: PUBLIC,
   CurseExpired: PUBLIC,
   CurseEnded: PUBLIC,
 });
@@ -375,6 +399,15 @@ export type CurseIntent =
      */
     result: "seekers_lost" | "hider_missed_reply";
   }>
+  /** Spotty Memory: face to category, before the first roll. */
+  | Intent<"SetSpottyMapping", {
+    curseId: CurseId;
+    categories: readonly QuestionCategory[];
+  }>
+  /** Spotty Memory: the roll owed. Without `face` the server rolls. */
+  | Intent<"RollSpottyCategory", { curseId: CurseId; face?: number }>
+  /** U-Turn: the seekers report that they did it. */
+  | Intent<"CompleteForcedAction", { curseId: CurseId }>
   // Either side.
   | Intent<"ReportWatchFailure", { curseId: CurseId }>;
 
@@ -391,6 +424,9 @@ export const CURSE_INTENT_TYPES: ReadonlySet<string> = new Set<
   "SatisfyCurseConstraint",
   "StartCurseCooldown",
   "LogHangmanResult",
+  "SetSpottyMapping",
+  "RollSpottyCategory",
+  "CompleteForcedAction",
   "ReportWatchFailure",
 ]);
 
@@ -471,6 +507,12 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
         subgame: p.subgame,
         cooldowns: [],
         attempts: [],
+        rest: initialRest(
+          cardDef(p.defId)!,
+          p.params,
+          state.settings.size,
+          state.runs.find((r) => r.id === runId),
+        ),
       };
       return updateCurses(state, runId, (s) => ({
         ...s,
@@ -670,6 +712,48 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
               triggers: event.payload.triggers,
               status: c.watch.once ? "triggered" : c.watch.status,
             },
+          })),
+      );
+
+    case "CurseSpottyMappingSet":
+      return updateCurses(
+        state,
+        runId,
+        (s) =>
+          mapInstance(s, event.payload.curseId, (c) => ({
+            ...c,
+            rest: c.rest?.kind === "category_disable"
+              ? { ...c.rest, mapping: event.payload.mapping }
+              : c.rest,
+          })),
+      );
+
+    case "CurseCategoryRolled":
+      return updateCurses(state, runId, (s) => ({
+        ...mapInstance(s, event.payload.curseId, (c) => ({
+          ...c,
+          rest: c.rest?.kind === "category_disable"
+            ? {
+              ...c.rest,
+              disabled: event.payload.category,
+              rolls: c.rest.rolls + 1,
+            }
+            : c.rest,
+        })),
+        diceRolls: s.diceRolls + event.payload.serverDice,
+      }));
+
+    case "CurseForcedActionDone":
+      return updateCurses(
+        state,
+        runId,
+        (s) =>
+          mapInstance(s, event.payload.curseId, (c) => ({
+            ...c,
+            persistent: false,
+            rest: c.rest?.kind === "forced_action"
+              ? { ...c.rest, done: true }
+              : c.rest,
           })),
       );
 

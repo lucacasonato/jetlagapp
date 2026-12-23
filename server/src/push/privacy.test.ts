@@ -426,6 +426,20 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     by: m("cy"),
     triggers: 1,
   },
+  CurseSpottyMappingSet: {
+    curseId: CURSE,
+    mapping: ["radar", "matching", "measuring", "thermometer", "photo"],
+    by: m("cy"),
+  },
+  CurseCategoryRolled: {
+    curseId: CURSE,
+    face: 3,
+    category: "measuring",
+    source: "server",
+    serverDice: 2,
+    by: m("cy"),
+  },
+  CurseForcedActionDone: { curseId: CURSE, by: m("cy") },
   CurseExpired: { curseId: CURSE },
   CurseEnded: { curseId: CURSE, reason: "expired" },
   PowerupPlayed: {

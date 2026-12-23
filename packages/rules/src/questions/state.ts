@@ -33,6 +33,10 @@ export interface TransitState {
   onMovingTransit: boolean;
   /** One route pattern with high confidence, or `null`. */
   routePattern: string | null;
+  /** In a vehicle, moving or not. Absent: unknown. */
+  onTransit?: boolean;
+  /** On a platform or in a building of a station of the referee map. */
+  inStationArea?: boolean;
 }
 
 /** An answer the geo engine can compute. */

@@ -17,7 +17,7 @@ import {
   type RunRecord,
 } from "../run/state.ts";
 import { FIX_MAX_ACCURACY_METERS, FIX_MAX_AGE } from "./constants.ts";
-import type { QuestionPorts } from "./ports.ts";
+import type { AskGateInput, QuestionPorts } from "./ports.ts";
 import {
   COUNTED_OUTCOMES,
   type GeoFix,
@@ -179,7 +179,11 @@ export function disabledReason(
   def: QuestionDef,
   deps: QuestionPorts,
   now: Temporal.Instant,
-  ask: { askFix: GeoFix | null; askFixManual: boolean } = {
+  ask: {
+    askFix: GeoFix | null;
+    askFixManual: boolean;
+    transitOverride?: boolean;
+  } = {
     askFix: null,
     askFixManual: false,
   },
@@ -206,14 +210,33 @@ export function disabledReason(
   // A thermometer in progress is not pending; starting one is not blocked either.
   if (openQuestion(run) !== undefined) return no("error.question_pending");
   if (openMoveWindow(run) !== undefined) return no("error.move_window_active");
-  const gate = deps.hooks?.askGate?.({
+  const gate = deps.hooks?.askGate?.(
+    askGateInput(state, def, deps, now, ask),
+  );
+  return gate ?? null;
+}
+
+/** What the curses see of an ask (RULES-09). */
+export function askGateInput(
+  state: PlayState,
+  def: QuestionDef,
+  deps: QuestionPorts,
+  now: Temporal.Instant,
+  ask: {
+    askFix: GeoFix | null;
+    askFixManual: boolean;
+    transitOverride?: boolean;
+  },
+): AskGateInput {
+  return {
     state,
     def,
     now,
     askFix: ask.askFix,
     askFixManual: ask.askFixManual,
-  });
-  return gate ?? null;
+    transit: deps.geo.seekersTransit(),
+    transitOverride: ask.transitOverride === true,
+  };
 }
 
 export interface ComposerEntry {
