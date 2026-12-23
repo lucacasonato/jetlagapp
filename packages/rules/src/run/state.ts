@@ -98,6 +98,16 @@ export interface FoundClaim {
   claimantId: MembershipId;
   claimantSide: Side;
   at: Temporal.Instant;
+  /** Added to the auto-confirm timer by outage grace (PLAN R15). */
+  graceExtension: Temporal.Duration;
+}
+
+/** The one allowed correction of the hiding-spot pin (PLAN R14). */
+export interface HidingSpotCorrection {
+  at: Temporal.Instant;
+  /** The pin before the correction, kept for the audit. */
+  from: GeoPoint;
+  to: GeoPoint;
 }
 
 export interface RunRecord {
@@ -118,11 +128,15 @@ export interface RunRecord {
   /** The last declared station. It locks when the hiding period ends. */
   station: StationId | null;
   stationFarFromAnchor: boolean | null;
+  /** The anchor's fix was over the audit distance from the station (R14). */
+  stationAuditFlagged: boolean | null;
   /** The member whose device is "the hider's location" (R4, E-17). */
   anchor: MembershipId | null;
   /** History. The last entry is the current zone. Empty until a station locks. */
   zones: readonly ZoneVersion[];
   endGame: EndGameRecord | null;
+  /** Set once the hider has used the correction. */
+  hidingSpotCorrection: HidingSpotCorrection | null;
   /** The open found claim, if any. A dispute removes it. */
   claim: FoundClaim | null;
   disputes: number;
@@ -197,6 +211,10 @@ export type RunEvent =
     declaredBy: MembershipId;
     /** The anchor's fix is over the warning distance away. `null`: no fix. */
     farFromAnchor: boolean | null;
+    /** Over the audit distance away: flagged for the post-run audit. */
+    auditFlagged: boolean | null;
+    /** Whole meters from the anchor's fix to the station. `null`: no fix. */
+    anchorDistanceMeters: number | null;
   }>
   | RunEv<"LocationAnchorChanged", { membershipId: MembershipId }>
   | RunEv<"HidingPeriodEnded", Record<string, never>>
@@ -209,6 +227,12 @@ export type RunEvent =
     source: EndGameSource;
     hidingSpot: GeoPoint | null;
   }>
+  | RunEv<"HidingSpotCorrected", {
+    from: GeoPoint;
+    to: GeoPoint;
+    /** Whole meters between the two pins. */
+    distanceMeters: number;
+  }>
   | RunEv<"EndGameAnnounced", Record<string, never>>
   | RunEv<"HiderFoundClaimed", {
     claimantId: MembershipId;
@@ -219,6 +243,12 @@ export type RunEvent =
     via: "other_side" | "auto" | "hard_out";
   }>
   | RunEv<"HiderFoundDisputed", { disputedBy: MembershipId }>
+  | RunEv<"ClaimDeadlineExtended", {
+    /** The downtime window that caused it. */
+    from: Temporal.Instant;
+    to: Temporal.Instant;
+    extendBy: Temporal.Duration;
+  }>
   | RunEv<"RunHardOutSettled", { stoppedAt: Temporal.Instant }>
   // TODO(RULES-07): the score breakdown. For now the hiding time only.
   | RunEv<"RunScored", { hidingTime: Temporal.Duration }>
@@ -252,10 +282,12 @@ export const runVisibility = defineVisibility<RunEvent>({
   },
   EndGameDetected: { visibility: "hider_team", reveals: REVEAL_AT_END },
   EndGameStarted: { visibility: "hider_team", reveals: REVEAL_AT_END },
+  HidingSpotCorrected: { visibility: "hider_team", reveals: REVEAL_AT_END },
   EndGameAnnounced: PUBLIC,
   HiderFoundClaimed: PUBLIC,
   HiderFoundConfirmed: PUBLIC,
   HiderFoundDisputed: PUBLIC,
+  ClaimDeadlineExtended: PUBLIC,
   RunHardOutSettled: PUBLIC,
   RunScored: PUBLIC,
   RunAborted: PUBLIC,
@@ -284,6 +316,11 @@ export type RunIntent =
   }>
   | Intent<"SetLocationAnchor", { membershipId: MembershipId }>
   | Intent<"DeclareEndGame", { hidingSpot: GeoPoint | null }>
+  | Intent<"CorrectHidingSpot", {
+    spot: GeoPoint;
+    /** Asserted by the hider: the spot is publicly accessible (A). */
+    publiclyAccessible: boolean;
+  }>
   | Intent<"ClaimFound", Record<string, never>>
   | Intent<"ConfirmFound", Record<string, never>>
   | Intent<"DisputeFound", Record<string, never>>
@@ -295,6 +332,10 @@ export type RunIntent =
     offTransitFor: Temporal.Duration;
     hidingSpot: GeoPoint | null;
   }>
+  // System only: the server restarted. Extends the found-claim auto-confirm
+  // if it fell inside the downtime window (PLAN R15). The other run deadlines
+  // are real-world or scheduled and stay where they are.
+  | Intent<"OutageGrace", { from: Temporal.Instant; to: Temporal.Instant }>
   // System only. TODO(RULES-07): becomes the settlement and scoring step.
   | Intent<"ScoreRun", Record<string, never>>;
 
@@ -310,10 +351,26 @@ export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   "DeclareStation",
   "SetLocationAnchor",
   "DeclareEndGame",
+  "CorrectHidingSpot",
   "ClaimFound",
   "ConfirmFound",
   "DisputeFound",
   "AbortRun",
   "DetectEndGame",
+  "OutageGrace",
   "ScoreRun",
 ]);
+
+/**
+ * The intent the server's `GameDefinition.outageGraceIntent` returns for a
+ * downtime window.
+ */
+export function outageGraceIntent(
+  window: { from: Temporal.Instant; to: Temporal.Instant },
+): PlayIntent {
+  return {
+    type: "OutageGrace",
+    payload: { from: window.from, to: window.to },
+    intentId: `outage-grace:${window.to.toString()}`,
+  };
+}
