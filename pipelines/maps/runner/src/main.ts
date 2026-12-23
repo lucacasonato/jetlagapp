@@ -5,13 +5,15 @@ import { createHandler } from "./http.ts";
 import { JobManager } from "./jobs.ts";
 import { createLogger } from "./log.ts";
 import { selftest } from "./selftest.ts";
-import { S3Store } from "./store.ts";
+import { FsStore, S3Store } from "./store.ts";
 import { ProcessTools } from "./tools.ts";
+import { syncCatalog } from "./transit/catalog.ts";
 
 const USAGE = `usage: maps-pipeline <command>
 
   serve                 HTTP service for the api (default)
   run <request.json>    run one build request, print its events as NDJSON
+  catalog-sync [commit] store the Transitous feed catalog (newest commit, or the one given)
   selftest              build the fixture map offline with the tools in this image
   doctor                print the versions of the tools in this image
 `;
@@ -21,7 +23,9 @@ const now = () => Temporal.Now.instant();
 function services() {
   const config = parseConfig(Deno.env.toObject());
   const logger = createLogger(now);
-  const store = new S3Store(config.s3);
+  const store = config.storeDir !== undefined
+    ? new FsStore(config.storeDir)
+    : new S3Store(config.s3!);
   const tools = new ProcessTools();
   const deps = { store, tools, config, now, logger };
   return { config, logger, deps };
@@ -63,6 +67,15 @@ async function runOne(file: string): Promise<void> {
   console.log(JSON.stringify({ type: "summary", ...summary }));
 }
 
+async function catalogSync(commit: string | undefined): Promise<void> {
+  const { deps, logger } = services();
+  const snapshot = await syncCatalog(deps.store, now, undefined, commit);
+  logger.info("catalog.synced", {
+    commit: snapshot.commit,
+    regions: Object.keys(snapshot.regions).length,
+  });
+}
+
 async function doctor(): Promise<void> {
   const versions = await new ProcessTools().versions();
   console.log(JSON.stringify(versions, null, 2));
@@ -80,6 +93,8 @@ async function main(): Promise<void> {
       case "run":
         if (!rest[0]) throw new Error(USAGE);
         return await runOne(rest[0]);
+      case "catalog-sync":
+        return await catalogSync(rest[0]);
       case "selftest":
         return await selftest(Deno.env.get("FIXTURES_DIR") ?? "/opt/fixtures");
       case "doctor":

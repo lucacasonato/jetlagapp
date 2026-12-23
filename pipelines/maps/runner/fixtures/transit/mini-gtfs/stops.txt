@@ -1,0 +1,9 @@
+stop_id,stop_name,stop_lat,stop_lon,location_type,parent_station
+P1,Fixture Central,43.7300,7.4200,1,
+S1a,"Fixture Central, Platform 1",43.73005,7.42005,0,P1
+S2,Harbour Road,43.7400,7.4300,0,
+S2b,Harbour Road,43.7401,7.4301,0,
+S3,Hill Top,43.7500,7.4400,0,
+S4,Far Away,43.9000,7.6000,0,
+S6,Quay,43.7600,7.4500,0,
+S6o,Quai Alt,43.7603,7.4502,0,

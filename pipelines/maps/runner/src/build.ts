@@ -43,6 +43,12 @@ import {
 import { type ObjectStore, StoreError } from "./store.ts";
 import { runPack } from "./pack.ts";
 import { ToolError, type Tools } from "./tools.ts";
+import { loadFeeds } from "./transit/feeds.ts";
+import {
+  deriveTransit,
+  readSources,
+  type TransitLayer,
+} from "./transit/layer.ts";
 
 export interface BuildDeps {
   store: ObjectStore;
@@ -161,10 +167,11 @@ function summaryOf(
 }
 
 /**
- * One map build (02 §2.4, skeleton): resolve the OSM extract, fetch or reuse
- * it from the cache in S3, clip it to the border, run the layer steps (a
- * trivial one for now), write the bundle, cut the basemap extract and publish
- * everything under `maps/pm/{mapVersionId}/`, manifest last.
+ * One map build (02 §2.4): resolve the OSM extract, fetch or reuse it from
+ * the cache in S3, fetch the selected transit feeds, clip the extract to the
+ * border, run the layer steps (the transit layer for now), write the bundle,
+ * cut the basemap extract and publish everything under
+ * `maps/pm/{mapVersionId}/`, manifest last.
  */
 export async function runBuild(
   request: BuildRequest,
@@ -179,9 +186,9 @@ export async function runBuild(
 
   const progress = (step: BuildStep, body: {
     code: string;
-    bytes?: number;
-    totalBytes?: number;
-    count?: number;
+    bytes?: number | undefined;
+    totalBytes?: number | undefined;
+    count?: number | undefined;
   }) => emit({ type: "step.progress", step, ...body });
 
   async function step<T>(
@@ -250,60 +257,83 @@ export async function runBuild(
     // 2. The extract, from the S3 cache or from Geofabrik.
     const source = `${work}/source.osm.pbf`;
     const sourceKey = `sources/osm/${extract.region}/${extract.fileName}`;
-    const { snapshot, mapVersionId } = await step("extract", async () => {
-      const sidecarBytes = await store.get(`${sourceKey}.json`);
-      let cached = false;
-      if (sidecarBytes) {
-        const sidecar = JSON.parse(new TextDecoder().decode(sidecarBytes)) as {
-          bytes: number;
-        };
-        progress("extract", {
-          code: "extract.cache_hit",
-          bytes: sidecar.bytes,
-        });
-        cached = await store.downloadTo(sourceKey, source) &&
-          (await Deno.stat(source)).size === sidecar.bytes;
-      }
-      if (!cached) {
-        let last = -Infinity;
-        const got = await download(extract.url, source, {
-          maxBytes: config.limits.maxExtractBytes,
-          fetchFn: deps.fetchFn,
-          onProgress: (bytes, total) => {
-            const t = performance.now();
-            if (t - last < PROGRESS_INTERVAL_MS) return;
-            last = t;
-            progress("extract", {
-              code: "extract.download",
-              bytes,
-              ...(total === undefined ? {} : { totalBytes: total }),
-            });
-          },
-        });
-        progress("extract", { code: "extract.cache_store", bytes: got.bytes });
-        await store.putFile(sourceKey, source, "application/octet-stream");
-        await store.putBytes(
-          `${sourceKey}.json`,
-          new TextEncoder().encode(JSON.stringify({
-            sha256: got.sha256,
+    const { snapshot, mapVersionId, feeds } = await step(
+      "extract",
+      async () => {
+        const sidecarBytes = await store.get(`${sourceKey}.json`);
+        let cached = false;
+        if (sidecarBytes) {
+          const sidecar = JSON.parse(
+            new TextDecoder().decode(sidecarBytes),
+          ) as {
+            bytes: number;
+          };
+          progress("extract", {
+            code: "extract.cache_hit",
+            bytes: sidecar.bytes,
+          });
+          cached = await store.downloadTo(sourceKey, source) &&
+            (await Deno.stat(source)).size === sidecar.bytes;
+        }
+        if (!cached) {
+          let last = -Infinity;
+          const got = await download(extract.url, source, {
+            maxBytes: config.limits.maxExtractBytes,
+            fetchFn: deps.fetchFn,
+            onProgress: (bytes, total) => {
+              const t = performance.now();
+              if (t - last < PROGRESS_INTERVAL_MS) return;
+              last = t;
+              progress("extract", {
+                code: "extract.download",
+                bytes,
+                ...(total === undefined ? {} : { totalBytes: total }),
+              });
+            },
+          });
+          progress("extract", {
+            code: "extract.cache_store",
             bytes: got.bytes,
-            region: extract.region,
-            date: extract.date,
-            fetchedAt: now().toString(),
-          })),
-          "application/json",
+          });
+          await store.putFile(sourceKey, source, "application/octet-stream");
+          await store.putBytes(
+            `${sourceKey}.json`,
+            new TextEncoder().encode(JSON.stringify({
+              sha256: got.sha256,
+              bytes: got.bytes,
+              region: extract.region,
+              date: extract.date,
+              fetchedAt: now().toString(),
+            })),
+            "application/json",
+          );
+        }
+        // The feeds are part of the source snapshot, so they come before the version id.
+        const feeds = await loadFeeds(inputs.transit.feeds, {
+          store,
+          now,
+          fetchFn: deps.fetchFn,
+          maxBytes: config.limits.maxFeedBytes,
+          workDir: work,
+          catalogCommit: inputs.transit.catalogCommit,
+          progress: (code, extra) => progress("extract", { code, ...extra }),
+        });
+        const snapshot = makeSnapshot(
+          await tools.replicationTimestamp(source),
+          inputs.basemapBuild,
+          inputs.signals,
+          feeds.map((f) => f.ref),
         );
-      }
-      const snapshot = makeSnapshot(
-        await tools.replicationTimestamp(source),
-        inputs.basemapBuild,
-        inputs.signals,
-      );
-      return {
-        value: { snapshot, mapVersionId: await versionIdOf(inputs, snapshot) },
-        cached,
-      };
-    });
+        return {
+          value: {
+            snapshot,
+            feeds,
+            mapVersionId: await versionIdOf(inputs, snapshot),
+          },
+          cached,
+        };
+      },
+    );
 
     /** 8. Pack: the offline pack manifest, and the delta from the previous version. */
     const packStep = (
@@ -376,10 +406,43 @@ export async function runBuild(
       return { value: undefined };
     });
 
-    // 4. Layers. TODO(MAP-03): stations. TODO(MAP-04b): coastline, water, DEM, streets, borders.
-    const features = await step("layers", async () => {
-      const n = await tools.countRailStations(clipped, work);
-      progress("layers", { code: "layers.rail_stations", count: n });
+    // 4. Layers: the transit layer (MAP-03) and the feature step (MAP-04a).
+    // TODO(MAP-04b): coastline, water, DEM, streets, borders.
+    const { layer, features } = await step("layers", async () => {
+      const opl = inputs.transit.osm.enabled
+        ? await tools.exportTransit(clipped, work)
+        : null;
+      const { sources, attribution } = await readSources(
+        inputs,
+        feeds,
+        opl,
+        (code, extra) => progress("layers", { code, ...extra }),
+      );
+      const layer: TransitLayer = {
+        ...deriveTransit(inputs, sources),
+        attribution,
+        feeds: feeds.map((f) => f.ref),
+      };
+      progress("layers", {
+        code: "layers.stations",
+        count: layer.stations.length,
+      });
+      progress("layers", {
+        code: "layers.lines",
+        count: layer.network.lines.length,
+      });
+      progress("layers", {
+        code: "layers.patterns",
+        count: layer.network.patterns.length,
+      });
+      progress("layers", {
+        code: "layers.review_queue",
+        count: layer.reviewQueue.length,
+      });
+      progress("layers", {
+        code: "layers.orphaned_decisions",
+        count: layer.orphans.length,
+      });
       // Boundaries and large parks must be whole, so this reads the unclipped extract.
       const result = await runFeatureStep({
         inputs,
@@ -397,7 +460,7 @@ export async function runBuild(
         code: "layers.features.review_queue",
         count: queueSize(result),
       });
-      return { value: result };
+      return { value: { layer, features: result } };
     });
 
     // 5. Bundle, layer files and the candidates file.
@@ -406,6 +469,7 @@ export async function runBuild(
       snapshot,
       mapVersionId,
       bundleFeatures(features),
+      layer,
     );
     const bundleFile = await step("bundle", async () => ({
       value: await encodeBundle(bundle),

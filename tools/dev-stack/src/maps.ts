@@ -90,6 +90,17 @@ export async function maps(args: Record<string, string>): Promise<void> {
       border: { bbox },
       primaryTimeZone: args.tz ?? DEFAULTS.tz,
       basemapBuild: args["basemap-build"] ?? await latestBasemapBuild(),
+      transit: {
+        ...(args.modes === undefined ? {} : { modes: args.modes.split(",") }),
+        feeds: (args.feeds ?? "").split(",").filter((id) => id !== "").map((
+          id,
+        ) =>
+          id.startsWith("mdb:")
+            ? { catalog: "mdb", feedId: id.slice(4) }
+            : { catalog: "transitous", feedId: id }
+        ),
+        osm: { enabled: args["no-osm"] === undefined },
+      },
     };
     console.log(
       `building ${inputs.region} with basemap build ${inputs.basemapBuild}`,

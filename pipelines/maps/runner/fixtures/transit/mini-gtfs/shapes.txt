@@ -1,0 +1,6 @@
+shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence
+SH1,43.7300,7.4200,1
+SH1,43.7350,7.4250,2
+SH1,43.7400,7.4300,3
+SH1,43.7450,7.4350,4
+SH1,43.7500,7.4400,5

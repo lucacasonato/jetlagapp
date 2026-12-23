@@ -11,8 +11,11 @@ const USAGE = `usage: deno task dev:<command>
   dev:maps [--region <geofabrik path>] [--bbox minLon,minLat,maxLon,maxLat]
            [--tz <IANA zone>] [--basemap-build <yyyymmdd>]
            [--previous <mapVersionId>]
+           [--feeds <id,id,...>] [--modes <mode,mode,...>] [--no-osm]
                                           run a map build through the running stack's api
-                                          (default: Monaco; needs network)
+                                          (default: Monaco; needs network). A feed id is
+                                          a Transitous one like mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco,
+                                          or mdb:<Mobility Database id>
   dev:setup [--skip-trust]                mkcert CA and certificate, pull images
   dev:smoke                               S3 upload smoke test against a running stack
 `;
@@ -39,11 +42,18 @@ export function parseArgs(args: string[]): {
     else if (arg === "--seed" && rest[i + 1]) seed = rest[++i];
     else if (arg === "--skip-trust") skipTrust = true;
     else if (arg === "--pipeline") pipeline = true;
+    else if (command === "maps" && arg === "--no-osm") mapsArgs["no-osm"] = "1";
     else if (
       command === "maps" &&
-      ["--region", "--bbox", "--tz", "--basemap-build", "--previous"].includes(
-        arg,
-      ) &&
+      [
+        "--region",
+        "--bbox",
+        "--tz",
+        "--basemap-build",
+        "--previous",
+        "--feeds",
+        "--modes",
+      ].includes(arg) &&
       rest[i + 1]
     ) mapsArgs[arg.slice(2)] = rest[++i];
     else if (["--ios", "--android", "--all"].includes(arg)) {

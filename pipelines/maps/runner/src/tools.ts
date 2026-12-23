@@ -7,8 +7,12 @@ export interface Tools {
   replicationTimestamp(pbf: string): Promise<Temporal.Instant>;
   /** Cuts `input` to the bbox, keeping complete ways. */
   clip(input: string, output: string, bbox: BBoxDeg): Promise<void>;
-  /** The trivial layer step: the number of `railway=station` features. */
-  countRailStations(pbf: string, scratchDir: string): Promise<number>;
+  /**
+   * Writes the transit objects of a clipped extract as OPL text and returns
+   * its path: stops, stop areas, route and route_master relations, and what
+   * they reference (member nodes and ways, and the nodes of those ways).
+   */
+  exportTransit(pbf: string, scratchDir: string): Promise<string>;
   /** Cuts a PMTiles basemap (local file or URL) to the bbox. */
   basemapExtract(
     source: string,
@@ -67,6 +71,21 @@ async function exec(
   return { stdout, stderr };
 }
 
+const ROUTE_VALUES =
+  "train,subway,light_rail,tram,bus,trolleybus,ferry,monorail,funicular";
+
+/** `osmium tags-filter` expressions for the transit layer (02 §1.5). */
+export const TRANSIT_FILTER = [
+  "nwr/railway=station,halt,tram_stop",
+  "nwr/public_transport=station",
+  "nwr/highway=bus_stop",
+  "nwr/amenity=bus_station,ferry_terminal",
+  "nwr/aerialway=station",
+  "r/public_transport=stop_area",
+  `r/route=${ROUTE_VALUES}`,
+  `r/route_master=${ROUTE_VALUES}`,
+];
+
 const bboxArg = (b: BBoxDeg) => b.join(",");
 
 export class ProcessTools implements Tools {
@@ -106,35 +125,27 @@ export class ProcessTools implements Tools {
     ]);
   }
 
-  async countRailStations(pbf: string, scratchDir: string): Promise<number> {
-    const filtered = `${scratchDir}/stations.osm.pbf`;
-    const seq = `${scratchDir}/stations.geojsonseq`;
+  async exportTransit(pbf: string, scratchDir: string): Promise<string> {
+    const filtered = `${scratchDir}/transit.osm.pbf`;
+    const opl = `${scratchDir}/transit.opl`;
     await exec("osmium", [
       "tags-filter",
       "--overwrite",
       "-o",
       filtered,
       pbf,
-      "nwr/railway=station",
+      ...TRANSIT_FILTER,
     ]);
     await exec("osmium", [
-      "export",
+      "cat",
       "--overwrite",
       "-f",
-      "geojsonseq",
+      "opl",
       "-o",
-      seq,
+      opl,
       filtered,
     ]);
-    // DuckDB can't read an empty file.
-    if ((await Deno.stat(seq)).size === 0) return 0;
-    const { stdout } = await exec("duckdb", [
-      "-json",
-      "-c",
-      `LOAD spatial; SELECT count(*)::INTEGER AS n FROM ST_Read('${seq}')`,
-    ]);
-    const rows = JSON.parse(stdout) as { n: number }[];
-    return rows[0]?.n ?? 0;
+    return opl;
   }
 
   async basemapExtract(
