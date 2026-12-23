@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug variant only. Release builds have no network security config, so they
+  trust system CAs only. `dev:setup` installs the mkcert root as a user CA on
+  the emulator, and `adb reverse` makes the local stack reachable as localhost
+  (05 §17.3).
+-->
+<network-security-config>
+  <domain-config cleartextTrafficPermitted="false">
+    <domain includeSubdomains="false">localhost</domain>
+    <trust-anchors>
+      <certificates src="system" />
+      <certificates src="user" />
+    </trust-anchors>
+  </domain-config>
+</network-security-config>

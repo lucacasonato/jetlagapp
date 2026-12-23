@@ -1,0 +1,91 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import config from "../capacitor.config.ts";
+
+const read = (path: string): string =>
+  readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
+
+const setting = (text: string, key: string): string => {
+  const match = new RegExp(`^${key}\\s*=\\s*(.+)$`, "m").exec(text);
+  if (match?.[1] === undefined) throw new Error(`missing ${key}`);
+  return match[1].trim();
+};
+
+const xcconfig = read("ios/App/Config/Base.xcconfig");
+const gradleProperties = read("android/gradle.properties");
+
+describe("native shell identity", () => {
+  it("uses one app id on both platforms", () => {
+    expect(setting(xcconfig, "PRODUCT_BUNDLE_IDENTIFIER")).toBe(config.appId);
+    expect(setting(gradleProperties, "jetlagApplicationId")).toBe(
+      config.appId,
+    );
+  });
+
+  it("uses one link domain on both platforms", () => {
+    expect(setting(xcconfig, "JETLAG_LINK_DOMAIN")).toBe(
+      setting(gradleProperties, "jetlagLinkHost"),
+    );
+  });
+
+  it("targets iOS 18", () => {
+    const pbxproj = read("ios/App/App.xcodeproj/project.pbxproj");
+    const targets = pbxproj.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g);
+    expect(targets).toEqual(
+      Array(2).fill("IPHONEOS_DEPLOYMENT_TARGET = 18.0;"),
+    );
+    expect(read("ios/App/CapApp-SPM/Package.swift")).toContain(".iOS(.v18)");
+  });
+});
+
+describe("universal and app links", () => {
+  it("declares applinks and webcredentials on iOS", () => {
+    const entitlements = read("ios/App/App/App.entitlements");
+    expect(entitlements).toContain("applinks:$(JETLAG_LINK_DOMAIN)");
+    expect(entitlements).toContain("webcredentials:$(JETLAG_LINK_DOMAIN)");
+  });
+
+  it("declares a verified https intent filter on Android", () => {
+    const manifest = read("android/app/src/main/AndroidManifest.xml");
+    expect(manifest).toContain('android:autoVerify="true"');
+    expect(manifest).toContain('android:host="${linkHost}"');
+  });
+});
+
+describe("debug-only local TLS trust", () => {
+  it("trusts user CAs only in the Android debug source set", () => {
+    expect(read("android/app/src/debug/AndroidManifest.xml")).toContain(
+      "networkSecurityConfig",
+    );
+    expect(
+      read("android/app/src/debug/res/xml/network_security_config.xml"),
+    ).toContain('<certificates src="user" />');
+    const main = read("android/app/src/main/AndroidManifest.xml");
+    expect(main).not.toContain("networkSecurityConfig");
+    expect(main).not.toContain("usesCleartextTraffic");
+    expect(main).not.toContain("ACCESS_LOCAL_NETWORK");
+  });
+
+  it("keeps ATS exceptions out of the shared iOS Info.plist", () => {
+    expect(read("ios/App/App/Info.plist")).not.toContain(
+      "NSAppTransportSecurity",
+    );
+  });
+
+  it("enables the iOS debug exception in Debug only", () => {
+    expect(
+      setting(
+        read("ios/App/Config/Debug.xcconfig"),
+        "JETLAG_DEBUG_LOCAL_NETWORKING",
+      ),
+    )
+      .toBe("YES");
+    expect(
+      setting(
+        read("ios/App/Config/Release.xcconfig"),
+        "JETLAG_DEBUG_LOCAL_NETWORKING",
+      ),
+    )
+      .toBe("NO");
+  });
+});

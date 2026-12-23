@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="app_name">Jet Lag</string>
+  <string name="title_activity_main">Jet Lag</string>
+  <string name="package_name">dev.lcas.jetlagapp</string>
+  <string name="custom_url_scheme">dev.lcas.jetlagapp</string>
+</resources>
