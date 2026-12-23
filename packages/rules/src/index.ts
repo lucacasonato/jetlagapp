@@ -122,6 +122,20 @@ export {
   MAP_LAYER,
 } from "./catalog/cards.ts";
 export {
+  EXPANSION_CARDS,
+  EXPANSION_DECK_SIZE,
+  EXPANSION_MAP_LAYER,
+  expansionCard,
+} from "./catalog/expansion-cards.ts";
+export { ALL_CARDS, cardDef } from "./catalog/all-cards.ts";
+export {
+  BALANCED_EXPANSION_CURSES,
+  DECK_PRESET_IDS,
+  PRESET_SETS,
+  presetDeck,
+} from "./catalog/deck-presets.ts";
+export type { DeckPresetId, PresetDeck } from "./catalog/deck-presets.ts";
+export {
   composeDeck,
   deckAdvisories,
   deckRatio,

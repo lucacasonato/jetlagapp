@@ -1,4 +1,4 @@
-import { BASE_CARDS, MAP_LAYER_IDS, QUESTIONS } from "@jetlag/rules";
+import { ALL_CARDS, MAP_LAYER_IDS, QUESTIONS } from "@jetlag/rules";
 import { describe, expect, test } from "vitest";
 import { CATEGORY_KEYS } from "./keys.ts";
 
@@ -17,7 +17,7 @@ describe("question catalog layers", () => {
 
 describe("card catalog layers", () => {
   test("every card map dependency is a map category key or the pattern table", () => {
-    const unknown = BASE_CARDS.flatMap((c) =>
+    const unknown = ALL_CARDS.flatMap((c) =>
       (c.mapDependencies ?? []).filter((id) => !known.has(id)).map((id) =>
         `${c.id}: ${id}`
       )

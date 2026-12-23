@@ -22,11 +22,11 @@ export const MAP_LAYER = {
   bodyOfWater: "body_of_water",
 } as const satisfies Record<string, MapLayerId>;
 
-type CardInit =
+export type CardInit =
   & Pick<CardDef, "id" | "kind" | "count">
   & Partial<Omit<CardDef, "id" | "kind" | "count">>;
 
-function def(init: CardInit): CardDef {
+export function def(init: CardInit): CardDef {
   return {
     set: "base",
     hasClarification: false,
@@ -42,10 +42,10 @@ function def(init: CardInit): CardDef {
   };
 }
 
-const bySize = <T>(S: T, M: T, L: T): BySize<T> => ({ S, M, L });
-const mins = (s: number, mm: number, l: number): DurationBySize =>
+export const bySize = <T>(S: T, M: T, L: T): BySize<T> => ({ S, M, L });
+export const mins = (s: number, mm: number, l: number): DurationBySize =>
   bySize(minutes(s), minutes(mm), minutes(l));
-const pair = (
+export const pair = (
   imperial: PairedLength["imperial"],
   metric: PairedLength["metric"],
 ): PairedLength => ({ imperial, metric });
@@ -136,7 +136,7 @@ const POWERUPS: readonly CardDef[] = [
 // --- Curses (24) ---------------------------------------------------------
 
 /** A gate that the seekers clear by claiming it and the hider confirming. */
-function claimGate(
+export function claimGate(
   requirementId: string,
   evidence: ClearSpec["evidence"],
   blocks: ("questions" | "transit")[] = ["questions"],

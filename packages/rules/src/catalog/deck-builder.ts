@@ -9,7 +9,7 @@ import type {
   RemovalAdviceId,
 } from "./card-schema.ts";
 import type { MapLayerId } from "./map-layers.ts";
-import { BASE_CARDS } from "./cards.ts";
+import { ALL_CARDS } from "./all-cards.ts";
 
 export type DeckEntry = { readonly defId: CardDefId; readonly count: number };
 
@@ -87,7 +87,7 @@ export const LAYER_REMOVAL_ADVICE: Readonly<
   body_of_water: "no_water",
   commercial_airport: "no_airports",
   museum: "no_museums",
-  // TODO(RULES-03b): post_office -> no_post_offices once the id is shared.
+  post_office: "no_post_offices",
 };
 
 export function ratioBucket(kind: CardKind): RatioBucket {
@@ -117,7 +117,7 @@ function index(catalog: readonly CardDef[]): Map<CardDefId, CardDef> {
 /** Every card of the enabled sets at its default count. */
 export function defaultDeckConfig(
   sets: readonly CardSet[] = ["base"],
-  catalog: readonly CardDef[] = BASE_CARDS,
+  catalog: readonly CardDef[] = ALL_CARDS,
 ): DeckConfig {
   return {
     entries: cardsInSets(catalog, sets).map((c) => ({
@@ -136,7 +136,7 @@ export function deckSize(config: DeckConfig): number {
 export function validateDeckConfig(
   config: DeckConfig,
   sets: readonly CardSet[] = ["base"],
-  catalog: readonly CardDef[] = BASE_CARDS,
+  catalog: readonly CardDef[] = ALL_CARDS,
 ): DeckIssue[] {
   const cards = index(catalog);
   const seen = new Set<CardDefId>();
@@ -197,7 +197,7 @@ export function removeDefs(
 /** Card counts per bucket, shares, and the distance from 50/25/25. */
 export function deckRatio(
   config: DeckConfig,
-  catalog: readonly CardDef[] = BASE_CARDS,
+  catalog: readonly CardDef[] = ALL_CARDS,
 ): DeckRatio {
   const cards = index(catalog);
   const counts: Record<RatioBucket, number> = {
@@ -233,7 +233,7 @@ export function deckRatio(
 export function deckAdvisories(
   sets: readonly CardSet[] = ["base"],
   map?: MapDeckInput,
-  catalog: readonly CardDef[] = BASE_CARDS,
+  catalog: readonly CardDef[] = ALL_CARDS,
 ): DeckAdvisory[] {
   const out: DeckAdvisory[] = [];
   for (const card of cardsInSets(catalog, sets)) {
@@ -288,7 +288,7 @@ export function deckAdvisories(
 export function composeDeck(
   sets: readonly CardSet[] = ["base"],
   map?: MapDeckInput,
-  catalog: readonly CardDef[] = BASE_CARDS,
+  catalog: readonly CardDef[] = ALL_CARDS,
 ): { config: DeckConfig; advisories: DeckAdvisory[] } {
   const advisories = deckAdvisories(sets, map, catalog);
   const removed = advisories.filter((a) => a.removeByDefault).map((a) =>
@@ -306,7 +306,7 @@ export function composeDeck(
  */
 export function expandDeck(
   config: DeckConfig,
-  catalog: readonly CardDef[] = BASE_CARDS,
+  catalog: readonly CardDef[] = ALL_CARDS,
 ): CardDefId[] {
   const counts = new Map(config.entries.map((e) => [e.defId, e.count]));
   const out: CardDefId[] = [];

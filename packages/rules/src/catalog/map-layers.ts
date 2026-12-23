@@ -21,6 +21,8 @@ export const MAP_LAYER_IDS = [
   "hospital",
   "library",
   "foreign_consulate",
+  "post_office",
+  "any_transit_stop",
   "bridge",
   "high_speed_line",
   "body_of_water",

@@ -201,6 +201,8 @@ export type EffectSpec =
     readonly type: "deck_modifier";
     readonly op: "remove_def" | "reorder_top" | "search_pick";
     readonly n?: number;
+    /** The cards a `remove_def` takes out of the deck. */
+    readonly defIds?: readonly CardDefId[];
   }
   | { readonly type: "zone_radius"; readonly factor: number }
   | {
