@@ -1,0 +1,12 @@
+# Native code only ships in a store binary, never through a live update
+# (05 §10.6.2). A PR touching any of these needs a new binary.
+needs-binary:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "apps/ios/**"
+          - "apps/android/**"
+          - "packages/bridge/**"
+          - "messages/en/native.json"
+          # Capacitor plugin versions and config end up in the binary.
+          - "apps/native/package.json"
+          - "apps/native/capacitor.config.ts"

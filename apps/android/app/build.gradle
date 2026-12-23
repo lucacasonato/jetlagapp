@@ -14,8 +14,9 @@ android {
         applicationId project.property("jetlagApplicationId")
         manifestPlaceholders = [linkHost: project.property("jetlagLinkHost")]
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Release builds get both from the tag (05 §10.6.2); local builds keep these.
+        versionCode((System.getenv("JETLAG_VERSION_CODE") ?: "1") as Integer)
+        versionName(System.getenv("JETLAG_VERSION_NAME") ?: "1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,8 +24,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key is read from the environment only. Without a keystore
+    // file, `assembleRelease` and `bundleRelease` stay unsigned.
+    def uploadKeystore = System.getenv("JETLAG_UPLOAD_KEYSTORE_FILE")
+    signingConfigs {
+        if (uploadKeystore) {
+            upload {
+                storeFile file(uploadKeystore)
+                storePassword System.getenv("JETLAG_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("JETLAG_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("JETLAG_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (uploadKeystore) {
+                signingConfig signingConfigs.upload
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -1,0 +1,83 @@
+name: Native
+
+# Unsigned builds of the iOS and Android shells, only when something they build
+# from changes. No secrets are used here; signed builds are native-release.yml.
+on:
+  pull_request:
+    paths:
+      - "apps/ios/**"
+      - "apps/android/**"
+      - "apps/native/**"
+      - "packages/bridge/**"
+      - "messages/en/native.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - "mise.toml"
+      - ".github/workflows/native.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS simulator build (unsigned)
+    # macos-26 is arm64. Xcode 26.6 is its default; named here so an image
+    # change cannot move the toolchain silently.
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: node pnpm
+      - name: Toolchain
+        timeout-minutes: 2
+        run: xcodebuild -version
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: pnpm install --frozen-lockfile
+      - name: Cache SwiftPM
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('apps/ios/App/CapApp-SPM/Package.swift') }}
+      # Syncs the web assets and plugins, then builds Debug for the simulator.
+      # Release is built when a release is tagged.
+      - name: Build (Debug, simulator)
+        timeout-minutes: 20
+        run: pnpm native:build:ios Debug
+      # TODO(NAT-03): XCTests and the Maestro smoke run on the simulator.
+
+  android:
+    name: Android build (debug and unsigned release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Node, pnpm and Java 21 from mise.toml. The runner image has Android SDK 37.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: node pnpm java
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: pnpm install --frozen-lockfile
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+      # Release is unsigned here (no keystore in the environment); R8 still runs.
+      - name: Build (assembleDebug, assembleRelease)
+        timeout-minutes: 20
+        run: pnpm native:build:android
+      # TODO(NAT-03): unit tests, Lint and the Maestro smoke on an emulator.
