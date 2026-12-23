@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="@jetlag/fixtures" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>train</name>
+    <trkseg>
+      <trkpt lat="47.337140" lon="8.491832"><time>2026-06-13T08:00:00Z</time></trkpt>
+      <trkpt lat="47.337188" lon="8.492012"><time>2026-06-13T08:00:10Z</time></trkpt>
+      <trkpt lat="47.337375" lon="8.492603"><time>2026-06-13T08:00:20Z</time></trkpt>
+      <trkpt lat="47.337730" lon="8.493833"><time>2026-06-13T08:00:30Z</time></trkpt>
+      <trkpt lat="47.338129" lon="8.495595"><time>2026-06-13T08:00:40Z</time></trkpt>
+      <trkpt lat="47.338428" lon="8.495749"><time>2026-06-13T08:00:50Z</time></trkpt>
+      <trkpt lat="47.338425" lon="8.495751"><time>2026-06-13T08:01:00Z</time></trkpt>
+      <trkpt lat="47.338425" lon="8.495751"><time>2026-06-13T08:01:10Z</time></trkpt>
+      <trkpt lat="47.338425" lon="8.495751"><time>2026-06-13T08:01:20Z</time></trkpt>
+      <trkpt lat="47.339043" lon="8.495801"><time>2026-06-13T08:01:30Z</time></trkpt>
+      <trkpt lat="47.340183" lon="8.495884"><time>2026-06-13T08:01:40Z</time></trkpt>
+      <trkpt lat="47.341433" lon="8.495743"><time>2026-06-13T08:01:50Z</time></trkpt>
+      <trkpt lat="47.342213" lon="8.495808"><time>2026-06-13T08:02:00Z</time></trkpt>
+      <trkpt lat="47.342218" lon="8.495806"><time>2026-06-13T08:02:10Z</time></trkpt>
+      <trkpt lat="47.342218" lon="8.495806"><time>2026-06-13T08:02:20Z</time></trkpt>
+      <trkpt lat="47.342218" lon="8.495806"><time>2026-06-13T08:02:30Z</time></trkpt>
+      <trkpt lat="47.342918" lon="8.496047"><time>2026-06-13T08:02:40Z</time></trkpt>
+      <trkpt lat="47.344123" lon="8.496486"><time>2026-06-13T08:02:50Z</time></trkpt>
+      <trkpt lat="47.345336" lon="8.496999"><time>2026-06-13T08:03:00Z</time></trkpt>
+      <trkpt lat="47.346487" lon="8.497736"><time>2026-06-13T08:03:10Z</time></trkpt>
+      <trkpt lat="47.347637" lon="8.498498"><time>2026-06-13T08:03:20Z</time></trkpt>
+      <trkpt lat="47.348416" lon="8.499113"><time>2026-06-13T08:03:30Z</time></trkpt>
+      <trkpt lat="47.348422" lon="8.499110"><time>2026-06-13T08:03:40Z</time></trkpt>
+      <trkpt lat="47.348422" lon="8.499110"><time>2026-06-13T08:03:50Z</time></trkpt>
+      <trkpt lat="47.348422" lon="8.499110"><time>2026-06-13T08:04:00Z</time></trkpt>
+      <trkpt lat="47.349009" lon="8.499638"><time>2026-06-13T08:04:10Z</time></trkpt>
+      <trkpt lat="47.349231" lon="8.499805"><time>2026-06-13T08:04:20Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

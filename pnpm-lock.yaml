@@ -278,7 +278,17 @@ importers:
 
   packages/client: {}
 
-  packages/fixtures: {}
+  packages/fixtures:
+    dependencies:
+      '@jetlag/geo':
+        specifier: workspace:*
+        version: link:../geo
+      '@jetlag/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@jetlag/time':
+        specifier: workspace:*
+        version: link:../time
 
   packages/geo:
     dependencies:
