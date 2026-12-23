@@ -32,6 +32,7 @@ import {
   goldenExtras,
   otherVersion,
   publishBundle,
+  publishPipelineMap,
 } from "./testing.ts";
 
 const golden = await buildGoldenMap();
@@ -254,7 +255,7 @@ Deno.test("a held version is never evicted, even over budget", async () => {
 
 // ---- Layer availability -----------------------------------------------------
 
-Deno.test("without layer files, street and DEM readers those layers are unavailable", async () => {
+Deno.test("a version without layer files, street file and DEM has those layers unavailable", async () => {
   const { engine } = await setup({ layers: false });
   const geo = await forGame(engine);
   const port = geo.port;
@@ -264,7 +265,7 @@ Deno.test("without layer files, street and DEM readers those layers are unavaila
   ) {
     assert(port.layerAvailable(l as never), l);
   }
-  // Need GEO-07's readers.
+  // Need layer files, the street file or the DEM.
   for (
     const l of [
       "coastline",
@@ -766,4 +767,45 @@ Deno.test("computations reach the structured log without coordinates", async () 
   assertEquals(record.status, "answer");
   assert(!("droppedFields" in record));
   geo.release();
+});
+
+// ---- Files built by the map pipeline ---------------------------------------
+
+Deno.test("the default loader reads the pipeline's layer, street and DEM files", async () => {
+  const store = new MemoryBlobStore();
+  const id = await publishPipelineMap(store);
+  const maps = new GeoMaps({ store });
+  const lease = await maps.acquire(id);
+  const { layers, map } = lease.map;
+  for (
+    const l of [
+      "coastline",
+      "body_of_water",
+      "international_border",
+      "street",
+      "elevation",
+    ] as const
+  ) {
+    assert(layers.has(l), l);
+  }
+  assert(!layers.has("admin_division_1"));
+  assertEquals(map.streets?.length, 3);
+  // The DEM is the pipeline's: sea at sea level, a slope inland.
+  assertEquals(map.dem.elevationM(7.45, 43.714), 0);
+  assert(map.dem.elevationM(7.45, 43.777) > 200);
+  lease.release();
+});
+
+Deno.test("a layer file that does not match the manifest makes the version invalid", async () => {
+  const store = new MemoryBlobStore();
+  const id = await publishPipelineMap(store);
+  const key =
+    (await store.list(`maps/pm/${id}/`)).find((k) => k.key.endsWith(".fgb"))!
+      .key;
+  const blob = (await store.get(key))!;
+  blob.bytes[60] ^= 1;
+  await store.put(key, blob.bytes);
+  const maps = new GeoMaps({ store });
+  const error = await assertRejects(() => maps.acquire(id), GeoMapError);
+  assertEquals(error.code, "geo.map_invalid");
 });

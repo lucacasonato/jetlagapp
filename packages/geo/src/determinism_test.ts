@@ -5,6 +5,12 @@
 import { readFileSync } from "node:fs";
 import { assertEquals } from "@std/assert";
 import { computeGoldenAnswers } from "./test-support/answers.ts";
+import {
+  computeFilesSnapshot,
+  fixture,
+  fixtureText,
+} from "./test-support/files.ts";
+import { createDem } from "./files/dem.ts";
 import { computeEliminationSnapshot } from "./test-support/elimination.ts";
 import {
   createEliminationClient,
@@ -62,6 +68,29 @@ Deno.test("geo elimination matches the snapshot under Deno", async () => {
     ),
   );
   assertEquals(actual, expected);
+});
+
+Deno.test("geo file readers match the snapshot under Deno", async () => {
+  const actual = JSON.parse(JSON.stringify(await computeFilesSnapshot()));
+  const expected = JSON.parse(
+    readFileSync(new URL("./test-support/files.json", import.meta.url), "utf8"),
+  );
+  assertEquals(actual, expected);
+});
+
+Deno.test("the DEM sampler gives the pipeline's reference values under Deno", async () => {
+  const dem = createDem(
+    fixture(
+      "physical/d88d6ea70a33620faf4e14feb98420d777aa2c8fee97d561635c1ecae8faba89.pmtiles",
+    ),
+  );
+  await Promise.resolve();
+  const reference = JSON.parse(
+    fixtureText("expected/dem-reference.json"),
+  ) as [number, number, number][];
+  for (const [lon, lat, metres] of reference) {
+    assertEquals(dem.elevationM(lon, lat), metres);
+  }
 });
 
 Deno.test("the elimination worker answers over postMessage under Deno", async () => {

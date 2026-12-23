@@ -1,0 +1,3 @@
+{ "type": "Feature", "properties": { "id": "s404", "name": "Fixture Path", "highway": "footway" }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 7.425129, 43.793166 ], [ 7.474871, 43.793166 ] ] ] } }
+{ "type": "Feature", "properties": { "id": "s403", "name": "Fixture Street", "highway": "residential" }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 7.425129, 43.781475 ], [ 7.45, 43.781475 ] ] ] } }
+{ "type": "Feature", "properties": { "id": "s401", "name": "Fixture Street", "highway": "residential" }, "geometry": { "type": "MultiLineString", "coordinates": [ [ [ 7.425129, 43.769784 ], [ 7.474871, 43.769784 ] ] ] } }

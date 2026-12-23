@@ -5,7 +5,7 @@
 
 import type { PairedLength, Size, UnitSystem } from "@jetlag/rules";
 import type { Fix } from "../fix.ts";
-import type { AnswerMap, LonLatTuple } from "../answer/index.ts";
+import type { AnswerMap } from "../answer/index.ts";
 
 /** What the seeker device's activity recognition reports (native only). */
 export type Activity =
@@ -29,22 +29,8 @@ export type SeekerTrack = {
   readonly samples: readonly TrailSample[];
 };
 
-/** One way of the street layer. Only named ways matter for Grass-Toucher. */
-export type StreetWay = {
-  readonly id: string;
-  /** Curated name; unnamed ways have none. */
-  readonly name?: string;
-  readonly line: readonly LonLatTuple[];
-};
-
-/**
- * The map version for the condition engine. The street layer is not part of
- * `AnswerMap` yet, so it is an optional extra.
- * TODO(GEO-04): take the street graph from `AnswerMap` once it is defined there.
- */
-export type ConditionMap = AnswerMap & {
-  readonly streets?: readonly StreetWay[];
-};
+/** The map version for the condition engine: the answer engine's map, with its street graph. */
+export type ConditionMap = AnswerMap;
 
 /** A hiding zone. Structurally the rules' `ZoneVersion` (01 §1.4). */
 export type ZoneSpec = {

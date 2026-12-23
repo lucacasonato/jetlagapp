@@ -5,6 +5,7 @@
 // It only forwards messages to the host. The app talks to it through
 // `createEliminationClient`.
 
+import { createDemFromSpec } from "../../files/dem.ts";
 import { createEliminationHost } from "./host.ts";
 import type { WorkerRequest } from "./protocol.ts";
 
@@ -14,7 +15,8 @@ type WorkerScope = {
 };
 
 const scope = globalThis as unknown as WorkerScope;
-const host = createEliminationHost();
+// The DEM spec is the bytes of the map's DEM file.
+const host = createEliminationHost({ createDem: createDemFromSpec });
 
 scope.onmessage = (event) => {
   void host.handle(event.data as WorkerRequest).then((response) =>

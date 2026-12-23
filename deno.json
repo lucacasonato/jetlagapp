@@ -45,6 +45,7 @@
       "pnpm-lock.yaml",
       "packages/tokens/src/generated",
       "packages/tokens/dist",
+      "packages/geo/test/files/fixtures",
       "tools/i18n/fixtures/sample.generated.ts",
       "apps/ios",
       "apps/android",

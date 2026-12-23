@@ -2073,6 +2073,7 @@
       "packages/geo": {
         "packageJson": {
           "dependencies": [
+            "npm:fflate@0.8.4",
             "npm:flatbush@4.10.0",
             "npm:geographiclib-geodesic@2.2.0",
             "npm:geokdbush@2.1.0",

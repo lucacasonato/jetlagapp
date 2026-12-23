@@ -1,5 +1,6 @@
 // @jetlag/geo: geodesic distance, exact unit lengths, spatial indexes, the
-// map bundle reader, the location fix rule, answer computation (radar,
+// map bundle reader, readers of the layer, street and DEM files
+// (`files/`), the location fix rule, answer computation (radar,
 // thermometer, matching, measuring, tentacles), curse conditions with the
 // transit, zone and end-game classifiers, and the seekers' elimination engine
 // (`elimination/`, takes public inputs only).
@@ -111,6 +112,7 @@ export {
 } from "./answer/index.ts";
 
 export * from "./conditions/index.ts";
+export * from "./files/index.ts";
 export {
   type AskedQuestion,
   type Constraint,

@@ -58,7 +58,6 @@ export type {
   CurseContext,
   SeekerFact,
   SeekerTrack,
-  StreetWay,
   TrailSample,
   TransitBasis,
   TransitClassification,

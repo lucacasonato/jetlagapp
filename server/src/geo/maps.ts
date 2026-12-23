@@ -7,9 +7,12 @@ import {
   type AnswerMap,
   type ConditionMap,
   type Dem,
+  type MapExtras,
+  MapFileError,
   prepareAnswerMap,
   type PreparedMap,
   readBundle,
+  readMapExtras,
 } from "@jetlag/geo";
 import {
   type LayerFileKey,
@@ -40,14 +43,7 @@ export class GeoMapError extends Error {
   }
 }
 
-/** What the bundle does not carry: layer geometry, the street graph and the DEM. */
-export interface MapExtras {
-  readonly layers: AnswerMap["layers"];
-  /** Absent: the street layer is unavailable. */
-  readonly streets?: AnswerMap["streets"];
-  /** Absent: the elevation layer is unavailable. */
-  readonly dem?: Dem;
-}
+export type { MapExtras };
 
 export type ExtrasLoader = (
   manifest: MapManifest,
@@ -57,9 +53,31 @@ export type ExtrasLoader = (
 /**
  * Loads no layer files, streets or DEM, so every layer that needs one reports
  * unavailable.
- * TODO(GEO-07): read the layer, street and DEM files named in the manifest.
  */
 export const noExtras: ExtrasLoader = () => Promise.resolve({ layers: {} });
+
+/**
+ * Reads the layer files, the street file and the DEM that the manifest lists
+ * from the object store. Each must hash to its manifest entry. Entries the
+ * pipeline did not produce stay unavailable.
+ */
+export const storeExtras: ExtrasLoader = async (manifest, store) => {
+  try {
+    return await readMapExtras(manifest, async (path) => {
+      const blob = await store.get(path);
+      return blob === null ? null : blob.bytes;
+    });
+  } catch (error) {
+    if (error instanceof MapFileError) {
+      throw new GeoMapError(
+        "geo.map_invalid",
+        `${error.fileId}: ${error.code}`,
+        error,
+      );
+    }
+    throw error;
+  }
+};
 
 /** Throws when asked for elevation without a DEM. `layerAvailable` stops it first. */
 const NO_DEM: Dem = {
@@ -98,6 +116,8 @@ export interface GeoMap {
   readonly bytes: number;
 }
 
+// TODO(MAP-05): take the layer states from `layerStates(bundle.questionAvailability, QUESTIONS)`
+// (available = state !== "disabled") so an empty layer answers null, not unavailable.
 function availableLayers(map: ConditionMap): Set<MapLayerId> {
   const { bundle } = map;
   const enabled = new Set(
@@ -182,7 +202,7 @@ export class GeoMaps {
   constructor(options: GeoMapsOptions) {
     this.#store = options.store;
     this.#maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-    this.#extras = options.extras ?? noExtras;
+    this.#extras = options.extras ?? storeExtras;
     this.#logger = options.logger;
   }
 
