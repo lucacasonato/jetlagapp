@@ -52,6 +52,20 @@ jobs:
     name: gallery (build, a11y, visual)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The official Playwright image has the browsers and their system
+    # libraries preinstalled, so the job needs no apt at run time. The tag
+    # must equal the Playwright version in pnpm-lock.yaml; the check in
+    # tools/ci fails when they drift. It runs as root (the default), which
+    # keeps HOME and the workspace writable for mise and pnpm.
+    # `--ipc=host` stops Chromium running out of shared memory and `--init`
+    # reaps leftover browser processes (both from the Playwright docs).
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --init --ipc=host
+    env:
+      # Actions sets HOME to /github/home in a container job, which Firefox
+      # refuses to run from as root.
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
@@ -65,32 +79,6 @@ jobs:
       # Builds the tokens, then the static Storybook that the tests serve.
       - run: pnpm --filter @jetlag/gallery build
         timeout-minutes: 8
-      - name: Cache Playwright browsers
-        id: browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        timeout-minutes: 5
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # Browser binaries only (cached). The system libraries are installed
-      # separately below so a slow apt mirror cannot stall the download.
-      - name: Install browsers
-        if: steps.browsers.outputs.cache-hit != 'true'
-        timeout-minutes: 5
-        run: pnpm --filter @jetlag/gallery exec playwright install chromium webkit firefox
-      # System libraries are not part of the cache. The runner's apt mirror
-      # is sometimes very slow (single packages taking minutes), so fail
-      # fast on stalled connections and retry them.
-      - name: Install browser system dependencies
-        timeout-minutes: 8
-        run: |
-          sudo tee /etc/apt/apt.conf.d/99ci-network >/dev/null <<'EOF'
-          Acquire::Retries "5";
-          Acquire::http::Timeout "20";
-          Acquire::https::Timeout "20";
-          Acquire::Languages "none";
-          EOF
-          pnpm --filter @jetlag/gallery exec playwright install-deps chromium webkit firefox
       - name: Accessibility (axe)
         timeout-minutes: 8
         run: pnpm --filter @jetlag/gallery run test:a11y
