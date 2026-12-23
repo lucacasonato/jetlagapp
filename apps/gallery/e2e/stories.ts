@@ -32,6 +32,16 @@ export interface Variant {
   readonly globals: Partial<GalleryGlobals>;
   /** Viewport in CSS pixels, as [columns, rows]. */
   readonly viewport: readonly [number, number];
+  /**
+   * Part of the small set that WebKit and Firefox also screenshot. Chromium
+   * screenshots every variant.
+   */
+  readonly core?: boolean;
+  /**
+   * Skipped by the axe suite. These only change text or formatting, which the
+   * other variants already cover for contrast, target size and reflow.
+   */
+  readonly skipAxe?: boolean;
 }
 
 const WIDE = [1800, 1000] as const;
@@ -39,24 +49,45 @@ const PHONE = [390, 844] as const;
 
 /** The toggles the visual-regression and a11y suites cover (04 §6.4). */
 export const VARIANTS: readonly Variant[] = [
-  { name: "light", globals: {}, viewport: WIDE },
-  { name: "dark", globals: { theme: "dark" }, viewport: WIDE },
+  { name: "light", globals: {}, viewport: WIDE, core: true },
+  { name: "dark", globals: { theme: "dark" }, viewport: WIDE, core: true },
   { name: "sunlight", globals: { theme: "sunlight" }, viewport: WIDE },
   {
     name: "hider-glove",
     globals: { role: "hider", density: "glove" },
     viewport: WIDE,
   },
-  { name: "rtl-ar", globals: { locale: "ar" }, viewport: WIDE },
-  { name: "pseudo-xa", globals: { locale: "en-XA" }, viewport: WIDE },
-  { name: "pseudo-xb", globals: { locale: "ar-XB" }, viewport: WIDE },
-  { name: "font-200", globals: { fontScale: "200" }, viewport: WIDE },
+  { name: "rtl-ar", globals: { locale: "ar" }, viewport: WIDE, skipAxe: true },
+  {
+    name: "pseudo-xa",
+    globals: { locale: "en-XA" },
+    viewport: WIDE,
+    skipAxe: true,
+  },
+  {
+    name: "pseudo-xb",
+    globals: { locale: "ar-XB" },
+    viewport: WIDE,
+    core: true,
+  },
+  {
+    name: "font-200",
+    globals: { fontScale: "200" },
+    viewport: WIDE,
+    core: true,
+  },
   {
     name: "game-imperial-tokyo",
     globals: { units: "imperial", timeZone: "tokyo", locale: "de" },
     viewport: WIDE,
+    skipAxe: true,
   },
-  { name: "no-game", globals: { units: "none" }, viewport: WIDE },
+  {
+    name: "no-game",
+    globals: { units: "none" },
+    viewport: WIDE,
+    skipAxe: true,
+  },
   { name: "phone-ios", globals: { look: "ios" }, viewport: PHONE },
   {
     name: "phone-android-dark",

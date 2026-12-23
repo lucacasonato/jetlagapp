@@ -17,30 +17,39 @@ function lockfileVersions(pkg: string): string[] {
   return [...new Set(found)];
 }
 
+const WORKFLOWS = [
+  ".github/workflows/gallery.yml",
+  ".github/workflows/gallery-baselines.yml",
+];
+
 Deno.test("gallery container tag matches the locked Playwright version", () => {
-  const workflow = read(".github/workflows/gallery.yml");
-  const tags = [
-    ...workflow.matchAll(
-      /^\s*image:\s*mcr\.microsoft\.com\/playwright:v([^\s-]+)-\S+\s*$/gm,
-    ),
-  ].map((m) => m[1]!);
-  assertEquals(
-    tags.length,
-    1,
-    "gallery.yml must use exactly one mcr.microsoft.com/playwright image",
-  );
+  const tags = WORKFLOWS.map((path) => {
+    const found = [
+      ...read(path).matchAll(
+        /^\s*image:\s*mcr\.microsoft\.com\/playwright:v([^\s-]+)-\S+\s*$/gm,
+      ),
+    ].map((m) => m[1]!);
+    assertEquals(
+      found.length,
+      1,
+      `${path} must use exactly one mcr.microsoft.com/playwright image`,
+    );
+    return found[0]!;
+  });
 
   const test = lockfileVersions("@playwright/test");
   const core = lockfileVersions("playwright-core");
   assertEquals(test.length, 1, "expected one locked @playwright/test");
   assertEquals(core.length, 1, "expected one locked playwright-core");
   assertEquals(test[0], core[0]);
-  assertEquals(
-    tags[0],
-    test[0],
-    `gallery.yml image tag v${tags[0]} must match the locked Playwright ` +
-      `${test[0]}; update the image tag in .github/workflows/gallery.yml`,
-  );
+  for (const [i, path] of WORKFLOWS.entries()) {
+    assertEquals(
+      tags[i],
+      test[0],
+      `${path} image tag v${tags[i]} must match the locked Playwright ` +
+        `${test[0]}; update the image tag in ${path}`,
+    );
+  }
 
   const manifest = JSON.parse(read("apps/gallery/package.json"));
   assert(
