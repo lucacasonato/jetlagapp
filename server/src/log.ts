@@ -34,6 +34,10 @@ export const LOG_EVENTS = {
   "map.build.submitted": ["buildId", "inputHash", "created"],
   "map.build.event": ["buildId", "seq", "type", "step", "code"],
   "map.build.stream_error": ["buildId", "errorName", "attempt"],
+  "push.result": ["gameId", "deviceId", "platform", "status", "attempts"],
+  "push.token_removed": ["deviceId", "platform"],
+  "push.render_failed": ["messageId", "locale"],
+  "push.failed": ["deviceId", "errorName"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

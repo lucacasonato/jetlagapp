@@ -358,11 +358,14 @@ Deno.test("release gate: a draft that nothing reaches fails as unused, not as dr
   assertEquals(result.diagnostics.map((d) => d.rule), ["unused-key"]);
 });
 
-Deno.test("the committed catalog passes in release mode", async () => {
+// Not release mode: committed messages stay drafts until a human reviews them
+// (05 §15.7), and the release gate fails on a reachable draft by design.
+Deno.test("the committed catalog is clean and every key is used", async () => {
+  const root = new URL("../../../", import.meta.url).pathname;
   const result = await runChecks({
-    dirs: [new URL("../../../messages/en", import.meta.url).pathname],
-    sources: [],
-    release: true,
+    dirs: [`${root}messages/en`],
+    sources: [`${root}apps`, `${root}packages`, `${root}server`],
+    release: false,
   });
   assertEquals(result.diagnostics, []);
 });

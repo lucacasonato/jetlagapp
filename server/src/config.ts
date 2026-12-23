@@ -1,4 +1,7 @@
 import { z } from "zod";
+import type { ApnsConfig } from "./drivers/push-apns.ts";
+import type { FcmConfig } from "./drivers/push-fcm.ts";
+import type { VapidConfig } from "./drivers/push-web.ts";
 
 export const APP_ENVS = ["local", "test", "staging", "production"] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
@@ -59,6 +62,15 @@ export interface Config {
   smtp: { host: string; port: number };
   /** The map-pipeline service (05 §10.6.1). Unset: map builds are off. */
   mapPipeline?: { url: string; token: string };
+  /**
+   * Push credentials (secrets) for `PUSH=sandbox|real`. A platform without
+   * credentials gets none, and `createDrivers` refuses that for `real`.
+   */
+  push: {
+    apns?: ApnsConfig;
+    fcm?: FcmConfig;
+    vapid?: VapidConfig;
+  };
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
 }
@@ -121,8 +133,57 @@ const envSchema = z.object({
   MAP_PIPELINE_URL: z.url().optional(),
   MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
+  APNS_KEY: z.string().min(1).optional(),
+  APNS_KEY_ID: z.string().min(1).optional(),
+  APNS_TEAM_ID: z.string().min(1).optional(),
+  FCM_SERVICE_ACCOUNT: z.string().min(1).optional(),
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z.string().min(1).optional(),
   OTEL_DENO: z.string().optional(),
 });
+
+const serviceAccountSchema = z.object({
+  project_id: z.string().min(1),
+  client_email: z.string().min(1),
+  private_key: z.string().min(1),
+  token_uri: z.string().min(1).optional(),
+});
+
+/** Secrets in an env var often have their newlines written as `\n`. */
+const unescapeNewlines = (text: string) => text.replaceAll("\\n", "\n");
+
+/** Reads one credential group. All variables or none; otherwise an issue. */
+function credentialGroup<T>(
+  names: readonly string[],
+  parsed: object,
+  issues: ConfigIssue[],
+  build: (value: Record<string, string>) => T | string,
+): T | undefined {
+  const values = parsed as Record<string, string | undefined>;
+  const present = names.filter((n) => values[n] !== undefined);
+  if (present.length === 0) return undefined;
+  for (const name of names) {
+    if (values[name] === undefined) {
+      issues.push({
+        code: "config.invalid",
+        variable: name,
+        message: `required when ${present[0]} is set`,
+      });
+      return undefined;
+    }
+  }
+  const built = build(values as Record<string, string>);
+  if (typeof built === "string") {
+    issues.push({
+      code: "config.invalid",
+      variable: names[0]!,
+      message: built,
+    });
+    return undefined;
+  }
+  return built;
+}
 
 /** Parses and validates the environment. Throws a `ConfigError` listing every problem. */
 export function parseConfig(env: Record<string, string | undefined>): Config {
@@ -198,6 +259,58 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       message: "MAP_PIPELINE_URL and MAP_PIPELINE_TOKEN must be set together",
     });
   }
+  const push: Config["push"] = {};
+  const apns = credentialGroup(
+    ["APNS_KEY", "APNS_KEY_ID", "APNS_TEAM_ID"],
+    parsed,
+    issues,
+    (v): ApnsConfig => ({
+      keyPem: unescapeNewlines(v.APNS_KEY!),
+      keyId: v.APNS_KEY_ID!,
+      teamId: v.APNS_TEAM_ID!,
+    }),
+  );
+  if (apns) push.apns = apns;
+  const fcm = credentialGroup(
+    ["FCM_SERVICE_ACCOUNT"],
+    parsed,
+    issues,
+    (v): FcmConfig | string => {
+      let json: unknown;
+      try {
+        json = JSON.parse(v.FCM_SERVICE_ACCOUNT!);
+      } catch {
+        return "must be the service account JSON";
+      }
+      const account = serviceAccountSchema.safeParse(json);
+      if (!account.success) {
+        return "must be a service account with project_id, client_email and private_key";
+      }
+      return {
+        projectId: account.data.project_id,
+        clientEmail: account.data.client_email,
+        privateKeyPem: account.data.private_key,
+        ...(account.data.token_uri === undefined
+          ? {}
+          : { tokenUri: account.data.token_uri }),
+      };
+    },
+  );
+  if (fcm) push.fcm = fcm;
+  const vapid = credentialGroup(
+    ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"],
+    parsed,
+    issues,
+    (v): VapidConfig | string =>
+      /^(mailto:|https:)/.test(v.VAPID_SUBJECT!)
+        ? {
+          publicKey: v.VAPID_PUBLIC_KEY!,
+          privateKey: v.VAPID_PRIVATE_KEY!,
+          subject: v.VAPID_SUBJECT!,
+        }
+        : "VAPID_SUBJECT must start with mailto: or https:",
+  );
+  if (vapid) push.vapid = vapid;
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -225,6 +338,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
         token: parsed.MAP_PIPELINE_TOKEN,
       }
       : undefined,
+    push,
     otelEnabled: parsed.OTEL_DENO === "true",
   };
 }

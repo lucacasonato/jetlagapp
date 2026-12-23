@@ -1,0 +1,332 @@
+// The push service (05 §7.2). It subscribes to the game actors. For each
+// committed projected event it asks the policy what the event's viewer class
+// should be told, writes one `push_outbox` row per recipient device, renders
+// the text in the device's locale, and sends it through the `PushProvider`.
+// Failed sends retry with backoff until `not_after`. A token the provider
+// calls dead is removed.
+//
+// Everything is derived from `StreamEntry`, the per-viewer projection the
+// actor already wrote (D6). The service never sees a domain event.
+//
+// TODO(SRV-05): `foreground` needs the realtime gateway's presence (a socket
+// that acks within 2 s means no push). Until then every device is sent to.
+import type { DatabaseSync } from "node:sqlite";
+import { type GameState, type ProjectedEvent, sideOf } from "@jetlag/rules";
+import type { Clock, TimeZoneId } from "@jetlag/time";
+import type { Scheduler } from "../game/scheduler.ts";
+import type { Logger } from "../log.ts";
+import type { PushMessage, PushProvider } from "../drivers/push.ts";
+import {
+  type Notification,
+  notificationPolicy,
+  type PushViewer,
+  ttlOf,
+} from "./policy.ts";
+import { PUSH_MESSAGES, type PushId } from "./messages.ts";
+import { type OutboxRow, PushOutbox } from "./outbox.ts";
+import {
+  clearPush,
+  deviceById,
+  devicesOf,
+  type PushDevice,
+} from "./registry.ts";
+import { PushRenderer, type RoomContext } from "./render.ts";
+
+/** Seconds to wait before attempt 2, 3, ...; the last value repeats. */
+const BACKOFF = [5, 15, 45, 120].map((seconds) =>
+  Temporal.Duration.from({ seconds })
+);
+const MAX_ATTEMPTS = 8;
+
+/** What the service needs from a `GameActor`. */
+export interface CommitSource<S> {
+  readonly gameId: string;
+  readonly state: S;
+  subscribe(listener: (commit: CommittedStreams) => void): () => void;
+}
+
+/** The part of an actor `Commit` the service reads: the projected stream entries. */
+export interface CommittedStreams {
+  streams: readonly { stream: string; event: ProjectedEvent }[];
+}
+
+export interface PushServiceOptions {
+  main: DatabaseSync;
+  ephemeral: DatabaseSync;
+  provider: PushProvider;
+  clock: Clock;
+  scheduler: Scheduler;
+  /** The account behind a membership, or `undefined` if there is none. */
+  userOf: (gameId: string, membershipId: string) => string | undefined;
+  renderer?: PushRenderer;
+  /** Units and time zone for text. Defaults to the game's time zone. */
+  roomContext?: (gameId: string, game: GameState) => RoomContext;
+  /** The user's "hide notification details" setting (03 §7.1, 05 §7.3). */
+  hideDetails?: (userId: string) => boolean;
+  /** `true` when the device has the app open and a push is not needed. */
+  foreground?: (deviceId: string) => boolean;
+  logger?: Logger;
+  /** Row ids. Defaults to random UUIDs. */
+  newId?: () => string;
+}
+
+const VIEWERS: ReadonlySet<string> = new Set(["hider_team", "seeker_side"]);
+
+export class PushService {
+  readonly #o: PushServiceOptions;
+  readonly #outbox: PushOutbox;
+  readonly #renderer: PushRenderer;
+  readonly #inflight = new Set<Promise<void>>();
+  readonly #timers = new Map<string, () => void>();
+  #stopped = false;
+
+  constructor(options: PushServiceOptions) {
+    this.#o = options;
+    this.#outbox = new PushOutbox(options.ephemeral);
+    this.#renderer = options.renderer ??
+      new PushRenderer(undefined, options.logger);
+  }
+
+  get outbox(): PushOutbox {
+    return this.#outbox;
+  }
+
+  /**
+   * Follows a game actor. `gameOf` picks the lifecycle state out of the
+   * actor's state. Returns the unsubscribe function.
+   */
+  attach<S>(
+    actor: CommitSource<S>,
+    gameOf: (state: S) => GameState,
+  ): () => void {
+    return actor.subscribe((commit) =>
+      this.handleCommit(actor.gameId, gameOf(actor.state), commit)
+    );
+  }
+
+  /** Turns one commit into outbox rows and starts sending them. */
+  handleCommit(
+    gameId: string,
+    game: GameState,
+    commit: CommittedStreams,
+  ): void {
+    if (this.#stopped) return;
+    for (const entry of commit.streams) {
+      if (!VIEWERS.has(entry.stream)) continue;
+      const viewer = entry.stream as PushViewer;
+      const event = entry.event;
+      // Only a full view. Redacted and revealed views never push.
+      if (event.view !== "full") continue;
+      const notification = decide(event, viewer);
+      if (notification === undefined) continue;
+      for (const member of game.config.roster.members) {
+        if (
+          member.role !== "player" || member.teamId === null ||
+          game.leftMembers.includes(member.id) ||
+          sideOf(game, member) !== viewer
+        ) continue;
+        if (!notification.notifyActor && event.actor === member.id) continue;
+        const userId = this.#o.userOf(gameId, member.id);
+        if (userId === undefined) continue;
+        this.#enqueueFor(userId, gameId, game, notification);
+      }
+    }
+  }
+
+  /** Enqueues one notification for every device of a user. */
+  #enqueueFor(
+    userId: string,
+    gameId: string,
+    game: GameState,
+    notification: Notification,
+  ): void {
+    const now = this.#o.clock.now();
+    const context = this.#o.roomContext?.(gameId, game) ?? {
+      timeZone: game.config.timeZone as TimeZoneId,
+    };
+    for (const device of devicesOf(this.#o.main, userId)) {
+      if (this.#o.foreground?.(device.deviceId)) continue;
+      // Without the iOS permission a time-sensitive push is a normal one.
+      const urgent = notification.level === "pushTimeSensitive" &&
+        (device.platform !== "ios" || device.timeSensitiveEnabled);
+      const collapseKey = `${gameId}:${notification.subject}`;
+      const row: Omit<OutboxRow, "status" | "attempts"> = {
+        id: this.#o.newId?.() ?? crypto.randomUUID(),
+        deviceId: device.deviceId,
+        gameId,
+        messageKey: `push.${notification.id}`,
+        args: { ...notification.args },
+        locale: this.#renderer.resolveLocale(device.locales),
+        collapseKey,
+        notAfter: now.add(ttlOf(notification)),
+        urgency: urgent ? "high" : "normal",
+        channel: notification.channel,
+        context,
+        data: {
+          route: `/games/${gameId}`,
+          gameId,
+          subject: notification.subject,
+        },
+      };
+      this.#outbox.enqueue(row);
+      this.#start(row.id);
+    }
+  }
+
+  /**
+   * The subject is resolved (a deadline was met, a pause ended): pending
+   * pushes for it are dropped and not retried.
+   */
+  resolveSubject(gameId: string, subject: string): void {
+    for (const id of this.#outbox.expireCollapseKey(`${gameId}:${subject}`)) {
+      this.#timers.get(id)?.();
+      this.#timers.delete(id);
+    }
+  }
+
+  /** Sends what a restart left pending (05 §7.2 step 5). */
+  resume(): void {
+    for (const row of this.#outbox.pending()) this.#start(row.id);
+  }
+
+  /** Resolves when every send in progress has finished. Retries that wait on a timer are not waited for. */
+  async idle(): Promise<void> {
+    while (this.#inflight.size > 0) {
+      await Promise.allSettled([...this.#inflight]);
+    }
+  }
+
+  stop(): void {
+    this.#stopped = true;
+    for (const cancel of this.#timers.values()) cancel();
+    this.#timers.clear();
+  }
+
+  #start(id: string): void {
+    if (this.#stopped) return;
+    const task: Promise<void> = this.#deliver(id).catch((error) => {
+      this.#o.logger?.error("push.failed", {
+        deviceId: this.#outbox.get(id)?.deviceId,
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
+    }).finally(() => this.#inflight.delete(task));
+    this.#inflight.add(task);
+  }
+
+  async #deliver(id: string): Promise<void> {
+    this.#timers.delete(id);
+    const row = this.#outbox.get(id);
+    if (row === undefined || row.status !== "pending") return;
+    const now = this.#o.clock.now();
+    if (
+      row.notAfter !== null && Temporal.Instant.compare(now, row.notAfter) >= 0
+    ) {
+      this.#outbox.finish(id, "expired");
+      return;
+    }
+    const device = deviceById(this.#o.main, row.deviceId);
+    if (device === undefined) {
+      // The token was removed since the row was written.
+      this.#outbox.finish(id, "failed");
+      return;
+    }
+
+    const message = this.#message(row, device, now);
+    const attempts = this.#outbox.attempt(id);
+    const result = await this.#o.provider.send(device.target, message);
+    this.#o.logger?.debug("push.result", {
+      ...(row.gameId === null ? {} : { gameId: row.gameId }),
+      deviceId: device.deviceId,
+      platform: device.platform,
+      status: result.status,
+      attempts,
+    });
+
+    switch (result.status) {
+      case "delivered":
+        this.#outbox.finish(id, "sent");
+        return;
+      case "unregistered":
+        // Keep a token the device refreshed while this was in flight.
+        if (
+          deviceById(this.#o.main, device.deviceId)?.target.token ===
+            device.target.token
+        ) {
+          clearPush(this.#o.main, device.deviceId);
+          this.#o.logger?.info("push.token_removed", {
+            deviceId: device.deviceId,
+            platform: device.platform,
+          });
+        }
+        this.#outbox.finish(id, "failed");
+        return;
+      case "failed": {
+        if (!result.retryable || attempts >= MAX_ATTEMPTS) {
+          this.#outbox.finish(id, "failed");
+          return;
+        }
+        const retryAt = this.#o.clock.now().add(
+          BACKOFF[Math.min(attempts - 1, BACKOFF.length - 1)]!,
+        );
+        if (
+          row.notAfter !== null &&
+          Temporal.Instant.compare(retryAt, row.notAfter) >= 0
+        ) {
+          this.#outbox.finish(id, "expired");
+          return;
+        }
+        if (this.#stopped) return;
+        this.#timers.set(
+          id,
+          this.#o.scheduler.at(retryAt, () => this.#start(id)),
+        );
+      }
+    }
+  }
+
+  #message(
+    row: OutboxRow,
+    device: PushDevice,
+    now: Temporal.Instant,
+  ): PushMessage {
+    const id = row.messageKey.slice("push.".length) as PushId;
+    const known = Object.hasOwn(PUSH_MESSAGES, id);
+    const rendered = this.#renderer.render({
+      id: known ? id : "generic",
+      locale: row.locale,
+      args: row.args,
+      context: row.context,
+      hideDetails: !known || (this.#o.hideDetails?.(device.userId) ?? false),
+    });
+    const remaining = row.notAfter === null
+      ? undefined
+      : now.until(row.notAfter, { largestUnit: "hour" });
+    return {
+      title: rendered.title,
+      body: rendered.body,
+      urgency: row.urgency,
+      ...(row.collapseKey === null ? {} : { collapseId: row.collapseKey }),
+      ...(row.gameId === null ? {} : { threadId: row.gameId }),
+      channel: row.channel,
+      ...(remaining === undefined ? {} : { ttl: remaining }),
+      data: { ...row.data, notification: id },
+    };
+  }
+}
+
+/** What the policy says for `event` as `viewer` sees it, if it is a push. */
+export function decide(
+  event: ProjectedEvent,
+  viewer: PushViewer,
+): Notification | undefined {
+  const rules = Object.hasOwn(notificationPolicy, event.type)
+    ? (notificationPolicy as unknown as Record<
+      string,
+      Partial<Record<PushViewer, (payload: unknown) => unknown>>
+    >)[event.type]
+    : undefined;
+  const result = rules?.[viewer]?.(event.payload);
+  return typeof result === "object" && result !== null
+    ? result as Notification
+    : undefined;
+}

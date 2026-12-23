@@ -445,6 +445,9 @@ importers:
 
   server:
     dependencies:
+      '@jetlag/i18n':
+        specifier: workspace:*
+        version: link:../packages/i18n
       '@jetlag/maps-protocol':
         specifier: workspace:*
         version: link:../pipelines/maps/protocol

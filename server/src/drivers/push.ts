@@ -5,8 +5,14 @@ export type PushUrgency = "normal" | "high";
 
 export interface PushTarget {
   platform: PushPlatform;
-  /** Device or subscription token. Never logged. */
+  /** Device token, or the subscription endpoint for web. Never logged. */
   token: string;
+  /** iOS bundle id (`apns-topic`) or Android package name. */
+  bundleId?: string;
+  /** APNs environment of the token. The driver's default applies when absent. */
+  environment?: "sandbox" | "production";
+  /** Web Push subscription keys, both base64url. */
+  webPush?: { p256dh: string; auth: string };
 }
 
 export interface PushMessage {
@@ -15,6 +21,10 @@ export interface PushMessage {
   urgency: PushUrgency;
   /** Replaces an earlier push with the same id (apns-collapse-id, collapse_key, Topic). */
   collapseId?: string;
+  /** Groups pushes of one game (`thread-id`, Android group, web `tag`). */
+  threadId?: string;
+  /** Android notification channel (`deadlines`, `game`, `chat`). */
+  channel?: string;
   /** How long the provider may hold the push. */
   ttl?: Temporal.Duration;
   data?: Record<string, string>;
@@ -39,10 +49,7 @@ export interface RecordedPush {
   sentAt: Temporal.Instant;
 }
 
-/**
- * Local driver that records pushes.
- * TODO(SRV-08): `PUSH=local` delivery via `simctl push` and `adb` (05 §17.4).
- */
+/** Records pushes and reports them delivered. For tests (`PUSH=local` under `APP_ENV=test`). */
 export class RecordingPushProvider implements PushProvider {
   readonly sent: RecordedPush[] = [];
   readonly #now: () => Temporal.Instant;

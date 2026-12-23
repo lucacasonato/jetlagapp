@@ -25,6 +25,9 @@ import main0006 from "../../migrations/main/0006_media_ops.sql" with {
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
+import ephemeral0002 from "../../migrations/ephemeral/0002_push_outbox_delivery.sql" with {
+  type: "text",
+};
 
 export const mainMigrations: Migration[] = defineMigrations({
   "0001_identity": main0001,
@@ -37,4 +40,5 @@ export const mainMigrations: Migration[] = defineMigrations({
 
 export const ephemeralMigrations: Migration[] = defineMigrations({
   "0001_ephemeral": ephemeral0001,
+  "0002_push_outbox_delivery": ephemeral0002,
 });
