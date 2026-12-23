@@ -8,5 +8,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@jetlag/bridge": "workspace:*"
   }
 }

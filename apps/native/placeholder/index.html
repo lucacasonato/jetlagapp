@@ -8,9 +8,20 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>Jet Lag</title>
+    <script type="module" src="./main.ts"></script>
+    <style>
+    body {
+      padding: env(safe-area-inset-top) 12px 12px;
+      font: 13px ui-monospace, monospace;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    </style>
   </head>
   <body>
-    <p>Placeholder bundle</p>
+    <p>Placeholder bundle <b id="variant"></b></p>
     <p id="api">api: checking</p>
     <script>
     // TODO(CLI-01): dev-stack check (PLAT-04), gone with the placeholder.
@@ -24,5 +35,6 @@
       console.log("jetlag-dev-probe: " + text);
     }
     </script>
+    <pre id="log"></pre>
   </body>
 </html>

@@ -13,6 +13,12 @@ export {
 export type { Capability } from "./capabilities.ts";
 export { BRIDGE_EVENTS, BRIDGE_METHODS } from "./protocol.ts";
 export type { EventName, MethodName } from "./protocol.ts";
+export { createNativeBridge, NATIVE_PLUGIN_NAME } from "./native/index.ts";
+export type {
+  BridgeModule,
+  NativeBridgeOptions,
+  NativeBridgePlugin,
+} from "./native/index.ts";
 export { createWebBridge } from "./web/index.ts";
 export type {
   FormatMessage,

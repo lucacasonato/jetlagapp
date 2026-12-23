@@ -1,2 +1,3 @@
-// @jetlag/client is empty. First filled in by CLI-02a.
-export {};
+export * from "./live-update/index.ts";
+export { startNative } from "./native.ts";
+export type { NativeStart, NativeStartOptions } from "./native.ts";

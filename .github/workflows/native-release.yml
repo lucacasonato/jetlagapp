@@ -78,7 +78,7 @@ jobs:
       # TODO(CLI-01): build the web bundle first, so it is embedded in the binary.
       - name: Sync Capacitor
         timeout-minutes: 5
-        run: pnpm --filter @jetlag/native exec cap sync ios
+        run: pnpm --filter @jetlag/native run sync ios
       - name: Build, sign and upload
         timeout-minutes: 40
         working-directory: apps/ios
@@ -133,7 +133,7 @@ jobs:
       # TODO(CLI-01): build the web bundle first, so it is embedded in the binary.
       - name: Sync Capacitor
         timeout-minutes: 5
-        run: pnpm --filter @jetlag/native exec cap sync android
+        run: pnpm --filter @jetlag/native run sync android
       - name: Write the upload keystore
         timeout-minutes: 1
         env:

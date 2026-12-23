@@ -297,6 +297,15 @@ importers:
       '@capacitor/ios':
         specifier: 9.2.1
         version: 9.2.1(@capacitor/core@9.2.1)
+      '@capawesome/capacitor-live-update':
+        specifier: 9.1.0
+        version: 9.1.0(@capacitor/core@9.2.1)
+      '@jetlag/bridge':
+        specifier: workspace:*
+        version: link:../../packages/bridge
+      '@jetlag/client':
+        specifier: workspace:*
+        version: link:../../packages/client
     devDependencies:
       '@capacitor/cli':
         specifier: 9.2.1
@@ -304,6 +313,9 @@ importers:
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
+      vite:
+        specifier: 8.4.5
+        version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)
 
   deploy/railway:
     devDependencies:
@@ -332,7 +344,14 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  packages/client: {}
+  packages/client:
+    dependencies:
+      '@capacitor/core':
+        specifier: 9.2.1
+        version: 9.2.1
+      '@jetlag/bridge':
+        specifier: workspace:*
+        version: link:../bridge
 
   packages/fixtures:
     dependencies:
@@ -623,6 +642,24 @@ packages:
     resolution: {integrity: sha512-+BuxY5Q/N85J4MRp94SoUx8F9hjwgWWMLatb+x4Bk9ElEAOGTqsYrWTj8NI8nX5MzAYAbBK66+c4Hhce7p7pGg==}
     peerDependencies:
       '@capacitor/core': ^9.2.0
+
+  '@capawesome/capacitor-live-update@9.1.0':
+    resolution: {integrity: sha512-AsUthfuUf+wjCi1k8CzmbP+r7wKLeS1nkckpioKg8t24d/k1NvaUpX/28dPTIPbsm8u8IiQSIe4mHz/rAUeK9w==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+      '@capawesome/capacitor-electron': '>=0.2.0'
+    peerDependenciesMeta:
+      '@capawesome/capacitor-electron':
+        optional: true
+
+  '@capawesome/electron-live-update@0.4.1':
+    resolution: {integrity: sha512-SmAvi26g33CmvX5d6kA+xf3kkwQnl4CU6pZ4KUsgQFkfWsFBXqKJsViIkUO3842jyEid5qyr6jPRGjxO1ahLYg==}
+    engines: {node: '>=20.0.0'}
+    peerDependencies:
+      electron: '>=28.0.0'
+    peerDependenciesMeta:
+      electron:
+        optional: true
 
   '@emnapi/core@1.11.0':
     resolution: {integrity: sha512-l9Oo58x0HOP5znGzVhYW9U3e5wVuA4LAZU2AGezTmkhO1CgQRFDhDg4nneHsu/t3WniXg9QrG2nIXL/ZS8ln8Q==}
@@ -3137,6 +3174,10 @@ packages:
   yauzl@2.10.0:
     resolution: {integrity: sha512-p4a9I6X6nu6IhoGmBqAcbJy1mlC4j27vEPZX9F4L4/vZT3Lyq1VkFHw/V/PUcB9Buo+DG3iHkT0x3Qya58zc3g==}
 
+  yauzl@3.4.0:
+    resolution: {integrity: sha512-jIH9yLR9wqr0wOS0TpBvo/g/2UgZH5qePVbjgRliiF0BYvOZyaBknKsF+x9Iht0O6sqgnB93rCICdOZFecJuDw==}
+    engines: {node: '>=12'}
+
   yocto-queue@0.1.0:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
@@ -3221,6 +3262,17 @@ snapshots:
   '@capacitor/ios@9.2.1(@capacitor/core@9.2.1)':
     dependencies:
       '@capacitor/core': 9.2.1
+
+  '@capawesome/capacitor-live-update@9.1.0(@capacitor/core@9.2.1)':
+    dependencies:
+      '@capacitor/core': 9.2.1
+      '@capawesome/electron-live-update': 0.4.1
+    transitivePeerDependencies:
+      - electron
+
+  '@capawesome/electron-live-update@0.4.1':
+    dependencies:
+      yauzl: 3.4.0
 
   '@emnapi/core@1.11.0':
     dependencies:
@@ -5563,6 +5615,10 @@ snapshots:
     dependencies:
       buffer-crc32: 0.2.13
       fd-slicer: 1.1.0
+
+  yauzl@3.4.0:
+    dependencies:
+      pend: 1.2.0
 
   yocto-queue@0.1.0: {}
 
