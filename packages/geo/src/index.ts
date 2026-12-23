@@ -1,6 +1,6 @@
 // @jetlag/geo: geodesic distance, exact unit lengths, spatial indexes, the
 // map bundle reader, the location fix rule and answer computation (radar,
-// thermometer, measuring, admin divisions; the rest follows in GEO-04).
+// thermometer, matching, measuring, tentacles).
 // The map artifact contract is in `@jetlag/geo/format`.
 export {
   boxesAround,
@@ -82,17 +82,28 @@ export {
   type Dem,
   type DivisionFact,
   type FeatureRef,
+  type LandmassFact,
   type LayerFeature,
+  MATCHING_POINT_CATEGORY,
+  type MatchingPointId,
   MEASURING_AREA_LAYER,
   MEASURING_LINE_LAYER,
   MEASURING_POINT_CATEGORY,
   type MeasuringId,
   type NearestFact,
+  type PatternStopFact,
   prepareAnswerMap,
   type PreparedMap,
   RADAR_FIXED_IDS,
   type RadarFixedId,
   type SeekerPoint,
+  type StationFact,
+  type StreetFact,
+  type StreetWay,
+  TENTACLE_IDS,
+  TENTACLE_METRO_ID,
+  TENTACLE_POINT_CATEGORY,
+  type TentacleId,
   THERMOMETER_IDS,
   type ThermometerId,
 } from "./answer/index.ts";
