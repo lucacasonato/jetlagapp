@@ -128,9 +128,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
-        with:
-          # The baselines are in Git LFS.
-          lfs: true
+        # No `lfs: true` yet: the Playwright container has no git-lfs. The
+        # baselines PR installs git-lfs first and turns LFS checkout on.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         timeout-minutes: 5
         with:
@@ -145,7 +144,7 @@ jobs:
           key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-
       # Only the gallery and what it depends on.
-      - run: pnpm install --frozen-lockfile --filter "@jetlag/gallery..."
+      - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
       # Builds the tokens and messages, then the static Storybook that the
       # tests serve (e2e/serve.ts).
