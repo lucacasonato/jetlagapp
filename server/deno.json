@@ -1,5 +1,8 @@
 {
   "name": "@jetlag/server",
   "version": "0.0.0",
-  "exports": "./src/index.ts"
+  "exports": {
+    ".": "./src/index.ts",
+    "./db": "./src/db/mod.ts"
+  }
 }

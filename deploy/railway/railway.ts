@@ -8,7 +8,7 @@
 // Deferred (not in this file yet):
 //   media-worker, map-pipeline, catalog-sync, transit-router: no code yet.
 //   web, apex, gallery Websites: wait for CLI-01 and the web app.
-//   TODO(PLAT-07): volume backup schedules, Litestream, off-Railway copy.
+//   TODO(PLAN Q21): the off-Railway backup target (OFFSITE_* on `backup`).
 //   Monitors, webhooks and dashboard panels (PLAT-08) are not in the IaC
 //   schema. `deploy/railway/observability.md` lists them and how they were made.
 //   Custom domains: no domain is bought yet. Staging uses its Railway domain.
@@ -17,6 +17,7 @@ import {
   defineRailway,
   github,
   project,
+  ref,
   service,
   volume,
 } from "railway/iac";
@@ -25,6 +26,22 @@ const REPO = "lucacasonato/jetlagapp";
 
 // Buckets from 05 §10.2. All are private. Region `ams` is EU West.
 const BUCKETS = ["media", "maps", "app-bundles", "backups", "symbols"];
+
+// Litestream settings for deploy/railway/litestream.yml. Railway Buckets use
+// virtual-hosted addressing. `api` and `backup` use the bucket's own
+// credentials.
+// TODO(PLAT-07 follow-up): give `backup` the bucket's read-only credentials
+// (READ_ONLY_ACCESS_KEY_ID). Creating them touches every environment of the
+// bucket, so the product owner decides when (see tools/backup/README.md).
+const backupsBucket = bucket("backups", { region: "ams" });
+const litestreamEnv = {
+  LITESTREAM_ENDPOINT: ref(backupsBucket, "ENDPOINT"),
+  LITESTREAM_BUCKET: ref(backupsBucket, "BUCKET"),
+  LITESTREAM_REGION: ref(backupsBucket, "REGION"),
+  LITESTREAM_ACCESS_KEY_ID: ref(backupsBucket, "ACCESS_KEY_ID"),
+  LITESTREAM_SECRET_ACCESS_KEY: ref(backupsBucket, "SECRET_ACCESS_KEY"),
+  LITESTREAM_FORCE_PATH_STYLE: "false",
+};
 
 export default defineRailway((ctx) => {
   const staging = ctx.isEnvironment("staging");
@@ -52,16 +69,23 @@ export default defineRailway((ctx) => {
     tracing: { enabled: true },
     regions: { "europe-west4-drams3a": 1 },
     volumeMounts: {
-      "/data": volume("data", {
-        sizeMB: production ? 20480 : 1024,
-        region: "europe-west4-drams3a",
-      }),
+      "/data": {
+        ...volume("data", {
+          sizeMB: production ? 20480 : 1024,
+          region: "europe-west4-drams3a",
+        }),
+        // Railway volume backups, the second layer of 05 §3.1: daily (kept
+        // 6 days), weekly (27 days) and monthly (89 days).
+        backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"],
+      },
     },
     env: {
       APP_ENV: production ? "production" : "staging",
       PORT: "8080",
       LOG_LEVEL: "info",
       BLOB_DIR: "/data/blobs",
+      DATA_DIR: "/data",
+      ...litestreamEnv,
       RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "30",
       // Deno's OTel export. The Dockerfile also sets OTEL_DENO at build time,
       // which is what a compiled binary reads. stdout is already Railway logs.
@@ -83,7 +107,40 @@ export default defineRailway((ctx) => {
     },
   });
 
+  // Nightly job (05 §10.7). It restores the Litestream replicas into its own
+  // scratch disk, checks them, and sends an age-encrypted copy of main.db to
+  // the off-Railway store. It has no volume, so it never touches `api`'s disk.
+  // Same image as `api`, different start command.
+  //
+  // TODO(PLAN Q21): the off-Railway provider isn't chosen. Until OFFSITE_*
+  // (tools/backup/README.md) are set, the job still runs the restore check;
+  // in production it then exits 1 so the missing copy shows up as a failure.
+  const backup = service("backup", {
+    ...(staging ? { source: github(REPO, { branch: "main" }) } : {}),
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "deploy/railway/api.Dockerfile",
+    },
+    deploy: {
+      startCommand: "/app/jetlag-backup nightly",
+      cronSchedule: "30 2 * * *",
+      restartPolicyType: "NEVER",
+    },
+    regions: { "europe-west4-drams3a": 1 },
+    env: {
+      APP_ENV: production ? "production" : "staging",
+      DATA_DIR: "/data",
+      ...litestreamEnv,
+    },
+  });
+
   return project("jetlagapp", {
-    resources: [api, ...BUCKETS.map((name) => bucket(name, { region: "ams" }))],
+    resources: [
+      api,
+      backup,
+      ...BUCKETS.map((name) =>
+        name === "backups" ? backupsBucket : bucket(name, { region: "ams" })
+      ),
+    ],
   });
 });

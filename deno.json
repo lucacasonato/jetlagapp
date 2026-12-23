@@ -16,6 +16,8 @@
     "dev:maps": "deno run --allow-net=localhost,build.protomaps.com --allow-env --allow-read=.local tools/dev-stack/src/main.ts maps",
     "dev:smoke": "deno run --allow-net=localhost --allow-env --allow-read=.local tools/dev-stack/src/main.ts smoke",
     "dev:server": "APP_ENV=local BLOB=fs deno run --watch --allow-net --allow-env --allow-read=.local --allow-write=.local server/src/main.ts",
+    "backup": "deno run -A tools/backup/src/main.ts",
+    "backup:e2e": "deno run -A tools/backup/src/e2e.ts",
     "i18n": "deno run --allow-read --allow-write tools/i18n/src/main.ts",
     "i18n:check": "deno task i18n check",
     "i18n:native": "deno task i18n native",
