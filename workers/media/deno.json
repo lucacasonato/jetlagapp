@@ -1,0 +1,5 @@
+{
+  "name": "@jetlag/media-worker",
+  "version": "0.0.0",
+  "exports": "./src/main.ts"
+}

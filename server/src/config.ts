@@ -76,6 +76,11 @@ export interface Config {
   /** The map-pipeline service (05 §10.6.1). Unset: map builds are off. */
   mapPipeline?: { url: string; token: string };
   /**
+   * The media-worker service (05 §3.4). Unset: uploads stay `uploaded` and
+   * nothing is processed.
+   */
+  mediaWorker?: { url: string; token: string };
+  /**
    * Push credentials (secrets) for `PUSH=sandbox|real`. A platform without
    * credentials gets none, and `createDrivers` refuses that for `real`.
    */
@@ -151,6 +156,9 @@ const envSchema = z.object({
   S3_CA_FILE: z.string().min(1).optional(),
   MAP_PIPELINE_URL: z.url().optional(),
   MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
+    .optional(),
+  MEDIA_WORKER_URL: z.url().optional(),
+  MEDIA_WORKER_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
   APNS_KEY: z.string().min(1).optional(),
   APNS_KEY_ID: z.string().min(1).optional(),
@@ -278,6 +286,18 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       message: "MAP_PIPELINE_URL and MAP_PIPELINE_TOKEN must be set together",
     });
   }
+  if (
+    (parsed.MEDIA_WORKER_URL === undefined) !==
+      (parsed.MEDIA_WORKER_TOKEN === undefined)
+  ) {
+    issues.push({
+      code: "config.invalid",
+      variable: parsed.MEDIA_WORKER_URL === undefined
+        ? "MEDIA_WORKER_URL"
+        : "MEDIA_WORKER_TOKEN",
+      message: "MEDIA_WORKER_URL and MEDIA_WORKER_TOKEN must be set together",
+    });
+  }
   const s3 = credentialGroup(
     ["S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
     parsed,
@@ -368,6 +388,13 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       ? {
         url: parsed.MAP_PIPELINE_URL.replace(/\/+$/, ""),
         token: parsed.MAP_PIPELINE_TOKEN,
+      }
+      : undefined,
+    mediaWorker: parsed.MEDIA_WORKER_URL !== undefined &&
+        parsed.MEDIA_WORKER_TOKEN !== undefined
+      ? {
+        url: parsed.MEDIA_WORKER_URL.replace(/\/+$/, ""),
+        token: parsed.MEDIA_WORKER_TOKEN,
       }
       : undefined,
     ...(s3 && { s3 }),

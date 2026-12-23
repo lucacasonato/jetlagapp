@@ -2196,6 +2196,13 @@
             "npm:typescript@6.0.3"
           ]
         }
+      },
+      "workers/media": {
+        "packageJson": {
+          "dependencies": [
+            "npm:zod@4.6.7"
+          ]
+        }
       }
     }
   }

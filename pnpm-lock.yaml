@@ -614,6 +614,21 @@ importers:
         specifier: 8.77.0
         version: 8.77.0(eslint@10.17.0)(typescript@6.0.3)
 
+  workers/media:
+    dependencies:
+      '@jetlag/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@jetlag/server':
+        specifier: workspace:*
+        version: link:../../server
+      '@jetlag/time':
+        specifier: workspace:*
+        version: link:../../packages/time
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
 packages:
 
   '@axe-core/playwright@4.14.1':

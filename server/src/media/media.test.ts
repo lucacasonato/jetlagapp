@@ -521,12 +521,14 @@ test("media is private: only the owner, then game members once committed", async
   const foreign = await complete(f, made.mediaId, [], SEEKER);
   assertEquals(foreign.status, 404);
 
-  // An intent commits it. Seekers get the preview, not the raw upload.
+  // An intent commits it. Seekers get nothing the client made, not the thumb
+  // either: it may carry GPS. They see "processing" until the worker is done.
   f.service.markCommitted(made.mediaId, f.clock.now());
   const seeker = await f.call("GET", path, { as: as(SEEKER) });
   assertEquals(seeker.status, 200);
-  assert(seeker.body.thumb !== null);
+  assertEquals(seeker.body.thumb, null);
   assertEquals(seeker.body.download, null);
+  assertEquals(seeker.body.status, "processing");
   assertEquals(seeker.body.committedAt !== null, true);
   const stranger = await f.call("GET", path, { as: as(OTHER) });
   assertEquals(stranger.status, 404);

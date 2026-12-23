@@ -204,6 +204,25 @@ Deno.test("map pipeline URL and token are optional and set together", () => {
   );
 });
 
+Deno.test("media worker URL and token are optional and set together", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).mediaWorker, undefined);
+  const config = parseConfig({
+    APP_ENV: "local",
+    MEDIA_WORKER_URL: "http://media-worker.railway.internal:8080/",
+    MEDIA_WORKER_TOKEN: "0123456789abcdef",
+  });
+  assertEquals(config.mediaWorker, {
+    url: "http://media-worker.railway.internal:8080",
+    token: "0123456789abcdef",
+  });
+  const error = assertThrows(
+    () =>
+      parseConfig({ APP_ENV: "local", MEDIA_WORKER_TOKEN: "0123456789abcdef" }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), ["MEDIA_WORKER_URL"]);
+});
+
 Deno.test("the media bucket is optional and its credentials come together", () => {
   assertEquals(parseConfig({ APP_ENV: "local" }).s3, undefined);
   const config = parseConfig({

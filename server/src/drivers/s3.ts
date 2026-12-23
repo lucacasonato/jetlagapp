@@ -72,6 +72,19 @@ export interface ObjectStorage {
   /** Reads the object as a stream and hashes it. `null` if it doesn't exist. */
   sha256(key: string): Promise<{ size: number; sha256: string } | null>;
   delete(key: string): Promise<void>;
+  /** The object as a stream. `null` if it doesn't exist. */
+  get(
+    key: string,
+  ): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null>;
+  /**
+   * Writes one object from memory. The request carries the hash of the bytes,
+   * so the bucket refuses a body that was damaged on the way.
+   */
+  put(
+    key: string,
+    body: Uint8Array,
+    options: { contentType: string },
+  ): Promise<void>;
 }
 
 /** The bucket answered with an error status. Carries no URLs or bodies. */
@@ -381,6 +394,46 @@ export class S3ObjectStorage implements ObjectStorage {
     if (!response.ok && response.status !== 404) {
       return await this.#fail("DeleteObject", response);
     }
+    await response.body?.cancel();
+  }
+
+  async get(
+    key: string,
+  ): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null> {
+    const response = await this.#signed("GetObject", "GET", key);
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    if (!response.ok) return await this.#fail("GetObject", response);
+    return {
+      size: Number(response.headers.get("content-length")),
+      body: response.body ?? new Blob([]).stream(),
+    };
+  }
+
+  async put(
+    key: string,
+    body: Uint8Array,
+    options: { contentType: string },
+  ): Promise<void> {
+    const request = await this.#aws.sign(this.#url(key), {
+      method: "PUT",
+      body: body as BodyInit,
+      headers: {
+        "content-type": options.contentType,
+        "x-amz-content-sha256": createHash("sha256").update(body).digest("hex"),
+      },
+      aws: { datetime: amzDate(this.#now()) },
+    });
+    let response: Response;
+    try {
+      response = await fetch(request, { client: this.#http } as RequestInit);
+    } catch {
+      // The cause can hold the URL, so it is not passed on.
+      throw new ObjectStorageError("PutObject", 0, "NetworkError");
+    }
+    if (!response.ok) return await this.#fail("PutObject", response);
     await response.body?.cancel();
   }
 }
