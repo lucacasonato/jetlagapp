@@ -1,0 +1,3384 @@
+{
+  "images": {
+    "seeking_matching_questions": {
+      "path": "rules/images/seeking_matching_questions.png"
+    },
+    "seeking_measuring_questions_1": {
+      "path": "rules/images/seeking_measuring_questions_1.png"
+    },
+    "seeking_measuring_questions_2": {
+      "path": "rules/images/seeking_measuring_questions_2.png"
+    },
+    "seeking_measuring_questions_3": {
+      "path": "rules/images/seeking_measuring_questions_3.png"
+    },
+    "seeking_radar_questions": {
+      "path": "rules/images/seeking_radar_questions.png"
+    },
+    "seeking_thermometer_questions": {
+      "path": "rules/images/seeking_thermometer_questions.png"
+    },
+    "seeking_tentacle_questions": {
+      "path": "rules/images/seeking_tentacle_questions.png"
+    }
+  },
+  "chapters": [
+    {
+      "id": "quickstart",
+      "title": "rules.quickstart.title",
+      "access": "open",
+      "articles": [
+        {
+          "id": "overview",
+          "title": "rules.quickstart.overview.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.overview.p1"
+            },
+            {
+              "type": "list",
+              "ordered": true,
+              "items": [
+                {
+                  "key": "rules.quickstart.overview.list1.i1"
+                },
+                {
+                  "key": "rules.quickstart.overview.list1.i2"
+                },
+                {
+                  "key": "rules.quickstart.overview.list1.i3"
+                },
+                {
+                  "key": "rules.quickstart.overview.list1.i4"
+                },
+                {
+                  "key": "rules.quickstart.overview.list1.i5"
+                }
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.overview.p2"
+            }
+          ]
+        },
+        {
+          "id": "choosing_a_game_size",
+          "title": "rules.quickstart.choosing_a_game_size.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.choosing_a_game_size.p1"
+            },
+            {
+              "type": "table",
+              "rows": [
+                {
+                  "sizes": [
+                    "S"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "S"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.quickstart.choosing_a_game_size.table1.row1.c2"
+                    }
+                  ]
+                },
+                {
+                  "sizes": [
+                    "M"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "M"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.quickstart.choosing_a_game_size.table1.row2.c2"
+                    }
+                  ]
+                },
+                {
+                  "sizes": [
+                    "L"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "L"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.quickstart.choosing_a_game_size.table1.row3.c2"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.choosing_a_game_size.p2"
+            }
+          ]
+        },
+        {
+          "id": "creating_teams",
+          "title": "rules.quickstart.creating_teams.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.creating_teams.p1"
+            }
+          ]
+        },
+        {
+          "id": "setting_your_map",
+          "title": "rules.quickstart.setting_your_map.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.setting_your_map.p1"
+            }
+          ]
+        },
+        {
+          "id": "round_start",
+          "title": "rules.quickstart.round_start.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.round_start.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.round_start.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.round_start.p3"
+            },
+            {
+              "type": "table",
+              "head": [
+                {
+                  "key": "rules.quickstart.round_start.table1.head1"
+                },
+                {
+                  "key": "rules.quickstart.round_start.table1.head2"
+                }
+              ],
+              "rows": [
+                {
+                  "sizes": [
+                    "S"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "S"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.quickstart.round_start.table1.row1.c2",
+                      "args": {
+                        "duration": {
+                          "kind": "const",
+                          "name": "HIDING_PERIOD",
+                          "size": "S"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "sizes": [
+                    "M"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "M"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.quickstart.round_start.table1.row2.c2",
+                      "args": {
+                        "duration": {
+                          "kind": "const",
+                          "name": "HIDING_PERIOD",
+                          "size": "M"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "sizes": [
+                    "L"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "L"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.quickstart.round_start.table1.row3.c2",
+                      "args": {
+                        "duration": {
+                          "kind": "const",
+                          "name": "HIDING_PERIOD",
+                          "size": "L"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.round_start.p4"
+            }
+          ]
+        },
+        {
+          "id": "hiding_zones",
+          "title": "rules.quickstart.hiding_zones.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.hiding_zones.p1",
+              "args": {
+                "radiusSM": {
+                  "kind": "const",
+                  "name": "HIDING_ZONE_RADIUS",
+                  "size": [
+                    "S",
+                    "M"
+                  ]
+                },
+                "radiusL": {
+                  "kind": "const",
+                  "name": "HIDING_ZONE_RADIUS",
+                  "size": "L"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "asking_questions",
+          "title": "rules.quickstart.asking_questions.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.asking_questions.p1",
+              "args": {
+                "deadline": {
+                  "kind": "const",
+                  "name": "STANDARD_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M",
+                    "L"
+                  ]
+                },
+                "photoSM": {
+                  "kind": "const",
+                  "name": "PHOTO_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M"
+                  ]
+                },
+                "photoL": {
+                  "kind": "const",
+                  "name": "PHOTO_QUESTION_DEADLINE",
+                  "size": "L"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.asking_questions.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.asking_questions.p3"
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.asking_questions.p4"
+            }
+          ]
+        },
+        {
+          "id": "the_hider_deck",
+          "title": "rules.quickstart.the_hider_deck.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.the_hider_deck.p1",
+              "args": {
+                "handLimit": {
+                  "kind": "const",
+                  "name": "BASE_HAND_LIMIT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "the_end_game",
+          "title": "rules.quickstart.the_end_game.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.the_end_game.p1"
+            }
+          ]
+        },
+        {
+          "id": "rotating_rounds",
+          "title": "rules.quickstart.rotating_rounds.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.quickstart.rotating_rounds.p1",
+              "args": {
+                "foundDistance": {
+                  "kind": "const",
+                  "name": "FOUND_DISTANCE"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.rotating_rounds.p2",
+              "args": {
+                "planning": {
+                  "kind": "const",
+                  "name": "BETWEEN_RUN_PLANNING_MAX"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.quickstart.rotating_rounds.p3"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "setting_up_your_map",
+      "title": "rules.setting_up_your_map.title",
+      "access": "base",
+      "articles": [
+        {
+          "id": "overview",
+          "title": "rules.setting_up_your_map.overview.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.overview.p1"
+            }
+          ]
+        },
+        {
+          "id": "choosing_a_transit_system",
+          "title": "rules.setting_up_your_map.choosing_a_transit_system.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.choosing_a_transit_system.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.choosing_a_transit_system.p2"
+            },
+            {
+              "type": "table",
+              "head": [
+                {
+                  "key": "rules.setting_up_your_map.choosing_a_transit_system.table1.head1"
+                },
+                {
+                  "key": "rules.setting_up_your_map.choosing_a_transit_system.table1.head2"
+                }
+              ],
+              "rows": [
+                {
+                  "sizes": [
+                    "S"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "S"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.setting_up_your_map.choosing_a_transit_system.table1.row1.c2",
+                      "args": {
+                        "areaMin": {
+                          "kind": "pairedNumber",
+                          "imperial": 10,
+                          "metric": 25
+                        },
+                        "areaUnit": {
+                          "kind": "message",
+                          "key": "rules.shared.unit.area"
+                        },
+                        "areaMax": {
+                          "kind": "pairedNumber",
+                          "imperial": 100,
+                          "metric": 250
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "sizes": [
+                    "M"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "M"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.setting_up_your_map.choosing_a_transit_system.table1.row2.c2",
+                      "args": {
+                        "areaMin": {
+                          "kind": "pairedNumber",
+                          "imperial": 100,
+                          "metric": 250
+                        },
+                        "areaUnit": {
+                          "kind": "message",
+                          "key": "rules.shared.unit.area"
+                        },
+                        "areaMax": {
+                          "kind": "pairedNumber",
+                          "imperial": 1000,
+                          "metric": 2500
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "sizes": [
+                    "L"
+                  ],
+                  "cells": [
+                    {
+                      "type": "sizePill",
+                      "size": "L"
+                    },
+                    {
+                      "type": "text",
+                      "key": "rules.setting_up_your_map.choosing_a_transit_system.table1.row3.c2",
+                      "args": {
+                        "areaMin": {
+                          "kind": "pairedNumber",
+                          "imperial": 1000,
+                          "metric": 2500
+                        },
+                        "areaUnit": {
+                          "kind": "message",
+                          "key": "rules.shared.unit.area"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.choosing_a_transit_system.p3"
+            }
+          ]
+        },
+        {
+          "id": "setting_map_borders",
+          "title": "rules.setting_up_your_map.setting_map_borders.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.setting_map_borders.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.setting_map_borders.p2"
+            }
+          ]
+        },
+        {
+          "id": "considering_rest_periods",
+          "title": "rules.setting_up_your_map.considering_rest_periods.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.considering_rest_periods.p1",
+              "args": {
+                "restPeriod": {
+                  "kind": "const",
+                  "name": "RECOMMENDED_REST_PERIOD"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "ending_your_game",
+          "title": "rules.setting_up_your_map.ending_your_game.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.setting_up_your_map.ending_your_game.p1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seeking",
+      "title": "rules.seeking.title",
+      "access": "base",
+      "articles": [
+        {
+          "id": "overview",
+          "title": "rules.seeking.overview.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.seeking.overview.p1",
+              "args": {
+                "questionCount": {
+                  "kind": "count",
+                  "size": "L"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.overview.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.overview.p3"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.overview.p4"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.overview.p5"
+            }
+          ]
+        },
+        {
+          "id": "a_note_about_mapping_apps",
+          "title": "rules.seeking.a_note_about_mapping_apps.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.a_note_about_mapping_apps.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.a_note_about_mapping_apps.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.a_note_about_mapping_apps.p3"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.a_note_about_mapping_apps.if_you_are_using_google_maps.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.a_note_about_mapping_apps.if_you_are_using_google_maps.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.a_note_about_mapping_apps.if_you_are_using_apple_maps_or_another_mapping_app.p3"
+            }
+          ]
+        },
+        {
+          "id": "matching_questions",
+          "title": "rules.seeking.matching_questions.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.p1",
+              "args": {
+                "deadline": {
+                  "kind": "const",
+                  "name": "STANDARD_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M",
+                    "L"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.p2",
+              "args": {
+                "draw": {
+                  "kind": "category",
+                  "id": "matching",
+                  "field": "draw"
+                },
+                "keep": {
+                  "kind": "category",
+                  "id": "matching",
+                  "field": "keep"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.p3"
+            },
+            {
+              "type": "image",
+              "id": "seeking_matching_questions",
+              "alt": "rules.seeking.matching_questions.image1.alt"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.p4"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.matching_questions.transit.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.commercial_airport.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.commercial_airport.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.transit_line.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.transit_line.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.transit_line.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.transit_line.p3"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.station_names_length.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.station_names_length.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.street_or_path.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.street_or_path.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.street_or_path.p2"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.matching_questions.administrative_divisions.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.1st_administrative_division.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.1st_administrative_division.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.2nd_administrative_division.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.2nd_administrative_division.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.3rd_administrative_division.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.3rd_administrative_division.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.4th_administrative_division.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.4th_administrative_division.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.matching_questions.natural.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.mountain.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.mountain.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.landmass.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.landmass.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.landmass.p2"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.park.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.park.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.park.p2"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.matching_questions.places_of_interest.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.amusement_park.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.amusement_park.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.zoo.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.zoo.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.aquarium.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.aquarium.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.golf_course.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.golf_course.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.golf_course.p2"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.museum.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.museum.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.movie_theater.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.movie_theater.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.matching_questions.public_utilities.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.hospital.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.hospital.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.library.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.library.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.matching_questions.foreign_consulate.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.matching_questions.foreign_consulate.p1"
+            }
+          ]
+        },
+        {
+          "id": "measuring_questions",
+          "title": "rules.seeking.measuring_questions.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.p1",
+              "args": {
+                "deadline": {
+                  "kind": "const",
+                  "name": "STANDARD_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M",
+                    "L"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.p2",
+              "args": {
+                "draw": {
+                  "kind": "category",
+                  "id": "measuring",
+                  "field": "draw"
+                },
+                "keep": {
+                  "kind": "category",
+                  "id": "measuring",
+                  "field": "keep"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.p3"
+            },
+            {
+              "type": "image",
+              "id": "seeking_measuring_questions_1",
+              "alt": "rules.seeking.measuring_questions.image1.alt"
+            },
+            {
+              "type": "image",
+              "id": "seeking_measuring_questions_2",
+              "alt": "rules.seeking.measuring_questions.image2.alt"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.p4"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.measuring_questions.transit_related.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.commercial_airport.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.commercial_airport.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.high_speed_train_line.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.high_speed_train_line.p1",
+              "args": {
+                "highSpeed": {
+                  "kind": "pairedNumber",
+                  "imperial": 155,
+                  "metric": 250
+                },
+                "speedUnit": {
+                  "kind": "message",
+                  "key": "rules.shared.unit.speed"
+                },
+                "upgradedSpeed": {
+                  "kind": "pairedNumber",
+                  "imperial": 124,
+                  "metric": 200
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.rail_station.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.rail_station.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.measuring_questions.borders.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.international_border.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.international_border.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.1st_administrative_division_border.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.1st_administrative_division_border.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.2nd_administrative_division_border.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.2nd_administrative_division_border.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.measuring_questions.natural.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.sea_level.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.sea_level.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.sea_level.p2"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.body_of_water.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.body_of_water.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.coastline.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.coastline.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.coastline.p2",
+              "args": {
+                "coastlineWidth": {
+                  "kind": "paired",
+                  "imperial": {
+                    "unit": "mi",
+                    "value": 1
+                  },
+                  "metric": {
+                    "unit": "km",
+                    "value": 1.6
+                  }
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.coastline.p3"
+            },
+            {
+              "type": "image",
+              "id": "seeking_measuring_questions_3",
+              "alt": "rules.seeking.measuring_questions.coastline.image1.alt"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.coastline.p4"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.mountain.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.mountain.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.park.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.park.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.measuring_questions.places_of_interest.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.amusement_park.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.amusement_park.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.zoo.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.zoo.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.aquarium.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.aquarium.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.golf_course.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.golf_course.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.golf_course.p2"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.museum.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.museum.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.movie_theater.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.movie_theater.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.measuring_questions.public_utilities.title"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.hospital.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.hospital.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.library.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.library.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.measuring_questions.foreign_consulate.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.measuring_questions.foreign_consulate.p1"
+            }
+          ]
+        },
+        {
+          "id": "radar_questions",
+          "title": "rules.seeking.radar_questions.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.radar_questions.p1",
+              "args": {
+                "deadline": {
+                  "kind": "const",
+                  "name": "STANDARD_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M",
+                    "L"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.radar_questions.p2",
+              "args": {
+                "draw": {
+                  "kind": "category",
+                  "id": "radar",
+                  "field": "draw"
+                },
+                "keep": {
+                  "kind": "category",
+                  "id": "radar",
+                  "field": "keep"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.radar_questions.p3"
+            },
+            {
+              "type": "image",
+              "id": "seeking_radar_questions",
+              "alt": "rules.seeking.radar_questions.image1.alt"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.radar_questions.p4"
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                {
+                  "key": "rules.seeking.radar_questions.list1.i1",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r1",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i2",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r2",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i3",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r3",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i4",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r4",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i5",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r5",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i6",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r6",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i7",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r7",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i8",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r8",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i9",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "radar.r9",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.radar_questions.list1.i10"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "thermometer_questions",
+          "title": "rules.seeking.thermometer_questions.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.thermometer_questions.p1",
+              "args": {
+                "deadline": {
+                  "kind": "const",
+                  "name": "STANDARD_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M",
+                    "L"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.thermometer_questions.p2",
+              "args": {
+                "draw": {
+                  "kind": "category",
+                  "id": "thermometer",
+                  "field": "draw"
+                },
+                "keep": {
+                  "kind": "category",
+                  "id": "thermometer",
+                  "field": "keep"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.thermometer_questions.p3"
+            },
+            {
+              "type": "image",
+              "id": "seeking_thermometer_questions",
+              "alt": "rules.seeking.thermometer_questions.image1.alt"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.thermometer_questions.p4",
+              "args": {
+                "sizeS": {
+                  "kind": "sizeName",
+                  "size": "S"
+                }
+              }
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                {
+                  "key": "rules.seeking.thermometer_questions.list1.i1",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "thermometer.t1",
+                      "field": "param"
+                    }
+                  }
+                },
+                {
+                  "key": "rules.seeking.thermometer_questions.list1.i2",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "thermometer.t2",
+                      "field": "param"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.thermometer_questions.add_medium_large.title",
+              "args": {
+                "sizeM": {
+                  "kind": "sizeName",
+                  "size": "M"
+                },
+                "sizeL": {
+                  "kind": "sizeName",
+                  "size": "L"
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                {
+                  "key": "rules.seeking.thermometer_questions.add_medium_large.list1.i1",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "thermometer.t3",
+                      "field": "param"
+                    }
+                  }
+                }
+              ],
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.thermometer_questions.add_large.title",
+              "args": {
+                "sizeL": {
+                  "kind": "sizeName",
+                  "size": "L"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "list",
+              "ordered": false,
+              "items": [
+                {
+                  "key": "rules.seeking.thermometer_questions.add_large.list1.i1",
+                  "args": {
+                    "distance": {
+                      "kind": "question",
+                      "id": "thermometer.t4",
+                      "field": "param"
+                    }
+                  }
+                }
+              ],
+              "sizes": [
+                "L"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "photo_questions",
+          "title": "rules.seeking.photo_questions.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.p1",
+              "args": {
+                "photoSM": {
+                  "kind": "const",
+                  "name": "PHOTO_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M"
+                  ]
+                },
+                "photoL": {
+                  "kind": "const",
+                  "name": "PHOTO_QUESTION_DEADLINE",
+                  "size": "L"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.p2",
+              "args": {
+                "sizeS": {
+                  "kind": "sizeName",
+                  "size": "S"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.any_building_visible_from_transit_station.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.any_building_visible_from_transit_station.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.widest_street.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.widest_street.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.tree.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tree.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.tallest_structure_in_your_current_sightline.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tallest_structure_in_your_current_sightline.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tallest_structure_in_your_current_sightline.p2"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.you.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.you.p1"
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.the_sky.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.the_sky.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.photo_questions.add_medium_large.title",
+              "args": {
+                "sizeM": {
+                  "kind": "sizeName",
+                  "size": "M"
+                },
+                "sizeL": {
+                  "kind": "sizeName",
+                  "size": "L"
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.p2",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tallest_building_visible_from_transit_station.p3",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.trace_nearest_street_path.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.trace_nearest_street_path.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.trace_nearest_street_path.p2",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.2_buildings.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.2_buildings.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.restaurant_interior.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.restaurant_interior.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.park.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.park.p1",
+              "args": {
+                "clearance": {
+                  "kind": "question",
+                  "id": "photo.park",
+                  "field": "measure",
+                  "index": 0
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.grocery_store_aisle.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.grocery_store_aisle.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.place_of_worship.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.place_of_worship.p1",
+              "args": {
+                "section": {
+                  "kind": "question",
+                  "id": "photo.place_of_worship",
+                  "field": "measure",
+                  "index": 0
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.train_platform.title",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.train_platform.p1",
+              "args": {
+                "section": {
+                  "kind": "question",
+                  "id": "photo.train_platform",
+                  "field": "measure",
+                  "index": 0
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.photo_questions.add_large.title",
+              "args": {
+                "sizeL": {
+                  "kind": "sizeName",
+                  "size": "L"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.half_mile_of_streets_traced.title",
+              "args": {
+                "length": {
+                  "kind": "question",
+                  "id": "photo.half_mile_streets",
+                  "field": "measure",
+                  "index": 0
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.half_mile_of_streets_traced.p1",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.half_mile_of_streets_traced.p2",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.tallest_mountain_visible_from_transit_station.title",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tallest_mountain_visible_from_transit_station.p1",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.tallest_mountain_visible_from_transit_station.p2",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.the_biggest_body_of_water_in_your_zone.title",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.the_biggest_body_of_water_in_your_zone.p1",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.photo_questions.5_buildings.title",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.5_buildings.p1",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.photo_questions.5_buildings.p2",
+              "args": {
+                "draw": {
+                  "kind": "category",
+                  "id": "photo",
+                  "field": "draw"
+                },
+                "keep": {
+                  "kind": "category",
+                  "id": "photo",
+                  "field": "keep"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tentacle_questions",
+          "title": "rules.seeking.tentacle_questions.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.p1",
+              "args": {
+                "unitLong": {
+                  "kind": "message",
+                  "key": "rules.shared.unit.length_long"
+                },
+                "deadline": {
+                  "kind": "const",
+                  "name": "STANDARD_QUESTION_DEADLINE",
+                  "size": [
+                    "S",
+                    "M",
+                    "L"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.p2",
+              "args": {
+                "draw": {
+                  "kind": "category",
+                  "id": "tentacle",
+                  "field": "draw"
+                },
+                "keep": {
+                  "kind": "category",
+                  "id": "tentacle",
+                  "field": "keep"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.p3"
+            },
+            {
+              "type": "image",
+              "id": "seeking_tentacle_questions",
+              "alt": "rules.seeking.tentacle_questions.image1.alt"
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.p4",
+              "args": {
+                "sizeS": {
+                  "kind": "sizeName",
+                  "size": "S"
+                },
+                "sizeM": {
+                  "kind": "sizeName",
+                  "size": "M"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.museums_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.museums",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.museums_within.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.libraries_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.libraries",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.libraries_within.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.movie_theaters_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.movie_theaters",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.movie_theaters_within.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.hospitals_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.hospitals",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.hospitals_within.p1",
+              "sizes": [
+                "M",
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.seeking.tentacle_questions.add_large.title",
+              "args": {
+                "sizeL": {
+                  "kind": "sizeName",
+                  "size": "L"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.metro_lines_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.metro_lines",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.metro_lines_within.p1",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.zoos_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.zoos",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.zoos_within.p1",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.aquariums_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.aquariums",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.aquariums_within.p1",
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 3,
+              "key": "rules.seeking.tentacle_questions.amusement_parks_within.title",
+              "args": {
+                "distance": {
+                  "kind": "question",
+                  "id": "tentacle.amusement_parks",
+                  "field": "param"
+                }
+              },
+              "sizes": [
+                "L"
+              ]
+            },
+            {
+              "type": "p",
+              "key": "rules.seeking.tentacle_questions.amusement_parks_within.p1",
+              "sizes": [
+                "L"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hiding",
+      "title": "rules.hiding.title",
+      "access": "base",
+      "articles": [
+        {
+          "id": "overview",
+          "title": "rules.hiding.overview.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.hiding.overview.p1"
+            }
+          ]
+        },
+        {
+          "id": "hiding_zones",
+          "title": "rules.hiding.hiding_zones.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_zones.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_zones.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_zones.p3"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_zones.p4",
+              "args": {
+                "radiusSM": {
+                  "kind": "const",
+                  "name": "HIDING_ZONE_RADIUS",
+                  "size": [
+                    "S",
+                    "M"
+                  ]
+                },
+                "radiusL": {
+                  "kind": "const",
+                  "name": "HIDING_ZONE_RADIUS",
+                  "size": "L"
+                },
+                "sizeS": {
+                  "kind": "sizeName",
+                  "size": "S"
+                },
+                "sizeM": {
+                  "kind": "sizeName",
+                  "size": "M"
+                },
+                "sizeL": {
+                  "kind": "sizeName",
+                  "size": "L"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_zones.p5"
+            }
+          ]
+        },
+        {
+          "id": "hiding_spots",
+          "title": "rules.hiding.hiding_spots.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_spots.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_spots.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_spots.p3",
+              "args": {
+                "pathDistance": {
+                  "kind": "const",
+                  "name": "HIDING_SPOT_MAX_PATH_DISTANCE"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_spots.p4"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.hiding_spots.p5"
+            }
+          ]
+        },
+        {
+          "id": "the_hider_deck",
+          "title": "rules.hiding.the_hider_deck.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.hiding.the_hider_deck.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.the_hider_deck.p2",
+              "args": {
+                "draw": {
+                  "kind": "category",
+                  "id": "measuring",
+                  "field": "draw"
+                },
+                "keep": {
+                  "kind": "category",
+                  "id": "measuring",
+                  "field": "keep"
+                },
+                "discard": {
+                  "kind": "category",
+                  "id": "measuring",
+                  "field": "discard"
+                },
+                "handLimit": {
+                  "kind": "const",
+                  "name": "BASE_HAND_LIMIT"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.the_hider_deck.p3"
+            }
+          ]
+        },
+        {
+          "id": "time_bonuses",
+          "title": "rules.hiding.time_bonuses.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.hiding.time_bonuses.p1"
+            }
+          ]
+        },
+        {
+          "id": "powerups",
+          "title": "rules.hiding.powerups.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.hiding.powerups.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.powerups.veto.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.powerups.veto.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.powerups.randomize.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.powerups.randomize.p1",
+              "args": {
+                "exampleFrom": {
+                  "kind": "question",
+                  "id": "radar.r6",
+                  "field": "param"
+                },
+                "exampleTo": {
+                  "kind": "question",
+                  "id": "radar.r8",
+                  "field": "param"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.powerups.discard_1_draw_2_and_discard_2_draw_3.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.powerups.discard_1_draw_2_and_discard_2_draw_3.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.powerups.draw_1_expand_maximum_hand_size_by_1.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.powerups.draw_1_expand_maximum_hand_size_by_1.p1",
+              "args": {
+                "handLimit": {
+                  "kind": "const",
+                  "name": "BASE_HAND_LIMIT"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.powerups.duplicate.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.powerups.duplicate.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.powerups.move.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.powerups.move.p1"
+            }
+          ]
+        },
+        {
+          "id": "curses",
+          "title": "rules.hiding.curses.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.p2",
+              "args": {
+                "exampleDistance": {
+                  "kind": "paired",
+                  "imperial": {
+                    "unit": "mi",
+                    "value": 10
+                  },
+                  "metric": {
+                    "unit": "km",
+                    "value": 15
+                  }
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.p3"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.p4"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_luxury_car.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_luxury_car.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_bridge_troll.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_bridge_troll.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_drained_brain.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_drained_brain.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_water_weight.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_water_weight.p1",
+              "args": {
+                "abandonDistance": {
+                  "kind": "card",
+                  "id": "curse_water_weight",
+                  "ref": "params.abandonDistance"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_zoologist.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_zoologist.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_egg_partner.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_egg_partner.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_jammed_door.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_jammed_door.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_spotty_memory.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_spotty_memory.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_bird_guide.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_bird_guide.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_unguided_tourist.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_unguided_tourist.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_ransom_note.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_ransom_note.p1",
+              "args": {
+                "exampleThermometer": {
+                  "kind": "paired",
+                  "imperial": {
+                    "unit": "mi",
+                    "value": 5
+                  },
+                  "metric": {
+                    "unit": "km",
+                    "value": 10
+                  }
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_mediocre_travel_agent.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_mediocre_travel_agent.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_impressionable_consumer.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_impressionable_consumer.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_u_turn.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_u_turn.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_cairn.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_cairn.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_distant_cuisine.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_distant_cuisine.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_lemon_phylactery.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_lemon_phylactery.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_gamblers_feet.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_gamblers_feet.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_hidden_hangman.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_hidden_hangman.p1",
+              "args": {
+                "replyWindow": {
+                  "kind": "card",
+                  "id": "curse_hidden_hangman",
+                  "ref": "params.replyWindow"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_endless_tumble.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_endless_tumble.p1",
+              "args": {
+                "rollDistance": {
+                  "kind": "card",
+                  "id": "curse_endless_tumble",
+                  "ref": "params.rollDistance"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_right_turn.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_right_turn.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_urban_explorer.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_urban_explorer.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_overflowing_chalice.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_overflowing_chalice.p1",
+              "args": {
+                "matchingDraw": {
+                  "kind": "category",
+                  "id": "matching",
+                  "field": "chaliceDraw"
+                },
+                "matchingKeep": {
+                  "kind": "category",
+                  "id": "matching",
+                  "field": "chaliceKeep"
+                },
+                "measuringDraw": {
+                  "kind": "category",
+                  "id": "measuring",
+                  "field": "chaliceDraw"
+                },
+                "measuringKeep": {
+                  "kind": "category",
+                  "id": "measuring",
+                  "field": "chaliceKeep"
+                },
+                "thermometerDraw": {
+                  "kind": "category",
+                  "id": "thermometer",
+                  "field": "chaliceDraw"
+                },
+                "thermometerKeep": {
+                  "kind": "category",
+                  "id": "thermometer",
+                  "field": "chaliceKeep"
+                },
+                "radarDraw": {
+                  "kind": "category",
+                  "id": "radar",
+                  "field": "chaliceDraw"
+                },
+                "radarKeep": {
+                  "kind": "category",
+                  "id": "radar",
+                  "field": "chaliceKeep"
+                },
+                "photoDraw": {
+                  "kind": "category",
+                  "id": "photo",
+                  "field": "chaliceDraw"
+                },
+                "photoKeep": {
+                  "kind": "category",
+                  "id": "photo",
+                  "field": "chaliceKeep"
+                },
+                "tentacleDraw": {
+                  "kind": "category",
+                  "id": "tentacle",
+                  "field": "chaliceDraw"
+                },
+                "tentacleKeep": {
+                  "kind": "category",
+                  "id": "tentacle",
+                  "field": "chaliceKeep"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.hiding.curses.curse_of_the_labyrinth.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.curses.curse_of_the_labyrinth.p1"
+            }
+          ]
+        },
+        {
+          "id": "customizing_your_deck",
+          "title": "rules.hiding.customizing_your_deck.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.hiding.customizing_your_deck.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.hiding.customizing_your_deck.p2",
+              "args": {
+                "timeBonusShare": {
+                  "kind": "const",
+                  "name": "RATIO_TARGET",
+                  "path": [
+                    "timeBonus"
+                  ]
+                },
+                "powerupShare": {
+                  "kind": "const",
+                  "name": "RATIO_TARGET",
+                  "path": [
+                    "powerup"
+                  ]
+                },
+                "curseShare": {
+                  "kind": "const",
+                  "name": "RATIO_TARGET",
+                  "path": [
+                    "curse"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "general_tips",
+      "title": "rules.general_tips.title",
+      "access": "base",
+      "articles": [
+        {
+          "id": "overview",
+          "title": "rules.general_tips.overview.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p3"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p4"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p5"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p6"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p7"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p8"
+            },
+            {
+              "type": "p",
+              "key": "rules.general_tips.overview.p9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "experimental_game_designs",
+      "title": "rules.experimental_game_designs.title",
+      "access": "base",
+      "articles": [
+        {
+          "id": "overview",
+          "title": "rules.experimental_game_designs.overview.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.overview.p1"
+            }
+          ]
+        },
+        {
+          "id": "playing_with_cars_or_on_foot",
+          "title": "rules.experimental_game_designs.playing_with_cars_or_on_foot.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_cars_or_on_foot.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_cars_or_on_foot.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_cars_or_on_foot.p3"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_cars_or_on_foot.p4"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_cars_or_on_foot.p5"
+            }
+          ]
+        },
+        {
+          "id": "playing_with_two_teams_of_seekers",
+          "title": "rules.experimental_game_designs.playing_with_two_teams_of_seekers.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p3"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p4"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.playing_with_two_teams_of_seekers.p5"
+            }
+          ]
+        },
+        {
+          "id": "global_hide_and_seek",
+          "title": "rules.experimental_game_designs.global_hide_and_seek.title",
+          "blocks": [
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.global_hide_and_seek.p1"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.global_hide_and_seek.p2"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.global_hide_and_seek.p3",
+              "args": {
+                "hidingPeriod": {
+                  "kind": "duration",
+                  "value": "PT24H"
+                },
+                "sizeL": {
+                  "kind": "sizeName",
+                  "size": "L"
+                }
+              }
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.global_hide_and_seek.p4"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.global_hide_and_seek.p5"
+            },
+            {
+              "type": "p",
+              "key": "rules.experimental_game_designs.global_hide_and_seek.p6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "expansion_pack_1",
+      "title": "rules.expansion_pack_1.title",
+      "access": "expansion",
+      "articles": [
+        {
+          "id": "additional_reference_rules",
+          "title": "rules.expansion_pack_1.additional_reference_rules.title",
+          "blocks": [
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.additional_reference_rules.percentage_time_bonuses.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.additional_reference_rules.percentage_time_bonuses.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.additional_reference_rules.time_traps.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.additional_reference_rules.time_traps.p1"
+            }
+          ]
+        },
+        {
+          "id": "curses",
+          "title": "rules.expansion_pack_1.curses.title",
+          "blocks": [
+            {
+              "type": "banner",
+              "key": "rules.shared.banner.map_is_referee"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_archaeologist.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_archaeologist.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_bargain_hunter.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_bargain_hunter.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_clone.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_clone.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_curious_explorer.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_curious_explorer.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_data_leak.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_data_leak.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_empty_mind.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_empty_mind.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_express_route.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_express_route.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_featherless_flight.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_featherless_flight.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_gilded_inquiry.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_gilded_inquiry.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_hide_and_seek_ception.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_hide_and_seek_ception.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_impenetrable_fog.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_impenetrable_fog.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_long_shot.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_long_shot.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.p1"
+            },
+            {
+              "type": "quote",
+              "items": [
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v1"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v2"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v3"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v4"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v5"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v6"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v7"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v8"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v9"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v10"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v11"
+                },
+                {
+                  "key": "rules.expansion_pack_1.curses.curse_of_the_okaihau_express.quote1.v12"
+                }
+              ]
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_passenger_princess.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_passenger_princess.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_pomologist.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_pomologist.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_pong_champion.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_pong_champion.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_post_office.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_post_office.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_prosperous_home.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_prosperous_home.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_queue.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_queue.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_quill.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_quill.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_rewind.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_rewind.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_runner.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_runner.p1",
+              "args": {
+                "stillTime": {
+                  "kind": "duration",
+                  "value": "PT5S"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_seabird.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_seabird.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_shark.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_shark.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_shrewd_critic.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_shrewd_critic.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_sniper.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_sniper.p1",
+              "args": {
+                "timeLimit": {
+                  "kind": "duration",
+                  "value": "PT60S"
+                }
+              }
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_soothsayer.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_soothsayer.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_tiny_home.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_tiny_home.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_trickster.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_trickster.p1"
+            },
+            {
+              "type": "heading",
+              "level": 2,
+              "key": "rules.expansion_pack_1.curses.curse_of_the_zipped_lip.title"
+            },
+            {
+              "type": "p",
+              "key": "rules.expansion_pack_1.curses.curse_of_the_zipped_lip.p1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
