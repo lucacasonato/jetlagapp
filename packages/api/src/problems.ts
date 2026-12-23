@@ -1,0 +1,111 @@
+// Problem codes and the RFC 9457 body (05 §4.3). Responses carry codes and
+// params only: no `title`, no `detail`. Clients render `error.<code>` from the
+// message catalog with `params`.
+import { z } from "zod";
+
+/**
+ * Every top-level problem the API can answer with. `status` is the HTTP
+ * status, `type` the slug of the problem type URI (`<base>/problems/<type>`).
+ * Later tasks add their domain codes here.
+ */
+export const PROBLEMS = {
+  "request.malformed": { status: 400, type: "bad-request" },
+  "request.invalid": { status: 422, type: "validation" },
+  "idempotency.key_missing": { status: 400, type: "bad-request" },
+  "idempotency.key_invalid": { status: 400, type: "bad-request" },
+  "idempotency.key_reused": { status: 422, type: "idempotency" },
+  "idempotency.in_progress": { status: 409, type: "idempotency" },
+  "auth.unauthenticated": { status: 401, type: "auth" },
+  "auth.forbidden": { status: 403, type: "auth" },
+  "auth.email_unverified": { status: 403, type: "auth" },
+  "auth.entitlement_required": { status: 403, type: "auth" },
+  "route.not_found": { status: 404, type: "not-found" },
+  "route.method_not_allowed": { status: 405, type: "not-found" },
+  "rate_limit.exceeded": { status: 429, type: "rate-limit" },
+  "server.internal": { status: 500, type: "server" },
+  "server.unavailable": { status: 503, type: "server" },
+} as const satisfies Record<string, { status: number; type: string }>;
+
+export type ProblemCode = keyof typeof PROBLEMS;
+
+export const PROBLEM_CODES = Object.keys(PROBLEMS) as [
+  ProblemCode,
+  ...ProblemCode[],
+];
+
+export function isProblemCode(code: string): code is ProblemCode {
+  return Object.hasOwn(PROBLEMS, code);
+}
+
+/**
+ * Codes for single fields, listed in `errors[]`. The `time.*` codes come from
+ * the codecs in `@jetlag/time`, the `validation.*` ones from Zod issue kinds.
+ */
+export const FIELD_ERROR_CODES = [
+  "validation.required",
+  "validation.invalid_type",
+  "validation.invalid_value",
+  "validation.invalid_format",
+  "validation.invalid_union",
+  "validation.too_small",
+  "validation.too_big",
+  "validation.not_multiple_of",
+  "validation.unrecognized_keys",
+  "validation.custom",
+  "time.invalid_instant",
+  "time.invalid_duration",
+  "time.duration_calendar_unit",
+  "time.invalid_zoned",
+  "time.offset_mismatch",
+  "time.invalid_plain_time",
+  "time.invalid_time_zone",
+] as const;
+
+export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
+
+export function isFieldErrorCode(code: string): code is FieldErrorCode {
+  return (FIELD_ERROR_CODES as readonly string[]).includes(code);
+}
+
+/** Message parameters. Flat, so catalogs can use them directly. */
+export const zProblemParams = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean()]),
+);
+export type ProblemParams = z.infer<typeof zProblemParams>;
+
+export const zFieldError = z.object({
+  /** JSON Pointer into the request input (path parameters, then query or body). */
+  pointer: z.string(),
+  code: z.enum([...FIELD_ERROR_CODES, ...PROBLEM_CODES]),
+  params: zProblemParams,
+}).strict();
+export type FieldError = z.infer<typeof zFieldError>;
+
+export const zProblem = z.object({
+  type: z.string(),
+  status: z.number().int(),
+  code: z.enum(PROBLEM_CODES),
+  params: zProblemParams,
+  instance: z.string().optional(),
+  traceId: z.string().optional(),
+  requestId: z.string(),
+  errors: z.array(zFieldError).optional(),
+}).strict();
+export type Problem = z.infer<typeof zProblem>;
+
+/** The data carried by a typed problem (`ORPCError.data`). */
+export const zProblemData = z.object({
+  params: zProblemParams.optional(),
+  errors: z.array(zFieldError).optional(),
+}).strict();
+export type ProblemData = z.infer<typeof zProblemData>;
+
+export function problemStatus(code: ProblemCode): number {
+  return PROBLEMS[code].status;
+}
+
+/** `<base>/<type>` with exactly one slash between them. */
+export function problemTypeUri(code: ProblemCode, base: string): string {
+  return `${base.replace(/\/+$/, "")}/${PROBLEMS[code].type}`;
+}

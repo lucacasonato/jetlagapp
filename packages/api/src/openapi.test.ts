@@ -1,0 +1,130 @@
+import { expect, test } from "vitest";
+import { z } from "zod";
+import { zDuration, zInstant, zZoned } from "@jetlag/time";
+import checkedIn from "../openapi.json" with { type: "json" };
+import { defineContract, route } from "./contract.ts";
+import { generateOpenApi, renderOpenApi } from "./openapi.ts";
+import { contract, OPENAPI_INFO } from "./v1.ts";
+
+// deno-lint-ignore no-explicit-any
+type Json = Record<string, any>;
+
+test("openapi.json is up to date (run `pnpm --filter @jetlag/api openapi`)", async () => {
+  expect(JSON.parse(await renderOpenApi(contract, OPENAPI_INFO))).toEqual(
+    checkedIn,
+  );
+});
+
+test("the document is OpenAPI 3.1 with the v1 paths", async () => {
+  const doc = await generateOpenApi(contract, OPENAPI_INFO) as Json;
+  expect(doc["openapi"]).toMatch(/^3\.1\./);
+  expect(Object.keys(doc["paths"]).sort()).toEqual([
+    "/v1/me",
+    "/v1/server/status",
+  ]);
+});
+
+const sample = defineContract({
+  things: route({
+    method: "POST",
+    path: "/v1/things/{id}",
+    summary: "Sample",
+    tags: ["sample"],
+    policy: { kind: "room", param: "roomId", role: "member" },
+    input: z.object({
+      id: z.string(),
+      at: zInstant,
+      within: zDuration.optional(),
+      starts: zZoned,
+    }),
+    output: z.object({ at: zInstant, count: z.number().int() }),
+  }),
+  read: route({
+    method: "GET",
+    path: "/v1/things",
+    summary: "Read",
+    tags: ["sample"],
+    policy: { kind: "user", verified: true },
+    output: z.object({ ok: z.boolean() }),
+  }),
+});
+
+test("time values are documented by their wire format", async () => {
+  const doc = await generateOpenApi(sample, OPENAPI_INFO) as Json;
+  const op = doc["paths"]["/v1/things/{id}"]["post"];
+  const body = op["requestBody"]["content"]["application/json"]["schema"];
+  expect(body["properties"]["at"]).toEqual({
+    type: "string",
+    format: "date-time",
+  });
+  expect(body["properties"]["within"]).toEqual({
+    type: "string",
+    format: "duration",
+  });
+  expect(body["properties"]["starts"]["x-format"]).toBe("rfc9557");
+  expect(body["required"]).toEqual(["at", "starts"]);
+  const out = op["responses"]["200"]["content"]["application/json"]["schema"];
+  expect(out["properties"]["at"]["format"]).toBe("date-time");
+  expect(out["properties"]["count"]["type"]).toBe("integer");
+});
+
+test("writes document the required Idempotency-Key, reads do not", async () => {
+  const doc = await generateOpenApi(sample, OPENAPI_INFO) as Json;
+  const write = doc["paths"]["/v1/things/{id}"]["post"];
+  expect(write["parameters"]).toContainEqual({
+    $ref: "#/components/parameters/IdempotencyKey",
+  });
+  expect(doc["components"]["parameters"]["IdempotencyKey"]).toMatchObject({
+    name: "Idempotency-Key",
+    in: "header",
+    required: true,
+  });
+  const read = doc["paths"]["/v1/things"]["get"];
+  expect(JSON.stringify(read["parameters"] ?? [])).not.toContain("Idempotency");
+});
+
+test("every operation carries its policy and problem responses", async () => {
+  const doc = await generateOpenApi(contract, OPENAPI_INFO) as Json;
+  for (const item of Object.values<Json>(doc["paths"])) {
+    for (const op of Object.values<Json>(item)) {
+      expect(op["x-policy"]).toBeDefined();
+      expect(op["security"]).toBeDefined();
+      for (const [status, response] of Object.entries<Json>(op["responses"])) {
+        if (status === "200") continue;
+        expect(Object.keys(response["content"]), status).toEqual([
+          "application/problem+json",
+        ]);
+      }
+    }
+  }
+  expect(doc["paths"]["/v1/server/status"]["get"]["security"]).toEqual([]);
+  expect(doc["paths"]["/v1/me"]["get"]["security"]).toEqual([{ bearer: [] }]);
+});
+
+test("the Problem schema lists the codes and has no title or detail", async () => {
+  const doc = await generateOpenApi(contract, OPENAPI_INFO) as Json;
+  const problem = doc["components"]["schemas"]["Problem"];
+  expect(problem["properties"]["code"]["enum"]).toContain("request.invalid");
+  expect(problem["properties"]).not.toHaveProperty("title");
+  expect(problem["properties"]).not.toHaveProperty("detail");
+  expect(problem["additionalProperties"]).toBe(false);
+});
+
+test("no time field in the document is a number", () => {
+  const timeish = /(At|Ms|Time)$|^(ts|t|duration.*)$/;
+  const walk = (node: unknown, path: string) => {
+    if (Array.isArray(node)) node.forEach((n, i) => walk(n, `${path}/${i}`));
+    else if (node && typeof node === "object") {
+      const props = (node as Json)["properties"] as Json | undefined;
+      for (const [name, schema] of Object.entries(props ?? {})) {
+        if (timeish.test(name)) {
+          expect(["number", "integer"], `${path}/${name}`).not.toContain(
+            schema.type,
+          );
+        }
+      }
+      for (const [k, v] of Object.entries(node)) walk(v, `${path}/${k}`);
+    }
+  };
+  walk(checkedIn, "");
+});

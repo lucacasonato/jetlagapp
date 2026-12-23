@@ -1,0 +1,102 @@
+import type { Clock } from "@jetlag/time";
+import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
+import type { IdempotencyStore } from "./idempotency.ts";
+
+/** A signed-in person. Sessions are AUTH-01. */
+export interface UserPrincipal {
+  kind: "user";
+  userId: string;
+  emailVerified: boolean;
+  entitlements: readonly Entitlement[];
+  adminScopes: readonly AdminScope[];
+}
+
+/** A token that only reaches one game's upload routes (location, courier). */
+export interface ScopedTokenPrincipal {
+  kind: "scopedToken";
+  token: "location" | "courier";
+  userId: string;
+  gameId: string;
+}
+
+export type Principal = UserPrincipal | ScopedTokenPrincipal;
+
+/**
+ * Turns a request into a principal, or `null` when it carries no valid
+ * credentials. It must not throw for bad credentials.
+ * TODO(AUTH-01): opaque access tokens and sessions.
+ */
+export interface Authenticator {
+  authenticate(request: Request): Promise<Principal | null>;
+}
+
+export const anonymousAuthenticator: Authenticator = {
+  authenticate: () => Promise.resolve(null),
+};
+
+export interface GameRoles {
+  member: boolean;
+  currentHider: boolean;
+  currentSeeker: boolean;
+}
+
+/**
+ * Membership lookups for `room` and `game` policies. Returns `null` when the
+ * user has no access, which includes "does not exist".
+ * TODO(SRV-04): backed by the room and game actors.
+ */
+export interface AccessResolver {
+  roomRole?(userId: string, roomId: string): Promise<"owner" | "member" | null>;
+  gameRoles?(userId: string, gameId: string): Promise<GameRoles | null>;
+}
+
+export interface RateLimiter {
+  /** `false` means the caller is over the limit. */
+  allow(key: RateLimitKey, subject: string): Promise<boolean>;
+}
+
+/** Lets everything through. */
+export const unlimitedRateLimiter: RateLimiter = {
+  // TODO(AUTH-02): token buckets, persisted for auth-sensitive keys.
+  allow: () => Promise.resolve(true),
+};
+
+/** What the API layer needs from the rest of the server. */
+export interface ApiServices {
+  clock: Clock;
+  version: string;
+  authenticator: Authenticator;
+  access: AccessResolver;
+  rateLimiter: RateLimiter;
+  idempotency: IdempotencyStore;
+  /** Base URL of the problem `type` URIs. */
+  problemTypeBase: string;
+}
+
+/** Facts about a request that handlers and middleware may need. */
+export interface ApiContext {
+  services: ApiServices;
+  requestId: string;
+  /** Present for the requests of an authenticated viewer. */
+  principal: Principal | null;
+  /** Who the rate limiter counts when nobody is signed in. */
+  clientKey: string;
+  http: {
+    method: string;
+    /** Raw `Idempotency-Key` header, or `null`. */
+    idempotencyKey: string | null;
+    /** SHA-256 of method, path, query and body. `null` for read-only methods. */
+    fingerprint: string | null;
+  };
+  /** Written by the middleware, read by the HTTP edge. */
+  state: RequestState;
+}
+
+export interface RequestState {
+  /** The answer came from the idempotency store. */
+  replayed: boolean;
+  /** Router path of the matched procedure, such as `server.status`. */
+  route: string | null;
+  /** The error that made this a 5xx, for logging. */
+  internalError: unknown;
+}
