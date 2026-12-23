@@ -1,0 +1,384 @@
+// @jetlag/client's HTTP client (CLI-02a) against the real API stack with real
+// sessions: typed calls, idempotency keys, problems, and the refresh rule of
+// 05 §5.4. The fetch is the app's handler, so no network is involved.
+import {
+  type Api,
+  ApiProblemError,
+  createHttpClient,
+  isApiProblem,
+  memoryTokenStore,
+  NetworkError,
+  type StoredSession,
+  type TokenStore,
+  UUID_V7,
+} from "@jetlag/client";
+import {
+  assert,
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+} from "@std/assert";
+import { createApp } from "../server.ts";
+import { createTestAuth, signIn, type TestAuth } from "./testing.ts";
+
+const FAST_TIMERS = {
+  after: (_delay: Temporal.Duration, run: () => void) => {
+    const handle = setTimeout(run, 0);
+    return () => clearTimeout(handle);
+  },
+};
+
+function storedOf(
+  s: Awaited<ReturnType<typeof signIn>>,
+): StoredSession {
+  return {
+    userId: s.userId,
+    deviceId: s.deviceId,
+    accessToken: s.accessToken,
+    accessExpiresAt: s.accessExpiresAt.toString(),
+    refreshToken: s.refreshToken,
+    refreshExpiresAt: s.refreshExpiresAt.toString(),
+  };
+}
+
+interface Seen {
+  method: string;
+  path: string;
+  authorization: string | null;
+  key: string | null;
+  client: string | null;
+  body: string;
+}
+
+async function setup(options: {
+  /** Lets a test break the network around the app. */
+  wrap?: (
+    forward: (request: Request) => Promise<Response>,
+    seen: Seen[],
+  ) => (request: Request) => Promise<Response>;
+  tokens?: (initial: StoredSession) => TokenStore;
+  maxAttempts?: number;
+  serverSkew?: Temporal.Duration;
+} = {}) {
+  const t: TestAuth = createTestAuth();
+  const app = createApp({
+    logger: t.logger,
+    auth: t.auth,
+    api: { clock: t.clock },
+  });
+  const session = await signIn(t, { displayName: "Ada" });
+  const seen: Seen[] = [];
+  const forward = async (request: Request): Promise<Response> => {
+    seen.push({
+      method: request.method,
+      path: new URL(request.url).pathname,
+      authorization: request.headers.get("authorization"),
+      key: request.headers.get("idempotency-key"),
+      client: request.headers.get("x-client"),
+      body: await request.clone().text(),
+    });
+    return app.handler(request);
+  };
+  const fetcher = options.wrap?.(forward, seen) ?? forward;
+  const initial = storedOf(session);
+  const tokens = options.tokens?.(initial) ?? memoryTokenStore(initial);
+  // The device's clock follows the server's (by the fake clock), shifted by
+  // the skew. The monotonic clock moves only when the test says so.
+  let mono = Temporal.Duration.from({ seconds: 1 });
+  const local = {
+    wall: () =>
+      t.clock.now().subtract(
+        options.serverSkew ?? Temporal.Duration.from({ seconds: 0 }),
+      ),
+    mono: () => mono,
+  };
+  const advance = (d: Temporal.Duration) => {
+    t.clock.advance(d);
+    mono = mono.add(d);
+  };
+  const make = (over: { tokens?: TokenStore; maxAttempts?: number } = {}) =>
+    createHttpClient({
+      baseUrl: "http://localhost",
+      client: "test/1 (bundle 1)",
+      fetch: (request) => fetcher(request),
+      tokens: over.tokens ?? tokens,
+      local,
+      timers: FAST_TIMERS,
+      maxAttempts: over.maxAttempts ?? options.maxAttempts ?? 4,
+    });
+  return { t, app, session, seen, tokens, http: make(), make, advance };
+}
+
+const minutes = (n: number) => Temporal.Duration.from({ minutes: n });
+
+Deno.test("typed calls: the contract's routes work and carry X-Client and the bearer token", async () => {
+  const { http, seen, session } = await setup();
+  const me = await http.api.me.get();
+  assertEquals(me.displayName, "Ada");
+  assertEquals(me.userId, session.userId);
+  assertEquals(seen[0]!.authorization, `Bearer ${session.accessToken}`);
+  assertEquals(seen[0]!.client, "test/1 (bundle 1)");
+  // Reads carry no idempotency key.
+  assertEquals(seen[0]!.key, null);
+});
+
+Deno.test("every mutation carries a UUIDv7 Idempotency-Key, and a caller can supply it", async () => {
+  const { http, seen } = await setup();
+  await http.api.me.update({ displayName: "Ada L." });
+  await http.api.me.update({ displayName: "Ada Lovelace" });
+  const [a, b] = seen.map((s) => s.key);
+  assert(a !== null && UUID_V7.test(a));
+  assert(b !== null && UUID_V7.test(b));
+  assertNotEquals(a, b);
+
+  const key = "01924f4e-0000-7000-8000-00000000abcd";
+  await http.api.me.update({ displayName: "Ada" }, {
+    context: { idempotencyKey: key },
+  });
+  assertEquals(seen.at(-1)!.key, key);
+});
+
+Deno.test("a retry after a lost answer reuses the key, so the server runs the call once", async () => {
+  let failures = 1;
+  const { http, seen } = await setup({
+    wrap: (forward) => async (request) => {
+      const response = await forward(request);
+      if (request.method === "PATCH" && failures-- > 0) {
+        // The server did the work and the answer never arrived.
+        throw new TypeError("connection reset");
+      }
+      return response;
+    },
+  });
+  const me = await http.api.me.update({ displayName: "Ada L." });
+  assertEquals(me.displayName, "Ada L.");
+  const patches = seen.filter((s) => s.method === "PATCH");
+  assertEquals(patches.length, 2);
+  assertEquals(patches[0]!.key, patches[1]!.key);
+});
+
+Deno.test("a 503 with Retry-After is retried with the same key; other errors are not", async () => {
+  let unavailable = 2;
+  const { http, seen } = await setup({
+    wrap: (forward) => (request) => {
+      if (request.method === "PATCH" && unavailable-- > 0) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              type: "/problems/server",
+              status: 503,
+              code: "server.unavailable",
+              params: {},
+              requestId: "r1",
+            }),
+            {
+              status: 503,
+              headers: {
+                "content-type": "application/problem+json",
+                "retry-after": "5",
+              },
+            },
+          ),
+        );
+      }
+      return forward(request);
+    },
+  });
+  await http.api.me.update({ displayName: "Ada L." });
+  const keys = seen.filter((s) => s.method === "PATCH").map((s) => s.key);
+  assertEquals(
+    keys.length,
+    1,
+    "the two refused attempts never reached the app",
+  );
+  assertEquals(unavailable, -1);
+  const error = await assertRejects(
+    () => http.api.me.update({ displayName: "" }),
+    ApiProblemError,
+  );
+  assertEquals(error.code, "request.invalid");
+  assertEquals(error.status, 422);
+  assertEquals(error.problem.errors?.[0]?.pointer, "/displayName");
+});
+
+Deno.test("when the network never answers the call fails with NetworkError after the attempts", async () => {
+  let tries = 0;
+  const { http } = await setup({
+    wrap: () => () => {
+      tries++;
+      return Promise.reject(new TypeError("offline"));
+    },
+    maxAttempts: 3,
+  });
+  const error = await assertRejects(() => http.api.me.get());
+  assert(error instanceof NetworkError);
+  assertEquals(tries, 3);
+});
+
+Deno.test("without a session the server's 401 arrives as a problem", async () => {
+  const { make } = await setup();
+  const http = make({ tokens: memoryTokenStore() });
+  const error = await assertRejects(() => http.api.me.get());
+  assert(isApiProblem(error, "auth.unauthenticated"));
+});
+
+Deno.test("an access token about to expire is refreshed first, and the new pair is saved before it is used", async () => {
+  const log: string[] = [];
+  const { http, advance, tokens, session } = await setup({
+    tokens: (initial) => {
+      const inner = memoryTokenStore(initial);
+      return {
+        load: () => inner.load(),
+        clear: () => inner.clear(),
+        save: async (s) => {
+          await inner.save(s);
+          log.push(
+            s.refreshAttemptKey === undefined
+              ? `save ${s.accessToken === session.accessToken ? "old" : "new"}`
+              : "save attempt",
+          );
+        },
+      };
+    },
+    wrap: (forward) => (request) => {
+      const path = new URL(request.url).pathname;
+      const bearer = request.headers.get("authorization")?.slice(7);
+      log.push(
+        `${path} ${
+          bearer === undefined
+            ? "-"
+            : bearer === session.accessToken
+            ? "old"
+            : "new"
+        }`,
+      );
+      return forward(request);
+    },
+  });
+  advance(minutes(14).add({ seconds: 45 }));
+  const me = await http.api.me.get();
+  assertEquals(me.displayName, "Ada");
+  assertEquals(log, [
+    "save attempt",
+    "/v1/auth/refresh -",
+    "save new",
+    "/v1/me new",
+  ]);
+  const stored = (await tokens.load())!;
+  assertNotEquals(stored.accessToken, session.accessToken);
+  assertNotEquals(stored.refreshToken, session.refreshToken);
+  assertEquals(stored.refreshAttemptKey, undefined);
+});
+
+Deno.test("a refresh whose answer was lost is retried with the same token and key and gets the same tokens", async () => {
+  let drop = true;
+  const { http, seen, advance, tokens, session } = await setup({
+    wrap: (forward) => async (request) => {
+      const response = await forward(request);
+      if (new URL(request.url).pathname === "/v1/auth/refresh" && drop) {
+        drop = false;
+        throw new TypeError("connection reset");
+      }
+      return response;
+    },
+  });
+  advance(minutes(16));
+  assertEquals((await http.api.me.get()).displayName, "Ada");
+  const refreshes = seen.filter((s) => s.path === "/v1/auth/refresh");
+  assertEquals(refreshes.length, 2);
+  assertEquals(refreshes[0]!.key, refreshes[1]!.key);
+  assertEquals(refreshes[0]!.body, refreshes[1]!.body);
+  assertEquals(
+    (await tokens.load())!.refreshToken === session.refreshToken,
+    false,
+  );
+  // The session survived: it was not treated as a reuse of a stolen token.
+  advance(minutes(16));
+  assertEquals((await http.api.me.get()).displayName, "Ada");
+});
+
+Deno.test("after a restart in the middle of a refresh, the stored key is reused", async () => {
+  let drop = true;
+  const { make, seen, advance, tokens } = await setup({
+    wrap: (forward) => async (request) => {
+      const response = await forward(request);
+      if (new URL(request.url).pathname === "/v1/auth/refresh" && drop) {
+        drop = false;
+        throw new TypeError("app killed");
+      }
+      return response;
+    },
+    maxAttempts: 1,
+  });
+  const first = make();
+  advance(minutes(16));
+  await assertRejects(() => first.api.me.get(), NetworkError);
+  const pending = (await tokens.load())!;
+  assert(pending.refreshAttemptKey !== undefined);
+
+  // A new process: same store, same old refresh token, same key.
+  const second = make();
+  assertEquals((await second.api.me.get()).displayName, "Ada");
+  const refreshes = seen.filter((s) => s.path === "/v1/auth/refresh");
+  assertEquals(refreshes.length, 2);
+  assertEquals(refreshes[1]!.key, pending.refreshAttemptKey);
+});
+
+Deno.test("a token the server refuses triggers one refresh and the call is repeated with the same key", async () => {
+  const { make, seen, tokens, session } = await setup({
+    tokens: (initial) =>
+      memoryTokenStore({ ...initial, accessToken: "not-a-token" }),
+  });
+  const http = make();
+  const me = await http.api.me.update({ displayName: "Ada L." });
+  assertEquals(me.displayName, "Ada L.");
+  const patches = seen.filter((s) => s.method === "PATCH");
+  assertEquals(patches.length, 2);
+  assertEquals(patches[0]!.authorization, "Bearer not-a-token");
+  assertEquals(patches[0]!.key, patches[1]!.key);
+  assertNotEquals(patches[1]!.authorization, `Bearer ${session.accessToken}`);
+  assertEquals((await tokens.load())!.accessToken !== "not-a-token", true);
+});
+
+Deno.test("a revoked session ends: the store is cleared and listeners hear it", async () => {
+  const { http, t, advance, tokens, session } = await setup();
+  await t.auth.sessions.logout(session.refreshToken);
+  assertEquals((await http.auth.state()).kind, "signed_in");
+  const states: string[] = [];
+  http.auth.onChange((s) => states.push(s.kind));
+  advance(minutes(16));
+  const error = await assertRejects(() => http.api.me.get());
+  assert(isApiProblem(error, "auth.refresh_invalid"));
+  assertEquals(states, ["signed_out"]);
+  assertEquals(await tokens.load(), null);
+  assertEquals((await http.auth.state()).kind, "signed_out");
+});
+
+Deno.test("signOut ends the session on the server and on the device", async () => {
+  const { http, make, tokens, session } = await setup();
+  await http.signOut();
+  assertEquals(await tokens.load(), null);
+  // The refresh token no longer works.
+  const again = make({ tokens: memoryTokenStore(storedOf(session)) });
+  const error = await assertRejects(() => again.auth.refresh());
+  assert(isApiProblem(error, "auth.refresh_invalid"));
+});
+
+Deno.test("clock sync over HTTP: the offset is a Temporal.Duration against the server's time", async () => {
+  const { http, advance } = await setup({
+    serverSkew: Temporal.Duration.from({ seconds: 5 }),
+  });
+  assertEquals(http.serverClock.status(), "unverified");
+  await http.syncClock();
+  assertEquals(http.serverClock.status(), "verified");
+  const offset = http.serverClock.offset();
+  assert(offset instanceof Temporal.Duration);
+  assertEquals(offset.toString(), "PT5S");
+  // The device clock keeps its own time; the estimate follows the monotonic clock.
+  advance(Temporal.Duration.from({ seconds: 3 }));
+  assertEquals(http.serverClock.offset().toString(), "PT5S");
+});
+
+// The client type is the contract's: this fails to compile if it drifts.
+const _typed = (api: Api) => api.me.get();
+void _typed;

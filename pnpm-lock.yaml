@@ -349,9 +349,27 @@ importers:
       '@capacitor/core':
         specifier: 9.2.1
         version: 9.2.1
+      '@jetlag/api':
+        specifier: workspace:*
+        version: link:../api
       '@jetlag/bridge':
         specifier: workspace:*
         version: link:../bridge
+      '@jetlag/time':
+        specifier: workspace:*
+        version: link:../time
+      '@orpc/client':
+        specifier: 1.17.4
+        version: 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/contract':
+        specifier: 1.17.4
+        version: 1.17.4(@opentelemetry/api@1.10.0)
+      '@orpc/openapi-client':
+        specifier: 1.17.4
+        version: 1.17.4(@opentelemetry/api@1.10.0)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/fixtures:
     dependencies:
@@ -556,6 +574,10 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@jetlag/client':
+        specifier: workspace:*
+        version: link:../packages/client
 
   tools/backup:
     dependencies:

@@ -11,6 +11,12 @@
   },
   "dependencies": {
     "@capacitor/core": "9.2.1",
-    "@jetlag/bridge": "workspace:*"
+    "@jetlag/api": "workspace:*",
+    "@jetlag/bridge": "workspace:*",
+    "@jetlag/time": "workspace:*",
+    "@orpc/client": "1.17.4",
+    "@orpc/contract": "1.17.4",
+    "@orpc/openapi-client": "1.17.4",
+    "zod": "4.6.7"
   }
 }
