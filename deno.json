@@ -35,7 +35,7 @@
     "check:fmt": "deno fmt --check",
     "check:lint": "deno lint",
     "check:types": "deno check packages server tools pipelines workers vitest.config.ts",
-    "check:test": "deno test --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=CI --allow-run=ffmpeg,ffprobe,vipsthumbnail,vipsheader server tools pipelines workers packages/geo/src/determinism_test.ts"
+    "check:test": "deno test --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=CI --allow-run=ffmpeg,ffprobe,vipsthumbnail,vipsheader server tools pipelines workers packages/geo/src/determinism_test.ts packages/fixtures/test/real-map-deno_test.ts"
   },
   "fmt": {
     "exclude": [
@@ -47,6 +47,8 @@
       "packages/tokens/src/generated",
       "packages/tokens/dist",
       "packages/geo/test/files/fixtures",
+      "packages/fixtures/maps",
+      "pipelines/maps/runner/fixtures/monaco/sources",
       "tools/i18n/fixtures/sample.generated.ts",
       "apps/ios",
       "apps/android",

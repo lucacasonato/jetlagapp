@@ -67,6 +67,8 @@ export {
 export type { CardFixture, CardInRoom, CardKeys, MessageArg } from "./cards.ts";
 export { FIXTURE_MAP_SEED, loadFixtureMap, loadSmallMap } from "./map.ts";
 export type { FixtureMap, MapGenerator, SyntheticPreset } from "./map.ts";
+export { loadRealMap, REAL_MAP_PINS } from "./real-map.ts";
+export type { RealFixtureMap, RealMapName, RealMapReader } from "./real-map.ts";
 export {
   FIX_INTERVAL_SECONDS,
   fixtureRoute,

@@ -1,7 +1,9 @@
 import {
   type FixtureMap,
   loadFixtureMap,
+  loadRealMap,
   type MapGenerator,
+  type RealFixtureMap,
   type SyntheticPreset,
 } from "@jetlag/fixtures";
 
@@ -20,4 +22,27 @@ export async function galleryFixtureMap(
   const load = Object.values(generators)[0];
   if (load === undefined) throw new Error("map generator not found");
   return await loadFixtureMap({ preset, generator: await load() });
+}
+
+// The real fixture map (MAP-08) is a directory of content-addressed files.
+// Vite serves them as URLs, and the loader checks every file against the
+// pinned manifest hash.
+const realMapFiles = import.meta.glob<string>(
+  "../../../packages/fixtures/maps/monaco/[0-9a-f]*",
+  { query: "?url", import: "default" },
+);
+
+/** The Monaco fixture map, fetched from the dev server or the build output. */
+export function galleryRealMap(): Promise<RealFixtureMap> {
+  return loadRealMap({
+    reader: async (name) => {
+      const entry = Object.entries(realMapFiles).find(([path]) =>
+        path.endsWith(`/${name}`)
+      );
+      if (entry === undefined) throw new Error(`${name} is not in the bundle`);
+      const response = await fetch(await entry[1]());
+      if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+      return new Uint8Array(await response.arrayBuffer());
+    },
+  });
 }
