@@ -47,6 +47,12 @@ commits it and merges it. Follow these rules strictly.
   `brew`, global installs, or change system settings. If you need a system
   tool that's missing, stop and report what you need.
 - **No network in tests.** Tests must be deterministic.
+- **Svelte:** don't export types from `.svelte` files (`<script module>` or
+  `export type`): `deno check` only sees a component's default export. Put
+  shared types in a `.ts` file next to the component and re-export them from
+  `index.ts`.
+- **Worktrees:** never copy a worktree directory; its `.git` file points at
+  the shared git directory, so git commands in the copy change the original.
 - **Code rules from the plan:** TypeScript strict. Temporal for time, no
   `Date`/`Date.now`/epoch numbers in `packages/` or `server/`. No
   `Math.random` in rules code. No visible string literals in UI code (message
@@ -57,14 +63,22 @@ commits it and merges it. Follow these rules strictly.
      origin/main` (commit nothing; if you have uncommitted changes, use
      `git stash`, rebase, `git stash pop`, and resolve conflicts in your own
      files).
-  2. Then run the full `deno task check` and the full `pnpm check` on that
+  2. Clear local state that can hide errors: delete every `node_modules`
+     directory in the worktree (`find . -name node_modules -type d -prune
+     -exec rm -rf {} +`) and the caches (`.vite`, `.vitest-cache`,
+     `.svelte-kit`, `.pnpm-task-run-state-v1`, `*.tsbuildinfo`), then run
+     `pnpm install --frozen-lockfile`. A long-lived worktree's install has
+     passed checks that fail on a fresh clone. (If your task adds a
+     dependency, update the lockfile with `pnpm install` first, then still
+     do this clean frozen install before the final checks.)
+  3. Then run the full `deno task check` and the full `pnpm check` on that
      tree, after your last edit, and make them pass. A partial run, a run
      from before your last edit, or a run of only your own files does not
      count.
-  3. A failure is not "pre-existing" unless you checked that it also fails
+  4. A failure is not "pre-existing" unless you checked that it also fails
      on a clean origin/main. If it does, say so with the command and output.
      If it doesn't, it's yours to fix.
-  4. If a check can't run here (missing tool, machine overloaded), say which
+  5. If a check can't run here (missing tool, machine overloaded), say which
      one and why, and report "Done when: no" — not "yes with a caveat".
   Don't claim something works unless you ran it after your final change.
 
