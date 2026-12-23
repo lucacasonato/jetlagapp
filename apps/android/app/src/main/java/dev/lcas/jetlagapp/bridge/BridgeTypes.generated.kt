@@ -339,8 +339,15 @@ data class LocalNotification(
     val fireAt: InstantString,
     val messageKey: String,
     val args: MessageArgs,
+    /**
+     * Notification category: "deadline" for reminders, otherwise "game" or "chat". Also picks the Android channel and the iOS interruption level.
+     */
     val category: String,
     val threadId: String,
+    /**
+     * Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.
+     */
+    val collapseId: String? = null,
 )
 
 @Serializable

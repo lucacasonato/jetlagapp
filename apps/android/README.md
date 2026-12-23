@@ -75,3 +75,28 @@ the version code.
 | `ANDROID_UPLOAD_KEY_ALIAS` | `upload`, or whatever alias was used |
 | `ANDROID_UPLOAD_KEY_PASSWORD` | key password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | the whole service account JSON key |
+
+## Notifications and exact alarms
+
+Deadline reminders (two minutes and thirty seconds before a deadline, at the
+deadline, then every two minutes) are local alarms, so they work without signal.
+The app declares `SCHEDULE_EXACT_ALARM` so they fire on time. If the user
+withholds it, they still fire, but Android may delay them by minutes.
+
+Notification channels follow 03 §7.2. The server sends `deadlines`, `game` or
+`chat` plus the push id, and `push/Channels.kt` picks the final channel from
+the push id (for example `turn` for "seeking has started"). The server needs no
+change.
+
+### Play Console justification for `SCHEDULE_EXACT_ALARM` (draft)
+
+_Draft for the product owner. Check it before it goes into the Play Console form._
+
+> Jet Lag is a real-world hide-and-seek game played in teams. Players have a
+> timed deadline to answer a question, and the game clock keeps running until
+> they answer. The app schedules reminders for these deadlines (two minutes
+> before, thirty seconds before, at the deadline, then every two minutes), so a
+> player with no mobile signal still gets warned. A reminder that arrives
+> minutes late defeats its purpose and costs the player game time. The alarms
+> only notify the user. They do not run background work or wake the app for any
+> other purpose.

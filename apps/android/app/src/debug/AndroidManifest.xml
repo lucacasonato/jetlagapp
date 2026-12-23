@@ -3,5 +3,15 @@
   <!-- Debug only: live reload against a dev server on the LAN (05 §10.6.2). -->
   <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-  <application android:networkSecurityConfig="@xml/network_security_config" />
+  <application android:networkSecurityConfig="@xml/network_security_config">
+    <!-- Debug only: the local push driver's broadcast (05 §17.4). Sent with
+         `adb shell am broadcast`, whose shell user may reach exported receivers. -->
+    <receiver
+      android:name=".push.DevPushReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="app.jetlag.debug.DEV_PUSH" />
+      </intent-filter>
+    </receiver>
+  </application>
 </manifest>

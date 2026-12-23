@@ -13,6 +13,9 @@ import { LIVE_UPDATE_PLUGIN_NAME } from "./live-update/port.ts";
 import type { LiveUpdatePort } from "./live-update/port.ts";
 import { createLiveUpdateState } from "./live-update/state.ts";
 import type { KeyValueStorage } from "./live-update/state.ts";
+import { createNativePushModule } from "./notifications/module.ts";
+import { PUSH_PLUGIN_NAME } from "./notifications/port.ts";
+import type { PushPort } from "./notifications/port.ts";
 
 export interface NativeStartOptions {
   /** `https://api.example/v1/app/bundle` */
@@ -42,6 +45,7 @@ export async function startNative(
   const globals = globalThis as unknown as Globals;
   const port = registerPlugin<LiveUpdatePort>(LIVE_UPDATE_PLUGIN_NAME);
   const plugin = registerPlugin<NativeBridgePlugin>(NATIVE_PLUGIN_NAME);
+  const pushPort = registerPlugin<PushPort>(PUSH_PLUGIN_NAME);
 
   let settle!: (outcome: BootOutcome) => void;
   const booted = new Promise<BootOutcome>((resolve) => (settle = resolve));
@@ -53,11 +57,14 @@ export async function startNative(
   try {
     bridge = await createNativeBridge({
       plugin,
-      modules: [createLiveUpdateModule({
-        port,
-        channel: options.channel,
-        booted,
-      })],
+      modules: [
+        createLiveUpdateModule({
+          port,
+          channel: options.channel,
+          booted,
+        }),
+        createNativePushModule({ port: pushPort }),
+      ],
     });
   } catch (error) {
     // No `ready()`: the plugin rolls back to the built-in bundle after its

@@ -7,3 +7,6 @@
 // NSAllowsLocalNetworking to the built Info.plist for plain-http live reload.
 // Release builds never get it.
 JETLAG_DEBUG_LOCAL_NETWORKING = YES
+
+// APNs environment of the app's entitlement (05 §7.1).
+JETLAG_APS_ENVIRONMENT = development

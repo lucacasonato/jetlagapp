@@ -1,6 +1,215 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "native.channel.chat.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messages from your team."
+          }
+        }
+      }
+    },
+    "native.channel.chat.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat"
+          }
+        }
+      }
+    },
+    "native.channel.curses.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curses cast and curse timers."
+          }
+        }
+      }
+    },
+    "native.channel.curses.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curses"
+          }
+        }
+      }
+    },
+    "native.channel.deadlines.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deadlines that need an answer from you soon."
+          }
+        }
+      }
+    },
+    "native.channel.deadlines.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deadlines"
+          }
+        }
+      }
+    },
+    "native.channel.game_events.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts, pauses, game days and results."
+          }
+        }
+      }
+    },
+    "native.channel.game_events.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Game events"
+          }
+        }
+      }
+    },
+    "native.channel.lobby.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Players joining and getting ready."
+          }
+        }
+      }
+    },
+    "native.channel.lobby.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lobby"
+          }
+        }
+      }
+    },
+    "native.channel.questions.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions asked and answers received."
+          }
+        }
+      }
+    },
+    "native.channel.questions.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questions"
+          }
+        }
+      }
+    },
+    "native.channel.system.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenance and other app notices."
+          }
+        }
+      }
+    },
+    "native.channel.system.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App notices"
+          }
+        }
+      }
+    },
+    "native.channel.tracker.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location sharing stopped and needs your attention."
+          }
+        }
+      }
+    },
+    "native.channel.tracker.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location sharing"
+          }
+        }
+      }
+    },
+    "native.channel.turn.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When it is your side's turn to act."
+          }
+        }
+      }
+    },
+    "native.channel.turn.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your turn"
+          }
+        }
+      }
+    },
+    "native.notification.action.review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        }
+      }
+    },
     "native.permission.notifications" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8,6 +217,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notifications tell you about deadlines and game events."
+          }
+        }
+      }
+    },
+    "native.reminder.answer.overdue.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your answer to %1$@ is overdue. Your clock is paused until it arrives."
+          }
+        }
+      }
+    },
+    "native.reminder.answer.overdue.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer overdue"
+          }
+        }
+      }
+    },
+    "native.reminder.answer.stillOverdue.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still overdue: answer %1$@."
+          }
+        }
+      }
+    },
+    "native.reminder.answer.stillOverdue.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer still overdue"
+          }
+        }
+      }
+    },
+    "native.reminder.answer.thirtySeconds.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thirty seconds left to answer %1$@."
+          }
+        }
+      }
+    },
+    "native.reminder.answer.thirtySeconds.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer due now"
+          }
+        }
+      }
+    },
+    "native.reminder.answer.twoMinutes.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two minutes left to answer %1$@."
+          }
+        }
+      }
+    },
+    "native.reminder.answer.twoMinutes.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer due soon"
           }
         }
       }

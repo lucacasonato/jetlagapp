@@ -1,3 +1,6 @@
 #include "Base.xcconfig"
 
 JETLAG_DEBUG_LOCAL_NETWORKING = NO
+
+// APNs environment of the app's entitlement (05 §7.1).
+JETLAG_APS_ENVIRONMENT = production

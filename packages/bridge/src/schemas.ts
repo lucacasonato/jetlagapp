@@ -311,8 +311,15 @@ export const LocalNotification = named(
     fireAt: InstantString,
     messageKey: z.string(),
     args: MessageArgs,
-    category: z.string(),
+    category: z.string().meta({
+      description:
+        'Notification category: "deadline" for reminders, otherwise "game" or "chat". Also picks the Android channel and the iOS interruption level.',
+    }),
     threadId: z.string(),
+    collapseId: z.string().optional().meta({
+      description:
+        "Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.",
+    }),
   }),
 );
 export type LocalNotification = z.infer<typeof LocalNotification>;

@@ -1,1 +1,14 @@
-{}
+{
+  "native.reminder.answer.overdue.body": [
+    "question: string"
+  ],
+  "native.reminder.answer.stillOverdue.body": [
+    "question: string"
+  ],
+  "native.reminder.answer.thirtySeconds.body": [
+    "question: string"
+  ],
+  "native.reminder.answer.twoMinutes.body": [
+    "question: string"
+  ]
+}

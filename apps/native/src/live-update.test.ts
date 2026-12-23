@@ -53,7 +53,13 @@ describe("the bridge plugin", () => {
     for (const text of [read(SWIFT_PLUGIN), read(KOTLIN_PLUGIN)]) {
       const ids = [...text.matchAll(/"([a-zA-Z]+(?:\.[a-zA-Z]+)*\.v\d+)"/g)]
         .map((m) => m[1]);
-      expect(ids).toEqual(["liveUpdate.v1"]);
+      expect(ids).toEqual([
+        "liveUpdate.v1",
+        "push.events.v1",
+        "push.local.v1",
+        "push.permission.v1",
+        "push.register.v1",
+      ]);
       for (const id of ids) expect(ALL_CAPABILITIES).toContain(id);
     }
   });
