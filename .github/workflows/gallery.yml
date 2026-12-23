@@ -85,23 +85,25 @@ jobs:
       - name: Interaction
         run: pnpm --filter @jetlag/gallery run test:interaction
         timeout-minutes: 8
-      # Baselines are per platform and only the Linux ones are committed, so
-      # they must be made here. While none are committed (or when asked to
-      # regenerate), the step writes them and uploads them instead of
-      # comparing. Commit them from the artifact to turn the comparison on.
-      # TODO(DS-02): remove the bootstrap once the baselines are committed.
+      # Baselines are per platform and only the Linux ones are committed. Until
+      # they are committed, visual regression does not run on pull requests or
+      # pushes: it only writes the baselines on a manual run with
+      # `update_baselines`, and uploads them to commit.
+      # TODO(DS-02): commit the baselines and compare on every run.
+      - name: Visual regression skipped until baselines are committed
+        if: ${{ !inputs.update_baselines && hashFiles('apps/gallery/e2e/__screenshots__/**/*-linux/**') == '' }}
+        run: echo "::notice::Visual regression is skipped until the Linux baselines are committed"
       - name: Visual regression
+        if: ${{ inputs.update_baselines || hashFiles('apps/gallery/e2e/__screenshots__/**/*-linux/**') != '' }}
         timeout-minutes: 10
         run: |
-          if [ "${{ inputs.update_baselines }}" = "true" ] \
-            || ! ls apps/gallery/e2e/__screenshots__/*-linux >/dev/null 2>&1; then
-            echo "::warning::Writing visual baselines instead of comparing them"
+          if [ "${{ inputs.update_baselines }}" = "true" ]; then
             pnpm --filter @jetlag/gallery run test:vr:update
           else
             pnpm --filter @jetlag/gallery run test:vr
           fi
       - name: Upload baselines
-        if: always() && (inputs.update_baselines || hashFiles('apps/gallery/e2e/__screenshots__/**/*-linux/**') == '')
+        if: always() && inputs.update_baselines
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         timeout-minutes: 3
         with:
