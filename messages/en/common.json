@@ -1,3 +1,27 @@
 {
-  "common.state.loading": "Loading"
+  "common.state.loading": "Loading",
+  "common.action.clear": "Clear",
+  "common.action.cancel": "Cancel",
+  "common.action.confirm": "Confirm",
+  "common.hint.holdToConfirm": "Hold to confirm",
+  "common.field.required": "Required",
+  "common.field.counter": "{$count :integer} of {$max :integer}",
+  "common.state.verifying": "Verifying",
+  "common.select.choose": "Choose",
+  "common.select.noMatches": "No matches",
+  "common.checklist.unchecked": "Not done",
+  "common.checklist.checked": "Done",
+  "common.checklist.pass": "Passed",
+  "common.checklist.fail": "Failed",
+  "common.checklist.unknown": "Can't check",
+  "common.checklist.needsEvidence": "Needs evidence",
+  "common.checklist.computed": "Computed · map {$version}",
+  "a11y.field.limitReached": "Character limit reached",
+  "a11y.stepper.increase": "Increase {$label}",
+  "a11y.stepper.decrease": "Decrease {$label}",
+  "a11y.confirm.prompt": "{$label}: confirm or cancel",
+  "a11y.codeInput.digit": "Digit {$position} of {$length}",
+  "a11y.codeInput.character": "Character {$position} of {$length}",
+  "a11y.codeInput.complete": "Code complete",
+  "a11y.search.results": ".input {$count :integer} .match $count 0 {{No suggestions}} one {{{$count} suggestion}} * {{{$count} suggestions}}"
 }

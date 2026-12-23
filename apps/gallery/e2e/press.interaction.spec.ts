@@ -1,0 +1,154 @@
+import { expect, type Page, test } from "@playwright/test";
+import type { GalleryGlobals } from "../src/globals.ts";
+import { openStory } from "./stories.ts";
+
+// Press feedback and look scoping of Pressable (04 §3.2). The ripple needs
+// motion, so these tests turn the reduced-motion default of the config off.
+// Chromium only: the Web Animations behaviour is the same in every engine and
+// the suite should stay quick.
+test.skip(
+  ({ browserName }) => browserName !== "chromium",
+  "press feedback is checked in Chromium",
+);
+
+const SIZE = [800, 900] as const;
+
+async function open(
+  page: Page,
+  id: string,
+  globals: Partial<GalleryGlobals>,
+): Promise<void> {
+  await openStory(
+    page,
+    { id, title: id, name: id },
+    { name: id, globals, viewport: SIZE },
+  );
+}
+
+test.describe("Android ripple", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  });
+
+  test("starts at the pointer and goes away after release", async ({ page }) => {
+    await open(page, "foundations-pressable--default", { look: "android" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    const x = box.x + 12;
+    const y = box.y + 10;
+    const ripples = button.locator(".wp-ripple");
+    await expect(ripples).toHaveCount(0);
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect(ripples).toHaveCount(1);
+    // The ripple grows around the pointer, not around the centre.
+    await expect
+      .poll(async () => {
+        const r = (await ripples.boundingBox())!;
+        return [
+          Math.round(r.x + r.width / 2 - x),
+          Math.round(r.y + r.height / 2 - y),
+        ];
+      })
+      .toEqual([0, 0]);
+
+    // Held: it stays. Released: it finishes, fades, and is removed.
+    await page.mouse.up();
+    await expect(ripples).toHaveCount(0);
+  });
+
+  test("a quick tap and several presses each make a ripple", async ({ page }) => {
+    await open(page, "foundations-pressable--default", { look: "android" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const ripples = button.locator(".wp-ripple");
+    await button.click();
+    await button.click();
+    await expect(ripples).toHaveCount(2);
+    await expect(ripples).toHaveCount(0);
+  });
+
+  test("the keyboard starts it from the centre", async ({ page }) => {
+    await open(page, "foundations-pressable--default", { look: "android" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    await button.focus();
+    await page.keyboard.down("Enter");
+    const ripples = button.locator(".wp-ripple");
+    await expect(ripples).toHaveCount(1);
+    const r = (await ripples.boundingBox())!;
+    expect(Math.abs(r.x + r.width / 2 - (box.x + box.width / 2))).toBeLessThan(
+      2,
+    );
+    await page.keyboard.up("Enter");
+  });
+
+  test("reduced motion has no ripple", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "foundations-pressable--default", { look: "android" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    await button.click();
+    await expect(button.locator(".wp-ripple")).toHaveCount(0);
+  });
+});
+
+test.describe("iOS fade", () => {
+  test("is held while pressed and cancelled by moving off", async ({ page }) => {
+    await open(page, "foundations-pressable--default", { look: "ios" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await page.mouse.down();
+    await expect(button).toHaveAttribute("data-held", "true");
+    await page.mouse.move(box.x - 40, box.y - 40);
+    await expect(button).not.toHaveAttribute("data-held", "true");
+    await page.mouse.up();
+  });
+
+  test("a quick tap is still shown for the minimum time, then released", async ({ page }) => {
+    await open(page, "foundations-pressable--default", { look: "ios" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    // Time the fade inside the page, so a slow test runner does not matter.
+    await button.evaluate((el) => {
+      const w = window as unknown as { __held: number[] };
+      w.__held = [];
+      let start: number | undefined;
+      new MutationObserver(() => {
+        const on = el.hasAttribute("data-held");
+        if (on && start === undefined) start = performance.now();
+        if (!on && start !== undefined) {
+          w.__held.push(performance.now() - start);
+          start = undefined;
+        }
+      }).observe(el, { attributes: true, attributeFilter: ["data-held"] });
+    });
+    await button.click();
+    await expect.poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { __held: number[] }).__held.length
+      )
+    ).toBe(1);
+    const [held] = await page.evaluate(() =>
+      (window as unknown as { __held: number[] }).__held
+    );
+    expect(held).toBeGreaterThanOrEqual(90);
+  });
+});
+
+test("nested looks: the nearest look wins", async ({ page }) => {
+  for (const look of ["ios", "android", "web"] as const) {
+    await open(page, "foundations-pressable--looks", { look });
+    const buttons = page.getByRole("button");
+    await expect(buttons).toHaveCount(3);
+    await expect(buttons.nth(0)).toHaveAttribute("data-look", "ios");
+    await expect(buttons.nth(1)).toHaveAttribute("data-look", "android");
+    await expect(buttons.nth(2)).toHaveAttribute("data-look", "web");
+    // The tokens follow too: the web row is not rounded like the iOS one.
+    const radius = (index: number) =>
+      buttons.nth(index).locator("xpath=..").evaluate((el) =>
+        getComputedStyle(el).getPropertyValue("--wp-radius-button")
+      );
+    expect(await radius(0)).toBe("9999px");
+    expect(await radius(2)).toBe("10px");
+  }
+});

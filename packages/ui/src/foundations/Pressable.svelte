@@ -1,8 +1,15 @@
 <!--
   The base for everything that can be pressed (04 §5.1): press, hover, focus
   and disabled states, a hit area of at least 48 px, and the look's own press
-  feedback (iOS fades, Android ripples, web tints). It draws no background of
-  its own: buttons, list rows and chips build on it.
+  feedback. It draws no background of its own: buttons, list rows and chips
+  build on it.
+
+  Press feedback follows the nearest look, which the control writes as its own
+  `data-look`: iOS fades the whole control and keeps the fade for at least the
+  `--wp-motion-press-min` token, so a quick tap is seen; Android grows a
+  ripple from the touch point (from the centre for the keyboard) and lets it
+  finish before it fades; the web tints with a state layer. With reduced
+  motion there is no ripple, only the state layer.
 
   Name it with `label` when its content has no text of its own (an icon).
   A parent can set `--wp-pressable-bg` and `--wp-pressable-fg` to colour it.
@@ -12,8 +19,16 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { getMessagesContext } from "../context/messages.ts";
+  import { useLook } from "../context/look.ts";
+  import { getOptionalThemeContext } from "../context/theme.ts";
   import type { TextContent } from "../msg.ts";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
+  import {
+    isInside,
+    parseDuration,
+    pointInside,
+    rippleTransform,
+  } from "./ripple.ts";
 
   interface Props {
     onPress?: (() => void) | undefined;
@@ -50,6 +65,8 @@
   }: Props = $props();
 
   const messages = getMessagesContext();
+  const look = useLook();
+  const theme = getOptionalThemeContext();
 
   const reason = $derived(
     disabled && disabledReason !== undefined
@@ -66,17 +83,149 @@
       .join(" ") || undefined,
   );
 
+  let layer = $state<HTMLSpanElement>();
+  // iOS: the pressed fade, held for the minimum time.
+  let held = $state(false);
+
   function press(): void {
     if (!inert) onPress?.();
   }
+
+  function reducedMotion(): boolean {
+    const motion = theme?.motion ?? "system";
+    if (motion === "reduced") return true;
+    return motion === "system" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  /** Reads a duration token in milliseconds from the control's own scope. */
+  function token(target: Element, name: string, fallback: number): number {
+    return parseDuration(getComputedStyle(target).getPropertyValue(name), fallback);
+  }
+
+  // One ripple per press. It expands for at least the expand duration, and
+  // fades only when that is over and the press has ended.
+  interface Ripple {
+    released: boolean;
+    expanded: boolean;
+    fade(): void;
+  }
+
+  function startRipple(target: HTMLButtonElement, origin: "pointer" | "centre", event?: PointerEvent): Ripple | undefined {
+    if (layer === undefined || reducedMotion()) return undefined;
+    const rect = target.getBoundingClientRect();
+    const box = { width: rect.width, height: rect.height };
+    const at = origin === "pointer" && event !== undefined
+      ? pointInside(event, rect)
+      : { x: box.width / 2, y: box.height / 2 };
+    const node = document.createElement("span");
+    node.className = "wp-ripple";
+    layer.append(node);
+    const expand = token(target, "--wp-motion-ripple-expand", 450);
+    const fadeMs = token(target, "--wp-motion-ripple-fade", 150);
+    const state: Ripple = {
+      released: false,
+      expanded: false,
+      fade() {
+        if (!state.released || !state.expanded) return;
+        node
+          .animate({ opacity: [1, 0] }, { duration: fadeMs, easing: "linear", fill: "forwards" })
+          .finished.then(() => node.remove(), () => node.remove());
+      },
+    };
+    node
+      .animate(
+        { transform: [rippleTransform(at, box, 0.01), rippleTransform(at, box, 1)] },
+        { duration: expand, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" },
+      )
+      .finished.then(() => {
+        state.expanded = true;
+        state.fade();
+      }, () => node.remove());
+    return state;
+  }
+
+  $effect(() => {
+    const target = element;
+    if (target === undefined || inert) return;
+    const android = look.value === "android";
+    const ios = look.value === "ios";
+    let current: Ripple | undefined;
+    let minTimer: ReturnType<typeof setTimeout> | undefined;
+    let minDone = true;
+    let released = true;
+
+    const end = (): void => {
+      if (current !== undefined) {
+        current.released = true;
+        current.fade();
+        current = undefined;
+      }
+      released = true;
+      if (minDone) held = false;
+    };
+    // Dragging off the control cancels the press (the click will not follow).
+    const cancel = (): void => {
+      clearTimeout(minTimer);
+      minDone = true;
+      end();
+      held = false;
+    };
+    const down = (event: PointerEvent): void => {
+      if (event.button !== 0) return;
+      if (android) current = startRipple(target, "pointer", event);
+      if (ios) {
+        held = true;
+        released = false;
+        minDone = false;
+        clearTimeout(minTimer);
+        minTimer = setTimeout(() => {
+          minDone = true;
+          if (released) held = false;
+        }, token(target, "--wp-motion-press-min", 100));
+      }
+    };
+    const move = (event: PointerEvent): void => {
+      if (released || event.buttons === 0) return;
+      const rect = target.getBoundingClientRect();
+      if (!isInside(pointInside(event, rect), rect)) cancel();
+    };
+    const keyDown = (event: KeyboardEvent): void => {
+      if (event.repeat || (event.key !== "Enter" && event.key !== " ")) return;
+      if (android) current = startRipple(target, "centre");
+    };
+
+    target.addEventListener("pointerdown", down);
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", end);
+    target.addEventListener("pointercancel", cancel);
+    target.addEventListener("pointerleave", cancel);
+    target.addEventListener("keydown", keyDown);
+    target.addEventListener("keyup", end);
+    target.addEventListener("blur", end);
+    return () => {
+      clearTimeout(minTimer);
+      target.removeEventListener("pointerdown", down);
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", end);
+      target.removeEventListener("pointercancel", cancel);
+      target.removeEventListener("pointerleave", cancel);
+      target.removeEventListener("keydown", keyDown);
+      target.removeEventListener("keyup", end);
+      target.removeEventListener("blur", end);
+      held = false;
+    };
+  });
 </script>
 
 <button
   bind:this={element}
   type="button"
   class="pressable"
+  data-look={look.value}
   data-hit-slop={hitSlop}
   data-radius={radius}
+  data-held={held || undefined}
   disabled={nativeDisabled}
   aria-disabled={reason === undefined ? undefined : true}
   aria-busy={busy || undefined}
@@ -85,6 +234,9 @@
   aria-describedby={describedBy}
   onclick={press}
 >
+  <span class="layer" bind:this={layer} aria-hidden="true">
+    <span class="state"></span>
+  </span>
   {@render children()}
   {#if busy}
     <VisuallyHidden>{messages.ui.loading}</VisuallyHidden>
@@ -139,17 +291,39 @@
     border-radius: inherit;
   }
 
-  /* The state layer: hover and press tint (web), ripple (Android). */
-  .pressable::after {
-    content: "";
+  /* The feedback layer is clipped by the control's radius. It is a child, so
+     the focus ring (an outline of the control) is not clipped with it. */
+  .layer {
     position: absolute;
     inset: 0;
     z-index: -1;
     border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* The state layer: hover and press tint. */
+  .state {
+    position: absolute;
+    inset: 0;
     background: currentColor;
     opacity: 0;
-    pointer-events: none;
     transition: opacity var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
+  }
+
+  /* The ripple is made by script, one element per press. Its size is
+     RIPPLE_BASE (ripple.ts). It is placed with the pointer's own coordinates,
+     so it uses the physical left and top. */
+  .layer :global(.wp-ripple) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    inline-size: 200px;
+    block-size: 200px;
+    border-radius: 50%;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    will-change: transform, opacity;
+    transform: scale(0);
   }
 
   /* Reaches the minimum target size when the control is smaller. */
@@ -178,47 +352,34 @@
   }
 
   /* A toggle that is on keeps its state layer. */
-  .pressable[aria-pressed="true"]::after {
+  .pressable[aria-pressed="true"] .state {
     opacity: 0.16;
   }
 
   @media (hover: hover) {
-    .pressable:hover:not(:disabled, [aria-disabled="true"])::after {
+    .pressable:hover:not(:disabled, [aria-disabled="true"]) .state {
       opacity: 0.08;
     }
   }
 
-  .pressable:active:not(:disabled, [aria-disabled="true"])::after {
+  .pressable:active:not(:disabled, [aria-disabled="true"]) .state {
     opacity: 0.12;
   }
 
-  /* iOS: the whole control fades while pressed, with no state layer. */
-  :global([data-look="ios"]) .pressable:not([aria-pressed="true"])::after {
+  /* iOS: the whole control fades while pressed, with no state layer. The fade
+     is held for the minimum press time by script (`data-held`). */
+  .pressable[data-look="ios"]:not([aria-pressed="true"]) .state {
     display: none;
   }
 
-  :global([data-look="ios"]) .pressable:active:not(:disabled, [aria-disabled="true"]) {
+  .pressable[data-look="ios"][data-held]:not(:disabled, [aria-disabled="true"]) {
     opacity: 0.55;
     transition-duration: 0ms;
   }
 
-  /* Android: a ripple grows from the centre while pressed. */
-  :global([data-look="android"]) .pressable::after {
-    background: radial-gradient(circle at center, color-mix(in srgb, currentColor 12%, transparent) 0 70%, transparent 71%) center / 0 0 no-repeat;
-    opacity: 1;
-    transition: background-size var(--wp-motion-duration-slow) var(--wp-motion-easing-out);
-  }
-
-  :global([data-look="android"]) .pressable:hover:not(:disabled, [aria-disabled="true"])::after {
-    opacity: 1;
-  }
-
-  :global([data-look="android"]) .pressable:active:not(:disabled, [aria-disabled="true"])::after {
-    background-size: 300% 300%;
-  }
-
-  :global([data-look="android"]) .pressable[aria-pressed="true"]::after {
-    background-size: 300% 300%;
+  /* Android: the ripple does the press, so :active adds no extra layer. */
+  .pressable[data-look="android"]:active:not(:disabled, [aria-disabled="true"]) .state {
+    opacity: 0.08;
   }
 
   @media (forced-colors: active) {

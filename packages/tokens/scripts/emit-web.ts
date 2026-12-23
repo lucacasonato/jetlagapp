@@ -64,6 +64,20 @@ export function emitCss(r: Resolved): string {
     if (theme === "light") continue;
     parts.push(block(`[data-theme="${theme}"]`, themeLines(theme)));
   }
+  // `web` is the base, but a web subtree nested in an iOS or Android one has
+  // to reset what those looks changed, so the nearest look always wins.
+  const lookKeys = new Set<string>();
+  for (const look of LOOKS) {
+    if (look !== "web") {
+      for (const key of changedKeys(r, "look", look)) lookKeys.add(key);
+    }
+  }
+  parts.push(
+    block(
+      '[data-look="web"]',
+      cssLines(r.css.get(contextKey(ctxOf("look", "web")))!, lookKeys),
+    ),
+  );
   for (const look of LOOKS) {
     if (look === "web") continue;
     parts.push(

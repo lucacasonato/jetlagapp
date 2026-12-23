@@ -1,0 +1,67 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/svelte-vite";
+  import { controlMessages } from "@jetlag/fixtures/controls-messages";
+  import { fixtureMessages } from "@jetlag/fixtures/messages";
+  import Counted from "../harness/Counted.svelte";
+  import Grid from "../foundations/Grid.svelte";
+  import { BUTTON_VARIANTS } from "./button.ts";
+  import HoldToConfirm from "./HoldToConfirm.svelte";
+
+  const { Story } = defineMeta({
+    title: "Primitives/HoldToConfirm",
+    component: HoldToConfirm,
+    parameters: { status: "beta" },
+    args: { variant: "destructive", durationMs: 600, mode: "hold" },
+    argTypes: {
+      variant: { control: "select", options: BUTTON_VARIANTS },
+      durationMs: { control: { type: "number", min: 100, max: 2000, step: 100 } },
+      mode: { control: "radio", options: ["hold", "twoStep"] },
+    },
+  });
+</script>
+
+<!-- Hold until the ring fills. Enter or Space shows Cancel and Confirm instead. -->
+<Story name="Default">
+  {#snippet template(args)}
+    {@const { onConfirm: _onConfirm, onCancel: _onCancel, label: _label, ...props } = args}
+    <Counted>
+      {#snippet children(press)}
+        <HoldToConfirm {...props} label={controlMessages.action.endGame} onConfirm={press} />
+      {/snippet}
+    </Counted>
+  {/snippet}
+</Story>
+
+<!-- A short hold, for the interaction tests. -->
+<Story name="Short hold">
+  {#snippet template()}
+    <Counted>
+      {#snippet children(press)}
+        <HoldToConfirm
+          variant="destructive"
+          durationMs={150}
+          label={controlMessages.action.endGame}
+          onConfirm={press}
+        />
+      {/snippet}
+    </Counted>
+  {/snippet}
+</Story>
+
+<Story name="Matrix">
+  {#snippet template()}
+    <Grid columns={2} gap="400">
+      <HoldToConfirm label={controlMessages.action.endGame} onConfirm={() => {}} />
+      <HoldToConfirm variant="destructive" size="lg" label={controlMessages.action.endGame} onConfirm={() => {}} />
+      <HoldToConfirm mode="twoStep" label={controlMessages.action.endGame} onConfirm={() => {}} />
+      <HoldToConfirm disabled label={controlMessages.action.endGame} onConfirm={() => {}} />
+      <HoldToConfirm
+        disabled
+        disabledReason={fixtureMessages.reason.pending}
+        label={controlMessages.action.endGame}
+        onConfirm={() => {}}
+      />
+      <HoldToConfirm fullWidth label={fixtureMessages.action.long} onConfirm={() => {}} />
+    </Grid>
+  {/snippet}
+</Story>
