@@ -47,6 +47,7 @@ import { runPack } from "./pack.ts";
 import { buildPhysicalLayers, type PhysicalResult } from "./physical/mod.ts";
 import { buildStationIndex, type StationIndex } from "./station-index/mod.ts";
 import { ToolError, type Tools } from "./tools.ts";
+import { buildFacts } from "./validate/facts.ts";
 import { loadFeeds } from "./transit/feeds.ts";
 import {
   deriveTransit,
@@ -550,6 +551,7 @@ export async function runBuild(
       layer,
       physical,
       stationIndex,
+      buildFacts(inputs, features, physical, queueSize(features)),
     );
     const bundleFile = await step("bundle", async () => ({
       value: await encodeBundle(bundle),

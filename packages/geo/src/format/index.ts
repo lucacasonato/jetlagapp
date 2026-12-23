@@ -6,6 +6,7 @@ export * from "./primitives.ts";
 export * from "./hash.ts";
 export * from "./coords.ts";
 export * from "./bundle.ts";
+export * from "./availability.ts";
 export { type BundleIssue, checkBundle, graphemeCount } from "./check.ts";
 export * from "./layers.ts";
 export * from "./manifest.ts";

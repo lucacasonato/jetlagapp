@@ -7,7 +7,7 @@ import {
   makeSnapshot,
   versionIdOf,
 } from "./bundle.ts";
-import { TEST_INPUTS } from "./testing.ts";
+import { stepEntries, TEST_INPUTS } from "./testing.ts";
 
 const AT = Temporal.Instant.from("2026-12-22T21:21:12Z");
 
@@ -140,13 +140,15 @@ Deno.test("the physical result changes the bundle's counts, validation and credi
   assertEquals(withDem.stats.featureCounts.street, 99);
   assertEquals(withDem.stats.featureCounts.museum, 0);
   assert(withDem.attribution.some((a) => a.kind === "dem"));
-  assertEquals(withDem.validation.map((v) => v.code), ["NO_STATIONS"]);
+  assertEquals(stepEntries(withDem.validation).map((v) => v.code), [
+    "NO_STATIONS",
+  ]);
 
   const flat = makeBundle(TEST_INPUTS, snapshot, id, undefined, undefined, {
     featureCounts: {},
     demHasSource: false,
   });
-  assertEquals(flat.validation.map((v) => v.code), [
+  assertEquals(stepEntries(flat.validation).map((v) => v.code), [
     "NO_STATIONS",
     "DEM_MISSING",
   ]);

@@ -5,6 +5,7 @@ import {
   MAX_FEATURES_PER_CATEGORY,
   METRO_LAYER_PREFIX,
   POINT_CATEGORY_KEYS,
+  VALIDATION_SEVERITY,
 } from "./keys.ts";
 
 export type BundleIssue = { path: (string | number)[]; message: string };
@@ -205,6 +206,14 @@ export function checkBundle(
     }
     if (!refOk(d.name, true)) {
       add(["divisions", i, "name"], "string index out of range");
+    }
+  });
+  bundle.validation.forEach((v, i) => {
+    if (v.severity !== VALIDATION_SEVERITY[v.code]) {
+      add(
+        ["validation", i, "severity"],
+        `${v.code} has severity ${VALIDATION_SEVERITY[v.code]}`,
+      );
     }
   });
   bundle.exclusions.forEach((e, i) => {

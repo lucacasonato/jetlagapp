@@ -143,6 +143,71 @@ export const VALIDATION_CODES = [
 ] as const;
 export type ValidationCode = (typeof VALIDATION_CODES)[number];
 
+export type ValidationSeverity = "error" | "warning" | "info";
+
+/**
+ * Severity of each code (02 §1.11). Errors block publishing, warnings need an
+ * acknowledgement, info entries are listed. A new code needs a severity here.
+ */
+export const VALIDATION_SEVERITY: Readonly<
+  Record<ValidationCode, ValidationSeverity>
+> = {
+  BORDER_INVALID: "error",
+  NO_STATIONS: "error",
+  DEM_MISSING: "error",
+  REVIEW_QUEUE_UNRESOLVED: "warning",
+  CATEGORY_EMPTY: "warning",
+  QUESTION_DISABLED: "info",
+  STATION_NAME_DUPLICATE: "warning",
+  STATION_NO_PATTERN: "warning",
+  PATTERN_ORDER_SUSPECT: "warning",
+  OPENING_HOURS_UNKNOWN: "info",
+  STATION_OUTSIDE_BORDER: "info",
+  STATION_NEAR_BORDER: "warning",
+  STATION_IN_EXCLUSION: "info",
+  ZONE_OVERLAPS_EXCLUSION: "warning",
+  SIZE_MISMATCH: "warning",
+  DENSE_CLUSTER: "info",
+  UNMERGED_DUPLICATES: "warning",
+  ADMIN_LEVEL_GAPS: "warning",
+  MULTI_TIMEZONE: "info",
+  STALE_SOURCE: "info",
+  ORPHANED_DECISIONS: "warning",
+  NO_BRIDGES: "warning",
+  NO_STREET_VIEW: "warning",
+  NO_COMMERCIAL_AIRPORT: "info",
+  NO_POST_OFFICE: "info",
+  NO_MUSEUM: "info",
+  NO_WATER: "info",
+  ASSERTED_ONLY_CURSE: "info",
+};
+
+/**
+ * Why a question is `alwaysNull` or `disabled` (02 §1.11). Machine codes: the
+ * client renders them from the message catalog (V2-6).
+ */
+export const AVAILABILITY_REASONS = [
+  /** The author disabled the question. `authorReason` holds their text. */
+  "author_disabled",
+  /** The author disabled the category that the question needs. */
+  "category_disabled",
+  /** `alwaysNull`: no feature of the category or layer inside the border. */
+  "category_empty",
+  /** The game division level is marked "not applicable". */
+  "level_not_applicable",
+  /** The level covers less than half of the border area. */
+  "coverage_below_half",
+  /** The street layer has no named street. */
+  "street_layer_empty",
+  /** No station has a stop pattern. */
+  "no_stop_patterns",
+  /** No elevation tile covers the map. */
+  "dem_missing",
+  /** The pipeline produced no data for the layer, so no answer is possible. */
+  "layer_not_built",
+] as const;
+export type AvailabilityReason = (typeof AVAILABILITY_REASONS)[number];
+
 /** Coordinates in the bundle are integers in 1e-6 degrees (02 §2.6). */
 export const COORD_SCALE = 1_000_000;
 
