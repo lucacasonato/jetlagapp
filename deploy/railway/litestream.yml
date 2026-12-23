@@ -1,0 +1,35 @@
+# Litestream 0.5 config for the `api` service and the backup job (05 §3.1,
+# §10.7). Both SQLite files replicate to the private `backups` bucket under
+# `main/` and `ephemeral/`. Values come from the environment; Railway fills
+# the LITESTREAM_* variables from the bucket's reference variables.
+#
+# Restore point: Litestream compacts the stream into 30 s, 5 min and 1 h
+# levels and takes a snapshot every 24 h. Snapshots are kept 14 days, so a
+# restore can land on any point inside that window (the plan's "WAL retention
+# 14 days, daily snapshots").
+
+snapshot:
+  interval: 24h
+  retention: 336h
+
+dbs:
+  - path: ${DATA_DIR}/main.db
+    replica:
+      type: s3
+      endpoint: ${LITESTREAM_ENDPOINT}
+      bucket: ${LITESTREAM_BUCKET}
+      region: ${LITESTREAM_REGION}
+      path: main
+      access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+      secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+      force-path-style: ${LITESTREAM_FORCE_PATH_STYLE}
+  - path: ${DATA_DIR}/ephemeral.db
+    replica:
+      type: s3
+      endpoint: ${LITESTREAM_ENDPOINT}
+      bucket: ${LITESTREAM_BUCKET}
+      region: ${LITESTREAM_REGION}
+      path: ephemeral
+      access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+      secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+      force-path-style: ${LITESTREAM_FORCE_PATH_STYLE}

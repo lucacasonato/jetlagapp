@@ -4,6 +4,7 @@ packages:
   - server
   - pipelines/maps/protocol
   - pipelines/maps/runner
+  - tools/backup
   - tools/dev-stack
   - tools/i18n
   - deploy/railway

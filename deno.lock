@@ -2134,6 +2134,14 @@
           ]
         }
       },
+      "tools/backup": {
+        "packageJson": {
+          "dependencies": [
+            "npm:age-encryption@0.3.1",
+            "npm:aws4fetch@1.0.20"
+          ]
+        }
+      },
       "tools/dev-stack": {
         "packageJson": {
           "dependencies": [

@@ -1,0 +1,11 @@
+{
+  "name": "@jetlag/backup",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jetlag/server": "workspace:*",
+    "age-encryption": "0.3.1",
+    "aws4fetch": "1.0.20"
+  }
+}
