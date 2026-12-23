@@ -125,6 +125,7 @@ import {
   moveEndsAt,
   powerupDraft,
 } from "../powerups/engine.ts";
+import type { TimeTrapPort } from "../powerups/ports.ts";
 import {
   POWERUP_EVENT_TYPES,
   POWERUP_INTENT_TYPES,
@@ -392,6 +393,7 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           move: null,
           moveStationDue: false,
           randomizePending: null,
+          timeTraps: [],
           questions: [],
           thermometer: null,
           curses: emptyCurses(),
@@ -757,6 +759,7 @@ function createPlayMachine(
     cards?: CardsPort;
     questions?: QuestionPorts;
     curses?: CursePorts;
+    timeTraps?: TimeTrapPort;
   } = {},
 ): PlayMachine {
   const cards: CardsPort | undefined = ports.cards === undefined ||
@@ -843,6 +846,7 @@ function createPlayMachine(
         stations,
         cards,
         questions,
+        timeTraps: ports.timeTraps,
       });
     }
     if (CARD_INTENT_TYPES.has(intent.type)) {

@@ -17,7 +17,7 @@ import type { Size } from "../units.ts";
 export type AwardId = Id<"BonusAward">;
 
 export type AwardSource =
-  | { kind: "time_trap"; cardId?: CardId }
+  | { kind: "time_trap"; cardId?: CardId; trapId?: string }
   /** Egg, Lemon, Water Weight, souvenir, Endless Tumble hit. */
   | { kind: "curse_penalty"; defId: string; failure?: string }
   /** Value = the hider clock when the Seventh Seal was cast (01 §7.1). */

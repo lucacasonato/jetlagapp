@@ -16,6 +16,7 @@ import {
   type RosterMember,
   type TeamId,
 } from "../game/state.ts";
+import type { TimeTrapPort } from "../powerups/ports.ts";
 import type { CardsPort } from "../run/cards.ts";
 import { createPlayMachine, runHiderClock } from "../run/machine.ts";
 import {
@@ -90,6 +91,8 @@ export interface SetupOptions {
   deck?: Readonly<Record<CardDefId, number>>;
   /** The game's RNG seed byte. */
   seed?: number;
+  /** The Time Trap pass-through classifier (RULES-11a). */
+  timeTraps?: TimeTrapPort;
 }
 
 /** The RNG the scenario deck port uses, for tests that predict a pick. */
@@ -116,6 +119,9 @@ export function setup(options: SetupOptions = {}) {
   const machine = createPlayMachine(stations, {
     questions: ports,
     ...(cards === undefined ? {} : { cards }),
+    ...(options.timeTraps === undefined
+      ? {}
+      : { timeTraps: options.timeTraps }),
   });
   const initial = initialPlayState(
     initialGameState({

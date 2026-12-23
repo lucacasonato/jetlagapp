@@ -501,5 +501,21 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     center: { lat: 46.9, lon: 7.9 },
   },
   CurseHomeAddressShared: { curseId: CURSE, address: "Seekerstrasse 1" },
+  // Public: the trapped station and its value are shown to everyone.
+  TimeTrapPlaced: {
+    trapId: "trap_1" as Id<"TimeTrap">,
+    stationId: "stn_trapped" as StationId,
+    placedAtHiderClock: seconds(600),
+    interval: seconds(900),
+    step: seconds(240),
+  },
+  TimeTrapTriggered: {
+    trapId: "trap_1" as Id<"TimeTrap">,
+    stationId: "stn_trapped" as StationId,
+    value: seconds(480),
+    passedAt: at,
+    by: m("cy"),
+    override: false,
+  },
 };
 export const RUN = "run_1" as Id<"Run">;

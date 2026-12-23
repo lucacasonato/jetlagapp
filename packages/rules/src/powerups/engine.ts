@@ -3,12 +3,14 @@
 // Veto and Randomize check the card, then hand the question side to the
 // system intents of RULES-06. The draw and expand powerups hand their cards
 // to the deck (RULES-07). Duplicate plays as a copy of another card in the
-// hand. Curses (RULES-09) and Time Trap (RULES-11a) are not playable yet.
+// hand. A Time Trap is placed here and triggered by a pass-through (01 §3.6).
+// Curses are cast by the curse machine (RULES-09).
 //
 // A play is one decision: if any part is refused, nothing is written and the
 // card stays in the hand.
 import type { CardDef } from "../catalog/card-schema.ts";
 import { cardDef } from "../catalog/all-cards.ts";
+import { scale, ZERO } from "@jetlag/time";
 import { MOVE_WINDOW } from "../constants.ts";
 import {
   type DecideContext,
@@ -25,13 +27,14 @@ import {
   clockStateOf,
   exclusionsOf,
   member,
+  type MembershipId,
   type RosterMember,
   sideOf,
 } from "../game/state.ts";
-import { projectedEndAt } from "../game/clocks.ts";
+import { hiderClock, projectedEndAt, withRun } from "../game/clocks.ts";
 import { decideDeck } from "../deck/machine.ts";
 import type { CardId, CardInstance, DeckIntent } from "../deck/state.ts";
-import type { CardsPort } from "../run/cards.ts";
+import { type CardsPort, decideCards } from "../run/cards.ts";
 import {
   STATION_AUDIT_DISTANCE_METERS,
   STATION_WARN_DISTANCE_METERS,
@@ -57,12 +60,15 @@ import {
 } from "../questions/rules.ts";
 import { type GeoFix, isOpen, type QuestionId } from "../questions/state.ts";
 import type { QuestionDefId } from "../catalog/questions.ts";
+import type { TimeTrapPort } from "./ports.ts";
 import {
   type DuplicateArgs,
   type PowerupEvent,
   type PowerupEventType,
   type PowerupIntent,
   powerupVisibility,
+  type TimeTrapId,
+  type TimeTrapRecord,
 } from "./state.ts";
 
 type Draft = EventDraft<PlayEvent>;
@@ -137,6 +143,37 @@ export function evolvePowerupEvent(
     case "PowerupPlayed":
     case "DuplicatePlayed":
       return state;
+
+    case "TimeTrapPlaced":
+      return updateRun(state, id, (r) => ({
+        ...r,
+        timeTraps: [...r.timeTraps, {
+          id: event.payload.trapId,
+          stationId: event.payload.stationId,
+          placedAt: event.at,
+          placedAtHiderClock: event.payload.placedAtHiderClock,
+          interval: event.payload.interval,
+          step: event.payload.step,
+          triggeredAt: null,
+          triggeredBy: null,
+          valueAtTrigger: null,
+        }],
+      }));
+
+    case "TimeTrapTriggered":
+      return updateRun(state, id, (r) => ({
+        ...r,
+        timeTraps: r.timeTraps.map((t) =>
+          t.id === event.payload.trapId
+            ? {
+              ...t,
+              triggeredAt: event.payload.passedAt,
+              triggeredBy: event.payload.by,
+              valueAtTrigger: event.payload.value,
+            }
+            : t
+        ),
+      }));
 
     case "MoveStarted":
       return updateRun(state, id, (r) => ({
@@ -281,6 +318,40 @@ export function declareMoveStation(
 }
 
 // ---------------------------------------------------------------------------
+// Time Trap growth (01 §3.6)
+
+/**
+ * The value of a trap when the hider clock reads `clock`: `step` for every
+ * whole `interval` since the trap was placed. It starts at `PT0S`. A trap that
+ * was triggered keeps its value from then on.
+ */
+export function timeTrapValue(
+  trap: Pick<
+    TimeTrapRecord,
+    "placedAtHiderClock" | "interval" | "step" | "valueAtTrigger"
+  >,
+  clock: Temporal.Duration,
+): Temporal.Duration {
+  if (trap.valueAtTrigger !== null) return trap.valueAtTrigger;
+  const elapsed = clock.subtract(trap.placedAtHiderClock).total("second");
+  const n = Math.floor(elapsed / trap.interval.total("second"));
+  return n <= 0 ? ZERO : scale(trap.step, n);
+}
+
+/** The run's hider clock at `at`, with its Move windows and overdue questions. */
+function hiderClockAt(
+  state: PlayState,
+  run: RunRecord,
+  at: Temporal.Instant,
+): Temporal.Duration {
+  return hiderClock(
+    { seekingStartedAt: run.seekingStartedAt, stoppedAt: run.stoppedAt },
+    at,
+    withRun(exclusionsOf(state.game), run.exclusions),
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Randomize counter
 
 /**
@@ -306,6 +377,8 @@ export interface PowerupEnv {
   stations: StationPort;
   cards: CardsPort | undefined;
   questions: QuestionPorts | undefined;
+  /** Without it a Time Trap can only be triggered by a claim (an override). */
+  timeTraps?: TimeTrapPort | undefined;
 }
 
 /** Drafts so far and the state after them, so later steps see earlier ones. */
@@ -339,12 +412,16 @@ class Acc {
   }
 }
 
-type Kind = "veto" | "randomize" | "draw" | "move";
+type Kind = "veto" | "randomize" | "draw" | "move" | "time_trap";
 
 const KIND_OF_INTENT: Record<
   Extract<
     PowerupIntent["type"],
-    "PlayVeto" | "PlayRandomize" | "PlayDrawPowerup" | "PlayMove"
+    | "PlayVeto"
+    | "PlayRandomize"
+    | "PlayDrawPowerup"
+    | "PlayMove"
+    | "PlaceTimeTrap"
   >,
   Kind
 > = {
@@ -352,6 +429,7 @@ const KIND_OF_INTENT: Record<
   PlayRandomize: "randomize",
   PlayDrawPowerup: "draw",
   PlayMove: "move",
+  PlaceTimeTrap: "time_trap",
 };
 
 /** The effect that says what a card does when played. */
@@ -359,7 +437,7 @@ function kindOf(def: CardDef): Kind | "duplicate" | "other" {
   for (const e of def.effects) {
     if (
       e.type === "veto" || e.type === "randomize" || e.type === "draw" ||
-      e.type === "move" || e.type === "duplicate"
+      e.type === "move" || e.type === "time_trap" || e.type === "duplicate"
     ) {
       return e.type;
     }
@@ -367,7 +445,7 @@ function kindOf(def: CardDef): Kind | "duplicate" | "other" {
   return "other";
 }
 
-/** Veto, Randomize and Move change what the seekers can do. */
+/** Veto, Randomize, Move and Time Trap change what the seekers can do. */
 const isPublicKind = (kind: Kind): boolean => kind !== "draw";
 
 /**
@@ -382,9 +460,14 @@ export function decidePowerupIntent(
   env: PowerupEnv,
 ): Decision<PlayEvent> {
   const gate = gateGameIntent(state.game);
-  if (gate !== null) return refuse(gate);
+  if (gate !== null && !(ctx.actor === "system" && isTrigger(intent))) {
+    return refuse(gate);
+  }
   const run = activeRun(state);
   if (run === undefined) return no("error.no_active_run");
+  if (intent.type === "TriggerTimeTrap") {
+    return triggerTimeTrap(state, run, intent.payload.trapId, ctx, env);
+  }
   const who = member(state.game, ctx.actor);
   if (
     who === undefined || who.role !== "player" || who.teamId === null ||
@@ -426,6 +509,8 @@ export function decidePowerupIntent(
       }
       : intent.type === "PlayDrawPowerup"
       ? { discardIds: intent.payload.discardIds }
+      : intent.type === "PlaceTimeTrap"
+      ? { stationId: intent.payload.stationId }
       : {};
     const kind = KIND_OF_INTENT[intent.type];
     acc.push(powerupDraft(run.id, "PowerupPlayed", {
@@ -451,9 +536,8 @@ export function decidePowerupIntent(
   if (kind === "duplicate" || kind === "other") {
     // Time bonuses and neutral cards cannot be copied while playing.
     // TODO(RULES-09): curses, copied with their own casting cost.
-    // TODO(RULES-11a): Time Trap.
     return no(
-      targetDef.kind === "curse" || targetDef.id === "x_time_trap"
+      targetDef.kind === "curse"
         ? "error.card_not_playable_yet"
         : "error.duplicate_target_invalid",
       { defId: targetDef.id },
@@ -486,6 +570,8 @@ function play(
       return playDraw(acc, ctx, env, def, spent, args);
     case "move":
       return playMove(acc, def);
+    case "time_trap":
+      return playTimeTrap(acc, ctx, env, def, spent, args);
   }
 }
 
@@ -494,15 +580,17 @@ function discard(
   acc: Acc,
   cardIds: readonly CardId[],
   reason: "powerup" | "move",
+  to: "discard" | "in_play" = "discard",
 ): void {
   const run = acc.run();
-  acc.push(deckDiscardDraft(run, cardIds, reason));
+  acc.push(deckDiscardDraft(run, cardIds, reason, to));
 }
 
 function deckDiscardDraft(
   run: RunRecord,
   cardIds: readonly CardId[],
   reason: "powerup" | "move",
+  to: "discard" | "in_play",
 ): Draft {
   return {
     type: "CardsDiscarded",
@@ -510,7 +598,7 @@ function deckDiscardDraft(
     payload: {
       cardIds,
       reason,
-      to: "discard",
+      to,
       handSize: run.deck.hand.length - cardIds.length,
     },
     visibility: "hider_team",
@@ -829,4 +917,120 @@ function playMove(
     duration: forSize(effect.window ?? MOVE_WINDOW, acc.state.settings.size),
   }));
   return done(acc);
+}
+
+// -- Time Trap --------------------------------------------------------------
+
+const isTrigger = (intent: PowerupIntent): boolean =>
+  intent.type === "TriggerTimeTrap";
+
+/**
+ * Places a trap on an official station (01 §8.2). The card leaves the hand and
+ * stays in play. The hider clock at placement is where growth starts. Nothing
+ * else limits it: the hider's own station is allowed (E-30).
+ */
+function playTimeTrap(
+  acc: Acc,
+  ctx: DecideContext,
+  env: PowerupEnv,
+  def: CardDef,
+  spent: CardInstance,
+  args: DuplicateArgs,
+): Decision<PlayEvent> {
+  const effect = def.effects.find((e) => e.type === "time_trap");
+  if (effect === undefined || effect.type !== "time_trap") {
+    return no("error.wrong_card", { defId: def.id });
+  }
+  if (args.stationId === undefined) return no("error.unknown_station");
+  if (env.stations.center(args.stationId) === null) {
+    return no("error.unknown_station");
+  }
+  const run = acc.run();
+  const size = acc.state.settings.size;
+  discard(acc, [spent.id], "powerup", "in_play");
+  acc.push(powerupDraft(run.id, "TimeTrapPlaced", {
+    trapId: `${run.id}:trap-${run.timeTraps.length + 1}` as TimeTrapId,
+    stationId: args.stationId,
+    placedAtHiderClock: hiderClockAt(acc.state, run, ctx.now),
+    interval: forSize(effect.interval, size),
+    step: forSize(effect.step, size),
+  }));
+  return done(acc);
+}
+
+/**
+ * A seeker visited or passed through a trapped station (01 §3.6, §8.2).
+ *
+ * The system sends it for a classifier hit, and the port must agree. A player
+ * of either side may claim it. If the classifier has a pass, the claim is
+ * backed and valued at that pass. Otherwise it is an override, valued now, and
+ * flagged. The value is frozen at the pass and awarded at once. A pass after
+ * the run's hider clock stopped does not count.
+ */
+function triggerTimeTrap(
+  state: PlayState,
+  run: RunRecord,
+  trapId: TimeTrapId,
+  ctx: DecideContext,
+  env: PowerupEnv,
+): Decision<PlayEvent> {
+  const system = ctx.actor === "system";
+  let by: MembershipId | "classifier" = "classifier";
+  if (!system) {
+    const who = member(state.game, ctx.actor);
+    if (
+      who === undefined || who.role !== "player" || who.teamId === null ||
+      state.game.leftMembers.includes(who.id)
+    ) {
+      return no("error.not_a_player");
+    }
+    by = who.id;
+  }
+  if (!["seeking", "found_pending", "settlement"].includes(run.phase)) {
+    return no("error.run_not_in_progress");
+  }
+  const trap = run.timeTraps.find((t) => t.id === trapId);
+  if (trap === undefined) return no("error.unknown_time_trap");
+  if (trap.triggeredAt !== null) return no("error.time_trap_triggered");
+
+  const found = env.timeTraps?.passThrough({
+    stationId: trap.stationId,
+    since: trap.placedAt,
+  });
+  const stopped = run.stoppedAt;
+  const passedAt = found?.passed === true && found.passedAt !== null &&
+      (stopped === null ||
+        Temporal.Instant.compare(found.passedAt, stopped) <= 0)
+    ? found.passedAt
+    : null;
+  if (system && passedAt === null) return no("error.time_trap_not_passed");
+
+  const at = passedAt ?? ctx.now;
+  const value = timeTrapValue(
+    { ...trap, valueAtTrigger: null },
+    hiderClockAt(state, run, at),
+  );
+  const events: Draft[] = [powerupDraft(run.id, "TimeTrapTriggered", {
+    trapId,
+    stationId: trap.stationId,
+    value,
+    passedAt: at,
+    by,
+    override: passedAt === null,
+  })];
+  if (Temporal.Duration.compare(value, ZERO) > 0) {
+    const award = decideCards(
+      state,
+      {
+        type: "AwardBonus",
+        payload: { source: { kind: "time_trap", trapId }, amount: value },
+        intentId: "time-trap",
+      },
+      { ...ctx, actor: "system" },
+      env.cards,
+    );
+    if (!award.ok) return award;
+    events.push(...award.events);
+  }
+  return { ok: true, events };
 }

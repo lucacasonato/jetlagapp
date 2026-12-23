@@ -294,4 +294,12 @@ export const notificationPolicy: NotificationPolicy = {
   LongShotDeadlineExtended: quiet,
   CurseAreaBanned: inApp,
   CurseHomeAddressShared: { seeker_side: () => "inApp" },
+
+  // -- Time Traps (RULES-11a) -----------------------------------------------
+  // Both are public. In-app only for now. TODO(notifications): N20 wants a
+  // push to both sides ("Time Trap placed", "Time Trap triggered") and needs
+  // `push.time_trap_*` messages in the catalog first. The station name is a
+  // map thing, so it stays out of the push text.
+  TimeTrapPlaced: inApp,
+  TimeTrapTriggered: inApp,
 };
