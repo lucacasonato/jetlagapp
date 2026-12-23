@@ -324,7 +324,7 @@ Rules for the bridge:
 
 - **No game logic in native code**, except where native must act without JS: the location session (uploads, obeys server-provided `profile` and `until`), the courier (delivers already-built requests), local notifications scheduled ahead of time, pack downloads, and Live Activity rendering (`Text(timerInterval:)` counts down without updates).
 - Native code holds a **location upload token** and a **courier token**. Both are separate from session tokens, scoped to specific routes for that user and game, and expire at the end of the game day.
-- No generic eval/exec/HTTP passthrough methods. The courier only accepts paths on an allow-list (`/v1/games/{id}/intents`, `/v1/media/{id}:complete`). Native crash uploads use their own fixed route (`/v1/telemetry/errors`), not the courier.
+- No generic eval/exec/HTTP passthrough methods. The courier only accepts paths on an allow-list (`/v1/games/{id}/intents`, `/v1/media/{id}/complete`). Native crash uploads use their own fixed route (`/v1/telemetry/errors`), not the courier.
 - Bridge calls are traced: the web side creates an OTel span and passes `traceparent` into native calls that do network I/O.
 
 ### 1.8 Web-specific notes
@@ -699,7 +699,7 @@ Railway Buckets don't support public buckets, so **every read is a presigned GET
 3. **For answers and casting costs the game intent goes immediately** with `mediaId` (e.g. `answer.send{questionId, mediaId}`). The server records it as submitted **at receipt** and binds it to the declared hash. Seekers see "Answer received, photo uploading…". A slow uplink can't make the hider miss a 10-minute deadline, and the hash commitment stops a later photo swap. If the intent itself can't reach the server (offline), the deadline risk is shown loudly (§4.6.8).
 4. The thumbnail uploads first, so seekers get a preview within seconds even on poor links. Then the main object.
 5. **Resume:** the client persists `{mediaId, uploadId, completedParts[]}` in its store. After a network loss or app restart it calls `GET /v1/media/{id}/upload` (the server runs `ListParts` and re-signs missing part URLs) and continues. Native uploads use background `URLSession` upload tasks (iOS) and WorkManager (Android) per part, so they continue while the app is suspended. Presigned URLs expire after 6 h and are re-signed on demand.
-6. `POST /v1/media/{id}:complete {parts: [{n, etag}]}` → the server completes the multipart upload and enqueues processing. (It is in the courier allow-list.)
+6. `POST /v1/media/{id}/complete {parts: [{n, etag}]}` → the server completes the multipart upload and enqueues processing. (It is in the courier allow-list.)
 7. The **media-worker service** (separate container, no volume, no access to game state, bucket credentials only):
    - verifies the hash and sniffs the content type;
    - images: libvips decode, auto-rotate, AVIF + JPEG at 2048/1024/320 px, **no metadata**;
@@ -742,19 +742,19 @@ PUT    /v1/me/devices/{deviceId}/push       (register/refresh push token, locale
 GET    /v1/me/entitlements
 GET    /v1/unlock/editions                  POST /v1/unlock/challenges    POST /v1/unlock/challenges/{id}/answer
 GET    /v1/maps?cursor=&limit=              POST /v1/maps     GET/PATCH /v1/maps/{mapId}
-POST   /v1/maps/{mapId}/versions            POST /v1/maps/{mapId}/versions/{v}:publish
+POST   /v1/maps/{mapId}/versions            POST /v1/maps/{mapId}/versions/{v}/publish
 GET    /v1/map-versions/{id}/access         (presigned artifact + offline pack manifest, §3.5)
 GET    /v1/rooms?cursor=                    POST /v1/rooms    GET/PATCH /v1/rooms/{roomId}
 POST   /v1/rooms/{roomId}/invites           DELETE /v1/rooms/{roomId}/invites/{inviteId}
-GET    /v1/invites/{token}                  POST /v1/invites/{token}:accept
+GET    /v1/invites/{token}                  POST /v1/invites/{token}/accept
 PUT    /v1/rooms/{roomId}/members/{userId}  DELETE ...
-POST   /v1/rooms/{roomId}:start
+POST   /v1/rooms/{roomId}/start
 GET    /v1/games/{gameId}/view              (viewer-scoped snapshot + stream cursor)
 GET    /v1/games/{gameId}/streams/{stream}?from=&limit=   (compressed catch-up, §4.6.7)
 GET    /v1/games/{gameId}/feed?before=&limit=
 POST   /v1/games/{gameId}/intents           (all game actions; body = discriminated union)
 POST   /v1/games/{gameId}/locations         (batch uplink; location-token or session auth)
-POST   /v1/media                            GET /v1/media/{id}/upload   POST /v1/media/{id}:complete   GET /v1/media/{id}
+POST   /v1/media                            GET /v1/media/{id}/upload   POST /v1/media/{id}/complete   GET /v1/media/{id}
 GET    /v1/app/bundle                       (live-update manifest, §1.5)
 POST   /v1/telemetry                        (client counters, §9.1)    POST /v1/telemetry/errors   (JS errors, native crashes, §9.4)
 GET    /v1/server/status                    (public: version, min client versions, maintenance/deploy notices)
@@ -1033,7 +1033,7 @@ sequenceDiagram
 
 ### 5.4 Session model
 
-- **Access token:** opaque 256-bit, 15-min TTL, validated against an in-memory map backed by `sessions` (instant revocation, small payloads).
+- **Access token:** opaque 256-bit, 15-min TTL, validated by an indexed lookup of the `sessions` row on every request (instant revocation with no cache to keep in sync; add a cache only if metrics show a need). Refresh requests carry an idempotency key: a retry of the same refresh token with the same key within 2 minutes returns the same response (kept encrypted under a key derived from the old token's secret); any other reuse revokes the session.
 - **Refresh token:** opaque, 60-day sliding TTL (max 180 days), **rotated on every use**, with reuse detection that revokes the whole family. Web: HttpOnly, Secure, `SameSite=Strict` cookie scoped to `/v1/auth/refresh`. Native: Keychain/Keystore.
 - **Devices:** one session per install. Settings lists devices. Revoking one closes its sockets and invalidates its push token.
 - **Scoped tokens:** a location upload token and a courier token per `(session, game, gameDay)`, each limited to its routes and revoked with the session.

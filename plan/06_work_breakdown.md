@@ -150,7 +150,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Rules** | 21 | 5 / 12 / 4 | 2–9 |
 | **Server** | 17 | 2 / 14 / 1 | 2–6 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
-| **Maps and map authoring** | 12 | 2 / 6 / 4 | 2–9 |
+| **Maps and map authoring** | 13 | 2 / 7 / 4 | 2–9 |
 | **Design system** | 12 | 0 / 6 / 6 | 2–7 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
@@ -158,7 +158,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 139 tasks (29 S, 86 M, 24 L) in 11 waves.
+Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -243,6 +243,7 @@ Total: 139 tasks (29 S, 86 M, 24 L) in 11 waves.
 | `MAP-04a` | Admin divisions and POI categories | Maps and map authoring | L | 02 §1.8–1.10, §2.3 | Per-map admin level rule lists and every question/curse category with tag mapping and curation signals (OSM, Wikidata, Overture) are built, with review-queue candidates flagged. | `MAP-02` | 5 |
 | `MAP-04b` | Coastline, water, DEM, streets and borders | Maps and map authoring | M | 02 §2.3, §2.5 | Coastline by morphological opening, water bodies, the DEM tile set, named streets and border/exclusion clipping are built as layer artifacts. | `MAP-02` | 5 |
 | `MAP-07` | Offline map packs | Maps and map authoring | M | 02 §7.4 | Each published version gets a pack (basemap extract, all layers, bundle) with manifest, size estimate and delta updates between versions. | `MAP-02` | 5 |
+| `MAP-04c` | Remaining map layers and feature index | Maps and map authoring | M | 02 §2.3–§2.6 | Landmass and admin_border_1/2 layers, the coastline ±20% review segments, the per-station feature_index (distances and elevation extrema), the body-of-water review queue, and builds no longer fail on regions without railway stations (MAP-02 `countRailStations`). | `MAP-03`, `MAP-04a`, `MAP-04b` | 6 |
 | `MAP-05` | Validation report and question availability | Maps and map authoring | S | 02 §1.11 | Each build produces the validation report, per-question availability (`available`/`alwaysNull`/`disabled` with reason) and deck advisories. | `MAP-03`, `MAP-04a`, `MAP-04b` | 6 |
 | `MAP-06a` | Drafts, publish, versions and sharing API | Maps and map authoring | M | 02 §1.12 | Draft autosave and undo, publish with changelog into an immutable version, sandbox rooms, sharing, forking and room pinning work through the API with entitlement checks. | `AUTH-04`, `MAP-02` | 6 |
 | `MAP-06b` | Curation API | Maps and map authoring | M | 02 §1.9–1.10 | Review queues, accept/reject in bulk, add/rename/merge/split features, category definitions and per-feature provenance work through the API and survive a rebuild. | `MAP-06a`, `MAP-03`, `MAP-04a` | 7 |
@@ -410,7 +411,7 @@ flowchart LR
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
 | 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
-| 6 | 23 | `CLI-02a`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
+| 6 | 24 | `CLI-02a`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
 | 7 | 18 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
 | 8 | 11 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
 | 9 | 13 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16` |
@@ -596,6 +597,7 @@ flowchart LR
   MAP_04b["MAP-04b<br/>Coastline, water, DEM, streets and borders"]
   MAP_03["MAP-03<br/>Transit layer"]
   MAP_04a["MAP-04a<br/>Admin divisions and POI categories"]
+  MAP_04c["MAP-04c<br/>Remaining map layers and feature index"]
   MAP_05["MAP-05<br/>Validation report and question availability"]
   MAP_06a["MAP-06a<br/>Drafts, publish, versions and sharing API"]
   MAP_06b["MAP-06b<br/>Curation API"]
@@ -607,6 +609,9 @@ flowchart LR
   MAP_02 --> MAP_04b
   MAP_02 --> MAP_03
   MAP_02 --> MAP_04a
+  MAP_03 --> MAP_04c
+  MAP_04a --> MAP_04c
+  MAP_04b --> MAP_04c
   MAP_03 --> MAP_05
   MAP_04a --> MAP_05
   MAP_04b --> MAP_05
