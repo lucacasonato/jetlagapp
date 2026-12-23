@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SPK-S7 Intl probe</title>
+  </head>
+  <body>
+    <pre id="out"></pre>
+    <script>
+    // Which locales an engine has data for, per Intl API. Prints one JSON
+    // line, `S7PROBE|<json>`, to the console.
+    const locales = ["de", "ar", "ja", "fr", "en"];
+    const attempt = (fn) => {
+      try {
+        return fn();
+      } catch (e) {
+        return `!${e.name}: ${e.message}`;
+      }
+    };
+    const DF = Intl.DurationFormat;
+    const duration = { hours: 1, minutes: 5, seconds: 4 };
+    const unitParts = (locale, unitDisplay) =>
+      [["hour", 1], ["minute", 5], ["second", 4]].map(([unit, n]) =>
+        new Intl.NumberFormat(locale, {
+          style: "unit",
+          unit,
+          unitDisplay,
+        }).format(n)
+      );
+    const out = {
+      navigatorLanguage: navigator.language,
+      navigatorLanguages: [...navigator.languages],
+      defaultDateTimeFormat: new Intl.DateTimeFormat().resolvedOptions(),
+      hasDurationFormat: typeof DF,
+      supportedLocalesOf: {
+        DurationFormat: attempt(() =>
+          DF.supportedLocalesOf(["de", "ar", "ja", "fr"])
+        ),
+        NumberFormat: Intl.NumberFormat.supportedLocalesOf([
+          "de",
+          "ar",
+          "ja",
+          "fr",
+        ]),
+        DateTimeFormat: Intl.DateTimeFormat.supportedLocalesOf([
+          "de",
+          "ar",
+          "ja",
+          "fr",
+        ]),
+        ListFormat: Intl.ListFormat.supportedLocalesOf([
+          "de",
+          "ar",
+          "ja",
+          "fr",
+        ]),
+      },
+      perLocale: {},
+    };
+    for (const locale of locales) {
+      const r = {};
+      for (const style of ["long", "short", "narrow", "digital"]) {
+        r[`DurationFormat.${style}.resolved`] = attempt(() => {
+          const o = new DF(locale, { style }).resolvedOptions();
+          return {
+            locale: o.locale,
+            style: o.style,
+            numberingSystem: o.numberingSystem,
+          };
+        });
+        r[`DurationFormat.${style}.format`] = attempt(() =>
+          new DF(locale, { style }).format(duration)
+        );
+      }
+      for (const unitDisplay of ["long", "short", "narrow"]) {
+        r[`NumberFormat.unit.${unitDisplay}.minute(1)`] = attempt(() =>
+          new Intl.NumberFormat(locale, {
+            style: "unit",
+            unit: "minute",
+            unitDisplay,
+          }).format(1)
+        );
+        r[`NumberFormat.unit.${unitDisplay}.minute(5)`] = attempt(() =>
+          new Intl.NumberFormat(locale, {
+            style: "unit",
+            unit: "minute",
+            unitDisplay,
+          }).format(5)
+        );
+        // Composition: units joined by ListFormat (type unit).
+        r[`composed.${unitDisplay}`] = attempt(() =>
+          new Intl.ListFormat(locale, { type: "unit", style: unitDisplay })
+            .format(unitParts(locale, unitDisplay))
+        );
+      }
+      r["NumberFormat.resolvedLocale"] = new Intl.NumberFormat(locale)
+        .resolvedOptions().locale;
+      r["ListFormat.conjunction"] = new Intl.ListFormat(locale, {
+        type: "conjunction",
+      }).format(["1", "2", "3"]);
+      r["DateTimeFormat.medium"] = new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeZone: "UTC",
+      }).format(Date.UTC(2026, 9, 25));
+      r["DateTimeFormat.resolvedLocale"] = new Intl.DateTimeFormat(locale)
+        .resolvedOptions().locale;
+      r["PluralRules.resolvedLocale"] = new Intl.PluralRules(locale)
+        .resolvedOptions().locale;
+      out.perLocale[locale] = r;
+    }
+    const text = JSON.stringify(out, null, 1);
+    document.getElementById("out").textContent = text;
+    const data = btoa(unescape(encodeURIComponent(JSON.stringify(out))));
+    for (let i = 0; i < data.length; i += 800) {
+      console.log(`S7PROBE|${i / 800}|${data.slice(i, i + 800)}`);
+    }
+    console.log("S7PROBEDONE");
+    </script>
+  </body>
+</html>
