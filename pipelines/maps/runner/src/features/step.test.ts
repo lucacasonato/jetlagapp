@@ -261,9 +261,12 @@ Deno.test("a build with features publishes layer files, a bundle with features a
       f.status === "present" && f.role === "layer"
     ).map((f) => f.role === "layer" && f.layer);
     assertEquals(present, [
+      "coastline",
+      "international_border",
       "admin_division_1",
       "admin_division_3",
       "high_speed_line",
+      "body_of_water",
     ]);
     // Game data bytes now include the layer files.
     const sum = manifest.files.reduce(

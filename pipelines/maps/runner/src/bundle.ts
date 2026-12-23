@@ -32,6 +32,8 @@ import type { BundleFeatures } from "./features/output.ts";
 import { bboxAreaKm2 } from "./sources.ts";
 import { GEO_ALGO_VERSION, PIPELINE_VERSION } from "./config.ts";
 import type { TransitLayer } from "./transit/layer.ts";
+import { DEM_ATTRIBUTION, DEM_SNAPSHOT_ID } from "./physical/mod.ts";
+import type { PhysicalResult } from "./physical/mod.ts";
 
 /** Radii of the elevation index (m). TODO(MAP-04b): from the unit sets once there is a DEM. */
 const ELEV_RADII_M = [402.336, 500, 804.672, 1000];
@@ -72,7 +74,7 @@ export function makeSnapshot(
     feeds: feeds.toSorted((a, b) =>
       a.feedId < b.feedId ? -1 : a.feedId > b.feedId ? 1 : 0
     ),
-    dem: "none",
+    dem: DEM_SNAPSHOT_ID,
     basemapBuild,
     ...(signals?.overtureRelease === undefined
       ? {}
@@ -184,6 +186,7 @@ export function makeBundle(
   mapVersionId: MapVersionId,
   features?: BundleFeatures,
   layer: TransitLayer = EMPTY_LAYER,
+  physical?: Pick<PhysicalResult, "featureCounts" | "demHasSource">,
 ): MapBundle {
   const strings = new StringTable();
   for (const text of features?.strings ?? []) strings.add(text);
@@ -199,6 +202,7 @@ export function makeBundle(
   const featureCounts = {
     ...Object.fromEntries(CATEGORY_KEYS.map((key) => [key, 0])),
     ...features?.featureCounts,
+    ...physical?.featureCounts,
   } as Record<CategoryKey, number>;
 
   return MapBundleSchema.parse({
@@ -261,7 +265,18 @@ export function makeBundle(
       },
     },
     questionAvailability: {},
-    validation: transitValidation(layer),
+    validation: [
+      ...transitValidation(layer),
+      // No GLO-30 tile covers the map: the DEM is flat sea level.
+      ...(physical && !physical.demHasSource
+        ? [{
+          code: "DEM_MISSING" as const,
+          severity: "error" as const,
+          params: {},
+          featureRefs: [],
+        }]
+        : []),
+    ],
     deckRecommendations: [],
     rules: {
       intro: "",
@@ -287,6 +302,7 @@ export function makeBundle(
         url: "https://protomaps.com",
       },
       ...layer.attribution,
+      ...(physical?.demHasSource ? [DEM_ATTRIBUTION] : []),
     ],
     stats: { stationCount: n, areaM2, featureCounts },
   });
@@ -327,6 +343,14 @@ const absent = (id: string, part: "gameData" | "basemap") => ({
   reason: "not produced yet",
 });
 
+/**
+ * Replaces the "not produced yet" placeholder of a manifest file: the file
+ * itself, or the reason why the layer has no file.
+ */
+export type FileOverride =
+  | ({ status: "present" } & PresentFile)
+  | { status: "absent"; reason: string };
+
 export async function encodeManifest(options: {
   mapVersionId: MapVersionId;
   snapshot: SourceSnapshot;
@@ -336,6 +360,8 @@ export async function encodeManifest(options: {
   basemapMaxZoom: number;
   /** Layer files this build produced; the other layers stay absent. */
   layerFiles?: Partial<Record<LayerFileKey, PresentFile>>;
+  /** Other game-data files by manifest id (`layer:coastline`, `streets`, `dem`, ...). */
+  files?: Record<string, FileOverride>;
 }): Promise<PresentFile & { data: Uint8Array; manifest: MapManifest }> {
   const { mapVersionId, snapshot, bundle } = options;
   const only = ({ path, sha256, bytes }: PresentFile): PresentFile => ({
@@ -346,8 +372,31 @@ export async function encodeManifest(options: {
   const bundleFile = only(options.bundleFile);
   const basemapFile = only(options.basemapFile);
   const layerFiles = options.layerFiles ?? {};
+  const overrides = options.files ?? {};
+  // The placeholder of a game-data file, or what the build says about it.
+  const gameFile = <R extends Record<string, unknown>>(id: string, role: R) => {
+    const o = overrides[id];
+    if (o?.status === "present") {
+      return {
+        id,
+        part: "gameData" as const,
+        ...only(o),
+        status: "present" as const,
+        ...role,
+      };
+    }
+    return {
+      ...absent(id, "gameData"),
+      ...(o?.status === "absent" ? { reason: o.reason } : {}),
+      ...role,
+    };
+  };
   const gameDataBytes = bundleFile.bytes +
-    Object.values(layerFiles).reduce((n, f) => n + f.bytes, 0);
+    Object.values(layerFiles).reduce((n, f) => n + f.bytes, 0) +
+    Object.values(overrides).reduce(
+      (n, o) => n + (o.status === "present" ? o.bytes : 0),
+      0,
+    );
   const manifest = MapManifestSchema.parse({
     format: MANIFEST_FORMAT,
     formatVersion: MANIFEST_FORMAT_VERSION,
@@ -382,18 +431,14 @@ export async function encodeManifest(options: {
             layer,
             ...only(file),
           }
-          : {
-            ...absent(`layer:${layer}`, "gameData"),
-            role: "layer" as const,
-            layer,
-          };
+          : gameFile(`layer:${layer}`, { role: "layer" as const, layer });
       }),
-      { ...absent("streets", "gameData"), role: "streets" as const },
+      gameFile("streets", { role: "streets" as const }),
       {
         ...absent("overlay_tiles", "gameData"),
         role: "overlay_tiles" as const,
       },
-      { ...absent("dem", "gameData"), role: "dem" as const },
+      gameFile("dem", { role: "dem" as const }),
       { ...absent("geo_index", "gameData"), role: "geo_index" as const },
       {
         id: "basemap",

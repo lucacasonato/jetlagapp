@@ -1,0 +1,170 @@
+// Self-test of the physical layers with the real tools (in the image, or on a
+// machine that has them). It builds the made-up fixture place
+// (`fixtures/physical-fixtures.ts` describes it) and checks the layers.
+import { MapManifest, parseArtifactKey } from "@jetlag/geo/format";
+import {
+  type BuildInputs,
+  makeBuildRequest,
+  TransitInputs,
+} from "@jetlag/maps-protocol";
+import { type BuildDeps, objectKey, runBuild } from "../build.ts";
+import { PmtilesReader } from "./pmtiles.ts";
+import { demElevationAt } from "./verify.ts";
+import { ToolError, type Tools } from "../tools.ts";
+import type { MemoryStore } from "../store.ts";
+
+/** The fixture place: made up, around 7.45 E 43.75 N. */
+export const PHYSICAL_INPUTS: BuildInputs = {
+  region: "test/physical",
+  extractDate: "2026-12-22",
+  border: { bbox: [7.4, 43.7, 7.5, 43.8] },
+  primaryTimeZone: "Europe/Monaco",
+  basemapBuild: "20261222",
+  basemapMaxZoom: 6,
+  transit: TransitInputs.parse({}),
+};
+
+const PROJ =
+  "+proj=aeqd +lat_0=43.75 +lon_0=7.45 +datum=WGS84 +units=m +no_defs";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(`physical self-test: ${message}`);
+}
+
+/** Builds the fixture place and checks every layer. The store must be a MemoryStore. */
+export async function physicalSelftest(
+  deps: BuildDeps & { store: MemoryStore; tools: Tools },
+  log: (line: string) => void,
+): Promise<void> {
+  const { store, tools } = deps;
+  const request = await makeBuildRequest("selftest-physical", PHYSICAL_INPUTS);
+  const summary = await runBuild(request, deps, (body) => {
+    log(JSON.stringify(body));
+  });
+  const manifest = MapManifest.parse(
+    JSON.parse(
+      new TextDecoder().decode(
+        store.objects.get(objectKey(summary.manifestPath))!,
+      ),
+    ),
+  );
+  const dir = await Deno.makeTempDir({ prefix: "maps-selftest-physical-" });
+  try {
+    const fileOf = async (id: string): Promise<string> => {
+      const file = manifest.files.find((f) => f.id === id);
+      assert(file?.status === "present", `${id} is in the manifest`);
+      assert(parseArtifactKey(file.path), `${id} has a content-addressed path`);
+      const path = `${dir}/${id.replace(":", "_")}.${
+        file.path.split(".").at(-1)
+      }`;
+      await Deno.writeFile(path, store.objects.get(objectKey(file.path))!);
+      return path;
+    };
+    const query = async <T>(sql: string): Promise<T[]> => {
+      try {
+        const out = await tools.duckdb({
+          database: `${dir}/query.duckdb`,
+          json: true,
+          script: `LOAD spatial; SET geometry_always_xy = true;
+CREATE OR REPLACE TEMP MACRO to_m(g) AS ST_Transform(g, 'EPSG:4326', '${PROJ}', always_xy := true);
+${sql}`,
+        });
+        return JSON.parse(out) as T[];
+      } catch (error) {
+        // Say what DuckDB said: this is a check, not a build.
+        if (error instanceof ToolError) {
+          throw new Error(`${error.message}: ${error.stderrTail}`);
+        }
+        throw error;
+      }
+    };
+    const box = (x0: number, y0: number, x1: number, y1: number) =>
+      `ST_MakeEnvelope(${x0}, ${y0}, ${x1}, ${y1})`;
+
+    // Coastline: the sea shore and the bay, not the lagoon behind its narrow mouth.
+    const coast = await fileOf("layer:coastline");
+    const [lengths] = await query<
+      { total: number; bay: number; lagoon: number }
+    >(`SELECT sum(ST_Length(to_m(geom))) AS total,
+      sum(ST_Length(ST_Intersection(to_m(geom), ${
+      box(-3600, -1900, -400, 1100)
+    }))) AS bay,
+      sum(ST_Length(ST_Intersection(to_m(geom), ${
+      box(1000, -400, 3600, 1600)
+    }))) AS lagoon
+      FROM ST_Read('${coast}')`);
+    assert(
+      lengths!.total > 13_500 && lengths!.total < 15_500,
+      `coast length ${Math.round(lengths!.total)} m`,
+    );
+    assert(lengths!.bay > 8_500, `bay coast ${Math.round(lengths!.bay)} m`);
+    assert(
+      lengths!.lagoon < 50,
+      `lagoon coast ${Math.round(lengths!.lagoon)} m`,
+    );
+
+    // Water: the named lake, no wastewater basin, and the sea.
+    const water = await fileOf("layer:body_of_water");
+    const names = await query<{ name: string | null }>(
+      `SELECT name FROM ST_Read('${water}') ORDER BY id`,
+    );
+    assert(
+      names.some((r) => r.name === "Fixture Lake"),
+      "the lake is a water body",
+    );
+    assert(
+      !names.some((r) => r.name === "Fixture Basin"),
+      "a wastewater basin is not",
+    );
+    assert(names.some((r) => r.name === null), "the sea is a water body");
+
+    // International border: the land way only.
+    const borders = await fileOf("layer:international_border");
+    const border = await query<{ id: string; length: number }>(
+      `SELECT id, ST_Length(to_m(geom)) AS length FROM ST_Read('${borders}') ORDER BY id`,
+    );
+    assert(
+      border.length === 1 && border[0]!.id === "w301",
+      `borders ${JSON.stringify(border)}`,
+    );
+    assert(
+      border[0]!.length > 7_900 && border[0]!.length < 8_300,
+      `border length ${Math.round(border[0]!.length)} m`,
+    );
+
+    // Streets: two ways that touch are one street; a name apart is another.
+    const streets = await fileOf("streets");
+    const found = await query<{ id: string; name: string; highway: string }>(
+      `SELECT id, name, highway FROM ST_Read('${streets}') ORDER BY id`,
+    );
+    assert(
+      JSON.stringify(found.map((s) => [s.id, s.name, s.highway])) ===
+        JSON.stringify([
+          ["s401", "Fixture Street", "residential"],
+          ["s403", "Fixture Street", "residential"],
+          ["s404", "Fixture Path", "footway"],
+        ]),
+      `streets ${JSON.stringify(found)}`,
+    );
+
+    // DEM: sea level at sea, 5 m per 100 m inland (see the fixture).
+    const dem = await PmtilesReader.open(
+      new Uint8Array(await Deno.readFile(await fileOf("dem"))),
+    );
+    const at = (y: number) => 43.75 + y / 111_200;
+    const sea = await demElevationAt(dem, 7.45, at(-4000));
+    const inland = await demElevationAt(dem, 7.45, at(3000));
+    assert(Math.abs(sea) < 1, `sea level is ${sea} m`);
+    assert(Math.abs(inland - 250) < 12, `inland is ${inland} m, not 250 m`);
+    log(
+      `physical selftest: coast ${Math.round(lengths!.total)} m (bay ${
+        Math.round(lengths!.bay)
+      } m, lagoon ${Math.round(lengths!.lagoon)} m), border ${
+        Math.round(border[0]!.length)
+      } m, sea ${sea.toFixed(1)} m, inland ${inland.toFixed(1)} m`,
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+  log(`physical selftest ok: ${summary.mapVersionId}`);
+}

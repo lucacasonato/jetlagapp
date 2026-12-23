@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Version of the build output. Bump it whenever the same inputs would give different artifacts. */
-export const PIPELINE_VERSION = "3";
+export const PIPELINE_VERSION = "4";
 /** Version of the geo algorithms that feed the artifacts (none yet). */
 export const GEO_ALGO_VERSION = "0";
 
@@ -25,6 +25,10 @@ export interface RunnerConfig {
   geofabrikBase: string;
   /** Base URL (or directory) of the Protomaps builds: `{base}/{build}.pmtiles`. */
   basemapBase: string;
+  /** Base URL (or directory) of osmdata.openstreetmap.de: `{base}/land-polygons-split-4326.zip`. */
+  landBase: string;
+  /** Base URL (or directory) of the Copernicus GLO-30 COGs: `{base}/{tile}/{tile}.tif`. */
+  demBase: string;
   /** Map size cap for v1 (PLAN Q5 is not decided; these are placeholders). */
   limits: {
     maxBboxAreaKm2: number;
@@ -52,6 +56,12 @@ const envSchema = z.object({
   WORK_DIR: z.string().min(1).default("/work"),
   GEOFABRIK_BASE: z.string().min(1).default("https://download.geofabrik.de"),
   BASEMAP_BASE: z.string().min(1).default("https://build.protomaps.com"),
+  LAND_BASE: z.string().min(1).default(
+    "https://osmdata.openstreetmap.de/download",
+  ),
+  DEM_BASE: z.string().min(1).default(
+    "https://copernicus-dem-30m.s3.amazonaws.com",
+  ),
   MAX_BBOX_AREA_KM2: int.default(60_000),
   MAX_EXTRACT_MB: int.default(2_048),
   MAX_FEED_MB: int.default(1_024),
@@ -114,6 +124,8 @@ export function parseConfig(
     workDir: e.WORK_DIR.replace(/\/+$/, ""),
     geofabrikBase: e.GEOFABRIK_BASE.replace(/\/+$/, ""),
     basemapBase: e.BASEMAP_BASE.replace(/\/+$/, ""),
+    landBase: e.LAND_BASE.replace(/\/+$/, ""),
+    demBase: e.DEM_BASE.replace(/\/+$/, ""),
     limits: {
       maxBboxAreaKm2: e.MAX_BBOX_AREA_KM2,
       maxExtractBytes: e.MAX_EXTRACT_MB * 1024 * 1024,

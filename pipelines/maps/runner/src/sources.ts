@@ -19,7 +19,7 @@ export interface SourceSettings {
 }
 
 /** `http(s)://...` stays, a directory becomes a `file://` URL (fixtures, self-test). */
-function baseUrl(base: string): string {
+export function baseUrl(base: string): string {
   return base.startsWith("/") ? `file://${base}` : base;
 }
 

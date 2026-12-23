@@ -15,6 +15,8 @@ Deno.test("defaults", () => {
   assertEquals(config.s3!.bucket, "maps");
   assertEquals(config.concurrency, 1);
   assertEquals(config.geofabrikBase, "https://download.geofabrik.de");
+  assertEquals(config.landBase, "https://osmdata.openstreetmap.de/download");
+  assertEquals(config.demBase, "https://copernicus-dem-30m.s3.amazonaws.com");
   assertEquals(config.limits.maxExtractBytes, 2048 * 1024 * 1024);
 });
 

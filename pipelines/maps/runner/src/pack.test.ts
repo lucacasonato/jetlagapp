@@ -29,6 +29,11 @@ Deno.test("a build publishes a pack manifest that lists every file", async () =>
     assertEquals(pack.files.map((f) => f.id), [
       "manifest",
       "bundle",
+      "layer:coastline",
+      "layer:international_border",
+      "layer:body_of_water",
+      "streets",
+      "dem",
       "basemap",
     ]);
 
@@ -41,13 +46,16 @@ Deno.test("a build publishes a pack manifest that lists every file", async () =>
     const manifest = pack.files.find((f) => f.role === "manifest")!;
     assertEquals(manifest.path, summary.manifestPath);
 
-    // Size estimate: game data (manifest + bundle) and basemap.
-    const bundle = pack.files.find((f) => f.id === "bundle")!;
+    // Size estimate: game data (manifest, bundle and the layer files) and basemap.
     const basemap = pack.files.find((f) => f.id === "basemap")!;
+    const gameData = pack.files.filter((f) => f.id !== "basemap").reduce(
+      (n, f) => n + f.bytes,
+      0,
+    );
     assertEquals(pack.sizes, {
-      gameDataBytes: manifest.bytes + bundle.bytes,
+      gameDataBytes: gameData,
       basemapBytes: basemap.bytes,
-      totalBytes: manifest.bytes + bundle.bytes + basemap.bytes,
+      totalBytes: gameData + basemap.bytes,
     });
     assertEquals(summary.pack.totalBytes, pack.sizes.totalBytes);
     assertEquals(basemap.chunk, undefined);
@@ -79,8 +87,16 @@ Deno.test("a new version publishes the delta from the previous one", async () =>
     );
     assertEquals(delta.from, first.mapVersionId);
     assertEquals(delta.to, second.mapVersionId);
-    // The fake basemap has the same bytes in both versions: reused, not downloaded.
-    assertEquals(delta.reuse.map((r) => r.id), ["basemap"]);
+    // The fake basemap and the physical layers have the same bytes in both
+    // versions: reused, not downloaded.
+    assertEquals(delta.reuse.map((r) => r.id), [
+      "layer:coastline",
+      "layer:international_border",
+      "layer:body_of_water",
+      "streets",
+      "dem",
+      "basemap",
+    ]);
     assertEquals(delta.download.map((f) => f.id), ["manifest", "bundle"]);
     assertEquals(
       delta.remove.map((f) => f.id).sort(),
@@ -136,7 +152,9 @@ Deno.test("a changed basemap is downloaded again in the delta", async () => {
       deps.store.objects.get(objectKey(second.delta!.path)),
       PackDelta.parse,
     );
-    assertEquals(delta.reuse, []);
+    // Only the basemap changed; the other files are reused.
+    assert(!delta.reuse.some((r) => r.id === "basemap"));
+    assertEquals(delta.download.map((f) => f.id).includes("basemap"), true);
     assertEquals(delta.sizes.basemapDownloadBytes, "another basemap".length);
   } finally {
     await deps.cleanup();

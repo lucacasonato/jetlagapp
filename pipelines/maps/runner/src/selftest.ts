@@ -6,6 +6,7 @@ import {
 import { runBuild } from "./build.ts";
 import type { RunnerConfig } from "./config.ts";
 import { createLogger } from "./log.ts";
+import { physicalSelftest } from "./physical/selftest.ts";
 import { MemoryStore } from "./store.ts";
 import { ProcessTools } from "./tools.ts";
 
@@ -47,10 +48,17 @@ export async function selftest(
   const store = new MemoryStore();
   const config: Pick<
     RunnerConfig,
-    "geofabrikBase" | "basemapBase" | "limits" | "workDir"
+    | "geofabrikBase"
+    | "basemapBase"
+    | "landBase"
+    | "demBase"
+    | "limits"
+    | "workDir"
   > = {
     geofabrikBase: `${fixturesDir}/geofabrik`,
     basemapBase: `${fixturesDir}/protomaps`,
+    landBase: `${fixturesDir}/land`,
+    demBase: `${fixturesDir}/dem`,
     limits: {
       maxBboxAreaKm2: 1_000,
       maxExtractBytes: 10 * 1024 * 1024,
@@ -125,6 +133,18 @@ export async function selftest(
     log(
       `selftest ok: ${first.id}, ${store.writes.length} objects, second build cached`,
     );
+    // The physical layers on a place that has water, borders and streets.
+    await physicalSelftest(
+      { store: new MemoryStore(), tools, config, now, logger },
+      log,
+    );
+  } catch (error) {
+    // The build error says which step failed; the causes say why.
+    for (let e: unknown = error; e instanceof Error; e = e.cause) {
+      const tail = "stderrTail" in e ? ` | ${String(e.stderrTail)}` : "";
+      log(`selftest: ${e.name}: ${e.message}${tail}`);
+    }
+    throw error;
   } finally {
     await Deno.remove(workDir, { recursive: true }).catch(() => {});
   }
