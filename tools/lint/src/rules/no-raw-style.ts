@@ -1,56 +1,6 @@
 import { calleeNames, keyNameOf, type Node, unwrap } from "../ast.ts";
 import { isUiScope } from "../scope.ts";
-
-/** `#fff`, `#ffffff80` and friends, as a whole value or after a separator. */
-const HEX_COLOUR =
-  /(?:^|[\s:,(\[])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i;
-/** `rgb(…)`, `oklch(…)`, `color-mix(…)` and friends. */
-const COLOUR_FUNCTION =
-  /(?:^|[^\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(/i;
-/** `12px`, `1.5rem`, `100vh`, as a whole value or after a separator. */
-const SIZE_WITH_UNIT =
-  /(?:^|[\s:,(\[])(-?(?:\d+\.?\d*|\.\d+))(?:px|rem|em|pt|vh|vw|vmin|vmax|dvh|svh|lvh|cqw|cqh)(?![\w-])/gi;
-
-/** Style props where a bare number is a raw size. Compared lower-cased. */
-const SIZE_PROPS = new Set([
-  "width",
-  "height",
-  "minwidth",
-  "maxwidth",
-  "minheight",
-  "maxheight",
-  "padding",
-  "paddingtop",
-  "paddingbottom",
-  "paddingleft",
-  "paddingright",
-  "margin",
-  "margintop",
-  "marginbottom",
-  "marginleft",
-  "marginright",
-  "gap",
-  "rowgap",
-  "columngap",
-  "top",
-  "bottom",
-  "left",
-  "right",
-  "inset",
-  "fontsize",
-  "lineheight",
-  "letterspacing",
-  "borderradius",
-  "borderwidth",
-]);
-
-function rawProblem(text: string): string | undefined {
-  if (HEX_COLOUR.test(text) || COLOUR_FUNCTION.test(text)) return "colour";
-  for (const match of text.matchAll(SIZE_WITH_UNIT)) {
-    if (Number(match[1]) !== 0) return "size";
-  }
-  return undefined;
-}
+import { rawProblem, SIZE_PROPS } from "../shared.ts";
 
 function isNonZeroNumber(node: Node): boolean {
   const expr = unwrap(node);
@@ -70,7 +20,8 @@ function touchesStyle(node: Node): boolean {
  * in size props. Styling comes from tokens and `@jetlag/ui` components
  * (04 §7.1).
  *
- * This covers `.ts`/`.tsx`. For `.svelte` see the TODO in `plugin.ts`.
+ * This covers `.ts`/`.tsx`. The ESLint plugin (`tools/lint/eslint`) does the
+ * same for `.svelte`, with the same patterns from `shared.ts`.
  */
 const rule: Deno.lint.Rule = {
   create(context) {

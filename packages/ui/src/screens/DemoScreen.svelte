@@ -7,6 +7,8 @@
 -->
 <script lang="ts">
   import DemoPill from "../DemoPill.svelte";
+  import Stack from "../foundations/Stack.svelte";
+  import Text from "../foundations/Text.svelte";
   import type { DemoScreenViewModel } from "./demo-screen.ts";
 
   interface Props {
@@ -17,21 +19,12 @@
   const { viewModel, onAsk }: Props = $props();
 </script>
 
-<section class="screen">
-  <p class="count">{viewModel.pendingQuestions}</p>
-  <DemoPill disabled={!viewModel.canAsk} onPress={onAsk} />
-</section>
-
-<style>
-  .screen {
-    display: grid;
-    gap: var(--wp-space-400);
-  }
-
-  .count {
-    margin: 0;
-    font-family: var(--wp-font-display);
-    font-size: var(--wp-type-body-size);
-    font-variant-numeric: var(--wp-font-numeric-tabular);
-  }
-</style>
+<Stack gap="400">
+  <Text msg={viewModel.pending} role="timerM" numeric />
+  <DemoPill
+    label={viewModel.askLabel}
+    hint={viewModel.askHint}
+    disabled={!viewModel.canAsk}
+    onPress={onAsk}
+  />
+</Stack>

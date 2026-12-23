@@ -1,5 +1,7 @@
 test-results/
 playwright-report/
+# Compiled message catalogs (`pnpm messages`).
+src/generated/
 # Only the Linux baselines (made in CI) are committed.
 e2e/__screenshots__/*-darwin/
 e2e/__screenshots__/*-win32/

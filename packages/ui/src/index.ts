@@ -1,13 +1,120 @@
-export { default as DemoPill } from "./DemoPill.svelte";
-export { default as DemoScreen } from "./screens/DemoScreen.svelte";
+// @jetlag/ui: the Waypoint components (04 §5). Views only: they render from
+// props and report actions through callbacks (V2-17).
+
+// Providers and their contexts
+export { default as ThemeProvider } from "./providers/ThemeProvider.svelte";
+export { default as LookProvider } from "./providers/LookProvider.svelte";
+export { default as GameContextProvider } from "./providers/GameContextProvider.svelte";
+export { default as UiMessagesProvider } from "./providers/UiMessagesProvider.svelte";
 export {
+  type Density,
+  DENSITY_NAMES,
   type Direction,
-  getLocaleContext,
-  type LocaleContext,
-  setLocaleContext,
-} from "./locale-context.ts";
+  getOptionalThemeContext,
+  getThemeContext,
+  type Look,
+  LOOK_NAMES,
+  MOTION_NAMES,
+  type MotionPreference,
+  type Role,
+  ROLE_NAMES,
+  THEME_NAMES,
+  type ThemeContext,
+  type ThemeName,
+} from "./context/theme.ts";
+export {
+  type GameContext,
+  getGameContext,
+  requireGameContext,
+  type ViewerRole,
+} from "./context/game.ts";
+export {
+  getMessagesContext,
+  getOptionalMessagesContext,
+  type MessageCatalog,
+  type MessagesContext,
+  UI_MESSAGE_KEYS,
+  type UiMessageName,
+  type UiMessages,
+} from "./context/messages.ts";
+
+// Text types
+export {
+  isMsgRef,
+  isUserText,
+  type Msg,
+  type MsgParam,
+  type MsgParts,
+  type MsgRef,
+  type TextContent,
+  type UserText,
+  userText,
+} from "./msg.ts";
+
+// Foundations
+export { default as Text } from "./foundations/Text.svelte";
+export { default as Heading } from "./foundations/Heading.svelte";
+export { default as Icon } from "./foundations/Icon.svelte";
+export { default as Box } from "./foundations/Box.svelte";
+export { default as Stack } from "./foundations/Stack.svelte";
+export { default as Inline } from "./foundations/Inline.svelte";
+export { default as Grid } from "./foundations/Grid.svelte";
+export { default as Spacer } from "./foundations/Spacer.svelte";
+export { default as SafeArea } from "./foundations/SafeArea.svelte";
+export { default as Surface } from "./foundations/Surface.svelte";
+export { default as Pressable } from "./foundations/Pressable.svelte";
+export { type Space, SPACES } from "./foundations/space.ts";
+export type {
+  Align,
+  Justify,
+  LayoutElement,
+  LayoutProps,
+} from "./foundations/layout.ts";
+export {
+  HEADING_LEVELS,
+  HEADING_ROLES,
+  type HeadingLevel,
+  TEXT_ROLES,
+  TEXT_TONES,
+  type TextRole,
+  type TextTone,
+} from "./foundations/text-roles.ts";
+
+// Assistive technology helpers
+export { default as VisuallyHidden } from "./a11y/VisuallyHidden.svelte";
+export { default as LiveRegion } from "./a11y/LiveRegion.svelte";
+export { default as Announcer } from "./a11y/Announcer.svelte";
+export {
+  type AnnounceOptions,
+  type Announcer as AnnouncerService,
+  createAnnouncer,
+  getAnnouncer,
+  type Politeness,
+} from "./a11y/announcer.ts";
+
+// Formatters
+export {
+  type DateStyle,
+  type DurationStyle,
+  type DurationUnit,
+  formatBytes,
+  formatCount,
+  formatDistance,
+  formatDuration,
+  formatInstant,
+  formatRelativeTime,
+  type FormatStyle,
+  formatZoned,
+} from "./format/formatters.ts";
+export { type Formatters, getFormatters } from "./format/context.ts";
+
+// Gallery status
 export {
   COMPONENT_STATUSES,
   type ComponentStatus,
   isComponentStatus,
 } from "./status.ts";
+
+// Demo views from the gallery setup (DS-02)
+export { default as DemoPill } from "./DemoPill.svelte";
+export { default as DemoScreen } from "./screens/DemoScreen.svelte";

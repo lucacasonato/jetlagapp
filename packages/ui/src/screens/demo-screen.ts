@@ -1,13 +1,13 @@
+import type { TextContent } from "../msg.ts";
+
 // The view-model of the demo screen: plain data, no behaviour. Real screens
-// build theirs in a controller module. TODO(TEST-01a): fixtures move to
-// `@jetlag/fixtures`; stories take view-models from there only.
+// build theirs in a controller module. The story builds fixture view-models
+// from `@jetlag/fixtures`.
 
 export interface DemoScreenViewModel {
-  readonly pendingQuestions: number;
+  /** The count of pending questions, as a message. */
+  readonly pending: TextContent;
   readonly canAsk: boolean;
+  readonly askLabel: TextContent;
+  readonly askHint: TextContent;
 }
-
-export const demoScreenFixtures = {
-  idle: { pendingQuestions: 0, canAsk: true },
-  waiting: { pendingQuestions: 2, canAsk: false },
-} as const satisfies Record<string, DemoScreenViewModel>;

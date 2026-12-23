@@ -15,6 +15,9 @@ const NO_GEO_LOGS = ["packages/", "server/"];
 /** UI code: no visible literals, no raw styles. */
 const UI = ["packages/ui/", "apps/web/", "apps/gallery/"];
 
+/** View modules (V2-17): they may not import the client, the bridge or the API. */
+const VIEWS = ["packages/ui/"];
+
 /**
  * Returns the path relative to the repo root, using the leftmost top-level
  * marker (`packages/x/`, `apps/x/`, `tools/x/`, `server/`) in the path. Works
@@ -35,7 +38,7 @@ function inScope(filename: string, prefixes: string[]): boolean {
 }
 
 export function isTestFile(filename: string): boolean {
-  return /\.(test|spec)\.[cm]?[jt]sx?$/.test(filename);
+  return /\.(test|spec)\.(?:[cm]?[jt]sx?|svelte)$/.test(filename);
 }
 
 export const isDeterministicScope = (filename: string): boolean =>
@@ -43,6 +46,9 @@ export const isDeterministicScope = (filename: string): boolean =>
 
 export const isNoGeoLogsScope = (filename: string): boolean =>
   inScope(filename, NO_GEO_LOGS);
+
+export const isViewScope = (filename: string): boolean =>
+  inScope(filename, VIEWS);
 
 export const isUiScope = (filename: string): boolean =>
   inScope(filename, UI) && !isTestFile(filename);
