@@ -1,0 +1,225 @@
+{
+  "region": "europe/monaco",
+  "extractDate": "2026-12-22",
+  "border": {
+    "bbox": [
+      7.409,
+      43.724,
+      7.44,
+      43.752
+    ]
+  },
+  "primaryTimeZone": "Europe/Monaco",
+  "basemapBuild": "20261222",
+  "adminLevels": {
+    "1": {
+      "name": "country",
+      "rules": [
+        {
+          "kind": "osmLevel",
+          "level": 2
+        }
+      ]
+    },
+    "2": {
+      "name": "commune",
+      "rules": [
+        {
+          "kind": "osmLevel",
+          "level": 8
+        },
+        {
+          "kind": "osmLevel",
+          "level": 10
+        }
+      ]
+    },
+    "3": {
+      "name": "quartier",
+      "rules": [
+        {
+          "kind": "osmLevel",
+          "level": 10
+        }
+      ]
+    }
+  },
+  "categories": {
+    "park": {
+      "reviewPolicy": "inclusive",
+      "options": {
+        "minParkAreaHa": 0.3
+      }
+    },
+    "museum": {
+      "reviewPolicy": "inclusive"
+    },
+    "foreign_consulate": {
+      "reviewPolicy": "inclusive"
+    },
+    "mountain": {
+      "reviewPolicy": "inclusive"
+    },
+    "amusement_park": {
+      "enabled": false
+    }
+  },
+  "transit": {
+    "feeds": [
+      {
+        "catalog": "transitous",
+        "sha256": "2dc9fca6b804679a198468add80ffe26941101597a21299d802e39064c7d4163",
+        "feedId": "mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco"
+      }
+    ],
+    "catalogCommit": "d98c01135ac0323df677280865dad0294f478dac",
+    "overrides": {
+      "merges": [
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-1",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-412",
+            "osm:n13299075857"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-202",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-351",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-408",
+            "osm:n13299168110",
+            "osm:n1872357146",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-2",
+            "osm:n1306034044",
+            "osm:n2185515252"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-357",
+            "osm:n1074584681"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-35",
+            "osm:n2189620628"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-34",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-38"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-62",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-63"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-7",
+            "osm:n11407697330"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-67",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-73",
+            "osm:n13312455894"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-90",
+            "osm:n1690213023"
+          ]
+        }
+      ],
+      "keepSeparate": [
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-11",
+            "osm:n1699777655"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-23",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-6"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-281",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-381"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-29",
+            "osm:n7368340680"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-31",
+            "osm:n9952646938"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-368",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-46"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-370",
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-46"
+          ]
+        },
+        {
+          "refs": [
+            "gtfs:mc/horaires-reseau-urbain-compagnie-des-autobus-de-monaco:0-74",
+            "osm:n13312466203"
+          ]
+        },
+        {
+          "refs": [
+            "osm:n7078363785",
+            "osm:n9722174443"
+          ]
+        }
+      ],
+      "stations": [
+        {
+          "ref": "osm:n3465728159",
+          "rename": "Saint-Roman"
+        },
+        {
+          "ref": "osm:n1074584681",
+          "rename": "Cimetière de Monaco"
+        },
+        {
+          "ref": "osm:n1306034044",
+          "rename": "Place d'Armes"
+        },
+        {
+          "ref": "osm:n13299075857",
+          "rename": "Le Rocher"
+        },
+        {
+          "ref": "osm:n1690213023",
+          "rename": "Fontvieille - Centre Commercial"
+        },
+        {
+          "ref": "osm:n2189620628",
+          "rename": "Villa Paloma"
+        }
+      ]
+    }
+  }
+}

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./messages": "./src/messages.ts",
+    "./node": "./node/real-map.ts",
     "./controls-messages": "./src/controls-messages.ts"
   },
   "scripts": {
