@@ -11,5 +11,18 @@
   </head>
   <body>
     <p>Placeholder bundle</p>
+    <p id="api">api: checking</p>
+    <script>
+    // TODO(CLI-01): dev-stack check (PLAT-04), gone with the placeholder.
+    // `no-cors`: only whether TLS to the local api works matters here.
+    fetch("https://localhost:8443/readyz", { mode: "no-cors" }).then(
+      () => report("api reachable"),
+      (error) => report("api unreachable: " + error),
+    );
+    function report(text) {
+      document.getElementById("api").textContent = "api: " + text;
+      console.log("jetlag-dev-probe: " + text);
+    }
+    </script>
   </body>
 </html>
