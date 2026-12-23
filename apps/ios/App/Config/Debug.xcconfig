@@ -1,0 +1,9 @@
+#include "Base.xcconfig"
+
+// Local TLS (05 §17.3): `dev:setup` installs the mkcert root into the booted
+// simulator keychain (`xcrun simctl keychain <device> add-root-cert`), so
+// `https://localhost` is trusted with no ATS exception. The only Debug-only
+// difference is the "Debug-only ATS" build phase, which adds
+// NSAllowsLocalNetworking to the built Info.plist for plain-http live reload.
+// Release builds never get it.
+JETLAG_DEBUG_LOCAL_NETWORKING = YES

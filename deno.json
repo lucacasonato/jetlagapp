@@ -30,7 +30,9 @@
       "pnpm-lock.yaml",
       "packages/tokens/src/generated",
       "packages/tokens/dist",
-      "tools/i18n/fixtures/sample.generated.ts"
+      "tools/i18n/fixtures/sample.generated.ts",
+      "apps/ios",
+      "apps/android"
     ]
   },
   "lint": {
