@@ -779,6 +779,854 @@
     "status": "location_unavailable",
     "reason": "stale"
   },
+  "matching.mountain.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 66791,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "mountain",
+      "seeker": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.mountain.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 77923,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "mountain",
+      "seeker": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "mtn-2",
+        "name": "Mountain 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.mountain.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "mountain",
+      "seeker": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.mountain.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "mountain",
+      "seeker": {
+        "id": "mtn-2",
+        "name": "Mountain 2",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "mtn-1",
+        "name": "Mountain 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.park.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 66791,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "park",
+      "seeker": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.park.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 77923,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "park",
+      "seeker": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-2",
+        "name": "Park 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.park.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "park",
+      "seeker": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.park.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "park",
+      "seeker": {
+        "id": "park-2",
+        "name": "Park 2",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.amusement_park.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 66791,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "amusement_park",
+      "seeker": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.amusement_park.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 77923,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "amusement_park",
+      "seeker": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "ap-2",
+        "name": "Amusement Park 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.amusement_park.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "amusement_park",
+      "seeker": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.amusement_park.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "amusement_park",
+      "seeker": {
+        "id": "ap-2",
+        "name": "Amusement Park 2",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "ap-1",
+        "name": "Amusement Park 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.zoo.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 66791,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "zoo",
+      "seeker": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.zoo.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 77923,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "zoo",
+      "seeker": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "zoo-2",
+        "name": "Zoo 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.zoo.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "zoo",
+      "seeker": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.zoo.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "zoo",
+      "seeker": {
+        "id": "zoo-2",
+        "name": "Zoo 2",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 124292
+      }
+    }
+  },
+  "matching.golf_course.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 66790,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "golf_course",
+      "seeker": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.golf_course.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 77922,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "golf_course",
+      "seeker": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "golf-2",
+        "name": "Golf Course 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.golf_course.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "golf_course",
+      "seeker": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.golf_course.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "golf_course",
+      "seeker": {
+        "id": "golf-2",
+        "name": "Golf Course 2",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "golf-1",
+        "name": "Golf Course 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.movie_theater.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 12739,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "movie_theater",
+      "seeker": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.movie_theater.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 47044,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "movie_theater",
+      "seeker": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mov-2",
+        "name": "Cinema 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.movie_theater.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "movie_theater",
+      "seeker": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.movie_theater.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "movie_theater",
+      "seeker": {
+        "id": "mov-2",
+        "name": "Cinema 2",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.hospital.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 12739,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "hospital",
+      "seeker": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.hospital.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 47044,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "hospital",
+      "seeker": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "hos-2",
+        "name": "Hospital 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.hospital.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "hospital",
+      "seeker": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.hospital.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "hospital",
+      "seeker": {
+        "id": "hos-2",
+        "name": "Hospital 2",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.library.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 12739,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "library",
+      "seeker": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.library.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 47044,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "library",
+      "seeker": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "lib-2",
+        "name": "Library 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.library.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "library",
+      "seeker": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.library.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "library",
+      "seeker": {
+        "id": "lib-2",
+        "name": "Library 2",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 124291
+      }
+    }
+  },
+  "matching.foreign_consulate.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 66789,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "foreign_consulate",
+      "seeker": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.foreign_consulate.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 77921,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "foreign_consulate",
+      "seeker": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "con-2",
+        "name": "Consulate 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.foreign_consulate.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "foreign_consulate",
+      "seeker": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 124289
+      }
+    }
+  },
+  "matching.foreign_consulate.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "foreign_consulate",
+      "seeker": {
+        "id": "con-2",
+        "name": "Consulate 2",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "con-1",
+        "name": "Consulate 1",
+        "distanceCm": 124289
+      }
+    }
+  },
+  "matching.museum.same": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": 12739,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 99034
+      }
+    }
+  },
+  "matching.museum.different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 47044,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-2",
+        "name": "Museum 2",
+        "distanceCm": 64590
+      }
+    }
+  },
+  "matching.museum.tie-lower-id-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 124289
+      }
+    }
+  },
+  "matching.museum.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "museum",
+      "seeker": {
+        "id": "mus-2",
+        "name": "Museum 2",
+        "distanceCm": 31380
+      },
+      "hider": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 124289
+      }
+    }
+  },
+  "matching.park.icon-not-area": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": 33395,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "park",
+      "seeker": {
+        "id": "park-1",
+        "name": "Park 1",
+        "distanceCm": 31381
+      },
+      "hider": {
+        "id": "park-2",
+        "name": "Park 2",
+        "distanceCm": 117886
+      }
+    }
+  },
+  "matching.commercial_airport.empty-category": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "commercial_airport",
+      "seeker": null,
+      "hider": null
+    }
+  },
+  "matching.aquarium.empty-category": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_nearest",
+      "layer": "aquarium",
+      "seeker": null,
+      "hider": null
+    }
+  },
+  "matching.museum.fix-inaccurate": {
+    "status": "location_unavailable",
+    "reason": "inaccurate"
+  },
   "matching.admin_1.same": {
     "status": "answer",
     "answer": "yes",
@@ -1115,6 +1963,838 @@
           "d4-b"
         ]
       }
+    }
+  },
+  "matching.landmass.same-land": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      }
+    }
+  },
+  "matching.landmass.other-land": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-b",
+        "name": "South land",
+        "tiedWith": [],
+        "distanceCm": 0
+      }
+    }
+  },
+  "matching.landmass.enclosed-island": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      }
+    }
+  },
+  "matching.landmass.water-snaps-to-nearest": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-b",
+        "name": "South land",
+        "tiedWith": [],
+        "distanceCm": 553889
+      }
+    }
+  },
+  "matching.landmass.water-snaps-to-nearest-yes": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 553866
+      }
+    }
+  },
+  "matching.landmass.lake-water": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 110573
+      }
+    }
+  },
+  "matching.landmass.water-tie-lower-id": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 1659632
+      }
+    }
+  },
+  "matching.landmass.water-tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_landmass",
+      "seeker": {
+        "id": "lm-b",
+        "name": "South land",
+        "tiedWith": [],
+        "distanceCm": 0
+      },
+      "hider": {
+        "id": "lm-a",
+        "name": "North land",
+        "tiedWith": [],
+        "distanceCm": 1659632
+      }
+    }
+  },
+  "matching.street_or_path.same-street-two-ways": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-01",
+        "name": "Jet Lag St",
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-01",
+          "way-02"
+        ]
+      },
+      "hider": {
+        "id": "way-01",
+        "name": "Jet Lag St",
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-01",
+          "way-02"
+        ]
+      }
+    }
+  },
+  "matching.street_or_path.name-change-ends-street": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-01",
+        "name": "Jet Lag St",
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-01",
+          "way-02"
+        ]
+      },
+      "hider": {
+        "id": "way-03",
+        "name": "Jet Lag St East",
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-03"
+        ]
+      }
+    }
+  },
+  "matching.street_or_path.same-name-not-connected": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-01",
+        "name": "Jet Lag St",
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-01",
+          "way-02"
+        ]
+      },
+      "hider": {
+        "id": "way-04",
+        "name": "Jet Lag St",
+        "distanceCm": 22116,
+        "wayIds": [
+          "way-04"
+        ]
+      }
+    }
+  },
+  "matching.street_or_path.junction-different-names": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-05",
+        "name": "Cross Rd",
+        "distanceCm": 22264,
+        "wayIds": [
+          "way-05"
+        ]
+      },
+      "hider": {
+        "id": "way-01",
+        "name": "Jet Lag St",
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-01",
+          "way-02"
+        ]
+      }
+    }
+  },
+  "matching.street_or_path.unnamed-same-portion": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-06#0",
+        "name": null,
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-06"
+        ]
+      },
+      "hider": {
+        "id": "way-06#0",
+        "name": null,
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-06"
+        ]
+      }
+    }
+  },
+  "matching.street_or_path.unnamed-split-at-intersection": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-06#0",
+        "name": null,
+        "distanceCm": 22114,
+        "wayIds": [
+          "way-06"
+        ]
+      },
+      "hider": {
+        "id": "way-06#1",
+        "name": null,
+        "distanceCm": 22115,
+        "wayIds": [
+          "way-06"
+        ]
+      }
+    }
+  },
+  "matching.street_or_path.tie-lower-id": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-08",
+        "name": "Alpha Way",
+        "distanceCm": 55659,
+        "wayIds": [
+          "way-08"
+        ]
+      },
+      "hider": {
+        "id": "way-08",
+        "name": "Alpha Way",
+        "distanceCm": 111318,
+        "wayIds": [
+          "way-08"
+        ]
+      }
+    }
+  },
+  "matching.street_or_path.tie-lower-id-no": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_street",
+      "seeker": {
+        "id": "way-09",
+        "name": "Beta Way",
+        "distanceCm": 55659,
+        "wayIds": [
+          "way-09"
+        ]
+      },
+      "hider": {
+        "id": "way-08",
+        "name": "Alpha Way",
+        "distanceCm": 111318,
+        "wayIds": [
+          "way-08"
+        ]
+      }
+    }
+  },
+  "matching.station_name_length.equal-lengths": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-c",
+        "name": "Wipkingen",
+        "nameLength": 9
+      },
+      "hider": {
+        "id": "st-b",
+        "name": "Zürich HB",
+        "nameLength": 9
+      }
+    }
+  },
+  "matching.station_name_length.hyphen-counts": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-b",
+        "name": "Zürich HB",
+        "nameLength": 9
+      },
+      "hider": {
+        "id": "st-e",
+        "name": "Bad-Ragaz",
+        "nameLength": 9
+      }
+    }
+  },
+  "matching.station_name_length.different-lengths": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-d",
+        "name": "Stadelhofen",
+        "nameLength": 11
+      },
+      "hider": {
+        "id": "st-a",
+        "name": "Central Station",
+        "nameLength": 15
+      }
+    }
+  },
+  "matching.station_name_length.graphemes-not-code-units": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-d",
+        "name": "Stadelhofen",
+        "nameLength": 11
+      },
+      "hider": {
+        "id": "st-f",
+        "name": "Zürich Enge",
+        "nameLength": 11
+      }
+    }
+  },
+  "matching.station_name_length.cjk": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-h",
+        "name": "Zug",
+        "nameLength": 3
+      },
+      "hider": {
+        "id": "st-g",
+        "name": "新宿駅",
+        "nameLength": 3
+      }
+    }
+  },
+  "matching.station_name_length.cjk-different": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-b",
+        "name": "Zürich HB",
+        "nameLength": 9
+      },
+      "hider": {
+        "id": "st-g",
+        "name": "新宿駅",
+        "nameLength": 3
+      }
+    }
+  },
+  "matching.station_name_length.same-station": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-c",
+        "name": "Wipkingen",
+        "nameLength": 9
+      },
+      "hider": {
+        "id": "st-c",
+        "name": "Wipkingen",
+        "nameLength": 9
+      }
+    }
+  },
+  "matching.station_name_length.hider-fix-not-needed": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_station_name_length",
+      "seeker": {
+        "id": "st-c",
+        "name": "Wipkingen",
+        "nameLength": 9
+      },
+      "hider": {
+        "id": "st-b",
+        "name": "Zürich HB",
+        "nameLength": 9
+      }
+    }
+  },
+  "matching.transit_line.local-stops": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_transit_line",
+      "line": {
+        "id": "s1",
+        "name": "S1"
+      },
+      "headsign": "Bad-Ragaz",
+      "hider": {
+        "id": "st-b",
+        "name": "Zürich HB"
+      },
+      "stops": [
+        {
+          "id": "st-a",
+          "name": "Central Station",
+          "stops": true
+        },
+        {
+          "id": "st-b",
+          "name": "Zürich HB",
+          "stops": true
+        },
+        {
+          "id": "st-c",
+          "name": "Wipkingen",
+          "stops": true
+        },
+        {
+          "id": "st-d",
+          "name": "Stadelhofen",
+          "stops": true
+        },
+        {
+          "id": "st-e",
+          "name": "Bad-Ragaz",
+          "stops": true
+        }
+      ],
+      "hiderStops": true
+    }
+  },
+  "matching.transit_line.express-passes-through": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_transit_line",
+      "line": {
+        "id": "s1",
+        "name": "S1"
+      },
+      "headsign": "Bad-Ragaz",
+      "hider": {
+        "id": "st-b",
+        "name": "Zürich HB"
+      },
+      "stops": [
+        {
+          "id": "st-a",
+          "name": "Central Station",
+          "stops": true
+        },
+        {
+          "id": "st-b",
+          "name": "Zürich HB",
+          "stops": false
+        },
+        {
+          "id": "st-c",
+          "name": "Wipkingen",
+          "stops": true
+        },
+        {
+          "id": "st-d",
+          "name": "Stadelhofen",
+          "stops": false
+        },
+        {
+          "id": "st-e",
+          "name": "Bad-Ragaz",
+          "stops": true
+        }
+      ],
+      "hiderStops": false
+    }
+  },
+  "matching.transit_line.express-stops": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_transit_line",
+      "line": {
+        "id": "s1",
+        "name": "S1"
+      },
+      "headsign": "Bad-Ragaz",
+      "hider": {
+        "id": "st-c",
+        "name": "Wipkingen"
+      },
+      "stops": [
+        {
+          "id": "st-a",
+          "name": "Central Station",
+          "stops": true
+        },
+        {
+          "id": "st-b",
+          "name": "Zürich HB",
+          "stops": false
+        },
+        {
+          "id": "st-c",
+          "name": "Wipkingen",
+          "stops": true
+        },
+        {
+          "id": "st-d",
+          "name": "Stadelhofen",
+          "stops": false
+        },
+        {
+          "id": "st-e",
+          "name": "Bad-Ragaz",
+          "stops": true
+        }
+      ],
+      "hiderStops": true
+    }
+  },
+  "matching.transit_line.reverse-direction": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_transit_line",
+      "line": {
+        "id": "s1",
+        "name": "S1"
+      },
+      "headsign": "Central Station",
+      "hider": {
+        "id": "st-a",
+        "name": "Central Station"
+      },
+      "stops": [
+        {
+          "id": "st-e",
+          "name": "Bad-Ragaz",
+          "stops": true
+        },
+        {
+          "id": "st-d",
+          "name": "Stadelhofen",
+          "stops": true
+        },
+        {
+          "id": "st-c",
+          "name": "Wipkingen",
+          "stops": true
+        },
+        {
+          "id": "st-b",
+          "name": "Zürich HB",
+          "stops": true
+        },
+        {
+          "id": "st-a",
+          "name": "Central Station",
+          "stops": true
+        }
+      ],
+      "hiderStops": true
+    }
+  },
+  "matching.transit_line.not-on-line": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_transit_line",
+      "line": {
+        "id": "s1",
+        "name": "S1"
+      },
+      "headsign": "Bad-Ragaz",
+      "hider": {
+        "id": "st-f",
+        "name": "Zürich Enge"
+      },
+      "stops": [
+        {
+          "id": "st-a",
+          "name": "Central Station",
+          "stops": true
+        },
+        {
+          "id": "st-b",
+          "name": "Zürich HB",
+          "stops": true
+        },
+        {
+          "id": "st-c",
+          "name": "Wipkingen",
+          "stops": true
+        },
+        {
+          "id": "st-d",
+          "name": "Stadelhofen",
+          "stops": true
+        },
+        {
+          "id": "st-e",
+          "name": "Bad-Ragaz",
+          "stops": true
+        }
+      ],
+      "hiderStops": false
+    }
+  },
+  "matching.transit_line.other-line": {
+    "status": "answer",
+    "answer": "no",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_transit_line",
+      "line": {
+        "id": "m2",
+        "name": "M2"
+      },
+      "headsign": "Bellevue",
+      "hider": {
+        "id": "st-m1a",
+        "name": "Rosental"
+      },
+      "stops": [
+        {
+          "id": "st-m2a",
+          "name": "Seefeld",
+          "stops": true
+        },
+        {
+          "id": "st-m2b",
+          "name": "Bellevue",
+          "stops": true
+        }
+      ],
+      "hiderStops": false
+    }
+  },
+  "matching.transit_line.whole-pattern-not-remaining-stops": {
+    "status": "answer",
+    "answer": "yes",
+    "borderline": false,
+    "marginCm": null,
+    "explanation": {
+      "kind": "matching_transit_line",
+      "line": {
+        "id": "s1",
+        "name": "S1"
+      },
+      "headsign": "Bad-Ragaz",
+      "hider": {
+        "id": "st-a",
+        "name": "Central Station"
+      },
+      "stops": [
+        {
+          "id": "st-a",
+          "name": "Central Station",
+          "stops": true
+        },
+        {
+          "id": "st-b",
+          "name": "Zürich HB",
+          "stops": true
+        },
+        {
+          "id": "st-c",
+          "name": "Wipkingen",
+          "stops": true
+        },
+        {
+          "id": "st-d",
+          "name": "Stadelhofen",
+          "stops": true
+        },
+        {
+          "id": "st-e",
+          "name": "Bad-Ragaz",
+          "stops": true
+        }
+      ],
+      "hiderStops": true
     }
   },
   "measuring.mountain.closer": {
@@ -2280,5 +3960,1432 @@
   "measuring.museum.fix-stale": {
     "status": "location_unavailable",
     "reason": "stale"
+  },
+  "tentacle.museums.nearest-in-reach.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-1"
+    },
+    "borderline": false,
+    "marginCm": 66789,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 70355,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 49716
+      }
+    }
+  },
+  "tentacle.museums.nearest-in-reach.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-1"
+    },
+    "borderline": false,
+    "marginCm": 66789,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 160934.4,
+      "distanceCm": 70355,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        }
+      ],
+      "nearest": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 49716
+      }
+    }
+  },
+  "tentacle.museums.tie-lower-id.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-1"
+    },
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 33172,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 116153
+      }
+    }
+  },
+  "tentacle.museums.not-within-reach.metric": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 133945,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 333945,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.museums.not-within-reach.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 173011,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 160934.4,
+      "distanceCm": 333945,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.museums.overall-nearest-outside-circle.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-1"
+    },
+    "borderline": false,
+    "marginCm": 10710,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 189290,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 208003
+      }
+    }
+  },
+  "tentacle.museums.paired-reach.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 28356,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 160934.4,
+      "distanceCm": 189290,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.museums.paired-members.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-4"
+    },
+    "borderline": false,
+    "marginCm": 49619,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 150381,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "mus-4",
+        "name": "Museum 4",
+        "distanceCm": 43124
+      }
+    }
+  },
+  "tentacle.museums.paired-members.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-1"
+    },
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 160934.4,
+      "distanceCm": 150381,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        }
+      ],
+      "nearest": {
+        "id": "mus-1",
+        "name": "Museum 1",
+        "distanceCm": 187098
+      }
+    }
+  },
+  "tentacle.museums.on-boundary-within.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-4"
+    },
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 200000,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "mus-4",
+        "name": "Museum 4",
+        "distanceCm": 6495
+      }
+    }
+  },
+  "tentacle.museums.1cm-inside.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "mus-4"
+    },
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 199999,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "mus-4",
+        "name": "Museum 4",
+        "distanceCm": 6494
+      }
+    }
+  },
+  "tentacle.museums.beyond-boundary.metric": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": true,
+    "marginCm": 5,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 200005,
+      "candidates": [
+        {
+          "id": "mus-1",
+          "name": "Museum 1",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-2",
+          "name": "Museum 2",
+          "distanceCm": 111315
+        },
+        {
+          "id": "mus-4",
+          "name": "Museum 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.museums.empty-set.metric": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": 121550,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "museum",
+      "radiusCm": 200000,
+      "distanceCm": 78450,
+      "candidates": [],
+      "nearest": null
+    }
+  },
+  "tentacle.museums.fix-stale.metric": {
+    "status": "location_unavailable",
+    "reason": "stale"
+  },
+  "tentacle.libraries.nearest-in-reach.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "lib-1"
+    },
+    "borderline": false,
+    "marginCm": 66790,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "library",
+      "radiusCm": 200000,
+      "distanceCm": 70356,
+      "candidates": [
+        {
+          "id": "lib-1",
+          "name": "Library 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "lib-2",
+          "name": "Library 2",
+          "distanceCm": 111317
+        },
+        {
+          "id": "lib-4",
+          "name": "Library 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 49716
+      }
+    }
+  },
+  "tentacle.libraries.not-within-reach.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 173017,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "library",
+      "radiusCm": 160934.4,
+      "distanceCm": 333951,
+      "candidates": [
+        {
+          "id": "lib-1",
+          "name": "Library 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "lib-2",
+          "name": "Library 2",
+          "distanceCm": 111317
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.libraries.paired-members.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "lib-1"
+    },
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "library",
+      "radiusCm": 160934.4,
+      "distanceCm": 150381,
+      "candidates": [
+        {
+          "id": "lib-1",
+          "name": "Library 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "lib-2",
+          "name": "Library 2",
+          "distanceCm": 111317
+        }
+      ],
+      "nearest": {
+        "id": "lib-1",
+        "name": "Library 1",
+        "distanceCm": 187099
+      }
+    }
+  },
+  "tentacle.movie_theaters.nearest-in-reach.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "mov-1"
+    },
+    "borderline": false,
+    "marginCm": 66790,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "movie_theater",
+      "radiusCm": 200000,
+      "distanceCm": 70356,
+      "candidates": [
+        {
+          "id": "mov-1",
+          "name": "Cinema 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "mov-2",
+          "name": "Cinema 2",
+          "distanceCm": 111317
+        },
+        {
+          "id": "mov-4",
+          "name": "Cinema 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 49716
+      }
+    }
+  },
+  "tentacle.movie_theaters.not-within-reach.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 173017,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "movie_theater",
+      "radiusCm": 160934.4,
+      "distanceCm": 333951,
+      "candidates": [
+        {
+          "id": "mov-1",
+          "name": "Cinema 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "mov-2",
+          "name": "Cinema 2",
+          "distanceCm": 111317
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.movie_theaters.paired-members.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "mov-1"
+    },
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "movie_theater",
+      "radiusCm": 160934.4,
+      "distanceCm": 150381,
+      "candidates": [
+        {
+          "id": "mov-1",
+          "name": "Cinema 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "mov-2",
+          "name": "Cinema 2",
+          "distanceCm": 111317
+        }
+      ],
+      "nearest": {
+        "id": "mov-1",
+        "name": "Cinema 1",
+        "distanceCm": 187099
+      }
+    }
+  },
+  "tentacle.hospitals.nearest-in-reach.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "hos-1"
+    },
+    "borderline": false,
+    "marginCm": 66790,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "hospital",
+      "radiusCm": 200000,
+      "distanceCm": 70356,
+      "candidates": [
+        {
+          "id": "hos-1",
+          "name": "Hospital 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "hos-2",
+          "name": "Hospital 2",
+          "distanceCm": 111317
+        },
+        {
+          "id": "hos-4",
+          "name": "Hospital 4",
+          "distanceCm": 193505
+        }
+      ],
+      "nearest": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 49716
+      }
+    }
+  },
+  "tentacle.hospitals.not-within-reach.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 173017,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "hospital",
+      "radiusCm": 160934.4,
+      "distanceCm": 333951,
+      "candidates": [
+        {
+          "id": "hos-1",
+          "name": "Hospital 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "hos-2",
+          "name": "Hospital 2",
+          "distanceCm": 111317
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.hospitals.paired-members.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "hos-1"
+    },
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "hospital",
+      "radiusCm": 160934.4,
+      "distanceCm": 150381,
+      "candidates": [
+        {
+          "id": "hos-1",
+          "name": "Hospital 1",
+          "distanceCm": 111317
+        },
+        {
+          "id": "hos-2",
+          "name": "Hospital 2",
+          "distanceCm": 111317
+        }
+      ],
+      "nearest": {
+        "id": "hos-1",
+        "name": "Hospital 1",
+        "distanceCm": 187099
+      }
+    }
+  },
+  "tentacle.zoos.nearest-in-reach.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-2"
+    },
+    "borderline": false,
+    "marginCm": 523244,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 1113184,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": {
+        "id": "zoo-2",
+        "name": "Zoo 2",
+        "distanceCm": 1001866
+      }
+    }
+  },
+  "tentacle.zoos.paired-members.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-4"
+    },
+    "borderline": false,
+    "marginCm": 162313,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 2337687,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": {
+        "id": "zoo-4",
+        "name": "Zoo 4",
+        "distanceCm": 111318
+      }
+    }
+  },
+  "tentacle.zoos.paired-members.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-2"
+    },
+    "borderline": false,
+    "marginCm": 76329,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2414016,
+      "distanceCm": 2337687,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        }
+      ],
+      "nearest": {
+        "id": "zoo-2",
+        "name": "Zoo 2",
+        "distanceCm": 2226369
+      }
+    }
+  },
+  "tentacle.zoos.paired-reach.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-4"
+    },
+    "borderline": false,
+    "marginCm": 28731,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 2471269,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": {
+        "id": "zoo-4",
+        "name": "Zoo 4",
+        "distanceCm": 22264
+      }
+    }
+  },
+  "tentacle.zoos.paired-reach.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 57253,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2414016,
+      "distanceCm": 2471269,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.zoos.not-within-reach.metric": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 60324,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 2560324,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.zoos.overall-nearest-outside-circle.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-1"
+    },
+    "borderline": false,
+    "marginCm": 273631,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 2226369,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": {
+        "id": "zoo-1",
+        "name": "Zoo 1",
+        "distanceCm": 2115050
+      }
+    }
+  },
+  "tentacle.zoos.just-inside-25km.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-4"
+    },
+    "borderline": true,
+    "marginCm": 11,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 2499989,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": {
+        "id": "zoo-4",
+        "name": "Zoo 4",
+        "distanceCm": 50984
+      }
+    }
+  },
+  "tentacle.zoos.just-outside-25km.metric": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": true,
+    "marginCm": 12,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 2500012,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.zoos.on-boundary-imperial.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-2"
+    },
+    "borderline": true,
+    "marginCm": 0,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2414016,
+      "distanceCm": 2414016,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        }
+      ],
+      "nearest": {
+        "id": "zoo-2",
+        "name": "Zoo 2",
+        "distanceCm": 2302698
+      }
+    }
+  },
+  "tentacle.zoos.1cm-beyond-imperial.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": true,
+    "marginCm": 1,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2414016,
+      "distanceCm": 2414017,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.zoos.same-point-metric.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "zoo-4"
+    },
+    "borderline": false,
+    "marginCm": 85984,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "zoo",
+      "radiusCm": 2500000,
+      "distanceCm": 2414016,
+      "candidates": [
+        {
+          "id": "zoo-1",
+          "name": "Zoo 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-2",
+          "name": "Zoo 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "zoo-3",
+          "name": "Zoo 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "zoo-4",
+          "name": "Zoo 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": {
+        "id": "zoo-4",
+        "name": "Zoo 4",
+        "distanceCm": 34990
+      }
+    }
+  },
+  "tentacle.amusement_parks.paired-members.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "ap-4"
+    },
+    "borderline": false,
+    "marginCm": 162313,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "amusement_park",
+      "radiusCm": 2500000,
+      "distanceCm": 2337687,
+      "candidates": [
+        {
+          "id": "ap-1",
+          "name": "Amusement Park 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "ap-2",
+          "name": "Amusement Park 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "ap-3",
+          "name": "Amusement Park 3",
+          "distanceCm": 276436
+        },
+        {
+          "id": "ap-4",
+          "name": "Amusement Park 4",
+          "distanceCm": 2449006
+        }
+      ],
+      "nearest": {
+        "id": "ap-4",
+        "name": "Amusement Park 4",
+        "distanceCm": 111318
+      }
+    }
+  },
+  "tentacle.amusement_parks.paired-members.imperial": {
+    "status": "answer",
+    "answer": {
+      "place": "ap-2"
+    },
+    "borderline": false,
+    "marginCm": 76329,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "amusement_park",
+      "radiusCm": 2414016,
+      "distanceCm": 2337687,
+      "candidates": [
+        {
+          "id": "ap-1",
+          "name": "Amusement Park 1",
+          "distanceCm": 111318
+        },
+        {
+          "id": "ap-2",
+          "name": "Amusement Park 2",
+          "distanceCm": 111318
+        },
+        {
+          "id": "ap-3",
+          "name": "Amusement Park 3",
+          "distanceCm": 276436
+        }
+      ],
+      "nearest": {
+        "id": "ap-2",
+        "name": "Amusement Park 2",
+        "distanceCm": 2226369
+      }
+    }
+  },
+  "tentacle.aquariums.empty-within-reach.metric": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": 2375709,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "aquarium",
+      "radiusCm": 2500000,
+      "distanceCm": 124291,
+      "candidates": [],
+      "nearest": null
+    }
+  },
+  "tentacle.aquariums.empty-outside-reach.metric": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 839539,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "aquarium",
+      "radiusCm": 2500000,
+      "distanceCm": 3339539,
+      "candidates": [],
+      "nearest": null
+    }
+  },
+  "tentacle.metro_lines.nearest-in-reach.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "m2"
+    },
+    "borderline": false,
+    "marginCm": 941548,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "metro_line",
+      "radiusCm": 2500000,
+      "distanceCm": 1558452,
+      "candidates": [
+        {
+          "id": "m1",
+          "name": "M1",
+          "distanceCm": 1113180
+        },
+        {
+          "id": "m2",
+          "name": "M2",
+          "distanceCm": 1669770
+        }
+      ],
+      "nearest": {
+        "id": "m2",
+        "name": "M2",
+        "distanceCm": 111318
+      }
+    }
+  },
+  "tentacle.metro_lines.nearest-m1.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "m1"
+    },
+    "borderline": false,
+    "marginCm": 1832092,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "metro_line",
+      "radiusCm": 2500000,
+      "distanceCm": 667908,
+      "candidates": [
+        {
+          "id": "m1",
+          "name": "M1",
+          "distanceCm": 1113180
+        },
+        {
+          "id": "m2",
+          "name": "M2",
+          "distanceCm": 1669770
+        }
+      ],
+      "nearest": {
+        "id": "m1",
+        "name": "M1",
+        "distanceCm": 445272
+      }
+    }
+  },
+  "tentacle.metro_lines.tie-lower-id.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "m1"
+    },
+    "borderline": false,
+    "marginCm": 2221705,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "metro_line",
+      "radiusCm": 2500000,
+      "distanceCm": 278295,
+      "candidates": [
+        {
+          "id": "m1",
+          "name": "M1",
+          "distanceCm": 1113180
+        },
+        {
+          "id": "m2",
+          "name": "M2",
+          "distanceCm": 1669770
+        }
+      ],
+      "nearest": {
+        "id": "m1",
+        "name": "M1",
+        "distanceCm": 1391475
+      }
+    }
+  },
+  "tentacle.metro_lines.overall-nearest-outside-circle.metric": {
+    "status": "answer",
+    "answer": {
+      "place": "m2"
+    },
+    "borderline": false,
+    "marginCm": 51005,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "metro_line",
+      "radiusCm": 2500000,
+      "distanceCm": 2448995,
+      "candidates": [
+        {
+          "id": "m1",
+          "name": "M1",
+          "distanceCm": 1113180
+        },
+        {
+          "id": "m2",
+          "name": "M2",
+          "distanceCm": 1669770
+        }
+      ],
+      "nearest": {
+        "id": "m2",
+        "name": "M2",
+        "distanceCm": 779226
+      }
+    }
+  },
+  "tentacle.metro_lines.paired-reach.imperial": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 34979,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "metro_line",
+      "radiusCm": 2414016,
+      "distanceCm": 2448995,
+      "candidates": [
+        {
+          "id": "m1",
+          "name": "M1",
+          "distanceCm": 1113180
+        },
+        {
+          "id": "m2",
+          "name": "M2",
+          "distanceCm": 1669770
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.metro_lines.not-within-reach.metric": {
+    "status": "answer",
+    "answer": "not_within_reach",
+    "borderline": false,
+    "marginCm": 839539,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "metro_line",
+      "radiusCm": 2500000,
+      "distanceCm": 3339539,
+      "candidates": [
+        {
+          "id": "m1",
+          "name": "M1",
+          "distanceCm": 1113180
+        },
+        {
+          "id": "m2",
+          "name": "M2",
+          "distanceCm": 1669770
+        }
+      ],
+      "nearest": null
+    }
+  },
+  "tentacle.metro_lines.empty-set.metric": {
+    "status": "answer",
+    "answer": "null",
+    "borderline": false,
+    "marginCm": 2421549,
+    "explanation": {
+      "kind": "tentacle",
+      "layer": "metro_line",
+      "radiusCm": 2500000,
+      "distanceCm": 78451,
+      "candidates": [],
+      "nearest": null
+    }
+  },
+  "tentacle.metro_lines.fix-none.metric": {
+    "status": "location_unavailable",
+    "reason": "missing"
   }
 }

@@ -4,16 +4,14 @@
 // quoted in the expectations, and the pure-distance answers against an
 // independent reference). These run now.
 //
-// Part 2 runs the cases against `computeAnswer` (`adapter.ts`). GEO-03 covers
-// radar, thermometer, measuring and admin-division matching. The other
-// families stay skipped until GEO-04.
+// Part 2 runs every case against `computeAnswer` (`adapter.ts`).
 import { describe, expect, test } from "vitest";
 import { QUESTIONS } from "../../../rules/src/catalog/questions.ts";
 import { GOLDEN_CASES } from "./expectations.ts";
 import { buildGoldenMap, type GoldenMap, PATTERN, STATIONS } from "./map.ts";
 import { equatorDistanceCm, vincentyM } from "./reference.ts";
 import { FIX_MAX_ACCURACY, FIX_MAX_AGE } from "../../src/index.ts";
-import { isImplemented, runGolden } from "./adapter.ts";
+import { runGolden } from "./adapter.ts";
 import {
   ALL_QUESTION_IDS,
   type AnswerInput,
@@ -249,9 +247,7 @@ describe("computeAnswer against the golden cases", () => {
   // One map for all cases, so the engine builds its indexes once.
   const mapOnce = buildGoldenMap();
   for (const c of GOLDEN_CASES) {
-    // TODO(GEO-04): the remaining matching variants and tentacles.
-    const run = isImplemented(c.input.question) ? test : test.skip;
-    run(`${c.id}: ${c.why}`, async () => {
+    test(`${c.id}: ${c.why}`, async () => {
       const got: AnswerResult = runGolden(await mapOnce, c.input);
       if (c.expected.status === "location_unavailable") {
         expect(got.status).toBe("location_unavailable");

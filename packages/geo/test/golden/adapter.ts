@@ -8,14 +8,6 @@ import {
 import type { GoldenMap } from "./map.ts";
 import type { AnswerInput, AnswerResult, PointE7, SeekerFix } from "./types.ts";
 
-/** GEO-03 answers radar, thermometer, measuring and admin-division matching. */
-export function isImplemented(question: string): boolean {
-  return question.startsWith("radar.") ||
-    question.startsWith("thermometer.") ||
-    question.startsWith("measuring.") ||
-    /^matching\.admin_[1-4]$/.test(question);
-}
-
 const deg = (p: PointE7) => ({ lon: p[0] / 1e7, lat: p[1] / 1e7 });
 const seeker = (s: SeekerFix) => ({ ...deg(s.at), accuracyM: s.accuracyM });
 
@@ -46,14 +38,27 @@ export function toEngineInput(input: AnswerInput): EngineInput {
       distance: input.distance,
     };
   }
-  if ("anchor" in input && isImplemented(input.question)) {
+  if ("anchor" in input) {
     return {
       ...common,
       question: input.question,
       anchor: seeker(input.anchor),
     } as EngineInput;
   }
-  throw new RangeError(`not supported by GEO-03: ${input.question}`);
+  if (input.question === "matching.station_name_length") {
+    return {
+      ...common,
+      question: input.question,
+      hiderStation: input.hiderStation,
+      seekerStation: input.seekerStation,
+    };
+  }
+  return {
+    ...common,
+    question: input.question,
+    hiderStation: input.hiderStation,
+    pattern: input.pattern,
+  };
 }
 
 export function runGolden(map: GoldenMap, input: AnswerInput): AnswerResult {
