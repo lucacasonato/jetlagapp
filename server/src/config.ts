@@ -60,6 +60,19 @@ export interface Config {
   tls?: { certFile: string; keyFile: string };
   /** SMTP sink for `MAIL=mailpit`. */
   smtp: { host: string; port: number };
+  /**
+   * The media bucket (05 §3.4). Unset: the media routes answer 503. Clients
+   * use the same endpoint, so it must be reachable from the app.
+   */
+  s3?: {
+    endpoint: string;
+    bucket: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    /** PEM file of the CA behind the endpoint's certificate (local stack). */
+    caFile?: string;
+  };
   /** The map-pipeline service (05 §10.6.1). Unset: map builds are off. */
   mapPipeline?: { url: string; token: string };
   /**
@@ -130,6 +143,12 @@ const envSchema = z.object({
   SMTP_HOST: z.string().min(1).default("localhost"),
   SMTP_PORT: z.string().regex(/^\d+$/, "must be an integer").transform(Number)
     .pipe(z.number().int().min(1).max(65535)).default(1025),
+  S3_ENDPOINT: z.url().optional(),
+  S3_BUCKET: z.string().min(1).default("media"),
+  S3_REGION: z.string().min(1).default("us-east-1"),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  S3_CA_FILE: z.string().min(1).optional(),
   MAP_PIPELINE_URL: z.url().optional(),
   MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
@@ -259,6 +278,19 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       message: "MAP_PIPELINE_URL and MAP_PIPELINE_TOKEN must be set together",
     });
   }
+  const s3 = credentialGroup(
+    ["S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
+    parsed,
+    issues,
+    (v): NonNullable<Config["s3"]> => ({
+      endpoint: v.S3_ENDPOINT!.replace(/\/+$/, ""),
+      bucket: parsed.S3_BUCKET,
+      region: parsed.S3_REGION,
+      accessKeyId: v.S3_ACCESS_KEY_ID!,
+      secretAccessKey: v.S3_SECRET_ACCESS_KEY!,
+      ...(parsed.S3_CA_FILE === undefined ? {} : { caFile: parsed.S3_CA_FILE }),
+    }),
+  );
   const push: Config["push"] = {};
   const apns = credentialGroup(
     ["APNS_KEY", "APNS_KEY_ID", "APNS_TEAM_ID"],
@@ -338,6 +370,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
         token: parsed.MAP_PIPELINE_TOKEN,
       }
       : undefined,
+    ...(s3 && { s3 }),
     push,
     otelEnabled: parsed.OTEL_DENO === "true",
   };

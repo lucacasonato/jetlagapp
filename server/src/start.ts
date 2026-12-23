@@ -1,8 +1,12 @@
 import type { Clock } from "@jetlag/time";
 import type { Config } from "./config.ts";
+import type { Storage } from "./db/mod.ts";
 import { createClock, createDrivers, type Drivers } from "./drivers/mod.ts";
+import { S3ObjectStorage } from "./drivers/s3.ts";
 import { Logger } from "./log.ts";
 import { MapBuilds } from "./maps/builds.ts";
+import { MediaService } from "./media/service.ts";
+import { MediaStore } from "./media/store.ts";
 import { PipelineClient } from "./maps/pipeline-client.ts";
 import { createApp } from "./server.ts";
 import type { App, ReadinessCheck } from "./server.ts";
@@ -27,6 +31,8 @@ export function startServer(
     readiness?: readonly ReadinessCheck[];
     /** The clock the game runtime uses. Defaults to one built from the config. */
     clock?: Clock;
+    /** The databases. With `S3_*` set, they back the media routes. */
+    storage?: Storage;
     sink?: (line: string) => void;
   } = {},
 ): RunningServer {
@@ -47,11 +53,26 @@ export function startServer(
       (config.appEnv === "local" || config.appEnv === "test")
     ? new MapBuilds({ client: new PipelineClient(config.mapPipeline), logger })
     : undefined;
+  const s3 = config.s3 !== undefined && options.storage !== undefined
+    ? new S3ObjectStorage({
+      ...config.s3,
+      ...(config.s3.caFile === undefined
+        ? {}
+        : { caCert: Deno.readTextFileSync(config.s3.caFile) }),
+    }, clock)
+    : undefined;
+  const media = s3 && options.storage
+    ? new MediaService({
+      storage: s3,
+      store: new MediaStore(options.storage.main),
+      clock,
+    })
+    : undefined;
   const app = createApp({
     logger,
     readiness: options.readiness,
     mapBuilds,
-    api: { clock },
+    api: { clock, ...(media && { media }) },
   });
 
   const tls = config.tls && {
@@ -79,6 +100,7 @@ export function startServer(
       logger.info("server.draining");
       app.startDraining();
       await server.shutdown();
+      s3?.close();
       logger.info("server.stopped");
     },
   };

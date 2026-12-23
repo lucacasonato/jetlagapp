@@ -5,6 +5,7 @@ import {
   PIPELINE_TOKEN,
   PORTS,
   ROOT,
+  S3_CREDENTIALS,
   TLS,
   URLS,
 } from "./config.ts";
@@ -212,6 +213,12 @@ export async function stack(options: StackOptions): Promise<void> {
         TLS_KEY_FILE: TLS.key,
         SMTP_HOST: "localhost",
         SMTP_PORT: String(PORTS.mailpitSmtp),
+        S3_ENDPOINT: URLS.s3,
+        S3_BUCKET: "media",
+        S3_REGION: S3_CREDENTIALS.region,
+        S3_ACCESS_KEY_ID: S3_CREDENTIALS.accessKeyId,
+        S3_SECRET_ACCESS_KEY: S3_CREDENTIALS.secretAccessKey,
+        S3_CA_FILE: TLS.ca,
         ...(options.pipeline
           ? {
             MAP_PIPELINE_URL: URLS.pipeline,

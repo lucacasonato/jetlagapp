@@ -2,11 +2,13 @@
 // adds their handlers here, or in a file next to this one.
 import { contract } from "@jetlag/api";
 import { implementApi } from "./implement.ts";
+import { mediaRouter } from "./media.ts";
 import { problem } from "./problems.ts";
 
 const os = implementApi(contract);
 
 export const router = os.router({
+  media: mediaRouter,
   server: {
     status: os.server.status.handler(({ context }) => ({
       version: context.services.version,

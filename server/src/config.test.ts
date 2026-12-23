@@ -204,6 +204,30 @@ Deno.test("map pipeline URL and token are optional and set together", () => {
   );
 });
 
+Deno.test("the media bucket is optional and its credentials come together", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).s3, undefined);
+  const config = parseConfig({
+    APP_ENV: "local",
+    S3_ENDPOINT: "https://localhost:9443/",
+    S3_ACCESS_KEY_ID: "id",
+    S3_SECRET_ACCESS_KEY: "secret",
+    S3_CA_FILE: ".local/tls/rootCA.pem",
+  });
+  assertEquals(config.s3, {
+    endpoint: "https://localhost:9443",
+    bucket: "media",
+    region: "us-east-1",
+    accessKeyId: "id",
+    secretAccessKey: "secret",
+    caFile: ".local/tls/rootCA.pem",
+  });
+  const error = assertThrows(
+    () => parseConfig({ APP_ENV: "local", S3_ENDPOINT: "https://x.test" }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), ["S3_ACCESS_KEY_ID"]);
+});
+
 const apnsEnv = {
   APNS_KEY: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----",
   APNS_KEY_ID: "KEY1",
