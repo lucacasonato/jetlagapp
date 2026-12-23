@@ -9,13 +9,14 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 20 / 136
+- Done: 21 / 138
 - Merging (reviewed, queued for the merge worker): 7
 - In progress: 5
 - Blocked: 1 (partly)
 
-Merging is done by a dedicated merge worker; the coordinator reviews and
-starts tasks.
+Merging is done by a dedicated merge worker: PRs for all reviewed tasks are
+opened at once, CI runs in parallel, and each green PR is squash-merged on
+GitHub. The coordinator reviews and starts tasks.
 
 ## Tasks
 
@@ -43,16 +44,18 @@ starts tasks.
 | `PLAT-05` | Platform | merging | | Railway project `jetlagapp` (EU West): staging and production, `api` service, volume, 5 buckets; staging serves `/readyz`. Railway GitHub app now has repo access; after merge the worker attaches `main` → staging auto-deploy. Production can't start until real drivers exist. |
 | `GEO-02` | Geo | done | #18 | 277 golden answer cases; run as GEO-03/04 implement answers. |
 
-| `RULES-03b` | Rules | merging | | 80 expansion cards and presets. Balanced preset rule needs product owner confirmation. |
+| `RULES-03b` | Rules | done | #20 | 80 expansion cards and presets. Balanced preset adjusted in RULES-03c (R13). |
 | `RULES-05` | Rules | merging | | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |
 | `TEST-01a` | Geo | merging | | Fixtures; map loader needs an alias in Storybook (DS-03 to check). |
 | `SRV-04` | Server | merging | | Actors, scheduler, sim clock, outage-grace hook. Which timers get grace is still open (PLAN Q19). |
-| `MAP-02` | Maps | in progress | | |
-| `I18N-02` | Platform | in progress | | |
-| `GEO-03` | Geo | in progress | | |
-| `I18N-04` | Content | in progress | | Agent drafts from the rulebook transcription; all messages `draft` for product owner review. |
+| `MAP-02` | Maps | merging | | Ran end to end on the local stack with Monaco. Map size cap is a placeholder (60,000 km², 2 GiB extract; PLAN Q5 open). No CI job builds the pipeline image yet. |
+| `I18N-02` | Platform | merging | | Release gate `deno task i18n:release`; `messages/VOICE.md` written. Tree-shaken reachability waits for the web build. |
+| `GEO-03` | Geo | merging | | 155 golden cases pass (radar, thermometer, measuring, admin divisions). DEM and FlatGeobuf readers still needed (later task). |
+| `I18N-04` | Content | merging | | Drafts from the rulebook, all `draft`. Product owner review list in `content/en/REVIEW_NOTES.md`: rulebook text that conflicts with V2-1 ("your mapping app", Google Maps, compass), six literal numbers the catalog can't hold yet (e.g. high-speed rail speeds), wording the agent wrote. |
 | `I18N-05` | Content | in progress | | Same as I18N-04. |
 | `PLAT-04` | Platform | waiting | | Needs `NAT-01` merged. |
+| `RULES-03c` | Rules | in progress | | 12 base + 24 expansion curses (R13). |
+| `RULES-05b` | Rules | waiting | | New follow-up (R14 hiding-spot correction and flags, R15 outage grace). Needs `RULES-05` and `SRV-04` merged. |
 
 Note: three earlier PRs (#1, #6) were closed rather than merged: #1 was
 rebased before merge, #6 was opened by mistake. #12 and #13 were the
@@ -60,4 +63,4 @@ SRV-02 and RULES-03a PRs.
 
 ## Waiting on the product owner
 
-- Balanced expansion preset rule (RULES-03b), hiding-spot correction distance (PLAN Q8), and which timers get outage grace (PLAN Q19).
+- Nothing right now. Decided 2026-12-23: R13 (balanced preset), R14 (hiding spot), R15 (outage grace).

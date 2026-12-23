@@ -147,7 +147,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | Lane | Tasks | S / M / L | Waves active |
 |---|---|---|---|
 | **Platform** | 17 | 5 / 12 / 0 | 1–8 |
-| **Rules** | 18 | 2 / 12 / 4 | 2–9 |
+| **Rules** | 20 | 4 / 12 / 4 | 2–9 |
 | **Server** | 17 | 2 / 14 / 1 | 2–6 |
 | **Geo and map rendering** | 12 | 1 / 7 / 4 | 3–9 |
 | **Maps and map authoring** | 12 | 2 / 6 / 4 | 2–9 |
@@ -158,7 +158,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 135 tasks (26 S, 85 M, 24 L) in 11 waves.
+Total: 137 tasks (28 S, 85 M, 24 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -206,6 +206,8 @@ Total: 135 tasks (26 S, 85 M, 24 L) in 11 waves.
 | `RULES-12` | Visibility rules and projections | Rules | M | 01 §9; 05 §4.5, §11.3 | Exhaustive `Record<EventType, Visibility>` and per-viewer-class projections exist. A new event type without a rule fails to compile. Every later rules task adds its entries. | `RULES-01` | 3 |
 | `RULES-03b` | Expansion card catalog data | Rules | S | 01 §5 | All 80 expansion cards are typed data with the same schema. Combined-deck composition tests pass. | `RULES-03a` | 4 |
 | `RULES-05` | Run lifecycle | Rules | M | 01 §2.4, §3.3, §3.9, §1.4 | Hiding order, hiding period, station declare and lock, seeking start (hider clock starts here, V2-3), end-game start from the detection event, found claim and dispute, planning break and rotation all pass scenario tests. | `RULES-04` | 4 |
+| `RULES-03c` | Balanced expansion preset per R13 | Rules | S | PLAN R13; 01 §5.6 | The balanced preset keeps 12 base curses and 24 expansion curses (about 25% curses), both chosen by the R13 filter, with tests for the resulting ratio. | `RULES-03b` | 5 |
+| `RULES-05b` | Hiding-spot correction, station flags and run outage grace | Rules | S | PLAN R14, R15; 01 §3, §8.2 | `CorrectHidingSpot` works once per run within 30 m and inside the zone, station distance warns at 150 m and audit-flags at 300 m, and the run machine handles the outage-grace intent for found-claim auto-confirm only. Scenario tests cover each. | `RULES-05`, `SRV-04` | 5 |
 | `RULES-06` | Questions engine | Rules | L | 01 §2.5, §3.4, §4.3–4.8 | Ask validation (one pending, disabled reasons, repeat cost), deadlines with reminders at T−2 min, T−30 s, T+0 and every 2 min, overdue pausing the hider clock, computed/asserted/human answers through a `GeoPort` interface, veto and randomize, two-phase thermometer, null and cannot-answer. Scenario tests use a fake `GeoPort`. | `RULES-02`, `RULES-05` | 5 |
 | `RULES-07` | Deck, hand, rewards and scoring | Rules | M | 01 §6, §7 | Shuffle and draw-keep offers, hand limit with forced overflow, reward modifier order, settlement and the exact score formula order, winner and tie rules pass tests, including Duplicate at round end. | `RULES-03a`, `RULES-05` | 5 |
 | `RULES-08` | Powerups and the Move window | Rules | M | 01 §2.7, §5.3, §6.5 | Veto, randomize, discard/draw, expand, duplicate and Move (window state machine, hider clock paused, seekers frozen, station reveal, pending deadline frozen) pass tests. | `RULES-06`, `RULES-07` | 6 |
@@ -405,7 +407,7 @@ flowchart LR
 | 2 | 7 | `CLI-03`, `DS-01`, `MAP-01`, `NAT-01`, `PLAT-02`, `RULES-01`, `SRV-01` |
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
-| 5 | 24 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
+| 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
 | 6 | 21 | `CLI-02a`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
 | 7 | 18 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
 | 8 | 11 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
@@ -494,6 +496,7 @@ flowchart LR
 flowchart LR
   classDef ext stroke-dasharray: 5 5
   PLAT_01["PLAT-01"]:::ext
+  SRV_04["SRV-04"]:::ext
   RULES_01["RULES-01<br/>Rules foundations"]
   RULES_12["RULES-12<br/>Visibility rules and projections"]
   RULES_02["RULES-02<br/>Question catalog data"]
@@ -502,6 +505,8 @@ flowchart LR
   RULES_06["RULES-06<br/>Questions engine"]
   RULES_03a["RULES-03a<br/>Base card catalog and deck composition"]
   RULES_03b["RULES-03b<br/>Expansion card catalog data"]
+  RULES_03c["RULES-03c<br/>Balanced expansion preset per R13"]
+  RULES_05b["RULES-05b<br/>Hiding-spot correction, station flags and run outage grace"]
   RULES_07["RULES-07<br/>Deck, hand, rewards and scoring"]
   RULES_08["RULES-08<br/>Powerups and the Move window"]
   RULES_09["RULES-09<br/>Curse framework"]
@@ -521,6 +526,9 @@ flowchart LR
   RULES_05 --> RULES_06
   RULES_01 --> RULES_03a
   RULES_03a --> RULES_03b
+  RULES_03b --> RULES_03c
+  RULES_05 --> RULES_05b
+  SRV_04 --> RULES_05b
   RULES_03a --> RULES_07
   RULES_05 --> RULES_07
   RULES_06 --> RULES_08
@@ -1101,6 +1109,7 @@ flowchart LR
   SRV -- 2 --> CLI
   SRV -- 4 --> NAT
   SRV -- 6 --> PLAT
+  SRV -- 1 --> RULES
   SRV -- 9 --> SCR
   SRV -- 5 --> TEST
   TEST -- 4 --> DS
