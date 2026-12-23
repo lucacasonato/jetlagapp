@@ -1159,7 +1159,7 @@ Profile per language, versioned:
 |---|---|---|
 | iOS app | **APNs** HTTP/2, token auth (.p8), direct from the server via `node:http2`. | `interruption-level: time-sensitive` for deadlines, curses targeting you and turn changes; `active` for chat. `apns-collapse-id` per subject, `thread-id` per game, `relevance-score`. |
 | iOS Live Activity | ActivityKit push (`apns-push-type: liveactivity`), per-activity token. | Updated on state changes only; countdowns render locally. Restarted per game day. |
-| Android app | **FCM HTTP v1**. | `priority: HIGH`. Channels `deadlines` (HIGH), `game` (DEFAULT), `chat` (LOW). Channel names come from `strings.xml` (§15.4). `collapse_key` per subject, `ttl` = remaining deadline. Ongoing foreground-service notification shows run state. |
+| Android app | **FCM HTTP v1**. | `priority: HIGH`. Channels follow the finer list in 03 §7.2 (product owner decision: Android keeps user settings per channel id, so start fine-grained); deadline channels are HIGH. Deadline reminders use exact alarms (`SCHEDULE_EXACT_ALARM`, justified in Play Console as time-critical game reminders) with an inexact fallback. Channel names come from `strings.xml` (§15.4). `collapse_key` per subject, `ttl` = remaining deadline. Ongoing foreground-service notification shows run state. |
 | Web | **Web Push** (VAPID, aes128gcm), in-house sender. | `Urgency: high` for deadlines, `TTL` = remaining deadline, `Topic` for collapse. |
 
 ### 7.2 Delivery strategy
