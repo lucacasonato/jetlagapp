@@ -48,6 +48,12 @@ import {
 import { requirementSubjects } from "./base/subjects.ts";
 import { type CastPlan, planCast } from "./cast.ts";
 import { CONSTRAINT_EVIDENCE } from "./hooks.ts";
+import {
+  chaliceCharges,
+  checkMapping,
+  planSpottyRoll,
+  rollsOwed,
+} from "./restrictions.ts";
 import type { CursePorts } from "./ports.ts";
 import {
   cooldownRunning,
@@ -271,12 +277,13 @@ function initialParts(
         break;
       case "persistent_restriction":
       case "forced_action":
+      case "question_ban":
+      case "category_disable_random":
         out.persistent = true;
         break;
       default:
-        // TODO(RULES-10b, RULES-11b): the other effects (bans, reward
-        // modifiers, subgames, freezes, zone and score effects) come with
-        // the curses that use them.
+        // TODO(RULES-11b): the other effects (subgames, freezes, zone and
+        // score effects) come with the curses that use them.
         break;
     }
   }
@@ -382,6 +389,11 @@ function castEvents(acc: Acc, plan: CastPlan): void {
   } as never);
   if (plan.noMoreDraws) {
     acc.deck("SetRewardModifier", { modifier: "no_more_draws" }, "system");
+  }
+  // Overflowing Chalice: the deck counts the charges (01 §6.4).
+  const charges = chaliceCharges(def);
+  if (charges > 0) {
+    acc.deck("SetRewardModifier", { modifier: "chalice", charges }, "system");
   }
   registerWatchOf(acc, curseId);
   acc.settle(curseId, "applied");
@@ -647,6 +659,65 @@ export function decideCurse(
           ...plan.cooldown,
         } as never);
       }
+      return finish(acc);
+    }
+
+    case "SetSpottyMapping":
+    case "RollSpottyCategory": {
+      const denied = seekerOnly();
+      if (denied !== null) return denied;
+      const c = curseOf(run, intent.payload.curseId);
+      if (c === undefined || c.status !== "active") {
+        return no("error.unknown_curse");
+      }
+      const r = c.rest;
+      if (r?.kind !== "category_disable") return no("error.curse_not_spotty");
+      if (intent.type === "SetSpottyMapping") {
+        if (r.rolls > 0) return no("error.curse_mapping_locked");
+        const bad = checkMapping(
+          state.settings.size,
+          intent.payload.categories,
+        );
+        if (bad !== null) return no(bad.code, bad.params);
+        acc.curse("CurseSpottyMappingSet", {
+          curseId: c.id,
+          mapping: intent.payload.categories,
+          by: who.id,
+        } as never);
+        return finish(acc);
+      }
+      if (rollsOwed(run, r) <= 0) return no("error.curse_no_roll_due");
+      const roll = planSpottyRoll(
+        r,
+        intent.payload.face,
+        env.curses.rng,
+        run.id,
+        run.curses.diceRolls,
+      );
+      if ("code" in roll) return no(roll.code, roll.params);
+      acc.curse("CurseCategoryRolled", {
+        curseId: c.id,
+        ...roll,
+        by: who.id,
+      } as never);
+      return finish(acc);
+    }
+
+    case "CompleteForcedAction": {
+      const denied = seekerOnly();
+      if (denied !== null) return denied;
+      const c = curseOf(run, intent.payload.curseId);
+      if (c === undefined || c.status !== "active") {
+        return no("error.unknown_curse");
+      }
+      if (c.rest?.kind !== "forced_action" || c.rest.done) {
+        return no("error.curse_no_forced_action");
+      }
+      acc.curse(
+        "CurseForcedActionDone",
+        { curseId: c.id, by: who.id } as never,
+      );
+      acc.settle(c.id, "cleared");
       return finish(acc);
     }
 

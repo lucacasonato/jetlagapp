@@ -440,5 +440,19 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     cardId: "SECRET_card" as Id<"Card">,
     hiderFix: { ...SECRET_SPOT, accuracyM: 5, fixAt: at },
   },
+  CurseSpottyMappingSet: {
+    curseId: CURSE,
+    mapping: ["radar", "matching", "measuring", "thermometer", "photo"],
+    by: m("cy"),
+  },
+  CurseCategoryRolled: {
+    curseId: CURSE,
+    face: 3,
+    category: "measuring",
+    source: "server",
+    serverDice: 2,
+    by: m("cy"),
+  },
+  CurseForcedActionDone: { curseId: CURSE, by: m("cy") },
 };
 export const RUN = "run_1" as Id<"Run">;

@@ -38,6 +38,7 @@ import {
 } from "./constants.ts";
 import type { GeoAnswerResult, QuestionPorts } from "./ports.ts";
 import {
+  askGateInput,
   deadlineAt,
   disabledReason,
   isFixUsable,
@@ -913,10 +914,12 @@ function askQuestion(
   if (!pinOk(p.askFix, p.manualPin, usedAt)) {
     return no("error.ask_fix_unusable");
   }
-  const reason = disabledReason(state, run, def, deps, ctx.now, {
+  const ask = {
     askFix: p.askFix,
     askFixManual: p.manualPin,
-  });
+    transitOverride: p.transitOverride === true,
+  };
+  const reason = disabledReason(state, run, def, deps, ctx.now, ask);
   if (reason !== null) return refuse(reason);
 
   let customRadius: QuestionRecord["customRadius"] = null;
@@ -954,7 +957,10 @@ function askQuestion(
   }
 
   let routePattern: string | null = null;
-  let transitOverride = false;
+  // A curse refused the ask until the seekers overrode the classifier.
+  let transitOverride = deps.hooks?.askOverridden?.(
+    askGateInput(state, def, deps, ctx.now, ask),
+  ) === true;
   if (def.preconditions.some((c) => c.kind === "seekers_on_moving_transit")) {
     const transit = deps.geo.seekersTransit();
     if (!transit.onMovingTransit) {

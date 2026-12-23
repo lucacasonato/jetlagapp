@@ -81,6 +81,10 @@ export interface AskGateInput {
    */
   readonly askFix: GeoFix | null;
   readonly askFixManual: boolean;
+  /** The transit classifier now (Urban Explorer, 01 §8.1 K). */
+  readonly transit: TransitState;
+  /** The seekers override the classifier for this ask (flagged). */
+  readonly transitOverride: boolean;
 }
 
 export type AutoOutcomeHook =
@@ -117,6 +121,11 @@ export interface QuestionHooks {
   banned?(state: PlayState, def: QuestionDef): boolean;
   /** Spotty Memory, gating curses and next-question constraints. Ask only. */
   askGate?(input: AskGateInput): Rejection | null;
+  /**
+   * The ask passes only because of `transitOverride`; the question is then
+   * flagged like any classifier override.
+   */
+  askOverridden?(input: AskGateInput): boolean;
   /** Called for every new question, replacements included (E-25). */
   onAsked?(input: {
     readonly state: PlayState;

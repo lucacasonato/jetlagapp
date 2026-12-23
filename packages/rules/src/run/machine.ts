@@ -677,6 +677,72 @@ function announce(runId: RunId, state: PlayState): Draft[] {
     : [];
 }
 
+const qvis = createVisibility<QuestionEvent>(questionVisibility);
+
+/** Does the deck still owe or hold a draw for this question? */
+function drawsOpen(run: RunRecord, questionId: string) {
+  const open = (s: { questionId?: string }) => s.questionId === questionId;
+  const { offer, queue } = run.deck;
+  return (offer !== null && offer.source.kind === "question" &&
+    open(offer.source)) ||
+    queue.some((d) => d.source.kind === "question" && open(d.source));
+}
+
+/**
+ * Rewards (01 §6.4). `fresh` are the events of this decision, already in
+ * `acc.state`. An on-time answer's `QuestionRewardEarned` becomes the deck's
+ * `EarnReward`; a question whose draws are all resolved (or that has none)
+ * is closed.
+ */
+function settleRewards(
+  acc: Acc,
+  ctx: DecideContext,
+  cards: CardsPort,
+  fresh: readonly Draft[],
+): void {
+  const system = { ...ctx, actor: "system" } as DecideContext;
+  for (const e of fresh) {
+    if (e.type !== "QuestionRewardEarned") continue;
+    const p = (e as unknown as QuestionEvent & { type: "QuestionRewardEarned" })
+      .payload;
+    const d = decideCards(
+      acc.state,
+      {
+        type: "EarnReward",
+        intentId: `reward-${p.questionId}`,
+        payload: {
+          questionId: p.questionId,
+          category: p.category,
+          repetition: p.repetition,
+          answeredLate: false,
+          vetoed: false,
+          rewardForfeited: false,
+          soothsayer: p.soothsayerFactor === 0
+            ? "miss"
+            : p.soothsayerFactor === 1
+            ? null
+            : "hit",
+        },
+      } as Parameters<typeof decideCards>[1],
+      system,
+      cards,
+    );
+    if (d.ok) acc.push(...(d.events as Draft[]).map(bySystem));
+  }
+  const run = activeRun(acc.state);
+  if (run === undefined) return;
+  for (const q of run.questions) {
+    if (q.status !== "rewarding" || drawsOpen(run, q.id)) continue;
+    const payload = { questionId: q.id };
+    acc.push(bySystem({
+      type: "QuestionClosed",
+      runId: run.id,
+      payload,
+      visibility: qvis.visibilityOf("QuestionClosed", payload),
+    } as unknown as Draft));
+  }
+}
+
 /**
  * `ports.cards` is what the deck and scoring need (RULES-07). `ports.questions`
  * is what the questions engine needs from the geo engine and from the curses
@@ -780,12 +846,18 @@ function createPlayMachine(
       });
     }
     if (CARD_INTENT_TYPES.has(intent.type)) {
-      return decideCards(
+      const d = decideCards(
         state,
         intent as Parameters<typeof decideCards>[1],
         ctx,
         cards,
       );
+      if (!d.ok || cards === undefined) return d;
+      // A resolved offer may finish the draws of a rewarded question.
+      const acc = new Acc(state, ctx);
+      acc.push(...(d.events as Draft[]));
+      settleRewards(acc, ctx, cards, []);
+      return accept<PlayEvent>(...acc.drafts);
     }
     if (CURSE_INTENT_TYPES.has(intent.type)) {
       return decideCurse(state, intent as CurseIntent, ctx, curseEnv);
@@ -807,9 +879,14 @@ function createPlayMachine(
         ctx,
         curseEnv,
       );
-      return followUps.length === 0
-        ? d
-        : accept<PlayEvent>(...d.events, ...followUps);
+      const events = [...d.events, ...followUps] as Draft[];
+      if (cards === undefined || intent.type !== "SendAnswer") {
+        return followUps.length === 0 ? d : accept<PlayEvent>(...events);
+      }
+      const acc = new Acc(state, ctx);
+      acc.push(...events);
+      settleRewards(acc, ctx, cards, events);
+      return accept<PlayEvent>(...acc.drafts);
     }
     return gameMachine.decide(
       state.game,
@@ -1255,6 +1332,7 @@ function createPlayMachine(
     }
     acc.push(...tickCurses(acc.state, tick, ctx, curseEnv));
     acc.push(...tickCards(acc.state, tick, ctx, cards));
+    if (cards !== undefined) settleRewards(acc, ctx, cards, []);
     return accept<PlayEvent>(...acc.drafts);
   }
 
