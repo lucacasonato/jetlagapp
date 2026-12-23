@@ -137,6 +137,14 @@ Deno.test("empty variables count as unset", () => {
   assertEquals(config.drivers.idp, "dev");
 });
 
+Deno.test("DATA_DIR defaults to .local/data", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).dataDir, ".local/data");
+  assertEquals(
+    parseConfig({ APP_ENV: "local", DATA_DIR: "/data" }).dataDir,
+    "/data",
+  );
+});
+
 Deno.test("otelEnabled follows OTEL_DENO", () => {
   assertEquals(parseConfig({ APP_ENV: "local" }).otelEnabled, false);
   assertEquals(

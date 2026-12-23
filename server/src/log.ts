@@ -23,6 +23,7 @@ export const LOG_EVENTS = {
   ],
   "http.error": ["method", "route", "errorCode", "errorName"],
   "readiness.check_failed": ["check", "errorName"],
+  "db.migrated": ["database", "from", "to"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

@@ -1,0 +1,40 @@
+// The SQL lives in `server/migrations/{main,ephemeral}/NNNN_description.sql`.
+// Text imports embed it in the bundle, so the server needs no file read
+// permission for migrations. Add a new file to the lists below, in order.
+// A test checks that the lists match the directories.
+import { defineMigrations } from "./migrate.ts";
+import type { Migration } from "./migrate.ts";
+import main0001 from "../../migrations/main/0001_identity.sql" with {
+  type: "text",
+};
+import main0002 from "../../migrations/main/0002_unlock.sql" with {
+  type: "text",
+};
+import main0003 from "../../migrations/main/0003_maps.sql" with {
+  type: "text",
+};
+import main0004 from "../../migrations/main/0004_rooms_games.sql" with {
+  type: "text",
+};
+import main0005 from "../../migrations/main/0005_event_store.sql" with {
+  type: "text",
+};
+import main0006 from "../../migrations/main/0006_media_ops.sql" with {
+  type: "text",
+};
+import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
+  type: "text",
+};
+
+export const mainMigrations: Migration[] = defineMigrations({
+  "0001_identity": main0001,
+  "0002_unlock": main0002,
+  "0003_maps": main0003,
+  "0004_rooms_games": main0004,
+  "0005_event_store": main0005,
+  "0006_media_ops": main0006,
+});
+
+export const ephemeralMigrations: Migration[] = defineMigrations({
+  "0001_ephemeral": ephemeral0001,
+});

@@ -51,6 +51,8 @@ export interface Config {
     blob: (typeof DRIVERS.BLOB)[number];
   };
   blobDir: string;
+  /** Directory for `main.db` and `ephemeral.db` (the Railway volume in production). */
+  dataDir: string;
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
 }
@@ -104,6 +106,7 @@ const envSchema = z.object({
   CLOCK: driverVar("CLOCK"),
   BLOB: driverVar("BLOB"),
   BLOB_DIR: z.string().min(1).default(".local/blobs"),
+  DATA_DIR: z.string().min(1).default(".local/data"),
   OTEL_DENO: z.string().optional(),
 });
 
@@ -173,6 +176,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       blob: drivers.BLOB as Config["drivers"]["blob"],
     },
     blobDir: parsed.BLOB_DIR,
+    dataDir: parsed.DATA_DIR,
     otelEnabled: parsed.OTEL_DENO === "true",
   };
 }
