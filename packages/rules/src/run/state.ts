@@ -28,6 +28,7 @@ import type {
   PendingRandomize,
   PowerupEvent,
   PowerupIntent,
+  TimeTrapRecord,
 } from "../powerups/state.ts";
 import type {
   OpenThermometer,
@@ -182,6 +183,8 @@ export interface RunRecord {
   moveStationDue: boolean;
   /** A Randomize that waits for the seekers' roll or distance (01 §4.6). */
   randomizePending: PendingRandomize | null;
+  /** Placed Time Traps, oldest first (RULES-11a). */
+  timeTraps: readonly TimeTrapRecord[];
   /** Draw pile, hand and offers (RULES-07). */
   deck: DeckState;
   /** Awards, settlement prompts and the score (RULES-07). */

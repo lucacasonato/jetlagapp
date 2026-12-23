@@ -478,7 +478,12 @@ export type {
   CurseSeekerFact,
   CurseZone,
 } from "./curses/ports.ts";
-export { moveEndsAt, randomizeCounter } from "./powerups/engine.ts";
+export {
+  moveEndsAt,
+  randomizeCounter,
+  timeTrapValue,
+} from "./powerups/engine.ts";
+export type { PassThroughResult, TimeTrapPort } from "./powerups/ports.ts";
 export { POWERUP_INTENT_TYPES, powerupVisibility } from "./powerups/state.ts";
 export type {
   DuplicateArgs,
@@ -487,4 +492,6 @@ export type {
   PowerupEvent,
   PowerupEventType,
   PowerupIntent,
+  TimeTrapId,
+  TimeTrapRecord,
 } from "./powerups/state.ts";

@@ -10,13 +10,15 @@
 // copies one) are hider team only (01 §9).
 import type { CardDefId } from "../catalog/card-schema.ts";
 import type { QuestionDefId } from "../catalog/questions.ts";
-import type { DomainEvent, Intent } from "../harness.ts";
+import type { DomainEvent, Id, Intent } from "../harness.ts";
 import type { Length } from "../units.ts";
 import { defineVisibility, pick } from "../visibility.ts";
 import type { MembershipId } from "../game/state.ts";
 import type { CardId } from "../deck/state.ts";
 import type { GeoFix, QuestionId } from "../questions/state.ts";
 import type { StationId } from "../run/state.ts";
+
+export type TimeTrapId = Id<"TimeTrap">;
 
 /** The open Move window of a run (01 §2.7). */
 export interface MoveWindow {
@@ -54,12 +56,58 @@ export interface PendingRandomize {
   roll: number | null;
 }
 
+/**
+ * A placed Time Trap (01 §1.7, §3.6). The station, the growth rule and the
+ * placement point on the hider clock are public, so everyone can show its
+ * value as it grows.
+ */
+export interface TimeTrapRecord {
+  id: TimeTrapId;
+  stationId: StationId;
+  placedAt: Temporal.Instant;
+  /** Growth is measured from here on the hider clock. */
+  placedAtHiderClock: Temporal.Duration;
+  /** Catalog `interval` for the game size. */
+  interval: Temporal.Duration;
+  /** Catalog `step` for the game size. */
+  step: Temporal.Duration;
+  triggeredAt: Temporal.Instant | null;
+  triggeredBy: MembershipId | "classifier" | null;
+  /** Frozen at the trigger. */
+  valueAtTrigger: Temporal.Duration | null;
+}
+
 // ---------------------------------------------------------------------------
 // Events
 
 type PEv<T extends string, P> = DomainEvent<T, P>;
 
 export type PowerupEvent =
+  /**
+   * A Time Trap was placed. The card went to `in_play` in `CardsDiscarded`
+   * (hider team only), so its id is not repeated here.
+   */
+  | PEv<"TimeTrapPlaced", {
+    trapId: TimeTrapId;
+    stationId: StationId;
+    placedAtHiderClock: Temporal.Duration;
+    interval: Temporal.Duration;
+    step: Temporal.Duration;
+  }>
+  /**
+   * A seeker visited or passed through the station. `value` is frozen at
+   * `passedAt`, the moment of the pass on the hider clock (E-59). `override`
+   * is true when a player claimed it and the classifier had no pass for it.
+   * `BonusAwarded` follows when the value is above zero.
+   */
+  | PEv<"TimeTrapTriggered", {
+    trapId: TimeTrapId;
+    stationId: StationId;
+    value: Temporal.Duration;
+    passedAt: Temporal.Instant;
+    by: MembershipId | "classifier";
+    override: boolean;
+  }>
   /**
    * A powerup was played as itself. `defId` is the card; `isPublic` is true
    * for Veto, Randomize and Move.
@@ -117,6 +165,7 @@ export type PowerupEvent =
 export type PowerupEventType = PowerupEvent["type"];
 
 const REVEAL_AT_END = [{ kind: "end_of_run", project: "full" }] as const;
+const PUBLIC = { visibility: "public", reveals: [] } as const;
 
 /**
  * Visibility of the powerup events (01 §2.2, §9). The original station of a
@@ -124,6 +173,9 @@ const REVEAL_AT_END = [{ kind: "end_of_run", project: "full" }] as const;
  * `CardsDiscarded`, which only gives the others the hand size.
  */
 export const powerupVisibility = defineVisibility<PowerupEvent>({
+  // Time Trap stations and values are public (01 §9).
+  TimeTrapPlaced: PUBLIC,
+  TimeTrapTriggered: PUBLIC,
   PowerupPlayed: {
     visibility: "hider_team",
     visibilityWhen: (p) => p.isPublic ? "public" : "hider_team",
@@ -165,9 +217,19 @@ export interface DuplicateArgs {
   physicalDice?: boolean;
   /** Discard X Draw Y: the X other cards to discard. */
   discardIds?: readonly CardId[];
+  /** Time Trap: the station to trap. */
+  stationId?: StationId;
 }
 
 export type PowerupIntent =
+  /** The hider places a Time Trap (01 §8.2 PlaceTimeTrap). */
+  | Intent<"PlaceTimeTrap", { cardId: CardId; stationId: StationId }>
+  /**
+   * A seeker visited or passed through the station. The system sends it for
+   * a classifier hit. Either side may claim it too; a claim the classifier
+   * cannot back is an override and is flagged (01 §8.2 TriggerTimeTrap).
+   */
+  | Intent<"TriggerTimeTrap", { trapId: TimeTrapId }>
   | Intent<"PlayVeto", { cardId: CardId; questionId: QuestionId }>
   | Intent<"PlayRandomize", {
     cardId: CardId;
@@ -200,6 +262,8 @@ export type PowerupIntent =
 export const POWERUP_INTENT_TYPES: ReadonlySet<string> = new Set<
   PowerupIntent["type"]
 >([
+  "PlaceTimeTrap",
+  "TriggerTimeTrap",
   "PlayVeto",
   "PlayRandomize",
   "PlayDrawPowerup",

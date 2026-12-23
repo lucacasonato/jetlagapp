@@ -769,7 +769,6 @@ describe("duplicate", () => {
       "duplicate",
       "tb_2_3_5",
       "x_nothing",
-      "x_time_trap",
       curse,
     ]);
     const dup = hand(t)[0]!.id;
@@ -780,8 +779,8 @@ describe("duplicate", () => {
     expect(play(hand(t)[1]!.id)).toBe("error.duplicate_target_invalid");
     expect(play(cardId(t, "tb_2_3_5"))).toBe("error.duplicate_target_invalid");
     expect(play(cardId(t, "x_nothing"))).toBe("error.duplicate_target_invalid");
-    // TODO(RULES-09, RULES-11a): curses and Time Trap.
-    expect(play(cardId(t, "x_time_trap"))).toBe("error.card_not_playable_yet");
+    // TODO(RULES-09): curses.
+    expect(play(cardId(t, curse))).toBe("error.card_not_playable_yet");
     expect(
       rejection(
         submit(t, "PlayVeto", { cardId: dup, questionId: "q" as never }),
