@@ -1,9 +1,16 @@
 import { ConfigError, parseConfig } from "./config.ts";
-import { MigrationError, openStorage, storageReadiness } from "./db/mod.ts";
+import {
+  durationToDb,
+  MigrationError,
+  openStorage,
+  storageReadiness,
+} from "./db/mod.ts";
 import type { Storage } from "./db/mod.ts";
+import { createTimeSource, gameDefinition, GameRuntime } from "./game/mod.ts";
+import { Logger } from "./log.ts";
 import { startServer } from "./start.ts";
 
-function main(): void {
+async function main(): Promise<void> {
   let config;
   try {
     config = parseConfig(Deno.env.toObject());
@@ -28,7 +35,31 @@ function main(): void {
     throw error;
   }
 
-  const server = startServer(config, { readiness: storageReadiness(storage) });
+  // Games load and overdue timers fire before the server listens, so
+  // `/readyz` only answers once the boot is done (05 §10.4).
+  const logger = new Logger({
+    clock: { now: () => time.clock.now() },
+    level: config.logLevel,
+  });
+  const time = createTimeSource(config, (deviation) => {
+    logger.warn("clock.jump", { deviation: durationToDb(deviation) });
+  });
+  const games = new GameRuntime({
+    storage,
+    clock: time.clock,
+    scheduler: time.scheduler,
+    logger,
+    definition: gameDefinition(() => {
+      // TODO(SRV-06): read the frozen room config when the room starts a game.
+      throw new Error("game.config_unavailable");
+    }),
+  });
+  await games.start();
+
+  const server = startServer(config, {
+    readiness: storageReadiness(storage),
+    clock: time.clock,
+  });
   for (const database of ["main", "ephemeral"] as const) {
     server.logger.info("db.migrated", {
       database,
@@ -37,7 +68,7 @@ function main(): void {
     });
   }
   const stop = () => {
-    server.shutdown().then(() => {
+    server.shutdown().then(() => games.stop()).then(() => {
       storage.close();
       Deno.exit(0);
     });
@@ -46,4 +77,4 @@ function main(): void {
   Deno.addSignalListener("SIGINT", stop);
 }
 
-if (import.meta.main) main();
+if (import.meta.main) await main();
