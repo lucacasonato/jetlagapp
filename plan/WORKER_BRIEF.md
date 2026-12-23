@@ -37,7 +37,11 @@ commits it and merges it. Follow these rules strictly.
 ## Rules
 
 - **Git:** don't commit, push, create branches, or change git config. Leave
-  your changes in the working tree. The coordinator commits (signed).
+  your changes in the working tree. The coordinator commits (signed). The
+  only git commands you may run are `git status`/`diff`/`log`, `git fetch
+  origin`, and `git stash` + `git rebase origin/main` + `git stash pop` to
+  update your worktree before the final checks (see "Verify before you
+  report"). Never in the main checkout.
 - **Installs:** project-local dependencies through `pnpm` or Deno only, with
   pinned versions. Prefer few, well-maintained dependencies. Never use `sudo`,
   `brew`, global installs, or change system settings. If you need a system
@@ -48,14 +52,27 @@ commits it and merges it. Follow these rules strictly.
   `Math.random` in rules code. No visible string literals in UI code (message
   catalogs, V2-6). No coordinates in logs.
 - **Text:** code comments and docs are plain and short. No marketing tone.
-- **Verify before you report.** Run the format, lint, typecheck and test
-  commands that exist in the repo and make sure they pass. Don't claim
-  something works unless you ran it.
+- **Verify before you report. This is required, not optional.**
+  1. First bring your worktree up to date: `git fetch origin && git rebase
+     origin/main` (commit nothing; if you have uncommitted changes, use
+     `git stash`, rebase, `git stash pop`, and resolve conflicts in your own
+     files).
+  2. Then run the full `deno task check` and the full `pnpm check` on that
+     tree, after your last edit, and make them pass. A partial run, a run
+     from before your last edit, or a run of only your own files does not
+     count.
+  3. A failure is not "pre-existing" unless you checked that it also fails
+     on a clean origin/main. If it does, say so with the command and output.
+     If it doesn't, it's yours to fix.
+  4. If a check can't run here (missing tool, machine overloaded), say which
+     one and why, and report "Done when: no" — not "yes with a caveat".
+  Don't claim something works unless you ran it after your final change.
 
 ## Report (your final message, at most 30 lines)
 
 - Task ID and whether "Done when" is fully met (yes/no; if no, what's missing).
 - Files created or changed (grouped, not every file if there are many).
-- Commands you ran to verify, with their results.
+- Commands you ran to verify, with their results, the origin/main commit you
+  rebased onto, and confirmation they ran after your last edit.
 - Decisions you made that the plan didn't specify.
 - Anything you stopped on, deviations you're proposing, or problems you saw.

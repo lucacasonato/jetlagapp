@@ -9,11 +9,11 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 55 / 141 tasks (plus CI and fix PRs)
-- Merging (PR open or queued): 6
+- Done: 65 / 144 tasks (plus CI and fix PRs)
+- Merging (PR open or queued): 19
 - In review: 0
-- In progress: 11
-- Waiting (dependencies or devices): 4
+- In progress: 3
+- Waiting (dependencies or devices): 7
 - Blocked: none
 
 Merging is done by a dedicated merge worker: it opens PRs for all reviewed tasks
@@ -45,22 +45,40 @@ and rebasing any that conflict. It reports each merge or failure.
 | `I18N-01` | Client | done | #17 | MF2 compiler and runtime. CI failure fixed: golden tests no longer depend on ICU data; Deno pinned to 2.9.5. |
 | `PLAT-05` | Platform | done | #25 | Railway project, staging and production, api with volume, 5 buckets. `main` → staging auto-deploy attached; first builds failed on the red-main type error (fixed by #35). A successful auto-deploy still needs confirming after #35. |
 | `GEO-02` | Geo | done | #18 | 277 golden answer cases; run as GEO-03/04 implement answers. |
-| `AUTH-01` | Server | merging | #71 | Accounts, sessions, refresh with reuse detection and idempotent retries (sealed 2-minute replay), devices, push route. Cookie transport for web is AUTH-02. |
-| `SRV-05` | Server | merging | #70 | Realtime gateway; privacy test; new hider team never gets earlier runs' unrevealed events. Membership lookup waits for SRV-06. |
+| `AUTH-01` | Server | done | #71 | Accounts, sessions, refresh with reuse detection and idempotent retries (sealed 2-minute replay), devices, push route. Cookie transport for web is AUTH-02. |
+| `SRV-05` | Server | done | #70 | Realtime gateway; privacy test; new hider team never gets earlier runs' unrevealed events. Membership lookup waits for SRV-06. |
 | `SRV-07a` | Server | done | #66 | Presigned uploads with hash verification and resume; private downloads. Paths changed from `/{id}:complete` to `/{id}/complete` because oRPC can't route `:verb` suffixes (plan updated for all such paths). |
-| `PLAT-09` | Platform | merging |  | Error ingest, web capture, private source maps, resolve API, OTLP scrub relay that fails closed. Railway OTLP/JSON acceptance to verify after deploy. |
-| `RULES-08` | Rules | merging |  | Powerups and Move; seekers enter physical dice; randomized custom radar deadline starts on submit. Gap: a roll pending while the pool changes can't be released. |
+| `PLAT-09` | Platform | merging | #74 | Error ingest, web capture, private source maps, resolve API, OTLP scrub relay that fails closed. Railway OTLP/JSON acceptance to verify after deploy. |
+| `RULES-08` | Rules | done | #72 | Powerups and Move; seekers enter physical dice; randomized custom radar deadline starts on submit. Gap: a roll pending while the pool changes can't be released. |
 | `RULES-09` | Rules | done | #67 | Curse framework, all cost types, lock, timers, clear flow, constraints, watches; reference curses Mediocre Travel Agent and Jammed Door. Plan inconsistency: a fizzled curse is hider-only (03) vs public (01 §2.2); built as hider-only. Seeker push on CurseCast waits for catalog messages. |
 | `SRV-10` | Geo | done | #68 | GeoPort on the geo engine, per-version LRU cache, replay log. Not yet wired into the game runtime; curse condition adapter left for RULES-09. |
-| `NAT-02` | Native A | merging |  | Bridge hello, generated Swift/Kotlin types, live updates with RSA signing and last-good restore. Committed public key is a placeholder: PLAT-11 must set the production key. |
-| `PLAT-12` | Platform | in progress |  | E2E harness; full sign-in/game smoke waits for CLI-01 and AUTH-02. |
-| `DS-04a` | Design system | in progress |  | |
-| `DS-04b` | Design system | in progress |  | |
-| `RULES-10a` | Rules | in progress |  | |
-| `RULES-10b` | Rules | in progress |  | |
-| `RULES-11b` | Rules | in progress |  | |
-| `RULES-13` | Rules | in progress |  | |
-| `SRV-07b` | Server | in progress |  | |
+| `NAT-02` | Native A | done | #76 | Bridge hello, generated Swift/Kotlin types, live updates with RSA signing and last-good restore. Committed public key is a placeholder: PLAT-11 must set the production key. |
+| `PLAT-12` | Platform | done | #79 | E2E commands for web, iOS, Android and mixed; sim-clock and probe dev endpoints (local/test only); port preflight and offsets. Open: iOS/mixed not in CI (macOS runners have no Docker); Maestro untested. |
+| `DS-04a` | Design system | merging | #90 | 20 action and input components (beta) plus Pressable fixes from review: ripple at the press point, compositor-only, nearest look wins, iOS minimum fade. Stable needs the manual 04 §6.7 checks and copy review of 24 draft messages. |
+| `DS-04b` | Design system | merging | #91 | 36 display, feedback, container and overlay components (beta); Sheet with detents and drag, Dialog and Menu with full keyboard and focus handling. Unassigned components and the Button stand-in swap moved to new task DS-04c. Stable needs the manual 04 §6.7 checks. |
+| `DS-04c` | Design system | waiting |  | Waiting for DS-04a and DS-04b to merge. |
+| `RULES-10a` | Rules | done | #78 | 16 base curses with edge cases; Hangman is manual outcome logging (in-app mini-game is v1.x). Computed next-question constraints moved to RULES-11b (expansion curses). |
+| `RULES-10b` | Rules | done | #82 | Seven curses plus question rewards wired into the deck and `QuestionClosed` emitted after offers resolve. |
+| `RULES-11b` | Rules | merging |  | 46 of 50 expansion curses plus the computed next-question constraints. Long Shot is judged by the server at once (no hider confirm). 5-Minute King, Prophet, Empty Mind and Sniper effects moved to new task RULES-11c. |
+| `RULES-11c` | Rules | waiting |  | Waiting for RULES-11b to merge. |
+| `RULES-13` | Rules | merging | #85 | Corrections with refold and re-scoring, disputes, audit, intent classes, stale-fix rules. Later: server must refold after `CorrectionApplied` and send `RescoreRuns` (SRV-06); the 30 s self-undo window isn't built (not in done-when, needs a dependency rule); refold doesn't re-validate dependent events (correction UI should warn). |
+| `SRV-07b` | Server | merging | #96 | Separate media worker (ffmpeg, libvips): images, video and voice processed, GPS/EXIF/XMP/IPTC and location atoms stripped (verified on output bytes), hash re-checked, retention purge. Other players only ever get worker-made files (clean preview first). Later: `media-worker` service in `railway.ts`; `MediaView` fields for SRV-11. |
+| `MAP-04c` | Maps | done | #88 | Landmass, admin borders, review segments and queues in one candidates section, per-station feature index; verified on Monaco, Liechtenstein, Malta (incl. no stations). Metro line layer and review warnings moved to new task MAP-04d. |
+| `MAP-04d` | Maps | waiting |  | Waiting for MAP-04c and MAP-05 to merge. |
+| `MAP-05` | Maps | merging | #87 | Validation report, availability for all 80 questions, deck advisories. Open: confirm limited-Street-View countries (CN, DE, IR assumed); 8 validation codes have no check yet (need exclusion zones, real borders, zone radius). SRV-10 should read availability from the bundle (passed to GEO-07). |
+| `AUTH-02` | Server | merging | #92 | Email code and magic link, passkeys, persistent rate limits keyed on the trusted proxy hop, web refresh cookie with CSRF check. Later: credentialed CORS; proof-of-work and App Attest/Play Integrity before sends; deploy env `AUTH_SECRET`, `RP_ID`, `WEB_ORIGINS`. |
+| `AUTH-03` | Server | merging | #93 | Apple and Google sign-in with jose, single-use nonces, no auto-linking (409), dev OIDC issuer; verified end to end locally. A missing name is stored as none (app prompts). Later: staging needs `IDP=real` plus client id env vars for social sign-in. |
+| `AUTH-04` | Server | merging | #94 | Unlock banks, keyed hashing with rotatable peppers, issuance with cooldown and lockout, entitlements, `deno task admin unlock` CLI. Product owner provides editions.json and per-edition bank files (format in the AUTH-04 PR); ops sets `UNLOCK_PEPPERS` and `UNLOCK_PEPPER_CURRENT` as sealed variables. |
+| `AUTH-05` | Server | merging | #95 | Deletion from a per-column data inventory (test fails on unclassified columns; canary scan), job runner, export archive. Open decision: deleted accounts survive up to 89 days in monthly backups, and re-applying deletions after a restore needs a ledger kept outside the DB. Export lacks games-as-seen until SRV-06. |
+| `SRV-09` | Server | merging | #86 | Location ingest, audience per 01 §9 (incl. reversed tracker, checked against the spec), silent in pauses/rest/Move, retention purge, stale-tracker push; sentinel privacy test. Later: wiring into `start.ts`/`main.ts` (with SRV-06); scoped location token (NAT-04a); `location.stale` stream event. |
+| `SRV-11` | Server | merging |  | Feed and chat with markdown subset, media/voice/location, reactions, edits, markers, Zipped Lip; media access now follows event visibility (fixes TEST-02 finding). For SRV-06: wire the play machine and room members (feed answers 503 until then) and bump `stateSchemaVersion` for `PlayState.feed`. |
+| `SRV-13` | Server | waiting |  | New: wire the play machine and all finished server services into the running server (collects the TODO(SRV-06) notes beyond rooms). Waits for SRV-06, SRV-07b, SRV-09, SRV-11, RULES-13, RULES-11c, PLAT-06, AUTH-02. |
+| `TEST-02` | Platform | merging | #98 | Scripted two-run canary game plus a per-event field-mutation suite; no leaks found. Found: media readable by any game member regardless of purpose (passed to SRV-11). Soothsayer, Gilded, Long Shot, chat and /view not covered until they exist. |
+| `CLI-02a` | Client | merging | #97 | Typed HTTP client with safe retries and refresh, WebSocket client with resume and backoff, clock offset; integration tests against the real server. Later: web cookie refresh once AUTH-02 lands; `/v1/games/{id}/view` for resync (SRV-06). |
+| `RULES-11a` | Rules | merging |  | Time Traps (automatic and claimed triggers), other expansion cards tested through scoring. TimeTrapPort server adapter moved to RULES-11c. |
+| `PLAT-06` | Platform | merging (partial) |  | Gate, drain order, outage measurement and grace verified in an in-process drill. Staging drill waits for SRV-06 (no games or client sign-in on staging yet). Needs: `railway config apply` on staging (checkSuites), `DEPLOY_TOKEN` on the staging api, GitHub secret `STAGING_DEPLOY_TOKEN` and variable `STAGING_API_URL`. |
+| `NAT-05` | Native B | in progress |  | APNs/FCM registration, channels, deep-link taps, local deadline reminders, debug push receiver. |
+| `NAT-07a` | Native B | in progress |  | Camera, video and voice capture with metadata stripped, resumable background uploads. |
 
 | `RULES-03b` | Rules | done | #20 | 80 expansion cards and presets. Balanced preset adjusted in RULES-03c (R13). |
 | `RULES-05` | Rules | done | #22 | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |
@@ -90,20 +108,20 @@ and rebasing any that conflict. It reports each merge or failure.
 | `RULES-03d` | Rules | done | #64 | Catalog values, `:jl:speed`, Blind Wanderer fix, allowlist down to one prose example. Being rebased onto I18N-06 so the expansion content binds the new arguments before the PR. |
 | `MAP-03` | Maps | done | #63 | Transit feeds, station merging, lines and patterns, overrides, attribution; verified on Monaco and Luxembourg (3,301 stations, ~40 s). Gaps: the transit review queue isn't persisted (should join MAP-04a's candidates file, for MAP-06b); gtfsclean fixes not applied; some catalog resolvers unsupported. |
 | `MAP-04a` | Maps | done | #59 | 17 categories with tag mapping, signals and review queue; admin level rules with country defaults; verified on Liechtenstein and Bremen. Later: apply curation decisions (MAP-06b), stations from MAP-03, a job that prepares Overture/Wikidata/OurAirports files. |
-| `MAP-04b` | Maps | merging | #69 | Coastline, water, borders, streets, DEM; verified on Monaco, Liechtenstein, Isle of Man. One coastline width (1.6 km; imperial 1 mi is 9 m off). Leftovers moved to new task MAP-04c. |
+| `MAP-04b` | Maps | done | #69 | Coastline, water, borders, streets, DEM; verified on Monaco, Liechtenstein, Isle of Man. One coastline width (1.6 km; imperial 1 mi is 9 m off). Leftovers moved to new task MAP-04c. |
 | `MAP-07` | Maps | done | #57 | Pack manifests and file-level deltas verified end to end on Monaco. Gap: no tile-level basemap delta (a basemap build change re-downloads the basemap); follow-up needed. The api must pass `previousVersion` when submitting builds (MAP-06a). |
 | `PLAT-10` | Platform | done | #50 | PR native builds and tag-driven release lanes; signed paths need the accounts and secrets in `apps/ios/README.md` / `apps/android/README.md` (product owner). |
 | `I18N-03` | Native B | done | #46 | Native string catalogs generated; both shells build. Native messages are draft, so the release gate flags them until reviewed. |
 | `SPK-S6` | Native B | done | #54 | Pass on Android and iOS. Decisions (product owner): sign bundles with RSA-2048 (plugin only verifies RSA); after a rollback the app restores the last good bundle immediately. Android emulator WebView needs extra cert handling for local TLS (see spike README). |
 | `SPK-S2` | Native A | in progress |  | 500 MB offline pack through a native scheme handler with Range, and OPFS on web. |
 | `SPK-S5` | Native A | done | #53 | Pass on iOS 26.3 simulator: keep the native tab bar. Re-measure tab-switch lag on a real device; NAT-03 must inject the inset CSS var at document start and handle the iOS 26 keyboard viewport. |
-| `SPK-S7` | Client | in progress |  | Temporal and MF2 golden output across WebViews and Deno; no iOS 18 runtime installed, so the polyfill path is forced on iOS 26. |
+| `SPK-S7` | Client | done | #77 | Pass under the reworded criterion (product owner): rules and locale-free messages identical on Deno, iOS, Android; compiled equals reference per engine; locale formatting is per platform. iOS has full German data (narrow durations are just more compact there). Real iOS 18 and native WebView Temporal untested. |
 | `SPK-S1` | Native B | waiting |  | Needs physical reference devices (Pixel 6a, iPhone 12) or a decision to run on simulators. |
 | `SPK-S3` | Native B | waiting |  | Needs a real device and a staging domain for passkeys. |
 | `SPK-S4` | Native A | waiting |  | Needs physical phones for the 8-hour battery soak. |
 | `GEO-06` | Geo | done | #61 | Elimination engine and worker, no hider data by construction; soundness test vs computeAnswer; ~140 ms full recompute on 8,500 stations. Later: DEM reader in the worker, catalog messages for elimination reasons. |
-| `GEO-07` | Geo | waiting |  | New follow-up: FlatGeobuf, street file and DEM readers. Needs GEO-04 and MAP-04b merged. |
-| `CI-vr-baselines` | Platform | in progress |  | Start when DS-03 merges: commit VR baselines from a main run in the Playwright container, fail on missing baselines, trim the cross-browser matrix (Chromium all variants; WebKit/Firefox a subset), and look at the 6-minute interaction step. Baselines go in as a reviewable PR. |
+| `GEO-07` | Geo | merging | #89 | Own FlatGeobuf reader, DEM reader (bit-exact with the pipeline), street layer unified with conditions; server loader and elimination worker wired. Admin, landmass and metro layers stay unavailable until MAP-04c writes them. |
+| `CI-vr-baselines` | Platform | merging |  | 8 parallel gallery jobs, no retries, static server, baselines in Git LFS (product owner decision), visual regression skipped per browser until baselines are committed. After merge: generate baselines on real CI and commit them as a reviewable PR. |
 Note: three earlier PRs (#1, #6) were closed rather than merged: #1 was
 rebased before merge, #6 was opened by mistake. #12 and #13 were the
 SRV-02 and RULES-03a PRs.

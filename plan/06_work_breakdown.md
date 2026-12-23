@@ -147,18 +147,18 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | Lane | Tasks | S / M / L | Waves active |
 |---|---|---|---|
 | **Platform** | 17 | 5 / 12 / 0 | 1–8 |
-| **Rules** | 21 | 5 / 12 / 4 | 2–9 |
-| **Server** | 17 | 2 / 14 / 1 | 2–6 |
+| **Rules** | 22 | 6 / 12 / 4 | 2–9 |
+| **Server** | 18 | 2 / 14 / 2 | 2–9 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
-| **Maps and map authoring** | 13 | 2 / 7 / 4 | 2–9 |
-| **Design system** | 12 | 0 / 6 / 6 | 2–7 |
+| **Maps and map authoring** | 14 | 3 / 7 / 4 | 2–9 |
+| **Design system** | 13 | 0 / 7 / 6 | 2–7 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 10 | 2 / 7 / 1 | 2–8 |
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
+Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -193,7 +193,7 @@ Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
 | `SPK-S4` | Spike S4: 8 h background location soak | Native A (iOS-leaning) | M | 05 §1.6, §8.1 | *When In Use* only, iOS 18 and 27 and Android: 8 h pocket test meets the gap and battery criteria, or the fallback is decided. | `NAT-01` | 3 |
 | `SPK-S5` | Spike S5: native tab bar over the WebView | Native A (iOS-leaning) | S | 05 §1.4, §1.6 | No layout jump on show/hide or keyboard, correct glass over web content, no visible chrome lag on tab switch, correct safe areas on iPad and landscape. Or the web tab bar fallback is chosen. | `NAT-01` | 3 |
 | `SPK-S6` | Spike S6: live-update round trip | Native B (Android-leaning) | S | 05 §1.5–1.6 | A signed bundle from a bucket applies on cold start through our manifest, a forced boot failure rolls back, an incompatible bundle is never offered. | `NAT-01` | 3 |
-| `SPK-S7` | Spike S7: Temporal and MF2 runtime in WebViews | Client | S | 05 §1.6, §2.6, §15.3 | Rules engine and compiled MF2 messages give identical golden output on iOS 18 WKWebView (polyfill), current iOS, Android WebView and Deno. | `NAT-01`, `I18N-01` | 4 |
+| `SPK-S7` | Spike S7: Temporal and MF2 runtime in WebViews | Client | S | 05 §1.6, §2.6, §15.3 | Rules output and locale-free MF2 messages are identical on iOS 18 WKWebView (polyfill), current iOS, Android WebView and Deno, and compiled messages equal the reference runtime in each engine. Locale-formatted text may differ per platform. | `NAT-01`, `I18N-01` | 4 |
 
 ### RULES — Rules engine (`@jetlag/rules`)
 
@@ -218,6 +218,7 @@ Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
 | `RULES-11a` | Expansion non-curse cards | Rules | M | 01 §5, §3.6, §7.1 | Time traps (growth on the hider clock, pass-through award), percentage bonuses, Discard Me, Nothing, Draw 2 Expand 2 and Discard 3 Draw 4 pass tests including scoring. | `RULES-08`, `RULES-03b` | 7 |
 | `RULES-11b` | Expansion curses | Rules | L | 01 §5.5, §4.8 | All expansion curses are implemented, including Trickster (uniform marker, run-end reveal), Soothsayer, Gilded Inquiry, Void/Chasm, Untethered Spirit (tracker reversal), Long Shot (station reveal), Seventh Seal and Tiny/Prosperous Home. | `RULES-09`, `RULES-03b` | 7 |
 | `RULES-13` | Corrections, disputes and late intents | Rules | M | 01 §8.3, §8.5–8.6 | Corrections as replacing events with approval, disputes, audit trail, receipt-time judging, the queued/online-only intent classes and stale-location downgrades pass tests. | `RULES-09` | 7 |
+| `RULES-11c` | Remaining expansion curse effects | Rules | S | 01 §5.5, §2.5 | 5-Minute King, Prophet and Empty Mind work through new deck operations (remove from deck, reorder the top, search and pick), and Sniper ends the run as sniped with the right scoring; the server's CurseConditionPort adapter (constraint, seekerCentroid) is implemented on the geo engine, SRV-10's `availableLayers` reads MAP-05's `layerStates` from the bundle (the `TODO(MAP-05)`), and the server's TimeTrapPort adapter wraps geo `detectPassThrough` (seeker samples filtered by `since`). | `RULES-11b`, `RULES-11a`, `SRV-10`, `MAP-05`, `GEO-07` | 8 |
 | `RULES-14` | Base edge cases and simulated games | Rules | M | 01 §10 | All base-game edge cases from 01 §10 are scenario tests. A seeded simulator plays 1,000 random full games without invariant violations. | `RULES-08`, `RULES-10a`, `RULES-10b`, `RULES-13` | 8 |
 | `RULES-15` | Expansion edge cases | Rules | S | 01 §10 | Expansion edge cases are scenario tests and the simulator includes the expansion deck. | `RULES-11a`, `RULES-11b`, `RULES-14` | 9 |
 
@@ -246,6 +247,7 @@ Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
 | `MAP-04c` | Remaining map layers and feature index | Maps and map authoring | M | 02 §2.3–§2.6 | Landmass and admin_border_1/2 layers, the coastline ±20% review segments, the per-station feature_index (distances and elevation extrema), the body-of-water review queue, and builds no longer fail on regions without railway stations (MAP-02 `countRailStations`). | `MAP-03`, `MAP-04a`, `MAP-04b` | 6 |
 | `MAP-05` | Validation report and question availability | Maps and map authoring | S | 02 §1.11 | Each build produces the validation report, per-question availability (`available`/`alwaysNull`/`disabled` with reason) and deck advisories. | `MAP-03`, `MAP-04a`, `MAP-04b` | 6 |
 | `MAP-06a` | Drafts, publish, versions and sharing API | Maps and map authoring | M | 02 §1.12 | Draft autosave and undo, publish with changelog into an immutable version, sandbox rooms, sharing, forking and room pinning work through the API with entitlement checks. | `AUTH-04`, `MAP-02` | 6 |
+| `MAP-04d` | Metro line layer and layer validation | Maps and map authoring | S | 02 §2.3–§2.6, §1.11 | The metro_line layer files and `metro_line:<id>` nearest entries in the feature index are built; MAP-05's `buildFacts` reports empty layers separately from layers not built (its `TODO(MAP-04c)`); coastline and body-of-water review counts appear as validation warnings. | `MAP-04c`, `MAP-05` | 7 |
 | `MAP-06b` | Curation API | Maps and map authoring | M | 02 §1.9–1.10 | Review queues, accept/reject in bulk, add/rename/merge/split features, category definitions and per-feature provenance work through the API and survive a rebuild. | `MAP-06a`, `MAP-03`, `MAP-04a` | 7 |
 | `MAP-08` | Real fixture map | Maps and map authoring | S | 05 §17.2 | One small real city map is built end to end, curated and published to `@jetlag/fixtures` for local and CI use. | `MAP-05` | 7 |
 
@@ -266,6 +268,7 @@ Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
 | `SRV-10` | Server geo integration | Geo and map rendering | M | 05 §2.5; 01 §4.7 | Per-version in-memory indexes load on demand, the rules `GeoPort` is implemented with the geo engine, and computed answers and conditions are logged with inputs for replay. | `SRV-04`, `GEO-04`, `GEO-05`, `RULES-06` | 6 |
 | `SRV-11` | Feed and chat backend | Server | M | 03 §6; 05 §4.2 | Channels, text with the markdown subset, media, voice and location messages, reactions, edits and deletes, read and played markers and the Zipped Lip soft block work through the API and realtime. | `SRV-05`, `SRV-07a` | 6 |
 | `SRV-12` | Admin CLI | Server | S | 05 §6.6 | Unlock bank import (validate, dry run, diff), game replay and seed verification work against staging. | `AUTH-04`, `SRV-04` | 6 |
+| `SRV-13` | Game runtime integration | Server | L | 05 §2.5, §4.2–4.4, §8, §10.4; 01 §8 | The server runs games on the full play machine: a GameDefinition with the cards, questions, curses and time-trap ports (geo adapters from SRV-10/RULES-11c), outage grace, correction refold with RescoreRuns, and a stateSchemaVersion bump; the realtime gateway uses the real session verifier and room membership; location ingest, the feed, push (with the foreground check) and the media worker's ready hook are constructed in main.ts; `GET /v1/games/{id}/view` serves the per-viewer state for resync; and the PLAT-06 deploy drill passes on staging with a running game. | `SRV-06`, `SRV-07b`, `SRV-09`, `SRV-11`, `RULES-13`, `RULES-11c`, `PLAT-06`, `AUTH-02` | 9 |
 
 ### AUTH — Accounts, auth and unlock
 
@@ -298,6 +301,7 @@ Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
 | `DS-04a` | Primitives: actions and inputs | Design system | M | 04 §5.2 | Every 04 §5.2 component reaches `stable` (all states, three looks, themes, RTL, font scale, a11y). | `DS-03` | 5 |
 | `DS-04b` | Primitives: display, feedback and containers | Design system | L | 04 §5.3 | Every 04 §5.3 component, including Sheet with detents, Dialog, Toast, Banner, Menu and EmptyState, reaches `stable`. | `DS-03` | 5 |
 | `DS-10a` | Map surface, base layers and markers | Geo and map rendering | L | 04 §5.7; 02 §7 | MapSurface on MapLibre GL JS with the PMTiles protocol and token-driven styles, player (stale tiers), station, zone, POI, admin and transit layers, legend, layer toggle and controls reach `stable` on the fixture map. | `DS-03`, `SPK-S1` | 5 |
+| `DS-04c` | Remaining 04 §5.3 components | Design system | M | 04 §5.3 | FlowStepper, FullScreenTakeover, CoachMark, RulesSnippet, MediaViewer, ReturnToGameBar, LocationSharingPill and QrScanner reach beta with stories and interaction tests, and DS-04b's internal ActionButton and GlyphButton stand-ins are replaced by DS-04a's Button and IconButton. | `DS-04a`, `DS-04b` | 6 |
 | `DS-05` | Navigation host components | Design system | M | 04 §3.5; 05 §1.4 | TabBar (with native-chrome placeholder), NavigationBar, TopBar, StackScreen with interactive swipe-back, BackHandler, AppShell and Sidebar reach `stable` in all three looks. | `DS-04b` | 6 |
 | `DS-06` | Game atoms, time, lobby and onboarding components | Design system | L | 04 §5.4–5.5 | SizePill, DynamicUnit, ZonedTime, Countdown and TimerChip (clock basis), RunClock, team and player components, LobbyTeamBoard, InviteQR, UnlockChallenge, PermissionPrimer, auth components and sync/connection indicators reach `stable`. | `DS-04a`, `DS-04b`, `TEST-01a` | 6 |
 | `DS-10b` | Map overlays | Geo and map rendering | M | 04 §5.7; 02 §4.5, §4.8 | Question geometry overlays, EliminationMask and AnswerExplanationVisual reach `stable` with fixture geometry. | `DS-10a` | 6 |
@@ -411,10 +415,10 @@ flowchart LR
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
 | 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
-| 6 | 24 | `CLI-02a`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
-| 7 | 18 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
-| 8 | 11 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
-| 9 | 13 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16` |
+| 6 | 25 | `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
+| 7 | 19 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
+| 8 | 12 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
+| 9 | 14 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SRV-13` |
 | 10 | 2 | `SCR-13`, `SCR-15` |
 | 11 | 2 | `SCR-17`, `TEST-06` |
 
@@ -498,9 +502,12 @@ flowchart LR
 ```mermaid
 flowchart LR
   classDef ext stroke-dasharray: 5 5
+  GEO_07["GEO-07"]:::ext
   I18N_06["I18N-06"]:::ext
+  MAP_05["MAP-05"]:::ext
   PLAT_01["PLAT-01"]:::ext
   SRV_04["SRV-04"]:::ext
+  SRV_10["SRV-10"]:::ext
   RULES_01["RULES-01<br/>Rules foundations"]
   RULES_12["RULES-12<br/>Visibility rules and projections"]
   RULES_02["RULES-02<br/>Question catalog data"]
@@ -519,6 +526,7 @@ flowchart LR
   RULES_10b["RULES-10b<br/>Base curses: timed, run-scoped and penalty"]
   RULES_11a["RULES-11a<br/>Expansion non-curse cards"]
   RULES_11b["RULES-11b<br/>Expansion curses"]
+  RULES_11c["RULES-11c<br/>Remaining expansion curse effects"]
   RULES_13["RULES-13<br/>Corrections, disputes and late intents"]
   RULES_14["RULES-14<br/>Base edge cases and simulated games"]
   RULES_15["RULES-15<br/>Expansion edge cases"]
@@ -547,6 +555,11 @@ flowchart LR
   RULES_03b --> RULES_11a
   RULES_09 --> RULES_11b
   RULES_03b --> RULES_11b
+  RULES_11b --> RULES_11c
+  RULES_11a --> RULES_11c
+  SRV_10 --> RULES_11c
+  MAP_05 --> RULES_11c
+  GEO_07 --> RULES_11c
   RULES_09 --> RULES_13
   RULES_08 --> RULES_14
   RULES_10a --> RULES_14
@@ -599,6 +612,7 @@ flowchart LR
   MAP_04a["MAP-04a<br/>Admin divisions and POI categories"]
   MAP_04c["MAP-04c<br/>Remaining map layers and feature index"]
   MAP_05["MAP-05<br/>Validation report and question availability"]
+  MAP_04d["MAP-04d<br/>Metro line layer and layer validation"]
   MAP_06a["MAP-06a<br/>Drafts, publish, versions and sharing API"]
   MAP_06b["MAP-06b<br/>Curation API"]
   MAP_07["MAP-07<br/>Offline map packs"]
@@ -615,6 +629,8 @@ flowchart LR
   MAP_03 --> MAP_05
   MAP_04a --> MAP_05
   MAP_04b --> MAP_05
+  MAP_04c --> MAP_04d
+  MAP_05 --> MAP_04d
   AUTH_04 --> MAP_06a
   MAP_02 --> MAP_06a
   MAP_06a --> MAP_06b
@@ -629,16 +645,20 @@ flowchart LR
 ```mermaid
 flowchart LR
   classDef ext stroke-dasharray: 5 5
+  AUTH_02["AUTH-02"]:::ext
   AUTH_04["AUTH-04"]:::ext
   GEO_04["GEO-04"]:::ext
   GEO_05["GEO-05"]:::ext
   I18N_01["I18N-01"]:::ext
   PLAT_01["PLAT-01"]:::ext
   PLAT_03["PLAT-03"]:::ext
+  PLAT_06["PLAT-06"]:::ext
   RULES_01["RULES-01"]:::ext
   RULES_04["RULES-04"]:::ext
   RULES_06["RULES-06"]:::ext
+  RULES_11c["RULES-11c"]:::ext
   RULES_12["RULES-12"]:::ext
+  RULES_13["RULES-13"]:::ext
   SRV_01["SRV-01<br/>Server skeleton and driver interfaces"]
   SRV_02["SRV-02<br/>SQLite storage and event store"]
   SRV_03["SRV-03<br/>API contract, policy layer, errors and idempotency"]
@@ -648,10 +668,11 @@ flowchart LR
   SRV_08["SRV-08<br/>Push service and notification rendering"]
   SRV_09["SRV-09<br/>Location ingest and fan-out"]
   SRV_06["SRV-06<br/>Rooms, teams, invites and lobby"]
+  SRV_10["SRV-10<br/>Server geo integration"]
   SRV_11["SRV-11<br/>Feed and chat backend"]
   SRV_07b["SRV-07b<br/>Media worker"]
-  SRV_10["SRV-10<br/>Server geo integration"]
   SRV_12["SRV-12<br/>Admin CLI"]
+  SRV_13["SRV-13<br/>Game runtime integration"]
   PLAT_01 --> SRV_01
   SRV_01 --> SRV_02
   SRV_01 --> SRV_03
@@ -669,15 +690,23 @@ flowchart LR
   SRV_05 --> SRV_06
   RULES_04 --> SRV_06
   AUTH_04 --> SRV_06
-  SRV_05 --> SRV_11
-  SRV_07a --> SRV_11
-  SRV_07a --> SRV_07b
   SRV_04 --> SRV_10
   GEO_04 --> SRV_10
   GEO_05 --> SRV_10
   RULES_06 --> SRV_10
+  SRV_05 --> SRV_11
+  SRV_07a --> SRV_11
+  SRV_07a --> SRV_07b
   AUTH_04 --> SRV_12
   SRV_04 --> SRV_12
+  SRV_06 --> SRV_13
+  SRV_07b --> SRV_13
+  SRV_09 --> SRV_13
+  SRV_11 --> SRV_13
+  RULES_13 --> SRV_13
+  RULES_11c --> SRV_13
+  PLAT_06 --> SRV_13
+  AUTH_02 --> SRV_13
 ```
 
 ### AUTH
@@ -748,6 +777,7 @@ flowchart LR
   DS_04b["DS-04b<br/>Primitives: display, feedback and containers"]
   DS_05["DS-05<br/>Navigation host components"]
   DS_04a["DS-04a<br/>Primitives: actions and inputs"]
+  DS_04c["DS-04c<br/>Remaining 04 §5.3 components"]
   DS_06["DS-06<br/>Game atoms, time, lobby and onboarding components"]
   DS_07["DS-07<br/>Feed components"]
   DS_08["DS-08<br/>Question and computed-answer components"]
@@ -763,6 +793,8 @@ flowchart LR
   DS_03 --> DS_04b
   DS_04b --> DS_05
   DS_03 --> DS_04a
+  DS_04a --> DS_04c
+  DS_04b --> DS_04c
   DS_04a --> DS_06
   DS_04b --> DS_06
   TEST_01a --> DS_06
@@ -1079,7 +1111,7 @@ flowchart LR
   AUTH -- 1 --> MAP
   AUTH -- 2 --> NAT
   AUTH -- 3 --> SCR
-  AUTH -- 2 --> SRV
+  AUTH -- 3 --> SRV
   AUTH -- 1 --> TEST
   CLI -- 2 --> NAT
   CLI -- 11 --> SCR
@@ -1088,6 +1120,7 @@ flowchart LR
   DS -- 1 --> NAT
   DS -- 14 --> SCR
   GEO -- 1 --> CLI
+  GEO -- 1 --> RULES
   GEO -- 2 --> SRV
   I18N -- 1 --> AUTH
   I18N -- 1 --> DS
@@ -1097,6 +1130,7 @@ flowchart LR
   I18N -- 1 --> SRV
   MAP -- 3 --> GEO
   MAP -- 1 --> NAT
+  MAP -- 1 --> RULES
   MAP -- 5 --> SCR
   MAP -- 2 --> SPK
   MAP -- 1 --> TEST
@@ -1110,12 +1144,12 @@ flowchart LR
   PLAT -- 2 --> MAP
   PLAT -- 3 --> NAT
   PLAT -- 1 --> RULES
-  PLAT -- 2 --> SRV
+  PLAT -- 3 --> SRV
   RULES -- 1 --> CLI
   RULES -- 1 --> GEO
   RULES -- 4 --> I18N
   RULES -- 7 --> SCR
-  RULES -- 5 --> SRV
+  RULES -- 7 --> SRV
   RULES -- 4 --> TEST
   SCR -- 3 --> TEST
   SPK -- 1 --> DS
@@ -1124,7 +1158,7 @@ flowchart LR
   SRV -- 2 --> CLI
   SRV -- 4 --> NAT
   SRV -- 6 --> PLAT
-  SRV -- 1 --> RULES
+  SRV -- 2 --> RULES
   SRV -- 9 --> SCR
   SRV -- 5 --> TEST
   TEST -- 4 --> DS
