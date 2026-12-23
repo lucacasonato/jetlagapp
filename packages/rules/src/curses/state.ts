@@ -14,11 +14,18 @@ import type { ClockTimer } from "../game/clocks.ts";
 import type { MembershipId } from "../game/state.ts";
 import type { DomainEvent, Id, Intent } from "../harness.ts";
 import type { CardId } from "../deck/state.ts";
-import type { PlayState } from "../run/state.ts";
+import type { GeoPoint, PlayState } from "../run/state.ts";
 import type { WatchId } from "../score/settlement.ts";
-import { defineVisibility, pick } from "../visibility.ts";
+import { defineVisibility, pick, type VisibilityRules } from "../visibility.ts";
 import type { CurseConditionOutcome } from "./ports.ts";
 import { initialRest, type RestState } from "./restrictions.ts";
+import {
+  type CurseSpecial,
+  evolveSpecial,
+  SPECIAL_EVENT_TYPES,
+  type SpecialEvent,
+  specialVisibility,
+} from "./special.ts";
 
 export type CurseId = Id<"CurseInstance">;
 export type CastId = Id<"CurseCast">;
@@ -125,6 +132,10 @@ export interface ConstraintState {
   /** The seekers declared the constraint met for the next question. */
   satisfied: boolean;
   evidence: readonly CurseEvidence[];
+  /** Quill: the category the seekers spelled. Reset with each question. */
+  declared: string | null;
+  /** Blind Wanderer: the seekers' position at the cast. Public. */
+  reference: GeoPoint | null;
 }
 
 export interface WatchState {
@@ -173,6 +184,8 @@ export interface CurseInstance {
   /** The curse has a rest-of-run effect with no clear of its own. */
   persistent: boolean;
   subgame: SubgameState | null;
+  /** The state of the expansion curses with their own rules (RULES-11b). */
+  special: CurseSpecial | null;
   cooldowns: readonly Cooldown[];
   attempts: readonly CurseAttempt[];
   /** Bans, the rolled category, the transit restriction (RULES-10b). */
@@ -239,6 +252,7 @@ export type CurseEvent =
     watch: WatchState | null;
     persistent: boolean;
     subgame: SubgameState | null;
+    special: CurseSpecial | null;
   }>
   | CEv<"CurseDwellStarted", { curseId: CurseId; by: MembershipId }>
   | CEv<"CurseClearClaimed", {
@@ -279,6 +293,7 @@ export type CurseEvent =
     curseId: CurseId;
     by: MembershipId;
     evidence: readonly CurseEvidence[];
+    declared?: string;
   }>
   | CEv<"CurseCounterDecremented", {
     curseId: CurseId;
@@ -308,7 +323,8 @@ export type CurseEvent =
   }>
   | CEv<"CurseForcedActionDone", { curseId: CurseId; by: MembershipId }>
   | CEv<"CurseExpired", { curseId: CurseId }>
-  | CEv<"CurseEnded", { curseId: CurseId; reason: CurseEndReason }>;
+  | CEv<"CurseEnded", { curseId: CurseId; reason: CurseEndReason }>
+  | SpecialEvent;
 
 export type CurseEventType = CurseEvent["type"];
 
@@ -316,7 +332,7 @@ const PUBLIC = { visibility: "public", reveals: [] } as const;
 const REVEAL_AT_END = [{ kind: "end_of_run", project: "full" }] as const;
 const HIDER = { visibility: "hider_team", reveals: REVEAL_AT_END } as const;
 
-export const curseVisibility = defineVisibility<CurseEvent>({
+const baseVisibility = defineVisibility<Exclude<CurseEvent, SpecialEvent>>({
   CurseCastingStarted: HIDER,
   CurseCastingAbandoned: HIDER,
   CurseConditionsEvaluated: HIDER,
@@ -347,6 +363,11 @@ export const curseVisibility = defineVisibility<CurseEvent>({
   CurseEnded: PUBLIC,
 });
 
+export const curseVisibility: VisibilityRules<CurseEvent> = {
+  ...baseVisibility,
+  ...specialVisibility,
+};
+
 // ---------------------------------------------------------------------------
 // Intents. The actor is the intent's membership (`ctx.actor`).
 
@@ -375,12 +396,18 @@ export type CurseIntent =
     assertions?: readonly string[];
     /** Public cast parameters, e.g. `destination` and `pattern`. */
     params?: Readonly<Record<string, unknown>>;
-    /** Post Office. TODO(RULES-11b): delivered to the seekers only. */
+    /** Post Office. Delivered to the seeker side only, never kept in state. */
     homeAddress?: string;
+    /** Gilded Inquiry: the secret question (`catalogId`). Hider team only. */
+    secret?: string;
   }>
   | Intent<"ConfirmCurseClear", { curseId: CurseId }>
   | Intent<"DisputeCurseClear", { curseId: CurseId }>
+  /** Soothsayer: the question the hider expects next (secret, `catalogId`). */
+  | Intent<"PredictQuestion", { curseId: CurseId; catalogId: string }>
   // Seekers.
+  /** Long Shot: the station the seekers name. */
+  | Intent<"GuessLongShotStation", { curseId: CurseId; stationId: string }>
   | Intent<"StartCurseDwell", { curseId: CurseId }>
   | Intent<"ClaimCurseClear", {
     curseId: CurseId;
@@ -389,6 +416,8 @@ export type CurseIntent =
   | Intent<"SatisfyCurseConstraint", {
     curseId: CurseId;
     evidence?: readonly CurseEvidence[];
+    /** Quill: the category spelled. */
+    category?: string;
   }>
   | Intent<"StartCurseCooldown", { curseId: CurseId; key: string }>
   | Intent<"LogHangmanResult", {
@@ -419,6 +448,8 @@ export const CURSE_INTENT_TYPES: ReadonlySet<string> = new Set<
   "CastCurse",
   "ConfirmCurseClear",
   "DisputeCurseClear",
+  "PredictQuestion",
+  "GuessLongShotStation",
   "StartCurseDwell",
   "ClaimCurseClear",
   "SatisfyCurseConstraint",
@@ -461,7 +492,11 @@ const mapInstance = (
   instances: s.instances.map((c) => c.id === id ? f(c) : c),
 });
 
+const isSpecial = (e: CurseEvent): e is SpecialEvent =>
+  SPECIAL_EVENT_TYPES.has(e.type);
+
 export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
+  if (isSpecial(event)) return evolveSpecial(state, event);
   const at = event.at;
   const runId = event.runId;
   switch (event.type) {
@@ -505,6 +540,7 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
         forfeit: p.forfeit ? "pending" : null,
         persistent: p.persistent,
         subgame: p.subgame,
+        special: p.special,
         cooldowns: [],
         attempts: [],
         rest: initialRest(
@@ -669,6 +705,7 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
               ...c.constraint,
               satisfied: true,
               evidence: event.payload.evidence,
+              declared: event.payload.declared ?? null,
             },
           })),
       );
@@ -685,6 +722,7 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
               remaining: event.payload.remaining,
               satisfied: false,
               evidence: [],
+              declared: null,
             },
           })),
       );

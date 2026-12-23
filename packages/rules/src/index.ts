@@ -424,6 +424,19 @@ export {
   curseHooks,
 } from "./curses/hooks.ts";
 export { FakeConditions } from "./curses/fake-conditions.ts";
+// Expansion curses (RULES-11b).
+export { hiderMovesFreely, seekersFrozen } from "./curses/expansion.ts";
+export type {
+  CurseSpecial,
+  LongShotOutcome,
+  PredictionRecord,
+  SpecialEvent,
+} from "./curses/special.ts";
+export type {
+  AskConstraintOutcome,
+  AskConstraintRequest,
+} from "./curses/ports.ts";
+export { tinyHomeBonus } from "./score/score.ts";
 export { curseLocked, holdsLock, liveCurses } from "./curses/rules.ts";
 export {
   CURSE_EVENT_TYPES,

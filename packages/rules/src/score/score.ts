@@ -74,6 +74,20 @@ export interface ScoreInput {
   computedAt: Temporal.Instant;
 }
 
+/**
+ * The share each Tiny Home cast adds to held time bonus cards, from the
+ * catalog: the card's multiplier minus one (01 §7.1).
+ */
+export function tinyHomeBonus(): number {
+  const effect = cardDef("x_curse_tiny_home")?.effects.find((e) =>
+    e.type === "score" && e.op === "bonus_cards_multiplier"
+  );
+  if (effect?.type !== "score" || effect.value === undefined) {
+    throw new Error("Tiny Home has no bonus cards multiplier in the catalog");
+  }
+  return effect.value - 1;
+}
+
 const cmp = Temporal.Duration.compare;
 const sum = (ds: Iterable<Temporal.Duration>): Temporal.Duration => {
   let total = ZERO;
@@ -191,7 +205,7 @@ export function computeRunScore(input: ScoreInput): RunScore {
   const handPct = sum(pct);
   const duplicate = sum(copies.map((c) => c.value));
 
-  const tinyMultiplier = 1 + 0.5 * input.tinyHomeCasts;
+  const tinyMultiplier = 1 + tinyHomeBonus() * input.tinyHomeCasts;
   const handBonus = scale(
     handFixed.add(handPct).add(duplicate),
     tinyMultiplier,

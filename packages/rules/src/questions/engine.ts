@@ -520,6 +520,8 @@ interface NewQuestion {
   replacedQuestionId: QuestionId | null;
   /** A replacement stays in its original's Trickster window (§4.8). */
   inheritedTrickster: string | null;
+  /** How the original was replaced, `null` for a new ask. */
+  replacedVia?: "card" | "chasm" | null;
   hiderFix: GeoFix | null;
 }
 
@@ -540,7 +542,15 @@ function pushNewQuestion(
     state,
     def,
     replacedQuestionId: n.replacedQuestionId,
+    replacedVia: n.replacedVia ?? null,
     now: ctx.now,
+    randomPool: () =>
+      randomizePool(
+        state,
+        run,
+        { category: def.category, catalogId: def.id },
+        deps,
+      ),
   }) ?? {};
   const questionId = nextQuestionId(run);
   const computed = def.answerSource === "computed";
@@ -672,6 +682,7 @@ function pushRandomize(
     transitOverride: false,
     replacedQuestionId: original.id,
     inheritedTrickster: original.tricksterWindow,
+    replacedVia: r.via,
     hiderFix: r.hiderFix,
   });
 }

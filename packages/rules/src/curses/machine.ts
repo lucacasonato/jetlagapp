@@ -31,13 +31,21 @@ import { gateGameIntent } from "../game/machine.ts";
 import { member, type RosterMember, sideOf } from "../game/state.ts";
 import {
   activeRun,
+  type GeoPoint,
   type PlayEvent,
   type PlayState,
   type RunId,
   type RunRecord,
+  runVisibility,
+  type ZoneVersion,
 } from "../run/state.ts";
 import { createVisibility } from "../visibility.ts";
-import type { QuestionEvent, QuestionIntent } from "../questions/state.ts";
+import { evolveQuestionEvent } from "../questions/engine.ts";
+import {
+  type QuestionEvent,
+  type QuestionIntent,
+  questionVisibility,
+} from "../questions/state.ts";
 import {
   FINAL_WAIT,
   finalWaitEnd,
@@ -47,6 +55,25 @@ import {
 } from "./base/hangman.ts";
 import { requirementSubjects } from "./base/subjects.ts";
 import { type CastPlan, planCast } from "./cast.ts";
+import {
+  BLIND_WANDERER,
+  CLAIMABLE_SUBGAMES,
+  declarationCheck,
+} from "./constraints.ts";
+import {
+  afterQuestion,
+  castEffects,
+  type Emit,
+  guessLongShot,
+  longShotGrace,
+  longShotTimeout,
+  precheckCast,
+  predictQuestion,
+  seekersFrozen,
+  specialDeadlines,
+  specialLive,
+  specialParts,
+} from "./expansion.ts";
 import { CONSTRAINT_EVIDENCE } from "./hooks.ts";
 import {
   chaliceCharges,
@@ -86,6 +113,7 @@ export interface CurseEnv {
 
 const cmp = Temporal.Instant.compare;
 const vis = createVisibility<CurseEvent>(curseVisibility);
+const runVis = createVisibility(runVisibility);
 
 const no = (code: string, params?: Rejection["params"]) =>
   reject<PlayEvent>(code, params);
@@ -109,7 +137,7 @@ const bySystem = (d: Draft): Draft => ({ ...d, actor: "system" }) as Draft;
 // Accumulator
 
 /** Drafts so far, and the state after them (curse and deck events only). */
-class Acc {
+class Acc implements Emit {
   state: PlayState;
   readonly drafts: Draft[] = [];
   readonly ctx: DecideContext;
@@ -171,16 +199,47 @@ class Acc {
     );
   }
 
+  /** A zone change: a run event that the play machine folds. */
+  zone(payload: ZoneVersion): void {
+    this.drafts.push({
+      type: "ZoneChanged",
+      runId: this.run.id,
+      payload,
+      visibility: runVis.visibilityOf("ZoneChanged", payload),
+    } as unknown as Draft);
+  }
+
+  /** Folds question events into the state without drafting them again. */
+  fold(events: readonly Draft[]): void {
+    for (const d of events) {
+      if (!QUESTION_EVENT_NAMES.has(d.type)) continue;
+      this.state = evolveQuestionEvent(this.state, {
+        ...d,
+        seq: 0,
+        gameId: "",
+        at: this.ctx.now,
+        actor: d.actor ?? this.ctx.actor,
+      } as unknown as QuestionEvent);
+    }
+  }
+
   /** Ends the curse when nothing of it is left to happen. */
   settle(id: CurseId, reason: CurseEndReason): void {
     const c = curseOf(this.run, id);
-    if (c === undefined || c.status !== "active" || hasLiveParts(c)) return;
+    if (c === undefined || c.status !== "active" || hasLiveParts(c, this.run)) {
+      return;
+    }
     this.curse("CurseEnded", { curseId: id, reason } as never);
   }
 }
 
-function hasLiveParts(c: CurseInstance): boolean {
-  return (c.gate !== null && c.gate.status !== "cleared") ||
+const QUESTION_EVENT_NAMES: ReadonlySet<string> = new Set(
+  Object.keys(questionVisibility),
+);
+
+function hasLiveParts(c: CurseInstance, run: RunRecord): boolean {
+  return specialLive(c, run) ||
+    (c.gate !== null && c.gate.status !== "cleared") ||
     (c.constraint !== null && c.constraint.remaining > 0) ||
     (c.timed !== null && !c.timed.expired) ||
     (c.watch !== null && c.watch.status !== "triggered") ||
@@ -217,6 +276,7 @@ function initialParts(
     watch: null as CurseInstance["watch"],
     persistent: false,
     subgame: initialHangman(def, size),
+    special: null as CurseInstance["special"],
   };
   const effects = flatten(def.effects);
   for (const e of effects) {
@@ -249,6 +309,8 @@ function initialParts(
           remaining: e.count,
           satisfied: false,
           evidence: [],
+          declared: null,
+          reference: null,
         };
         break;
       case "timed_restriction":
@@ -281,12 +343,31 @@ function initialParts(
       case "category_disable_random":
         out.persistent = true;
         break;
+      case "question_area_ban":
+        out.timed = {
+          timer: { startedAt: now, duration: forSize(e.duration, size) },
+          ruleId: "plagued_word_area_ban",
+          cooldown: null,
+          expired: false,
+        };
+        break;
+      case "role_assignment":
+        out.timed = {
+          timer: { startedAt: now, duration: forSize(e.duration, size) },
+          ruleId: e.role,
+          cooldown: null,
+          expired: false,
+        };
+        break;
       default:
-        // TODO(RULES-11b): the other effects (subgames, freezes, zone and
-        // score effects) come with the curses that use them.
+        // The expansion curses' effects are in `expansion.ts`; deck changes
+        // and the Sniper wait for the deck and run machines.
         break;
     }
   }
+  const sp = specialParts(def, now);
+  out.special = sp.special;
+  out.persistent = out.persistent || sp.persistent;
   // A one-shot watch waits for the gate, then goes to the settlement prompt.
   if (out.watch !== null && out.watch.once && out.gate !== null) {
     out.watch = { ...out.watch, status: "pending_gate" };
@@ -324,13 +405,36 @@ function decideCast(
     ports: env.curses,
   });
   if ("code" in plan) return no(plan.code, plan.params);
+  const bad = precheckCast(plan, payload, state, run);
+  if (bad !== null) return no(bad.code, bad.params);
+  // Blind Wanderer measures from where the seekers stand at the cast.
+  const reference =
+    plan.def.effects.some((e) =>
+        e.type === "next_question_constraint" &&
+        e.constraint === BLIND_WANDERER
+      )
+      ? env.curses.conditions.seekerCentroid(ctx.now)
+      : null;
+  if (
+    reference === null &&
+    plan.def.effects.some((e) =>
+      e.type === "next_question_constraint" && e.constraint === BLIND_WANDERER
+    )
+  ) {
+    return no("error.curse_reference_unavailable");
+  }
   const acc = new Acc(state, ctx, env);
-  castEvents(acc, plan);
+  castEvents(acc, plan, payload, reference);
   if (acc.failure !== null) return no(acc.failure.code, acc.failure.params);
   return accept<PlayEvent>(...acc.drafts);
 }
 
-function castEvents(acc: Acc, plan: CastPlan): void {
+function castEvents(
+  acc: Acc,
+  plan: CastPlan,
+  payload: Extract<CurseIntent, { type: "CastCurse" }>["payload"],
+  reference: GeoPoint | null,
+): void {
   const { def, card, curseId } = plan;
   if (plan.inputs.length > 0) {
     acc.curse("CurseConditionsEvaluated", {
@@ -372,6 +476,9 @@ function castEvents(acc: Acc, plan: CastPlan): void {
     curseId,
     requirementSubjects(acc.state),
   );
+  if (parts.constraint !== null && reference !== null) {
+    parts.constraint = { ...parts.constraint, reference };
+  }
   acc.deck("DiscardCards", {
     cardIds: [card.id],
     reason: "curse",
@@ -395,6 +502,7 @@ function castEvents(acc: Acc, plan: CastPlan): void {
   if (charges > 0) {
     acc.deck("SetRewardModifier", { modifier: "chalice", charges }, "system");
   }
+  castEffects(acc, plan, payload);
   registerWatchOf(acc, curseId);
   acc.settle(curseId, "applied");
 }
@@ -532,10 +640,26 @@ export function decideCurse(
       return finish(acc);
     }
 
+    case "PredictQuestion": {
+      const denied = hiderOnly();
+      if (denied !== null) return denied;
+      const bad = predictQuestion(acc, intent.payload);
+      return bad === null ? finish(acc) : no(bad.code, bad.params);
+    }
+
+    case "GuessLongShotStation": {
+      const denied = seekerOnly();
+      if (denied !== null) return denied;
+      const bad = guessLongShot(acc, who.id, intent.payload, env.curses);
+      return bad === null ? finish(acc) : no(bad.code, bad.params);
+    }
+
     case "StartCurseDwell":
     case "ClaimCurseClear": {
       const denied = seekerOnly();
       if (denied !== null) return denied;
+      // A Long Shot freeze stops progress on every other curse (01 §5.5.2).
+      if (seekersFrozen(state)) return no("error.curse_frozen");
       const c = curseOf(run, intent.payload.curseId);
       if (c === undefined || c.status !== "active") {
         return no("error.unknown_curse");
@@ -543,9 +667,12 @@ export function decideCurse(
       const g = c.gate;
       if (g === null) return no("error.curse_has_no_gate");
       if (g.status === "cleared") return no("error.curse_gate_cleared");
-      // A won game of hangman is claimed like any other clear.
-      if (g.by !== "seekers_claim_hider_confirms" && !isHangman(c)) {
-        // TODO(RULES-11b): the other subgame clears.
+      // A won game of hangman is claimed like any other clear. Mind Meld,
+      // Oracle and Pong are claimed the same way.
+      if (
+        g.by !== "seekers_claim_hider_confirms" && !isHangman(c) &&
+        !CLAIMABLE_SUBGAMES.has(g.requirementId)
+      ) {
         return no("error.curse_not_claimable");
       }
       if (g.status === "claimed") return no("error.curse_claim_open");
@@ -587,6 +714,7 @@ export function decideCurse(
     case "SatisfyCurseConstraint": {
       const denied = seekerOnly();
       if (denied !== null) return denied;
+      if (seekersFrozen(state)) return no("error.curse_frozen");
       const c = curseOf(run, intent.payload.curseId);
       if (c === undefined || c.status !== "active") {
         return no("error.unknown_curse");
@@ -601,10 +729,15 @@ export function decideCurse(
       if (needs.length > 0 && !evidence.some((e) => needs.includes(e.kind))) {
         return no("error.curse_evidence_required");
       }
+      const bad = declarationCheck(k, intent.payload.category);
+      if (bad !== null) return no(bad.code, bad.params);
       acc.curse("CurseConstraintSatisfied", {
         curseId: c.id,
         by: who.id,
         evidence,
+        ...(intent.payload.category === undefined
+          ? {}
+          : { declared: intent.payload.category }),
       } as never);
       return finish(acc);
     }
@@ -787,7 +920,8 @@ interface DueDeadline extends Deadline {
     | "curse_expiry"
     | "curse_claim_auto_confirm"
     | "curse_auto_clear"
-    | "curse_hangman_final_wait";
+    | "curse_hangman_final_wait"
+    | "long_shot_guess_expiry";
 }
 
 function deadlinesOf(state: PlayState): DueDeadline[] {
@@ -822,6 +956,7 @@ function deadlinesOf(state: PlayState): DueDeadline[] {
       );
     }
   }
+  out.push(...specialDeadlines(state));
   return out;
 }
 
@@ -859,6 +994,9 @@ export function tickCurses(
         if (c.gate === null || c.gate.status === "cleared") break;
         cleared(acc, c, null, "timeout", null);
         break;
+      case "long_shot_guess_expiry":
+        longShotTimeout(acc, c);
+        break;
     }
   }
   return acc.drafts.map(bySystem);
@@ -876,6 +1014,14 @@ export function curseOutageGrace(
   const run = activeRun(state);
   if (run === undefined || run.phase !== "seeking") return [];
   const out: Draft[] = [];
+  for (const g of longShotGrace(state, outage)) {
+    out.push(bySystem(cdraft(run.id, "LongShotDeadlineExtended", {
+      curseId: g.curseId,
+      from: outage.from,
+      to: outage.to,
+      extendBy: g.extendBy,
+    })));
+  }
   for (const c of liveCurses(state)) {
     const g = c.gate;
     if (g === null || g.status !== "claimed" || g.claim === null) continue;
@@ -913,36 +1059,45 @@ export function curseAfterQuestion(
 ): Draft[] {
   if (env === undefined || activeRun(state) === undefined) return [];
   const acc = new Acc(state, ctx, env);
+  acc.fold(events);
   if (intent.type === "AskQuestion") {
     const asked = events.find((e) =>
       e.type === "QuestionAsked" &&
       (e as QuestionEvent & { type: "QuestionAsked" }).payload
           .replacedQuestionId === null
     ) as (QuestionEvent & { type: "QuestionAsked" }) | undefined;
-    if (asked === undefined) return [];
-    for (const c of liveCurses(state)) {
-      const k = c.constraint;
-      if (k === null || k.remaining === 0) continue;
-      acc.curse("CurseCounterDecremented", {
-        curseId: c.id,
-        remaining: k.remaining - 1,
-        questionId: asked.payload.questionId,
-      } as never);
-      acc.settle(c.id, "counter_exhausted");
+    if (asked !== undefined) {
+      for (const c of liveCurses(state)) {
+        const k = c.constraint;
+        if (k === null || k.remaining === 0) continue;
+        acc.curse("CurseCounterDecremented", {
+          curseId: c.id,
+          remaining: k.remaining - 1,
+          questionId: asked.payload.questionId,
+        } as never);
+        acc.settle(c.id, "counter_exhausted");
+      }
     }
   } else if (intent.type === "SendAnswer") {
     const answered = events.find((e) => e.type === "QuestionAnswered") as
       | (QuestionEvent & { type: "QuestionAnswered" })
       | undefined;
-    if (answered === undefined || answered.payload.late) return [];
-    for (const c of liveCurses(state)) {
-      if (c.forfeit !== "pending") continue;
-      acc.curse("CurseRewardForfeitUsed", {
-        curseId: c.id,
-        questionId: answered.payload.questionId,
-      } as never);
-      acc.settle(c.id, "forfeit_used");
+    if (answered !== undefined && !answered.payload.late) {
+      for (const c of liveCurses(state)) {
+        if (c.forfeit !== "pending") continue;
+        acc.curse("CurseRewardForfeitUsed", {
+          curseId: c.id,
+          questionId: answered.payload.questionId,
+        } as never);
+        acc.settle(c.id, "forfeit_used");
+      }
     }
   }
+  afterQuestion(
+    acc,
+    intent.type,
+    events as unknown as Parameters<typeof afterQuestion>[2],
+    env.curses.rng,
+  );
   return acc.drafts.map(bySystem);
 }

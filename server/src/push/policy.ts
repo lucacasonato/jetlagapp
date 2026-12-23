@@ -277,4 +277,21 @@ export const notificationPolicy: NotificationPolicy = {
     hider_team: () => "inApp",
     seeker_side: () => null,
   },
+  // -- Expansion curses (RULES-11b) ----------------------------------------
+  // In-app only. Everything the hider alone knows (the lie, the Gilded
+  // question, a prediction) is hider-team only and never pushes text. The
+  // address of Post Office reaches the seeker side in-app; a lock screen
+  // never shows it.
+  CurseWindowAdvanced: inApp,
+  TricksterLieUsed: quiet,
+  CurseSecretChosen: quiet,
+  CurseTrapTriggered: inApp,
+  SoothsayerPredicted: quiet,
+  SoothsayerResolved: quiet,
+  TrackerReversed: inApp,
+  // Seekers get the verdict from a redacted or revealed view: no push.
+  LongShotResolved: { hider_team: () => "inApp", seeker_side: () => null },
+  LongShotDeadlineExtended: quiet,
+  CurseAreaBanned: inApp,
+  CurseHomeAddressShared: { seeker_side: () => "inApp" },
 };

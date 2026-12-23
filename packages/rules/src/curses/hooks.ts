@@ -1,8 +1,9 @@
 // How curses reach the questions engine (RULES-06 `QuestionHooks`).
 //
-// Used here: the ask gate, the bans and the reward modifiers. The other hooks
-// belong to the curses that need them:
-// TODO(RULES-11b): `onAsked` (Gilded, Void, Chasm) and `tricksterAllowance`.
+// Used here: the ask gate, the bans and the reward modifiers (generic
+// restrictions, RULES-10a/10b). The expansion curses (`expansion.ts`) add
+// `onAsked`, `tricksterAllowance`, their bans and reward modifiers; the
+// computed constraints (`constraints.ts`) join the ask gate.
 import type { EvidenceKind } from "../catalog/card-schema.ts";
 import type { Rejection } from "../harness.ts";
 import type {
@@ -14,19 +15,23 @@ import {
   restrictionGate,
   restrictionOverridden,
 } from "./restrictions.ts";
+import { constraintGate, JUDGED_CONSTRAINTS } from "./constraints.ts";
+import { expansionHooks } from "./expansion.ts";
+import type { CursePorts } from "./ports.ts";
 import { liveCurses } from "./rules.ts";
 
 /**
  * Evidence the seekers must attach when they declare a next-question
  * constraint met (01 §8.2). The constraints with a computed check are judged
- * by the ask gate instead.
- * TODO(RULES-10a): the computed constraints (Blind Wanderer, Rewind,
- * Grass-Toucher, Quill) and the classified one (Freewheeler).
+ * by the ask gate instead (`constraints.ts`). Quill needs the photos of the
+ * letters, Post Office the photo of the mailed letter.
  */
 export const CONSTRAINT_EVIDENCE: Readonly<
   Record<string, readonly EvidenceKind[]>
 > = {
   ransom_note_photo_attached: ["photo"],
+  quill_category_matches_spelled: ["photo"],
+  post_office_letter_mailed: ["photo"],
 };
 
 const no = (
@@ -37,9 +42,14 @@ const no = (
   params,
 });
 
-export function curseHooks(): QuestionHooks {
+/** `ports` is what the expansion curses roll dice and judge constraints with. */
+export function curseHooks(ports?: CursePorts): QuestionHooks {
+  const expansion = expansionHooks(ports);
   return {
-    banned: bannedByCurses,
+    banned: (state, def) =>
+      bannedByCurses(state, def) || expansion.banned!(state, def),
+    onAsked: expansion.onAsked!,
+    tricksterAllowance: expansion.tricksterAllowance!,
 
     askOverridden: restrictionOverridden,
 
@@ -56,20 +66,25 @@ export function curseHooks(): QuestionHooks {
       }
       for (const c of live) {
         const k = c.constraint;
-        if (k !== null && k.remaining > 0 && !k.satisfied) {
+        const judged = ports !== undefined &&
+          k !== null && JUDGED_CONSTRAINTS.has(k.constraintId);
+        if (k !== null && !judged && k.remaining > 0 && !k.satisfied) {
           return no("error.curse_constraint_unmet", {
             curse: c.defId,
             constraint: k.constraintId,
           });
         }
       }
-      return restrictionGate(input);
+      const restricted = restrictionGate(input);
+      if (restricted !== null) return restricted;
+      return ports === undefined ? null : constraintGate(input, ports);
     },
 
-    rewardModifiers(state): QuestionRewardModifiers {
+    rewardModifiers(state, questionId): QuestionRewardModifiers {
+      const mods = expansion.rewardModifiers!(state, questionId);
       return liveCurses(state).some((c) => c.forfeit === "pending")
-        ? { forfeited: true }
-        : {};
+        ? { ...mods, forfeited: true }
+        : mods;
     },
   };
 }
