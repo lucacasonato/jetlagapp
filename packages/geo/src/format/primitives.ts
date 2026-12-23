@@ -1,0 +1,65 @@
+import { z } from "zod";
+
+// TODO(RULES-01): switch the time strings to the Temporal codecs from
+// `@jetlag/time` once they exist. Until then the wire shape is checked here.
+
+/** `Temporal.Instant.toString()`, UTC, e.g. "2026-12-22T18:11:00Z". */
+export const InstantString = z.string().regex(
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/,
+  "expected an ISO 8601 UTC instant",
+);
+
+/** `Temporal.PlainDate.toString()`, e.g. "2026-12-22". */
+export const PlainDateString = z.string().regex(
+  /^\d{4}-\d{2}-\d{2}$/,
+  "expected an ISO 8601 date",
+);
+
+export const Sha256Hex = z.string().regex(
+  /^[0-9a-f]{64}$/,
+  "expected a lowercase hex SHA-256",
+);
+
+/** `mv_` + SHA-256 of the version's inputs (see `computeMapVersionId`). */
+export const MapVersionId = z.string().regex(
+  /^mv_[0-9a-f]{64}$/,
+  "expected a map version id",
+).brand<"MapVersionId">();
+export type MapVersionId = z.infer<typeof MapVersionId>;
+
+/** Stable ids inside a map: stations, lines, features. Compared bytewise. */
+export const StableId = z.string().min(1).max(80);
+
+/** Index into the bundle's string table. */
+export const StringRef = z.int().min(0);
+
+/** A string-table index, or -1 for "none". */
+export const OptionalStringRef = z.int().min(-1);
+
+export const FeedVersionRef = z.object({
+  catalog: z.enum(["transitous", "mdb", "transitland", "manual"]),
+  feedId: z.string().min(1),
+  sha256: Sha256Hex,
+  fetchedAt: InstantString,
+});
+export type FeedVersionRef = z.infer<typeof FeedVersionRef>;
+
+/** Everything outside the author's inputs that a build depends on (02 §1.1). */
+export const SourceSnapshot = z.object({
+  osmReplicationAt: InstantString,
+  feeds: z.array(FeedVersionRef),
+  dem: z.string().min(1),
+  basemapBuild: z.string().min(1),
+  overtureRelease: z.string().min(1).optional(),
+  wikidataDumpAt: InstantString.optional(),
+  pipelineVersion: z.string().min(1),
+  geoAlgoVersion: z.string().min(1),
+});
+export type SourceSnapshot = z.infer<typeof SourceSnapshot>;
+
+export const QuestionAvailability = z.object({
+  state: z.enum(["available", "alwaysNull", "disabled"]),
+  /** Machine reason, rendered by the client from the message catalog. */
+  reason: z.string().min(1).optional(),
+});
+export type QuestionAvailability = z.infer<typeof QuestionAvailability>;

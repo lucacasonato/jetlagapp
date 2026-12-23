@@ -24,6 +24,15 @@
         "npm:typescript@7.1.2",
         "npm:vitest@5.1.2"
       ]
+    },
+    "members": {
+      "packages/geo": {
+        "packageJson": {
+          "dependencies": [
+            "npm:zod@4.6.7"
+          ]
+        }
+      }
     }
   }
 }
