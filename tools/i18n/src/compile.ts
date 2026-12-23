@@ -362,7 +362,8 @@ class MessageCompiler {
   }
 }
 
-function exportName(key: string): string {
+/** Name of the generated function for a message key. */
+export function exportName(key: string): string {
   const base = key.replace(/[^A-Za-z0-9_$]/g, "_");
   return /^[0-9]/.test(base) ? `_${base}` : base;
 }
