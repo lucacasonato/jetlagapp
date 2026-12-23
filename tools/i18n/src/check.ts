@@ -22,6 +22,11 @@ export interface CheckOptions {
   readonly sources: readonly string[];
   /** Key list files from build steps (server, native, tree-shaken bundles). */
   readonly keyLists?: readonly string[];
+  /**
+   * Keys of game content that are reached by catalog ID at run time, derived
+   * from the rules catalogs. Only keys that are also in a loaded catalog count.
+   */
+  readonly contentKeys?: ReadonlySet<string>;
   /** Release mode: unreviewed reachable messages are errors. */
   readonly release: boolean;
 }
@@ -59,6 +64,9 @@ export async function runChecks(options: CheckOptions): Promise<CheckResult> {
   const listed = new Map<string, string>();
   for (const file of options.keyLists ?? []) {
     for (const key of await loadKeyList(file)) listed.set(key, file);
+  }
+  for (const key of options.contentKeys ?? []) {
+    if (keys.has(key) && !listed.has(key)) listed.set(key, "catalog");
   }
   const usage = checkUsage({ keys, scan, dynamic, listed });
   diagnostics.push(...usage.diagnostics);

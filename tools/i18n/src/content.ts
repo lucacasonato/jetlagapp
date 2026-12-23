@@ -22,6 +22,9 @@ import type {
   QuestionDef,
 } from "@jetlag/rules";
 import { CatalogError, compileCatalog } from "./compile.ts";
+import { KNOWN_LITERAL_UNITS } from "./literal_units.ts";
+
+export { KNOWN_LITERAL_UNITS };
 
 export interface ContentCatalog {
   readonly categories: readonly CategoryDef[];
@@ -49,21 +52,6 @@ export interface ContentProblem {
   readonly key: string;
   readonly message: string;
 }
-
-/**
- * Messages that still hold a literal number and unit, because the catalog has
- * no value for it. Each one is listed in `content/en/REVIEW_NOTES.md` (section
- * "Numbers the catalog does not hold"). Remove an entry once the catalog has
- * the value and the message uses an argument. A stale entry fails the check.
- */
-export const KNOWN_LITERAL_UNITS: ReadonlySet<string> = new Set([
-  "card.curse_cairn.text",
-  "card.curse_ransom_note.clarification",
-  "question.measuring.coastline.clarification",
-  "question.measuring.high_speed_line.clarification",
-  "question.photo.biggest_water_in_zone.clarification",
-  "question.photo.tallest_mountain_from_station.clarification",
-]);
 
 const UNITS = [
   "ft",
@@ -360,6 +348,13 @@ function plan(catalog: ContentCatalog): Plan {
     }
   }
   return { expected, mustUse, problems };
+}
+
+/** Every content key the catalogs give a message to (reachable by catalog ID). */
+export function expectedContentKeys(
+  catalog: ContentCatalog,
+): ReadonlySet<string> {
+  return new Set(plan(catalog).expected.keys());
 }
 
 /** Prefixes each content file may hold. */

@@ -465,3 +465,39 @@ Deno.test("build writes source and pseudo-locale modules", async () => {
   const xa = await Deno.readTextFile(`${out}/en-XA/common.ts`);
   assertStringIncludes(xa, "Çáñçél");
 });
+
+Deno.test("content keys count as used only when the catalog has them", async () => {
+  const p = await project({
+    "questions.json": {
+      "question.photo.zoo.name": "Zoo",
+      "question.photo.orphan.name": "Orphan",
+    },
+  });
+  const result = await runChecks({
+    dirs: [p.dir],
+    sources: [p.src],
+    contentKeys: new Set(["question.photo.zoo.name", "question.photo.gone"]),
+    release: false,
+  });
+  assertEquals(result.diagnostics.map((d) => [d.rule, d.key]), [
+    ["unused-key", "question.photo.orphan.name"],
+  ]);
+});
+
+Deno.test("lint skips literal units listed in KNOWN_LITERAL_UNITS only", async () => {
+  const p = await project({
+    "cards.json": {
+      "card.curse_cairn.text": "Wait 5 seconds",
+      "card.other.text": "Wait 5 seconds",
+    },
+  });
+  const result = await runChecks({
+    dirs: [p.dir],
+    sources: [p.src],
+    contentKeys: new Set(["card.curse_cairn.text", "card.other.text"]),
+    release: false,
+  });
+  assertEquals(result.diagnostics.map((d) => [d.rule, d.key]), [
+    ["literal-unit", "card.other.text"],
+  ]);
+});

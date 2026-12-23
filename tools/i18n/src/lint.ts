@@ -12,6 +12,7 @@ import {
 } from "messageformat";
 import type { CatalogDir, Diagnostic, Entry, Severity } from "./catalog.ts";
 import { CatalogError, compileCatalog } from "./compile.ts";
+import { KNOWN_LITERAL_UNITS } from "./literal_units.ts";
 
 /** Markup tags allowed in messages (05 §15.2), with the kinds and options. */
 export const MARKUP: Readonly<
@@ -187,7 +188,8 @@ function checkText(message: Model.Message, key: string, r: Reporter): void {
   for (const pattern of patterns) {
     const text = textOf(pattern);
     const hit = NUMBER_UNIT.exec(text);
-    if (hit) {
+    // Listed gaps are policed by the content check (`content.ts`).
+    if (hit && !KNOWN_LITERAL_UNITS.has(key)) {
       r.report(
         "error",
         "literal-unit",

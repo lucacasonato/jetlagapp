@@ -11,11 +11,13 @@
 //   compile CATALOG.json OUT.ts --runtime=SPECIFIER
 
 import { parseArgs } from "node:util";
+import { BASE_CARDS, CATEGORIES, QUESTIONS } from "@jetlag/rules";
 import { loadTemporal } from "@jetlag/time";
 import { buildCatalogs } from "./build.ts";
 import { loadCatalogDir, REVIEW_FILE, serializeReview } from "./catalog.ts";
 import { formatDiagnostic, runChecks } from "./check.ts";
 import { CatalogError, compileCatalog } from "./compile.ts";
+import { expectedContentKeys } from "./content.ts";
 import { approve, prune, REASON_TEXT, statusOf } from "./review.ts";
 
 const DEFAULT_SOURCES = ["apps", "packages", "server"];
@@ -51,8 +53,14 @@ async function check(args: string[]): Promise<void> {
       keys: { type: "string", multiple: true },
     },
   });
+  await loadTemporal();
   const result = await runChecks({
     dirs: values.dir ?? await defaultDirs(),
+    contentKeys: expectedContentKeys({
+      categories: CATEGORIES,
+      questions: QUESTIONS,
+      cards: BASE_CARDS,
+    }),
     sources: values.src ?? DEFAULT_SOURCES,
     keyLists: values.keys,
     release: values.release,
