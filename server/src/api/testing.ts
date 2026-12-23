@@ -246,6 +246,7 @@ export interface Harness {
 export function createHarness(options: {
   access?: AccessResolver;
   rateLimiter?: RateLimiter;
+  trustedProxyHops?: number;
 } = {}): Harness {
   const clock = new FakeClock(Temporal.Instant.from("2026-12-23T10:00:00Z"));
   const calls: Calls = { count: 0 };
@@ -288,6 +289,9 @@ export function createHarness(options: {
       },
       idempotency: store,
       problemTypeBase: "https://example.test/problems",
+      ...(options.trustedProxyHops === undefined
+        ? {}
+        : { trustedProxyHops: options.trustedProxyHops }),
     },
   });
   return {

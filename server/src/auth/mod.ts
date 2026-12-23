@@ -1,8 +1,20 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { RateLimitKey } from "@jetlag/api";
 import type { Clock } from "@jetlag/time";
-import type { Authenticator } from "../api/context.ts";
+import type { Authenticator, RateLimiter } from "../api/context.ts";
+import type { AuthConfig } from "../config.ts";
+import type { Mailer } from "../drivers/mailer.ts";
 import type { Logger } from "../log.ts";
 import { AccountService } from "./accounts.ts";
+import { EmailSignIn } from "./email.ts";
+import { KeyedHasher } from "./keyed.ts";
+import { PasskeyService } from "./passkeys.ts";
+import {
+  DEFAULT_POLICY_LIMITS,
+  type Limit,
+  RateWindows,
+  WindowRateLimiter,
+} from "./rate.ts";
 import { SessionService } from "./sessions.ts";
 import { bearerToken } from "./tokens.ts";
 
@@ -12,6 +24,15 @@ export {
   normalizeDisplayName,
 } from "./accounts.ts";
 export type { NewUser } from "./accounts.ts";
+export {
+  EmailSignIn,
+  MailFailedError,
+  RateLimitedError,
+  SignInError,
+} from "./email.ts";
+export type { SignedInUser } from "./email.ts";
+export { PasskeyError, PasskeyService } from "./passkeys.ts";
+export { WindowRateLimiter } from "./rate.ts";
 export {
   ACCESS_TTL,
   REFRESH_TTL,
@@ -35,10 +56,30 @@ export interface Auth {
   accounts: AccountService;
   sessions: SessionService;
   authenticator: Authenticator;
+  /** Email code and magic link. Unset when sign-in is not configured. */
+  email?: EmailSignIn;
+  passkeys?: PasskeyService;
+  /** The limiter for the `rateLimit` of route policies, when sign-in is on. */
+  rateLimiter?: RateLimiter;
+  /** Origins of the web app (CSRF allow-list). Empty without sign-in. */
+  webOrigins: readonly string[];
+}
+
+/** What email and passkey sign-in need besides the database. */
+export interface SignInOptions {
+  mailer: Mailer;
+  config: AuthConfig;
+  /** Limits of the route policies. `"off"` lets everything through (tests). */
+  policyLimits?: Record<RateLimitKey, Limit> | "off";
 }
 
 export function createAuth(
-  options: { db: DatabaseSync; clock: Clock; logger?: Logger },
+  options: {
+    db: DatabaseSync;
+    clock: Clock;
+    logger?: Logger;
+    signIn?: SignInOptions;
+  },
 ): Auth {
   const accounts = new AccountService(options);
   const sessions = new SessionService(options);
@@ -60,5 +101,47 @@ export function createAuth(
       };
     },
   };
-  return { accounts, sessions, authenticator };
+  const auth: Auth = {
+    accounts,
+    sessions,
+    authenticator,
+    webOrigins: options.signIn?.config.webOrigins ?? [],
+  };
+  const signIn = options.signIn;
+  if (signIn !== undefined) {
+    const { config } = signIn;
+    const hasher = new KeyedHasher(config.secret);
+    const windows = new RateWindows(options.db, options.clock);
+    auth.email = new EmailSignIn({
+      db: options.db,
+      clock: options.clock,
+      ...(options.logger && { logger: options.logger }),
+      mailer: signIn.mailer,
+      hasher,
+      windows,
+      accounts,
+      sessions,
+      linkOrigin: config.webOrigins[0]!,
+    });
+    auth.passkeys = new PasskeyService({
+      db: options.db,
+      clock: options.clock,
+      ...(options.logger && { logger: options.logger }),
+      accounts,
+      sessions,
+      rp: {
+        id: config.rpId,
+        name: config.rpName,
+        origins: [...config.webOrigins, ...config.passkeyOrigins],
+      },
+    });
+    if (signIn.policyLimits !== "off") {
+      auth.rateLimiter = new WindowRateLimiter(
+        windows,
+        hasher,
+        signIn.policyLimits ?? DEFAULT_POLICY_LIMITS,
+      );
+    }
+  }
+  return auth;
 }

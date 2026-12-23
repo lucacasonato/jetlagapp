@@ -46,8 +46,11 @@ export function startServer(
     /** Moves the sim clock through `/internal/dev/clock`. Only with `CLOCK=sim`. */
     sim?: SimTime;
     sink?: (line: string) => void;
-    /** Accounts and sessions, built on the same clock and database as the rest. */
-    auth?: Auth;
+    /**
+     * Accounts and sessions, built on the same clock and database as the
+     * rest. A function gets the drivers (the mailer) the server built.
+     */
+    auth?: Auth | ((drivers: Drivers, logger: Logger) => Auth);
   } = {},
 ): RunningServer {
   const clock = options.clock ?? createClock(config);
@@ -104,8 +107,16 @@ export function startServer(
     mapBuilds,
     ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
     dev: localOnly ? new DevRoutes({ clock, sim: options.sim }) : undefined,
-    api: { clock, ...(media && { media }) },
-    ...(options.auth === undefined ? {} : { auth: options.auth }),
+    api: {
+      clock,
+      trustedProxyHops: config.trustedProxyHops,
+      ...(media && { media }),
+    },
+    ...(options.auth === undefined ? {} : {
+      auth: typeof options.auth === "function"
+        ? options.auth(drivers, logger)
+        : options.auth,
+    }),
   });
 
   const tls = config.tls && {

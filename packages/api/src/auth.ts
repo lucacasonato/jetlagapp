@@ -1,0 +1,129 @@
+// Sign-in routes: email code, magic link and passkeys (05 §4.2, §5.3).
+import { zInstant } from "@jetlag/time";
+import { z } from "zod";
+import { zDeviceId, zLocale, zSignedIn } from "./account.ts";
+import { problemErrors, route } from "./contract.ts";
+
+export const EMAIL_MAX = 254;
+export const PASSKEY_NAME_MAX = 50;
+
+export const zEmail = z.email().max(EMAIL_MAX);
+export const zEmailCode = z.string().regex(/^\d{6}$/);
+
+/** WebAuthn JSON from `@simplewebauthn`. The server validates its shape. */
+const zWebAuthnJson = z.record(z.string(), z.unknown());
+
+export const emailRoutes = {
+  start: route({
+    method: "POST",
+    path: "/v1/auth/email/start",
+    summary: "Send a sign-in code and link to an email address",
+    tags: ["auth"],
+    // The answer is the same for known and unknown addresses.
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    input: z.object({
+      email: zEmail,
+      purpose: z.enum(["signin"]),
+      /** Language of the email and of a new account. */
+      locale: zLocale.optional(),
+      deviceId: zDeviceId.optional(),
+    }),
+    output: z.object({
+      challengeId: z.string(),
+      /** When the code stops working. The link lasts five minutes longer. */
+      expiresAt: zInstant,
+    }),
+    errors: problemErrors("rate_limit.exceeded", "server.unavailable"),
+  }),
+  verify: route({
+    method: "POST",
+    path: "/v1/auth/email/verify",
+    summary: "Trade the emailed code or link token for a session",
+    tags: ["auth"],
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    secretOutput: true,
+    input: z.object({
+      challengeId: z.string().max(64),
+      code: zEmailCode.optional(),
+      linkToken: z.string().max(200).optional(),
+      deviceId: zDeviceId.optional(),
+    }).refine((v) => (v.code === undefined) !== (v.linkToken === undefined), {
+      message: "send either code or linkToken",
+    }),
+    output: zSignedIn,
+    errors: problemErrors(
+      "auth.code_invalid",
+      "auth.code_expired",
+      "rate_limit.exceeded",
+    ),
+  }),
+  link: route({
+    method: "GET",
+    path: "/v1/auth/email/link/{token}",
+    summary: "Look up the challenge behind a magic link",
+    tags: ["auth"],
+    // Reading changes nothing, so mail scanners that open links do no harm.
+    // The client confirms, then calls verify with the token.
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    input: z.object({ token: z.string().max(200) }),
+    output: z.object({ challengeId: z.string() }),
+    errors: problemErrors("auth.link_invalid", "rate_limit.exceeded"),
+  }),
+};
+
+const zPasskeyOptions = z.object({
+  challengeId: z.string(),
+  options: zWebAuthnJson,
+});
+
+export const passkeyRoutes = {
+  registerOptions: route({
+    method: "POST",
+    path: "/v1/auth/passkey/register/options",
+    summary: "Options for creating a passkey",
+    tags: ["auth"],
+    policy: { kind: "user", verified: true, rateLimit: "user.default" },
+    output: zPasskeyOptions,
+  }),
+  register: route({
+    method: "POST",
+    path: "/v1/auth/passkey/register/verify",
+    summary: "Store the passkey that the authenticator created",
+    tags: ["auth"],
+    policy: { kind: "user", verified: true, rateLimit: "user.default" },
+    input: z.object({
+      challengeId: z.string().max(64),
+      response: zWebAuthnJson,
+      name: z.string().trim().max(PASSKEY_NAME_MAX).optional(),
+    }),
+    output: z.object({
+      passkeyId: z.string(),
+      name: z.string(),
+      createdAt: zInstant,
+    }),
+    errors: problemErrors("auth.passkey_invalid"),
+  }),
+  authenticateOptions: route({
+    method: "POST",
+    path: "/v1/auth/passkey/authenticate/options",
+    summary: "Options for signing in with a passkey",
+    tags: ["auth"],
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    output: zPasskeyOptions,
+  }),
+  authenticate: route({
+    method: "POST",
+    path: "/v1/auth/passkey/authenticate/verify",
+    summary: "Sign in with the passkey assertion",
+    tags: ["auth"],
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    secretOutput: true,
+    input: z.object({
+      challengeId: z.string().max(64),
+      response: zWebAuthnJson,
+      deviceId: zDeviceId.optional(),
+    }),
+    output: zSignedIn,
+    errors: problemErrors("auth.passkey_invalid"),
+  }),
+};

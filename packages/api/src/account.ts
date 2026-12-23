@@ -37,14 +37,28 @@ export const zSession = z.object({
   deviceId: z.string(),
   accessToken: z.string(),
   accessExpiresAt: zInstant,
-  refreshToken: z.string(),
+  /** `null` for web clients: the refresh token is in an HttpOnly cookie. */
+  refreshToken: z.string().nullable(),
   refreshExpiresAt: zInstant,
 });
 export type Session = z.infer<typeof zSession>;
 
+/** What a sign-in method answers: the session and what the client does next. */
+export const zSignedIn = zSession.extend({
+  /** This sign-in created the account. */
+  isNewUser: z.boolean(),
+  /** The user has a passkey. If not, the client offers to register one. */
+  hasPasskey: z.boolean(),
+});
+export type SignedIn = z.infer<typeof zSignedIn>;
+
+/** The id of an earlier sign-in on this install (`dev_` and 22 characters). */
+export const zDeviceId = z.string().regex(/^dev_[A-Za-z0-9_-]{22}$/);
+
 export const zProfile = z.object({
   userId: z.string(),
-  displayName: z.string(),
+  /** `null` until the user picks a name (the profile step). */
+  displayName: z.string().nullable(),
   avatarMediaId: z.string().nullable(),
   locale: z.string(),
   defaultUnits: zUnitSet,

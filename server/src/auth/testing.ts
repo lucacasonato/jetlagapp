@@ -2,9 +2,11 @@
 // database, a fake clock, a logger that keeps its lines, and `signIn`, which
 // stands in for the sign-in methods of AUTH-02 and AUTH-03.
 import { FakeClock } from "@jetlag/time";
+import { DEV_AUTH } from "../config.ts";
 import { openStorage, type Storage } from "../db/open.ts";
+import { MemoryMailer } from "../drivers/mailer.ts";
 import { Logger } from "../log.ts";
-import { type Auth, createAuth } from "./mod.ts";
+import { type Auth, createAuth, type SignInOptions } from "./mod.ts";
 import type { DeviceInfo, IssuedSession } from "./sessions.ts";
 
 export const START = Temporal.Instant.from("2026-12-23T10:00:00Z");
@@ -16,9 +18,13 @@ export interface TestAuth {
   logger: Logger;
   /** Every log line written so far. */
   logs: string[];
+  /** Keeps the emails that sign-in sends. */
+  mailer: MemoryMailer;
 }
 
-export function createTestAuth(): TestAuth {
+export function createTestAuth(
+  options: { policyLimits?: SignInOptions["policyLimits"] } = {},
+): TestAuth {
   const storage = openStorage(":memory:");
   const clock = new FakeClock(START);
   const logs: string[] = [];
@@ -27,8 +33,19 @@ export function createTestAuth(): TestAuth {
     level: "debug",
     sink: (line) => logs.push(line),
   });
-  const auth = createAuth({ db: storage.main, clock, logger });
-  return { storage, clock, auth, logger, logs };
+  const mailer = new MemoryMailer(() => clock.now());
+  const auth = createAuth({
+    db: storage.main,
+    clock,
+    logger,
+    signIn: {
+      mailer,
+      config: DEV_AUTH,
+      // Tests of other routes fire many requests at one frozen instant.
+      policyLimits: options.policyLimits ?? "off",
+    },
+  });
+  return { storage, clock, auth, logger, logs, mailer };
 }
 
 /** Creates a user and signs them in on a new device. */

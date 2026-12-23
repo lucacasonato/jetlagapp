@@ -14,6 +14,7 @@ import { defineContract, problemErrors, route } from "./contract.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
+import { emailRoutes, passkeyRoutes } from "./auth.ts";
 
 export const contract = defineContract({
   server: {
@@ -30,8 +31,10 @@ export const contract = defineContract({
     }),
   },
   media: mediaRoutes,
-  // Sign-in routes (email, passkey, Apple, Google) are AUTH-02 and AUTH-03.
+  // Apple and Google sign-in are AUTH-03.
   auth: {
+    email: emailRoutes,
+    passkey: passkeyRoutes,
     refresh: route({
       method: "POST",
       path: "/v1/auth/refresh",
@@ -39,7 +42,8 @@ export const contract = defineContract({
       tags: ["auth"],
       policy: { kind: "public", rateLimit: "public.sensitive" },
       secretOutput: true,
-      input: z.object({ refreshToken: zOpaqueToken }),
+      // Web clients leave the token out: it comes from the HttpOnly cookie.
+      input: z.object({ refreshToken: zOpaqueToken.optional() }),
       output: zSession,
       errors: problemErrors("auth.refresh_invalid"),
     }),
@@ -50,7 +54,8 @@ export const contract = defineContract({
       tags: ["auth"],
       policy: { kind: "public", rateLimit: "public.sensitive" },
       secretOutput: true,
-      input: z.object({ refreshToken: zOpaqueToken }),
+      // Without a token the session of the access token ends (web clients).
+      input: z.object({ refreshToken: zOpaqueToken.optional() }),
       output: z.object({}),
     }),
   },

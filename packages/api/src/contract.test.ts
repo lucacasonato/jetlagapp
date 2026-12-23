@@ -83,10 +83,16 @@ test("public routes are on the reviewed allow-list", () => {
   expect(publicRoutes).toEqual(PUBLIC_ROUTES);
 });
 
-// The auth routes prove themselves with a refresh token in the body.
+// The auth routes prove themselves with a refresh token (body or cookie), an
+// email code or link token, or a passkey assertion.
 const PUBLIC_ROUTES = [
+  "GET /v1/auth/email/link/{token}",
   "GET /v1/server/status",
+  "POST /v1/auth/email/start",
+  "POST /v1/auth/email/verify",
   "POST /v1/auth/logout",
+  "POST /v1/auth/passkey/authenticate/options",
+  "POST /v1/auth/passkey/authenticate/verify",
   "POST /v1/auth/refresh",
 ];
 

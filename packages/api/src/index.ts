@@ -1,4 +1,5 @@
 export * from "./account.ts";
+export * from "./auth.ts";
 export * from "./contract.ts";
 export * from "./media.ts";
 export * from "./openapi.ts";

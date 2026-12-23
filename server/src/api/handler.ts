@@ -30,7 +30,7 @@ export interface ApiResult {
 
 export interface ApiHandler {
   /** Answers any request: `/v1` routes, and a problem for everything else. */
-  handle(request: Request): Promise<ApiResult>;
+  handle(request: Request, peer?: string): Promise<ApiResult>;
   /** A problem response without running any route, such as a 500. */
   problem(request: Request, code: ProblemCode): Response;
   routes: readonly RouteInfo[];
@@ -63,11 +63,28 @@ async function sha256Hex(
     .join("");
 }
 
-function clientKeyOf(request: Request): string {
-  // TODO(PLAT-04): trust only the proxy's header once Railway's hop count is known.
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]
-    ?.trim();
-  return forwarded === undefined || forwarded === "" ? "unknown" : forwarded;
+/**
+ * The address of the client. `X-Forwarded-For` is a list that each proxy
+ * extends with the address it received the request from, so the entries on
+ * the left are whatever the client wrote and can be anything. Only the entry
+ * `hops` places from the right was added by a proxy we trust. Without trusted
+ * proxies, or when the list is shorter than that, the address of the socket
+ * peer is used.
+ */
+export function clientKeyOf(
+  headers: Headers,
+  hops: number,
+  peer: string | undefined,
+): string {
+  if (hops > 0) {
+    const entries = (headers.get("x-forwarded-for") ?? "").split(",")
+      .map((e) => e.trim());
+    const entry = entries[entries.length - hops];
+    if (entries.length >= hops && entry !== undefined && entry !== "") {
+      return entry;
+    }
+  }
+  return peer === undefined || peer === "" ? "unknown" : peer;
 }
 
 /** `/v1/rooms/{roomId}` as a matcher for paths. */
@@ -131,7 +148,10 @@ export function createApiHandler(options: {
     ],
   });
 
-  async function handle(request: Request): Promise<ApiResult> {
+  async function handle(
+    request: Request,
+    peer?: string,
+  ): Promise<ApiResult> {
     const requestId = crypto.randomUUID();
     const url = new URL(request.url);
     const info: ProblemRequestInfo = {
@@ -159,15 +179,21 @@ export function createApiHandler(options: {
       replayed: false,
       route: null,
       internalError: undefined,
+      setCookies: [],
     };
     const context: ApiContext = {
       services,
       requestId,
       principal,
-      clientKey: clientKeyOf(request),
+      clientKey: clientKeyOf(
+        request.headers,
+        services.trustedProxyHops ?? 0,
+        peer,
+      ),
       http: {
         method: request.method,
         idempotencyKey: request.headers.get("idempotency-key"),
+        headers: request.headers,
         fingerprint: readOnly ? null : await sha256Hex([
           `${request.method} ${url.pathname}${url.search}\n`,
           new Uint8Array(await request.clone().arrayBuffer()),
@@ -211,6 +237,9 @@ export function createApiHandler(options: {
       response = problemResponse(core, info);
     }
     if (state.replayed) response.headers.set("idempotency-replayed", "true");
+    for (const cookie of state.setCookies) {
+      response.headers.append("set-cookie", cookie);
+    }
     if (secretRoutes.has(route)) {
       response.headers.set("cache-control", "no-store");
     }
