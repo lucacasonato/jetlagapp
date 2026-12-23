@@ -93,6 +93,7 @@ async function main(): Promise<void> {
         db: storage.main,
         clock: time.clock,
         logger: serverLogger,
+        identity: drivers.identity,
         ...(config.auth && {
           signIn: { mailer: drivers.mailer, config: config.auth },
         }),

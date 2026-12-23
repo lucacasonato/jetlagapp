@@ -1,6 +1,6 @@
 // Handlers for the v1 contract. Each task that adds routes to `@jetlag/api`
 // adds their handlers here, or in a file next to this one.
-import { contract } from "@jetlag/api";
+import { contract, type SocialSignIn } from "@jetlag/api";
 import {
   AccountError,
   type Auth,
@@ -9,6 +9,8 @@ import {
   RateLimitedError,
   type SignedInUser,
   SignInError,
+  SocialError,
+  type SocialService,
 } from "../auth/mod.ts";
 import {
   type ClientHeader,
@@ -24,6 +26,11 @@ import {
 } from "../auth/cookie.ts";
 import { ipPrefix } from "../auth/ip.ts";
 import type { ClientInfo, IssuedSession } from "../auth/sessions.ts";
+import {
+  IdentityError,
+  type IdentityProviderName,
+  IdentityUnavailableError,
+} from "../drivers/identity.ts";
 import { PushRegistrationError } from "../push/registry.ts";
 import type { ApiContext, UserPrincipal } from "./context.ts";
 import { implementApi, UUID_V7 } from "./implement.ts";
@@ -176,6 +183,52 @@ function signInProblem(error: unknown): never {
   throw error;
 }
 
+/** Apple and Google sign-in, or a 503 without an identity provider. */
+function socialOf(context: ApiContext): SocialService {
+  const social = authOf(context).social;
+  if (social === undefined) throw problem("server.unavailable");
+  return social;
+}
+
+/** Signs in with an ID token. Every token problem is the same answer. */
+async function socialSignIn(
+  provider: IdentityProviderName,
+  context: ApiContext,
+  input: SocialSignIn,
+) {
+  const header = clientHeaderOf(context);
+  guardWeb(context, header);
+  try {
+    const result = await socialOf(context).signIn(provider, {
+      idToken: input.idToken,
+      nonce: input.nonce,
+      device: deviceOf(header, input.deviceId),
+      ...(input.displayName === undefined
+        ? {}
+        : { displayName: input.displayName }),
+      ...(input.locale === undefined ? {} : { locale: input.locale }),
+    }, clientInfoOf(context, header));
+    return {
+      ...signedInBody(context, header, result),
+      emailVerified: result.emailVerified,
+    };
+  } catch (error) {
+    if (error instanceof IdentityUnavailableError) {
+      throw problem("server.unavailable");
+    }
+    if (error instanceof IdentityError) throw problem("auth.identity_invalid");
+    if (error instanceof SocialError) {
+      throw problem(
+        error.code === "email_in_use"
+          ? "auth.email_in_use"
+          : "auth.identity_invalid",
+        error.code === "email_in_use" ? { params: { provider } } : {},
+      );
+    }
+    throw error;
+  }
+}
+
 export const router = os.router({
   media: mediaRouter,
   server: {
@@ -282,6 +335,15 @@ export const router = os.router({
         },
       ),
     },
+    socialNonce: os.auth.socialNonce.handler(async ({ context }) =>
+      await socialOf(context).issueNonce()
+    ),
+    apple: os.auth.apple.handler(async ({ context, input }) =>
+      await socialSignIn("apple", context, input)
+    ),
+    google: os.auth.google.handler(async ({ context, input }) =>
+      await socialSignIn("google", context, input)
+    ),
     refresh: os.auth.refresh.handler(async ({ context, input }) => {
       const key = requireKey(context);
       const header = parseClientHeader(context.http.headers);

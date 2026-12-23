@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Platform } from "@jetlag/api";
 import type { ApnsConfig } from "./drivers/push-apns.ts";
 import type { FcmConfig } from "./drivers/push-fcm.ts";
 import type { VapidConfig } from "./drivers/push-web.ts";
@@ -41,6 +42,9 @@ const DEFAULT_LOCAL_DRIVERS: Record<DriverVar, string> = {
   BLOB: "memory",
 };
 
+/** Client ids per platform that a provider's ID tokens may be issued for. */
+export type ClientIds = Record<Platform, readonly string[]>;
+
 export interface Config {
   appEnv: AppEnv;
   host: string;
@@ -52,6 +56,18 @@ export interface Config {
     mail: (typeof DRIVERS.MAIL)[number];
     clock: (typeof DRIVERS.CLOCK)[number];
     blob: (typeof DRIVERS.BLOB)[number];
+  };
+  /**
+   * Sign in with Apple and Google (05 §5.3). `aud` of an ID token must be one
+   * of the ids of the platform the app says it runs on. Apple: the bundle id
+   * (iOS) and the Services ID (web, Android). Google: the OAuth client ids,
+   * with the web client id for Android's Credential Manager.
+   */
+  identity: {
+    apple: ClientIds;
+    google: ClientIds;
+    /** The dev OIDC issuer. Trusted only with `APP_ENV=local|test` and `IDP=dev`. */
+    devIssuerUrl: string;
   };
   blobDir: string;
   /** Directory for `main.db` and `ephemeral.db` (the Railway volume in production). */
@@ -169,6 +185,11 @@ export class ConfigError extends Error {
 
 const driverVar = (name: DriverVar) => z.enum(DRIVERS[name]).optional();
 
+/** A comma-separated list of client ids. */
+const clientIds = z.string().min(1).transform((text) =>
+  text.split(",").map((id) => id.trim()).filter((id) => id !== "")
+).optional();
+
 const envSchema = z.object({
   APP_ENV: z.enum(APP_ENVS),
   HOST: z.string().min(1).default("0.0.0.0"),
@@ -180,6 +201,13 @@ const envSchema = z.object({
   MAIL: driverVar("MAIL"),
   CLOCK: driverVar("CLOCK"),
   BLOB: driverVar("BLOB"),
+  DEV_IDP_URL: z.url().default("http://localhost:8444"),
+  APPLE_CLIENT_IDS_WEB: clientIds,
+  APPLE_CLIENT_IDS_IOS: clientIds,
+  APPLE_CLIENT_IDS_ANDROID: clientIds,
+  GOOGLE_CLIENT_IDS_WEB: clientIds,
+  GOOGLE_CLIENT_IDS_IOS: clientIds,
+  GOOGLE_CLIENT_IDS_ANDROID: clientIds,
   BLOB_DIR: z.string().min(1).default(".local/blobs"),
   DATA_DIR: z.string().min(1).default(".local/data"),
   TLS_CERT_FILE: z.string().min(1).optional(),
@@ -480,6 +508,19 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       mail: drivers.MAIL as Config["drivers"]["mail"],
       clock: drivers.CLOCK as Config["drivers"]["clock"],
       blob: drivers.BLOB as Config["drivers"]["blob"],
+    },
+    identity: {
+      apple: {
+        web: parsed.APPLE_CLIENT_IDS_WEB ?? [],
+        ios: parsed.APPLE_CLIENT_IDS_IOS ?? [],
+        android: parsed.APPLE_CLIENT_IDS_ANDROID ?? [],
+      },
+      google: {
+        web: parsed.GOOGLE_CLIENT_IDS_WEB ?? [],
+        ios: parsed.GOOGLE_CLIENT_IDS_IOS ?? [],
+        android: parsed.GOOGLE_CLIENT_IDS_ANDROID ?? [],
+      },
+      devIssuerUrl: parsed.DEV_IDP_URL.replace(/\/+$/, ""),
     },
     blobDir: parsed.BLOB_DIR,
     dataDir: parsed.DATA_DIR,

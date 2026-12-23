@@ -318,3 +318,22 @@ Deno.test("credentials never appear in a config error", () => {
   );
   assertEquals(error.message.includes("TOPSECRET"), false);
 });
+
+Deno.test("client ids are read per provider and platform", () => {
+  const config = parseConfig({
+    APP_ENV: "local",
+    APPLE_CLIENT_IDS_IOS: "dev.example.app",
+    APPLE_CLIENT_IDS_WEB: "dev.example.web, dev.example.web2",
+    GOOGLE_CLIENT_IDS_ANDROID: "123.apps.googleusercontent.com",
+  });
+  assertEquals(config.identity.apple, {
+    web: ["dev.example.web", "dev.example.web2"],
+    ios: ["dev.example.app"],
+    android: [],
+  });
+  assertEquals(config.identity.google.android, [
+    "123.apps.googleusercontent.com",
+  ]);
+  assertEquals(config.identity.google.ios, []);
+  assertEquals(config.identity.devIssuerUrl, "http://localhost:8444");
+});

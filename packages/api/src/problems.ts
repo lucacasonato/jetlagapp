@@ -24,6 +24,8 @@ export const PROBLEMS = {
   "auth.code_expired": { status: 422, type: "auth" },
   "auth.link_invalid": { status: 404, type: "not-found" },
   "auth.passkey_invalid": { status: 422, type: "auth" },
+  "auth.identity_invalid": { status: 401, type: "auth" },
+  "auth.email_in_use": { status: 409, type: "auth" },
   "device.not_found": { status: 404, type: "not-found" },
   "push.invalid_registration": { status: 422, type: "validation" },
   "stream.resync_required": { status: 410, type: "gone" },

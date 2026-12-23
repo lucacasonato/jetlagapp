@@ -4,6 +4,7 @@
 import { FakeClock } from "@jetlag/time";
 import { DEV_AUTH } from "../config.ts";
 import { openStorage, type Storage } from "../db/open.ts";
+import type { IdentityProvider } from "../drivers/identity.ts";
 import { MemoryMailer } from "../drivers/mailer.ts";
 import { Logger } from "../log.ts";
 import { type Auth, createAuth, type SignInOptions } from "./mod.ts";
@@ -23,7 +24,10 @@ export interface TestAuth {
 }
 
 export function createTestAuth(
-  options: { policyLimits?: SignInOptions["policyLimits"] } = {},
+  options: {
+    policyLimits?: SignInOptions["policyLimits"];
+    identity?: (clock: FakeClock) => IdentityProvider;
+  } = {},
 ): TestAuth {
   const storage = openStorage(":memory:");
   const clock = new FakeClock(START);
@@ -44,6 +48,9 @@ export function createTestAuth(
       // Tests of other routes fire many requests at one frozen instant.
       policyLimits: options.policyLimits ?? "off",
     },
+    ...(options.identity === undefined
+      ? {}
+      : { identity: options.identity(clock) }),
   });
   return { storage, clock, auth, logger, logs, mailer };
 }
