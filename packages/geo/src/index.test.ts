@@ -16,6 +16,8 @@ test("@jetlag/geo exports its public API", () => {
       "fixUsability",
       "readBundle",
       "buildMapIndex",
+      "computeAnswer",
+      "lengthToCmExact",
     ]
   ) {
     expect(Object.keys(mod)).toContain(name);

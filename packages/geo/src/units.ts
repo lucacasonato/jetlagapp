@@ -51,6 +51,15 @@ export function lengthToCm(length: Length): number {
   return Math.round(lengthToTenthMm(length) / 100);
 }
 
+/**
+ * Centimetres without rounding: ¼ mi is 40233.6 cm. A threshold is compared
+ * against distances that were already rounded to whole centimetres, so the
+ * threshold itself must stay exact (a distance of 40234 cm is outside).
+ */
+export function lengthToCmExact(length: Length): number {
+  return lengthToTenthMm(length) / 100;
+}
+
 /** The member of a pair for the room's unit system, in metres. */
 export function pairedToMetres(
   paired: PairedLength,

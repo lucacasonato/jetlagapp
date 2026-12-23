@@ -13,6 +13,7 @@ import {
 } from "@jetlag/rules";
 import {
   lengthToCm,
+  lengthToCmExact,
   lengthToMetres,
   lengthToTenthMm,
   pairedToCm,
@@ -51,6 +52,15 @@ describe("exact lengths", () => {
     expect(lengthToCm(inch(1))).toBe(3); // 2.54
     expect(lengthToCm(cm(2.5))).toBe(3); // exact .5 rounds up
     expect(lengthToCm(m(500))).toBe(50_000);
+  });
+});
+
+describe("exact centimetres", () => {
+  test("are not rounded", () => {
+    expect(lengthToCmExact(mi(0.25))).toBe(40_233.6);
+    expect(lengthToCmExact(mi(0.5))).toBe(80_467.2);
+    expect(lengthToCmExact(ft(10))).toBe(304.8);
+    expect(lengthToCmExact(km(2))).toBe(200_000);
   });
 });
 
