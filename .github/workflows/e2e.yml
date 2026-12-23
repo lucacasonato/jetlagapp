@@ -1,0 +1,168 @@
+name: E2E
+
+# End-to-end suites against the local stack (05 §11.4, §17.6). `pnpm e2e:web`
+# runs on pull requests that touch the api, the stack or the harness. The
+# Android suite needs an emulator with KVM, so it runs nightly and on demand.
+#
+# TODO(PLAT-12 follow-up): iOS and mixed. The stack needs Docker (compose.yaml
+# runs the S3 server and Mailpit), and the macOS runners have none. They can
+# run once those two services also start as plain processes. `pnpm e2e:ios` and
+# `pnpm e2e:mixed` work on a Mac with Docker.
+#
+# A failed run uploads `.local/e2e-artifacts/<suite>`: the stack log, container
+# logs, every Mailpit message, the database with a dump of the event log,
+# Playwright traces and videos, and device screenshots, logs and recordings.
+on:
+  pull_request:
+    paths:
+      - "tools/e2e/**"
+      - "tools/dev-stack/**"
+      - "compose.yaml"
+      - "server/**"
+      - "packages/api/**"
+      - "packages/time/**"
+      - "packages/rules/**"
+      - "packages/geo/**"
+      - "apps/native/placeholder/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - "deno.json"
+      - "deno.lock"
+      - "mise.toml"
+      - ".github/workflows/e2e.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/e2e/**"
+      - "tools/dev-stack/**"
+      - "compose.yaml"
+      - "server/**"
+      - "packages/api/**"
+      - "packages/time/**"
+      - "packages/rules/**"
+      - "packages/geo/**"
+      - "apps/native/placeholder/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - "deno.json"
+      - "deno.lock"
+      - "mise.toml"
+      - ".github/workflows/e2e.yml"
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # mkcert makes the stack's certificate (`pnpm dev:setup`). Pinned release
+  # and checksum, so the binary can't change under us.
+  MKCERT_URL: https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64
+  MKCERT_SHA256: 6d31c65b03972c6dc4a14ab429f2928300518b26503f58723e532d1b0a3bbb52
+
+jobs:
+  web:
+    name: e2e:web (Chromium, WebKit, Firefox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          # Ruby and Java are only for the native builds.
+          install_args: node pnpm deno
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+      # The stack needs Docker for S3 and Mailpit, which a container job
+      # (like gallery.yml's) doesn't have. So the browsers come from
+      # Playwright's own installer, at the version in the lockfile.
+      - name: Install the browsers
+        timeout-minutes: 8
+        run: pnpm --filter @jetlag/e2e exec playwright install --with-deps
+      - name: Install mkcert
+        timeout-minutes: 2
+        run: |
+          curl -fsSL "$MKCERT_URL" -o /tmp/mkcert
+          echo "$MKCERT_SHA256  /tmp/mkcert" | sha256sum --check
+          sudo install -m 0755 /tmp/mkcert /usr/local/bin/mkcert
+      # Certificate and images only. The CA stays out of the system store:
+      # the harness passes it to Node, and Playwright ignores certificate
+      # errors.
+      - name: Set up the stack
+        timeout-minutes: 5
+        run: pnpm dev:setup --skip-trust
+      - name: e2e:web
+        timeout-minutes: 12
+        run: pnpm e2e:web
+      - name: Upload artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 3
+        with:
+          name: e2e-web-artifacts
+          path: .local/e2e-artifacts/web
+          if-no-files-found: ignore
+
+  android:
+    name: e2e:android (emulator)
+    # Nightly and on demand: the emulator is slow and its setup here hasn't
+    # been through many runs. Move it to pull requests once it is steady.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm deno java
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+      - name: Install mkcert
+        timeout-minutes: 2
+        run: |
+          curl -fsSL "$MKCERT_URL" -o /tmp/mkcert
+          echo "$MKCERT_SHA256  /tmp/mkcert" | sha256sum --check
+          sudo install -m 0755 /tmp/mkcert /usr/local/bin/mkcert
+      - name: Set up the stack
+        timeout-minutes: 5
+        run: pnpm dev:setup --skip-trust
+      # The emulator runs on KVM. Only `google_apis` images can be rooted,
+      # which the stack needs to install its CA (tools/dev-stack/README.md).
+      - name: Enable KVM
+        timeout-minutes: 2
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install the emulator and a system image
+        timeout-minutes: 10
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "emulator" "system-images;android-36;google_apis;x86_64"
+      # TODO(NAT-03): install a pinned Maestro and set E2E_REQUIRE_MAESTRO=1
+      # when the first Maestro flows land. Until then the smoke flow reads
+      # the shell's state from the api (tools/e2e/src/run/native.ts).
+      - name: e2e:android
+        timeout-minutes: 30
+        run: pnpm e2e:android --headless
+      - name: Upload artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 3
+        with:
+          name: e2e-android-artifacts
+          path: .local/e2e-artifacts/android
+          if-no-files-found: ignore

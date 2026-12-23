@@ -6,6 +6,7 @@ packages:
   - pipelines/maps/runner
   - tools/backup
   - tools/dev-stack
+  - tools/e2e
   - tools/i18n
   - tools/lint
   - deploy/railway

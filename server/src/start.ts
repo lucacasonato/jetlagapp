@@ -2,8 +2,10 @@ import type { Clock } from "@jetlag/time";
 import type { Auth } from "./auth/mod.ts";
 import type { Config } from "./config.ts";
 import type { Storage } from "./db/mod.ts";
+import { DevRoutes } from "./dev.ts";
 import { createClock, createDrivers, type Drivers } from "./drivers/mod.ts";
 import { S3ObjectStorage } from "./drivers/s3.ts";
+import type { SimTime } from "./game/time-source.ts";
 import { Logger } from "./log.ts";
 import { MapBuilds } from "./maps/builds.ts";
 import { MediaService } from "./media/service.ts";
@@ -37,6 +39,8 @@ export function startServer(
     storage?: Storage;
     /** The realtime gateway and HTTP catch-up (05 §4.4). Without them `/v1/ws` does not exist. */
     realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
+    /** Moves the sim clock through `/internal/dev/clock`. Only with `CLOCK=sim`. */
+    sim?: SimTime;
     sink?: (line: string) => void;
     /** Accounts and sessions, built on the same clock and database as the rest. */
     auth?: Auth;
@@ -74,11 +78,13 @@ export function startServer(
       clock,
     })
     : undefined;
+  const localOnly = config.appEnv === "local" || config.appEnv === "test";
   const app = createApp({
     logger,
     readiness: options.readiness,
     mapBuilds,
     ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
+    dev: localOnly ? new DevRoutes({ clock, sim: options.sim }) : undefined,
     api: { clock, ...(media && { media }) },
     ...(options.auth === undefined ? {} : { auth: options.auth }),
   });

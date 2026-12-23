@@ -17,6 +17,11 @@ function setup(readiness: ReadinessCheck[] = []) {
 const get = (path: string, method = "GET") =>
   new Request(`http://localhost${path}`, { method });
 
+Deno.test("dev routes only exist when the app is given them", async () => {
+  const { app } = setup();
+  assertEquals((await app.handler(get("/internal/dev/clock"))).status, 404);
+});
+
 Deno.test("/healthz is ok and not logged", async () => {
   const { app, lines } = setup();
   const res = await app.handler(get("/healthz"));

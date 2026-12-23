@@ -55,6 +55,12 @@ Ctrl-C (`--keep-devices` leaves them running).
 - The api gets `--allow-run=xcrun,adb` when a device is selected, for the local
   push driver (05 §17.4).
 
+Ports are fixed, and `dev:stack` stops with a message that names the busy ones
+if another stack is running. `JETLAG_PORT_OFFSET=<n>` shifts every port and the
+compose project by `n`, which is how `pnpm e2e:web` runs next to a development
+stack. It can't be combined with `--ios`, `--android` or `--all`: the shells are
+built for the default ports.
+
 `dev:setup` is the only command that changes the system trust store: it runs
 `mkcert -install` (macOS keychain, browsers; it may ask for your password). Use
 `pnpm dev:setup --skip-trust` to only create the certificate in `.local/tls/`,
