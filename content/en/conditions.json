@@ -5,5 +5,18 @@
   "condition.seekers_heading_wrong_way.label": "Seekers must be heading the wrong way. (Their next station is further from you than they are.)",
   "condition.seekers_far_from_hider.label": "Seekers must be at least {$distance :jl:distance} from you.",
   "condition.seekers_near_water.label": "Seekers must be within {$distance :jl:distance} of a body of water.",
-  "condition.hider_at_foreign_restaurant.label": "You must be at the restaurant."
+  "condition.hider_at_foreign_restaurant.label": "You must be at the restaurant.",
+  "condition.last_question_asked_in_end_game.label": "The last question must have been asked during the end game.",
+  "condition.seekers_near_hider.label": "Seekers must be within {$distance :jl:distance} of you.",
+  "condition.seekers_near_airport.label": "Seekers must be within {$distance :jl:distance} of a commercial airport.",
+  "condition.seekers_near_post_office.label": "Seekers must be within {$distance :jl:distance} of a post office.",
+  "condition.post_office_open_next_hour.label": "The post office must be open for the next {$openFor :jl:duration style=long}.",
+  "condition.hider_in_line.label": "You must currently be in line somewhere.",
+  "condition.hider_far_from_named_street.label": "You must be at least {$distance :jl:distance} from any named street.",
+  "condition.seekers_off_transit.label": "The seekers must be off-transit.",
+  "condition.seekers_near_natural_water.label": "Seekers must be within {$distance :jl:distance} of a natural body of water.",
+  "condition.seekers_near_museum.label": "Seekers must be within {$distance :jl:distance} of a museum.",
+  "condition.museum_open_next_hour.label": "The museum must be open for at least another {$openFor :jl:duration style=long}.",
+  "condition.seekers_far_from_station.label": "Seekers must be at least {$distance :jl:distance} from any transit station.",
+  "condition.seekers_near_rated_place.label": "Seekers must be within {$distance :jl:distance} of a location that has at least a {$rating :number} star average rating on Google Maps."
 }

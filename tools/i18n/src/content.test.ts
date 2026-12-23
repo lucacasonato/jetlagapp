@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { BASE_CARDS, CATEGORIES, QUESTIONS } from "@jetlag/rules";
+import { ALL_CARDS, CATEGORIES, QUESTIONS } from "@jetlag/rules";
 import {
   checkContent,
   type ContentFiles,
@@ -12,7 +12,7 @@ import {
 const catalog = {
   categories: CATEGORIES,
   questions: QUESTIONS,
-  cards: BASE_CARDS,
+  cards: ALL_CARDS,
 };
 const contentDir = new URL("../../../content/en/", import.meta.url);
 const content = await readContentFiles(contentDir);
