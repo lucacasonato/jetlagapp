@@ -1,0 +1,9 @@
+{
+  "condition.seekers_outside.label": "Seekers must be outside.",
+  "condition.destination_farther_than_seekers.label": "Their vacation destination must be further from you than their current location.",
+  "condition.seekers_not_on_transit.label": "The seekers cannot currently be on transit.",
+  "condition.seekers_heading_wrong_way.label": "Seekers must be heading the wrong way. (Their next station is further from you than they are.)",
+  "condition.seekers_far_from_hider.label": "Seekers must be at least {$distance :jl:distance} from you.",
+  "condition.seekers_near_water.label": "Seekers must be within {$distance :jl:distance} of a body of water.",
+  "condition.hider_at_foreign_restaurant.label": "You must be at the restaurant."
+}
