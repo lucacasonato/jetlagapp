@@ -11,6 +11,7 @@ import {
   router,
   unlimitedRateLimiter,
 } from "./api/mod.ts";
+import { inflateRequest } from "./api/gzip.ts";
 import type { Auth } from "./auth/mod.ts";
 import type { Logger } from "./log.ts";
 import {
@@ -216,8 +217,16 @@ export function createApp(options: AppOptions): App {
         };
       }
     }
+    // Position batches arrive gzipped (05 §4.4).
+    const plain = await inflateRequest(request);
+    if (plain === null) {
+      return {
+        route: "unmatched",
+        response: api.problem(request, "request.malformed"),
+      };
+    }
     // Unmatched paths are labelled "unmatched" so tokens in URLs never reach logs.
-    return await api.handle(request);
+    return await api.handle(plain);
   }
 
   async function handler(request: Request): Promise<Response> {

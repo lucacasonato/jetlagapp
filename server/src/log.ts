@@ -55,6 +55,10 @@ export const LOG_EVENTS = {
   "ws.open": ["userId"],
   "ws.close": ["code", "userId"],
   "ws.error": ["errorName"],
+  "location.flush_failed": ["errorName", "samples"],
+  "location.purged": ["samples", "games"],
+  "location.purge_failed": ["errorName"],
+  "location.stale_push": ["gameId", "side"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

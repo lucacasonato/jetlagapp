@@ -13,7 +13,7 @@ import {
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
-import { zStreamPage } from "./realtime.ts";
+import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 
 export const contract = defineContract({
   server: {
@@ -70,6 +70,18 @@ export const contract = defineContract({
       }),
       output: zStreamPage,
       errors: problemErrors("auth.forbidden", "stream.resync_required"),
+    }),
+    // TODO(NAT-04a): the scoped `location` token (05 §4.5) and `Content-Encoding: gzip` bodies.
+    uploadLocations: route({
+      method: "POST",
+      path: "/v1/games/{gameId}/locations",
+      summary: "Upload a batch of position fixes",
+      tags: ["games"],
+      policy: { kind: "game", param: "gameId", as: "member" },
+      noIdempotency: true,
+      input: zLocUpload,
+      output: zLocAck,
+      errors: problemErrors("auth.forbidden"),
     }),
   },
   me: {

@@ -21,6 +21,7 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
   expect(Object.keys(doc["paths"]).sort()).toEqual([
     "/v1/auth/logout",
     "/v1/auth/refresh",
+    "/v1/games/{gameId}/locations",
     "/v1/games/{gameId}/streams/{stream}",
     "/v1/me",
     "/v1/me/devices",

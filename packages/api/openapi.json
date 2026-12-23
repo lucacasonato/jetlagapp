@@ -1455,6 +1455,220 @@
         ]
       }
     },
+    "/v1/games/{gameId}/locations": {
+      "post": {
+        "operationId": "games.uploadLocations",
+        "summary": "Upload a batch of position fixes",
+        "tags": [
+          "games"
+        ],
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "batchSeq": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "fixes": {
+                    "minItems": 1,
+                    "maxItems": 120,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "lng": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "acc": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "spd": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "hdg": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 360
+                        },
+                        "alt": {
+                          "type": "number"
+                        },
+                        "altAcc": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "src": {
+                          "type": "string",
+                          "enum": [
+                            "fg",
+                            "bg",
+                            "sig"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "lat",
+                        "lng",
+                        "acc",
+                        "src"
+                      ]
+                    }
+                  },
+                  "clockOffset": {
+                    "type": "string",
+                    "format": "duration"
+                  },
+                  "battery": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "charging": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "charging"
+                    ]
+                  }
+                },
+                "required": [
+                  "batchSeq",
+                  "fixes"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "dropped": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sharing": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "accepted",
+                    "dropped",
+                    "sharing"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "game",
+          "param": "gameId",
+          "as": "member"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "me.get",

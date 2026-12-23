@@ -2,7 +2,7 @@ import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
 import type { MediaService } from "../media/service.ts";
 import type { Auth } from "../auth/mod.ts";
-import type { StreamPage } from "@jetlag/api/realtime";
+import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
 import type { IdempotencyStore } from "./idempotency.ts";
 
 /** A signed-in person, identified by the session behind the access token. */
@@ -82,6 +82,16 @@ export interface StreamCatchupService {
   }): Promise<StreamPage>;
 }
 
+/** Position uploads over HTTP (05 §4.4). The same ingest as the `loc` frame. */
+export interface LocationUplinkService {
+  /** Throws the problem `auth.forbidden` when the caller is not a player of the game. */
+  upload(input: {
+    userId: string;
+    gameId: string;
+    batch: Omit<LocUpload, "gameId">;
+  }): Promise<LocAck>;
+}
+
 /** What the API layer needs from the rest of the server. */
 export interface ApiServices {
   clock: Clock;
@@ -95,6 +105,8 @@ export interface ApiServices {
   /** Media uploads. Without it the media routes answer 503. */
   media?: MediaService;
   catchup?: StreamCatchupService;
+  /** Position uploads. Without it the route answers 503. */
+  locations?: LocationUplinkService;
   /** Base URL of the problem `type` URIs. */
   problemTypeBase: string;
 }

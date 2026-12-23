@@ -48,7 +48,8 @@ const idempotencyMiddleware = base.middleware(
   async ({ context, procedure, next }, _input, output) => {
     const { http, services, principal } = context;
     // Results with tokens in them are never stored.
-    if ((procedure["~orpc"].meta as RouteMeta).secretOutput === true) {
+    const meta = procedure["~orpc"].meta as RouteMeta;
+    if (meta.secretOutput === true || meta.noIdempotency === true) {
       return await next();
     }
     if (READ_ONLY.has(http.method) || http.fingerprint === null) {
