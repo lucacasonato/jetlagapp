@@ -338,3 +338,65 @@ export { rankTeams, showSeconds } from "./score/standings.ts";
 export type { RunResult, Standings, TeamStanding } from "./score/standings.ts";
 export { runResults, standingsOf } from "./run/cards.ts";
 export type { CardsPort } from "./run/cards.ts";
+export {
+  ASSERTED_CHECK_WINDOW,
+  FIX_MAX_ACCURACY_METERS,
+  FIX_MAX_AGE,
+  OVERDUE_REMINDER_INTERVAL,
+  RECOMPUTE_MIN_INTERVAL,
+  REMINDERS_BEFORE_DEADLINE,
+} from "./questions/constants.ts";
+export type {
+  AskedHookResult,
+  AskGateInput,
+  AutoOutcomeHook,
+  GeoAnswerInput,
+  GeoAnswerResult,
+  GeoPort,
+  QuestionHooks,
+  QuestionPorts,
+  QuestionRewardModifiers,
+} from "./questions/ports.ts";
+export {
+  composer,
+  deadlineAt,
+  disabledReason,
+  isFixUsable,
+  isLate,
+  openQuestion,
+  randomizePool,
+  repetitionOf,
+} from "./questions/rules.ts";
+export type { ComposerEntry } from "./questions/rules.ts";
+export {
+  COUNTED_OUTCOMES,
+  isOpen,
+  QUESTION_INTENT_TYPES,
+  questionVisibility,
+} from "./questions/state.ts";
+export type {
+  AnswerComputationRecord,
+  AnswerProvenance,
+  AutoOutcome,
+  CannotAnswerReason,
+  ComputationStatus,
+  ComputedAnswer,
+  GeoFix,
+  MediaId,
+  OpenThermometer,
+  PublicProvenance,
+  QuestionAnswer,
+  QuestionDeadline,
+  QuestionEvent,
+  QuestionEventType,
+  QuestionId,
+  QuestionIntent,
+  QuestionOutcome,
+  QuestionRecord,
+  QuestionStatus,
+  SeekerSideFacts,
+  SendAnswerHow,
+  SentAnswer,
+  ThermometerPins,
+  TransitState,
+} from "./questions/state.ts";

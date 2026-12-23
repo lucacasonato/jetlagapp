@@ -15,6 +15,7 @@ import {
 } from "./game/state.ts";
 import { type RunEvent, runVisibility } from "./run/state.ts";
 import { type ScoringEvent, scoringVisibility } from "./score/settlement.ts";
+import { type QuestionEvent, questionVisibility } from "./questions/state.ts";
 import {
   createVisibility,
   type EventVisibility,
@@ -26,7 +27,8 @@ export type GameEvent =
   | GameLifecycleEvent
   | RunEvent
   | DeckEvent
-  | ScoringEvent;
+  | ScoringEvent
+  | QuestionEvent;
 
 export const gameVisibility: EventVisibility<GameEvent> = createVisibility<
   GameEvent
@@ -35,4 +37,5 @@ export const gameVisibility: EventVisibility<GameEvent> = createVisibility<
   runVisibility,
   deckVisibility,
   scoringVisibility,
+  questionVisibility,
 ));

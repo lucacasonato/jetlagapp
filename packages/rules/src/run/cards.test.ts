@@ -79,7 +79,10 @@ function setup(
     deck,
     curseLocked: () => false,
   };
-  const machine = createPlayMachine(stations, port);
+  const machine = createPlayMachine(
+    stations,
+    port === undefined ? {} : { cards: port },
+  );
   const clock = new FakeClock(T0);
   const sim = new Simulation(
     machine,
