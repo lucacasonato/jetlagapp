@@ -573,6 +573,13 @@
           ]
         }
       },
+      "packages/i18n": {
+        "packageJson": {
+          "dependencies": [
+            "npm:messageformat@4.1.0"
+          ]
+        }
+      },
       "packages/rules": {
         "packageJson": {
           "dependencies": [
@@ -613,6 +620,13 @@
         "packageJson": {
           "dependencies": [
             "npm:aws4fetch@1.0.20"
+          ]
+        }
+      },
+      "tools/i18n": {
+        "packageJson": {
+          "dependencies": [
+            "npm:messageformat@4.1.0"
           ]
         }
       }

@@ -26,7 +26,8 @@
       "PLAN.md",
       "pnpm-lock.yaml",
       "packages/tokens/src/generated",
-      "packages/tokens/dist"
+      "packages/tokens/dist",
+      "tools/i18n/fixtures/sample.generated.ts"
     ]
   },
   "lint": {
@@ -34,6 +35,7 @@
     "exclude": [
       "plan",
       "rules",
+      "tools/i18n/fixtures/sample.generated.ts",
       "packages/tokens/src/generated",
       "packages/tokens/dist"
     ]

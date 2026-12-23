@@ -1,6 +1,37 @@
 import { expect, test } from "vitest";
 import * as mod from "./index.ts";
 
-test("@jetlag/i18n loads", () => {
-  expect(Object.keys(mod)).toEqual([]);
+test("@jetlag/i18n exports the runtime and the :jl:* functions", () => {
+  expect(Object.keys(FUNCTIONS_OF(mod)).sort()).toEqual([
+    "FUNCTIONS",
+    "MsgError",
+    "Out",
+    "ev",
+    "formatDatetime",
+    "formatDistance",
+    "formatDuration",
+    "implicit",
+    "integer",
+    "jlDatetime",
+    "jlDistance",
+    "jlDuration",
+    "localeUnits",
+    "number",
+    "offset",
+    "percent",
+    "pick",
+    "plain",
+    "string",
+  ]);
 });
+
+test("every registry entry names an exported implementation", () => {
+  const exports = mod as unknown as Record<string, unknown>;
+  for (const spec of Object.values(mod.FUNCTIONS)) {
+    expect(typeof exports[spec.impl]).toBe("function");
+  }
+});
+
+function FUNCTIONS_OF<T extends object>(m: T): T {
+  return m;
+}

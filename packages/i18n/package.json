@@ -4,9 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./reference": "./src/reference.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jetlag/rules": "workspace:*",
+    "@jetlag/time": "workspace:*",
+    "messageformat": "4.1.0"
   }
 }

@@ -258,7 +258,17 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  packages/i18n: {}
+  packages/i18n:
+    dependencies:
+      '@jetlag/rules':
+        specifier: workspace:*
+        version: link:../rules
+      '@jetlag/time':
+        specifier: workspace:*
+        version: link:../time
+      messageformat:
+        specifier: 4.1.0
+        version: 4.1.0
 
   packages/map: {}
 
@@ -326,6 +336,21 @@ importers:
       aws4fetch:
         specifier: 1.0.20
         version: 1.0.20
+
+  tools/i18n:
+    dependencies:
+      '@jetlag/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@jetlag/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      '@jetlag/time':
+        specifier: workspace:*
+        version: link:../../packages/time
+      messageformat:
+        specifier: 4.1.0
+        version: 4.1.0
 
 packages:
 
@@ -1112,6 +1137,10 @@ packages:
 
   memfs@4.80.1:
     resolution: {integrity: sha512-TpBOB/np/5Uw1c9Z+NHhrbVVrnvfGyUMM0imlMaMB8pe3glseKeHDPFViNsg59tnoeAI6ubHCs3tWdzqBq3YdQ==}
+
+  messageformat@4.1.0:
+    resolution: {integrity: sha512-ZLId0BYfsNhC6/MRwVFw1yTLgG9cbJwfTsjYSS2C59PdfJWVRsX7hthADvsXefBtTg2FKso0VAJmMJJOtnJ75w==}
+    engines: {node: ^20.19 || ^22.12 || >=24}
 
   minimatch@11.0.21:
     resolution: {integrity: sha512-MhIDAXkYLC3dd86HJ0tXjjwa1f0KqNG9God8K4clEF1RoSPN2ewMH9qbglXX2r/ik/S1ihBgFUWYVre2jwTpVg==}
@@ -2052,6 +2081,8 @@ snapshots:
       thingies: 2.6.1(tslib@2.9.1)
       tree-dump: 1.1.0(tslib@2.9.1)
       tslib: 2.9.1
+
+  messageformat@4.1.0: {}
 
   minimatch@11.0.21:
     dependencies:

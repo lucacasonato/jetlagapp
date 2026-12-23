@@ -1,0 +1,12 @@
+{
+  "name": "@jetlag/i18n-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jetlag/i18n": "workspace:*",
+    "@jetlag/rules": "workspace:*",
+    "@jetlag/time": "workspace:*",
+    "messageformat": "4.1.0"
+  }
+}
