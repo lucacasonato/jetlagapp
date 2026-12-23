@@ -13,6 +13,7 @@ import {
 } from "./deck-builder.ts";
 import type { DeckConfig, MapDeckInput } from "./deck-builder.ts";
 import {
+  BALANCED_BASE_CURSES,
   BALANCED_EXPANSION_CURSES,
   DECK_PRESET_IDS,
   presetDeck,
@@ -209,31 +210,46 @@ describe("presets", () => {
     }
   });
 
-  test("balanced curated curses need no map layer, seeker count or advice", () => {
-    for (const id of BALANCED_EXPANSION_CURSES) {
-      const c = EXPANSION_CARDS.find((x) => x.id === id);
-      expect(c?.mapDependencies, id).toBeUndefined();
-      expect(c?.minSeekers, id).toBeUndefined();
-      expect(c?.removalAdvice, id).toBeUndefined();
+  test("balanced curated base curse list is 12 valid base curses", () => {
+    expect(BALANCED_BASE_CURSES).toHaveLength(12);
+    expect(new Set(BALANCED_BASE_CURSES).size).toBe(12);
+    const curses = new Set(
+      BASE_CARDS.filter((c) => c.kind === "curse").map((c) => c.id),
+    );
+    for (const id of BALANCED_BASE_CURSES) {
+      expect(curses.has(id), id).toBe(true);
     }
   });
 
-  test("balanced removes as many base curses as it adds expansion curses", () => {
+  test("balanced curated curses need no map layer, seeker count or advice", () => {
+    for (const id of [...BALANCED_BASE_CURSES, ...BALANCED_EXPANSION_CURSES]) {
+      const c = ALL_CARDS.find((x) => x.id === id);
+      expect(c, id).toBeDefined();
+      expect(c?.mapDependencies, id).toBeUndefined();
+      expect(c?.minSeekers, id).toBeUndefined();
+      expect(c?.removalAdvice, id).toBeUndefined();
+      expect(c?.privacyFlag, id).toBeUndefined();
+    }
+  });
+
+  test("balanced keeps 12 base and 24 expansion curses", () => {
     const { config } = presetDeck("base_expansion_balanced");
     const curses = (set: string) =>
       ALL_CARDS.filter((c) => c.set === set && c.kind === "curse").reduce(
         (n, c) => n + (count(config, c.id) ?? 0),
         0,
       );
+    expect(curses("base")).toBe(12);
     expect(curses("expansion1")).toBe(24);
-    expect(curses("base")).toBe(0);
   });
 
-  test("balanced ratio", () => {
+  test("balanced ratio has 25% curses, give or take one point", () => {
     const { config } = presetDeck("base_expansion_balanced");
     const r = deckRatio(config);
-    expect(r.counts).toEqual({ timeBonus: 67, powerup: 39, curse: 24 });
-    expect(r.total).toBe(130);
+    expect(r.counts.curse).toBe(36);
+    expect(r.share.curse).toBeGreaterThanOrEqual(0.24);
+    expect(r.share.curse).toBeLessThanOrEqual(0.26);
+    expect(r.total).toBe(r.counts.timeBonus + r.counts.powerup + 36);
   });
 
   test("balanced stays valid under a map without optional layers", () => {

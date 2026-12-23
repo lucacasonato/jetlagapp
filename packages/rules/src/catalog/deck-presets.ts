@@ -20,9 +20,33 @@ export const PRESET_SETS: Readonly<Record<DeckPresetId, readonly CardSet[]>> = {
 };
 
 /**
- * The expansion curses that the balanced preset keeps. Chosen to avoid
- * cards that need a particular map layer, a second seeker, money, the
- * home address, a car-mode rewrite, Google ratings or props.
+ * The base curses that the balanced preset keeps: 12 of 24. Both curated
+ * lists leave out curses that need a map layer (bridge troll, water weight),
+ * Street View or car mode (unguided tourist, u-turn), money (impressionable
+ * consumer, egg partner, mediocre travel agent, distant cuisine), props
+ * (lemon phylactery, cairn rocks, labyrinth paper, ransom note print), two
+ * seekers or the hider's home address (none in base). Dice are rolled in the
+ * app, so dice curses stay.
+ */
+export const BALANCED_BASE_CURSES: readonly CardDefId[] = [
+  "curse_zoologist",
+  "curse_endless_tumble",
+  "curse_hidden_hangman",
+  "curse_overflowing_chalice",
+  "curse_luxury_car",
+  "curse_jammed_door",
+  "curse_urban_explorer",
+  "curse_right_turn",
+  "curse_bird_guide",
+  "curse_spotty_memory",
+  "curse_drained_brain",
+  "curse_gamblers_feet",
+];
+
+/**
+ * The expansion curses that the balanced preset keeps: 24 of 48. Chosen
+ * with the same filter as the base list, plus car-mode rewrites and Google
+ * ratings.
  */
 export const BALANCED_EXPANSION_CURSES: readonly CardDefId[] = [
   "x_curse_five_minute_king",
@@ -60,9 +84,9 @@ export type PresetDeck = {
 const isCurse = (c: CardDef) => c.kind === "curse";
 
 /**
- * The deck a preset gives for a pinned map. Balanced keeps every expansion
- * time bonus, powerup and neutral card and the curated curses, and removes
- * as many base curses as it adds expansion curses, in catalog order.
+ * The deck a preset gives for a pinned map. Balanced keeps every time bonus,
+ * powerup and neutral card of both sets and only the curated curses: 12 base
+ * and 24 expansion, about 25% of the deck (rules/04_hiding/08).
  */
 export function presetDeck(
   id: DeckPresetId,
@@ -72,17 +96,11 @@ export function presetDeck(
   const sets = PRESET_SETS[id];
   const { config, advisories } = composeDeck(sets, map, catalog);
   if (id !== "base_expansion_balanced") return { sets, config, advisories };
-  const kept = new Set(BALANCED_EXPANSION_CURSES);
-  const expansionOut = catalog.filter((c) =>
-    c.set === "expansion1" && isCurse(c) && !kept.has(c.id)
-  );
-  const baseOut = catalog.filter((c) => c.set === "base" && isCurse(c)).slice(
-    0,
-    kept.size,
-  );
+  const kept = new Set([...BALANCED_BASE_CURSES, ...BALANCED_EXPANSION_CURSES]);
+  const out = catalog.filter((c) => isCurse(c) && !kept.has(c.id));
   return {
     sets,
-    config: removeDefs(config, [...expansionOut, ...baseOut].map((c) => c.id)),
+    config: removeDefs(config, out.map((c) => c.id)),
     advisories,
   };
 }
