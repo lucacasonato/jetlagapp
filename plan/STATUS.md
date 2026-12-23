@@ -9,10 +9,13 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 17 / 136
-- Review: 6
-- In progress: 1
+- Done: 20 / 136
+- Merging (reviewed, queued for the merge worker): 7
+- In progress: 5
 - Blocked: 1 (partly)
+
+Merging is done by a dedicated merge worker; the coordinator reviews and
+starts tasks.
 
 ## Tasks
 
@@ -32,13 +35,23 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 | `RULES-03a` | Rules | done | #13 | Map layer ids shared with questions (`map-layers.ts`). `post_office` id to be added with RULES-03b. |
 | `PLAT-03` | Platform | done | #14 | Local S3 is versitygw (beat Garage and SeaweedFS on native TLS and CORS). `pnpm dev:setup` has been run on the dev machine. |
 | `RULES-04` | Rules | done | #15 | Positions on pause/day end moved into owner-only `ResumePositionPinned` events. |
-| `NAT-01` | Native A | review | | App id `dev.lcas.jetlagapp`. Debug and release build on Xcode 26.2 and Android SDK 37. |
-| `SRV-03` | Server | review | | oRPC 1.17.4; policy on every route enforced at type level and startup. |
-| `DS-02` | Design system | review | | Storybook 11 with triptych and toggles. Linux visual baselines must be generated in CI on first run. |
-| `GEO-01` | Geo | review | | Karney geodesics, kdbush/flatbush indexes, bundle reader. |
-| `I18N-01` | Client | review | | MF2 compiler and runtime; golden tests pass in Deno, Vitest and real Chrome. |
-| `PLAT-05` | Platform | blocked (partly) | | Railway project `jetlagapp` created (EU West): staging and production, `api` service, volume, 5 buckets; staging serves `/readyz`. `main` → staging auto-deploy needs the Railway GitHub app granted access to the repo. Production can't start until real drivers exist. |
-| `GEO-02` | Geo | in progress | | |
+| `NAT-01` | Native A | merging | | App id `dev.lcas.jetlagapp`. Debug and release build on Xcode 26.2 and Android SDK 37. |
+| `SRV-03` | Server | merging | | oRPC 1.17.4; policy on every route enforced at type level and startup. |
+| `DS-02` | Design system | done | #19 | Storybook 11 with triptych and toggles. Linux visual baselines are generated in CI on first run. |
+| `GEO-01` | Geo | done | #16 | Karney geodesics, kdbush/flatbush indexes, bundle reader. |
+| `I18N-01` | Client | done | #17 | MF2 compiler and runtime. CI failure fixed: golden tests no longer depend on ICU data; Deno pinned to 2.9.5. |
+| `PLAT-05` | Platform | merging | | Railway project `jetlagapp` (EU West): staging and production, `api` service, volume, 5 buckets; staging serves `/readyz`. Railway GitHub app now has repo access; after merge the worker attaches `main` → staging auto-deploy. Production can't start until real drivers exist. |
+| `GEO-02` | Geo | done | #18 | 277 golden answer cases; run as GEO-03/04 implement answers. |
+
+| `RULES-03b` | Rules | merging | | 80 expansion cards and presets. Balanced preset rule needs product owner confirmation. |
+| `RULES-05` | Rules | merging | | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |
+| `TEST-01a` | Geo | merging | | Fixtures; map loader needs an alias in Storybook (DS-03 to check). |
+| `SRV-04` | Server | merging | | Actors, scheduler, sim clock, outage-grace hook. Which timers get grace is still open (PLAN Q19). |
+| `MAP-02` | Maps | in progress | | |
+| `I18N-02` | Platform | in progress | | |
+| `GEO-03` | Geo | in progress | | |
+| `I18N-04` | Content | in progress | | Agent drafts from the rulebook transcription; all messages `draft` for product owner review. |
+| `I18N-05` | Content | in progress | | Same as I18N-04. |
 | `PLAT-04` | Platform | waiting | | Needs `NAT-01` merged. |
 
 Note: three earlier PRs (#1, #6) were closed rather than merged: #1 was
@@ -47,5 +60,4 @@ SRV-02 and RULES-03a PRs.
 
 ## Waiting on the product owner
 
-- Railway: grant the Railway GitHub app access to `lucacasonato/jetlagapp`
-  (Railway → Account settings → Integrations), for staging auto-deploy.
+- Balanced expansion preset rule (RULES-03b), hiding-spot correction distance (PLAN Q8), and which timers get outage grace (PLAN Q19).
