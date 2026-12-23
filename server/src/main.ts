@@ -98,6 +98,10 @@ async function main(): Promise<void> {
   const streams = new StreamStore(storage.main);
   const directory = runtimeDirectory(games, (state) => state);
   const members = rooms ?? { membershipOf: () => undefined };
+  // TODO(SRV-13): the feed (`FeedService`, server/src/feed) needs a runtime on
+  // the play machine. Wire it with `runtimeFeedGames` and pass
+  // `feed: { games, members }` to `startServer`; until then the feed routes
+  // answer 503.
   const gateway = new RealtimeGateway({
     clock: time.clock,
     scheduler: time.scheduler,

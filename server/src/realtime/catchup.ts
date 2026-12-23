@@ -48,6 +48,18 @@ export class StreamCatchup implements StreamCatchupService {
     };
   }
 
+  /**
+   * The streams the user reads in a game: the class stream and their own. For
+   * the media audience, which follows what the streams hold. `undefined` when
+   * the user has no access.
+   */
+  async streamsOf(
+    gameId: string,
+    userId: string,
+  ): Promise<readonly string[] | undefined> {
+    return (await this.#bind(userId, gameId))?.streams;
+  }
+
   async page(input: {
     userId: string;
     gameId: string;

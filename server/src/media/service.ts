@@ -26,6 +26,7 @@ import {
   type PresignedUrl,
 } from "../drivers/s3.ts";
 import { originalKey, thumbKey } from "./keys.ts";
+import { zWaveform } from "./protocol.ts";
 import type { MediaRecord, MediaStore } from "./store.ts";
 
 /** Key of the processed file in `MediaRecord.derivedKeys`. */
@@ -45,8 +46,23 @@ const PURPOSES_WITH_GAME: Record<
   avatar: "never",
 };
 
+/**
+ * Who may see the files of a game. A file is as visible as the event that
+ * names it (a hider-team message or hider-only evidence is in no seeker's
+ * stream), so the file is too (05 §4.5).
+ */
+export interface MediaAudience {
+  /** May this user see an event that holds the file? Called for game files. */
+  canSee(userId: string, record: MediaRecord): Promise<boolean>;
+}
+
 export interface MediaServiceOptions {
   storage: ObjectStorage;
+  /**
+   * Without it, game files are visible to their owner only: a file is never
+   * shown on a guess about which event it belongs to.
+   */
+  audience?: MediaAudience;
   store: MediaStore;
   clock: Clock;
   /** How long upload URLs live (05 §3.4 step 5). */
@@ -120,6 +136,10 @@ export interface MediaView {
   status: MediaStatus;
   mime: string | null;
   bytes: number | null;
+  width: number | null;
+  height: number | null;
+  duration: Temporal.Duration | null;
+  waveform: number[] | null;
   createdAt: Temporal.Instant;
   committedAt: Temporal.Instant | null;
   thumb: { url: string; expiresAt: Temporal.Instant } | null;
@@ -140,6 +160,7 @@ export class MediaService {
   readonly #downloadExpiry: Temporal.Duration;
   readonly #partSize: number;
   readonly #singleMax: number;
+  readonly #audience: MediaAudience | undefined;
   /** One `complete` per file at a time, so a retry waits for the first. */
   readonly #completing = new Map<string, Promise<MediaStatus>>();
 
@@ -153,6 +174,7 @@ export class MediaService {
       Temporal.Duration.from({ minutes: 15 });
     this.#partSize = options.partSize ?? MULTIPART_PART_SIZE;
     this.#singleMax = options.singleUploadMaxBytes ?? SINGLE_UPLOAD_MAX_BYTES;
+    this.#audience = options.audience;
   }
 
   /** Records the receipt time of the intent that uses this file. */
@@ -558,8 +580,6 @@ export class MediaService {
     if (record.ownerUserId === userId) return true;
     // Others see a file once an intent has committed it, and never one that
     // was rejected.
-    // TODO(SRV-11): per-event visibility, so hider-team-only media stays
-    // hidden from seekers (05 §4.5).
     if (
       record.gameId === null || record.committedAt === null ||
       record.status === "rejected"
@@ -567,7 +587,10 @@ export class MediaService {
       return false;
     }
     const roles = await access.gameRoles?.(userId, record.gameId);
-    return roles?.member === true;
+    if (roles?.member !== true) return false;
+    // Membership is not enough: a hider-team chat file or hider-only evidence
+    // never reaches a seeker or a spectator (05 §4.5).
+    return await this.#audience?.canSee(userId, record) === true;
   }
 
   async get(
@@ -625,11 +648,35 @@ export class MediaService {
         : record.status,
       mime: record.mime,
       bytes: record.bytes,
+      width: record.width,
+      height: record.height,
+      duration: record.duration,
+      waveform: await this.waveformOf(record),
       createdAt: record.createdAt,
       committedAt: record.committedAt,
       thumb,
       download,
     };
+  }
+
+  /**
+   * The peaks of a processed voice message. The worker keeps them in a small
+   * file next to the audio (`derived.waveform`), so this reads that file.
+   * `null` for anything else, or if the file is missing or damaged.
+   */
+  async waveformOf(record: MediaRecord): Promise<number[] | null> {
+    const key = record.derivedKeys?.["waveform"];
+    if (record.status !== "ready" || key === undefined) return null;
+    try {
+      const object = await this.#storage.get(key);
+      if (object === null) return null;
+      const parsed = zWaveform.safeParse(
+        JSON.parse(await new Response(object.body).text()),
+      );
+      return parsed.success ? parsed.data.peaks : null;
+    } catch {
+      return null;
+    }
   }
 
   async #presignGet(key: string, expires: Temporal.Duration) {

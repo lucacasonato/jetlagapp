@@ -330,4 +330,18 @@ export const notificationPolicy: NotificationPolicy = {
   ClockAdjusted: inApp,
   DisputeOpened: inApp,
   DisputeResolved: inApp,
+  // -- Feed and chat (SRV-11) ----------------------------------------------
+  // In-app only for now. Team and Seekers chat reaches members through their
+  // own streams, not a class stream, so these rules only ever see Everyone.
+  // TODO(notifications): N35 (message, mention, reaction) needs `push.chat_*`
+  // messages in the catalog and a rule over the member's own stream. A chat
+  // text never goes on a lock screen as it is.
+  MessagePosted: inApp,
+  MessageEdited: quiet,
+  MessageDeleted: quiet,
+  ReactionAdded: quiet,
+  ReactionRemoved: quiet,
+  ChannelRead: quiet,
+  VoicePlayed: quiet,
+  MediaReady: quiet,
 };

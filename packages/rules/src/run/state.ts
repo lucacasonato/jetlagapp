@@ -23,6 +23,12 @@ import {
   type CorrectionsState,
   emptyCorrections,
 } from "../corrections/state.ts";
+import {
+  emptyFeed,
+  type FeedEvent,
+  type FeedIntent,
+  type FeedState,
+} from "../feed/state.ts";
 import type { RunScore } from "../score/score.ts";
 import type {
   ScoringEvent,
@@ -209,13 +215,21 @@ export interface PlayState {
   runs: readonly RunRecord[];
   /** Corrections and disputes (RULES-13). */
   corrections: CorrectionsState;
+  /** Chat and its markers. Not tied to a run (03 §6). */
+  feed: FeedState;
 }
 
 export function initialPlayState(
   game: GameState,
   settings: RunSettings,
 ): PlayState {
-  return { game, settings, runs: [], corrections: emptyCorrections() };
+  return {
+    game,
+    settings,
+    runs: [],
+    corrections: emptyCorrections(),
+    feed: emptyFeed(),
+  };
 }
 
 export function currentRun(state: PlayState): RunRecord | undefined {
@@ -390,7 +404,8 @@ export type PlayEvent =
   | QuestionEvent
   | CurseEvent
   | PowerupEvent
-  | CorrectionEvent;
+  | CorrectionEvent
+  | FeedEvent;
 
 // ---------------------------------------------------------------------------
 // Intents. The actor is the intent's membership (`ctx.actor`).
@@ -443,7 +458,8 @@ export type PlayIntent =
   | QuestionIntent
   | CurseIntent
   | PowerupIntent
-  | CorrectionIntent;
+  | CorrectionIntent
+  | FeedIntent;
 
 export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   RunIntent["type"]

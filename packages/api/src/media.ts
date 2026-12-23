@@ -2,7 +2,7 @@
 // file when it creates the media record, then uploads straight to the bucket
 // with presigned URLs. Uploads of 8 MiB or less are one PUT, larger ones are
 // S3 multipart uploads that can be resumed with `ListParts`.
-import { zInstant } from "@jetlag/time";
+import { zDuration, zInstant } from "@jetlag/time";
 import { z } from "zod";
 import { problemErrors, route } from "./contract.ts";
 
@@ -178,6 +178,13 @@ export const zMediaView = z.object({
   status: z.enum(MEDIA_STATUSES),
   mime: z.string().nullable(),
   bytes: z.number().int().nullable(),
+  /** Pixels of the processed image or video. `null` until the worker is done. */
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+  /** Length of a processed video or voice message. */
+  duration: zDuration.nullable(),
+  /** About 100 peaks, 0 to 255, of a processed voice message. */
+  waveform: z.array(z.number().int().min(0).max(255)).nullable(),
   createdAt: zInstant,
   committedAt: zInstant.nullable(),
   /** Short-lived presigned GET of the preview, if it is uploaded. */

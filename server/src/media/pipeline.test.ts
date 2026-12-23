@@ -61,7 +61,13 @@ function rig(
   work: string,
   options: { fetchFn?: typeof fetch } = {},
 ): Rig {
-  const f = createFixture({ name: "fake S3", fake: true });
+  // Who sees a file is the feed's rule (it follows the event that names the
+  // file, see `server/src/feed`). Here the intent that committed it stands in.
+  const f = createFixture({ name: "fake S3", fake: true }, {
+    audience: {
+      canSee: (_user, file) => Promise.resolve(file.committedAt !== null),
+    },
+  });
   const store = new MediaStore(f.db.main);
   const queue = new JobQueue(f.db.main);
   const log: string[] = [];
