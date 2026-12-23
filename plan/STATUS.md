@@ -1,17 +1,43 @@
 # Implementation status
 
-Tracks tasks from `plan/06_work_breakdown.md`. Updated by the coordinator.
+Tracks tasks from `plan/06_work_breakdown.md`. Updated by the coordinator
+whenever a task changes state. A task starts as soon as all its dependencies
+are merged (not wave by wave).
 
 States: `in progress` (worker assigned), `review` (worker done, coordinator
 checking), `done` (merged to `main`), `blocked` (reason in notes).
 
-| Task | State | Notes |
-|---|---|---|
-| `PLAT-01` | done | PR #1. Added `.claude/` to `.gitignore` in review (worktrees live there). |
-| `RULES-01` | done | PR #3. Added `@noble/hashes` (sync HMAC-SHA256 that also runs in browsers, for seed verification). Open data question: metric value for "found" distance (rules only say 5 ft); placeholder 1.5 m. |
-| `SRV-01` | review | [Server]. Rebased; worker switching to `@jetlag/time` `Clock`. |
-| `MAP-01` | in progress | [Maps]. Contract in `packages/geo/src/format/` (`@jetlag/geo/format`), generator in `pipelines/maps/synthetic/` (coordinator decision, the plan named no package). |
-| `CLI-03` | in progress | [Native A] |
-| `DS-01` | in progress | [Design system] |
-| `PLAT-02` | done | PR #2. Rules cover `.ts`/`.tsx`. Svelte versions of the UI text/style rules move to `DS-03` (first `.svelte` component). |
-| `NAT-01` | blocked | Waiting for Android SDK platform 37 on the dev machine. |
+## Summary
+
+- Done: 8 / 134
+- In progress: 12
+- Blocked: 0
+
+## Tasks
+
+| Task | Lane | State | PR | Notes |
+|---|---|---|---|---|
+| `PLAT-01` | Platform | done | #1 | Added `.claude/` to `.gitignore` in review (worktrees live there). |
+| `PLAT-02` | Platform | done | #2 | Rules cover `.ts`/`.tsx`. Svelte versions of the UI text/style rules move to `DS-03`. |
+| `RULES-01` | Rules | done | #3 | Added `@noble/hashes` (sync HMAC-SHA256 in browsers, for seed verification). Metric "found" distance is a 1.5 m placeholder (rules only say 5 ft). |
+| `SRV-01` | Server | done | #4 | Switched to `@jetlag/time` `Clock` after RULES-01 landed. |
+| `CLI-03` | Native A | done | #5 | Found a gap: no task covers the web service worker (push taps, offline shell). Proposed `CLI-05`, awaiting approval. |
+| `MAP-01` | Maps | done | #7 | Contract in `@jetlag/geo/format`, generator in `pipelines/maps/synthetic/`. Bundle is canonical JSON + gzip (per 05; 02 said protobuf/FlatBuffers, awaiting confirmation). Layer files listed as absent for now. |
+| `DS-01` | Design system | done | #8 | Six plan colour values miss their own contrast targets; recorded as known failures in the test. Fix awaiting approval. |
+| `NAT-01` | Native A | in progress | | |
+| `I18N-01` | Client | in progress | | |
+| `SRV-02` | Server | in progress | | |
+| `SRV-03` | Server | in progress | | |
+| `RULES-02` | Rules | in progress | | |
+| `RULES-03a` | Rules | in progress | | |
+| `RULES-04` | Rules | in progress | | |
+| `RULES-12` | Rules | in progress | | |
+| `GEO-01` | Geo | in progress | | |
+| `GEO-02` | Geo | in progress | | |
+| `DS-02` | Design system | in progress | | |
+| `PLAT-03` | Platform | in progress | | Picks the local S3 server (PLAN Q23) by testing candidates. |
+
+## Waiting on the product owner
+
+- `PLAT-05` (Railway environments): needs Railway project access.
+- Decisions: DS-01 colour fixes, `CLI-05` web service worker task, MAP-01 bundle encoding (see notes above).
