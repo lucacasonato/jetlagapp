@@ -2,8 +2,8 @@
 // main.db. A device registers on every app start, so the token and the locale
 // stay fresh. A dead token is cleared when a provider says so.
 //
-// TODO(SRV-03): `PUT /v1/me/devices/{deviceId}/push` calls `registerPush`
-// once the API contract helpers exist.
+// `PUT /v1/me/devices/{deviceId}/push` calls `registerPush` through
+// `SessionService.registerPush`.
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { PushPlatform, PushTarget } from "../drivers/push.ts";

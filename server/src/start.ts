@@ -1,4 +1,5 @@
 import type { Clock } from "@jetlag/time";
+import type { Auth } from "./auth/mod.ts";
 import type { Config } from "./config.ts";
 import type { Storage } from "./db/mod.ts";
 import { createClock, createDrivers, type Drivers } from "./drivers/mod.ts";
@@ -34,6 +35,8 @@ export function startServer(
     /** The databases. With `S3_*` set, they back the media routes. */
     storage?: Storage;
     sink?: (line: string) => void;
+    /** Accounts and sessions, built on the same clock and database as the rest. */
+    auth?: Auth;
   } = {},
 ): RunningServer {
   const clock = options.clock ?? createClock(config);
@@ -73,6 +76,7 @@ export function startServer(
     readiness: options.readiness,
     mapBuilds,
     api: { clock, ...(media && { media }) },
+    ...(options.auth === undefined ? {} : { auth: options.auth }),
   });
 
   const tls = config.tls && {

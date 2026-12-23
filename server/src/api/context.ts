@@ -1,12 +1,16 @@
 import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
 import type { MediaService } from "../media/service.ts";
+import type { Auth } from "../auth/mod.ts";
 import type { IdempotencyStore } from "./idempotency.ts";
 
-/** A signed-in person. Sessions are AUTH-01. */
+/** A signed-in person, identified by the session behind the access token. */
 export interface UserPrincipal {
   kind: "user";
   userId: string;
+  sessionId: string;
+  /** The install of the session. */
+  deviceId: string | null;
   emailVerified: boolean;
   entitlements: readonly Entitlement[];
   adminScopes: readonly AdminScope[];
@@ -25,7 +29,6 @@ export type Principal = UserPrincipal | ScopedTokenPrincipal;
 /**
  * Turns a request into a principal, or `null` when it carries no valid
  * credentials. It must not throw for bad credentials.
- * TODO(AUTH-01): opaque access tokens and sessions.
  */
 export interface Authenticator {
   authenticate(request: Request): Promise<Principal | null>;
@@ -67,6 +70,8 @@ export interface ApiServices {
   clock: Clock;
   version: string;
   authenticator: Authenticator;
+  /** Accounts and sessions. Routes that need it answer 503 without it. */
+  auth?: Auth;
   access: AccessResolver;
   rateLimiter: RateLimiter;
   idempotency: IdempotencyStore;

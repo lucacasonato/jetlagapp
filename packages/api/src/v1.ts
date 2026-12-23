@@ -1,8 +1,17 @@
-// The v1 contract. SRV-03 only defines the machinery and two routes that prove
-// it. Resource routes (05 §4.2) are added by the tasks that own them.
+// The v1 contract. Resource routes (05 §4.2) are added by the tasks that own
+// them.
 import { zInstant } from "@jetlag/time";
 import { z } from "zod";
-import { defineContract, route } from "./contract.ts";
+import {
+  pushRegistration,
+  zDevice,
+  zOpaqueToken,
+  zProfile,
+  zProfileUpdate,
+  zSession,
+} from "./account.ts";
+import { defineContract, problemErrors, route } from "./contract.ts";
+import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
 
 export const contract = defineContract({
@@ -20,19 +29,79 @@ export const contract = defineContract({
     }),
   },
   media: mediaRoutes,
+  // Sign-in routes (email, passkey, Apple, Google) are AUTH-02 and AUTH-03.
+  auth: {
+    refresh: route({
+      method: "POST",
+      path: "/v1/auth/refresh",
+      summary: "Trade a refresh token for a new pair of tokens",
+      tags: ["auth"],
+      policy: { kind: "public", rateLimit: "public.sensitive" },
+      secretOutput: true,
+      input: z.object({ refreshToken: zOpaqueToken }),
+      output: zSession,
+      errors: problemErrors("auth.refresh_invalid"),
+    }),
+    logout: route({
+      method: "POST",
+      path: "/v1/auth/logout",
+      summary: "End the session of a refresh token",
+      tags: ["auth"],
+      policy: { kind: "public", rateLimit: "public.sensitive" },
+      secretOutput: true,
+      input: z.object({ refreshToken: zOpaqueToken }),
+      output: z.object({}),
+    }),
+  },
   me: {
-    // TODO(AUTH-01): the full profile.
     get: route({
       method: "GET",
       path: "/v1/me",
       summary: "The signed-in user",
       tags: ["me"],
       policy: { kind: "user", verified: true },
-      output: z.object({
-        userId: z.string(),
-        emailVerified: z.boolean(),
-      }),
+      output: zProfile,
     }),
+    update: route({
+      method: "PATCH",
+      path: "/v1/me",
+      summary: "Change the display name, avatar, locale or units",
+      tags: ["me"],
+      policy: { kind: "user", verified: true, rateLimit: "user.default" },
+      input: zProfileUpdate,
+      output: zProfile,
+    }),
+    devices: {
+      list: route({
+        method: "GET",
+        path: "/v1/me/devices",
+        summary: "Devices with an active session",
+        tags: ["me"],
+        policy: { kind: "user", verified: true },
+        input: zPageQuery,
+        output: zPage(zDevice),
+      }),
+      revoke: route({
+        method: "DELETE",
+        path: "/v1/me/devices/{deviceId}",
+        summary: "Sign a device out",
+        tags: ["me"],
+        policy: { kind: "user", verified: true, rateLimit: "user.default" },
+        input: z.object({ deviceId: z.string() }),
+        output: z.object({ deviceId: z.string() }),
+        errors: problemErrors("device.not_found"),
+      }),
+      registerPush: route({
+        method: "PUT",
+        path: "/v1/me/devices/{deviceId}/push",
+        summary: "Register or refresh the push token of this device",
+        tags: ["me"],
+        policy: { kind: "user", verified: true, rateLimit: "user.default" },
+        input: pushRegistration({ deviceId: z.string() }),
+        output: z.object({ deviceId: z.string() }),
+        errors: problemErrors("device.not_found", "push.invalid_registration"),
+      }),
+    },
   },
 });
 
