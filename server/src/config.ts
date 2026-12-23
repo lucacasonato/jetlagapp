@@ -53,6 +53,10 @@ export interface Config {
   blobDir: string;
   /** Directory for `main.db` and `ephemeral.db` (the Railway volume in production). */
   dataDir: string;
+  /** Serve HTTPS with these PEM files (local stack). Unset means plain HTTP. */
+  tls?: { certFile: string; keyFile: string };
+  /** SMTP sink for `MAIL=mailpit`. */
+  smtp: { host: string; port: number };
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
 }
@@ -107,6 +111,11 @@ const envSchema = z.object({
   BLOB: driverVar("BLOB"),
   BLOB_DIR: z.string().min(1).default(".local/blobs"),
   DATA_DIR: z.string().min(1).default(".local/data"),
+  TLS_CERT_FILE: z.string().min(1).optional(),
+  TLS_KEY_FILE: z.string().min(1).optional(),
+  SMTP_HOST: z.string().min(1).default("localhost"),
+  SMTP_PORT: z.string().regex(/^\d+$/, "must be an integer").transform(Number)
+    .pipe(z.number().int().min(1).max(65535)).default(1025),
   OTEL_DENO: z.string().optional(),
 });
 
@@ -161,6 +170,17 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     }
     drivers[name] = value;
   }
+  if (
+    (parsed.TLS_CERT_FILE === undefined) !== (parsed.TLS_KEY_FILE === undefined)
+  ) {
+    issues.push({
+      code: "config.invalid",
+      variable: parsed.TLS_CERT_FILE === undefined
+        ? "TLS_CERT_FILE"
+        : "TLS_KEY_FILE",
+      message: "TLS_CERT_FILE and TLS_KEY_FILE must be set together",
+    });
+  }
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -177,6 +197,10 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     },
     blobDir: parsed.BLOB_DIR,
     dataDir: parsed.DATA_DIR,
+    tls: parsed.TLS_CERT_FILE !== undefined && parsed.TLS_KEY_FILE !== undefined
+      ? { certFile: parsed.TLS_CERT_FILE, keyFile: parsed.TLS_KEY_FILE }
+      : undefined,
+    smtp: { host: parsed.SMTP_HOST, port: parsed.SMTP_PORT },
     otelEnabled: parsed.OTEL_DENO === "true",
   };
 }

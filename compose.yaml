@@ -1,0 +1,36 @@
+# Third-party services for the local stack (05 §17.2). Our own services run
+# natively. Started by `pnpm dev:stack`; certificates come from `pnpm dev:setup`.
+name: jetlag-dev
+
+services:
+  # Local S3 (05 open question 20): versitygw, POSIX backend, TLS on 9443.
+  # Fixed development credentials, bound to loopback only.
+  s3:
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+    command:
+      - --port=:9443
+      - --cert=/tls/cert.pem
+      - --key=/tls/key.pem
+      - --health=/health
+      - --region=us-east-1
+      - --access=jetlag-dev
+      - --secret=jetlag-dev-secret
+      - posix
+      - /data
+    ports:
+      - "127.0.0.1:9443:9443"
+    volumes:
+      - ./.local/tls:/tls:ro
+      - s3-data:/data
+
+  # SMTP sink with a web UI and HTTP API.
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    environment:
+      MP_MAX_MESSAGES: "500"
+
+volumes:
+  s3-data:

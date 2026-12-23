@@ -604,6 +604,13 @@
             "npm:zod@4.6.7"
           ]
         }
+      },
+      "tools/dev-stack": {
+        "packageJson": {
+          "dependencies": [
+            "npm:aws4fetch@1.0.20"
+          ]
+        }
       }
     }
   }

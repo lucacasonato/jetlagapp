@@ -15,7 +15,7 @@ export interface BlobRange {
 
 /**
  * Object storage. Keys are `/`-separated paths without `.` or `..` segments.
- * TODO(PLAT-03): presigned multipart upload and GET live on the S3 driver.
+ * TODO(SRV-07a): presigned multipart upload and GET live on the S3 driver.
  */
 export interface BlobStore {
   put(

@@ -1,0 +1,204 @@
+import {
+  BUCKETS,
+  COMPOSE_FILE,
+  CORS_BUCKETS,
+  PORTS,
+  ROOT,
+  TLS,
+  URLS,
+} from "./config.ts";
+import { capture, run, waitFor } from "./proc.ts";
+import { seed } from "./seed.ts";
+import { ensureBucket, S3 } from "./s3.ts";
+
+export interface StackOptions {
+  /** Fixture set to load, or `null` to skip seeding. */
+  seed: string | null;
+}
+
+const compose = (...args: string[]) => ["compose", "-f", COMPOSE_FILE, ...args];
+
+/** Flags of `deno task dev:server`, run directly so the supervisor owns the process. */
+const API_ARGS = [
+  "run",
+  "--watch",
+  "--allow-net",
+  "--allow-env",
+  "--allow-read=.local",
+  "--allow-write=.local",
+  "server/src/main.ts",
+];
+
+async function requireFile(path: string, hint: string): Promise<void> {
+  try {
+    await Deno.stat(path);
+  } catch {
+    throw new Error(`${path} is missing. ${hint}`);
+  }
+}
+
+/** Pipes a child's output to ours with a prefix on each line. */
+function prefix(
+  name: string,
+  stream: ReadableStream<Uint8Array>,
+  sink: (text: string) => void,
+): Promise<void> {
+  return stream
+    .pipeThrough(new TextDecoderStream())
+    .pipeThrough(splitLines())
+    .pipeTo(
+      new WritableStream({ write: (line) => sink(`[${name}] ${line}\n`) }),
+    );
+}
+
+function splitLines(): TransformStream<string, string> {
+  let rest = "";
+  return new TransformStream({
+    transform(chunk, controller) {
+      rest += chunk;
+      const lines = rest.split("\n");
+      rest = lines.pop() ?? "";
+      for (const line of lines) controller.enqueue(line);
+    },
+    flush(controller) {
+      if (rest) controller.enqueue(rest);
+    },
+  });
+}
+
+/**
+ * `pnpm dev:stack`: starts the containers, waits for them, creates the
+ * buckets, starts the api, seeds and then supervises until Ctrl-C (05 §17.2).
+ */
+export async function stack(options: StackOptions): Promise<void> {
+  await requireFile(TLS.cert, "Run `pnpm dev:setup` first.");
+  try {
+    await capture("docker", ["info", "--format", "{{.ServerVersion}}"]);
+  } catch {
+    throw new Error("Docker isn't running. Start Docker or OrbStack first.");
+  }
+
+  const caCert = await Deno.readTextFile(TLS.ca);
+  const s3 = new S3({ endpoint: URLS.s3, caCert });
+  const encoder = new TextEncoder();
+  const out = (text: string) => Deno.stdout.writeSync(encoder.encode(text));
+  const err = (text: string) => Deno.stderr.writeSync(encoder.encode(text));
+
+  let api: Deno.ChildProcess | undefined;
+  let logs: Deno.ChildProcess | undefined;
+  let stopping = false;
+
+  const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
+    console.log("\nstopping");
+    try {
+      api?.kill("SIGTERM");
+    } catch {
+      // Already gone.
+    }
+    try {
+      logs?.kill("SIGTERM");
+    } catch {
+      // Already gone.
+    }
+    await run("docker", compose("down")).catch((e) => console.error(String(e)));
+    if (api) {
+      // `deno --watch` keeps running after the server has drained.
+      const timer = setTimeout(() => {
+        try {
+          api?.kill("SIGKILL");
+        } catch {
+          // Already gone.
+        }
+      }, 3000);
+      await api.status.catch(() => {});
+      clearTimeout(timer);
+    }
+    s3.close();
+  };
+
+  try {
+    console.log("starting containers");
+    await run("docker", compose("up", "-d", "s3", "mailpit"), { quiet: true });
+
+    await waitFor("s3", async () => {
+      const response = await s3.fetch(`${URLS.s3}/health`);
+      await response.body?.cancel();
+      if (!response.ok) throw new Error(`status ${response.status}`);
+    });
+    await waitFor("mailpit", async () => {
+      const response = await fetch(`${URLS.mailpit}/livez`);
+      await response.body?.cancel();
+      if (!response.ok) throw new Error(`status ${response.status}`);
+    });
+    for (const bucket of BUCKETS) {
+      await ensureBucket(s3, bucket, { cors: CORS_BUCKETS.includes(bucket) });
+    }
+    console.log(`buckets ready: ${BUCKETS.join(", ")}`);
+
+    logs = new Deno.Command("docker", {
+      args: compose("logs", "-f", "--no-log-prefix", "--tail=0", "s3"),
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    prefix("s3", logs.stdout, out).catch(() => {});
+    prefix("s3", logs.stderr, err).catch(() => {});
+
+    api = new Deno.Command("deno", {
+      args: API_ARGS,
+      cwd: ROOT,
+      env: {
+        APP_ENV: "local",
+        BLOB: "fs",
+        MAIL: "mailpit",
+        PORT: String(PORTS.api),
+        TLS_CERT_FILE: TLS.cert,
+        TLS_KEY_FILE: TLS.key,
+        SMTP_HOST: "localhost",
+        SMTP_PORT: String(PORTS.mailpitSmtp),
+      },
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    prefix("api", api.stdout, out).catch(() => {});
+    prefix("api", api.stderr, err).catch(() => {});
+    const exited = api.status.then((status) => {
+      if (!stopping) {
+        throw new Error(`api exited unexpectedly (code ${status.code})`);
+      }
+    });
+
+    const apiReady = waitFor("api", async () => {
+      const response = await s3.fetch(`${URLS.api}/readyz`);
+      await response.body?.cancel();
+      if (!response.ok) throw new Error(`status ${response.status}`);
+    });
+    await Promise.race([apiReady, exited]);
+
+    if (options.seed !== null) await seed(options.seed, { urls: URLS });
+
+    console.log(
+      [
+        "",
+        "stack is up",
+        `  api      ${URLS.api}`,
+        `  s3       ${URLS.s3}  (key jetlag-dev, buckets: ${
+          BUCKETS.join(", ")
+        })`,
+        `  mailpit  ${URLS.mailpit}  (SMTP localhost:${PORTS.mailpitSmtp})`,
+        "  Ctrl-C stops everything",
+        "",
+      ].join("\n"),
+    );
+
+    const signal = new Promise<void>((resolve) => {
+      for (const name of ["SIGINT", "SIGTERM"] as const) {
+        Deno.addSignalListener(name, resolve);
+      }
+    });
+    await Promise.race([signal, exited]);
+  } finally {
+    await shutdown();
+  }
+}

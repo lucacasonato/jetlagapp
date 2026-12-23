@@ -152,3 +152,27 @@ Deno.test("otelEnabled follows OTEL_DENO", () => {
     true,
   );
 });
+
+Deno.test("TLS files and SMTP settings", () => {
+  const plain = parseConfig({ APP_ENV: "local" });
+  assertEquals(plain.tls, undefined);
+  assertEquals(plain.smtp, { host: "localhost", port: 1025 });
+
+  const config = parseConfig({
+    APP_ENV: "local",
+    TLS_CERT_FILE: "cert.pem",
+    TLS_KEY_FILE: "key.pem",
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "2525",
+  });
+  assertEquals(config.tls, { certFile: "cert.pem", keyFile: "key.pem" });
+  assertEquals(config.smtp, { host: "127.0.0.1", port: 2525 });
+});
+
+Deno.test("TLS cert and key must be set together", () => {
+  const error = assertThrows(
+    () => parseConfig({ APP_ENV: "local", TLS_CERT_FILE: "cert.pem" }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), ["TLS_KEY_FILE"]);
+});

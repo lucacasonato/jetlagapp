@@ -15,8 +15,8 @@ export interface RunningServer {
 
 /**
  * Wires the drivers, logger and app from a validated config and starts
- * listening. Config problems are caught earlier, in `parseConfig`.
- * TODO(PLAT-03): TLS with the mkcert certificates on port 8443.
+ * listening. Config problems are caught earlier, in `parseConfig`. With
+ * `config.tls` set it serves HTTPS (the local stack uses mkcert certificates).
  */
 export function startServer(
   config: Config,
@@ -39,11 +39,19 @@ export function startServer(
   const drivers = createDrivers(config, clock);
   const app = createApp({ logger, readiness: options.readiness });
 
+  const tls = config.tls && {
+    cert: Deno.readTextFileSync(config.tls.certFile),
+    key: Deno.readTextFileSync(config.tls.keyFile),
+  };
   const server = Deno.serve({
     hostname: config.host,
     port: config.port,
+    ...tls,
     onListen: (addr) => {
-      logger.info("server.listening", { host: addr.hostname, port: addr.port });
+      logger.info("server.listening", {
+        host: addr.hostname,
+        port: addr.port,
+      });
     },
   }, app.handler);
 

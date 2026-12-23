@@ -8,6 +8,9 @@
     "node": ">=24"
   },
   "scripts": {
+    "dev:setup": "deno task dev:setup",
+    "dev:stack": "deno task dev:stack",
+    "dev:smoke": "deno task dev:smoke",
     "check": "pnpm check:fmt && pnpm check:lint && pnpm check:types && pnpm check:test",
     "check:fmt": "deno fmt --check",
     "check:lint": "deno lint",

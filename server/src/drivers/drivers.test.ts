@@ -12,6 +12,7 @@ import {
   MemoryBlobStore,
   MemoryMailer,
   RecordingPushProvider,
+  SmtpMailer,
   StubIdentityProvider,
 } from "./mod.ts";
 
@@ -191,6 +192,12 @@ Deno.test("createDrivers builds local drivers from config", () => {
     createClock(parseConfig({ APP_ENV: "test" })) === systemClock,
     true,
   );
+});
+
+Deno.test("MAIL=mailpit builds the SMTP mailer", () => {
+  const config = parseConfig({ APP_ENV: "local", MAIL: "mailpit" });
+  const drivers = createDrivers(config, systemClock);
+  assertEquals(drivers.mailer instanceof SmtpMailer, true);
 });
 
 Deno.test("createDrivers fails clearly for drivers that don't exist yet", () => {

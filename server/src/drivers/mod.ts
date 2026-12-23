@@ -2,7 +2,7 @@ import { type Clock, FakeClock, systemClock } from "@jetlag/time";
 import type { Config } from "../config.ts";
 import { type BlobStore, FsBlobStore, MemoryBlobStore } from "./blob.ts";
 import { type IdentityProvider, StubIdentityProvider } from "./identity.ts";
-import { type Mailer, MemoryMailer } from "./mailer.ts";
+import { type Mailer, MemoryMailer, SmtpMailer } from "./mailer.ts";
 import { type PushProvider, RecordingPushProvider } from "./push.ts";
 
 export * from "./blob.ts";
@@ -46,8 +46,9 @@ export function createDrivers(config: Config, clock: Clock): Drivers {
       memory: () => new MemoryBlobStore(),
       fs: () => new FsBlobStore(config.blobDir),
     }),
-    mailer: pick("MAIL", drivers.mail, {
+    mailer: pick<Mailer>("MAIL", drivers.mail, {
       memory: () => new MemoryMailer(now),
+      mailpit: () => new SmtpMailer({ ...config.smtp, now }),
     }),
     push: pick("PUSH", drivers.push, {
       local: () => new RecordingPushProvider(now),
