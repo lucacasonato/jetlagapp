@@ -7,4 +7,4 @@ checking), `done` (merged to `main`), `blocked` (reason in notes).
 
 | Task | State | Notes |
 |---|---|---|
-| `PLAT-01` | in progress | |
+| `PLAT-01` | done | PR #1. Added `.claude/` to `.gitignore` in review (worktrees live there). |
