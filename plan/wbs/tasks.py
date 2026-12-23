@@ -110,7 +110,7 @@ TASKS = [
      ["NAT-01"]),
     ("SPK-S7", "client", "S", "Spike S7: Temporal and MF2 runtime in WebViews",
      "05 §1.6, §2.6, §15.3",
-     "Rules engine and compiled MF2 messages give identical golden output on iOS 18 WKWebView (polyfill), current iOS, Android WebView and Deno.",
+     "Rules output and locale-free MF2 messages are identical on iOS 18 WKWebView (polyfill), current iOS, Android WebView and Deno, and compiled messages equal the reference runtime in each engine. Locale-formatted text may differ per platform.",
      ["NAT-01", "I18N-01", "RULES-01"]),
 
     # ---------------- I18N ----------------

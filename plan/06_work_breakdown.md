@@ -193,7 +193,7 @@ Total: 140 tasks (29 S, 87 M, 24 L) in 11 waves.
 | `SPK-S4` | Spike S4: 8 h background location soak | Native A (iOS-leaning) | M | 05 §1.6, §8.1 | *When In Use* only, iOS 18 and 27 and Android: 8 h pocket test meets the gap and battery criteria, or the fallback is decided. | `NAT-01` | 3 |
 | `SPK-S5` | Spike S5: native tab bar over the WebView | Native A (iOS-leaning) | S | 05 §1.4, §1.6 | No layout jump on show/hide or keyboard, correct glass over web content, no visible chrome lag on tab switch, correct safe areas on iPad and landscape. Or the web tab bar fallback is chosen. | `NAT-01` | 3 |
 | `SPK-S6` | Spike S6: live-update round trip | Native B (Android-leaning) | S | 05 §1.5–1.6 | A signed bundle from a bucket applies on cold start through our manifest, a forced boot failure rolls back, an incompatible bundle is never offered. | `NAT-01` | 3 |
-| `SPK-S7` | Spike S7: Temporal and MF2 runtime in WebViews | Client | S | 05 §1.6, §2.6, §15.3 | Rules engine and compiled MF2 messages give identical golden output on iOS 18 WKWebView (polyfill), current iOS, Android WebView and Deno. | `NAT-01`, `I18N-01` | 4 |
+| `SPK-S7` | Spike S7: Temporal and MF2 runtime in WebViews | Client | S | 05 §1.6, §2.6, §15.3 | Rules output and locale-free MF2 messages are identical on iOS 18 WKWebView (polyfill), current iOS, Android WebView and Deno, and compiled messages equal the reference runtime in each engine. Locale-formatted text may differ per platform. | `NAT-01`, `I18N-01` | 4 |
 
 ### RULES — Rules engine (`@jetlag/rules`)
 

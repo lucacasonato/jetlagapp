@@ -9,11 +9,11 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 55 / 141 tasks (plus CI and fix PRs)
-- Merging (PR open or queued): 6
+- Done: 57 / 141 tasks (plus CI and fix PRs)
+- Merging (PR open or queued): 8
 - In review: 0
-- In progress: 11
-- Waiting (dependencies or devices): 4
+- In progress: 13
+- Waiting (dependencies or devices): 3
 - Blocked: none
 
 Merging is done by a dedicated merge worker: it opens PRs for all reviewed tasks
@@ -45,22 +45,27 @@ and rebasing any that conflict. It reports each merge or failure.
 | `I18N-01` | Client | done | #17 | MF2 compiler and runtime. CI failure fixed: golden tests no longer depend on ICU data; Deno pinned to 2.9.5. |
 | `PLAT-05` | Platform | done | #25 | Railway project, staging and production, api with volume, 5 buckets. `main` → staging auto-deploy attached; first builds failed on the red-main type error (fixed by #35). A successful auto-deploy still needs confirming after #35. |
 | `GEO-02` | Geo | done | #18 | 277 golden answer cases; run as GEO-03/04 implement answers. |
-| `AUTH-01` | Server | merging | #71 | Accounts, sessions, refresh with reuse detection and idempotent retries (sealed 2-minute replay), devices, push route. Cookie transport for web is AUTH-02. |
+| `AUTH-01` | Server | done | #71 | Accounts, sessions, refresh with reuse detection and idempotent retries (sealed 2-minute replay), devices, push route. Cookie transport for web is AUTH-02. |
 | `SRV-05` | Server | merging | #70 | Realtime gateway; privacy test; new hider team never gets earlier runs' unrevealed events. Membership lookup waits for SRV-06. |
 | `SRV-07a` | Server | done | #66 | Presigned uploads with hash verification and resume; private downloads. Paths changed from `/{id}:complete` to `/{id}/complete` because oRPC can't route `:verb` suffixes (plan updated for all such paths). |
-| `PLAT-09` | Platform | merging |  | Error ingest, web capture, private source maps, resolve API, OTLP scrub relay that fails closed. Railway OTLP/JSON acceptance to verify after deploy. |
-| `RULES-08` | Rules | merging |  | Powerups and Move; seekers enter physical dice; randomized custom radar deadline starts on submit. Gap: a roll pending while the pool changes can't be released. |
+| `PLAT-09` | Platform | merging | #74 | Error ingest, web capture, private source maps, resolve API, OTLP scrub relay that fails closed. Railway OTLP/JSON acceptance to verify after deploy. |
+| `RULES-08` | Rules | merging | #72 | Powerups and Move; seekers enter physical dice; randomized custom radar deadline starts on submit. Gap: a roll pending while the pool changes can't be released. |
 | `RULES-09` | Rules | done | #67 | Curse framework, all cost types, lock, timers, clear flow, constraints, watches; reference curses Mediocre Travel Agent and Jammed Door. Plan inconsistency: a fizzled curse is hider-only (03) vs public (01 §2.2); built as hider-only. Seeker push on CurseCast waits for catalog messages. |
 | `SRV-10` | Geo | done | #68 | GeoPort on the geo engine, per-version LRU cache, replay log. Not yet wired into the game runtime; curse condition adapter left for RULES-09. |
-| `NAT-02` | Native A | merging |  | Bridge hello, generated Swift/Kotlin types, live updates with RSA signing and last-good restore. Committed public key is a placeholder: PLAT-11 must set the production key. |
-| `PLAT-12` | Platform | in progress |  | E2E harness; full sign-in/game smoke waits for CLI-01 and AUTH-02. |
-| `DS-04a` | Design system | in progress |  | |
+| `NAT-02` | Native A | merging | #76 | Bridge hello, generated Swift/Kotlin types, live updates with RSA signing and last-good restore. Committed public key is a placeholder: PLAT-11 must set the production key. |
+| `PLAT-12` | Platform | merging | | E2E commands for web, iOS, Android and mixed; sim-clock and probe dev endpoints (local/test only); port preflight and offsets. Open: iOS/mixed not in CI (macOS runners have no Docker); Maestro untested. |
+| `DS-04a` | Design system | in progress |  | Actions and inputs. Also fixing Pressable after product owner review: Android ripple from the touch point, compositor-only animation that completes on quick taps, and nested looks leaking styles (nearest look must win). |
 | `DS-04b` | Design system | in progress |  | |
-| `RULES-10a` | Rules | in progress |  | |
-| `RULES-10b` | Rules | in progress |  | |
+| `RULES-10a` | Rules | merging |  | 16 base curses with edge cases; Hangman is manual outcome logging (in-app mini-game is v1.x). Computed next-question constraints moved to RULES-11b (expansion curses). |
+| `RULES-10b` | Rules | merging | | Seven curses plus question rewards wired into the deck and `QuestionClosed` emitted after offers resolve. |
 | `RULES-11b` | Rules | in progress |  | |
 | `RULES-13` | Rules | in progress |  | |
 | `SRV-07b` | Server | in progress |  | |
+| `MAP-04c` | Maps | in progress |  | Landmass, admin borders, feature index, review segments into the shared candidates file; no-rail regions become a validation entry. |
+| `MAP-05` | Maps | in progress |  | Validation report, per-question availability per game size, deck advisories. |
+| `AUTH-02` | Server | in progress | | Email code, magic link, passkeys, rate limits; also the web refresh cookie and CSRF check. |
+| `AUTH-03` | Server | in progress | | Apple and Google ID tokens with `jose`, no automatic linking, dev OIDC issuer. |
+| `AUTH-04` | Server | in progress | | Unlock challenge bank import (format and tooling only; product owner provides content), keyed hashes, lockout, entitlements. |
 
 | `RULES-03b` | Rules | done | #20 | 80 expansion cards and presets. Balanced preset adjusted in RULES-03c (R13). |
 | `RULES-05` | Rules | done | #22 | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |
@@ -90,19 +95,19 @@ and rebasing any that conflict. It reports each merge or failure.
 | `RULES-03d` | Rules | done | #64 | Catalog values, `:jl:speed`, Blind Wanderer fix, allowlist down to one prose example. Being rebased onto I18N-06 so the expansion content binds the new arguments before the PR. |
 | `MAP-03` | Maps | done | #63 | Transit feeds, station merging, lines and patterns, overrides, attribution; verified on Monaco and Luxembourg (3,301 stations, ~40 s). Gaps: the transit review queue isn't persisted (should join MAP-04a's candidates file, for MAP-06b); gtfsclean fixes not applied; some catalog resolvers unsupported. |
 | `MAP-04a` | Maps | done | #59 | 17 categories with tag mapping, signals and review queue; admin level rules with country defaults; verified on Liechtenstein and Bremen. Later: apply curation decisions (MAP-06b), stations from MAP-03, a job that prepares Overture/Wikidata/OurAirports files. |
-| `MAP-04b` | Maps | merging | #69 | Coastline, water, borders, streets, DEM; verified on Monaco, Liechtenstein, Isle of Man. One coastline width (1.6 km; imperial 1 mi is 9 m off). Leftovers moved to new task MAP-04c. |
+| `MAP-04b` | Maps | done | #69 | Coastline, water, borders, streets, DEM; verified on Monaco, Liechtenstein, Isle of Man. One coastline width (1.6 km; imperial 1 mi is 9 m off). Leftovers moved to new task MAP-04c. |
 | `MAP-07` | Maps | done | #57 | Pack manifests and file-level deltas verified end to end on Monaco. Gap: no tile-level basemap delta (a basemap build change re-downloads the basemap); follow-up needed. The api must pass `previousVersion` when submitting builds (MAP-06a). |
 | `PLAT-10` | Platform | done | #50 | PR native builds and tag-driven release lanes; signed paths need the accounts and secrets in `apps/ios/README.md` / `apps/android/README.md` (product owner). |
 | `I18N-03` | Native B | done | #46 | Native string catalogs generated; both shells build. Native messages are draft, so the release gate flags them until reviewed. |
 | `SPK-S6` | Native B | done | #54 | Pass on Android and iOS. Decisions (product owner): sign bundles with RSA-2048 (plugin only verifies RSA); after a rollback the app restores the last good bundle immediately. Android emulator WebView needs extra cert handling for local TLS (see spike README). |
 | `SPK-S2` | Native A | in progress |  | 500 MB offline pack through a native scheme handler with Range, and OPFS on web. |
 | `SPK-S5` | Native A | done | #53 | Pass on iOS 26.3 simulator: keep the native tab bar. Re-measure tab-switch lag on a real device; NAT-03 must inject the inset CSS var at document start and handle the iOS 26 keyboard viewport. |
-| `SPK-S7` | Client | in progress |  | Temporal and MF2 golden output across WebViews and Deno; no iOS 18 runtime installed, so the polyfill path is forced on iOS 26. |
+| `SPK-S7` | Client | merging | #77 | Pass under the reworded criterion (product owner): rules and locale-free messages identical on Deno, iOS, Android; compiled equals reference per engine; locale formatting is per platform. iOS has full German data (narrow durations are just more compact there). Real iOS 18 and native WebView Temporal untested. |
 | `SPK-S1` | Native B | waiting |  | Needs physical reference devices (Pixel 6a, iPhone 12) or a decision to run on simulators. |
 | `SPK-S3` | Native B | waiting |  | Needs a real device and a staging domain for passkeys. |
 | `SPK-S4` | Native A | waiting |  | Needs physical phones for the 8-hour battery soak. |
 | `GEO-06` | Geo | done | #61 | Elimination engine and worker, no hider data by construction; soundness test vs computeAnswer; ~140 ms full recompute on 8,500 stations. Later: DEM reader in the worker, catalog messages for elimination reasons. |
-| `GEO-07` | Geo | waiting |  | New follow-up: FlatGeobuf, street file and DEM readers. Needs GEO-04 and MAP-04b merged. |
+| `GEO-07` | Geo | in progress |  | FlatGeobuf, street and DEM readers; wires SRV-10's loader and GEO-06's worker DEM. |
 | `CI-vr-baselines` | Platform | in progress |  | Start when DS-03 merges: commit VR baselines from a main run in the Playwright container, fail on missing baselines, trim the cross-browser matrix (Chromium all variants; WebKit/Firefox a subset), and look at the 6-minute interaction step. Baselines go in as a reviewable PR. |
 Note: three earlier PRs (#1, #6) were closed rather than merged: #1 was
 rebased before merge, #6 was opened by mistake. #12 and #13 were the
