@@ -13,6 +13,7 @@ import {
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
+import { zStreamPage } from "./realtime.ts";
 
 export const contract = defineContract({
   server: {
@@ -51,6 +52,24 @@ export const contract = defineContract({
       secretOutput: true,
       input: z.object({ refreshToken: zOpaqueToken }),
       output: z.object({}),
+    }),
+  },
+  games: {
+    // The HTTP side of the realtime streams (05 §4.4). Same items as `evs`.
+    streamPage: route({
+      method: "GET",
+      path: "/v1/games/{gameId}/streams/{stream}",
+      summary: "Events of one viewer stream after a sequence number",
+      tags: ["games"],
+      policy: { kind: "game", param: "gameId", as: "member" },
+      input: z.object({
+        gameId: z.string().min(1),
+        stream: z.string().min(1),
+        from: z.coerce.number().int().min(0).default(0),
+        limit: z.coerce.number().int().min(1).max(1000).default(200),
+      }),
+      output: zStreamPage,
+      errors: problemErrors("auth.forbidden", "stream.resync_required"),
     }),
   },
   me: {

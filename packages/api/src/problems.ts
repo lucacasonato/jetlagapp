@@ -22,6 +22,7 @@ export const PROBLEMS = {
   "auth.refresh_invalid": { status: 401, type: "auth" },
   "device.not_found": { status: 404, type: "not-found" },
   "push.invalid_registration": { status: 422, type: "validation" },
+  "stream.resync_required": { status: 410, type: "gone" },
   "route.not_found": { status: 404, type: "not-found" },
   "route.method_not_allowed": { status: 405, type: "not-found" },
   "rate_limit.exceeded": { status: 429, type: "rate-limit" },

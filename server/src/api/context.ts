@@ -2,6 +2,7 @@ import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
 import type { MediaService } from "../media/service.ts";
 import type { Auth } from "../auth/mod.ts";
+import type { StreamPage } from "@jetlag/api/realtime";
 import type { IdempotencyStore } from "./idempotency.ts";
 
 /** A signed-in person, identified by the session behind the access token. */
@@ -65,6 +66,22 @@ export const unlimitedRateLimiter: RateLimiter = {
   allow: () => Promise.resolve(true),
 };
 
+/** Reads of the viewer streams for the HTTP catch-up (05 §4.4). */
+export interface StreamCatchupService {
+  /**
+   * Items after `from` of one of the caller's own streams. Throws the problem
+   * `auth.forbidden` for any other stream, `stream.resync_required` when the
+   * caller is too far behind or ahead.
+   */
+  page(input: {
+    userId: string;
+    gameId: string;
+    stream: string;
+    from: number;
+    limit: number;
+  }): Promise<StreamPage>;
+}
+
 /** What the API layer needs from the rest of the server. */
 export interface ApiServices {
   clock: Clock;
@@ -77,6 +94,7 @@ export interface ApiServices {
   idempotency: IdempotencyStore;
   /** Media uploads. Without it the media routes answer 503. */
   media?: MediaService;
+  catchup?: StreamCatchupService;
   /** Base URL of the problem `type` URIs. */
   problemTypeBase: string;
 }

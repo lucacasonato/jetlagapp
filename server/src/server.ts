@@ -12,6 +12,12 @@ import {
 } from "./api/mod.ts";
 import type { Auth } from "./auth/mod.ts";
 import type { Logger } from "./log.ts";
+import {
+  isUpgrade,
+  type RealtimeGateway,
+  type StreamCatchup,
+  upgradeToGateway,
+} from "./realtime/mod.ts";
 import { recordHttpDuration } from "./metrics.ts";
 
 /** Throws if the dependency isn't usable. SRV-02 adds the SQLite checks. */
@@ -34,6 +40,11 @@ export interface AppOptions {
    * routes that need accounts answer 503.
    */
   auth?: Auth;
+  /**
+   * The realtime gateway (05 §4.4) and the HTTP catch-up that goes with it.
+   * Without it `/v1/ws` does not exist and no game route admits anyone.
+   */
+  realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
   /** Overrides for the API layer. The defaults suit tests and the local stack. */
   api?: Partial<ApiServices>;
 }
@@ -61,7 +72,14 @@ export function createApp(options: AppOptions): App {
       version: "0.0.0-dev",
       authenticator: options.auth?.authenticator ?? anonymousAuthenticator,
       ...(options.auth === undefined ? {} : { auth: options.auth }),
-      access: {},
+      access: {
+        // Without a gateway nobody is a member of any game.
+        gameRoles: options.realtime
+          ? (userId, gameId) =>
+            options.realtime!.catchup.gameRoles(userId, gameId)
+          : () => Promise.resolve(null),
+      },
+      ...(options.realtime ? { catchup: options.realtime.catchup } : {}),
       rateLimiter: unlimitedRateLimiter,
       // TODO(SRV-02): the SQLite store.
       idempotency: new MemoryIdempotencyStore(),
@@ -118,6 +136,24 @@ export function createApp(options: AppOptions): App {
         response: pathname === "/healthz"
           ? json({ status: "ok" })
           : await readyz(),
+      };
+    }
+    if (pathname === "/v1/ws" && options.realtime !== undefined) {
+      const { gateway } = options.realtime;
+      if (request.method !== "GET" || !isUpgrade(request)) {
+        return {
+          route: "realtime.ws",
+          response: api.problem(request, "request.malformed"),
+        };
+      }
+      if (draining || gateway.draining) {
+        const response = api.problem(request, "server.unavailable");
+        response.headers.set("retry-after", "5");
+        return { route: "realtime.ws", response };
+      }
+      return {
+        route: "realtime.ws",
+        response: upgradeToGateway(request, gateway),
       };
     }
     const builds = options.mapBuilds;
@@ -230,6 +266,7 @@ export function createApp(options: AppOptions): App {
     handler,
     startDraining() {
       draining = true;
+      options.realtime?.gateway.drain();
     },
   };
 }

@@ -9,6 +9,13 @@ import {
 import type { Storage } from "./db/mod.ts";
 import { createTimeSource, gameDefinition, GameRuntime } from "./game/mod.ts";
 import { Logger } from "./log.ts";
+import {
+  RealtimeGateway,
+  rejectingVerifier,
+  runtimeDirectory,
+  StreamCatchup,
+  StreamStore,
+} from "./realtime/mod.ts";
 import { startEventLoopMonitor } from "./metrics.ts";
 import { startServer } from "./start.ts";
 
@@ -58,11 +65,29 @@ async function main(): Promise<void> {
   });
   await games.start();
 
+  const streams = new StreamStore(storage.main);
+  const directory = runtimeDirectory(games, (state) => state);
+  // TODO(SRV-06): `room_members` maps users to memberships.
+  const members = { membershipOf: () => undefined };
+  const gateway = new RealtimeGateway({
+    clock: time.clock,
+    scheduler: time.scheduler,
+    // TODO(AUTH-01): the verifier over access tokens and `sessions`.
+    sessions: rejectingVerifier,
+    games: directory,
+    members,
+    streams,
+    logger,
+  });
   const server = startServer(config, {
     readiness: storageReadiness(storage),
     clock: time.clock,
     storage,
     auth: createAuth({ db: storage.main, clock: time.clock, logger }),
+    realtime: {
+      gateway,
+      catchup: new StreamCatchup({ games: directory, members, streams }),
+    },
   });
   for (const database of ["main", "ephemeral"] as const) {
     server.logger.info("db.migrated", {

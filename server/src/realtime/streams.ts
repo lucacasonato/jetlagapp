@@ -1,0 +1,71 @@
+// Reads of the per-viewer streams the actor writes (`game_stream_events`). The
+// gateway and the HTTP catch-up both read through here, and only ever with a
+// stream name the server derived from the caller's membership.
+import type { DatabaseSync, StatementSync } from "node:sqlite";
+import type { StreamItem } from "@jetlag/api/realtime";
+import { itemOfStored } from "./wire.ts";
+
+interface Row {
+  seq: number;
+  type: string;
+  payload_json: string;
+}
+
+export class StreamStore {
+  readonly #head: StatementSync;
+  readonly #after: StatementSync;
+  readonly #epoch: StatementSync;
+
+  constructor(db: DatabaseSync) {
+    this.#head = db.prepare(
+      `SELECT COALESCE(MAX(seq), 0) AS seq FROM game_stream_events
+       WHERE game_id = ? AND viewer_class = ?`,
+    );
+    this.#epoch = db.prepare(
+      `SELECT COALESCE(MAX(seq), 0) AS seq FROM game_stream_events
+       WHERE game_id = ? AND viewer_class = 'hider_team'
+         AND type IN ('RunPlanningStarted', 'HiderTeamAssigned')`,
+    );
+    this.#after = db.prepare(
+      `SELECT seq, type, payload_json FROM game_stream_events
+       WHERE game_id = ? AND viewer_class = ? AND seq > ?
+       ORDER BY seq LIMIT ?`,
+    );
+  }
+
+  /** The last sequence number of a stream, 0 if it is empty. */
+  head(gameId: string, stream: string): number {
+    return (this.#head.get(gameId, stream) as { seq: number }).seq;
+  }
+
+  /**
+   * The first sequence number a viewer of `stream` may be given, minus one. The
+   * hider stream holds every run's hider-only events, so a team may only read
+   * it from the start of the current hider epoch: the latest run start or hider
+   * team change. Earlier runs reach a team that was seeking through its seeker
+   * stream. Other streams have no floor.
+   */
+  floor(gameId: string, stream: string): number {
+    if (stream !== "hider_team") return 0;
+    const seq = (this.#epoch.get(gameId) as { seq: number }).seq;
+    return Math.max(0, seq - 1);
+  }
+
+  /** Up to `limit` items with `seq > after`, in order. */
+  after(
+    gameId: string,
+    stream: string,
+    after: number,
+    limit: number,
+  ): StreamItem[] {
+    const rows = this.#after.all(
+      gameId,
+      stream,
+      after,
+      limit,
+    ) as unknown as Row[];
+    return rows.map((r) =>
+      itemOfStored(r.seq, r.type, JSON.parse(r.payload_json))
+    );
+  }
+}

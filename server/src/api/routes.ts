@@ -86,6 +86,21 @@ export const router = os.router({
       return {};
     }),
   },
+  games: {
+    streamPage: os.games.streamPage.handler(({ context, input }) => {
+      const { principal, services } = context;
+      // The policy guarantees a verified user. This only narrows the type.
+      if (principal?.kind !== "user") throw problem("server.internal");
+      if (services.catchup === undefined) throw problem("server.unavailable");
+      return services.catchup.page({
+        userId: principal.userId,
+        gameId: input.gameId,
+        stream: input.stream,
+        from: input.from,
+        limit: input.limit,
+      });
+    }),
+  },
   me: {
     get: os.me.get.handler(({ context }) => {
       const profile = authOf(context).accounts.getProfile(

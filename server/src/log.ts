@@ -52,6 +52,9 @@ export const LOG_EVENTS = {
   "auth.session_created": ["userId", "sessionId", "deviceId", "platform"],
   "auth.session_revoked": ["userId", "sessionId", "reason"],
   "auth.refresh_reuse": ["userId", "sessionId"],
+  "ws.open": ["userId"],
+  "ws.close": ["code", "userId"],
+  "ws.error": ["errorName"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

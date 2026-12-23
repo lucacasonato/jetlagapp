@@ -9,6 +9,7 @@ import { MapBuilds } from "./maps/builds.ts";
 import { MediaService } from "./media/service.ts";
 import { MediaStore } from "./media/store.ts";
 import { PipelineClient } from "./maps/pipeline-client.ts";
+import type { RealtimeGateway, StreamCatchup } from "./realtime/mod.ts";
 import { createApp } from "./server.ts";
 import type { App, ReadinessCheck } from "./server.ts";
 
@@ -34,6 +35,8 @@ export function startServer(
     clock?: Clock;
     /** The databases. With `S3_*` set, they back the media routes. */
     storage?: Storage;
+    /** The realtime gateway and HTTP catch-up (05 §4.4). Without them `/v1/ws` does not exist. */
+    realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
     sink?: (line: string) => void;
     /** Accounts and sessions, built on the same clock and database as the rest. */
     auth?: Auth;
@@ -75,6 +78,7 @@ export function startServer(
     logger,
     readiness: options.readiness,
     mapBuilds,
+    ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
     api: { clock, ...(media && { media }) },
     ...(options.auth === undefined ? {} : { auth: options.auth }),
   });
@@ -102,7 +106,10 @@ export function startServer(
     port: server.addr.port,
     async shutdown() {
       logger.info("server.draining");
+      // Sockets are told to drain, then closed: they would hold the shutdown open.
+      // TODO(PLAT-06): the quiet-window and `reconnectAfter` sequence of 05 §10.4.
       app.startDraining();
+      options.realtime?.gateway.shutdown();
       await server.shutdown();
       s3?.close();
       logger.info("server.stopped");
