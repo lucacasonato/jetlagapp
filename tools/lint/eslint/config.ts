@@ -11,6 +11,8 @@ const config: Linter.Config[] = [
   {
     ignores: [
       "**/node_modules/**",
+      // Agent worktrees: full copies of the repo.
+      ".claude/**",
       "**/dist/**",
       "**/storybook-static/**",
       "**/test-results/**",

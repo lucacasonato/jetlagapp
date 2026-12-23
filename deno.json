@@ -32,6 +32,7 @@
   },
   "fmt": {
     "exclude": [
+      ".claude",
       "plan",
       "rules",
       "PLAN.md",
@@ -47,6 +48,7 @@
   "lint": {
     "plugins": ["./tools/lint/src/plugin.ts"],
     "exclude": [
+      ".claude",
       "plan",
       "rules",
       "tools/i18n/fixtures/sample.generated.ts",

@@ -293,13 +293,23 @@ describe("soundness against computeAnswer", () => {
     return result.status === "answer" ? result.answer : "unavailable";
   }
 
-  /** Points in a zone: the centre and rings every 50 m with 24 angles each. */
-  function samples(c: LonLat): LonLat[] {
-    const out: LonLat[] = [c];
-    for (let d = 50; d <= 500; d += 50) {
-      for (let k = 0; k < 24; k++) out.push(pointAt(c, k * 15, d));
+  /**
+   * The first point in a zone that satisfies `pred`: the centre, then rings
+   * every `step` m out to the 500 m zone radius with 24 angles each.
+   */
+  function firstSample(
+    c: LonLat,
+    step: number,
+    pred: (p: LonLat) => boolean,
+  ): LonLat | undefined {
+    if (pred(c)) return c;
+    for (let d = step; d <= 500; d += step) {
+      for (let k = 0; k < 24; k++) {
+        const p = pointAt(c, k * 15, d);
+        if (pred(p)) return p;
+      }
     }
-    return out;
+    return undefined;
   }
 
   const rand = lcg(7);
@@ -350,45 +360,72 @@ describe("soundness against computeAnswer", () => {
     }
   }
 
-  test("no eliminated zone has a point that gives the same answer", () => {
+  /**
+   * Runs `count` random questions. For each station, an eliminated zone must
+   * have no sampled point that agrees with the answer, and the search stops
+   * at the first one that does. A kept zone only needs one witness.
+   */
+  function checkSoundness(count: number, step: number) {
     const engine = engineOf("golden");
     const stations = engine.prepared.index.stations;
     let eliminatedChecked = 0;
     let keptWithWitness = 0;
     let keptTotal = 0;
-    for (let n = 0; n < 40; n++) {
+    for (let n = 0; n < count; n++) {
       const asked = randomQuestion();
       // The answer to ask about: the one a random hider point gives.
       const hider = { lon: between(-0.3, 0.4), lat: between(0.22, 0.38) };
       const answer = answerAt(asked, hider);
       if (answer === "unavailable") continue;
+      const want = JSON.stringify(answer);
+      const agrees = (p: LonLat) => JSON.stringify(answerAt(asked, p)) === want;
       const result = engine.eliminate(input([
         constraint("q1", { kind: "question", asked, answer }),
       ]));
       const kept = new Set(result.remaining);
       for (let s = 0; s < stations.count; s++) {
         const c = { lon: stations.lon[s]!, lat: stations.lat[s]! };
-        const same = samples(c).filter((p) =>
-          JSON.stringify(answerAt(asked, p)) === JSON.stringify(answer)
-        );
         if (kept.has(stations.ids[s]!)) {
           keptTotal++;
-          if (same.length > 0) keptWithWitness++;
+          if (firstSample(c, step, agrees)) keptWithWitness++;
         } else {
           eliminatedChecked++;
+          const bad = firstSample(c, step, agrees);
           expect(
-            same.length,
-            `${JSON.stringify(asked)} -> ${JSON.stringify(answer)} eliminated ${
+            bad,
+            `${JSON.stringify(asked)} -> ${want} eliminated ${
               stations.ids[s]
-            } but ${same.length} sampled points agree`,
-          ).toBe(0);
+            } but ${JSON.stringify(bad)} agrees`,
+          ).toBeUndefined();
         }
       }
     }
-    expect(eliminatedChecked).toBeGreaterThan(100);
-    // Kept stations are almost always witnessed: the grid only misses slivers.
-    expect(keptWithWitness / keptTotal).toBeGreaterThan(0.9);
-  });
+    return { eliminatedChecked, keptWithWitness, keptTotal };
+  }
+
+  // About 0.3 s locally; the timeout only covers slow shared runners.
+  test(
+    "no eliminated zone has a point that gives the same answer",
+    { timeout: 30_000 },
+    () => {
+      const r = checkSoundness(40, 100);
+      expect(r.eliminatedChecked).toBeGreaterThan(100);
+      // Kept stations are almost always witnessed: the grid only misses slivers.
+      expect(r.keptWithWitness / r.keptTotal).toBeGreaterThan(0.9);
+    },
+  );
+
+  // Denser rings and more questions: slow, run by hand or nightly with
+  // JETLAG_EXHAUSTIVE=1.
+  test.skipIf(process.env["JETLAG_EXHAUSTIVE"] !== "1")(
+    "exhaustive: 200 questions, rings every 25 m",
+    { timeout: 600_000 },
+    () => {
+      const r = checkSoundness(200, 25);
+      expect(r.eliminatedChecked).toBeGreaterThan(500);
+      expect(r.keptWithWitness / r.keptTotal).toBeGreaterThan(0.9);
+    },
+  );
 });
 
 // ---- Mask and strict view ------------------------------------------------------
