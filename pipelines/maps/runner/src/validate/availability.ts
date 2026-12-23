@@ -14,6 +14,7 @@ import {
   TRANSIT_MODES,
 } from "@jetlag/geo/format";
 import { MAP_LAYER_IDS, type MapLayerId, QUESTIONS } from "@jetlag/rules";
+import { METRO_LINE_MODES } from "../transit/metro.ts";
 import type { BuildFacts, BundleBody } from "./facts.ts";
 
 type Verdict = QuestionAvailability;
@@ -58,7 +59,7 @@ export function layerVerdicts(
       0;
   const status = (key: keyof BuildFacts["layers"]) =>
     facts.layers[key] ?? "not_built";
-  const metro = TRANSIT_MODES.indexOf("metro");
+  const metroModes = METRO_LINE_MODES.map((m) => TRANSIT_MODES.indexOf(m));
 
   const verdict = (layer: MapLayerId): Verdict => {
     if (layer === "patterns") {
@@ -103,7 +104,10 @@ export function layerVerdicts(
         : disabled("layer_not_built", { layer });
     }
     if (layer === "metro_line") {
-      if (!bundle.lines.mode.includes(metro)) {
+      if (
+        status("metro_line") === "empty" ||
+        !bundle.lines.mode.some((m) => metroModes.includes(m))
+      ) {
         return {
           state: "alwaysNull",
           reason: "category_empty",

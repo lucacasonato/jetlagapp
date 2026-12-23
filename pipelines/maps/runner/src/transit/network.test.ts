@@ -440,7 +440,10 @@ Deno.test("overrides: the bundle reports unresolved questions and orphaned decis
   assertEquals(
     stepEntries(bundle.validation).map((v) => [v.code, v.params]),
     [
-      ["REVIEW_QUEUE_UNRESOLVED", { count: 1, stations: 1, features: 0 }],
+      [
+        "REVIEW_QUEUE_UNRESOLVED",
+        { count: 1, stations: 1, features: 0, coastline: 0, water: 0 },
+      ],
       ["ORPHANED_DECISIONS", { count: 1 }],
     ],
   );

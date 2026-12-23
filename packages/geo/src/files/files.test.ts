@@ -4,6 +4,7 @@ import type { LayerFeature, LonLatTuple } from "../answer/types.ts";
 import { computeAnswer } from "../answer/index.ts";
 import { createEliminationHost } from "../elimination/index.ts";
 import { buildGoldenMap } from "../../test/golden/map.ts";
+import { validateLayerProperties } from "../format/index.ts";
 import { readBundle } from "../reader.ts";
 import {
   computeFilesSnapshot,
@@ -156,6 +157,54 @@ describe("layer files written by the pipeline", () => {
     expect(ids).toContain("b00~1");
     expect(ids.indexOf("b00~1")).toBe(ids.indexOf("b00") + 1);
     expect(new Set(ways.map((w) => w.id)).size).toBe(ways.length);
+  });
+});
+
+// Eight lines of central Hamburg (U1 to U4 and the S-Bahn lines, which OSM tags
+// as light rail), as the pipeline wrote them for the metro line layer: one
+// feature per line, its id the line id, geometry clipped to the border.
+describe("metro line layer written by the pipeline", () => {
+  const bytes = () => fixture("metro/metro_line.fgb");
+
+  test("matches GDAL's reading of the file", () => {
+    const features = readLayerFile(bytes(), "metro_line");
+    expect(features.length).toBe(8);
+    expectSameFeatures(features, oracle("metro/metro_line.geojsonseq"), {
+      sort: true,
+    });
+    expect(features.map((f) => f.name).toSorted()).toEqual(
+      ["S1", "S2", "S3", "S5", "U1", "U2", "U3", "U4"],
+    );
+    for (const f of features) {
+      expect(f.geometry.type).toBe("MultiLineString");
+      expect(f.geometry.coordinates.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("the file meets the layer spec: id equals lineId, ids are unique", () => {
+    const file = FlatGeobuf.open(bytes());
+    const ids = new Set<string>();
+    for (const f of file.features()) {
+      const parsed = validateLayerProperties("metro_line", f.properties);
+      expect(parsed.success).toBe(true);
+      expect(f.properties["lineId"]).toBe(f.properties["id"]);
+      ids.add(f.properties["id"] as string);
+    }
+    expect(ids.size).toBe(8);
+  });
+
+  test("a bbox read returns the lines that reach it", () => {
+    const all = readLayerFile(bytes(), "metro_line");
+    // A small box around the Hauptbahnhof: some lines, not all of the file's lines are guaranteed.
+    const near = readLayerFile(bytes(), "metro_line", {
+      bbox: [10.005, 53.55, 10.01, 53.555],
+    });
+    expect(near.length).toBeGreaterThan(0);
+    expect(near.length).toBeLessThanOrEqual(all.length);
+    expect(near.every((f) => all.some((a) => a.id === f.id))).toBe(true);
+    expect(
+      readLayerFile(bytes(), "metro_line", { bbox: [0, 0, 1, 1] }),
+    ).toEqual([]);
   });
 });
 

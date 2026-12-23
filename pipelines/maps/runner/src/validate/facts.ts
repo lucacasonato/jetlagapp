@@ -19,6 +19,10 @@ export interface BuildFacts {
   dem: "present" | "missing" | "not_built";
   /** Items of the feature review queue that nobody decided. */
   featureQueue: number;
+  /** Stretches of coast the author has not decided (02 §2.3 step 5). */
+  coastlineReview: number;
+  /** Bodies of water the rules leave to the author (02 §1.9). */
+  waterReview: number;
   /** ISO 3166-1 alpha-2 of the country the border centre lies in. */
   country?: string;
   /** Questions the author disabled, with their text. */
@@ -32,6 +36,8 @@ export const NO_FACTS: BuildFacts = {
   layers: {},
   dem: "not_built",
   featureQueue: 0,
+  coastlineReview: 0,
+  waterReview: 0,
   questionOverrides: {},
 };
 
@@ -44,14 +50,15 @@ export type BundleBody = Omit<
 /**
  * The facts of a build. A layer file is `built`; a layer the physical step
  * reports absent (no feature inside the border) is `empty`; a layer that no
- * step reports is `not_built`. TODO: the metro line files, which no step
- * builds yet, so questions on them are disabled.
+ * step reports is `not_built`. The metro line layer comes from the transit
+ * layer: `empty` when the map has no line of a metro mode.
  */
 export function buildFacts(
   inputs: BuildInputs,
   features: FeatureStepResult,
   physical: PhysicalResult,
   featureQueue: number,
+  metro: { layer: LayerFileKey } | null,
 ): BuildFacts {
   const layers: Partial<Record<LayerFileKey | "street", LayerStatus>> = {};
   for (const out of features.layers) layers[out.layer] = "built";
@@ -70,10 +77,13 @@ export function buildFacts(
   if (hsl !== undefined && layers.high_speed_line === undefined) {
     layers.high_speed_line = "empty";
   }
+  layers.metro_line = metro === null ? "empty" : "built";
   return {
     layers,
     dem: physical.demHasSource ? "present" : "missing",
     featureQueue,
+    coastlineReview: physical.review.coastline.length,
+    waterReview: physical.review.bodyOfWater.length,
     ...(features.country === undefined ? {} : { country: features.country }),
     questionOverrides: inputs.questionOverrides ?? {},
   };

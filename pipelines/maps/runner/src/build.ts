@@ -48,6 +48,7 @@ import { buildPhysicalLayers, type PhysicalResult } from "./physical/mod.ts";
 import { buildStationIndex, type StationIndex } from "./station-index/mod.ts";
 import { ToolError, type Tools } from "./tools.ts";
 import { buildFacts } from "./validate/facts.ts";
+import { writeMetroLayer } from "./transit/metro.ts";
 import { loadFeeds } from "./transit/feeds.ts";
 import {
   deriveTransit,
@@ -443,7 +444,7 @@ export async function runBuild(
 
     // 4. Layers: the transit layer (MAP-03), the feature step (MAP-04a) and
     //    the physical layers: coastline, water, borders, streets, DEM (MAP-04b).
-    const { layer, features, physical, stationIndex } = await step(
+    const { layer, features, physical, stationIndex, metro } = await step(
       "layers",
       async () => {
         const opl = inputs.transit.osm.enabled
@@ -497,6 +498,17 @@ export async function runBuild(
           code: "layers.features.review_queue",
           count: queueSize(result),
         });
+        // The metro lines are the line geometry of the patterns.
+        const metro = await writeMetroLayer(
+          layer.network,
+          inputs.border.bbox,
+          work,
+          tools.features,
+        );
+        progress("layers", {
+          code: "layers.metro_line",
+          count: metro?.features ?? 0,
+        });
         // Sea, lakes and the DEM need the whole extract: lakes cross the border.
         const physical = await buildPhysicalLayers({
           inputs,
@@ -518,6 +530,7 @@ export async function runBuild(
         // The per-station feature index measures to every layer file just built.
         const layerFiles: Partial<Record<LayerFileKey, string>> = {};
         for (const out of result.layers) layerFiles[out.layer] = out.path;
+        if (metro) layerFiles.metro_line = metro.path;
         for (const a of physical.artifacts) {
           if (a.role.role === "layer") layerFiles[a.role.layer] = a.path;
         }
@@ -537,7 +550,7 @@ export async function runBuild(
             ),
         });
         return {
-          value: { layer, features: result, physical, stationIndex },
+          value: { layer, features: result, physical, stationIndex, metro },
         };
       },
     );
@@ -551,7 +564,7 @@ export async function runBuild(
       layer,
       physical,
       stationIndex,
-      buildFacts(inputs, features, physical, queueSize(features)),
+      buildFacts(inputs, features, physical, queueSize(features), metro),
     );
     const bundleFile = await step("bundle", async () => ({
       value: await encodeBundle(bundle),
@@ -561,7 +574,7 @@ export async function runBuild(
       localPath: string;
       file: PresentFile;
     }[] = [];
-    for (const out of features.layers) {
+    for (const out of metro ? [...features.layers, metro] : features.layers) {
       const sha256 = await hashFile(out.path);
       layerFiles.push({
         layer: out.layer,
@@ -615,7 +628,15 @@ export async function runBuild(
         layerFiles: Object.fromEntries(
           layerFiles.map((l) => [l.layer, l.file]),
         ),
-        files: fileOverrides(mapVersionId, physical),
+        files: {
+          ...fileOverrides(mapVersionId, physical),
+          ...(metro ? {} : {
+            "layer:metro_line": {
+              status: "absent" as const,
+              reason: "no metro line on this map",
+            },
+          }),
+        },
       });
       let done = 0;
       const put = async (

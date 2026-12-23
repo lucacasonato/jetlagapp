@@ -12,7 +12,7 @@ import { makeBundle, makeSnapshot, versionIdOf } from "../bundle.ts";
 import { TEST_INPUTS } from "../testing.ts";
 import { computeAvailability, layerVerdicts } from "./availability.ts";
 import { deckRecommendations } from "./deck.ts";
-import type { BuildFacts, BundleBody } from "./facts.ts";
+import { type BuildFacts, buildFacts, type BundleBody } from "./facts.ts";
 import {
   codesWithoutCheck,
   runChecks,
@@ -40,6 +40,8 @@ const FULL: BuildFacts = {
   },
   dem: "present",
   featureQueue: 0,
+  coastlineReview: 0,
+  waterReview: 0,
   questionOverrides: {},
 };
 
@@ -245,6 +247,54 @@ Deno.test("availability: streets, patterns, elevation and metro lines", () => {
     computeAvailability(metro, unbuilt)["tentacle.metro_lines"]!.reason,
     "layer_not_built",
   );
+  // A light rail line is a metro line, too; a tram is not.
+  const lightRail = {
+    ...metro,
+    lines: { ...metro.lines, mode: [TRANSIT_MODES.indexOf("light_rail")] },
+  };
+  assertEquals(
+    computeAvailability(lightRail, FULL)["tentacle.metro_lines"]!.state,
+    "available",
+  );
+  const tram = {
+    ...metro,
+    lines: { ...metro.lines, mode: [TRANSIT_MODES.indexOf("tram")] },
+  };
+  assertEquals(
+    computeAvailability(tram, FULL)["tentacle.metro_lines"]!.state,
+    "alwaysNull",
+  );
+  // The step ran and found no metro line: empty, which is not "not built".
+  const empty = {
+    ...FULL,
+    layers: { ...FULL.layers, metro_line: "empty" as const },
+  };
+  assertEquals(
+    computeAvailability(metro, empty)["tentacle.metro_lines"]!.state,
+    "alwaysNull",
+  );
+});
+
+Deno.test("facts: the metro line layer is built or empty, never left unbuilt", () => {
+  const features = { layers: [], categories: [] } as unknown as Parameters<
+    typeof buildFacts
+  >[1];
+  const physical = {
+    artifacts: [],
+    absent: [],
+    review: {
+      coastline: [{ id: "c" }, { id: "d" }],
+      bodyOfWater: [{ id: "w" }],
+    },
+    demHasSource: true,
+  } as unknown as Parameters<typeof buildFacts>[2];
+  const built = buildFacts(TEST_INPUTS, features, physical, 0, {
+    layer: "metro_line",
+  });
+  assertEquals(built.layers.metro_line, "built");
+  assertEquals([built.coastlineReview, built.waterReview], [2, 1]);
+  const none = buildFacts(TEST_INPUTS, features, physical, 0, null);
+  assertEquals(none.layers.metro_line, "empty");
 });
 
 Deno.test("availability: an author override wins, and the layer stays available for other questions", () => {
@@ -342,16 +392,19 @@ Deno.test("checks: unknown opening hours, time zones, queues", () => {
   const report = validateBuild({
     bundle: { ...base, categories: museum },
     snapshot,
-    facts: { ...FULL, featureQueue: 2 },
+    facts: { ...FULL, featureQueue: 2, coastlineReview: 4, waterReview: 1 },
     transit: { reviewQueue: 3, orphans: 1 },
   }).validation;
   const find = (code: string) => report.find((v) => v.code === code);
   assertEquals(find("OPENING_HOURS_UNKNOWN")!.featureRefs, ["m1"]);
   assertEquals(find("REVIEW_QUEUE_UNRESOLVED")!.params, {
-    count: 5,
+    count: 10,
     stations: 3,
     features: 2,
+    coastline: 4,
+    water: 1,
   });
+  assertEquals(find("REVIEW_QUEUE_UNRESOLVED")!.severity, "warning");
   assertEquals(find("ORPHANED_DECISIONS")!.params, { count: 1 });
 
   const zones = body({

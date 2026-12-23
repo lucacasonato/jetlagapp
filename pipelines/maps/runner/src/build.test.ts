@@ -4,6 +4,7 @@ import {
   MapManifest,
   parseArtifactKey,
   sha256Hex,
+  TRANSIT_MODES,
 } from "@jetlag/geo/format";
 import type { BuildEventBody } from "@jetlag/maps-protocol";
 import { objectKey, runBuild } from "./build.ts";
@@ -13,6 +14,7 @@ import { COPERNICUS_ATTRIBUTION } from "./physical/constants.ts";
 import { DEM_SNAPSHOT_ID } from "./physical/mod.ts";
 import { TransitInputs } from "@jetlag/maps-protocol";
 import { QUESTIONS } from "@jetlag/rules";
+import { METRO_OPL } from "./transit/testing.ts";
 import {
   fakeFetch,
   makeDeps,
@@ -709,6 +711,13 @@ Deno.test("the review queues of every part go into the one candidates file", asy
     ];
     const summary = await runBuild(await testRequest(), deps, () => {});
     const { candidates } = await published(deps, summary.manifestPath);
+    // The open items of both are validation warnings, with their counts.
+    const { bundle } = await published(deps, summary.manifestPath);
+    const queue = bundle.validation.find((v) =>
+      v.code === "REVIEW_QUEUE_UNRESOLVED"
+    )!;
+    assertEquals(queue.severity, "warning");
+    assertEquals([queue.params.coastline, queue.params.water], [1, 1]);
     assertEquals(candidates.review.coastline.map((c) => c.id), ["r1"]);
     assertEquals(candidates.review.bodyOfWater.map((w) => w.ref), [
       "osm:w123",
@@ -843,6 +852,71 @@ Deno.test("an author override disables a question with their reason", async () =
       reason: "author_disabled",
       authorReason: "Tidal flats",
     });
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a map without a metro line says so: no file, an empty layer, no index entries", async () => {
+  const deps = await makeDeps();
+  try {
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { manifest, bundle } = await published(deps, summary.manifestPath);
+    const file = manifest.files.find((f) => f.id === "layer:metro_line")!;
+    assert(file.status === "absent");
+    assertEquals(file.reason, "no metro line on this map");
+    assertEquals(
+      Object.keys(bundle.featureIndex.nearest).filter((k) =>
+        k.startsWith("metro_line:")
+      ),
+      [],
+    );
+    assertEquals(bundle.stats.featureCounts.metro_line, 0);
+    assertEquals(
+      bundle.questionAvailability["tentacle.metro_lines"]!.state,
+      "alwaysNull",
+    );
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("the metro line layer: a file, and a metro_line:<id> entry per line in the feature index", async () => {
+  const deps = await makeDeps();
+  try {
+    deps.tools.transitOpl = METRO_OPL;
+    const progress: string[] = [];
+    const summary = await runBuild(await testRequest(), deps, (e) => {
+      if (e.type === "step.progress") progress.push(`${e.code}:${e.count}`);
+    });
+    const { manifest, bundle } = await published(deps, summary.manifestPath);
+    const file = manifest.files.find((f) => f.id === "layer:metro_line")!;
+    assertEquals(file.status, "present");
+    assert(progress.includes("layers.metro_line:2"));
+    // Two lines are metro lines (subway and light rail); the tram is not.
+    assertEquals(bundle.stats.featureCounts.metro_line, 2);
+    const metro = ["metro", "light_rail"].map((m) =>
+      TRANSIT_MODES.indexOf(m as "metro")
+    );
+    const ids = bundle.lines.id.filter((_, i) =>
+      metro.includes(bundle.lines.mode[i]!)
+    );
+    assertEquals(ids.length, 2);
+    const entries = Object.keys(bundle.featureIndex.nearest).filter((k) =>
+      k.startsWith("metro_line:")
+    );
+    assertEquals(entries, ids.map((id) => `metro_line:${id}`).toSorted());
+    for (const id of ids) {
+      const cols = bundle.featureIndex.nearest[`metro_line:${id}`]!;
+      assertEquals(cols.dCm.length, bundle.stations.id.length);
+      // The feature of the layer is the line itself.
+      assert(cols.feature.every((f) => bundle.strings[f] === id));
+      assert(cols.dCm.every((d) => d >= 0));
+    }
+    assertEquals(
+      bundle.questionAvailability["tentacle.metro_lines"],
+      { state: "available" },
+    );
   } finally {
     await deps.cleanup();
   }
