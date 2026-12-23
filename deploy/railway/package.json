@@ -1,0 +1,9 @@
+{
+  "name": "@jetlag/deploy-railway",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "railway": "3.26.0"
+  }
+}
