@@ -167,6 +167,13 @@ export function decideCards(
   const systemOnly = DECK_SYSTEM_INTENTS.has(intent.type) ||
     intent.type === "RegisterWatch" || intent.type === "AwardBonus";
   if (systemOnly && !system) return no("error.system_only");
+  // Where a discarded card goes is for the curse machine to say.
+  if (
+    !system && intent.type === "DiscardCards" &&
+    (intent.payload.reason !== undefined || intent.payload.to !== undefined)
+  ) {
+    return no("error.system_only");
+  }
   if (!system) {
     const gate = gateGameIntent(state.game);
     if (gate !== null) return no(gate.code, gate.params);
@@ -278,7 +285,10 @@ function decideScoring(
     }
 
     case "AnswerSettlementPrompt": {
-      if (run.phase !== "settlement") return no("error.run_not_in_settlement");
+      // The curse machine answers a watch mid-run when a failure is reported.
+      if (run.phase !== "settlement" && ctx.actor !== "system") {
+        return no("error.run_not_in_settlement");
+      }
       const watch = sc.watches.find((w) => w.id === intent.payload.watchId);
       if (watch === undefined) return no("error.unknown_watch");
       if (watch.answer !== null) return no("error.watch_answered");

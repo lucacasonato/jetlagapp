@@ -16,6 +16,7 @@ import type {
 } from "../game/state.ts";
 import type { Interval, RunExclusions } from "../game/clocks.ts";
 import type { DeckEvent, DeckIntent, DeckState } from "../deck/state.ts";
+import type { CurseEvent, CurseIntent, CurseState } from "../curses/state.ts";
 import type { RunScore } from "../score/score.ts";
 import type {
   ScoringEvent,
@@ -50,6 +51,8 @@ export interface RunSettings {
   announceEndGameToSeekers: boolean;
   /** `radar.choose` may be a Randomize result (01 §4.6). Default off. */
   randomizeIncludesCustomRadar: boolean;
+  /** 01 §5.4. Default `strict` when absent. */
+  curseLock?: "strict" | "gating_only";
 }
 
 export function defaultRunSettings(
@@ -172,6 +175,8 @@ export interface RunRecord {
   questions: readonly QuestionRecord[];
   /** The thermometer being travelled, if any. */
   thermometer: OpenThermometer | null;
+  /** Cast curses and the cost in progress (RULES-09). */
+  curses: CurseState;
 }
 
 export interface PlayState {
@@ -342,7 +347,8 @@ export type PlayEvent =
   | RunEvent
   | DeckEvent
   | ScoringEvent
-  | QuestionEvent;
+  | QuestionEvent
+  | CurseEvent;
 
 // ---------------------------------------------------------------------------
 // Intents. The actor is the intent's membership (`ctx.actor`).
@@ -392,7 +398,8 @@ export type PlayIntent =
   | RunIntent
   | DeckIntent
   | ScoringIntent
-  | QuestionIntent;
+  | QuestionIntent
+  | CurseIntent;
 
 export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   RunIntent["type"]

@@ -53,6 +53,7 @@ const SENTINELS = [
 ];
 
 const m = member;
+const CURSE = "curse1" as Id<"CurseInstance">;
 const at = T0;
 const seconds = (n: number) => Temporal.Duration.from({ seconds: n });
 
@@ -325,6 +326,105 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     extendBy: seconds(60),
     questionIds: ["q1" as Id<"Question">],
   },
+
+  // Curses. Condition inputs and the casting are hider-only.
+  CurseCastingStarted: {
+    castId: "cast1" as PayloadOf<GameEvent, "CurseCastingStarted">["castId"],
+    cardId: "card1" as PayloadOf<GameEvent, "CurseCastingStarted">["cardId"],
+    defId: "curse_cairn",
+    startedAt: at,
+    mustCastImmediately: true,
+  },
+  CurseCastingAbandoned: {
+    castId: "cast1" as PayloadOf<GameEvent, "CurseCastingAbandoned">["castId"],
+  },
+  CurseConditionsEvaluated: {
+    curseId: CURSE,
+    cardId: "card1" as PayloadOf<
+      GameEvent,
+      "CurseConditionsEvaluated"
+    >["cardId"],
+    defId: "curse_bridge_troll",
+    results: [{
+      conditionId: "seekers_far_from_hider",
+      level: "computed",
+      outcome: "met",
+      evaluatedAt: at,
+      report: {
+        check: "computed",
+        pass: true,
+        seekers: [],
+        facts: { hiderStation: SECRET_STATION, lat: SECRET_LAT },
+      },
+    }],
+  },
+  CurseCostFailed: {
+    cardId: "card1" as PayloadOf<GameEvent, "CurseCostFailed">["cardId"],
+    defId: "x_curse_pong_champion",
+  },
+  CurseFizzled: {
+    cardId: "card1" as PayloadOf<GameEvent, "CurseFizzled">["cardId"],
+    defId: "curse_gamblers_feet",
+    face: 2,
+    source: "server",
+  },
+  CurseCast: {
+    curseId: CURSE,
+    cardId: "card1" as PayloadOf<GameEvent, "CurseCast">["cardId"],
+    defId: "curse_right_turn",
+    params: {},
+    cost: {
+      evidence: [],
+      record: null,
+      dice: null,
+      conditions: [],
+      costTimer: null,
+    },
+    serverDie: false,
+    forfeit: false,
+    gate: null,
+    timed: null,
+    constraint: null,
+    autoClear: null,
+    watch: null,
+    persistent: false,
+  },
+  CurseDwellStarted: { curseId: CURSE, by: m("cy") },
+  CurseClearClaimed: {
+    curseId: CURSE,
+    attemptId: "a1",
+    by: m("cy"),
+    evidence: [],
+  },
+  CurseClearConfirmed: {
+    curseId: CURSE,
+    attemptId: "a1",
+    via: "hider",
+    confirmedBy: m("ada"),
+  },
+  CurseClearDisputed: { curseId: CURSE, attemptId: "a1", by: m("ada") },
+  CurseClaimDeadlineExtended: {
+    curseId: CURSE,
+    from: at,
+    to: at,
+    extendBy: seconds(60),
+  },
+  CurseCooldownStarted: {
+    curseId: CURSE,
+    key: "attempt",
+    duration: seconds(60),
+  },
+  CurseConstraintSatisfied: { curseId: CURSE, by: m("cy"), evidence: [] },
+  CurseCounterDecremented: { curseId: CURSE, remaining: 0, questionId: "q1" },
+  CurseRewardForfeitUsed: { curseId: CURSE, questionId: "q1" },
+  CurseWatchTriggered: {
+    curseId: CURSE,
+    failure: "souvenir_lost",
+    by: m("cy"),
+    triggers: 1,
+  },
+  CurseExpired: { curseId: CURSE },
+  CurseEnded: { curseId: CURSE, reason: "expired" },
 };
 
 const RUN = "run_1" as Id<"Run">;

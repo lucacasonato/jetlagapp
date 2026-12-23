@@ -225,4 +225,28 @@ export const notificationPolicy: NotificationPolicy = {
   QuestionRewardEarned: quiet,
   QuestionClosed: quiet,
   QuestionDeadlinesExtended: inApp,
+  // -- Curses (RULES-09) ---------------------------------------------------
+  // In-app only for now. TODO(notifications): 03 §2.9.6 wants a push to the
+  // seekers when a curse is cast; it needs `push.curse_cast.*` messages and a
+  // card name argument. A casting in progress, the condition inputs, a failed
+  // cost and a fizzle are hider-team only and never carry text.
+  CurseCastingStarted: { hider_team: () => "inApp", seeker_side: () => null },
+  CurseCastingAbandoned: quiet,
+  CurseConditionsEvaluated: quiet,
+  CurseCostFailed: { hider_team: () => "inApp", seeker_side: () => null },
+  CurseFizzled: { hider_team: () => "inApp", seeker_side: () => null },
+  CurseCast: inApp,
+  CurseDwellStarted: inApp,
+  // The hider is asked to confirm a clear claim.
+  CurseClearClaimed: inApp,
+  CurseClearConfirmed: inApp,
+  CurseClearDisputed: inApp,
+  CurseClaimDeadlineExtended: quiet,
+  CurseCooldownStarted: inApp,
+  CurseConstraintSatisfied: inApp,
+  CurseCounterDecremented: inApp,
+  CurseRewardForfeitUsed: quiet,
+  CurseWatchTriggered: inApp,
+  CurseExpired: inApp,
+  CurseEnded: quiet,
 };
