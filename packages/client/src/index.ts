@@ -1,3 +1,51 @@
 export * from "./live-update/index.ts";
 export { startNative } from "./native.ts";
 export type { NativeStart, NativeStartOptions } from "./native.ts";
+// @jetlag/client: the HTTP and WebSocket clients and the server clock (CLI-02a).
+// No UI here (V2-17). The local store, outbox and reconciliation are CLI-02b.
+export { AuthSession } from "./auth.ts";
+export type {
+  AuthOptions,
+  AuthState,
+  RefreshCall,
+  WireSession,
+} from "./auth.ts";
+export { createHttpClient } from "./http.ts";
+export type {
+  Api,
+  CallContext,
+  HttpClient,
+  HttpClientOptions,
+} from "./http.ts";
+export { UUID_V7, uuidv7 } from "./ids.ts";
+export {
+  ApiProblemError,
+  isApiProblem,
+  NetworkError,
+  problemOfResponse,
+} from "./problems.ts";
+export { RealtimeClient } from "./realtime.ts";
+export type {
+  ConnectionState,
+  GameHandler,
+  RealtimeOptions,
+  Subscription,
+} from "./realtime.ts";
+export {
+  backoffDelay,
+  DEFAULT_BACKOFF,
+  systemLocalClock,
+  systemRandom,
+  systemTimers,
+} from "./runtime.ts";
+export type {
+  BackoffOptions,
+  Cancel,
+  LocalClock,
+  Random,
+  Timers,
+} from "./runtime.ts";
+export { remaining, SAMPLE_WINDOW, ServerClock } from "./server-clock.ts";
+export type { ClockStatus } from "./server-clock.ts";
+export { memoryTokenStore } from "./tokens.ts";
+export type { StoredSession, TokenStore } from "./tokens.ts";

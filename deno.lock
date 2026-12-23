@@ -2066,7 +2066,11 @@
       "packages/client": {
         "packageJson": {
           "dependencies": [
-            "npm:@capacitor/core@9.2.1"
+            "npm:@capacitor/core@9.2.1",
+            "npm:@orpc/client@1.17.4",
+            "npm:@orpc/contract@1.17.4",
+            "npm:@orpc/openapi-client@1.17.4",
+            "npm:zod@4.6.7"
           ]
         }
       },

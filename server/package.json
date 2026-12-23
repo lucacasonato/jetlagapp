@@ -15,5 +15,8 @@
     "@orpc/server": "1.17.4",
     "aws4fetch": "1.0.20",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@jetlag/client": "workspace:*"
   }
 }
