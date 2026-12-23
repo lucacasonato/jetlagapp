@@ -13,6 +13,18 @@ Deno.test("parseArgs defaults", () => {
   assertEquals(parseArgs(["maps", "--region", "europe/monaco"]).maps, {
     region: "europe/monaco",
   });
+  assertEquals(
+    parseArgs([
+      "maps",
+      "--feeds",
+      "mc/x,mdb:tdg-1",
+      "--modes",
+      "bus",
+      "--no-osm",
+    ])
+      .maps,
+    { feeds: "mc/x,mdb:tdg-1", modes: "bus", "no-osm": "1" },
+  );
   assertEquals(parseArgs(["stack", "--no-seed"]).seed, null);
   assertEquals(parseArgs(["stack", "--seed", "empty"]).seed, "empty");
   assertEquals(parseArgs(["setup", "--skip-trust"]).skipTrust, true);

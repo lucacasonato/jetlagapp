@@ -1,0 +1,10 @@
+n1 v1 dV c0 t2026-12-20T10:00:00Z i0 u Trailway=station,name=Fixture%20%Central x7.42 y43.73
+n4 v1 dV c0 t2026-12-20T10:00:00Z i0 u Trailway=station,name=Fixture%20%Far%20%Away x7.6 y43.9
+n20 v1 dV c0 t2026-12-20T10:00:00Z i0 u Thighway=bus_stop,name=Hill%20%Top x7.44001 y43.75001
+n21 v1 dV c0 t2026-12-20T10:00:00Z i0 u Trailway=station,name=Fixture%20%Marina x7.41 y43.72
+n22 v1 dV c0 t2026-12-20T10:00:00Z i0 u Tpublic_transport=platform,train=yes x7.41005 y43.72005
+n24 v1 dV c0 t2026-12-20T10:00:00Z i0 u T x7.415 y43.725
+w11 v1 dV c0 t2026-12-20T10:00:00Z i0 u Trailway=rail Nn21,n24,n1
+r30 v1 dV c0 t2026-12-20T10:00:00Z i0 u Ttype=route,route=train,ref=R1,name=R1:%20%Fixture%20%Central%20%%3d%>%20%Fixture%20%Marina,network=Fixture%20%Rail,to=Fixture%20%Marina Mn1@stop,n22@platform,n21@stop,w11@
+r31 v1 dV c0 t2026-12-20T10:00:00Z i0 u Ttype=route_master,route_master=train,ref=R1,name=R1%20%Fixture%20%Rail,colour=#aa0000 Mr30@
+r32 v1 dV c0 t2026-12-20T10:00:00Z i0 u Ttype=public_transport,public_transport=stop_area,name=Fixture%20%Marina Mn21@,n22@

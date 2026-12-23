@@ -1,5 +1,9 @@
 // Fakes for tests: tools that write small files, and a fetch that serves a map of URLs.
-import { type BuildInputs, makeBuildRequest } from "@jetlag/maps-protocol";
+import {
+  type BuildInputs,
+  makeBuildRequest,
+  TransitInputs,
+} from "@jetlag/maps-protocol";
 import type { BuildDeps } from "./build.ts";
 import { silentLogger } from "./log.ts";
 import { MemoryStore } from "./store.ts";
@@ -49,6 +53,25 @@ export const TEST_INPUTS: BuildInputs = {
   primaryTimeZone: "Europe/Monaco",
   basemapBuild: "20261222",
   basemapMaxZoom: 15,
+  transit: TransitInputs.parse({}),
+};
+
+/** The transit objects of `fixtures/fixture.osm`, as `osmium cat -f opl` writes them. */
+export const FIXTURE_OPL = new URL(
+  "../fixtures/transit/fixture.opl",
+  import.meta.url,
+);
+/** A small GTFS feed that goes with the OSM fixture. */
+export const MINI_GTFS = new URL(
+  "../fixtures/transit/mini-gtfs.zip",
+  import.meta.url,
+);
+export const TEST_FEED_URL = "https://feeds.test/mini-gtfs.zip";
+export const TEST_FEED = {
+  catalog: "manual" as const,
+  feedId: "fixture/mini",
+  url: TEST_FEED_URL,
+  excludeRoutes: [],
 };
 
 export const TEST_EXTRACT_URL =
@@ -77,9 +100,11 @@ export class FakeTools implements Tools {
     await Deno.writeTextFile(output, "clipped");
   }
 
-  countRailStations(): Promise<number> {
-    this.#enter("countRailStations");
-    return Promise.resolve(3);
+  async exportTransit(_pbf: string, scratchDir: string): Promise<string> {
+    this.#enter("exportTransit");
+    const path = `${scratchDir}/transit.opl`;
+    await Deno.copyFile(FIXTURE_OPL, path);
+    return path;
   }
 
   async basemapExtract(
@@ -141,7 +166,11 @@ export async function makeDeps(
     config: {
       geofabrikBase: "https://geofabrik.test",
       basemapBase: "https://basemap.test",
-      limits: { maxBboxAreaKm2: 1_000, maxExtractBytes: 1_000_000 },
+      limits: {
+        maxBboxAreaKm2: 1_000,
+        maxExtractBytes: 1_000_000,
+        maxFeedBytes: 1_000_000,
+      },
       workDir,
     },
     // Each call is one second later, so durations are deterministic.
@@ -150,6 +179,7 @@ export async function makeDeps(
     logger: silentLogger,
     fetchFn: fakeFetch({
       [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+      [TEST_FEED_URL]: Deno.readFileSync(MINI_GTFS),
     }),
     ...overrides,
     cleanup: () => Deno.remove(workDir, { recursive: true }),

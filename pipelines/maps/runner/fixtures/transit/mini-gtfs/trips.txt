@@ -1,0 +1,8 @@
+route_id,service_id,trip_id,trip_headsign,direction_id,shape_id
+R1,WK,T1a,Hill Top,0,SH1
+R1,WK,T1b,Hill Top,0,SH1
+R1,WE,T1c,Fixture Central,1,
+R2,WK,B1,Quay,0,
+R2,WE,B2,Hill Top,0,
+R2,WE,B3,Hill Top,1,
+R3,WK,N1,Far Away,0,

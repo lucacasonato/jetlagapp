@@ -107,21 +107,24 @@ export async function download(
     maxBytes: number;
     onProgress?: (bytes: number, total: number | undefined) => void;
     fetchFn?: typeof fetch;
+    /** What is being downloaded, for the failure: `osm` (default) or `feed`. */
+    source?: string;
   },
 ): Promise<Downloaded> {
+  const source = options.source ?? "osm";
   const fetchFn = options.fetchFn ?? fetch;
   let response: Response;
   try {
     response = await fetchFn(url);
   } catch (error) {
-    throw new BuildFailure("source.unavailable", { source: "osm" }, {
+    throw new BuildFailure("source.unavailable", { source }, {
       cause: error,
     });
   }
   if (!response.ok || !response.body) {
     await response.body?.cancel();
     throw new BuildFailure("source.unavailable", {
-      source: "osm",
+      source,
       status: response.status,
     });
   }
@@ -129,7 +132,7 @@ export async function download(
   const total = length === null ? undefined : Number(length);
   const tooLarge = () =>
     new BuildFailure("map.too_large", {
-      what: "extract",
+      what: source === "osm" ? "extract" : source,
       limitBytes: options.maxBytes,
     });
   if (total !== undefined && total > options.maxBytes) {

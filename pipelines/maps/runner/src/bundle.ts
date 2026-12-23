@@ -7,6 +7,9 @@ import {
   type CategoryKey,
   computeMapVersionId,
   degToE6,
+  deltaEncode,
+  type FeedVersionRef,
+  graphemeCount,
   LAYER_FILE_KEYS,
   type LayerFileKey,
   MANIFEST_FORMAT,
@@ -21,11 +24,14 @@ import {
   POINT_CATEGORY_KEYS,
   sha256Hex,
   type SourceSnapshot,
+  TRANSIT_MODES,
+  type ValidationEntry,
 } from "@jetlag/geo/format";
 import type { BuildInputs, SignalSources } from "@jetlag/maps-protocol";
 import type { BundleFeatures } from "./features/output.ts";
 import { bboxAreaKm2 } from "./sources.ts";
 import { GEO_ALGO_VERSION, PIPELINE_VERSION } from "./config.ts";
+import type { TransitLayer } from "./transit/layer.ts";
 
 /** Radii of the elevation index (m). TODO(MAP-04b): from the unit sets once there is a DEM. */
 const ELEV_RADII_M = [402.336, 500, 804.672, 1000];
@@ -40,14 +46,32 @@ const EMPTY_FEATURES = {
   provenance: [],
 };
 
+/** Strings of the bundle, each stored once (02 §2.5). */
+class StringTable {
+  readonly list: string[] = [];
+  readonly #index = new Map<string, number>();
+  add(text: string): number {
+    let i = this.#index.get(text);
+    if (i === undefined) {
+      i = this.list.length;
+      this.list.push(text);
+      this.#index.set(text, i);
+    }
+    return i;
+  }
+}
+
 export function makeSnapshot(
   osmReplicationAt: Temporal.Instant,
   basemapBuild: string,
   signals?: SignalSources,
+  feeds: readonly FeedVersionRef[] = [],
 ): SourceSnapshot {
   return {
     osmReplicationAt: osmReplicationAt.toString(),
-    feeds: [],
+    feeds: feeds.toSorted((a, b) =>
+      a.feedId < b.feedId ? -1 : a.feedId > b.feedId ? 1 : 0
+    ),
     dem: "none",
     basemapBuild,
     ...(signals?.overtureRelease === undefined
@@ -68,19 +92,103 @@ export function versionIdOf(
   return computeMapVersionId({ inputs, sourceSnapshot: snapshot });
 }
 
+/** Station, line and pattern tables of a transit layer (02 §1.6, §2.9). */
+function transitTables(layer: TransitLayer, strings: StringTable) {
+  const { stations, network } = layer;
+  return {
+    stations: {
+      id: stations.map((s) => s.id),
+      name: stations.map((s) => strings.add(s.name)),
+      nameLength: stations.map((s) => graphemeCount(s.name)),
+      lonE6: deltaEncode(stations.map((s) => degToE6(s.lon))),
+      latE6: deltaEncode(stations.map((s) => degToE6(s.lat))),
+      tz: stations.map((s) => strings.add(s.tz)),
+      // TODO(MAP-06b): parent stations come from the author's split and merge decisions.
+      parent: stations.map(() => -1),
+      modes: stations.map((s) => s.modes),
+    },
+    lines: {
+      id: network.lines.map((l) => l.id),
+      name: network.lines.map((l) => strings.add(l.name)),
+      color: network.lines.map((l) => l.color),
+      mode: network.lines.map((l) => TRANSIT_MODES.indexOf(l.mode)),
+    },
+    patterns: {
+      line: network.patterns.map((p) => p.line),
+      headsign: network.patterns.map((p) =>
+        p.headsign === null ? -1 : strings.add(p.headsign)
+      ),
+      station: network.patterns.map((p) => p.stations),
+      stops: network.patterns.map((p) => p.stops),
+      shape: network.patterns.map((p) =>
+        packCoords(p.shape.map(([lon, lat]) => [degToE6(lon), degToE6(lat)]))
+      ),
+      source: network.patterns.map((p) => p.source),
+      tripCount: network.patterns.map((p) => p.tripCount),
+      weekdayMask: network.patterns.map((p) => p.weekdayMask),
+      serviceStart: network.patterns.map((p) => p.serviceStart),
+      serviceEnd: network.patterns.map((p) => p.serviceEnd),
+    },
+  };
+}
+
+export const EMPTY_LAYER: TransitLayer = {
+  stations: [],
+  network: { lines: [], patterns: [], orphans: [] },
+  attribution: [],
+  feeds: [],
+  reviewQueue: [],
+  orphans: [],
+  unnamed: 0,
+};
+
+/** Validation entries that only the transit layer can produce. MAP-05 adds the rest. */
+function transitValidation(layer: TransitLayer): ValidationEntry[] {
+  const out: ValidationEntry[] = [];
+  if (layer.stations.length === 0) {
+    out.push({
+      code: "NO_STATIONS",
+      severity: "error",
+      params: {},
+      featureRefs: [],
+    });
+  }
+  if (layer.reviewQueue.length > 0) {
+    out.push({
+      code: "REVIEW_QUEUE_UNRESOLVED",
+      severity: "warning",
+      params: { count: layer.reviewQueue.length },
+      featureRefs: [],
+    });
+  }
+  if (layer.orphans.length > 0) {
+    out.push({
+      code: "ORPHANED_DECISIONS",
+      severity: "warning",
+      params: { count: layer.orphans.length },
+      featureRefs: [],
+    });
+  }
+  return out;
+}
+
 /**
- * The bundle of a skeleton build: the border (the bbox) and no stations or
- * features yet. It validates against the format and carries `NO_STATIONS`.
- * `features` (MAP-04a) fills the point categories and the divisions.
- * TODO(MAP-03): stations, lines and patterns.
- * TODO(MAP-06a): rules page data comes from the publish request.
+ * The bundle of a build: the border (the bbox), the transit tables of the
+ * layer, and the feature tables of the feature step. TODO(MAP-05): the full
+ * validation report. TODO(MAP-06a): rules page data comes from the publish
+ * request.
  */
 export function makeBundle(
   inputs: BuildInputs,
   snapshot: SourceSnapshot,
   mapVersionId: MapVersionId,
   features?: BundleFeatures,
+  layer: TransitLayer = EMPTY_LAYER,
 ): MapBundle {
+  const strings = new StringTable();
+  for (const text of features?.strings ?? []) strings.add(text);
+  const transit = transitTables(layer, strings);
+  const n = layer.stations.length;
   const [minLon, minLat, maxLon, maxLat] = inputs.border.bbox.map(degToE6) as [
     number,
     number,
@@ -101,7 +209,7 @@ export function makeBundle(
     geoAlgoVersion: snapshot.geoAlgoVersion,
     primaryTimeZone: inputs.primaryTimeZone,
     bbox: [minLon, minLat, maxLon, maxLat],
-    strings: features?.strings ?? [],
+    strings: strings.list,
     border: {
       polygons: [{
         rings: [packCoords([
@@ -120,29 +228,9 @@ export function makeBundle(
       name: -1,
       coveragePct: 0,
     })),
-    stations: {
-      id: [],
-      name: [],
-      nameLength: [],
-      lonE6: [],
-      latE6: [],
-      tz: [],
-      parent: [],
-      modes: [],
-    },
-    lines: { id: [], name: [], color: [], mode: [] },
-    patterns: {
-      line: [],
-      headsign: [],
-      station: [],
-      stops: [],
-      shape: [],
-      source: [],
-      tripCount: [],
-      weekdayMask: [],
-      serviceStart: [],
-      serviceEnd: [],
-    },
+    stations: transit.stations,
+    lines: transit.lines,
+    patterns: transit.patterns,
     categories: CATEGORY_KEYS.map((key) => {
       const built = features?.categories.get(
         key as Parameters<typeof features.categories.get>[0],
@@ -162,22 +250,18 @@ export function makeBundle(
       near: Object.fromEntries(
         NEAR_LAYER_KEYS.map((
           key,
-        ) => [key, { start: [0], feature: [], dCm: [] }]),
+        ) => [key, { start: new Array(n + 1).fill(0), feature: [], dCm: [] }]),
       ),
+      // TODO(MAP-04b): real values once there is a DEM. Zeros keep the columns valid.
       elev: {
         radiiM: ELEV_RADII_M,
-        centerDm: [],
-        minAbsDm: ELEV_RADII_M.map(() => []),
-        maxAbsDm: ELEV_RADII_M.map(() => []),
+        centerDm: new Array(n).fill(0),
+        minAbsDm: ELEV_RADII_M.map(() => new Array(n).fill(0)),
+        maxAbsDm: ELEV_RADII_M.map(() => new Array(n).fill(0)),
       },
     },
     questionAvailability: {},
-    validation: [{
-      code: "NO_STATIONS",
-      severity: "error",
-      params: {},
-      featureRefs: [],
-    }],
+    validation: transitValidation(layer),
     deckRecommendations: [],
     rules: {
       intro: "",
@@ -202,8 +286,9 @@ export function makeBundle(
         text: "Protomaps",
         url: "https://protomaps.com",
       },
+      ...layer.attribution,
     ],
-    stats: { stationCount: 0, areaM2, featureCounts },
+    stats: { stationCount: n, areaM2, featureCounts },
   });
 }
 

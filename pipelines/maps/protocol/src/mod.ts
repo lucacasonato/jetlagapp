@@ -20,6 +20,9 @@ import {
 import { AdminLevels, CategoryConfigs, SignalSources } from "./features.ts";
 
 export * from "./features.ts";
+import { TransitInputs } from "./transit.ts";
+
+export * from "./transit.ts";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -47,9 +50,9 @@ export const BBoxDeg = z.tuple([lon, lat, lon, lat]).refine(
 export type BBoxDeg = z.infer<typeof BBoxDeg>;
 
 /**
- * The part of the frozen map draft (02 §1.1) that a build reads. The skeleton
- * only needs a bounding box; MAP-03 and later add the border polygon,
- * exclusions, transit selection and categories here.
+ * The part of the frozen map draft (02 §1.1) that a build reads: the border
+ * (a bounding box for now) and the transit selection with its author
+ * overrides. TODO(MAP-04a): the border polygon, exclusions and categories.
  */
 export const BuildInputs = z.object({
   /** Geofabrik region path, for example `europe/monaco`. */
@@ -69,6 +72,7 @@ export const BuildInputs = z.object({
   categories: CategoryConfigs.optional(),
   /** MAP-04a: pinned Wikidata, Overture and OurAirports inputs (02 §2.2). */
   signals: SignalSources.optional(),
+  transit: TransitInputs.prefault({}),
 });
 export type BuildInputs = z.infer<typeof BuildInputs>;
 

@@ -7,6 +7,7 @@ import {
   isTerminal,
   makeBuildRequest,
   parseEventLine,
+  TransitInputs,
 } from "./mod.ts";
 
 const INPUTS: BuildInputs = {
@@ -15,6 +16,7 @@ const INPUTS: BuildInputs = {
   primaryTimeZone: "Europe/Monaco",
   basemapBuild: "20261222",
   basemapMaxZoom: 15,
+  transit: TransitInputs.parse({}),
 };
 
 Deno.test("the input hash is stable and depends on every input", async () => {
@@ -114,4 +116,67 @@ Deno.test("admin levels, categories and signals are validated and hashed", async
   bad({ categories: { not_a_category: { enabled: false } } });
   bad({ categories: { museum: { reviewPolicy: "loose" } } });
   bad({ signals: { overtureRelease: "../x" } });
+});
+
+Deno.test("transit inputs: defaults, and every part of them is in the hash", async () => {
+  const defaults = TransitInputs.parse({});
+  assertEquals(defaults.modes.length, 8);
+  assertEquals(defaults.feeds, []);
+  assertEquals(defaults.osm, { enabled: true });
+  assertEquals(defaults.overrides.stations, []);
+  // Omitted in a request, the defaults are filled in.
+  const { transit: _, ...without } = INPUTS;
+  const hash = await computeInputHash(INPUTS);
+  assertEquals(hash, await computeInputHash(BuildInputs.parse(without)));
+
+  const feed = { catalog: "transitous", feedId: "lu/administration" };
+  for (
+    const transit of [
+      { modes: ["rail"] },
+      { feeds: [feed] },
+      { feeds: [{ ...feed, sha256: "a".repeat(64) }] },
+      { feeds: [{ ...feed, excludeRoutes: ["R1"] }] },
+      { catalogCommit: "b".repeat(40) },
+      { osm: { enabled: false } },
+      { overrides: { stations: [{ ref: "osm:n1", rename: "X" }] } },
+      { overrides: { merges: [{ refs: ["osm:n1", "osm:n2"] }] } },
+      { overrides: { lines: [{ ref: "osm:r1", color: 255 }] } },
+    ]
+  ) {
+    const other = await computeInputHash(
+      BuildInputs.parse({ ...INPUTS, transit }),
+    );
+    if (other === hash) {
+      throw new Error(`hash did not change for ${JSON.stringify(transit)}`);
+    }
+  }
+});
+
+Deno.test("transit inputs are validated", () => {
+  const bad = (transit: unknown) =>
+    assertThrows(() => TransitInputs.parse(transit));
+  bad({ modes: [] });
+  bad({ modes: ["hovercraft"] });
+  // A manual feed needs an http(s) url: nothing local, nothing else.
+  bad({ feeds: [{ catalog: "manual", feedId: "x" }] });
+  bad({
+    feeds: [{ catalog: "manual", feedId: "x", url: "file:///tmp/x.zip" }],
+  });
+  bad({
+    feeds: [{ catalog: "manual", feedId: "x", url: "ftp://example.com/x.zip" }],
+  });
+  bad({ feeds: [{ catalog: "transitous", feedId: "../x" }] });
+  bad({ catalogCommit: "main" });
+  bad({ overrides: { merges: [{ refs: ["osm:n1"] }] } });
+  bad({ overrides: { stations: [{ ref: "", rename: "X" }] } });
+  bad({
+    overrides: {
+      added: [{ id: "a b", name: "X", lon: 0, lat: 0, modes: ["bus"] }],
+    },
+  });
+  bad({
+    overrides: {
+      added: [{ id: "a", name: "X", lon: 200, lat: 0, modes: ["bus"] }],
+    },
+  });
 });

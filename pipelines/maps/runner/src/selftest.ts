@@ -1,4 +1,8 @@
-import { type BuildInputs, makeBuildRequest } from "@jetlag/maps-protocol";
+import {
+  type BuildInputs,
+  makeBuildRequest,
+  TransitInputs,
+} from "@jetlag/maps-protocol";
 import { runBuild } from "./build.ts";
 import type { RunnerConfig } from "./config.ts";
 import { createLogger } from "./log.ts";
@@ -13,6 +17,21 @@ export const FIXTURE_INPUTS: BuildInputs = {
   primaryTimeZone: "Europe/Monaco",
   basemapBuild: "20261222",
   basemapMaxZoom: 6,
+  transit: TransitInputs.parse({
+    feeds: [{
+      catalog: "manual",
+      feedId: "fixture/mini",
+      url: "https://fixtures.invalid/mini-gtfs.zip",
+    }],
+  }),
+};
+
+/** What the fixture's transit layer must come to: 6 stations, 3 lines, 6 patterns, 1 open question. */
+const EXPECTED = {
+  "layers.stations": 6,
+  "layers.lines": 3,
+  "layers.patterns": 6,
+  "layers.review_queue": 1,
 };
 
 /**
@@ -32,7 +51,11 @@ export async function selftest(
   > = {
     geofabrikBase: `${fixturesDir}/geofabrik`,
     basemapBase: `${fixturesDir}/protomaps`,
-    limits: { maxBboxAreaKm2: 1_000, maxExtractBytes: 10 * 1024 * 1024 },
+    limits: {
+      maxBboxAreaKm2: 1_000,
+      maxExtractBytes: 10 * 1024 * 1024,
+      maxFeedBytes: 10 * 1024 * 1024,
+    },
     workDir,
   };
   const now = () => Temporal.Now.instant();
@@ -40,31 +63,44 @@ export async function selftest(
   const tools = new ProcessTools();
   const request = await makeBuildRequest("selftest", FIXTURE_INPUTS);
 
+  // The feed is served from the fixtures; nothing leaves the machine.
+  const fetchFn = ((input: string | URL | Request) => {
+    const url = String(input instanceof Request ? input.url : input);
+    return url === FIXTURE_INPUTS.transit.feeds[0]!.url
+      ? Deno.readFile(`${fixturesDir}/transit/mini-gtfs.zip`).then((bytes) =>
+        new Response(bytes as BodyInit)
+      )
+      : fetch(input);
+  }) as typeof fetch;
+
   const runOnce = async (): Promise<
-    { events: string[]; stations: number; cached: boolean; id: string }
+    {
+      events: string[];
+      counts: Record<string, number>;
+      cached: boolean;
+      id: string;
+    }
   > => {
     const events: string[] = [];
-    let stations = -1;
+    const counts: Record<string, number> = {};
     const summary = await runBuild(
       request,
-      { store, tools, config, now, logger },
+      { store, tools, config, now, logger, fetchFn },
       (body) => {
         events.push(
           body.type === "step.started" || body.type === "step.finished"
             ? `${body.type}:${body.step}`
             : body.type,
         );
-        if (
-          body.type === "step.progress" && body.code === "layers.rail_stations"
-        ) {
-          stations = body.count ?? -1;
+        if (body.type === "step.progress" && body.code in EXPECTED) {
+          counts[body.code] = body.count ?? -1;
         }
         log(JSON.stringify(body));
       },
     );
     return {
       events,
-      stations,
+      counts,
       cached: summary.cached,
       id: summary.mapVersionId,
     };
@@ -73,8 +109,10 @@ export async function selftest(
   try {
     const first = await runOnce();
     if (first.cached) throw new Error("first build was served from a cache");
-    if (first.stations !== 1) {
-      throw new Error(`expected 1 railway station, got ${first.stations}`);
+    if (JSON.stringify(first.counts) !== JSON.stringify(EXPECTED)) {
+      throw new Error(
+        `unexpected transit layer: ${JSON.stringify(first.counts)}`,
+      );
     }
     const writes = store.writes.length;
     const second = await runOnce();

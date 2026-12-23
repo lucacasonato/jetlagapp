@@ -1,0 +1,4 @@
+route_id,agency_id,route_short_name,route_long_name,route_type,route_color
+R1,A1,T1,Hill Line,0,0000FF
+R2,A1,10,Harbour to Quay,3,
+R3,A1,99,Night Bus,3,FF8800

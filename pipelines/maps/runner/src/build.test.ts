@@ -8,10 +8,14 @@ import {
 import type { BuildEventBody } from "@jetlag/maps-protocol";
 import { objectKey, runBuild } from "./build.ts";
 import { StepFailure } from "./errors.ts";
+import { TransitInputs } from "@jetlag/maps-protocol";
 import {
   fakeFetch,
   makeDeps,
+  MINI_GTFS,
   TEST_EXTRACT_URL,
+  TEST_FEED,
+  TEST_FEED_URL,
   TEST_INPUTS,
   type TestDeps,
   testRequest,
@@ -80,7 +84,7 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
     }
     assertEquals(manifest.sizes.basemapBytesByMaxZoom, { "15": 13 });
 
-    // The bundle is a valid, empty map.
+    // The bundle is valid and holds the stations of the OSM fixture.
     const bundleFile = manifest.files.find((f) => f.role === "bundle")!;
     assert(bundleFile.status === "present");
     const json = JSON.parse(
@@ -89,8 +93,8 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
       ),
     );
     const bundle = MapBundle.parse(json);
-    assertEquals(bundle.stats.stationCount, 0);
-    assertEquals(bundle.validation.map((v) => v.code), ["NO_STATIONS"]);
+    assertEquals(bundle.stats.stationCount, 3);
+    assertEquals(bundle.validation.map((v) => v.code), []);
     assertEquals(bundle.primaryTimeZone, "Europe/Monaco");
 
     // The extract is cached with a sidecar.
@@ -105,11 +109,18 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
       ),
     );
 
-    // Layer step reported a count, nothing coordinates-like.
-    const layers = events.find((e) =>
-      e.type === "step.progress" && e.step === "layers"
+    // The layer step reports counts and nothing that locates a place.
+    const counts = Object.fromEntries(
+      events.flatMap((e) =>
+        e.type === "step.progress" && e.step === "layers" &&
+          e.count !== undefined
+          ? [[e.code, e.count]]
+          : []
+      ),
     );
-    assertEquals(layers?.type === "step.progress" && layers.count, 3);
+    assertEquals(counts["layers.stations"], 3);
+    assertEquals(counts["layers.lines"], 1);
+    assertEquals(counts["layers.patterns"], 1);
     // The work directory is gone.
     assertEquals([...Deno.readDirSync(deps.config.workDir)].length, 0);
   } finally {
@@ -281,6 +292,197 @@ Deno.test("a tool failure names the step but carries no tool output", async () =
     assertEquals(error.step, "clip");
     assertEquals(error.failure.code, "tool.failed");
     assertEquals(error.failure.params, { tool: "osmium" });
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+// ---- The transit layer in a build (MAP-03) ----
+
+const withTransit = (transit: Record<string, unknown>) => ({
+  ...TEST_INPUTS,
+  transit: TransitInputs.parse(transit),
+});
+
+async function bundleOf(
+  deps: TestDeps,
+  summary: { manifestPath: string },
+): Promise<{ bundle: MapBundle; manifest: MapManifest }> {
+  const manifest = MapManifest.parse(
+    JSON.parse(
+      new TextDecoder().decode(
+        deps.store.objects.get(objectKey(summary.manifestPath))!,
+      ),
+    ),
+  );
+  const file = manifest.files.find((f) => f.role === "bundle")!;
+  assert(file.status === "present");
+  const bytes = await gunzip(deps.store.objects.get(objectKey(file.path))!);
+  return {
+    bundle: MapBundle.parse(JSON.parse(new TextDecoder().decode(bytes))),
+    manifest,
+  };
+}
+
+const feedFetches = (deps: TestDeps) =>
+  (deps.fetchFn as ReturnType<typeof fakeFetch>).calls.filter((c) =>
+    c.endsWith(TEST_FEED_URL)
+  ).length;
+
+Deno.test("a build with a feed: stations, lines and patterns, the feed version and its attribution", async () => {
+  const deps = await makeDeps();
+  try {
+    const zipSha = await sha256Hex(await Deno.readFile(MINI_GTFS));
+    const summary = await runBuild(
+      await testRequest(withTransit({ feeds: [TEST_FEED] })),
+      deps,
+      () => {},
+    );
+    assertEquals(summary.stationCount, 6);
+    const { bundle, manifest } = await bundleOf(deps, summary);
+    assertEquals(bundle.stations.id.length, 6);
+    assertEquals(bundle.lines.id.length, 3);
+    assertEquals(bundle.patterns.line.length, 6);
+    // The feed is part of the source snapshot, by content hash.
+    assertEquals(
+      manifest.sourceSnapshot.feeds.map((f) => [f.catalog, f.feedId, f.sha256]),
+      [["manual", "fixture/mini", zipSha]],
+    );
+    // Attribution: OSM, the basemap, and the feed (named after its agency, no licence recorded).
+    assertEquals(bundle.attribution.map((a) => [a.id, a.kind, a.text]), [
+      ["osm", "osm", "© OpenStreetMap contributors"],
+      ["protomaps", "basemap", "Protomaps"],
+      ["feed:fixture/mini", "feed", "Fixture Transit Co"],
+    ]);
+    // The zip is cached by hash for later builds.
+    assert(deps.store.objects.has(`sources/gtfs/${zipSha}.zip`));
+    assertEquals(bundle.validation.map((v) => v.code), [
+      "REVIEW_QUEUE_UNRESOLVED",
+    ]);
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a changed feed is a new version, an unchanged one is the same", async () => {
+  const zip = await Deno.readFile(MINI_GTFS);
+  const deps = await makeDeps();
+  try {
+    const request = await testRequest(withTransit({ feeds: [TEST_FEED] }));
+    const a = await runBuild(request, deps, () => {});
+    const again = await runBuild(request, deps, () => {});
+    assertEquals([again.mapVersionId, again.cached], [a.mapVersionId, true]);
+
+    // Same inputs, but the publisher has a new file (one byte more; still a zip).
+    const changed = {
+      ...deps,
+      fetchFn: fakeFetch({
+        [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+        [TEST_FEED_URL]: new Uint8Array([...zip, 0]),
+      }),
+    };
+    const b = await runBuild(request, changed, () => {});
+    assert(b.mapVersionId !== a.mapVersionId);
+    assertEquals(b.cached, false);
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a feed pinned by hash is not fetched again", async () => {
+  const deps = await makeDeps();
+  try {
+    const sha256 = await sha256Hex(await Deno.readFile(MINI_GTFS));
+    const transit = withTransit({ feeds: [{ ...TEST_FEED, sha256 }] });
+    await runBuild(await testRequest(transit), deps, () => {});
+    assertEquals(feedFetches(deps), 1);
+    // Another basemap build is a new version; the feed comes from the cache.
+    await runBuild(
+      await testRequest({ ...transit, basemapBuild: "20261223" }),
+      deps,
+      () => {},
+    );
+    assertEquals(feedFetches(deps), 1);
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("author overrides are part of the version and are applied again on every build", async () => {
+  const deps = await makeDeps();
+  try {
+    const overrides = {
+      stations: [{ ref: "gtfs:fixture/mini:S3", rename: "Summit" }],
+      merges: [{ refs: ["gtfs:fixture/mini:S6", "gtfs:fixture/mini:S6o"] }],
+    };
+    const plain = await runBuild(
+      await testRequest(withTransit({ feeds: [TEST_FEED] })),
+      deps,
+      () => {},
+    );
+    const edited = await runBuild(
+      await testRequest(withTransit({ feeds: [TEST_FEED], overrides })),
+      deps,
+      () => {},
+    );
+    assert(edited.mapVersionId !== plain.mapVersionId);
+    assertEquals(edited.stationCount, 5);
+    const names = (b: MapBundle) => b.stations.name.map((i) => b.strings[i]);
+    const { bundle } = await bundleOf(deps, edited);
+    assert(names(bundle).includes("Summit"));
+    assertEquals(bundle.validation, []);
+
+    // Rebuilt from other data (no OSM this time): the decisions that name GTFS stops still apply.
+    const rebuilt = await runBuild(
+      await testRequest(
+        withTransit({
+          feeds: [TEST_FEED],
+          overrides,
+          osm: { enabled: false },
+        }),
+      ),
+      deps,
+      () => {},
+    );
+    const gtfsOnly = await bundleOf(deps, rebuilt);
+    assert(names(gtfsOnly.bundle).includes("Summit"));
+    assertEquals(gtfsOnly.bundle.stats.stationCount, 4);
+    // Station ids come from the stops, so a station that is in both builds keeps its id.
+    const idOf = (b: MapBundle, name: string) =>
+      b.stations.id[b.stations.name.findIndex((i) => b.strings[i] === name)];
+    assertEquals(idOf(gtfsOnly.bundle, "Summit"), idOf(bundle, "Summit"));
+
+    // A decision about something that is not there any more is reported, not applied.
+    const orphan = await runBuild(
+      await testRequest(withTransit({
+        feeds: [TEST_FEED],
+        overrides: { stations: [{ ref: "osm:n12345", rename: "Nowhere" }] },
+      })),
+      deps,
+      () => {},
+    );
+    const reported = await bundleOf(deps, orphan);
+    assertEquals(reported.bundle.validation.map((v) => v.code), [
+      "REVIEW_QUEUE_UNRESOLVED",
+      "ORPHANED_DECISIONS",
+    ]);
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a broken feed fails the build with a code, not with its contents", async () => {
+  const deps = await makeDeps({
+    fetchFn: fakeFetch({
+      [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+      [TEST_FEED_URL]: new TextEncoder().encode("this is not a zip file"),
+    }),
+  });
+  try {
+    const error = await failure(deps, withTransit({ feeds: [TEST_FEED] }));
+    assertEquals(error.step, "layers");
+    assertEquals(error.failure.code, "input.invalid");
+    assertEquals(error.failure.params, { reason: "zip", feed: "fixture/mini" });
   } finally {
     await deps.cleanup();
   }

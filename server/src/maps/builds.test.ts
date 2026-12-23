@@ -1,6 +1,10 @@
 import { assert, assertEquals } from "@std/assert";
 import { FakeClock } from "@jetlag/time";
-import type { BuildInputs, BuildSummary } from "@jetlag/maps-protocol";
+import {
+  type BuildInputs,
+  type BuildSummary,
+  TransitInputs,
+} from "@jetlag/maps-protocol";
 import { createHandler } from "../../../pipelines/maps/runner/src/http.ts";
 import {
   type BuildRunner,
@@ -21,6 +25,7 @@ const INPUTS: BuildInputs = {
   primaryTimeZone: "Europe/Monaco",
   basemapBuild: "20261222",
   basemapMaxZoom: 15,
+  transit: TransitInputs.parse({}),
 };
 
 const SUMMARY: BuildSummary = {

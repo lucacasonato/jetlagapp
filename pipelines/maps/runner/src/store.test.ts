@@ -1,5 +1,5 @@
-import { assert, assertEquals } from "@std/assert";
-import { MemoryStore, S3Store, StoreError } from "./store.ts";
+import { assert, assertEquals, assertRejects } from "@std/assert";
+import { FsStore, MemoryStore, S3Store, StoreError } from "./store.ts";
 
 /** A tiny S3: path-style PUT, GET, HEAD and ListObjectsV2, with a page size of 2. */
 function fakeS3() {
@@ -212,4 +212,42 @@ Deno.test("MemoryStore lists by prefix in key order", async () => {
     (await store.list("b/")).map((o) => [o.key, o.size]),
     [["b/1", 1], ["b/2", 2]],
   );
+});
+
+Deno.test("FsStore: put, head, get, list and download in a directory", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "fs-store-" });
+  try {
+    const store = new FsStore(dir);
+    assertEquals(await store.head("pm/a/x.json"), null);
+    assertEquals(await store.get("pm/a/x.json"), null);
+    assertEquals(await store.downloadTo("pm/a/x.json", `${dir}/out`), false);
+
+    await store.putBytes("pm/a/x.json", new TextEncoder().encode("{}"));
+    await store.putBytes("pm/b/y.bin", new Uint8Array(5));
+    await store.putBytes("other", new Uint8Array(1));
+    assertEquals(await store.head("pm/a/x.json"), {
+      key: "pm/a/x.json",
+      size: 2,
+    });
+    assertEquals(
+      new TextDecoder().decode((await store.get("pm/a/x.json"))!),
+      "{}",
+    );
+    assertEquals((await store.list("pm/")).map((o) => [o.key, o.size]), [
+      ["pm/a/x.json", 2],
+      ["pm/b/y.bin", 5],
+    ]);
+
+    const file = `${dir}/source.bin`;
+    await Deno.writeFile(file, new Uint8Array(7));
+    await store.putFile("pm/c/z.bin", file);
+    assertEquals((await store.head("pm/c/z.bin"))!.size, 7);
+    assertEquals(await store.downloadTo("pm/c/z.bin", `${dir}/copy.bin`), true);
+    assertEquals((await Deno.stat(`${dir}/copy.bin`)).size, 7);
+
+    // Keys stay inside the directory.
+    await assertRejects(() => store.get("pm/../../x"), StoreError);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 });

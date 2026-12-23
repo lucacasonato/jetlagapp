@@ -69,6 +69,101 @@ export class MemoryStore implements ObjectStore {
   }
 }
 
+/**
+ * A directory standing in for the bucket, for running a build on a laptop
+ * without S3 (`STORE_DIR`). Keys are paths below the directory.
+ */
+export class FsStore implements ObjectStore {
+  readonly #dir: string;
+
+  constructor(dir: string) {
+    this.#dir = dir.replace(/\/+$/, "");
+  }
+
+  #path(key: string): string {
+    if (key.split("/").some((part) => part === ".." || part === "")) {
+      throw new StoreError(`bad key ${key}`);
+    }
+    return `${this.#dir}/${key}`;
+  }
+
+  async head(key: string): Promise<ObjectInfo | null> {
+    try {
+      return { key, size: (await Deno.stat(this.#path(key))).size };
+    } catch (error) {
+      if (error instanceof Deno.errors.NotFound) return null;
+      throw error;
+    }
+  }
+
+  async get(key: string): Promise<Uint8Array | null> {
+    try {
+      return await Deno.readFile(this.#path(key));
+    } catch (error) {
+      if (error instanceof Deno.errors.NotFound) return null;
+      throw error;
+    }
+  }
+
+  async downloadTo(key: string, path: string): Promise<boolean> {
+    try {
+      await Deno.copyFile(this.#path(key), path);
+      return true;
+    } catch (error) {
+      if (error instanceof Deno.errors.NotFound) return false;
+      throw error;
+    }
+  }
+
+  async putBytes(key: string, bytes: Uint8Array): Promise<void> {
+    const path = this.#path(key);
+    await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+    // Written beside and renamed, so a reader never sees half an object.
+    const partial = `${path}.partial`;
+    await Deno.writeFile(partial, bytes);
+    await Deno.rename(partial, path);
+  }
+
+  async putFile(key: string, path: string): Promise<void> {
+    const target = this.#path(key);
+    await Deno.mkdir(target.slice(0, target.lastIndexOf("/")), {
+      recursive: true,
+    });
+    const partial = `${target}.partial`;
+    await Deno.copyFile(path, partial);
+    await Deno.rename(partial, target);
+  }
+
+  async list(prefix: string): Promise<ObjectInfo[]> {
+    const out: ObjectInfo[] = [];
+    const walk = async (relative: string) => {
+      let entries: Deno.DirEntry[];
+      try {
+        entries = await Array.fromAsync(
+          Deno.readDir(
+            relative === "" ? this.#dir : `${this.#dir}/${relative}`,
+          ),
+        );
+      } catch (error) {
+        if (error instanceof Deno.errors.NotFound) return;
+        throw error;
+      }
+      for (const entry of entries) {
+        const key = relative === "" ? entry.name : `${relative}/${entry.name}`;
+        if (entry.isDirectory) await walk(key);
+        else if (key.startsWith(prefix) && !key.endsWith(".partial")) {
+          out.push({
+            key,
+            size: (await Deno.stat(`${this.#dir}/${key}`)).size,
+          });
+        }
+      }
+    };
+    await walk("");
+    return out.sort((a, b) => (a.key < b.key ? -1 : 1));
+  }
+}
+
 export interface S3Options {
   endpoint: string;
   region: string;
