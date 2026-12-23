@@ -39,9 +39,36 @@
         android:name="android.support.FILE_PROVIDER_PATHS"
         android:resource="@xml/file_paths"></meta-data>
     </provider>
+
+    <!-- Push (05 §7.1). FCM delivers data messages to this service. -->
+    <service
+      android:name=".push.JetlagMessagingService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+
+    <!-- Local deadline reminders: the alarm, and restoring alarms after a reboot. -->
+    <receiver
+      android:name=".push.LocalNotificationReceiver"
+      android:exported="false" />
+    <receiver
+      android:name=".push.BootReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
   </application>
 
   <!-- Permissions -->
 
   <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Reminders fire on time when the user allows exact alarms, and a little
+       late when they don't. -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

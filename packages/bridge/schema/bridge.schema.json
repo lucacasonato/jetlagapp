@@ -738,9 +738,14 @@
           "$ref": "#/$defs/MessageArgs"
         },
         "category": {
-          "type": "string"
+          "type": "string",
+          "description": "Notification category: \"deadline\" for reminders, otherwise \"game\" or \"chat\". Also picks the Android channel and the iOS interruption level."
         },
         "threadId": {
+          "type": "string"
+        },
+        "collapseId": {
+          "description": "Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.",
           "type": "string"
         }
       },

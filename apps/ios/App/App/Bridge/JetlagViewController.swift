@@ -5,5 +5,6 @@ import UIKit
 class JetlagViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(JetlagBridgePlugin())
+        bridge?.registerPluginInstance(JetlagPushPlugin())
     }
 }

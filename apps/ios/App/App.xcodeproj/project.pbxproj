@@ -22,6 +22,9 @@
 		A1B2C3D4E5F6A7B8C9D0E201 /* BridgeTypes.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E211 /* BridgeTypes.generated.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E202 /* JetlagBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E212 /* JetlagBridgePlugin.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E203 /* JetlagViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E213 /* JetlagViewController.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E301 /* JetlagPushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E311 /* JetlagPushPlugin.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E312 /* PushCenter.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E303 /* LocalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E313 /* LocalNotifications.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +48,9 @@
 		A1B2C3D4E5F6A7B8C9D0E211 /* BridgeTypes.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeTypes.generated.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E212 /* JetlagBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JetlagBridgePlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E213 /* JetlagViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JetlagViewController.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E311 /* JetlagPushPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JetlagPushPlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E312 /* PushCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushCenter.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E313 /* LocalNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNotifications.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -80,6 +86,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D4E5F6A7B8C9D0E220 /* Bridge */,
+				A1B2C3D4E5F6A7B8C9D0E320 /* Push */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -95,6 +102,16 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0E320 /* Push */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0E311 /* JetlagPushPlugin.swift */,
+				A1B2C3D4E5F6A7B8C9D0E312 /* PushCenter.swift */,
+				A1B2C3D4E5F6A7B8C9D0E313 /* LocalNotifications.swift */,
+			);
+			path = Push;
 			sourceTree = "<group>";
 		};
 		A1B2C3D4E5F6A7B8C9D0E220 /* Bridge */ = {
@@ -230,6 +247,9 @@
 				A1B2C3D4E5F6A7B8C9D0E201 /* BridgeTypes.generated.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E202 /* JetlagBridgePlugin.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E203 /* JetlagViewController.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E301 /* JetlagPushPlugin.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E303 /* LocalNotifications.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

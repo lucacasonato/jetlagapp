@@ -9,6 +9,8 @@ import { defineConfig } from "vite";
 //   JETLAG_CHANNEL       live-update channel, default "internal"
 //   JETLAG_VARIANT       label shown on the page and in the log
 //   JETLAG_FAIL_BOOT=1   fail the boot self-check, to test rollback
+//   JETLAG_PUSH_DEMO=<s> register for push and schedule deadline reminders for
+//                        a deadline <s> seconds after launch (NAT-05 checks)
 export default defineConfig({
   root: fileURLToPath(new URL("./placeholder", import.meta.url)),
   base: "./",
@@ -19,6 +21,7 @@ export default defineConfig({
       channel: process.env["JETLAG_CHANNEL"] ?? "internal",
       variant: process.env["JETLAG_VARIANT"] ?? "built-in",
       failBoot: process.env["JETLAG_FAIL_BOOT"] === "1",
+      pushDemoSeconds: Number(process.env["JETLAG_PUSH_DEMO"] ?? 0),
     }),
   },
   build: {

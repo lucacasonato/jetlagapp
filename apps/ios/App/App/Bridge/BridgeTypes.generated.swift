@@ -500,16 +500,20 @@ public struct LocalNotification: Codable, Sendable, Equatable {
     public var fireAt: InstantString
     public var messageKey: String
     public var args: MessageArgs
+    /// Notification category: "deadline" for reminders, otherwise "game" or "chat". Also picks the Android channel and the iOS interruption level.
     public var category: String
     public var threadId: String
+    /// Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.
+    public var collapseId: String?
 
-    public init(id: String, fireAt: InstantString, messageKey: String, args: MessageArgs, category: String, threadId: String) {
+    public init(id: String, fireAt: InstantString, messageKey: String, args: MessageArgs, category: String, threadId: String, collapseId: String? = nil) {
         self.id = id
         self.fireAt = fireAt
         self.messageKey = messageKey
         self.args = args
         self.category = category
         self.threadId = threadId
+        self.collapseId = collapseId
     }
 }
 

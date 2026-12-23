@@ -44,6 +44,11 @@ object NativeCapabilities {
         // The live-update plugin is linked into the shell. The TypeScript side
         // implements the `liveUpdate` group on top of it.
         "liveUpdate.v1",
+        // The `JetlagPush` plugin. The TypeScript side implements the `push` group on top of it.
+        "push.events.v1",
+        "push.local.v1",
+        "push.permission.v1",
+        "push.register.v1",
     )
 }
 
