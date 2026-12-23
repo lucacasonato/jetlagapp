@@ -3,7 +3,7 @@
 // @jetlag/rules and carry message keys, never display text (V2-6).
 //
 // Temporal must exist before a fixture function runs: `await loadTemporal()`
-// from @jetlag/time first. Game-state fixtures are TEST-01b.
+// from @jetlag/time first.
 export { FixtureRng } from "./seed.ts";
 export {
   dstTransitionDays,
@@ -85,3 +85,48 @@ export type {
   RouteKind,
   RouteWaypoint,
 } from "./routes/index.ts";
+export {
+  ALL_GAME_STATES,
+  allGameStates,
+  approveResumeAsHider,
+  claimFound,
+  confirmDayStart,
+  confirmFound,
+  CURSE_STATES,
+  declareEndGame,
+  declareStation,
+  detectEndGame,
+  disputeFound,
+  endGameDay,
+  endHidingPeriod,
+  FIXTURE_STATION_IDS,
+  FIXTURE_STATIONS,
+  GAME_STATES,
+  gameConfigOf,
+  GameDriver,
+  gameState,
+  hideAndSeek,
+  hostStartDay,
+  makeGame,
+  pauseGame,
+  playRun,
+  QUESTION_STATES,
+  roam,
+  rosterOf,
+  runOutDay,
+  runSettingsOf,
+  scoreRun,
+  startGame,
+  startHiding,
+  stationPort,
+  throughRest,
+  waitForNextDay,
+} from "./games.ts";
+export type {
+  AnyGameStateName,
+  GameFixture,
+  GameStateName,
+  GameStateSpec,
+  GameStep,
+  MakeGameOptions,
+} from "./games.ts";
