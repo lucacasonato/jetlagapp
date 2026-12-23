@@ -3,11 +3,14 @@ import {
   COMPOSE_ENV,
   COMPOSE_FILE,
   CORS_BUCKETS,
+  EXTERNAL,
+  managedServices,
   PIPELINE_TOKEN,
   PORT_OFFSET,
   PORTS,
   ROOT,
   S3_CREDENTIALS,
+  SMTP,
   TLS,
   URLS,
 } from "./config.ts";
@@ -95,17 +98,29 @@ export async function stack(options: StackOptions): Promise<void> {
         "--android and --all can't run with JETLAG_PORT_OFFSET.",
     );
   }
+  const managed = managedServices();
+  if (options.pipeline && EXTERNAL.s3 !== undefined) {
+    throw new Error(
+      "--pipeline shares the network of the s3 container, so it can't be " +
+        "combined with JETLAG_S3_ENDPOINT",
+    );
+  }
   await assertPortsFree({
     api: PORTS.api,
-    s3: PORTS.s3,
-    "mailpit ui": PORTS.mailpitUi,
-    "mailpit smtp": PORTS.mailpitSmtp,
+    ...(managed.includes("s3") ? { s3: PORTS.s3 } : {}),
+    ...(managed.includes("mailpit")
+      ? { "mailpit ui": PORTS.mailpitUi, "mailpit smtp": PORTS.mailpitSmtp }
+      : {}),
     ...(options.pipeline ? { pipeline: PORTS.pipeline } : {}),
   });
-  try {
-    await capture("docker", ["info", "--format", "{{.ServerVersion}}"]);
-  } catch {
-    throw new Error("Docker isn't running. Start Docker or OrbStack first.");
+  // Without Docker (a CI container job) every service comes from outside.
+  const usesDocker = managed.length > 0;
+  if (usesDocker) {
+    try {
+      await capture("docker", ["info", "--format", "{{.ServerVersion}}"]);
+    } catch {
+      throw new Error("Docker isn't running. Start Docker or OrbStack first.");
+    }
   }
 
   const caCert = await Deno.readTextFile(TLS.ca);
@@ -137,14 +152,16 @@ export async function stack(options: StackOptions): Promise<void> {
     } catch {
       // Already gone.
     }
-    await run("docker", [
-      "compose",
-      "-f",
-      COMPOSE_FILE,
-      "--profile",
-      "pipeline",
-      "down",
-    ], { env: COMPOSE_ENV }).catch((e) => console.error(String(e)));
+    if (usesDocker) {
+      await run("docker", [
+        "compose",
+        "-f",
+        COMPOSE_FILE,
+        "--profile",
+        "pipeline",
+        "down",
+      ], { env: COMPOSE_ENV }).catch((e) => console.error(String(e)));
+    }
     if (api) {
       // `deno --watch` keeps running after the server has drained.
       const timer = setTimeout(() => {
@@ -166,14 +183,18 @@ export async function stack(options: StackOptions): Promise<void> {
     prepared = devices.map((d) => d.prepare());
     for (const promise of prepared) promise.catch(() => {});
 
-    console.log("starting containers");
-    await run(
-      "docker",
-      options.pipeline
-        ? compose("up", "-d", "--build", "s3", "mailpit", "map-pipeline")
-        : compose("up", "-d", "s3", "mailpit"),
-      { quiet: true, env: COMPOSE_ENV },
-    );
+    if (usesDocker) {
+      console.log("starting containers");
+      await run(
+        "docker",
+        options.pipeline
+          ? compose("up", "-d", "--build", ...managed, "map-pipeline")
+          : compose("up", "-d", ...managed),
+        { quiet: true, env: COMPOSE_ENV },
+      );
+    } else {
+      console.log("using the s3 and mailpit services that are already running");
+    }
 
     await waitFor("s3", async () => {
       const response = await s3.fetch(`${URLS.s3}/health`);
@@ -197,26 +218,28 @@ export async function stack(options: StackOptions): Promise<void> {
     }
     console.log(`buckets ready: ${BUCKETS.join(", ")}`);
 
-    logs = new Deno.Command("docker", {
-      args: compose(
-        "logs",
-        "-f",
-        // With two services the compose prefix says which one is talking.
-        ...(options.pipeline ? [] : ["--no-log-prefix"]),
-        "--tail=0",
-        "s3",
-        ...(options.pipeline ? ["map-pipeline"] : []),
-      ),
-      env: COMPOSE_ENV,
-      stdout: "piped",
-      stderr: "piped",
-    }).spawn();
-    prefix(options.pipeline ? "docker" : "s3", logs.stdout, out).catch(
-      () => {},
-    );
-    prefix(options.pipeline ? "docker" : "s3", logs.stderr, err).catch(
-      () => {},
-    );
+    const logged = [
+      ...(managed.includes("s3") ? ["s3"] : []),
+      ...(options.pipeline ? ["map-pipeline"] : []),
+    ];
+    if (logged.length > 0) {
+      logs = new Deno.Command("docker", {
+        args: compose(
+          "logs",
+          "-f",
+          // With two services the compose prefix says which one is talking.
+          ...(logged.length > 1 ? [] : ["--no-log-prefix"]),
+          "--tail=0",
+          ...logged,
+        ),
+        env: COMPOSE_ENV,
+        stdout: "piped",
+        stderr: "piped",
+      }).spawn();
+      const name = logged.length > 1 ? "docker" : logged[0]!;
+      prefix(name, logs.stdout, out).catch(() => {});
+      prefix(name, logs.stderr, err).catch(() => {});
+    }
 
     api = new Deno.Command("deno", {
       args: apiArgs(options.devices),
@@ -228,8 +251,8 @@ export async function stack(options: StackOptions): Promise<void> {
         PORT: String(PORTS.api),
         TLS_CERT_FILE: TLS.cert,
         TLS_KEY_FILE: TLS.key,
-        SMTP_HOST: "localhost",
-        SMTP_PORT: String(PORTS.mailpitSmtp),
+        SMTP_HOST: SMTP.host,
+        SMTP_PORT: String(SMTP.port),
         S3_ENDPOINT: URLS.s3,
         S3_BUCKET: "media",
         S3_REGION: S3_CREDENTIALS.region,
@@ -274,7 +297,7 @@ export async function stack(options: StackOptions): Promise<void> {
         `  s3       ${URLS.s3}  (key jetlag-dev, buckets: ${
           BUCKETS.join(", ")
         })`,
-        `  mailpit  ${URLS.mailpit}  (SMTP localhost:${PORTS.mailpitSmtp})`,
+        `  mailpit  ${URLS.mailpit}  (SMTP ${SMTP.host}:${SMTP.port})`,
         ...(options.pipeline
           ? [`  pipeline ${URLS.pipeline}  (run a build: pnpm dev:maps)`]
           : []),

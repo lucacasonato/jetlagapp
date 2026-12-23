@@ -4,10 +4,18 @@ name: E2E
 # runs on pull requests that touch the api, the stack or the harness. The
 # Android suite needs an emulator with KVM, so it runs nightly and on demand.
 #
+# The web job runs in the Playwright image (no apt at run time, like
+# gallery.yml) and gets the S3 server and Mailpit as service containers, since
+# a container job has no Docker for compose.yaml. The stack takes them from
+# `JETLAG_S3_ENDPOINT`, `JETLAG_MAILPIT_URL` and `JETLAG_MAILPIT_SMTP`
+# (tools/dev-stack/README.md) and starts no container itself. The service
+# images must equal the ones in compose.yaml; tools/ci checks that.
+#
 # TODO(PLAT-12 follow-up): iOS and mixed. The stack needs Docker (compose.yaml
-# runs the S3 server and Mailpit), and the macOS runners have none. They can
-# run once those two services also start as plain processes. `pnpm e2e:ios` and
-# `pnpm e2e:mixed` work on a Mac with Docker.
+# runs the S3 server and Mailpit), and the macOS runners have none, and can't
+# run service containers either. They can run once those two services also
+# start as plain processes. `pnpm e2e:ios` and `pnpm e2e:mixed` work on a Mac
+# with Docker.
 #
 # A failed run uploads `.local/e2e-artifacts/<suite>`: the stack log, container
 # logs, every Mailpit message, the database with a dump of the event log,
@@ -71,7 +79,43 @@ jobs:
   web:
     name: e2e:web (Chromium, WebKit, Firefox)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
+    # The official Playwright image has the browsers and their system
+    # libraries, so the job needs no apt at run time. The tag must equal the
+    # Playwright version in pnpm-lock.yaml; the check in tools/ci fails when
+    # they drift (see gallery.yml for the flags and for running as root).
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --init --ipc=host
+    env:
+      # Actions sets HOME to /github/home in a container job, which Firefox
+      # refuses to run from as root.
+      HOME: /root
+      # S3 and Mailpit are the service containers below, reached by their
+      # names. The S3 server is on plain http: it starts before the checkout,
+      # so it can't have the mkcert certificate. That is fine while no suite
+      # has a browser talk to the bucket: a page on https can't call an http
+      # host except `localhost` (mixed content).
+      # TODO(PLAT-12 follow-up): serve the bucket on https (or behind
+      # `localhost`) once a web suite uploads from the page.
+      JETLAG_S3_ENDPOINT: http://s3:9000
+      JETLAG_MAILPIT_URL: http://mailpit:8025
+      JETLAG_MAILPIT_SMTP: mailpit:1025
+    # Same images and settings as compose.yaml (the image has no /data, so the
+    # POSIX backend uses /tmp). The stack creates the buckets.
+    services:
+      s3:
+        image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+        env:
+          VGW_BACKEND: posix
+          VGW_BACKEND_ARG: /tmp
+          VGW_ARGS: >-
+            --port=:9000 --health=/health --region=us-east-1
+            --access=jetlag-dev --secret=jetlag-dev-secret
+      mailpit:
+        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        env:
+          MP_MAX_MESSAGES: "500"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
@@ -80,28 +124,32 @@ jobs:
         with:
           # Ruby and Java are only for the native builds.
           install_args: node pnpm deno
+      - id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 3
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
-      # The stack needs Docker for S3 and Mailpit, which a container job
-      # (like gallery.yml's) doesn't have. So the browsers come from
-      # Playwright's own installer, at the version in the lockfile.
-      - name: Install the browsers
-        timeout-minutes: 8
-        run: pnpm --filter @jetlag/e2e exec playwright install --with-deps
+      # The job runs as root, so no sudo.
       - name: Install mkcert
         timeout-minutes: 2
         run: |
           curl -fsSL "$MKCERT_URL" -o /tmp/mkcert
           echo "$MKCERT_SHA256  /tmp/mkcert" | sha256sum --check
-          sudo install -m 0755 /tmp/mkcert /usr/local/bin/mkcert
-      # Certificate and images only. The CA stays out of the system store:
-      # the harness passes it to Node, and Playwright ignores certificate
-      # errors.
+          install -m 0755 /tmp/mkcert /usr/local/bin/mkcert
+      # Certificate of the api only: the images are the service containers,
+      # and there is no Docker here to pull them. The CA stays out of the
+      # system store: the harness passes it to Node, and Playwright ignores
+      # certificate errors.
       - name: Set up the stack
-        timeout-minutes: 5
-        run: pnpm dev:setup --skip-trust
+        timeout-minutes: 3
+        run: pnpm dev:setup --skip-trust --skip-images
       - name: e2e:web
-        timeout-minutes: 12
+        timeout-minutes: 8
         run: pnpm e2e:web
       - name: Upload artifacts
         if: failure()

@@ -1,6 +1,7 @@
-// The gallery workflow runs in the official Playwright image, whose browsers
-// are built for exactly one Playwright version. This fails when the image
-// tag and the version in the lockfile drift apart.
+// The gallery and e2e workflows run in the official Playwright image, whose
+// browsers are built for exactly one Playwright version. This fails when the
+// image tag and the version in the lockfile drift apart. It also keeps the
+// service containers of the e2e web job on the images of compose.yaml.
 import { assert, assertEquals } from "@std/assert";
 
 const ROOT = new URL("../../../", import.meta.url);
@@ -20,6 +21,7 @@ function lockfileVersions(pkg: string): string[] {
 const WORKFLOWS = [
   ".github/workflows/gallery.yml",
   ".github/workflows/gallery-baselines.yml",
+  ".github/workflows/e2e.yml",
 ];
 
 Deno.test("gallery container tag matches the locked Playwright version", () => {
@@ -56,4 +58,26 @@ Deno.test("gallery container tag matches the locked Playwright version", () => {
     manifest.devDependencies["@playwright/test"] === test[0],
     "apps/gallery/package.json must pin the locked @playwright/test",
   );
+});
+
+function images(path: string): string[] {
+  return [...read(path).matchAll(/^\s*image:\s*(\S+)\s*$/gm)].map((m) => m[1]!);
+}
+
+Deno.test("e2e service containers use the images of compose.yaml", () => {
+  const compose = images("compose.yaml");
+  const services = images(".github/workflows/e2e.yml").filter(
+    (image) => !image.startsWith("mcr.microsoft.com/playwright:"),
+  );
+  assertEquals(
+    services.map((image) => image.split(":")[0]).sort(),
+    ["axllent/mailpit", "versity/versitygw"],
+    "the web job needs the S3 server and Mailpit as services",
+  );
+  for (const image of services) {
+    assert(
+      compose.includes(image),
+      `${image} in e2e.yml must be an image of compose.yaml (tag and digest)`,
+    );
+  }
 });

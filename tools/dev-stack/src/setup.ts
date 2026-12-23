@@ -4,15 +4,17 @@ import { capture, commandExists, run } from "./proc.ts";
 export interface SetupOptions {
   /** Don't touch the system trust store (`mkcert -install`). */
   skipTrust: boolean;
+  /** Don't pull the container images, and don't need Docker. */
+  skipImages: boolean;
 }
 
 /**
  * One-time setup (05 §17.3): installs the mkcert root CA into the system and
  * browser trust stores, creates the localhost certificate and pulls the
- * container images. Honours `CAROOT`, so a different CA directory can be used.
+ * container images (`skipImages`: only the certificate). Honours `CAROOT`, so a different CA directory can be used.
  */
 export async function setup(options: SetupOptions): Promise<void> {
-  for (const tool of ["docker", "mkcert"]) {
+  for (const tool of options.skipImages ? ["mkcert"] : ["docker", "mkcert"]) {
     if (!await commandExists(tool)) {
       throw new Error(`${tool} is not installed (see mise.toml and README)`);
     }
@@ -42,12 +44,16 @@ export async function setup(options: SetupOptions): Promise<void> {
   await Deno.copyFile(`${caRoot}/rootCA.pem`, TLS.ca);
   console.log(`certificate and CA written to ${TLS_DIR}`);
 
-  console.log("pulling container images");
-  await run("docker", [
-    "compose",
-    "-f",
-    COMPOSE_FILE,
-    "pull",
-  ]);
+  if (options.skipImages) {
+    console.log("skipping the image pull (--skip-images)");
+  } else {
+    console.log("pulling container images");
+    await run("docker", [
+      "compose",
+      "-f",
+      COMPOSE_FILE,
+      "pull",
+    ]);
+  }
   console.log("setup done");
 }

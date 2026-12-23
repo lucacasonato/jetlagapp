@@ -66,6 +66,68 @@ export function composeEnvFor(offset: number): Record<string, string> {
 export const COMPOSE_ENV = composeEnvFor(PORT_OFFSET);
 
 /**
+ * S3 and Mailpit that something else already runs, for CI jobs that run in a
+ * container and get them as `services:` containers (no Docker inside). Those
+ * services are not started or stopped by the stack, and are not tailed.
+ * `JETLAG_S3_ENDPOINT` is the bucket server's URL (plain http there, since a
+ * service container can't get the mkcert certificate before the job starts).
+ * `JETLAG_MAILPIT_URL` and `JETLAG_MAILPIT_SMTP` (`host:port`) go together.
+ */
+export interface ExternalServices {
+  s3?: string;
+  mailpit?: { url: string; smtpHost: string; smtpPort: number };
+}
+
+export function externalServicesFrom(
+  env: (name: string) => string | undefined,
+): ExternalServices {
+  const s3 = env("JETLAG_S3_ENDPOINT") || undefined;
+  const url = env("JETLAG_MAILPIT_URL") || undefined;
+  const smtp = env("JETLAG_MAILPIT_SMTP") || undefined;
+  for (
+    const [name, value] of [["JETLAG_S3_ENDPOINT", s3], [
+      "JETLAG_MAILPIT_URL",
+      url,
+    ]] as const
+  ) {
+    if (value !== undefined && !/^https?:\/\/[^/]+\/?$/.test(value)) {
+      throw new Error(`${name} must be an http(s) URL without a path`);
+    }
+  }
+  if ((url === undefined) !== (smtp === undefined)) {
+    throw new Error(
+      "JETLAG_MAILPIT_URL and JETLAG_MAILPIT_SMTP must be set together",
+    );
+  }
+  let mailpit: ExternalServices["mailpit"];
+  if (url !== undefined && smtp !== undefined) {
+    const match = /^([^:\s]+):(\d{1,5})$/.exec(smtp);
+    if (!match) throw new Error("JETLAG_MAILPIT_SMTP must be host:port");
+    mailpit = {
+      url: url.replace(/\/$/, ""),
+      smtpHost: match[1]!,
+      smtpPort: Number(match[2]),
+    };
+  }
+  return {
+    ...(s3 === undefined ? {} : { s3: s3.replace(/\/$/, "") }),
+    ...(mailpit === undefined ? {} : { mailpit }),
+  };
+}
+
+export const EXTERNAL = externalServicesFrom(readEnv);
+
+/** Compose services this stack starts itself (the others are `EXTERNAL`). */
+export function managedServices(
+  external: ExternalServices = EXTERNAL,
+): ("s3" | "mailpit")[] {
+  return [
+    ...(external.s3 === undefined ? ["s3" as const] : []),
+    ...(external.mailpit === undefined ? ["mailpit" as const] : []),
+  ];
+}
+
+/**
  * Ports the Android emulator reaches through `adb reverse`, so that
  * `localhost:<port>` inside it is the host (05 §17.3). Not the map pipeline,
  * which only the api talks to.
@@ -100,9 +162,15 @@ export const GPX_DIR = `${ROOT}packages/fixtures/gpx`;
 
 export const URLS = {
   api: `https://localhost:${PORTS.api}`,
-  s3: `https://localhost:${PORTS.s3}`,
-  mailpit: `http://localhost:${PORTS.mailpitUi}`,
+  s3: EXTERNAL.s3 ?? `https://localhost:${PORTS.s3}`,
+  mailpit: EXTERNAL.mailpit?.url ?? `http://localhost:${PORTS.mailpitUi}`,
   pipeline: `http://localhost:${PORTS.pipeline}`,
+} as const;
+
+/** Where the api sends mail (SMTP). */
+export const SMTP = {
+  host: EXTERNAL.mailpit?.smtpHost ?? "localhost",
+  port: EXTERNAL.mailpit?.smtpPort ?? PORTS.mailpitSmtp,
 } as const;
 
 /** Must match `PIPELINE_TOKEN` of the `map-pipeline` service in `compose.yaml`. */
