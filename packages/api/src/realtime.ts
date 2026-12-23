@@ -113,6 +113,23 @@ export const zLocBatch = z.object({
 });
 export type LocBatch = z.infer<typeof zLocBatch>;
 
+/** `POST /v1/games/{gameId}/locations`: the batch of a `loc` frame, with the game in the path. */
+export const zLocUpload = zLocBatch.omit({ game: true }).extend({
+  gameId: zId,
+});
+export type LocUpload = z.infer<typeof zLocUpload>;
+
+/**
+ * What the uploader learns. `sharing: false` means no position is wanted right
+ * now (a pause, a rest period, no run): the device stops sampling.
+ */
+export const zLocAck = z.object({
+  accepted: z.number().int().min(0),
+  dropped: z.number().int().min(0),
+  sharing: z.boolean(),
+});
+export type LocAck = z.infer<typeof zLocAck>;
+
 /** One member's latest position as a viewer may see it. */
 export const zLocItem = z.object({
   subject: zId,

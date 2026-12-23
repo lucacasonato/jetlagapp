@@ -24,6 +24,11 @@ export type RouteMeta = {
    * the response `no-store` and keeps the result out of the idempotency store.
    */
   secretOutput?: boolean;
+  /**
+   * The route takes no `Idempotency-Key` and its answers are not stored. For
+   * uploads that are idempotent by content, such as position fixes.
+   */
+  noIdempotency?: boolean;
 };
 
 /** Marks the schema a wire output was built from (see `wireOutput`). */
@@ -94,6 +99,8 @@ export interface RouteDef<
   successStatus?: number;
   /** See `RouteMeta.secretOutput`. */
   secretOutput?: boolean;
+  /** See `RouteMeta.noIdempotency`. */
+  noIdempotency?: boolean;
 }
 
 type InputSchema<I> = I extends z.ZodType ? I : Schema<unknown, unknown>;
@@ -127,6 +134,7 @@ export function route<
   }).meta({
     policy: def.policy,
     ...(def.secretOutput === true ? { secretOutput: true } : {}),
+    ...(def.noIdempotency === true ? { noIdempotency: true } : {}),
   }).errors(def.errors ?? {});
   if (def.input !== undefined) {
     builder = builder.input(

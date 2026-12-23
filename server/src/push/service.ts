@@ -139,6 +139,23 @@ export class PushService {
     }
   }
 
+  /**
+   * Sends one notification to every device of a member, outside the event
+   * policy (a server-side condition such as a stale tracker). The caller
+   * decides who may be told. Nothing is sent for a member without an account.
+   */
+  notifyMember(
+    gameId: string,
+    game: GameState,
+    membershipId: string,
+    notification: Notification,
+  ): void {
+    if (this.#stopped) return;
+    const userId = this.#o.userOf(gameId, membershipId);
+    if (userId === undefined) return;
+    this.#enqueueFor(userId, gameId, game, notification);
+  }
+
   /** Enqueues one notification for every device of a user. */
   #enqueueFor(
     userId: string,

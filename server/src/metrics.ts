@@ -37,6 +37,18 @@ const eventLoopLag = meter.createHistogram("jetlag.event_loop.lag", {
   advice: { explicitBucketBoundaries: SECONDS_FAST },
 });
 
+/** Location fixes by outcome (§9.2: ingest rate). */
+const locationFixes = meter.createCounter("jetlag.location.fixes", {
+  description: "Location fixes received, by outcome.",
+});
+
+/** Capture to receipt (§9.2: upload lag p95 > 60 s). */
+const locationLag = meter.createHistogram("jetlag.location.upload_lag", {
+  description: "Seconds from capture to receipt of the newest fix of a batch.",
+  unit: "s",
+  advice: { explicitBucketBoundaries: [1, 5, 10, 30, 60, 120, 300, 600] },
+});
+
 /** Resident set size, to compare with the memory limit (§9.2: RSS > 80%). */
 meter.createObservableGauge("jetlag.process.rss", {
   description: "Resident set size of the api process.",
@@ -59,6 +71,17 @@ export function recordHttpDuration(
     "http.request.method": method,
     "http.response.status_class": `${Math.trunc(status / 100)}xx`,
   });
+}
+
+/** Counts only. No game, user or position is attached (05 §9.3). */
+export function recordLocationFixes(
+  accepted: number,
+  dropped: number,
+  lagSeconds?: number,
+): void {
+  if (accepted > 0) locationFixes.add(accepted, { outcome: "accepted" });
+  if (dropped > 0) locationFixes.add(dropped, { outcome: "dropped" });
+  if (lagSeconds !== undefined) locationLag.record(Math.max(0, lagSeconds));
 }
 
 export function recordTimerLateness(kind: string, seconds: number): void {

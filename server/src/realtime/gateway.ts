@@ -62,7 +62,7 @@ export type IngestResult =
 /**
  * Takes uplink batches (05 §8.2). The gateway checks the frame, the
  * membership and that the member is a player. Everything else is the ingest's.
- * TODO(SRV-09): the real ingest (freshness, retention, actor hand-off).
+ * The real one is `LocationService` (`server/src/location/`).
  */
 export interface LocationIngest {
   ingest(input: {
@@ -234,6 +234,15 @@ export class RealtimeGateway {
     byView: Partial<Record<View, readonly LocItem[]>>,
   ): void {
     for (const conn of this.#conns) conn.queueLocations(gameId, byView);
+  }
+
+  /**
+   * Drops the positions that wait for their frame. Called when who sees whom
+   * changes (a pause, the Move window, a reversed tracker), so a position
+   * queued under the old rules is never sent under the new ones.
+   */
+  clearLocations(gameId: string): void {
+    for (const conn of this.#conns) conn.clearLocations(gameId);
   }
 
   /** Called by connections. */
@@ -799,6 +808,14 @@ export class Connection {
     if (this.#closed) return;
     if (!result.ok) this.#error(result.code, id);
     else if (id !== undefined) this.#send({ t: "ack", id });
+  }
+
+  clearLocations(gameId: string): void {
+    const sub = this.#subs.get(gameId);
+    if (sub === undefined) return;
+    sub.loc.cancel?.();
+    sub.loc.cancel = null;
+    sub.loc.pending.clear();
   }
 
   queueLocations(

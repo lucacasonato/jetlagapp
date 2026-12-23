@@ -100,6 +100,20 @@ export const router = os.router({
         limit: input.limit,
       });
     }),
+    uploadLocations: os.games.uploadLocations.handler(
+      ({ context, input }) => {
+        const { services } = context;
+        if (services.locations === undefined) {
+          throw problem("server.unavailable");
+        }
+        const { gameId, ...batch } = input;
+        return services.locations.upload({
+          userId: userOf(context).userId,
+          gameId,
+          batch,
+        });
+      },
+    ),
   },
   me: {
     get: os.me.get.handler(({ context }) => {

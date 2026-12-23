@@ -64,6 +64,7 @@ export const PUSH_MESSAGES = {
   found_disputed: ["push.found_disputed.title", "push.found_disputed.body"],
   run_scored: ["push.run_scored.title", "push.run_scored.body"],
   run_aborted: ["push.run_aborted.title", "push.run_aborted.body"],
+  tracker_stale: ["push.tracker_stale.title", "push.tracker_stale.body"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type PushId = keyof typeof PUSH_MESSAGES;
