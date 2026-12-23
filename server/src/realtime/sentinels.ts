@@ -2,7 +2,13 @@
 // team may know. The same idea as `push/privacy.test.ts` (kept apart so that
 // file stays as SRV-08 left it). The mapped type makes the list exhaustive:
 // a new event type does not compile until it has a sample.
-import type { GameEvent, Id, MembershipId, PayloadOf } from "@jetlag/rules";
+import type {
+  GameEvent,
+  Id,
+  MembershipId,
+  PayloadOf,
+  StationId,
+} from "@jetlag/rules";
 import { T0, TEAM_A, TEAM_B } from "../push/testing.ts";
 
 const m = (id: string) => id as MembershipId;
@@ -396,5 +402,43 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
   CurseExpired: { curseId: CURSE },
   CurseEnded: { curseId: CURSE, reason: "expired" },
   CurseHangmanLossLogged: { curseId: CURSE, by: m("cy"), losses: 1 },
+  PowerupPlayed: {
+    cardId: "SECRET_card" as Id<"Card">,
+    defId: "veto",
+    // The silent case: hider team only.
+    isPublic: false,
+  },
+  DuplicatePlayed: {
+    cardId: "SECRET_card" as Id<"Card">,
+    copiedCardId: "SECRET_card2" as Id<"Card">,
+    copiedDefId: "veto",
+    isPublic: false,
+  },
+  // The original station is public, the new one is not.
+  MoveStarted: {
+    originalStation: "stn_original" as StationId,
+    duration: seconds(600),
+  },
+  MoveStationDeclared: {
+    stationId: SECRET_STATION as StationId,
+    declaredBy: m("hider"),
+    farFromAnchor: false,
+    auditFlagged: false,
+    anchorDistanceMeters: 12,
+  },
+  MoveEnded: { endedAt: at },
+  RandomizeRollRequested: {
+    questionId: "q1" as Id<"Question">,
+    pool: ["radar.r2", "radar.r3"],
+    cardId: "SECRET_card" as Id<"Card">,
+    hiderFix: { ...SECRET_SPOT, accuracyM: 5, fixAt: at },
+  },
+  RandomizeRadiusRequested: {
+    questionId: "q1" as Id<"Question">,
+    pick: "radar.choose",
+    roll: 2,
+    cardId: "SECRET_card" as Id<"Card">,
+    hiderFix: { ...SECRET_SPOT, accuracyM: 5, fixAt: at },
+  },
 };
 export const RUN = "run_1" as Id<"Run">;
