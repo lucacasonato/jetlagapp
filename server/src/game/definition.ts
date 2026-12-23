@@ -69,7 +69,9 @@ export function gameDefinition(
     stateSchemaVersion: 1,
     eventSchemaVersion: 1,
     initialState: (gameId) => initialGameState(configOf(gameId)),
-    visibility: gameVisibility,
+    // The run lifecycle (RULES-05) widened `gameVisibility` to the run events
+    // too. This machine only emits lifecycle events, so the narrower view is safe.
+    visibility: gameVisibility as EventVisibility<GameLifecycleEvent>,
     viewers(state) {
       const viewers: Viewer[] = [
         { class: "hider_team" },
