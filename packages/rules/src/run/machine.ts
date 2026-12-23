@@ -9,7 +9,7 @@ import {
   HIDING_PERIOD,
   HIDING_ZONE_RADIUS,
 } from "../constants.ts";
-import { ZERO } from "@jetlag/time";
+import { clampNonNegative, ZERO } from "@jetlag/time";
 import { forSize, type Length, lengthIn } from "../units.ts";
 import {
   accept,
@@ -44,6 +44,19 @@ import {
   emptyCurses,
   evolveCurses,
 } from "../curses/state.ts";
+import {
+  clockAdjustmentOf,
+  CORRECTION_EVENT_TYPES,
+  CORRECTION_INTENT_TYPES,
+  type CorrectionEvent,
+  type CorrectionIntent,
+  evolveCorrections,
+} from "../corrections/state.ts";
+import {
+  type CorrectionEnv,
+  decideCorrection,
+  disputeFollowUps,
+} from "../corrections/machine.ts";
 import { emptyScoring } from "../score/settlement.ts";
 import {
   CARD_EVENT_TYPES,
@@ -304,10 +317,13 @@ export function runHiderClock(
   run: RunRecord,
   now: Temporal.Instant,
 ): Temporal.Duration {
-  return hiderClock(
-    { seekingStartedAt: run.seekingStartedAt, stoppedAt: run.stoppedAt },
-    now,
-    withRun(exclusionsOf(state.game), run.exclusions),
+  // An applied clock correction credits or debits the clock (01 §8.3).
+  return clampNonNegative(
+    hiderClock(
+      { seekingStartedAt: run.seekingStartedAt, stoppedAt: run.stoppedAt },
+      now,
+      withRun(exclusionsOf(state.game), run.exclusions),
+    ).add(clockAdjustmentOf(state, run.id)),
   );
 }
 
@@ -554,6 +570,9 @@ function evolve(state: PlayState, event: PlayEvent): PlayState {
   if (CURSE_EVENT_TYPES.has(event.type)) {
     return evolveCurses(state, event as CurseEvent);
   }
+  if (CORRECTION_EVENT_TYPES.has(event.type)) {
+    return evolveCorrections(state, event as CorrectionEvent);
+  }
   if (GAME_EVENT_TYPES.has(event.type)) {
     return {
       ...state,
@@ -760,6 +779,8 @@ function createPlayMachine(
     questions?: QuestionPorts;
     curses?: CursePorts;
     timeTraps?: TimeTrapPort;
+    /** The stored events, for the plans of guided corrections (RULES-13). */
+    log?: () => readonly PlayEvent[];
   } = {},
 ): PlayMachine {
   const cards: CardsPort | undefined = ports.cards === undefined ||
@@ -798,7 +819,38 @@ function createPlayMachine(
     };
   };
 
+  const correctionEnv: CorrectionEnv = {
+    ...(ports.log === undefined ? {} : { log: ports.log }),
+    centerOf: (id) => stations.center(id),
+    rescore: (state, run, now) =>
+      scoreOfRun(state, run, runHiderClock(state, run, now), now),
+  };
+
+  /** The found claim and curse clear disputes also open a dispute record. */
   function decide(
+    state: PlayState,
+    intent: PlayIntent | ClockTick,
+    ctx: DecideContext,
+  ): Decision<PlayEvent> {
+    if (
+      intent.type !== "ClockTick" && CORRECTION_INTENT_TYPES.has(intent.type)
+    ) {
+      return decideCorrection(
+        state,
+        intent as CorrectionIntent,
+        ctx,
+        correctionEnv,
+      );
+    }
+    const d = decideInner(state, intent, ctx);
+    if (!d.ok) return d;
+    const disputes = disputeFollowUps(state, d.events as Draft[]);
+    return disputes.length === 0
+      ? d
+      : accept<PlayEvent>(...d.events, ...disputes);
+  }
+
+  function decideInner(
     state: PlayState,
     intent: PlayIntent | ClockTick,
     ctx: DecideContext,

@@ -495,3 +495,69 @@ export type {
   TimeTrapId,
   TimeTrapRecord,
 } from "./powerups/state.ts";
+
+// Corrections, disputes and late intents (RULES-13).
+export {
+  clockAdjustmentOf,
+  CORRECTION_EVENT_TYPES,
+  CORRECTION_INTENT_TYPES,
+  correctionOf,
+  correctionVisibility,
+  disputeOf,
+  emptyCorrections,
+  HOST_OVERRIDE_AFTER,
+  isSuperseded,
+} from "./corrections/state.ts";
+export type {
+  ApprovalPolicy,
+  CorrectionChange,
+  CorrectionEvent,
+  CorrectionEventType,
+  CorrectionId,
+  CorrectionIntent,
+  CorrectionKind,
+  CorrectionRecord,
+  CorrectionScope,
+  CorrectionsState,
+  CorrectionStatus,
+  DisputeId,
+  DisputeRecord,
+  DisputeStatus,
+  DisputeSubject,
+  DisputeSubjectKind,
+  ReplacementDraft,
+} from "./corrections/state.ts";
+export { approvalProgress } from "./corrections/machine.ts";
+export type { ApprovalProgress, CorrectionEnv } from "./corrections/machine.ts";
+export { effectiveEvents, refold } from "./corrections/refold.ts";
+export { CorrectingSimulation } from "./corrections/simulation.ts";
+export { answerAudit, auditLog } from "./corrections/audit.ts";
+export type {
+  AnswerAuditRow,
+  AuditEntry,
+  AuditOptions,
+} from "./corrections/audit.ts";
+export {
+  CLASS_BEHAVIOR,
+  DELIVERY_NOTICE,
+  deliveryOf,
+  INTENT_CLASSES,
+  intentClass,
+  mayQueueOffline,
+  newerThan,
+} from "./delivery/classes.ts";
+export type {
+  ClassBehavior,
+  Delivery,
+  IntentClass,
+  IntentEnvelope,
+  OfflineClass,
+} from "./delivery/classes.ts";
+export { FIX_RULES, isFresh, judgeFix } from "./delivery/freshness.ts";
+export type {
+  FixRule,
+  FixUse,
+  FixVerdict,
+  UseInstant,
+  WhenStale,
+} from "./delivery/freshness.ts";

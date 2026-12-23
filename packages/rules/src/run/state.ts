@@ -17,6 +17,12 @@ import type {
 import type { Interval, RunExclusions } from "../game/clocks.ts";
 import type { DeckEvent, DeckIntent, DeckState } from "../deck/state.ts";
 import type { CurseEvent, CurseIntent, CurseState } from "../curses/state.ts";
+import {
+  type CorrectionEvent,
+  type CorrectionIntent,
+  type CorrectionsState,
+  emptyCorrections,
+} from "../corrections/state.ts";
 import type { RunScore } from "../score/score.ts";
 import type {
   ScoringEvent,
@@ -201,13 +207,15 @@ export interface PlayState {
   game: GameState;
   settings: RunSettings;
   runs: readonly RunRecord[];
+  /** Corrections and disputes (RULES-13). */
+  corrections: CorrectionsState;
 }
 
 export function initialPlayState(
   game: GameState,
   settings: RunSettings,
 ): PlayState {
-  return { game, settings, runs: [] };
+  return { game, settings, runs: [], corrections: emptyCorrections() };
 }
 
 export function currentRun(state: PlayState): RunRecord | undefined {
@@ -371,7 +379,8 @@ export type PlayEvent =
   | ScoringEvent
   | QuestionEvent
   | CurseEvent
-  | PowerupEvent;
+  | PowerupEvent
+  | CorrectionEvent;
 
 // ---------------------------------------------------------------------------
 // Intents. The actor is the intent's membership (`ctx.actor`).
@@ -423,7 +432,8 @@ export type PlayIntent =
   | ScoringIntent
   | QuestionIntent
   | CurseIntent
-  | PowerupIntent;
+  | PowerupIntent
+  | CorrectionIntent;
 
 export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   RunIntent["type"]

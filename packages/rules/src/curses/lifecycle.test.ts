@@ -176,7 +176,7 @@ describe("Mediocre Travel Agent", () => {
     );
     expect(
       ok(t, intent("DisputeCurseClear", { curseId: id } as never), HOST),
-    ).toEqual(["CurseClearDisputed"]);
+    ).toEqual(["CurseClearDisputed", "DisputeOpened", "DisputeResolved"]);
     expect(instance(t)).toMatchObject({
       gate: { status: "open", claim: null },
       attempts: [{ outcome: "fail" }],

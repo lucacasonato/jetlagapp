@@ -449,4 +449,41 @@ export const OUTSIDE_VIEW: { [K in GameEvent["type"]]: OutsideView } = {
   // Post Office: the address goes to the seeker side on purpose, and to
   // nobody else (not spectators, not the hider team's own stream).
   CurseHomeAddressShared: { base: [], seeker_only: ["curseId", "address"] },
+  // Corrections (RULES-13). A hider-team correction is a bare notice outside
+  // the hider team until the run is revealed.
+  CorrectionProposed: {
+    base: ["correctionId", "scope", "approvalPolicy", "disputeId"],
+    end_of_run: [
+      "kind",
+      "proposedBy",
+      "runId",
+      "targetSeqs[0]",
+      "targetSeqs[1]",
+      "replacements[0].type",
+      "replacements[0].payload.stationId",
+      "replacements[0].payload.center.lat",
+      "replacements[0].payload.center.lon",
+      "replacements[0].visibility",
+      "reason",
+    ],
+  },
+  CorrectionApproved: { base: ["correctionId", "by", "via"] },
+  CorrectionRejected: { base: ["correctionId", "by"] },
+  CorrectionExpired: { base: ["correctionId", "because"] },
+  CorrectionApplied: {
+    base: ["correctionId", "scope", "via", "disputeId"],
+    end_of_run: ["kind", "targetSeqs[0]", "targetSeqs[1]"],
+  },
+  ClockAdjusted: { base: ["correctionId", "runId", "delta"] },
+  DisputeOpened: {
+    base: [
+      "disputeId",
+      "subject.kind",
+      "subject.id",
+      "openedBy",
+      "evidenceSeqs[0]",
+      "pauseRequested",
+    ],
+  },
+  DisputeResolved: { base: ["disputeId", "outcome", "correctionId"] },
 };
