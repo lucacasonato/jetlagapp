@@ -1,0 +1,319 @@
+// Run state, events and intents (01 §1.4, §2.2, §2.4).
+//
+// `PlayState` wraps the game lifecycle state (RULES-04) and adds the runs. The
+// play machine in `machine.ts` composes both. Later rules tasks extend the
+// run record and the event union.
+import type { DomainEvent, Id, Intent } from "../harness.ts";
+import { defineVisibility, pick } from "../visibility.ts";
+import type { PairedLength, Size, UnitSystem } from "../units.ts";
+import type {
+  GameIntent,
+  GameLifecycleEvent,
+  GameState,
+  MembershipId,
+  Side,
+  TeamId,
+} from "../game/state.ts";
+import type { Interval, RunExclusions } from "../game/clocks.ts";
+
+export type RunId = Id<"Run">;
+export type StationId = Id<"Station">;
+
+/** A WGS84 point. Structurally the same as the geo package's point. */
+export interface GeoPoint {
+  lat: number;
+  lon: number;
+}
+
+/** The room settings the run lifecycle needs. Frozen when the game exists. */
+export interface RunSettings {
+  size: Size;
+  units: UnitSystem;
+  /** How often each team hides. Default 1. */
+  rotations: number;
+  /** The hiding period starts by itself when planning runs out. */
+  planningAutoStart: boolean;
+  /** Tell seekers the end game began (R1). Default off. */
+  announceEndGameToSeekers: boolean;
+}
+
+export function defaultRunSettings(
+  size: Size,
+  units: UnitSystem,
+  over: Partial<RunSettings> = {},
+): RunSettings {
+  return {
+    size,
+    units,
+    rotations: 1,
+    planningAutoStart: true,
+    announceEndGameToSeekers: false,
+    ...over,
+  };
+}
+
+/**
+ * Where a run stands (01 §2.4). Roaming and the end game are both `seeking`;
+ * `RunRecord.endGame` tells them apart. `scored` and `aborted` are final.
+ */
+export type RunPhase =
+  | "planning"
+  | "hiding_period"
+  | "seeking"
+  | "found_pending"
+  | "settlement"
+  | "scored"
+  | "aborted";
+
+export type RunEndReason = "found" | "hard_out" | "aborted";
+
+export type ZoneCause =
+  | "hiding_period_end"
+  | "move"
+  | "tiny_home"
+  | "prosperous_home"
+  | "correction";
+
+/** One version of the zone (§1.4). Station and center are hider-team only. */
+export interface ZoneVersion {
+  validFrom: Temporal.Instant;
+  stationId: StationId;
+  center: GeoPoint;
+  baseRadius: PairedLength;
+  /** Product of the Tiny Home and Prosperous Home effects. */
+  radiusFactor: number;
+  cause: ZoneCause;
+}
+
+export type EndGameSource = "computed" | "hider_declared";
+
+export interface EndGameRecord {
+  startedAt: Temporal.Instant;
+  source: EndGameSource;
+  /** The anchor's fix when the end game started. Hider team only. */
+  hidingSpot: GeoPoint | null;
+}
+
+export interface FoundClaim {
+  claimantId: MembershipId;
+  claimantSide: Side;
+  at: Temporal.Instant;
+}
+
+export interface RunRecord {
+  id: RunId;
+  /** 0-based position in the game. */
+  index: number;
+  /** 0-based. */
+  rotation: number;
+  hiderTeamId: TeamId;
+  phase: RunPhase;
+  /** The previous hider's spot, or the host's point for the first run. */
+  startLocation: GeoPoint | null;
+  planningStartedAt: Temporal.Instant;
+  hidingPeriodStartedAt: Temporal.Instant | null;
+  hidingPeriod: Temporal.Duration | null;
+  /** The hider clock starts here (V2-3). */
+  seekingStartedAt: Temporal.Instant | null;
+  /** The last declared station. It locks when the hiding period ends. */
+  station: StationId | null;
+  stationFarFromAnchor: boolean | null;
+  /** The member whose device is "the hider's location" (R4, E-17). */
+  anchor: MembershipId | null;
+  /** History. The last entry is the current zone. Empty until a station locks. */
+  zones: readonly ZoneVersion[];
+  endGame: EndGameRecord | null;
+  /** The open found claim, if any. A dispute removes it. */
+  claim: FoundClaim | null;
+  disputes: number;
+  /** The hider clock stops here: the found claim, or the hard-out. */
+  stoppedAt: Temporal.Instant | null;
+  endedAt: Temporal.Instant | null;
+  endReason: RunEndReason | null;
+  /** Typed inputs for the hider clock. Filled by RULES-08 and RULES-06. */
+  exclusions: RunExclusions;
+}
+
+export interface PlayState {
+  game: GameState;
+  settings: RunSettings;
+  runs: readonly RunRecord[];
+}
+
+export function initialPlayState(
+  game: GameState,
+  settings: RunSettings,
+): PlayState {
+  return { game, settings, runs: [] };
+}
+
+export function currentRun(state: PlayState): RunRecord | undefined {
+  return state.runs.at(-1);
+}
+
+export function isFinal(run: RunRecord): boolean {
+  return run.phase === "scored" || run.phase === "aborted";
+}
+
+/** The run in progress: the last one, unless it is final. */
+export function activeRun(state: PlayState): RunRecord | undefined {
+  const run = currentRun(state);
+  return run !== undefined && !isFinal(run) ? run : undefined;
+}
+
+export function currentZone(run: RunRecord): ZoneVersion | undefined {
+  return run.zones.at(-1);
+}
+
+/** Seeking has started but the hider has not declared a station (E-1). */
+export function stationObligation(run: RunRecord): boolean {
+  return run.phase === "seeking" && run.zones.length === 0;
+}
+
+export function openMoveWindow(run: RunRecord): Interval | undefined {
+  return run.exclusions.moveWindows.find((i) => i.end === null);
+}
+
+// ---------------------------------------------------------------------------
+// Events
+
+type RunEv<T extends string, P> = DomainEvent<T, P>;
+
+export type RunEvent =
+  | RunEv<"RunPlanningStarted", {
+    runIndex: number;
+    rotation: number;
+    hiderTeamId: TeamId;
+    startLocation: GeoPoint | null;
+    /** `null` when planning does not end by itself. */
+    planningLimit: Temporal.Duration | null;
+  }>
+  | RunEv<"HidingPeriodStarted", {
+    duration: Temporal.Duration;
+    trigger: "hider" | "auto";
+  }>
+  | RunEv<"HiderStationDeclared", {
+    stationId: StationId;
+    declaredBy: MembershipId;
+    /** The anchor's fix is over the warning distance away. `null`: no fix. */
+    farFromAnchor: boolean | null;
+  }>
+  | RunEv<"LocationAnchorChanged", { membershipId: MembershipId }>
+  | RunEv<"HidingPeriodEnded", Record<string, never>>
+  | RunEv<"ZoneChanged", ZoneVersion>
+  | RunEv<"EndGameDetected", {
+    seekerId: MembershipId;
+    offTransitFor: Temporal.Duration;
+  }>
+  | RunEv<"EndGameStarted", {
+    source: EndGameSource;
+    hidingSpot: GeoPoint | null;
+  }>
+  | RunEv<"EndGameAnnounced", Record<string, never>>
+  | RunEv<"HiderFoundClaimed", {
+    claimantId: MembershipId;
+    claimantSide: Side;
+  }>
+  | RunEv<"HiderFoundConfirmed", {
+    confirmedBy: MembershipId | null;
+    via: "other_side" | "auto" | "hard_out";
+  }>
+  | RunEv<"HiderFoundDisputed", { disputedBy: MembershipId }>
+  | RunEv<"RunHardOutSettled", { stoppedAt: Temporal.Instant }>
+  // TODO(RULES-07): the score breakdown. For now the hiding time only.
+  | RunEv<"RunScored", { hidingTime: Temporal.Duration }>
+  | RunEv<"RunAborted", {
+    reason: "hard_out_void" | "did_not_hide" | "host";
+  }>
+  | RunEv<"RunRevealed", Record<string, never>>;
+
+export type RunEventType = RunEvent["type"];
+
+const PUBLIC = { visibility: "public", reveals: [] } as const;
+const REVEAL_AT_END = [{ kind: "end_of_run", project: "full" }] as const;
+
+/**
+ * Visibility of the run events (01 §9). The station, zone, anchor and hiding
+ * spot are hider-team only until `RunRevealed`. Seekers get the zone's radius
+ * factor, which is public. The end game reaches seekers only through
+ * `EndGameAnnounced`, which the machine emits only when
+ * `announceEndGameToSeekers` is on (R1), so no payload is ever shared.
+ */
+export const runVisibility = defineVisibility<RunEvent>({
+  RunPlanningStarted: PUBLIC,
+  HidingPeriodStarted: PUBLIC,
+  HiderStationDeclared: { visibility: "hider_team", reveals: REVEAL_AT_END },
+  LocationAnchorChanged: { visibility: "hider_team", reveals: REVEAL_AT_END },
+  HidingPeriodEnded: PUBLIC,
+  ZoneChanged: {
+    visibility: "hider_team",
+    redact: (p) => pick(p, ["validFrom", "radiusFactor", "cause"]),
+    reveals: REVEAL_AT_END,
+  },
+  EndGameDetected: { visibility: "hider_team", reveals: REVEAL_AT_END },
+  EndGameStarted: { visibility: "hider_team", reveals: REVEAL_AT_END },
+  EndGameAnnounced: PUBLIC,
+  HiderFoundClaimed: PUBLIC,
+  HiderFoundConfirmed: PUBLIC,
+  HiderFoundDisputed: PUBLIC,
+  RunHardOutSettled: PUBLIC,
+  RunScored: PUBLIC,
+  RunAborted: PUBLIC,
+  RunRevealed: PUBLIC,
+});
+
+/** Every event the play machine produces. */
+export type PlayEvent = GameLifecycleEvent | RunEvent;
+
+// ---------------------------------------------------------------------------
+// Intents. The actor is the intent's membership (`ctx.actor`).
+
+export type PlayStartGame = Intent<"StartGame", {
+  hidingOrder: readonly TeamId[];
+  rngSeedCommitment: string;
+  /** Where every player waits for run 1 (any point in the map). */
+  startLocation: GeoPoint | null;
+}>;
+
+export type RunIntent =
+  | Intent<"StartHidingPeriod", Record<string, never>>
+  | Intent<"DeclareStation", {
+    stationId: StationId;
+    /** The anchor's latest fresh fix, pinned by the server. */
+    anchorFix: GeoPoint | null;
+  }>
+  | Intent<"SetLocationAnchor", { membershipId: MembershipId }>
+  | Intent<"DeclareEndGame", { hidingSpot: GeoPoint | null }>
+  | Intent<"ClaimFound", Record<string, never>>
+  | Intent<"ConfirmFound", Record<string, never>>
+  | Intent<"DisputeFound", Record<string, never>>
+  | Intent<"AbortRun", Record<string, never>>
+  // System only: the classifier result for one seeker (§2.4).
+  | Intent<"DetectEndGame", {
+    seekerId: MembershipId;
+    /** How long the seeker has been inside the zone and off transit. */
+    offTransitFor: Temporal.Duration;
+    hidingSpot: GeoPoint | null;
+  }>
+  // System only. TODO(RULES-07): becomes the settlement and scoring step.
+  | Intent<"ScoreRun", Record<string, never>>;
+
+export type PlayIntent =
+  | Exclude<GameIntent, { type: "StartGame" }>
+  | PlayStartGame
+  | RunIntent;
+
+export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
+  RunIntent["type"]
+>([
+  "StartHidingPeriod",
+  "DeclareStation",
+  "SetLocationAnchor",
+  "DeclareEndGame",
+  "ClaimFound",
+  "ConfirmFound",
+  "DisputeFound",
+  "AbortRun",
+  "DetectEndGame",
+  "ScoreRun",
+]);

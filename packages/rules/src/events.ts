@@ -12,6 +12,7 @@ import {
   type GameLifecycleEvent,
   gameLifecycleVisibility,
 } from "./game/state.ts";
+import { type RunEvent, runVisibility } from "./run/state.ts";
 import {
   createVisibility,
   type EventVisibility,
@@ -19,8 +20,8 @@ import {
 } from "./visibility.ts";
 
 // Each rules task adds its event union here.
-export type GameEvent = GameLifecycleEvent;
+export type GameEvent = GameLifecycleEvent | RunEvent;
 
 export const gameVisibility: EventVisibility<GameEvent> = createVisibility<
   GameEvent
->(mergeRules(gameLifecycleVisibility));
+>(mergeRules(gameLifecycleVisibility, runVisibility));

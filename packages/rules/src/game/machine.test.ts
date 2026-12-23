@@ -15,6 +15,7 @@ import {
   type GameConfig,
   type GameIntent,
   type GameLifecycleEvent,
+  gameLifecycleVisibility,
   type GameState,
   initialGameState,
   type MembershipId,
@@ -1003,7 +1004,8 @@ describe("visibility of the lifecycle events (01 §9)", () => {
 
   test("every other lifecycle event is public", () => {
     const table = gameVisibility.table();
-    for (const [type, v] of Object.entries(table)) {
+    for (const type of Object.keys(gameLifecycleVisibility)) {
+      const v = table[type as keyof typeof table];
       expect(v, type).toBe(
         type === "ResumePositionPinned" ? "actor_only" : "public",
       );

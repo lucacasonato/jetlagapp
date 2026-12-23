@@ -220,3 +220,47 @@ export type {
   Side,
   TeamId,
 } from "./game/state.ts";
+export {
+  CLAIM_AUTO_CONFIRM,
+  DECLARE_STATION_GRACE,
+  END_GAME_DEBOUNCE,
+  STATION_WARN_DISTANCE_METERS,
+} from "./run/constants.ts";
+export {
+  createPlayMachine,
+  questionGate,
+  runHiderClock,
+} from "./run/machine.ts";
+export type { PlayMachine, StationPort } from "./run/machine.ts";
+export {
+  activeRun,
+  currentRun,
+  currentZone,
+  defaultRunSettings,
+  initialPlayState,
+  isFinal,
+  openMoveWindow,
+  runVisibility,
+  stationObligation,
+} from "./run/state.ts";
+export type {
+  EndGameRecord,
+  EndGameSource,
+  FoundClaim,
+  GeoPoint,
+  PlayEvent,
+  PlayIntent,
+  PlayStartGame,
+  PlayState,
+  RunEndReason,
+  RunEvent,
+  RunEventType,
+  RunId,
+  RunIntent,
+  RunPhase,
+  RunRecord,
+  RunSettings,
+  StationId,
+  ZoneCause,
+  ZoneVersion,
+} from "./run/state.ts";
