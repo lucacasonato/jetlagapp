@@ -11,7 +11,8 @@ export interface StoredSession {
   accessToken: string;
   /** Instant, canonical string. */
   accessExpiresAt: string;
-  refreshToken: string;
+  /** `null`: the refresh token is an HttpOnly cookie (web, AUTH-02). */
+  refreshToken: string | null;
   refreshExpiresAt: string;
   /**
    * The `Idempotency-Key` of a refresh that was sent and not yet answered

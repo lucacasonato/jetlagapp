@@ -103,7 +103,7 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     random,
     // `api` is defined below, before the first call.
     refresh: (refreshToken, idempotencyKey) =>
-      api.auth.refresh({ refreshToken }, {
+      api.auth.refresh(refreshToken === null ? {} : { refreshToken }, {
         context: { auth: "none", idempotencyKey },
       }),
   });
@@ -221,11 +221,10 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     async signOut() {
       const refreshToken = await auth.refreshToken();
       try {
-        if (refreshToken !== null) {
-          await api.auth.logout({ refreshToken }, {
-            context: { auth: "none" },
-          });
-        }
+        // A cookie session (`null`) logs out with an empty body.
+        await api.auth.logout(refreshToken === null ? {} : { refreshToken }, {
+          context: { auth: "none" },
+        });
       } catch {
         // Offline or already revoked. The device forgets the session either way.
       }

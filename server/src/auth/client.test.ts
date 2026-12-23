@@ -382,3 +382,20 @@ Deno.test("clock sync over HTTP: the offset is a Temporal.Duration against the s
 // The client type is the contract's: this fails to compile if it drifts.
 const _typed = (api: Api) => api.me.get();
 void _typed;
+
+Deno.test("a session whose refresh token is a cookie (null) sends no token in the body", async () => {
+  const { seen, session, make } = await setup();
+  const cookieSession = make({
+    tokens: memoryTokenStore({ ...storedOf(session), refreshToken: null }),
+  });
+  // The server cannot see a cookie here, so the refresh is refused. What
+  // matters is that the request carries no refresh token in its body.
+  const error = await assertRejects(() => cookieSession.auth.refresh());
+  assert(isApiProblem(error, "auth.refresh_invalid"));
+  const refresh = seen.findLast((s) => s.path === "/v1/auth/refresh")!;
+  assertEquals(JSON.parse(refresh.body), {});
+  // And signing out still calls the server, with an empty body.
+  await cookieSession.signOut();
+  const logout = seen.findLast((s) => s.path === "/v1/auth/logout")!;
+  assertEquals(JSON.parse(logout.body), {});
+});
