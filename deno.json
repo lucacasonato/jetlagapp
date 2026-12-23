@@ -1,0 +1,19 @@
+{
+  "workspace": ["./packages/*", "./server", "./tools/*"],
+  "imports": {
+    "@std/assert": "jsr:@std/assert@1.0.19"
+  },
+  "tasks": {
+    "check": "deno task check:fmt && deno task check:lint && deno task check:types && deno task check:test",
+    "check:fmt": "deno fmt --check",
+    "check:lint": "deno lint",
+    "check:types": "deno check packages server tools vitest.config.ts",
+    "check:test": "deno test server tools"
+  },
+  "fmt": {
+    "exclude": ["plan", "rules", "PLAN.md", "pnpm-lock.yaml"]
+  },
+  "lint": {
+    "exclude": ["plan", "rules"]
+  }
+}
