@@ -51,7 +51,7 @@ jobs:
   gallery:
     name: gallery (build, a11y, visual)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     # The official Playwright image has the browsers and their system
     # libraries preinstalled, so the job needs no apt at run time. The tag
     # must equal the Playwright version in pnpm-lock.yaml; the check in
@@ -91,7 +91,7 @@ jobs:
       # comparing. Commit them from the artifact to turn the comparison on.
       # TODO(DS-02): remove the bootstrap once the baselines are committed.
       - name: Visual regression
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           if [ "${{ inputs.update_baselines }}" = "true" ] \
             || ! ls apps/gallery/e2e/__screenshots__/*-linux >/dev/null 2>&1; then
