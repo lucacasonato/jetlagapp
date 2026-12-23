@@ -592,7 +592,7 @@ Rules: one global `Temporal` per realm (the polyfill installs only if absent). C
 - **Backups (three layers):**
   1. **Litestream 0.5.x** continuous replication of both files to the `backups` bucket (separate credentials; WAL retention 14 days, daily snapshots). RPO ≈ 1 s.
   2. **Railway volume backups** on the `api` volume: daily (kept 6 days), weekly (27 days), monthly (89 days), incremental copy-on-write. Fast whole-volume restore inside Railway.
-  3. **Nightly `VACUUM INTO`**, encrypted with age, pushed to an **off-Railway EU object store** (second-provider EU bucket, provider to be picked; everything else stays on Railway Buckets) and kept 30 days, for a provider-level failure.
+  3. **Nightly copy**, made by a separate cron service that restores `main.db` from the Litestream replica (a volume mounts on one service only, and this also tests the replica every night), checks a state hash, then encrypts it with age and pushes it to an **off-Railway EU object store** (second-provider EU bucket, provider to be picked; everything else stays on Railway Buckets) and kept 30 days, for a provider-level failure.
 - **Restore drill:** monthly CI job restores the Litestream replica into an ephemeral environment, opens it, runs invariant checks, replays 10 random games and compares with snapshots.
 - **RPO** ≈ 1 s. **RTO** ≈ 10–20 min (restore into a new volume or service, redeploy, smoke test).
 
@@ -1582,7 +1582,7 @@ flowchart LR
 
 ### 10.7 Backups and DR
 
-- §3.1's three layers: Litestream to `backups`, Railway volume backups, and a nightly encrypted `VACUUM INTO` off-Railway (EU).
+- §3.1's three layers: Litestream to `backups`, Railway volume backups, and a nightly encrypted copy restored from the replica and pushed off-Railway (EU).
 - Buckets: media isn't backed up (ephemeral, 30-day retention). Map artifacts are reproducible from map definitions plus pinned sources in `maps/sources/` (kept 1 year). Releases of `app-bundles` can be rebuilt from tags.
 - **DR runbooks** (tested quarterly in a scratch environment):
   - (a) Volume corruption: restore the Railway volume backup *or* `litestream restore` into a fresh volume, then redeploy.
