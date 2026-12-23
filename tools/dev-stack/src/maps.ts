@@ -35,6 +35,8 @@ interface BuildStatus {
     cached: boolean;
     gameDataBytes: number;
     basemapBytes: number;
+    pack?: { path: string; sha256: string; totalBytes: number };
+    delta?: { path: string; sha256: string; from: string };
   };
   events: { seq: number; type: string; [key: string]: unknown }[];
 }
@@ -53,6 +55,20 @@ function describe(e: BuildStatus["events"][number]): string {
     default:
       return e.type;
   }
+}
+
+/** Fetches `/{path}` from the local S3 and checks its SHA-256. */
+async function getVerified(
+  s3: S3,
+  path: string,
+  sha256: string,
+): Promise<Uint8Array> {
+  const response = await ok(await s3.signed("GET", `/${path}`), path);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (createHash("sha256").update(bytes).digest("hex") !== sha256) {
+    throw new Error(`${path}: stored bytes don't match their hash`);
+  }
+  return bytes;
 }
 
 /**
@@ -81,7 +97,7 @@ export async function maps(args: Record<string, string>): Promise<void> {
 
     const started = await s3.fetch(`${URLS.api}/internal/map-builds`, {
       method: "POST",
-      body: JSON.stringify({ inputs }),
+      body: JSON.stringify({ inputs, previousVersion: args.previous }),
     }).catch(() => {
       throw new Error(
         `api not reachable at ${URLS.api}. Run pnpm dev:stack --pipeline`,
@@ -149,7 +165,55 @@ export async function maps(args: Record<string, string>): Promise<void> {
         } bytes  ${file.path}`,
       );
     }
-    console.log(`  manifest ${manifestPath}\nok`);
+    console.log(`  manifest ${manifestPath}`);
+
+    // The pack lists every file again, with the size estimate.
+    const { pack, delta } = status.result;
+    if (!pack) throw new Error("the build has no pack");
+    const packManifest = JSON.parse(
+      new TextDecoder().decode(await getVerified(s3, pack.path, pack.sha256)),
+    ) as {
+      sizes: {
+        gameDataBytes: number;
+        basemapBytes: number;
+        totalBytes: number;
+      };
+      files: { id: string; path: string; sha256: string; bytes: number }[];
+    };
+    for (const file of packManifest.files) {
+      const bytes = await getVerified(s3, file.path, file.sha256);
+      if (bytes.length !== file.bytes) {
+        throw new Error(`${file.id}: pack size doesn't match the stored file`);
+      }
+    }
+    const { sizes } = packManifest;
+    console.log(
+      `  pack     ${packManifest.files.length} files, game data ${sizes.gameDataBytes} bytes, basemap ${sizes.basemapBytes} bytes, total ${sizes.totalBytes} bytes\n           ${pack.path}`,
+    );
+    if (args.previous && !delta) {
+      console.log("  no delta: the previous version has no pack");
+    }
+    if (delta) {
+      const parsed = JSON.parse(
+        new TextDecoder().decode(
+          await getVerified(s3, delta.path, delta.sha256),
+        ),
+      ) as {
+        download: { id: string }[];
+        reuse: { id: string }[];
+        sizes: { downloadBytes: number; fullBytes: number };
+      };
+      const ids = (list: { id: string }[]) =>
+        list.map((f) => f.id).join(", ") || "nothing";
+      console.log(
+        `  delta    from ${delta.from}: download ${
+          ids(parsed.download)
+        } (${parsed.sizes.downloadBytes} of ${parsed.sizes.fullBytes} bytes), reuse ${
+          ids(parsed.reuse)
+        }\n           ${delta.path}`,
+      );
+    }
+    console.log("ok");
   } finally {
     s3.close();
   }

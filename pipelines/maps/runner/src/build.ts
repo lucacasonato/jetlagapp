@@ -31,6 +31,7 @@ import {
   resolveExtract,
 } from "./sources.ts";
 import { type ObjectStore, StoreError } from "./store.ts";
+import { runPack } from "./pack.ts";
 import { ToolError, type Tools } from "./tools.ts";
 
 export interface BuildDeps {
@@ -89,14 +90,15 @@ function asStepFailure(step: BuildStep, error: unknown): StepFailure {
 
 /**
  * Finds a finished build of this version: its manifest is the last object
- * written, so it being there (with every file it lists) means nothing is left
- * to do (02 §2.4: unchanged work is reused).
+ * written by `publish`, so it being there (with every file it lists) means the
+ * artifacts are done (02 §2.4: unchanged work is reused). The pack step may
+ * still have to run.
  */
 export async function findFinishedBuild(
   store: ObjectStore,
   mapVersionId: MapVersionId,
 ): Promise<
-  { path: string; sha256: string; manifest: MapManifest } | null
+  { path: string; sha256: string; bytes: number; manifest: MapManifest } | null
 > {
   const prefix = `pm/${mapVersionId}/`;
   for (const object of await store.list(prefix)) {
@@ -116,7 +118,12 @@ export async function findFinishedBuild(
       if (!await store.head(objectKey(file.path))) complete = false;
     }
     if (complete) {
-      return { path, sha256: parsed.sha256, manifest: manifest.data };
+      return {
+        path,
+        sha256: parsed.sha256,
+        bytes: bytes.byteLength,
+        manifest: manifest.data,
+      };
     }
   }
   return null;
@@ -128,6 +135,7 @@ function summaryOf(
   manifestSha256: string,
   manifest: MapManifest,
   cached: boolean,
+  packed: Pick<BuildSummary, "pack" | "delta">,
 ): BuildSummary {
   const basemap = manifest.files.find((f) => f.role === "basemap");
   return {
@@ -138,6 +146,7 @@ function summaryOf(
     stationCount: manifest.stats.stationCount,
     gameDataBytes: manifest.sizes.gameDataBytes,
     basemapBytes: basemap?.status === "present" ? basemap.bytes : 0,
+    ...packed,
   };
 }
 
@@ -191,9 +200,14 @@ export async function runBuild(
     return result.value;
   }
 
-  /** Marks the steps after `from` as served from the cache. */
-  function skipRest(from: BuildStep): void {
-    for (const name of BUILD_STEPS.slice(BUILD_STEPS.indexOf(from) + 1)) {
+  /** Marks the steps between `from` and `until` (both excluded) as served from the cache. */
+  function skipSteps(from: BuildStep, until: BuildStep): void {
+    for (
+      const name of BUILD_STEPS.slice(
+        BUILD_STEPS.indexOf(from) + 1,
+        BUILD_STEPS.indexOf(until),
+      )
+    ) {
       emit({
         type: "step.started",
         step: name,
@@ -280,9 +294,59 @@ export async function runBuild(
       };
     });
 
+    /** 8. Pack: the offline pack manifest, and the delta from the previous version. */
+    const packStep = (
+      manifest: MapManifest,
+      manifestFile: PresentFile,
+      localFiles: ReadonlyMap<string, string>,
+    ) =>
+      step("pack", async () => {
+        const result = await runPack({
+          store,
+          work,
+          mapVersionId,
+          manifest,
+          manifestFile,
+          localFiles,
+          previousVersion: request.previousVersion,
+          progress: (code, count) =>
+            progress("pack", {
+              code,
+              ...(count === undefined ? {} : { count }),
+            }),
+        });
+        return { value: result, cached: result.cached };
+      });
+    const packSummary = (
+      result: Awaited<ReturnType<typeof runPack>>,
+    ): Pick<BuildSummary, "pack" | "delta"> => ({
+      pack: {
+        path: result.pack.path,
+        sha256: result.pack.sha256,
+        gameDataBytes: result.pack.manifest.sizes.gameDataBytes,
+        totalBytes: result.pack.manifest.sizes.totalBytes,
+      },
+      ...(result.delta
+        ? {
+          delta: {
+            path: result.delta.path,
+            sha256: result.delta.sha256,
+            from: result.delta.from,
+            downloadBytes: result.delta.downloadBytes,
+          },
+        }
+        : {}),
+    });
+
     const finished = await findFinishedBuild(store, mapVersionId);
     if (finished) {
-      skipRest("extract");
+      skipSteps("extract", "pack");
+      // A build that stopped after publishing has no pack yet, or no delta.
+      const packed = await packStep(
+        finished.manifest,
+        { path: finished.path, sha256: finished.sha256, bytes: finished.bytes },
+        new Map(),
+      );
       logger.info("build.reused", { inputHash: request.inputHash });
       return summaryOf(
         mapVersionId,
@@ -290,6 +354,7 @@ export async function runBuild(
         finished.sha256,
         finished.manifest,
         true,
+        packSummary(packed),
       );
     }
 
@@ -334,7 +399,7 @@ export async function runBuild(
     });
 
     // 7. Artifacts first, manifest last.
-    return await step("publish", async () => {
+    const published = await step("publish", async () => {
       const manifest = await encodeManifest({
         mapVersionId,
         snapshot,
@@ -365,16 +430,23 @@ export async function runBuild(
         manifest,
         (key) => store.putBytes(key, manifest.data, "application/json"),
       );
-      return {
-        value: summaryOf(
-          mapVersionId,
-          manifest.path,
-          manifest.sha256,
-          manifest.manifest,
-          false,
-        ),
-      };
+      return { value: manifest };
     });
+
+    // 8. The pack lists what was just published.
+    const packed = await packStep(
+      published.manifest,
+      published,
+      new Map([["basemap", basemapPath]]),
+    );
+    return summaryOf(
+      mapVersionId,
+      published.path,
+      published.sha256,
+      published.manifest,
+      false,
+      packSummary(packed),
+    );
   } finally {
     await Deno.remove(work, { recursive: true }).catch(() => {});
   }

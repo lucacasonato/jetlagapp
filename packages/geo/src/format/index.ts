@@ -9,3 +9,4 @@ export * from "./bundle.ts";
 export { type BundleIssue, checkBundle, graphemeCount } from "./check.ts";
 export * from "./layers.ts";
 export * from "./manifest.ts";
+export * from "./pack.ts";

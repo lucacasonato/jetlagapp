@@ -49,16 +49,18 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
         "step.started:bundle",
         "step.started:basemap",
         "step.started:publish",
+        "step.started:pack",
       ],
     );
     assertEquals(summary.cached, false);
 
-    // The manifest is the last object written, so it marks a finished build.
+    // `publish` writes the manifest last, so it marks finished artifacts. The pack follows.
     const written = deps.store.writes;
-    assert(written.at(-1)!.endsWith(".manifest.json"));
+    assert(written.at(-1)!.endsWith(".pack.json"));
+    assert(written.at(-2)!.endsWith(".manifest.json"));
     const prefix = `pm/${summary.mapVersionId}/`;
     const artifacts = written.filter((k) => k.startsWith(prefix));
-    assertEquals(artifacts.length, 3);
+    assertEquals(artifacts.length, 4);
 
     const manifestKey = objectKey(summary.manifestPath);
     const manifestBytes = deps.store.objects.get(manifestKey)!;
@@ -135,7 +137,7 @@ Deno.test("building the same inputs again reuses everything", async () => {
     assertEquals(deps.tools.calls.slice(toolCalls), ["replicationTimestamp"]);
     // The skipped steps still report, as cached, so a progress bar completes.
     const finished = events.filter((e) => e.type === "step.finished");
-    assertEquals(finished.length, 7);
+    assertEquals(finished.length, 8);
     assert(
       finished.slice(2).every((e) => e.type === "step.finished" && e.cached),
     );
