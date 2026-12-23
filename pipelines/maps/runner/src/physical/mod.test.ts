@@ -9,7 +9,11 @@ import {
   TEST_LAND_URL,
   type TestDeps,
 } from "../testing.ts";
-import { buildPhysicalLayers, type PhysicalContext } from "./mod.ts";
+import {
+  buildPhysicalLayers,
+  osmRefOfAreaId,
+  type PhysicalContext,
+} from "./mod.ts";
 
 async function context(
   deps: TestDeps,
@@ -27,11 +31,12 @@ async function context(
     config: deps.config,
     now: deps.now,
     fetchFn: deps.fetchFn,
+    adminBorderSources: { 1: `${deps.config.workDir}/admin1.geojsonseq` },
     progress: (code, count) => progress.push([code, count]),
   };
 }
 
-Deno.test("builds the four layer files and the DEM, in dependency order", async () => {
+Deno.test("builds the layer files and the DEM, in dependency order", async () => {
   const deps = await makeDeps();
   try {
     const progress: [string, number | undefined][] = [];
@@ -41,6 +46,8 @@ Deno.test("builds the four layer files and the DEM, in dependency order", async 
       "layer:coastline",
       "layer:body_of_water",
       "layer:international_border",
+      "layer:admin_border_1",
+      "layer:landmass",
       "streets",
       "dem",
     ]);
@@ -49,9 +56,15 @@ Deno.test("builds the four layer files and the DEM, in dependency order", async 
       "fgb",
       "fgb",
       "fgb",
+      "fgb",
+      "fgb",
       "pmtiles",
     ]);
-    assertEquals(result.absent, []);
+    // Game level 2 has no divisions: no file, and the manifest says why.
+    assertEquals(result.absent, [{
+      id: "layer:admin_border_2",
+      reason: "no divisions at this level",
+    }]);
     for (const a of result.artifacts) {
       const bytes = await Deno.readFile(a.path);
       assertEquals(a.bytes, bytes.length);
@@ -61,22 +74,29 @@ Deno.test("builds the four layer files and the DEM, in dependency order", async 
       coastline: 2,
       body_of_water: 2,
       international_border: 2,
+      admin_border_1: 2,
+      admin_border_2: 0,
+      landmass: 2,
       street: 2,
     });
     assert(result.demHasSource);
 
     // Land first, then the OSM objects, then the layers, then the DEM.
     const codes = progress.map(([code]) => code);
-    assertEquals(codes.slice(0, 7), [
+    assertEquals(codes.slice(0, 11), [
       "layers.land",
       "layers.osm",
       "layers.coastline",
       "layers.body_of_water",
       "layers.international_border",
+      "layers.admin_border_1",
+      "layers.landmass",
       "layers.streets",
+      "layers.review.coastline",
+      "layers.review.body_of_water",
       "layers.dem_sources",
     ]);
-    assertEquals(codes.slice(7), [
+    assertEquals(codes.slice(11), [
       "layers.dem_z13",
       "layers.dem_z12",
       "layers.dem_z11",
@@ -111,9 +131,12 @@ Deno.test("a layer without features is absent, with the reason, and not exported
     const result = await buildPhysicalLayers(await context(deps));
     assertEquals(result.artifacts.map((a) => a.id), ["dem"]);
     assertEquals(result.absent.map((a) => a.id), [
+      "layer:admin_border_2",
       "layer:coastline",
       "layer:body_of_water",
       "layer:international_border",
+      "layer:admin_border_1",
+      "layer:landmass",
       "streets",
     ]);
     assert(result.absent.every((a) => a.reason.startsWith("no ")));
@@ -194,4 +217,62 @@ Deno.test("an elevation source that fails is a source failure", async () => {
   } finally {
     await deps.cleanup();
   }
+});
+
+Deno.test("review rows of the coastline and the water bodies reach the result", async () => {
+  const deps = await makeDeps();
+  try {
+    deps.tools.coastReviewRows = [{
+      id: "r1",
+      included: false,
+      lengthM: 1200,
+      geometry: JSON.stringify({
+        type: "LineString",
+        coordinates: [[7.41, 43.71], [7.42, 43.71]],
+      }),
+    }];
+    deps.tools.waterReviewRows = [
+      { id: "a246", name: "Pond", areaM2: 400, lon: 7.45, lat: 43.75 },
+      { id: "a247", name: null, areaM2: 250000, lon: 7.46, lat: 43.76 },
+    ];
+    const { review } = await buildPhysicalLayers(await context(deps));
+    assertEquals(review.coastline, [{
+      id: "r1",
+      included: false,
+      lengthM: 1200,
+      widthRangeM: [1280, 1920],
+      geometry: {
+        type: "LineString",
+        coordinates: [[7.41, 43.71], [7.42, 43.71]],
+      },
+    }]);
+    assertEquals(review.bodyOfWater, [
+      {
+        id: "a246",
+        ref: "osm:w123",
+        name: "Pond",
+        areaM2: 400,
+        lonE6: 7_450_000,
+        latE6: 43_750_000,
+        confidence: "medium",
+        signals: ["below_size_threshold"],
+      },
+      {
+        id: "a247",
+        ref: "osm:r123",
+        areaM2: 250000,
+        lonE6: 7_460_000,
+        latE6: 43_760_000,
+        confidence: "medium",
+        signals: ["name_missing"],
+      },
+    ]);
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("area ids of osmium name ways 2n and relations 2n + 1", () => {
+  assertEquals(osmRefOfAreaId("a246"), "osm:w123");
+  assertEquals(osmRefOfAreaId("a247"), "osm:r123");
 });

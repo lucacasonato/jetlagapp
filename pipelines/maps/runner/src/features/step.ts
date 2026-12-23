@@ -71,6 +71,12 @@ export interface FeatureStepResult {
   /** Country defaults were used and the country is not one the table knows. */
   genericAdminDefaults: boolean;
   layers: LayerOutput[];
+  /**
+   * Divisions of game level 1 and 2 cut to the border plus a margin (GeoJSON
+   * sequence of polygons), for the division borders (MAP-04c). A level
+   * without divisions has no entry.
+   */
+  adminBorderSources: Partial<Record<1 | 2, string>>;
 }
 
 export interface FeatureStepArgs {
@@ -241,6 +247,11 @@ export async function runFeatureStep(
   const adminClipped = `${work}/admin.clipped.geojsonseq`;
   await tools.clip(adminSeq, adminClipped, bbox, "polygon", SIMPLIFY_M);
   const polygons = await readAdmin(adminClipped);
+  // The same boundaries a little beyond the border: the edge of the border is
+  // only a division border where a division really ends there.
+  const adminPadded = `${work}/admin.padded.geojsonseq`;
+  await tools.clip(adminSeq, adminPadded, pad(bbox), "polygon", SIMPLIFY_M);
+  const paddedPolygons = await readAdmin(adminPadded);
 
   // Author polygons go through the same clipping.
   const customIn: {
@@ -265,17 +276,22 @@ export async function runFeatureStep(
     });
   }
   let custom: AdminPolygon[] = [];
+  let paddedCustom: AdminPolygon[] = [];
   if (customIn.length > 0) {
     const input = `${work}/custom.in.geojsonseq`;
     const clipped = `${work}/custom.clipped.geojsonseq`;
+    const padded = `${work}/custom.padded.geojsonseq`;
     await writeSeq(input, customIn);
     await tools.clip(input, clipped, bbox, "polygon", SIMPLIFY_M);
     custom = await readCustom(clipped);
+    await tools.clip(input, padded, pad(bbox), "polygon", SIMPLIFY_M);
+    paddedCustom = await readCustom(padded);
   }
 
   const country = countryOf(polygons, bbox);
   const defaults = defaultsFor(country);
   const divisions: DivisionReport[] = [];
+  const adminBorderSources: FeatureStepResult["adminBorderSources"] = {};
   let usedDefaults = false;
   for (const level of GAME_LEVELS) {
     const config = inputs.adminLevels?.[String(level) as "1"];
@@ -298,6 +314,23 @@ export async function runFeatureStep(
       fromDefault: config === undefined,
     });
     progress(`features.admin.level.${level}`, found.length);
+    if (applicable && found.length > 0 && (level === 1 || level === 2)) {
+      const { divisions: wide } = evaluateRules(
+        rules,
+        paddedPolygons,
+        paddedCustom.filter((p) => p.gameLevel === level),
+      );
+      const path = `${work}/admin_border_${level}.polygons.geojsonseq`;
+      const n = await writeSeq(
+        path,
+        wide.flatMap((d) =>
+          d.geometry.type === "Polygon" || d.geometry.type === "MultiPolygon"
+            ? [{ geometry: d.geometry, properties: { id: d.id } }]
+            : []
+        ),
+      );
+      if (n > 0) adminBorderSources[level] = path;
+    }
     if (applicable && found.length > 0) {
       const layer = `admin_division_${level}` as LayerFileKey;
       const written = await writeDivisionLayer(
@@ -317,6 +350,7 @@ export async function runFeatureStep(
     ...(country === undefined ? {} : { country }),
     genericAdminDefaults: usedDefaults && !defaults.known,
     layers,
+    adminBorderSources,
   };
 }
 

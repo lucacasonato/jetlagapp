@@ -9,7 +9,12 @@
 //   sea            y < -2000
 //   wide bay       x -3500..-500, y -2000..1000   (3 km mouth: coast)
 //   lagoon         x 1100..3500, y -500..1500, mouth x 2100..2500 (400 m: not coast)
+//   narrow inlet   x 3700..5200, y -2000..500     (1.5 km mouth: within 20% of the 1.6 km width, review)
 //   lake           x -3000..-1500, y 3000..4500   (OSM water, not connected)
+//   pond, big lake a named pond of 400 m2 and an unnamed lake of 16 ha (both review items)
+//   inland sea     x 1000..3000, y 3500..4600, with an island x 1500..2500, y 3800..4300
+//   sea island     x -300..700, y -4900..-4200   (its own landmass)
+//   divisions      two admin_level 4 relations, north and south of y = 2000
 //   border         admin_level 2 way at y = 3000 (land) and one at y = -4000 (sea)
 //   streets        "Fixture Street" in two touching ways, one apart, and some that must not count
 
@@ -24,6 +29,27 @@ const lat = (y: number) => Number((LAT0 + y / M_PER_DEG_LAT).toFixed(7));
 // ---- Land polygons: land north of the coast, with the bay and the lagoon cut out.
 
 const FAR = 70_000;
+const seaHole: [number, number][] = [
+  [1000, 3500],
+  [3000, 3500],
+  [3000, 4600],
+  [1000, 4600],
+  [1000, 3500],
+];
+const lakeIsland: [number, number][] = [
+  [1500, 3800],
+  [2500, 3800],
+  [2500, 4300],
+  [1500, 4300],
+  [1500, 3800],
+];
+const seaIsland: [number, number][] = [
+  [-300, -4900],
+  [700, -4900],
+  [700, -4200],
+  [-300, -4200],
+  [-300, -4900],
+];
 const ring: [number, number][] = [
   [-FAR, -2000],
   [-3500, -2000],
@@ -38,23 +64,32 @@ const ring: [number, number][] = [
   [3500, -500],
   [2500, -500],
   [2500, -2000],
+  [3700, -2000],
+  [3700, 500],
+  [5200, 500],
+  [5200, -2000],
   [FAR, -2000],
   [FAR, FAR],
   [-FAR, FAR],
   [-FAR, -2000],
 ];
+const landParts: [number, [number, number][][]][] = [
+  [1, [ring, seaHole]],
+  [2, [lakeIsland]],
+  [3, [seaIsland]],
+];
 await Deno.writeTextFile(
   "land.geojson",
   JSON.stringify({
     type: "FeatureCollection",
-    features: [{
+    features: landParts.map(([id, rings]) => ({
       type: "Feature",
-      properties: { id: 1 },
+      properties: { id },
       geometry: {
         type: "Polygon",
-        coordinates: [ring.map(([x, y]) => [lon(x), lat(y)])],
+        coordinates: rings.map((r) => r.map(([x, y]) => [lon(x), lat(y)])),
       },
-    }],
+    })),
   }) + "\n",
 );
 
@@ -63,6 +98,7 @@ await Deno.writeTextFile(
 let nodeId = 0;
 const nodes: string[] = [];
 const ways: string[] = [];
+const relations: string[] = [];
 const stamp = 'version="1" timestamp="2026-12-20T10:00:00Z"';
 
 function node(x: number, y: number): number {
@@ -110,6 +146,18 @@ way(202, [p0, p1, p2, p3, p0], {
   name: "Fixture Basin",
 });
 
+// Water the rules do not settle: a named pond of 400 m2 and an unnamed lake of 16 ha.
+const q0 = node(-500, 3800);
+const q1 = node(-480, 3800);
+const q2 = node(-480, 3820);
+const q3 = node(-500, 3820);
+way(203, [q0, q1, q2, q3, q0], { natural: "water", name: "Fixture Pond" });
+const u0 = node(-1000, 3700);
+const u1 = node(-600, 3700);
+const u2 = node(-600, 4100);
+const u3 = node(-1000, 4100);
+way(204, [u0, u1, u2, u3, u0], { natural: "water" });
+
 // Borders: one on land, one at sea, one maritime on land.
 way(301, [[-4500, 3000], [4500, 3000]], {
   boundary: "administrative",
@@ -124,11 +172,37 @@ way(303, [[-4500, 5000], [4500, 5000]], {
   admin_level: "2",
   maritime: "yes",
 });
-// A commune border is not an international border.
-way(304, [[-4500, 2000], [4500, 2000]], {
+// A commune border is not an international border. It is also the line
+// between the two divisions of game level 1 below.
+const dW = node(-4500, 2000);
+const dE = node(4500, 2000);
+// Nodes inside the border: osmium keeps a relation when one of its nodes is in the box.
+const dM = [node(-2000, 2000), node(0, 2000), node(2000, 2000)];
+way(304, [dW, ...dM, dE], {
   boundary: "administrative",
   admin_level: "8",
 });
+// Two level 4 divisions, north and south of that line. Both reach far beyond
+// the border, so only their shared line is a division border inside it.
+function division(id: number, name: string, far: number, edge: number) {
+  const nE = node(4500, far);
+  const nW = node(-4500, far);
+  const outline = way(edge, [dE, nE, nW, dW], {});
+  relations.push(
+    [
+      `  <relation id="${id}" ${stamp}>`,
+      `    <member type="way" ref="304" role="outer"/>`,
+      `    <member type="way" ref="${outline}" role="outer"/>`,
+      '    <tag k="type" v="boundary"/>',
+      '    <tag k="boundary" v="administrative"/>',
+      '    <tag k="admin_level" v="4"/>',
+      `    <tag k="name" v="${name}"/>`,
+      "  </relation>",
+    ].join("\n"),
+  );
+}
+division(501, "Fixture North", 9000, 311);
+division(502, "Fixture South", -9000, 312);
 
 // One station, so that the skeleton's station count has something to count.
 nodes.push(
@@ -171,6 +245,7 @@ await Deno.writeTextFile(
     '<osm version="0.6" generator="physical-fixtures.ts">',
     ...nodes,
     ...ways,
+    ...relations,
     "</osm>",
     "",
   ].join("\n"),

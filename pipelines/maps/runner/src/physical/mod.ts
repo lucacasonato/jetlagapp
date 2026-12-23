@@ -7,6 +7,8 @@
 //                                    pieces of at most 5 km; width COASTLINE_WIDTH_M
 //   layer:body_of_water        .fgb  MultiPolygon     id, name (empty for the sea)
 //   layer:international_border .fgb  MultiLineString  id, name
+//   layer:admin_border_1/2     .fgb  MultiLineString  id, name (always empty); pieces of at most 5 km
+//   layer:landmass             .fgb  MultiPolygon     id, name (always empty)
 //   streets                    .fgb  MultiLineString  id (`s{lowest way id}`), name, highway
 //   dem                        .pmtiles  Terrarium PNG, zoom 8-13, zoom 13 is canonical
 // All FlatGeobuf files are EPSG:4326 with a packed R-tree, clipped to the
@@ -22,6 +24,7 @@ import type { ObjectStore } from "../store.ts";
 import type { Tools } from "../tools.ts";
 import {
   COAST_FRAME_M,
+  COAST_REVIEW_SHARE,
   COASTLINE_WIDTH_M,
   COPERNICUS_ATTRIBUTION,
   COPERNICUS_URL,
@@ -58,8 +61,48 @@ export interface PhysicalResult {
   /** Layers with no features inside the border: the manifest says so. */
   absent: { id: string; reason: string }[];
   featureCounts: Partial<Record<CategoryKey, number>>;
+  /** What the author has to decide (02 §1.10): goes into the candidates file. */
+  review: PhysicalReview;
   /** False when the DEM is flat sea level because no source tile covers the map. */
   demHasSource: boolean;
+}
+
+/** A stretch of shore whose narrowest channel is close to the coast width (02 §2.3 step 5). */
+export interface CoastReviewSegment {
+  /** Stable id of the stretch (hash of its geometry). */
+  id: string;
+  /** True when the main width counts it as coast, so it is in the layer. */
+  included: boolean;
+  lengthM: number;
+  /** The narrowest channel is within this range, metres. */
+  widthRangeM: [number, number];
+  /** GeoJSON `LineString` in degrees. */
+  geometry: { type: "LineString"; coordinates: [number, number][] };
+}
+
+/** Water the rules do not decide alone (02 §1.9): small named water, large unnamed water. */
+export interface WaterReviewItem {
+  /** Id the feature would have in the layer file. */
+  id: string;
+  /** `osm:w123` or `osm:r123`. */
+  ref: string;
+  name?: string;
+  areaM2: number;
+  lonE6: number;
+  latE6: number;
+  confidence: "medium";
+  signals: ("below_size_threshold" | "name_missing")[];
+}
+
+export interface PhysicalReview {
+  coastline: CoastReviewSegment[];
+  bodyOfWater: WaterReviewItem[];
+}
+
+/** OSM source of an area id as `osmium export` numbers it: ways 2n, relations 2n+1. */
+export function osmRefOfAreaId(id: string): string {
+  const n = Number(id.slice(1));
+  return n % 2 === 0 ? `osm:w${n / 2}` : `osm:r${(n - 1) / 2}`;
 }
 
 /** The DEM's attribution entry for the bundle (02 §2.7). */
@@ -85,6 +128,11 @@ export interface PhysicalContext {
   config: Pick<RunnerConfig, "landBase" | "demBase" | "limits">;
   now: () => Temporal.Instant;
   fetchFn?: typeof fetch;
+  /**
+   * Division polygons of game level 1 and 2, cut to the border plus a margin
+   * (GeoJSON sequence), for the division borders. Missing: no such level.
+   */
+  adminBorderSources?: Partial<Record<1 | 2, string>>;
   /** Reports progress as a code and a count. */
   progress: (code: string, count?: number) => void;
 }
@@ -102,7 +150,19 @@ async function describe(
   return { sha256: await hashFile(path), bytes: (await Deno.stat(path)).size };
 }
 
-const LAYER_ENTRIES = [
+interface LayerEntry {
+  table: string;
+  id: string;
+  layer: LayerFileKey | undefined;
+  category: CategoryKey;
+  columns: readonly string[];
+  geometry: "MULTILINESTRING" | "MULTIPOLYGON";
+  geometryType: "MultiLineString" | "MultiPolygon";
+  script: (p: sql.SqlParams) => string;
+  empty: string;
+}
+
+const LAYER_ENTRIES: readonly LayerEntry[] = [
   {
     table: "coastline_out",
     id: "layer:coastline",
@@ -137,6 +197,17 @@ const LAYER_ENTRIES = [
     empty: "no land border inside the border",
   },
   {
+    table: "landmass_out",
+    id: "layer:landmass",
+    layer: "landmass",
+    category: "landmass",
+    columns: ["id", "name"],
+    geometry: "MULTIPOLYGON",
+    geometryType: "MultiPolygon",
+    script: sql.landmassSql,
+    empty: "no land inside the border",
+  },
+  {
     table: "streets_out",
     id: "streets",
     layer: undefined,
@@ -147,12 +218,30 @@ const LAYER_ENTRIES = [
     script: sql.streetsSql,
     empty: "no named streets inside the border",
   },
-] as const;
+];
+
+/** The division borders of one game level: only when the level has divisions. */
+function adminBorderEntry(level: 1 | 2, file: string): LayerEntry {
+  return {
+    table: `admin_border_${level}_out`,
+    id: `layer:admin_border_${level}`,
+    layer: `admin_border_${level}` as LayerFileKey,
+    category: `admin_border_${level}` as CategoryKey,
+    columns: ["id", "name"],
+    geometry: "MULTILINESTRING",
+    geometryType: "MultiLineString",
+    script: (p) => sql.adminBorderSql(p, level, file),
+    empty: "no division border inside the border",
+  };
+}
 
 const EXPORT_NAME: Record<string, string> = {
   "layer:coastline": "coastline",
   "layer:body_of_water": "body_of_water",
   "layer:international_border": "international_border",
+  "layer:admin_border_1": "admin_border_1",
+  "layer:admin_border_2": "admin_border_2",
+  "layer:landmass": "landmass",
   streets: "streets",
 };
 
@@ -257,7 +346,23 @@ export async function buildPhysicalLayers(
   const artifacts: PhysicalArtifact[] = [];
   const absent: { id: string; reason: string }[] = [];
   const featureCounts: PhysicalResult["featureCounts"] = {};
-  for (const entry of LAYER_ENTRIES) {
+  // The division borders come after the international ones: they use the same coast mask.
+  const entries = [...LAYER_ENTRIES];
+  const after = entries.findIndex((e) => e.id === "layer:international_border");
+  const borderEntries: LayerEntry[] = [];
+  for (const level of [1, 2] as const) {
+    const file = ctx.adminBorderSources?.[level];
+    if (file !== undefined) borderEntries.push(adminBorderEntry(level, file));
+    else {
+      absent.push({
+        id: `layer:admin_border_${level}`,
+        reason: "no divisions at this level",
+      });
+      featureCounts[`admin_border_${level}`] = 0;
+    }
+  }
+  entries.splice(after + 1, 0, ...borderEntries);
+  for (const entry of entries) {
     await run(entry.script(params));
     const n = await count(entry.table);
     progress(`layers.${EXPORT_NAME[entry.id]}`, n);
@@ -298,6 +403,9 @@ export async function buildPhysicalLayers(
       ...await describe(path),
     });
   }
+  const review = await readReview(tools, database);
+  progress("layers.review.coastline", review.coastline.length);
+  progress("layers.review.body_of_water", review.bodyOfWater.length);
   await Deno.remove(database).catch(() => {});
 
   // 4. The DEM.
@@ -321,5 +429,58 @@ export async function buildPhysicalLayers(
     ...await describe(demPath),
   });
 
-  return { artifacts, absent, featureCounts, demHasSource: dem.hasSource };
+  return {
+    artifacts,
+    absent,
+    featureCounts,
+    review,
+    demHasSource: dem.hasSource,
+  };
+}
+
+const COAST_WIDTH_RANGE_M: [number, number] = [
+  COASTLINE_WIDTH_M * (1 - COAST_REVIEW_SHARE),
+  COASTLINE_WIDTH_M * (1 + COAST_REVIEW_SHARE),
+];
+
+/** Reads the review tables the layer scripts left in the database. */
+async function readReview(
+  tools: Tools,
+  database: string,
+): Promise<PhysicalReview> {
+  const query = async <T>(script: string): Promise<T[]> => {
+    const out = (await tools.duckdb({ database, script, json: true })).trim();
+    return out === "" ? [] : JSON.parse(out) as T[];
+  };
+  const coast = await query<
+    { id: string; included: boolean; lengthM: number; geometry: string }
+  >(sql.coastReviewQuery);
+  const water = await query<
+    {
+      id: string;
+      name: string | null;
+      areaM2: number;
+      lon: number;
+      lat: number;
+    }
+  >(sql.waterReviewQuery);
+  return {
+    coastline: coast.map((c) => ({
+      id: c.id,
+      included: c.included,
+      lengthM: c.lengthM,
+      widthRangeM: COAST_WIDTH_RANGE_M,
+      geometry: JSON.parse(c.geometry),
+    })),
+    bodyOfWater: water.map((w) => ({
+      id: w.id,
+      ref: osmRefOfAreaId(w.id),
+      ...(w.name === null ? {} : { name: w.name }),
+      areaM2: w.areaM2,
+      lonE6: Math.round(w.lon * 1e6),
+      latE6: Math.round(w.lat * 1e6),
+      confidence: "medium" as const,
+      signals: [w.name === null ? "name_missing" : "below_size_threshold"],
+    })),
+  };
 }

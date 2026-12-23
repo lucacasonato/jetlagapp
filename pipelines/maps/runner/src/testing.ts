@@ -12,6 +12,7 @@ import {
   type DuckdbRun,
   type ElevationRequest,
   type ExportOptions,
+  type LayerRow,
   ToolError,
   type Tools,
 } from "./tools.ts";
@@ -101,6 +102,11 @@ export class FakeTools implements Tools {
   readonly scripts: string[] = [];
   /** Features in every OSM export. */
   exportedFeatures = 2;
+  /** Rows of the review queries (`coast_review`, `water_review`). */
+  coastReviewRows: unknown[] = [];
+  waterReviewRows: unknown[] = [];
+  /** What `readLayer` returns for a file, by file name; others read as empty. */
+  layerRows: Record<string, LayerRow[]> = {};
   /** Rows in every layer table. */
   layerFeatures = 2;
   failOn: keyof Tools | undefined;
@@ -180,7 +186,19 @@ export class FakeTools implements Tools {
       bytes.set(tail, base.length);
       await Deno.writeFile(target[1]!, bytes);
     }
-    return run.json ? `[{"n": ${this.layerFeatures}}]` : "";
+    if (!run.json) return "";
+    if (run.script.includes("FROM coast_review")) {
+      return JSON.stringify(this.coastReviewRows);
+    }
+    if (run.script.includes("FROM water_review")) {
+      return JSON.stringify(this.waterReviewRows);
+    }
+    return `[{"n": ${this.layerFeatures}}]`;
+  }
+
+  readLayer(path: string): Promise<LayerRow[]> {
+    this.#enter("readLayer");
+    return Promise.resolve(this.layerRows[path.split("/").at(-1)!] ?? []);
   }
 
   elevation(request: ElevationRequest): Promise<Float32Array> {

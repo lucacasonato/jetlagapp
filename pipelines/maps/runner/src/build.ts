@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   artifactKey,
+  degToE6,
   type LayerFileKey,
   MapManifest,
   type MapVersionId,
@@ -44,6 +45,7 @@ import {
 import { type ObjectStore, StoreError } from "./store.ts";
 import { runPack } from "./pack.ts";
 import { buildPhysicalLayers, type PhysicalResult } from "./physical/mod.ts";
+import { buildStationIndex, type StationIndex } from "./station-index/mod.ts";
 import { ToolError, type Tools } from "./tools.ts";
 import { loadFeeds } from "./transit/feeds.ts";
 import {
@@ -440,74 +442,104 @@ export async function runBuild(
 
     // 4. Layers: the transit layer (MAP-03), the feature step (MAP-04a) and
     //    the physical layers: coastline, water, borders, streets, DEM (MAP-04b).
-    const { layer, features, physical } = await step("layers", async () => {
-      const opl = inputs.transit.osm.enabled
-        ? await tools.exportTransit(clipped, work)
-        : null;
-      const { sources, attribution } = await readSources(
-        inputs,
-        feeds,
-        opl,
-        (code, extra) => progress("layers", { code, ...extra }),
-      );
-      const layer: TransitLayer = {
-        ...deriveTransit(inputs, sources),
-        attribution,
-        feeds: feeds.map((f) => f.ref),
-      };
-      progress("layers", {
-        code: "layers.stations",
-        count: layer.stations.length,
-      });
-      progress("layers", {
-        code: "layers.lines",
-        count: layer.network.lines.length,
-      });
-      progress("layers", {
-        code: "layers.patterns",
-        count: layer.network.patterns.length,
-      });
-      progress("layers", {
-        code: "layers.review_queue",
-        count: layer.reviewQueue.length,
-      });
-      progress("layers", {
-        code: "layers.orphaned_decisions",
-        count: layer.orphans.length,
-      });
-      // Boundaries and large parks must be whole, so this reads the unclipped extract.
-      const result = await runFeatureStep({
-        inputs,
-        source,
-        work,
-        store,
-        tools: tools.features,
-        progress: (code, count) =>
-          progress("layers", {
-            code: `layers.${code}`,
-            ...(count === undefined ? {} : { count }),
-          }),
-      });
-      progress("layers", {
-        code: "layers.features.review_queue",
-        count: queueSize(result),
-      });
-      // Sea, lakes and the DEM need the whole extract: lakes cross the border.
-      const physical = await buildPhysicalLayers({
-        inputs,
-        source,
-        extractDate: extract.date,
-        work,
-        store,
-        tools,
-        config,
-        now,
-        fetchFn: deps.fetchFn,
-        progress: (code, count) =>
-          progress("layers", count === undefined ? { code } : { code, count }),
-      });
-      return { value: { layer, features: result, physical } };
-    });
+    const { layer, features, physical, stationIndex } = await step(
+      "layers",
+      async () => {
+        const opl = inputs.transit.osm.enabled
+          ? await tools.exportTransit(clipped, work)
+          : null;
+        const { sources, attribution } = await readSources(
+          inputs,
+          feeds,
+          opl,
+          (code, extra) => progress("layers", { code, ...extra }),
+        );
+        const layer: TransitLayer = {
+          ...deriveTransit(inputs, sources),
+          attribution,
+          feeds: feeds.map((f) => f.ref),
+        };
+        progress("layers", {
+          code: "layers.stations",
+          count: layer.stations.length,
+        });
+        progress("layers", {
+          code: "layers.lines",
+          count: layer.network.lines.length,
+        });
+        progress("layers", {
+          code: "layers.patterns",
+          count: layer.network.patterns.length,
+        });
+        progress("layers", {
+          code: "layers.review_queue",
+          count: layer.reviewQueue.length,
+        });
+        progress("layers", {
+          code: "layers.orphaned_decisions",
+          count: layer.orphans.length,
+        });
+        // Boundaries and large parks must be whole, so this reads the unclipped extract.
+        const result = await runFeatureStep({
+          inputs,
+          source,
+          work,
+          store,
+          tools: tools.features,
+          progress: (code, count) =>
+            progress("layers", {
+              code: `layers.${code}`,
+              ...(count === undefined ? {} : { count }),
+            }),
+        });
+        progress("layers", {
+          code: "layers.features.review_queue",
+          count: queueSize(result),
+        });
+        // Sea, lakes and the DEM need the whole extract: lakes cross the border.
+        const physical = await buildPhysicalLayers({
+          inputs,
+          source,
+          extractDate: extract.date,
+          work,
+          store,
+          tools,
+          config,
+          now,
+          fetchFn: deps.fetchFn,
+          adminBorderSources: result.adminBorderSources,
+          progress: (code, count) =>
+            progress(
+              "layers",
+              count === undefined ? { code } : { code, count },
+            ),
+        });
+        // The per-station feature index measures to every layer file just built.
+        const layerFiles: Partial<Record<LayerFileKey, string>> = {};
+        for (const out of result.layers) layerFiles[out.layer] = out.path;
+        for (const a of physical.artifacts) {
+          if (a.role.role === "layer") layerFiles[a.role.layer] = a.path;
+        }
+        const demFile = physical.artifacts.find((a) => a.role.role === "dem");
+        const stationIndex: StationIndex = await buildStationIndex({
+          stations: layer.stations.map((s) => ({
+            lonE6: degToE6(s.lon),
+            latE6: degToE6(s.lat),
+          })),
+          layerFiles,
+          demArchive: demFile ? await Deno.readFile(demFile.path) : null,
+          readLayer: (path) => tools.readLayer(path),
+          progress: (code, count) =>
+            progress(
+              "layers",
+              count === undefined ? { code } : { code, count },
+            ),
+        });
+        return {
+          value: { layer, features: result, physical, stationIndex },
+        };
+      },
+    );
 
     // 5. Bundle, layer files and the candidates file.
     const bundle = makeBundle(
@@ -517,6 +549,7 @@ export async function runBuild(
       bundleFeatures(features),
       layer,
       physical,
+      stationIndex,
     );
     const bundleFile = await step("bundle", async () => ({
       value: await encodeBundle(bundle),
@@ -540,7 +573,11 @@ export async function runBuild(
     }
     // For the curation tools. Not in the manifest: players never load it.
     const candidates = await encodeCandidates(
-      candidatesFile(features, mapVersionId),
+      candidatesFile(features, mapVersionId, {
+        transit: layer.reviewQueue,
+        coastline: physical.review.coastline,
+        bodyOfWater: physical.review.bodyOfWater,
+      }),
       gzip,
     );
 
