@@ -10,8 +10,8 @@ checking), `done` (merged to `main`), `blocked` (reason in notes).
 ## Summary
 
 - Done: 8 / 134
-- In progress: 11
-- Blocked: 1
+- In progress: 12
+- Blocked: 0
 
 ## Tasks
 
@@ -35,7 +35,7 @@ checking), `done` (merged to `main`), `blocked` (reason in notes).
 | `GEO-01` | Geo | in progress | | |
 | `GEO-02` | Geo | in progress | | |
 | `DS-02` | Design system | in progress | | |
-| `PLAT-03` | Platform | blocked | | Docker (OrbStack) daemon not running on the dev machine. Candidates checked: Garage, versitygw, SeaweedFS (MinIO out, no published image). |
+| `PLAT-03` | Platform | in progress | | Resumed after OrbStack started. Evaluating Garage, versitygw, SeaweedFS (MinIO out, no published image). |
 
 ## Waiting on the product owner
 
