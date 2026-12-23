@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="2" stroke-linecap="round"
+  stroke-linejoin="round">
+  <!-- Two pins joined by = -->
+  <path d="M7.5 4.2h9L21 12l-4.5 7.8h-9L3 12z" />
+  <g stroke-width="1.5">
+    <circle cx="9" cy="8.8" r="1.2" />
+    <path d="M9 10v2" />
+    <circle cx="15" cy="8.8" r="1.2" />
+    <path d="M15 10v2" />
+    <path d="M8.5 14h7M8.5 16h7" />
+  </g>
+</svg>

@@ -1,2 +1,2 @@
-// @jetlag/tokens is empty. First filled in by DS-01.
-export {};
+export * from "./generated/tokens.ts";
+export * from "./generated/icon-names.ts";

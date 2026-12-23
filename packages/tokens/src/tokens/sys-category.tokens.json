@@ -1,0 +1,205 @@
+{
+  "wp": {
+    "sys": {
+      "cat": {
+        "matching": {
+          "$description": "Provisional (TC O8). Glyph: two pins joined by =.",
+          "solid": {
+            "$type": "color",
+            "$value": "#0B6E99",
+            "$description": "Provisional; replace with investigation-book colour (TC O8)",
+            "$extensions": {
+              "app.jetlag.matchesPhysical": false,
+              "app.jetlag.modes": {
+                "dark": "#5FB3E0"
+              }
+            }
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Dark value is not in the plan (dark solids are light tints). Chosen in DS-01.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "#DCEFF8",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#0B2E40"
+              }
+            }
+          }
+        },
+        "measuring": {
+          "$description": "Provisional (TC O8). Glyph: ruler with arrowheads.",
+          "solid": {
+            "$type": "color",
+            "$value": "#2E7D32",
+            "$description": "Provisional; replace with investigation-book colour (TC O8)",
+            "$extensions": {
+              "app.jetlag.matchesPhysical": false,
+              "app.jetlag.modes": {
+                "dark": "#6CC070"
+              }
+            }
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Dark value is not in the plan (dark solids are light tints). Chosen in DS-01.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "#DDF0DE",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#12331A"
+              }
+            }
+          }
+        },
+        "radar": {
+          "$description": "Provisional (TC O8). Glyph: concentric arcs with sweep.",
+          "solid": {
+            "$type": "color",
+            "$value": "#6D3FD1",
+            "$description": "Provisional; replace with investigation-book colour (TC O8)",
+            "$extensions": {
+              "app.jetlag.matchesPhysical": false,
+              "app.jetlag.modes": {
+                "dark": "#A98BFF"
+              }
+            }
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Dark value is not in the plan (dark solids are light tints). Chosen in DS-01.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "#E8E0FA",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#26184D"
+              }
+            }
+          }
+        },
+        "thermometer": {
+          "$description": "Provisional (TC O8). Glyph: thermometer with up/down chevrons.",
+          "solid": {
+            "$type": "color",
+            "$value": "#C62828",
+            "$description": "Provisional; replace with investigation-book colour (TC O8)",
+            "$extensions": {
+              "app.jetlag.matchesPhysical": false,
+              "app.jetlag.modes": {
+                "dark": "#FF7A70"
+              }
+            }
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Dark value is not in the plan (dark solids are light tints). Chosen in DS-01.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "#FADCDC",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#4A1111"
+              }
+            }
+          }
+        },
+        "photo": {
+          "$description": "Provisional (TC O8). Glyph: camera aperture.",
+          "solid": {
+            "$type": "color",
+            "$value": "#AD1457",
+            "$description": "Provisional; replace with investigation-book colour (TC O8)",
+            "$extensions": {
+              "app.jetlag.matchesPhysical": false,
+              "app.jetlag.modes": {
+                "dark": "#F06BA8"
+              }
+            }
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Dark value is not in the plan (dark solids are light tints). Chosen in DS-01.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "#F8DCE8",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#45091F"
+              }
+            }
+          }
+        },
+        "tentacle": {
+          "$description": "Provisional (TC O8). Glyph: branching tentacle with suckers as dots.",
+          "solid": {
+            "$type": "color",
+            "$value": "#E0A100",
+            "$description": "Provisional; replace with investigation-book colour (TC O8)",
+            "$extensions": {
+              "app.jetlag.matchesPhysical": false,
+              "app.jetlag.modes": {
+                "dark": "#F5C040"
+              }
+            }
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.800}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "#FBEFC7",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#3F2F00"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

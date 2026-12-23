@@ -1,0 +1,1394 @@
+{
+  "wp": {
+    "type": {
+      "display": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.display}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 36,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 34,
+                "unit": "px"
+              },
+              "android": {
+                "value": 36,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 44,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 41,
+                "unit": "px"
+              },
+              "android": {
+                "value": 44,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 800
+        },
+        "width": {
+          "$type": "number",
+          "$value": 75,
+          "$description": "wdth axis value"
+        },
+        "tracking": {
+          "$type": "number",
+          "$value": 0.02,
+          "$description": "Letter spacing in em"
+        },
+        "transform": {
+          "$type": "string",
+          "$value": "uppercase"
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "displaySmall",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "largeTitle"
+            }
+          }
+        }
+      },
+      "title1": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 28,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 28,
+                "unit": "px"
+              },
+              "android": {
+                "value": 28,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 36,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 34,
+                "unit": "px"
+              },
+              "android": {
+                "value": 36,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 700,
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": 700,
+              "android": 600
+            }
+          }
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "headlineMedium",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "title1"
+            }
+          }
+        }
+      },
+      "title2": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 22,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 22,
+                "unit": "px"
+              },
+              "android": {
+                "value": 24,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 28,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 28,
+                "unit": "px"
+              },
+              "android": {
+                "value": 32,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 700,
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": 700,
+              "android": 600
+            }
+          }
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "headlineSmall",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "title2"
+            }
+          }
+        }
+      },
+      "title3": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 20,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 20,
+                "unit": "px"
+              },
+              "android": {
+                "value": 22,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 26,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 25,
+                "unit": "px"
+              },
+              "android": {
+                "value": 28,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 600,
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": 600,
+              "android": 500
+            }
+          }
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "titleLarge",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "title3"
+            }
+          }
+        }
+      },
+      "headline": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 17,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 17,
+                "unit": "px"
+              },
+              "android": {
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 24,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 22,
+                "unit": "px"
+              },
+              "android": {
+                "value": 24,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 600
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "titleMedium",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "headline"
+            }
+          }
+        }
+      },
+      "body": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 17,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 17,
+                "unit": "px"
+              },
+              "android": {
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 24,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 22,
+                "unit": "px"
+              },
+              "android": {
+                "value": 24,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 400
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "bodyLarge",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "body"
+            }
+          }
+        }
+      },
+      "bodyStrong": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 17,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 17,
+                "unit": "px"
+              },
+              "android": {
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 24,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 22,
+                "unit": "px"
+              },
+              "android": {
+                "value": 24,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 600
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "bodyLarge",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "body"
+            }
+          }
+        }
+      },
+      "callout": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 15,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 16,
+                "unit": "px"
+              },
+              "android": {
+                "value": 15,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 22,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 21,
+                "unit": "px"
+              },
+              "android": {
+                "value": 20,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 400
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "bodyMedium",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "callout"
+            }
+          }
+        }
+      },
+      "footnote": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 13,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 13,
+                "unit": "px"
+              },
+              "android": {
+                "value": 13,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 18,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 18,
+                "unit": "px"
+              },
+              "android": {
+                "value": 18,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 400
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "bodySmall",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "footnote"
+            }
+          }
+        }
+      },
+      "caption": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 12,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 12,
+                "unit": "px"
+              },
+              "android": {
+                "value": 12,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 16,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 16,
+                "unit": "px"
+              },
+              "android": {
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 400
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "labelSmall",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "caption1"
+            }
+          }
+        }
+      },
+      "label": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 15,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 15,
+                "unit": "px"
+              },
+              "android": {
+                "value": 14,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 20,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 20,
+                "unit": "px"
+              },
+              "android": {
+                "value": 20,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 600
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "labelLarge",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "subheadline"
+            }
+          }
+        }
+      },
+      "button": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 16,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 17,
+                "unit": "px"
+              },
+              "android": {
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 24,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 22,
+                "unit": "px"
+              },
+              "android": {
+                "value": 24,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 600
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "labelLarge",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "body"
+            }
+          }
+        }
+      },
+      "cardTitle": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.display}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 22,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 22,
+                "unit": "px"
+              },
+              "android": {
+                "value": 22,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 26,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 26,
+                "unit": "px"
+              },
+              "android": {
+                "value": 26,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 800
+        },
+        "width": {
+          "$type": "number",
+          "$value": 80,
+          "$description": "wdth axis value"
+        },
+        "tracking": {
+          "$type": "number",
+          "$value": 0.02,
+          "$description": "Letter spacing in em"
+        },
+        "transform": {
+          "$type": "string",
+          "$value": "uppercase"
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "headlineSmall",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "title2"
+            }
+          }
+        }
+      },
+      "banner": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.display}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 15,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 15,
+                "unit": "px"
+              },
+              "android": {
+                "value": 15,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 18,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 18,
+                "unit": "px"
+              },
+              "android": {
+                "value": 18,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 900
+        },
+        "width": {
+          "$type": "number",
+          "$value": 75,
+          "$description": "wdth axis value"
+        },
+        "tracking": {
+          "$type": "number",
+          "$value": 0.04,
+          "$description": "Letter spacing in em"
+        },
+        "transform": {
+          "$type": "string",
+          "$value": "uppercase"
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "labelLarge",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "subheadline"
+            }
+          }
+        }
+      },
+      "diagramTitle": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.diagram}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 17,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 17,
+                "unit": "px"
+              },
+              "android": {
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 22,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 22,
+                "unit": "px"
+              },
+              "android": {
+                "value": 22,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 700
+        },
+        "transform": {
+          "$type": "string",
+          "$value": "uppercase"
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "titleMedium",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "headline"
+            }
+          }
+        }
+      },
+      "diagramLabel": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.diagram}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 13,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 13,
+                "unit": "px"
+              },
+              "android": {
+                "value": 13,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 16,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 16,
+                "unit": "px"
+              },
+              "android": {
+                "value": 16,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 700
+        },
+        "transform": {
+          "$type": "string",
+          "$value": "uppercase"
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "bodySmall",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "footnote"
+            }
+          }
+        }
+      },
+      "cardBody": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.ui}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 15,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 16,
+                "unit": "px"
+              },
+              "android": {
+                "value": 15,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 22,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 21,
+                "unit": "px"
+              },
+              "android": {
+                "value": 21,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 400
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "bodyMedium",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "callout"
+            }
+          }
+        }
+      },
+      "timer": {
+        "xl": {
+          "family": {
+            "$type": "fontFamily",
+            "$value": "{wp.font.display}"
+          },
+          "size": {
+            "$type": "dimension",
+            "$value": {
+              "value": 72,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 72,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 72,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "line": {
+            "$type": "dimension",
+            "$value": {
+              "value": 72,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 72,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 72,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "weight": {
+            "$type": "fontWeight",
+            "$value": 800
+          },
+          "width": {
+            "$type": "number",
+            "$value": 70,
+            "$description": "wdth axis value"
+          },
+          "numeric": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.tabular}"
+          },
+          "features": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.features}"
+          },
+          "platformStyle": {
+            "$type": "string",
+            "$value": "displaySmall",
+            "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": "largeTitle"
+              }
+            }
+          }
+        },
+        "l": {
+          "family": {
+            "$type": "fontFamily",
+            "$value": "{wp.font.display}"
+          },
+          "size": {
+            "$type": "dimension",
+            "$value": {
+              "value": 48,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 48,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 48,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "line": {
+            "$type": "dimension",
+            "$value": {
+              "value": 52,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 52,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 52,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "weight": {
+            "$type": "fontWeight",
+            "$value": 800
+          },
+          "numeric": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.tabular}"
+          },
+          "features": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.features}"
+          },
+          "platformStyle": {
+            "$type": "string",
+            "$value": "displaySmall",
+            "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": "largeTitle"
+              }
+            }
+          }
+        },
+        "m": {
+          "family": {
+            "$type": "fontFamily",
+            "$value": "{wp.font.display}"
+          },
+          "size": {
+            "$type": "dimension",
+            "$value": {
+              "value": 28,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 28,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 28,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "line": {
+            "$type": "dimension",
+            "$value": {
+              "value": 32,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 32,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 32,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "weight": {
+            "$type": "fontWeight",
+            "$value": 700
+          },
+          "numeric": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.tabular}"
+          },
+          "features": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.features}"
+          },
+          "platformStyle": {
+            "$type": "string",
+            "$value": "headlineMedium",
+            "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": "title1"
+              }
+            }
+          }
+        },
+        "s": {
+          "family": {
+            "$type": "fontFamily",
+            "$value": "{wp.font.display}"
+          },
+          "size": {
+            "$type": "dimension",
+            "$value": {
+              "value": 17,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 17,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 16,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "line": {
+            "$type": "dimension",
+            "$value": {
+              "value": 22,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": {
+                  "value": 22,
+                  "unit": "px"
+                },
+                "android": {
+                  "value": 22,
+                  "unit": "px"
+                }
+              }
+            }
+          },
+          "weight": {
+            "$type": "fontWeight",
+            "$value": 700
+          },
+          "numeric": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.tabular}"
+          },
+          "features": {
+            "$type": "string",
+            "$value": "{wp.font.numeric.features}"
+          },
+          "platformStyle": {
+            "$type": "string",
+            "$value": "titleMedium",
+            "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "ios": "headline"
+              }
+            }
+          }
+        }
+      },
+      "code": {
+        "family": {
+          "$type": "fontFamily",
+          "$value": "{wp.font.mono}"
+        },
+        "size": {
+          "$type": "dimension",
+          "$value": {
+            "value": 20,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 20,
+                "unit": "px"
+              },
+              "android": {
+                "value": 20,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "line": {
+          "$type": "dimension",
+          "$value": {
+            "value": 24,
+            "unit": "px"
+          },
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": {
+                "value": 24,
+                "unit": "px"
+              },
+              "android": {
+                "value": 24,
+                "unit": "px"
+              }
+            }
+          }
+        },
+        "weight": {
+          "$type": "fontWeight",
+          "$value": 600
+        },
+        "tracking": {
+          "$type": "number",
+          "$value": 0.15,
+          "$description": "Letter spacing in em"
+        },
+        "platformStyle": {
+          "$type": "string",
+          "$value": "titleLarge",
+          "$description": "Material 3 role (Android look). iOS text style in the 'ios' mode.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "ios": "title3"
+            }
+          }
+        }
+      }
+    }
+  }
+}

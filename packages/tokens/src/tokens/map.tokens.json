@@ -1,0 +1,313 @@
+{
+  "wp": {
+    "map": {
+      "$description": "Map overlay colours (04 2.2.7). Dark mode = dark basemap. Alpha is part of the colour (8-digit hex). Hatch, dash and casing widths are renderer details.",
+      "casing": {
+        "light": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Casing on dark/satellite basemaps"
+        },
+        "dark": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Casing on light basemaps"
+        }
+      },
+      "border": {
+        "game": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "3 px solid, plus casing",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}"
+            }
+          }
+        },
+        "mask": {
+          "$type": "color",
+          "$value": "#00000059",
+          "$description": "Outside-of-border mask, 35%"
+        }
+      },
+      "exclusion": {
+        "$type": "color",
+        "$value": "#C42A2E",
+        "$description": "2 px + 45 degree hatch at 30%",
+        "$extensions": {
+          "app.jetlag.modes": {
+            "dark": "{wp.ref.red.300}"
+          }
+        }
+      },
+      "eliminated": {
+        "fill": {
+          "$type": "color",
+          "$value": "#202F4073",
+          "$description": "Neutral hue-free mask, 45% / 60%, 45 degree hatch 1 px per 8 px",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#00000099"
+            }
+          }
+        },
+        "hatch": {
+          "$type": "color",
+          "$value": "#202F4073",
+          "$description": "Hatch lines, dark 15%",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#FFFFFF26"
+            }
+          }
+        }
+      },
+      "candidate": {
+        "edge": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "1.5 px inner edge",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.white}"
+            }
+          }
+        }
+      },
+      "diagram": {
+        "yes": {
+          "$type": "color",
+          "$value": "#4A8A2259",
+          "$description": "Fill 35%, solid"
+        },
+        "no": {
+          "$type": "color",
+          "$value": "#C0393B59",
+          "$description": "Fill 35% + 45 degree hatch"
+        },
+        "hotter": {
+          "$type": "color",
+          "$value": "#C0393B59",
+          "$description": "Fill 35%, up-chevron pattern"
+        },
+        "colder": {
+          "$type": "color",
+          "$value": "#3A4FC259",
+          "$description": "Fill 35%, down-chevron pattern"
+        },
+        "tentacleHit": {
+          "$type": "color",
+          "$value": "#E0A02066",
+          "$description": "Fill 40%"
+        },
+        "tentacleOther": {
+          "$type": "color",
+          "$value": "#3A4FC240",
+          "$description": "Fill 25%"
+        },
+        "radius": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "2 px, dash 6/4",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}"
+            }
+          }
+        },
+        "askPoint": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Filled star (end point: outline star)",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}"
+            }
+          }
+        },
+        "feature": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "8 px dot",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}"
+            }
+          }
+        },
+        "label": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Bold uppercase"
+        },
+        "labelHalo": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}"
+        }
+      },
+      "question": {
+        "matching": {
+          "$type": "color",
+          "$value": "{wp.sys.cat.matching.solid}",
+          "$description": "Links geometry to its question card"
+        },
+        "measuring": {
+          "$type": "color",
+          "$value": "{wp.sys.cat.measuring.solid}",
+          "$description": "Links geometry to its question card"
+        },
+        "radar": {
+          "$type": "color",
+          "$value": "{wp.sys.cat.radar.solid}",
+          "$description": "Links geometry to its question card"
+        },
+        "thermometer": {
+          "$type": "color",
+          "$value": "{wp.sys.cat.thermometer.solid}",
+          "$description": "Links geometry to its question card"
+        },
+        "photo": {
+          "$type": "color",
+          "$value": "{wp.sys.cat.photo.solid}",
+          "$description": "Links geometry to its question card"
+        },
+        "tentacle": {
+          "$type": "color",
+          "$value": "{wp.sys.cat.tentacle.solid}",
+          "$description": "Links geometry to its question card"
+        }
+      },
+      "zone": {
+        "hider": {
+          "stroke": {
+            "$type": "color",
+            "$value": "{wp.ref.orange.400}",
+            "$description": "3 px. Hider client only (D6)",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.orange.300}"
+              }
+            }
+          },
+          "fill": {
+            "$type": "color",
+            "$value": "#F57A3C1F",
+            "$description": "12%",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#FF9A5C1F"
+              }
+            }
+          }
+        },
+        "revealed": {
+          "$type": "color",
+          "$value": "{wp.ref.orange.400}",
+          "$description": "Dash 4/4",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.orange.300}"
+            }
+          }
+        }
+      },
+      "player": {
+        "seeker": {
+          "disc": {
+            "$type": "color",
+            "$value": "{wp.ref.blue.500}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.blue.300}"
+              }
+            }
+          },
+          "ring": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "2 px",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.800}"
+              }
+            }
+          }
+        },
+        "hider": {
+          "disc": {
+            "$type": "color",
+            "$value": "{wp.ref.orange.400}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.orange.300}"
+              }
+            }
+          },
+          "ring": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}"
+          }
+        }
+      },
+      "station": {
+        "default": {
+          "fill": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.800}"
+              }
+            }
+          },
+          "ring": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$description": "2 px",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.100}"
+              }
+            }
+          }
+        },
+        "eliminated": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.400}",
+          "$description": "Hollow hexagon",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.600}"
+            }
+          }
+        },
+        "timeTrap": {
+          "$type": "color",
+          "$value": "{wp.ref.amber.400}",
+          "$description": "Amber hexagon + stopwatch glyph"
+        }
+      },
+      "poi": {
+        "glyph": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}"
+            }
+          }
+        },
+        "pin": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.800}"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "wp": {
+    "sys": {
+      "role": {
+        "hider": {
+          "accent": {
+            "$type": "color",
+            "$value": "{wp.ref.orange.600}",
+            "$description": "Accent and primary button fill on hider screens. Always paired with the hider glyph.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.orange.300}",
+                "sunlight": "{wp.ref.orange.700}"
+              }
+            }
+          },
+          "onAccent": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.orange.950}"
+              }
+            }
+          },
+          "solid": {
+            "$type": "color",
+            "$value": "{wp.ref.orange.400}",
+            "$description": "Large fills: RoleBanner, hider map zone stroke, player disc"
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.orange.100}",
+            "$description": "Tinted surfaces",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.orange.900}"
+              }
+            }
+          },
+          "onContainer": {
+            "$type": "color",
+            "$value": "{wp.ref.orange.900}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.orange.100}",
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          }
+        },
+        "seeker": {
+          "accent": {
+            "$type": "color",
+            "$value": "{wp.ref.blue.600}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.blue.300}",
+                "sunlight": "{wp.ref.blue.700}"
+              }
+            }
+          },
+          "onAccent": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.blue.950}"
+              }
+            }
+          },
+          "solid": {
+            "$type": "color",
+            "$value": "{wp.ref.blue.500}",
+            "$description": "Large fills. Rulebook blue."
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.white}"
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.blue.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.blue.900}"
+              }
+            }
+          },
+          "onContainer": {
+            "$type": "color",
+            "$value": "{wp.ref.blue.900}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.blue.100}",
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          }
+        },
+        "neutral": {
+          "$description": "Lobby, spectators, between runs. Plan gives 'ink ramp + amber highlight'; exact steps chosen in DS-01.",
+          "accent": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.100}",
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          },
+          "onAccent": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}",
+                "sunlight": "{wp.ref.white}"
+              }
+            }
+          },
+          "solid": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.100}",
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}",
+                "sunlight": "{wp.ref.white}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.200}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.900}"
+              }
+            }
+          },
+          "onContainer": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.100}",
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

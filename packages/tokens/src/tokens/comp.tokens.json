@@ -1,0 +1,19 @@
+{
+  "wp": {
+    "comp": {
+      "$description": "Component tokens. Only created when a component diverges from system tokens. Must not reference wp.ref.* directly.",
+      "countdown": {
+        "urgent": {
+          "bg": {
+            "$type": "color",
+            "$value": "{wp.sys.status.danger.container}"
+          },
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.sys.status.danger.fg}"
+          }
+        }
+      }
+    }
+  }
+}

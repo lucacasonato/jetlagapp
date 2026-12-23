@@ -1,0 +1,97 @@
+{
+  "wp": {
+    "font": {
+      "ui": {
+        "$type": "fontFamily",
+        "$value": [
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif"
+        ],
+        "$description": "Platform font (04 2.3)",
+        "$extensions": {
+          "app.jetlag.modes": {
+            "ios": [
+              "-apple-system",
+              "system-ui",
+              "sans-serif"
+            ],
+            "android": [
+              "Roboto Flex",
+              "Roboto",
+              "system-ui",
+              "sans-serif"
+            ]
+          }
+        }
+      },
+      "display": {
+        "$type": "fontFamily",
+        "$value": [
+          "Archivo Variable",
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif"
+        ],
+        "$description": "Placeholder display face (OFL), wdth 62-125, wght 100-900. TC O7.",
+        "$extensions": {
+          "app.jetlag.nativeFamily": "Archivo"
+        }
+      },
+      "diagram": {
+        "$type": "fontFamily",
+        "$value": [
+          "Roboto",
+          "system-ui",
+          "-apple-system",
+          "Segoe UI",
+          "sans-serif"
+        ],
+        "$description": "Rulebook diagram labels (Apache 2.0), bundled",
+        "$extensions": {
+          "app.jetlag.nativeFamily": "Roboto"
+        }
+      },
+      "mono": {
+        "$type": "fontFamily",
+        "$value": [
+          "ui-monospace",
+          "Menlo",
+          "monospace"
+        ],
+        "$extensions": {
+          "app.jetlag.modes": {
+            "ios": [
+              "ui-monospace",
+              "SF Mono",
+              "Menlo",
+              "monospace"
+            ],
+            "android": [
+              "Roboto Mono",
+              "ui-monospace",
+              "Menlo",
+              "monospace"
+            ]
+          }
+        }
+      },
+      "numeric": {
+        "$description": "Tabular lining figures for values that change in place. Slashed zero stays off.",
+        "tabular": {
+          "$type": "string",
+          "$value": "tabular-nums lining-nums"
+        },
+        "features": {
+          "$type": "string",
+          "$value": "\"tnum\" 1, \"lnum\" 1, \"case\" 1",
+          "$description": "'case' raises the timer colon when the face supports it"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "wp": {
+    "sys": {
+      "surface": {
+        "base": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.100}",
+          "$description": "App background",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.950}",
+              "sunlight": "{wp.ref.white}"
+            }
+          }
+        },
+        "raised": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Cards, sheets",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.800}"
+            }
+          }
+        },
+        "sunken": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.200}",
+          "$description": "Wells, input backgrounds",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#0E151D",
+              "sunlight": "#F2F2F2"
+            }
+          }
+        },
+        "badge": {
+          "$description": "Logo-style framed badge for hero surfaces in all themes.",
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          },
+          "frame": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "sunlight": "{wp.ref.white}"
+              }
+            }
+          }
+        },
+        "overlay": {
+          "$type": "color",
+          "$value": "#202F408F",
+          "$description": "Scrim. 56% / 64% / 72%",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#000000A3",
+              "sunlight": "#000000B8"
+            }
+          }
+        },
+        "inverse": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Toasts, tooltips",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}",
+              "sunlight": "{wp.ref.black}"
+            }
+          }
+        }
+      },
+      "text": {
+        "primary": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Navy ink, never pure black outside sunlight",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}",
+              "sunlight": "{wp.ref.black}"
+            }
+          }
+        },
+        "secondary": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.700}",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.400}",
+              "sunlight": "{wp.ref.ink.800}"
+            }
+          }
+        },
+        "tertiary": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.600}",
+          "$description": "Non-essential metadata only (timestamps)",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.500}",
+              "sunlight": "{wp.ref.ink.700}"
+            }
+          }
+        },
+        "inverse": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.100}",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.950}",
+              "sunlight": "{wp.ref.white}"
+            }
+          }
+        },
+        "disabled": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.500}",
+          "$description": "Exempt from contrast. Disabled controls also get an explanation.",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.600}",
+              "sunlight": "{wp.ref.ink.600}"
+            }
+          }
+        }
+      },
+      "border": {
+        "subtle": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.200}",
+          "$description": "Decorative dividers",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.900}",
+              "sunlight": "{wp.ref.ink.600}"
+            }
+          }
+        },
+        "default": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.600}",
+          "$description": "Control boundaries (WCAG 1.4.11, 3:1)",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "sunlight": "{wp.ref.black}"
+            }
+          }
+        },
+        "strong": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Focused / selected",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}",
+              "sunlight": "{wp.ref.black}"
+            }
+          }
+        },
+        "frame": {
+          "$description": "Card and badge frame colour (O1). Width: wp.border.frame.*",
+          "badge": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.100}",
+            "$description": "Frame on a badge field. Same as sys.surface.badge.frame.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "sunlight": "{wp.ref.white}"
+              }
+            }
+          },
+          "card": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$description": "Frame on light cards. Sunlight frame is black.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.100}",
+                "sunlight": "{wp.ref.black}"
+              }
+            }
+          }
+        }
+      },
+      "brand": {
+        "highlight": {
+          "$type": "color",
+          "$value": "{wp.ref.amber.400}",
+          "$description": "Tilted banners, 'your turn', selected chips"
+        },
+        "onHighlight": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "sunlight": "{wp.ref.black}"
+            }
+          }
+        }
+      },
+      "focus": {
+        "ring": {
+          "$type": "color",
+          "$value": "{wp.ref.blue.600}",
+          "$description": "3 px ring, 2 px offset",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.amber.400}",
+              "sunlight": "{wp.ref.black}"
+            }
+          }
+        },
+        "halo": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Sunlight only: 2 px halo around the ring (wp.focus.haloWidth)"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "wp": {
+    "sys": {
+      "status": {
+        "$description": "Every status colour comes with a mandatory icon (04 2.2.6).",
+        "success": {
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.ref.green.600}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.green.300}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.green.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.green.900}"
+              }
+            }
+          }
+        },
+        "warning": {
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.700}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.amber.300}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.amber.900}"
+              }
+            }
+          },
+          "solid": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.400}"
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}"
+          }
+        },
+        "danger": {
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.ref.red.600}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.red.300}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.red.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.red.900}"
+              }
+            }
+          },
+          "solid": {
+            "$type": "color",
+            "$value": "{wp.ref.red.400}",
+            "$description": "Large text and graphics only"
+          }
+        },
+        "info": {
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.ref.indigo.600}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.indigo.300}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.indigo.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.indigo.900}"
+              }
+            }
+          }
+        },
+        "paused": {
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.700}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.400}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.200}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.900}"
+              }
+            }
+          }
+        },
+        "offline": {
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.700}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.400}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.200}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.900}"
+              }
+            }
+          }
+        },
+        "pending": {
+          "fg": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.700}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.amber.300}"
+              }
+            }
+          },
+          "container": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.amber.900}"
+              }
+            }
+          },
+          "outline": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.400}",
+            "$description": "Dashed outline"
+          }
+        },
+        "pendingUrgent": {
+          "solid": {
+            "$type": "color",
+            "$value": "{wp.ref.red.400}"
+          },
+          "onSolid": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Bold text"
+          },
+          "outline": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$description": "2 px navy outline"
+          }
+        }
+      },
+      "provenance": {
+        "computed": {
+          "frame": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$description": "Solid 1.5 px frame",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.100}"
+              }
+            }
+          }
+        },
+        "asserted": {
+          "frame": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.600}",
+            "$description": "Dashed frame",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.400}"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,344 @@
+{
+  "wp": {
+    "ref": {
+      "$description": "Reference palette. Raw hues and ramps. Components never use these directly (04 2.2.1).",
+      "white": {
+        "$type": "color",
+        "$value": "#FFFFFF"
+      },
+      "black": {
+        "$type": "color",
+        "$value": "#000000"
+      },
+      "ink": {
+        "50": {
+          "$type": "color",
+          "$value": "#F7F8FA"
+        },
+        "100": {
+          "$type": "color",
+          "$value": "#F0F0F0",
+          "$description": "Logo off-white (O1)"
+        },
+        "200": {
+          "$type": "color",
+          "$value": "#E2E5EA"
+        },
+        "300": {
+          "$type": "color",
+          "$value": "#C9CFD7"
+        },
+        "400": {
+          "$type": "color",
+          "$value": "#AEB8C4"
+        },
+        "500": {
+          "$type": "color",
+          "$value": "#8A96A6"
+        },
+        "600": {
+          "$type": "color",
+          "$value": "#5B6878"
+        },
+        "700": {
+          "$type": "color",
+          "$value": "#3C4A5C"
+        },
+        "800": {
+          "$type": "color",
+          "$value": "#202F40",
+          "$description": "Logo navy (O1)"
+        },
+        "900": {
+          "$type": "color",
+          "$value": "#18232F"
+        },
+        "950": {
+          "$type": "color",
+          "$value": "#141D28"
+        }
+      },
+      "orange": {
+        "50": {
+          "$type": "color",
+          "$value": "#FFF4EC"
+        },
+        "100": {
+          "$type": "color",
+          "$value": "#FFE2CF"
+        },
+        "200": {
+          "$type": "color",
+          "$value": "#FFC4A0"
+        },
+        "300": {
+          "$type": "color",
+          "$value": "#FF9A5C"
+        },
+        "400": {
+          "$type": "color",
+          "$value": "#F57A3C",
+          "$description": "Logo orange (O1)"
+        },
+        "500": {
+          "$type": "color",
+          "$value": "#DC6226"
+        },
+        "600": {
+          "$type": "color",
+          "$value": "#B8481A"
+        },
+        "700": {
+          "$type": "color",
+          "$value": "#913812"
+        },
+        "800": {
+          "$type": "color",
+          "$value": "#6A290D"
+        },
+        "900": {
+          "$type": "color",
+          "$value": "#451A08"
+        },
+        "950": {
+          "$type": "color",
+          "$value": "#2C1004"
+        }
+      },
+      "amber": {
+        "50": {
+          "$type": "color",
+          "$value": "#FFF9E8"
+        },
+        "100": {
+          "$type": "color",
+          "$value": "#FFEFC2"
+        },
+        "200": {
+          "$type": "color",
+          "$value": "#FFE08F"
+        },
+        "300": {
+          "$type": "color",
+          "$value": "#FFD066"
+        },
+        "400": {
+          "$type": "color",
+          "$value": "#FFBF40",
+          "$description": "Logo amber (O1)"
+        },
+        "500": {
+          "$type": "color",
+          "$value": "#E0A020"
+        },
+        "600": {
+          "$type": "color",
+          "$value": "#B07F00"
+        },
+        "700": {
+          "$type": "color",
+          "$value": "#8A6100"
+        },
+        "800": {
+          "$type": "color",
+          "$value": "#664700"
+        },
+        "900": {
+          "$type": "color",
+          "$value": "#402C00"
+        },
+        "950": {
+          "$type": "color",
+          "$value": "#291C00"
+        }
+      },
+      "red": {
+        "50": {
+          "$type": "color",
+          "$value": "#FFF0F0"
+        },
+        "100": {
+          "$type": "color",
+          "$value": "#FFD9DA"
+        },
+        "200": {
+          "$type": "color",
+          "$value": "#FFB0B2"
+        },
+        "300": {
+          "$type": "color",
+          "$value": "#FF7A7C"
+        },
+        "400": {
+          "$type": "color",
+          "$value": "#EB3539",
+          "$description": "Logo signal red (O1)"
+        },
+        "500": {
+          "$type": "color",
+          "$value": "#D42F33"
+        },
+        "600": {
+          "$type": "color",
+          "$value": "#C42A2E"
+        },
+        "700": {
+          "$type": "color",
+          "$value": "#9A2024"
+        },
+        "800": {
+          "$type": "color",
+          "$value": "#70171A"
+        },
+        "900": {
+          "$type": "color",
+          "$value": "#470E10"
+        },
+        "950": {
+          "$type": "color",
+          "$value": "#2E090A"
+        }
+      },
+      "blue": {
+        "50": {
+          "$type": "color",
+          "$value": "#EEF3FF"
+        },
+        "100": {
+          "$type": "color",
+          "$value": "#D6E2FF"
+        },
+        "200": {
+          "$type": "color",
+          "$value": "#B3C8FF"
+        },
+        "300": {
+          "$type": "color",
+          "$value": "#8AB4FF"
+        },
+        "400": {
+          "$type": "color",
+          "$value": "#5C7FE8"
+        },
+        "500": {
+          "$type": "color",
+          "$value": "#3A4FC2",
+          "$description": "Rulebook 'colder' blue (O2), approximate"
+        },
+        "600": {
+          "$type": "color",
+          "$value": "#1D4FB8"
+        },
+        "700": {
+          "$type": "color",
+          "$value": "#173F94"
+        },
+        "800": {
+          "$type": "color",
+          "$value": "#102E6E"
+        },
+        "900": {
+          "$type": "color",
+          "$value": "#0A1D47"
+        },
+        "950": {
+          "$type": "color",
+          "$value": "#06122E"
+        }
+      },
+      "green": {
+        "50": {
+          "$type": "color",
+          "$value": "#EFF8E8"
+        },
+        "100": {
+          "$type": "color",
+          "$value": "#D5EDC4"
+        },
+        "200": {
+          "$type": "color",
+          "$value": "#B0DC93"
+        },
+        "300": {
+          "$type": "color",
+          "$value": "#86C65E"
+        },
+        "400": {
+          "$type": "color",
+          "$value": "#62AA38"
+        },
+        "500": {
+          "$type": "color",
+          "$value": "#4A8A22",
+          "$description": "Rulebook 'yes / hit' green (O2), approximate"
+        },
+        "600": {
+          "$type": "color",
+          "$value": "#3F7A1E"
+        },
+        "700": {
+          "$type": "color",
+          "$value": "#305E17"
+        },
+        "800": {
+          "$type": "color",
+          "$value": "#224410"
+        },
+        "900": {
+          "$type": "color",
+          "$value": "#152B0A"
+        },
+        "950": {
+          "$type": "color",
+          "$value": "#0D1B06"
+        }
+      },
+      "indigo": {
+        "50": {
+          "$type": "color",
+          "$value": "#F0F0FF"
+        },
+        "100": {
+          "$type": "color",
+          "$value": "#DCDDFF"
+        },
+        "200": {
+          "$type": "color",
+          "$value": "#BDBFFF"
+        },
+        "300": {
+          "$type": "color",
+          "$value": "#9598F5"
+        },
+        "400": {
+          "$type": "color",
+          "$value": "#7176E6"
+        },
+        "500": {
+          "$type": "color",
+          "$value": "#5A5ED8"
+        },
+        "600": {
+          "$type": "color",
+          "$value": "#4B4FC9"
+        },
+        "700": {
+          "$type": "color",
+          "$value": "#3B3E9E"
+        },
+        "800": {
+          "$type": "color",
+          "$value": "#2B2D73"
+        },
+        "900": {
+          "$type": "color",
+          "$value": "#1B1C48"
+        },
+        "950": {
+          "$type": "color",
+          "$value": "#10112C"
+        }
+      }
+    }
+  }
+}

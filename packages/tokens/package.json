@@ -4,9 +4,23 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./tokens.css": "./dist/tokens.css",
+    "./fonts.css": "./dist/fonts.css",
+    "./icons/*": "./dist/icons/*"
   },
   "scripts": {
+    "build": "node scripts/build.ts",
+    "build:check": "node scripts/build.ts --check",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource/roboto": "5.3.1",
+    "style-dictionary": "5.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "svgo": "4.1.0"
   }
 }

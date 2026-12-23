@@ -1,0 +1,110 @@
+{
+  "wp": {
+    "sys": {
+      "card": {
+        "$description": "Card face colours. Provisional (TC O7). Same in every theme except 'nothing' and the sunlight frame.",
+        "frame": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.100}",
+          "$description": "Card frame, 3 px",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "sunlight": "{wp.ref.black}"
+            }
+          }
+        },
+        "timeBonus": {
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.400}"
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}"
+          }
+        },
+        "timeBonusPct": {
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.400}"
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}"
+          },
+          "accent": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$description": "Navy % hexagon"
+          }
+        },
+        "powerup": {
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.blue.500}"
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.white}"
+          }
+        },
+        "curse": {
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}"
+          },
+          "band": {
+            "$type": "color",
+            "$value": "{wp.ref.red.400}",
+            "$description": "Signal-red header band"
+          },
+          "onBand": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Heavy title, large text"
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.100}",
+            "$description": "Off-white body"
+          }
+        },
+        "timeTrap": {
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.400}"
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}"
+          },
+          "band": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}",
+            "$description": "Station-dot band"
+          }
+        },
+        "nothing": {
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.200}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.900}"
+              }
+            }
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.600}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.400}"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

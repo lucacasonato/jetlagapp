@@ -17,10 +17,22 @@
     "check:test": "deno test --allow-net=127.0.0.1 --allow-read --allow-write server tools pipelines"
   },
   "fmt": {
-    "exclude": ["plan", "rules", "PLAN.md", "pnpm-lock.yaml"]
+    "exclude": [
+      "plan",
+      "rules",
+      "PLAN.md",
+      "pnpm-lock.yaml",
+      "packages/tokens/src/generated",
+      "packages/tokens/dist"
+    ]
   },
   "lint": {
     "plugins": ["./tools/lint/src/plugin.ts"],
-    "exclude": ["plan", "rules"]
+    "exclude": [
+      "plan",
+      "rules",
+      "packages/tokens/src/generated",
+      "packages/tokens/dist"
+    ]
   }
 }

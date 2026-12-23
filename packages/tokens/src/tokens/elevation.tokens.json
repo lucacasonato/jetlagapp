@@ -1,0 +1,517 @@
+{
+  "wp": {
+    "elevation": {
+      "0": {
+        "shadow": {
+          "$type": "shadow",
+          "$value": [
+            {
+              "color": "#00000000",
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 0,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 0,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            }
+          ]
+        }
+      },
+      "1": {
+        "$description": "Cards in lists",
+        "shadow": {
+          "$type": "shadow",
+          "$value": [
+            {
+              "color": "#1B1A171F",
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            }
+          ],
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ],
+              "sunlight": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "tint": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "Surface tint (fraction of ink.100 over the surface) in dark theme",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": 0.04
+            }
+          }
+        },
+        "border": {
+          "$type": "dimension",
+          "$value": {
+            "value": 0,
+            "unit": "px"
+          },
+          "$description": "Sunlight replaces shadows with a 2 px border",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "sunlight": {
+                "value": 2,
+                "unit": "px"
+              }
+            }
+          }
+        }
+      },
+      "2": {
+        "$description": "Raised cards, FAB",
+        "shadow": {
+          "$type": "shadow",
+          "$value": [
+            {
+              "color": "#1B1A1724",
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 2,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 6,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            },
+            {
+              "color": "#1B1A171A",
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 1,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 2,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            }
+          ],
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ],
+              "sunlight": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "tint": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "Surface tint (fraction of ink.100 over the surface) in dark theme",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": 0.06
+            }
+          }
+        },
+        "border": {
+          "$type": "dimension",
+          "$value": {
+            "value": 0,
+            "unit": "px"
+          },
+          "$description": "Sunlight replaces shadows with a 2 px border",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "sunlight": {
+                "value": 2,
+                "unit": "px"
+              }
+            }
+          }
+        }
+      },
+      "3": {
+        "$description": "Sheets, menus",
+        "shadow": {
+          "$type": "shadow",
+          "$value": [
+            {
+              "color": "#1B1A1729",
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 6,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 16,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            }
+          ],
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ],
+              "sunlight": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "tint": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "Surface tint (fraction of ink.100 over the surface) in dark theme",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": 0.08
+            }
+          }
+        },
+        "border": {
+          "$type": "dimension",
+          "$value": {
+            "value": 0,
+            "unit": "px"
+          },
+          "$description": "Sunlight replaces shadows with a 2 px border",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "sunlight": {
+                "value": 2,
+                "unit": "px"
+              }
+            }
+          }
+        }
+      },
+      "4": {
+        "$description": "Dialogs, drawn cards in DrawKeepPicker",
+        "shadow": {
+          "$type": "shadow",
+          "$value": [
+            {
+              "color": "#1B1A1738",
+              "offsetX": {
+                "value": 0,
+                "unit": "px"
+              },
+              "offsetY": {
+                "value": 12,
+                "unit": "px"
+              },
+              "blur": {
+                "value": 32,
+                "unit": "px"
+              },
+              "spread": {
+                "value": 0,
+                "unit": "px"
+              }
+            }
+          ],
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ],
+              "sunlight": [
+                {
+                  "color": "#00000000",
+                  "offsetX": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "offsetY": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "blur": {
+                    "value": 0,
+                    "unit": "px"
+                  },
+                  "spread": {
+                    "value": 0,
+                    "unit": "px"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "tint": {
+          "$type": "number",
+          "$value": 0,
+          "$description": "Surface tint (fraction of ink.100 over the surface) in dark theme",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": 0.11
+            }
+          }
+        },
+        "border": {
+          "$type": "dimension",
+          "$value": {
+            "value": 0,
+            "unit": "px"
+          },
+          "$description": "Sunlight replaces shadows with a 2 px border",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "sunlight": {
+                "value": 2,
+                "unit": "px"
+              }
+            }
+          }
+        }
+      },
+      "$description": "Shadow colour rgb(27 26 23) is the revision 1 warm tone, kept as given in 04 2.6. Alpha rounded to 8-bit.",
+      "card": {
+        "lift": {
+          "shadow": {
+            "$type": "shadow",
+            "$value": [
+              {
+                "color": "#1B1A1747",
+                "offsetX": {
+                  "value": 0,
+                  "unit": "px"
+                },
+                "offsetY": {
+                  "value": 18,
+                  "unit": "px"
+                },
+                "blur": {
+                  "value": 40,
+                  "unit": "px"
+                },
+                "spread": {
+                  "value": 0,
+                  "unit": "px"
+                }
+              }
+            ],
+            "$description": "Selected / dragged card",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "sunlight": [
+                  {
+                    "color": "#00000000",
+                    "offsetX": {
+                      "value": 0,
+                      "unit": "px"
+                    },
+                    "offsetY": {
+                      "value": 0,
+                      "unit": "px"
+                    },
+                    "blur": {
+                      "value": 0,
+                      "unit": "px"
+                    },
+                    "spread": {
+                      "value": 0,
+                      "unit": "px"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "border": {
+            "$type": "dimension",
+            "$value": {
+              "value": 0,
+              "unit": "px"
+            },
+            "$extensions": {
+              "app.jetlag.modes": {
+                "sunlight": {
+                  "value": 2,
+                  "unit": "px"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
