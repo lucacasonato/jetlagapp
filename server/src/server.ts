@@ -1,5 +1,15 @@
 import { BuildInputs, BuildRequest } from "@jetlag/maps-protocol";
 import type { MapBuilds } from "./maps/builds.ts";
+import { systemClock } from "@jetlag/time";
+import { contract } from "@jetlag/api";
+import {
+  anonymousAuthenticator,
+  type ApiServices,
+  createApiHandler,
+  MemoryIdempotencyStore,
+  router,
+  unlimitedRateLimiter,
+} from "./api/mod.ts";
 import type { Logger } from "./log.ts";
 import { recordHttpDuration } from "./metrics.ts";
 
@@ -18,6 +28,8 @@ export interface AppOptions {
    * versions) with auth and entitlement checks.
    */
   mapBuilds?: MapBuilds;
+  /** Overrides for the API layer. The defaults suit tests and the local stack. */
+  api?: Partial<ApiServices>;
 }
 
 export interface App {
@@ -35,6 +47,21 @@ const json = (body: unknown, status = 200): Response =>
 export function createApp(options: AppOptions): App {
   const { logger } = options;
   const checks = options.readiness ?? [];
+  const api = createApiHandler({
+    contract,
+    router,
+    services: {
+      clock: systemClock,
+      version: "0.0.0-dev",
+      authenticator: anonymousAuthenticator,
+      access: {},
+      rateLimiter: unlimitedRateLimiter,
+      // TODO(SRV-02): the SQLite store.
+      idempotency: new MemoryIdempotencyStore(),
+      problemTypeBase: "/problems",
+      ...options.api,
+    },
+  });
   let draining = false;
 
   async function readyz(): Promise<Response> {
@@ -62,14 +89,21 @@ export function createApp(options: AppOptions): App {
   /** Returns the route label for logs, or `null` for the health routes (not logged). */
   async function route(
     request: Request,
-  ): Promise<{ route: string | null; response: Response }> {
+  ): Promise<
+    {
+      route: string | null;
+      response: Response;
+      userId?: string | undefined;
+      internalError?: unknown;
+    }
+  > {
     const { pathname } = new URL(request.url);
     const readOnly = request.method === "GET" || request.method === "HEAD";
     if (pathname === "/healthz" || pathname === "/readyz") {
       if (!readOnly) {
         return {
           route: null,
-          response: json({ error: "method_not_allowed" }, 405),
+          response: api.problem(request, "route.method_not_allowed"),
         };
       }
       return {
@@ -132,24 +166,36 @@ export function createApp(options: AppOptions): App {
         };
       }
     }
-    // TODO(SRV-03): oRPC handler for /v1/*, RFC 9457 errors.
     // Unmatched paths are labelled "unmatched" so tokens in URLs never reach logs.
-    return { route: "unmatched", response: json({ error: "not_found" }, 404) };
+    return await api.handle(request);
   }
 
   async function handler(request: Request): Promise<Response> {
     const started = performance.now();
     let label: string | null = "unmatched";
     let response: Response;
+    let userId: string | undefined;
     try {
-      ({ route: label, response } = await route(request));
+      let internalError: unknown;
+      ({ route: label, response, userId, internalError } = await route(
+        request,
+      ));
+      if (internalError !== undefined) {
+        logger.error("http.error", {
+          method: request.method,
+          route: label ?? "unmatched",
+          errorName: internalError instanceof Error
+            ? internalError.name
+            : "unknown",
+        });
+      }
     } catch (error) {
       logger.error("http.error", {
         method: request.method,
         route: label ?? "unmatched",
         errorName: error instanceof Error ? error.name : "unknown",
       });
-      response = json({ error: "internal" }, 500);
+      response = api.problem(request, "server.internal");
     }
     if (label !== null) {
       const elapsed = performance.now() - started;
@@ -167,6 +213,7 @@ export function createApp(options: AppOptions): App {
         route: label,
         status: response.status,
         duration: duration.toString(),
+        ...(userId === undefined ? {} : { userId }),
       });
     }
     return response;

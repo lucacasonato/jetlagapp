@@ -47,7 +47,12 @@ export function startServer(
       (config.appEnv === "local" || config.appEnv === "test")
     ? new MapBuilds({ client: new PipelineClient(config.mapPipeline), logger })
     : undefined;
-  const app = createApp({ logger, readiness: options.readiness, mapBuilds });
+  const app = createApp({
+    logger,
+    readiness: options.readiness,
+    mapBuilds,
+    api: { clock },
+  });
 
   const tls = config.tls && {
     cert: Deno.readTextFileSync(config.tls.certFile),

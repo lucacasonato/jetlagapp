@@ -1,0 +1,300 @@
+{
+  "info": {
+    "title": "JetLag API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.1",
+  "paths": {
+    "/v1/server/status": {
+      "get": {
+        "operationId": "server.status",
+        "summary": "Server version and time",
+        "tags": [
+          "server"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "serverTime": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "serverTime"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "public",
+          "rateLimit": "public.default"
+        },
+        "security": []
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "me.get",
+        "summary": "The signed-in user",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "emailVerified"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "user",
+          "verified": true
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "request.malformed",
+              "request.invalid",
+              "idempotency.key_missing",
+              "idempotency.key_invalid",
+              "idempotency.key_reused",
+              "idempotency.in_progress",
+              "auth.unauthenticated",
+              "auth.forbidden",
+              "auth.email_unverified",
+              "auth.entitlement_required",
+              "route.not_found",
+              "route.method_not_allowed",
+              "rate_limit.exceeded",
+              "server.internal",
+              "server.unavailable"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            }
+          },
+          "instance": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pointer": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "validation.required",
+                    "validation.invalid_type",
+                    "validation.invalid_value",
+                    "validation.invalid_format",
+                    "validation.invalid_union",
+                    "validation.too_small",
+                    "validation.too_big",
+                    "validation.not_multiple_of",
+                    "validation.unrecognized_keys",
+                    "validation.custom",
+                    "time.invalid_instant",
+                    "time.invalid_duration",
+                    "time.duration_calendar_unit",
+                    "time.invalid_zoned",
+                    "time.offset_mismatch",
+                    "time.invalid_plain_time",
+                    "time.invalid_time_zone",
+                    "request.malformed",
+                    "request.invalid",
+                    "idempotency.key_missing",
+                    "idempotency.key_invalid",
+                    "idempotency.key_reused",
+                    "idempotency.in_progress",
+                    "auth.unauthenticated",
+                    "auth.forbidden",
+                    "auth.email_unverified",
+                    "auth.entitlement_required",
+                    "route.not_found",
+                    "route.method_not_allowed",
+                    "rate_limit.exceeded",
+                    "server.internal",
+                    "server.unavailable"
+                  ]
+                },
+                "params": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "pointer",
+                "code",
+                "params"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "type",
+          "status",
+          "code",
+          "params",
+          "requestId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "parameters": {
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "A UUIDv7 chosen by the client. A retry of the same request uses the same key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

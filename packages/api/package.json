@@ -4,9 +4,18 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./problems": "./src/problems.ts",
+    "./openapi.json": "./openapi.json"
   },
   "scripts": {
+    "openapi": "node scripts/openapi.ts > openapi.json",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jetlag/time": "workspace:*",
+    "@orpc/contract": "1.17.4",
+    "@orpc/openapi": "1.17.4",
+    "zod": "4.6.7"
   }
 }

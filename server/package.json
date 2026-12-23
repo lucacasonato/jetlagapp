@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@jetlag/api": "workspace:*",
     "@jetlag/i18n": "workspace:*",
     "@jetlag/rules": "workspace:*",
     "@jetlag/maps-protocol": "workspace:*",
     "@jetlag/time": "workspace:*",
     "@opentelemetry/api": "1.10.0",
+    "@orpc/openapi": "1.17.4",
+    "@orpc/server": "1.17.4",
     "zod": "4.6.7"
   }
 }
