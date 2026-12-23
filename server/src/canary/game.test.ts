@@ -1,0 +1,374 @@
+// The visibility canary: one scripted game through the real server. Values are
+// planted in everything only the hider team may know, and every byte that
+// reaches a seeker, a spectator or a lock screen is searched for them
+// (TEST-02, 05 §11.3).
+//
+// The game has two runs. Team A (ada, bo) hides the first; team B (cy, di)
+// hides the second, so the seekers of run 1 become the hider team, and the
+// hiders become seekers who must not learn run 2.
+import { assert, assertEquals } from "@std/assert";
+import { minutes } from "@jetlag/time";
+import type {
+  CardDefId,
+  CardInstance,
+  GeoFix,
+  QuestionDefId,
+  StationId,
+} from "@jetlag/rules";
+import { CANARIES, heldCard, R1, R2, REVEAL_RULES } from "./canaries.ts";
+import { findLeaks, seen } from "./search.ts";
+import { type Name, World } from "./world.ts";
+
+const fix = (
+  p: { lat: number; lon: number },
+  at: Temporal.Instant,
+): GeoFix => ({ ...p, accuracyM: 5, fixAt: at });
+
+const photo = (marker: string) =>
+  new TextEncoder().encode(`${marker}-${"x".repeat(2000)}`);
+
+/** Where the seekers stand. Public: seekers share their own positions. */
+const SEEKERS_AT = { lat: 47.0, lon: 8.0 };
+
+const card = (defs: readonly CardInstance[], defId: string) => {
+  const found = defs.find((c) => c.defId === defId);
+  if (found === undefined) throw new Error(`no ${defId} in the hand`);
+  return found.id;
+};
+
+Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock screens", async () => {
+  const w = await World.create({
+    deck: {
+      entries: [
+        { defId: "move", count: 1 },
+        { defId: "veto", count: 1 },
+        { defId: "tb_6_9_15", count: 1 },
+        { defId: "tb_2_3_5", count: 4 },
+        { defId: "x_curse_post_office", count: 1 },
+        { defId: "x_curse_trickster", count: 1 },
+        { defId: "x_curse_soothsayer", count: 1 },
+        { defId: "x_curse_gilded_inquiry", count: 1 },
+        { defId: "curse_right_turn", count: 2 },
+      ] as { defId: CardDefId; count: number }[],
+    },
+  });
+  try {
+    for (const name of ["ada", "bo", "cy", "di", "eve"] as Name[]) {
+      await w.connect(name);
+    }
+    const now = () => w.sim.clock.now();
+    const run = () => w.play.runs.at(-1)!;
+
+    const ask = async (
+      as: Name,
+      catalogId: string,
+      hider: { lat: number; lon: number },
+    ) => {
+      await w.submit(as, "AskQuestion", {
+        catalogId: catalogId as QuestionDefId,
+        askFix: fix(SEEKERS_AT, now()),
+        manualPin: false,
+        hiderFix: fix(hider, now()),
+      });
+      return run().questions.at(-1)!;
+    };
+    // Rewards open themselves. The hider keeps the first cards of each offer,
+    // so that the questions can close.
+    const pickOffers = async (as: Name) => {
+      for (let i = 0; i < 10 && run().deck.offer !== null; i++) {
+        const offer = run().deck.offer!;
+        await w.submit(as, "ResolveDrawOffer", {
+          offerId: offer.id,
+          keep: offer.revealed.slice(0, offer.keep).map((c) => c.id),
+        });
+      }
+      assertEquals(run().deck.offer, null);
+    };
+
+    // -- run 1: team A hides ---------------------------------------------------
+    await w.submit("ada", "StartGame", {
+      hidingOrder: [...w.game.config.roster.teams],
+      rngSeedCommitment: "commitment",
+      startLocation: { lat: 46.5, lon: 7.5 },
+    } as never);
+    await w.submit("ada", "StartHidingPeriod");
+    await w.submit("ada", "DeclareStation", {
+      stationId: R1.stationId as StationId,
+      anchorFix: R1.station,
+    });
+    await w.advance(minutes(30));
+    assertEquals(run().phase, "seeking");
+
+    // The hider's phone uploads its position.
+    await w.say("ada", {
+      t: "loc",
+      game: "gam_1",
+      batchSeq: 0,
+      fixes: [{
+        at: now().toString({ fractionalSecondDigits: 3 }),
+        lat: R1.uplink.lat,
+        lng: R1.uplink.lon,
+        acc: 5,
+        src: "fg",
+      }],
+    });
+
+    // A pause and a resume.
+    await w.submit("cy", "Pause", { reason: "safety", note: "stretch" });
+    await w.submit("ada", "ForceResume", { confirmed: true });
+
+    // A computed answer, and the reward draw the hider picks from.
+    let q = await ask("cy", "radar.r1", R1.fix);
+    await w.submit("ada", "SendAnswer", {
+      questionId: q.id,
+      how: "computed",
+      answerFix: fix(R1.fix, now()),
+    } as never);
+    await pickOffers("ada");
+
+    // A photo question: one photo sent, one only uploaded.
+    q = await ask("cy", "photo.tree", R1.fix);
+    const draft = await w.uploadMedia(
+      "ada",
+      "answer_photo",
+      photo(R1.draftPhoto),
+    );
+    const sent = await w.uploadMedia(
+      "ada",
+      "answer_photo",
+      photo(R1.sentPhoto),
+    );
+    await w.readMedia(draft, "draft before the answer");
+    await w.readMedia(sent, "sent before the answer");
+    await w.submit("ada", "SendAnswer", {
+      questionId: q.id,
+      how: "human",
+      answer: { kind: "photo", mediaIds: [sent] },
+    } as never);
+    // The intent hands the file over (05 §3.4). Nothing calls this yet.
+    w.media.markCommitted(sent, now());
+    w.markProcessed(sent);
+    await w.readMedia(draft, "draft after the answer");
+    await w.readMedia(sent, "sent after the answer");
+
+    // The hider's whole hand, so that cards can be played.
+    await w.submit("system", "ChangeHandLimit", {
+      unlimited: true,
+      cause: "canary",
+    } as never);
+    await w.submit("system", "GrantDraw", {
+      source: { kind: "powerup", cardId: "canary" },
+      draw: run().deck.drawPile.length,
+      keep: "all",
+    } as never);
+    const hand = () => run().deck.hand;
+    const held = hand().find((c) => c.defId === R1.heldCardDef);
+    assert(held !== undefined);
+    const canaries = [...CANARIES, heldCard(held.id)];
+
+    // Trickster: the next three questions are in its window. The lie is used
+    // once, and only the hider team knows.
+    await w.submit("ada", "CastCurse", {
+      cardId: card(hand(), "x_curse_trickster"),
+      discard: { cardIds: [card(hand(), "curse_right_turn")] },
+    } as never);
+    q = await ask("cy", "radar.r2", R1.fix);
+    await w.submit("ada", "SendAnswer", {
+      questionId: q.id,
+      how: "override",
+      answer: { kind: "no" },
+      answerFix: fix(R1.trickAnswerFix, now()),
+    } as never);
+    await pickOffers("ada");
+
+    // A veto.
+    q = await ask("cy", "radar.r3", R1.fix);
+    await w.submit("ada", "PlayVeto", {
+      cardId: card(hand(), "veto"),
+      questionId: q.id,
+    });
+
+    // Soothsayer: a prediction that only the hider team knows, and a miss.
+    await w.submit("ada", "CastCurse", {
+      cardId: card(hand(), "x_curse_soothsayer"),
+      discard: { cardIds: [card(hand(), "curse_right_turn")] },
+    } as never);
+    const soothsayer = run().curses.instances.find((c) =>
+      c.defId === "x_curse_soothsayer"
+    )!;
+    await w.submit("ada", "PredictQuestion", {
+      curseId: soothsayer.id,
+      catalogId: R1.prediction,
+    } as never);
+    q = await ask("cy", "radar.r4", R1.fix);
+    await w.submit("ada", "SendAnswer", {
+      questionId: q.id,
+      how: "computed",
+      answerFix: fix(R1.fix, now()),
+    } as never);
+    await pickOffers("ada");
+
+    // Gilded Inquiry: a secret question that traps the seekers.
+    await w.submit("ada", "CastCurse", {
+      cardId: card(hand(), "x_curse_gilded_inquiry"),
+      secret: R1.gildedSecret,
+    } as never);
+
+    // A curse that carries the hider's home address and a condition fact.
+    w.conditions.results.set("seekers_near_post_office", {
+      check: "computed",
+      pass: true,
+      seekers: [],
+      facts: { fact: R1.conditionFact },
+    });
+    await w.submit("ada", "CastCurse", {
+      cardId: card(hand(), "x_curse_post_office"),
+      assertions: ["post_office_open_next_hour"],
+      homeAddress: R1.homeAddress,
+    } as never);
+
+    // The Move: the hand is discarded, the zone goes to a new station.
+    await w.submit("ada", "PlayMove", { cardId: card(hand(), "move") });
+    await w.submit("ada", "DeclareStation", {
+      stationId: R1.moveStationId as StationId,
+      anchorFix: R1.moveStation,
+    });
+    await w.advance(minutes(11));
+
+    // The end game, and the one correction of the pin.
+    await w.submit("ada", "DeclareEndGame", { hidingSpot: R1.spot });
+    await w.submit("ada", "CorrectHidingSpot", {
+      spot: R1.spotCorrected,
+      publiclyAccessible: true,
+    });
+
+    await w.submit("cy", "ClaimFound");
+    await w.submit("ada", "ConfirmFound");
+    await pickOffers("ada");
+    await w.submit("system", "ScoreRun");
+    assertEquals(w.play.runs.length, 2);
+
+    await w.readAllStreams("end of run 1");
+    await w.readMedia(draft, "draft at the end of run 1");
+    await w.readMedia(sent, "sent at the end of run 1");
+
+    // -- run 2: team B hides, team A seeks ------------------------------------
+    await w.submit("cy", "StartHidingPeriod");
+    await w.submit("cy", "DeclareStation", {
+      stationId: R2.stationId as StationId,
+      anchorFix: R2.station,
+    });
+    await w.advance(minutes(30));
+    await w.say("cy", {
+      t: "loc",
+      game: "gam_1",
+      batchSeq: 0,
+      fixes: [{
+        at: now().toString({ fractionalSecondDigits: 3 }),
+        lat: R2.uplink.lat,
+        lng: R2.uplink.lon,
+        acc: 5,
+        src: "fg",
+      }],
+    });
+    q = await ask("ada", "radar.r1", R2.fix);
+    await w.submit("cy", "SendAnswer", {
+      questionId: q.id,
+      how: "computed",
+      answerFix: fix(R2.fix, now()),
+    } as never);
+    const draft2 = await w.uploadMedia(
+      "cy",
+      "answer_photo",
+      photo(R2.draftPhoto),
+    );
+    await w.readMedia(draft2, "run 2 draft");
+    await w.submit("cy", "DeclareEndGame", { hidingSpot: R2.spot });
+    await w.submit("ada", "ClaimFound");
+    await w.submit("cy", "ConfirmFound");
+    await pickOffers("cy");
+    await w.submit("system", "ScoreRun");
+    assertEquals(w.game.status, "completed");
+
+    await w.readAllStreams("end of game");
+    await w.drain();
+
+    // -- the search ---------------------------------------------------------
+    assertEquals(findLeaks(w.observations, canaries), []);
+
+    // -- the controls: the search can see what it looks for -----------------
+    // Every channel carried something to seekers and to the hider team.
+    const count = (channel: string, users: readonly string[]) =>
+      w.observations.filter((o) =>
+        o.channel === channel && users.includes(o.user)
+      ).length;
+    for (const channel of ["ws", "http", "media", "push", "outbox"]) {
+      assert(count(channel, ["cy", "di", "eve"]) > 0, `seekers: ${channel}`);
+    }
+    for (const channel of ["ws", "http", "push", "outbox"]) {
+      assert(count(channel, ["ada", "bo"]) > 0, `hiders: ${channel}`);
+    }
+
+    // The planted values do reach the hider team's stream. These are the ones
+    // the events carry. The rest are never sent back by any route yet: the
+    // uplinked positions (the ingest only stores them) and the photo bytes.
+    const reached = seen(
+      w.observations,
+      (o) => o.stream === "hider_team",
+      canaries,
+    );
+    for (
+      const id of [
+        "r1.station",
+        "r1.fix",
+        "r1.move_station",
+        "r1.spot",
+        "r1.condition",
+        "r1.trickster",
+        "r1.soothsayer",
+        "r1.gilded",
+        "r1.hand",
+        "r2.station",
+        "r2.fix",
+        "r2.spot",
+      ]
+    ) assert(reached.has(id), `${id} never reached the hider stream`);
+
+    // The Post Office address goes to the seeker side, and only there. Anyone
+    // else who got it would have been a leak (no rule allows it).
+    const address = seen(
+      w.observations,
+      (o) => o.stream === "seeker_side",
+      canaries,
+    );
+    assert(address.has("r1.address"));
+
+    // The sent photo is public once an answer commits it: seekers fetch it.
+    const bytes = seen(
+      w.observations,
+      (o) => o.channel === "media" && o.user === "cy",
+    );
+    assert(bytes.has("r1.sent_photo"));
+    // The draft stays with its owner. For everyone else the record is gone.
+    for (const o of w.observations) {
+      if (o.channel !== "media" || !o.label.startsWith("draft")) continue;
+      if (o.user === "ada") continue;
+      assert(o.label.includes("(404)"), `${o.user}: ${o.label}`);
+    }
+
+    // The search is not blind: what the hider team got, handed to a spectator,
+    // is found, canary by canary.
+    const handedOver = w.observations
+      .filter((o) => o.stream === "hider_team")
+      .map((o) => ({ ...o, user: "eve" as Name, stream: "spectator" }));
+    const found = new Set(findLeaks(handedOver, canaries).map((l) => l.canary));
+    for (const id of reached) {
+      assert(
+        found.has(id) || REVEAL_RULES.some((r) => r.canary === id),
+        `a leak of ${id} would not be found`,
+      );
+    }
+  } finally {
+    await w.stop();
+  }
+});

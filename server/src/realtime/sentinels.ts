@@ -403,10 +403,11 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
   CurseExpired: { curseId: CURSE },
   CurseEnded: { curseId: CURSE, reason: "expired" },
   CurseHangmanLossLogged: { curseId: CURSE, by: m("cy"), losses: 1 },
+
+  // Powerups. A silent play, the copy of a card and the Move window.
   PowerupPlayed: {
     cardId: "SECRET_card" as Id<"Card">,
     defId: "veto",
-    // The silent case: hider team only.
     isPublic: false,
   },
   DuplicatePlayed: {
@@ -422,7 +423,7 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
   },
   MoveStationDeclared: {
     stationId: SECRET_STATION as StationId,
-    declaredBy: m("hider"),
+    declaredBy: m("ada"),
     farFromAnchor: false,
     auditFlagged: false,
     anchorDistanceMeters: 12,
