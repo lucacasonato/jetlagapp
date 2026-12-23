@@ -12,6 +12,7 @@ import {
   NO_REVEALS,
   type PayloadOf,
   type RevealState,
+  type StationId,
   type Viewer,
 } from "@jetlag/rules";
 import { FakeClock } from "@jetlag/time";
@@ -425,6 +426,44 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
   },
   CurseExpired: { curseId: CURSE },
   CurseEnded: { curseId: CURSE, reason: "expired" },
+  PowerupPlayed: {
+    cardId: "SECRET_card" as Id<"Card">,
+    defId: "veto",
+    // The silent case: hider team only.
+    isPublic: false,
+  },
+  DuplicatePlayed: {
+    cardId: "SECRET_card" as Id<"Card">,
+    copiedCardId: "SECRET_card2" as Id<"Card">,
+    copiedDefId: "veto",
+    isPublic: false,
+  },
+  // The original station is public, the new one is not.
+  MoveStarted: {
+    originalStation: "stn_original" as StationId,
+    duration: seconds(600),
+  },
+  MoveStationDeclared: {
+    stationId: SECRET_STATION as StationId,
+    declaredBy: m("hider"),
+    farFromAnchor: false,
+    auditFlagged: false,
+    anchorDistanceMeters: 12,
+  },
+  MoveEnded: { endedAt: at },
+  RandomizeRollRequested: {
+    questionId: "q1" as Id<"Question">,
+    pool: ["radar.r2", "radar.r3"],
+    cardId: "SECRET_card" as Id<"Card">,
+    hiderFix: { ...SECRET_SPOT, accuracyM: 5, fixAt: at },
+  },
+  RandomizeRadiusRequested: {
+    questionId: "q1" as Id<"Question">,
+    pick: "radar.choose",
+    roll: 2,
+    cardId: "SECRET_card" as Id<"Card">,
+    hiderFix: { ...SECRET_SPOT, accuracyM: 5, fixAt: at },
+  },
 };
 
 const RUN = "run_1" as Id<"Run">;

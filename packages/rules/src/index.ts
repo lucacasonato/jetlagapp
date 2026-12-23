@@ -461,3 +461,13 @@ export type {
   CurseSeekerFact,
   CurseZone,
 } from "./curses/ports.ts";
+export { moveEndsAt, randomizeCounter } from "./powerups/engine.ts";
+export { POWERUP_INTENT_TYPES, powerupVisibility } from "./powerups/state.ts";
+export type {
+  DuplicateArgs,
+  MoveWindow,
+  PendingRandomize,
+  PowerupEvent,
+  PowerupEventType,
+  PowerupIntent,
+} from "./powerups/state.ts";

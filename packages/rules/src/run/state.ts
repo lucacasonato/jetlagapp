@@ -24,6 +24,12 @@ import type {
   ScoringState,
 } from "../score/settlement.ts";
 import type {
+  MoveWindow,
+  PendingRandomize,
+  PowerupEvent,
+  PowerupIntent,
+} from "../powerups/state.ts";
+import type {
   OpenThermometer,
   QuestionEvent,
   QuestionIntent,
@@ -53,6 +59,8 @@ export interface RunSettings {
   randomizeIncludesCustomRadar: boolean;
   /** 01 §5.4. Default `strict` when absent. */
   curseLock?: "strict" | "gating_only";
+  /** Where Randomize picks and dice come from (01 §4.6). Default `either` (D1). */
+  diceMode: "server" | "physical" | "either";
 }
 
 export function defaultRunSettings(
@@ -67,6 +75,7 @@ export function defaultRunSettings(
     planningAutoStart: true,
     announceEndGameToSeekers: false,
     randomizeIncludesCustomRadar: false,
+    diceMode: "either",
     ...over,
   };
 }
@@ -165,8 +174,14 @@ export interface RunRecord {
   endReason: RunEndReason | null;
   /** Why the run was aborted. `null` unless `endReason` is `aborted`. */
   abortReason: "hard_out_void" | "did_not_hide" | "host" | null;
-  /** Typed inputs for the hider clock. Move windows come with RULES-08. */
+  /** Typed inputs for the hider clock: Move windows and overdue questions. */
   exclusions: RunExclusions;
+  /** The open Move window (01 §2.7). */
+  move: MoveWindow | null;
+  /** A Move window ended without a new station: the hider still owes one. */
+  moveStationDue: boolean;
+  /** A Randomize that waits for the seekers' roll or distance (01 §4.6). */
+  randomizePending: PendingRandomize | null;
   /** Draw pile, hand and offers (RULES-07). */
   deck: DeckState;
   /** Awards, settlement prompts and the score (RULES-07). */
@@ -210,9 +225,13 @@ export function currentZone(run: RunRecord): ZoneVersion | undefined {
   return run.zones.at(-1);
 }
 
-/** Seeking has started but the hider has not declared a station (E-1). */
+/**
+ * Seeking has started but the hider has not declared a station (E-1), or a
+ * Move window ended without one (01 §2.7).
+ */
 export function stationObligation(run: RunRecord): boolean {
-  return run.phase === "seeking" && run.zones.length === 0;
+  return run.phase === "seeking" &&
+    (run.zones.length === 0 || run.moveStationDue);
 }
 
 export function openMoveWindow(run: RunRecord): Interval | undefined {
@@ -348,7 +367,8 @@ export type PlayEvent =
   | DeckEvent
   | ScoringEvent
   | QuestionEvent
-  | CurseEvent;
+  | CurseEvent
+  | PowerupEvent;
 
 // ---------------------------------------------------------------------------
 // Intents. The actor is the intent's membership (`ctx.actor`).
@@ -399,7 +419,8 @@ export type PlayIntent =
   | DeckIntent
   | ScoringIntent
   | QuestionIntent
-  | CurseIntent;
+  | CurseIntent
+  | PowerupIntent;
 
 export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   RunIntent["type"]

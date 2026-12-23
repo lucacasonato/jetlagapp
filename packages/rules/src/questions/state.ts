@@ -417,8 +417,8 @@ export type QuestionIntent =
     questionId: QuestionId;
     hiderFix: GeoFix | null;
   }>
-  // System only. TODO(RULES-08): the Veto and Randomize card plays validate
-  // the card in hand, then call these.
+  // System only. The Veto and Randomize card plays (`PlayVeto` and
+  // `PlayRandomize`, RULES-08) validate the card in hand, then call these.
   | Intent<"ApplyVeto", { questionId: QuestionId; cardId: string | null }>
   | Intent<"ApplyRandomize", {
     questionId: QuestionId;

@@ -249,4 +249,25 @@ export const notificationPolicy: NotificationPolicy = {
   CurseWatchTriggered: inApp,
   CurseExpired: inApp,
   CurseEnded: quiet,
+
+  // -- Powerups and the Move window (RULES-08) ------------------------------
+  // In-app only for now. TODO(notifications): "the hider played Move, you are
+  // frozen" and "the window is over" for seekers need `push.move_*` messages
+  // in the catalog first. A card name never goes on a lock screen.
+  PowerupPlayed: inApp,
+  DuplicatePlayed: inApp,
+  MoveStarted: inApp,
+  MoveStationDeclared: { hider_team: () => "inApp", seeker_side: () => null },
+  MoveEnded: inApp,
+  // The seekers' part of a Randomize. The card and the fix are hider-only, so
+  // seekers get the redacted view. TODO(notifications): "enter the roll" for
+  // seekers needs a `push.randomize_*` message in the catalog first.
+  RandomizeRollRequested: {
+    hider_team: () => "inApp",
+    seeker_side: () => null,
+  },
+  RandomizeRadiusRequested: {
+    hider_team: () => "inApp",
+    seeker_side: () => null,
+  },
 };

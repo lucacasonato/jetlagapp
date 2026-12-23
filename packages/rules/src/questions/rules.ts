@@ -116,6 +116,11 @@ export function projectGameTimer(
   if (kind === "question_deadline" && openMoveWindow(run) !== undefined) {
     return null;
   }
+  // A Randomize waits for the seekers' roll or distance: the question is
+  // frozen until it is replaced (RULES-08).
+  if (kind === "question_deadline" && run.randomizePending !== null) {
+    return null;
+  }
   const ex = withRun(
     exclusionsOf(state.game),
     kind === "question_deadline"
