@@ -172,6 +172,9 @@ export function evolveDeck(state: DeckState, event: DeckEvent): DeckState {
         removedFromRun: event.payload.to === "removed"
           ? [...state.removedFromRun, ...moved]
           : state.removedFromRun,
+        inPlay: event.payload.to === "in_play"
+          ? [...state.inPlay, ...moved]
+          : state.inPlay,
       };
     }
 
@@ -439,14 +442,16 @@ export function decideDeck(
       if (ids.length === 0 || new Set(ids).size !== ids.length) {
         return no("error.discard_invalid");
       }
-      if (ids.some((id) => !state.hand.some((c) => c.id === id))) {
-        return no("error.card_not_in_hand");
-      }
+      const held = (id: CardId) =>
+        state.hand.some((c) => c.id === id) ||
+        state.castNow.some((c) => c.id === id);
+      if (ids.some((id) => !held(id))) return no("error.card_not_in_hand");
       acc.push("CardsDiscarded", {
         cardIds: ids,
-        reason: handOverflow(state) > 0 ? "overflow" : "voluntary",
-        to: "discard",
-        handSize: state.hand.length - ids.length,
+        reason: intent.payload.reason ??
+          (handOverflow(state) > 0 ? "overflow" : "voluntary"),
+        to: intent.payload.to ?? "discard",
+        handSize: state.hand.filter((c) => !ids.includes(c.id)).length,
       });
       advance(acc);
       break;

@@ -8,6 +8,7 @@
 // Skipping step 3 fails the type check, because `createVisibility` needs a
 // rule for every type in `GameEvent`.
 
+import { type CurseEvent, curseVisibility } from "./curses/state.ts";
 import { type DeckEvent, deckVisibility } from "./deck/state.ts";
 import {
   type GameLifecycleEvent,
@@ -28,7 +29,8 @@ export type GameEvent =
   | RunEvent
   | DeckEvent
   | ScoringEvent
-  | QuestionEvent;
+  | QuestionEvent
+  | CurseEvent;
 
 export const gameVisibility: EventVisibility<GameEvent> = createVisibility<
   GameEvent
@@ -38,4 +40,5 @@ export const gameVisibility: EventVisibility<GameEvent> = createVisibility<
   deckVisibility,
   scoringVisibility,
   questionVisibility,
+  curseVisibility,
 ));

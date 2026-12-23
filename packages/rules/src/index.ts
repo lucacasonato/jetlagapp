@@ -416,3 +416,48 @@ export type {
   ThermometerPins,
   TransitState,
 } from "./questions/state.ts";
+
+// Curses (RULES-09).
+export {
+  composeHooks,
+  CONSTRAINT_EVIDENCE,
+  curseHooks,
+} from "./curses/hooks.ts";
+export { FakeConditions } from "./curses/fake-conditions.ts";
+export { curseLocked, holdsLock, liveCurses } from "./curses/rules.ts";
+export {
+  CURSE_EVENT_TYPES,
+  CURSE_INTENT_TYPES,
+  curseVisibility,
+  emptyCurses,
+} from "./curses/state.ts";
+export type {
+  CastId,
+  CastingRecord,
+  ConditionInputs,
+  ConditionLevel,
+  ConditionResultKind,
+  Cooldown,
+  CurseAttempt,
+  CurseEndReason,
+  CurseEvent,
+  CurseEventType,
+  CurseEvidence,
+  CurseId,
+  CurseInstance,
+  CurseIntent,
+  CurseState,
+  DiscardPayment,
+  GateState,
+  PublicCondition,
+  PublicCost,
+} from "./curses/state.ts";
+export type {
+  CurseConditionOutcome,
+  CurseConditionPort,
+  CurseConditionRequest,
+  CurseConditionResult,
+  CursePorts,
+  CurseSeekerFact,
+  CurseZone,
+} from "./curses/ports.ts";

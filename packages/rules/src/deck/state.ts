@@ -156,7 +156,8 @@ export type DiscardReason =
   | "overflow"
   | "cost"
   | "move"
-  | "powerup";
+  | "powerup"
+  | "curse";
 
 export type RewardModifierChange =
   | { modifier: "no_more_draws" }
@@ -211,8 +212,11 @@ export type DeckEvent =
   | DeckEv<"CardsDiscarded", {
     cardIds: readonly CardId[];
     reason: DiscardReason;
-    /** `removed` for cards that leave the run (Move, 5-Minute King). */
-    to: "discard" | "removed";
+    /**
+     * `removed` for cards that leave the run (Move, 5-Minute King).
+     * `in_play` for a cast curse that stays active (RULES-09).
+     */
+    to: "discard" | "removed" | "in_play";
     handSize: number;
   }>
   | DeckEv<"HandLimitChanged", {
@@ -297,7 +301,12 @@ export type DeckIntent =
   }>
   // Hider team.
   | Intent<"ResolveDrawOffer", { offerId: OfferId; keep: readonly CardId[] }>
-  | Intent<"DiscardCards", { cardIds: readonly CardId[] }>;
+  | Intent<"DiscardCards", {
+    cardIds: readonly CardId[];
+    /** The curse machine sets these (RULES-09). Default: voluntary, discard. */
+    reason?: DiscardReason;
+    to?: "discard" | "removed" | "in_play";
+  }>;
 
 export const DECK_INTENT_TYPES: ReadonlySet<string> = new Set<
   DeckIntent["type"]

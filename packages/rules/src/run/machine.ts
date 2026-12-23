@@ -25,6 +25,25 @@ import {
 } from "../harness.ts";
 import { createVisibility } from "../visibility.ts";
 import { emptyDeck } from "../deck/state.ts";
+import {
+  curseAfterQuestion,
+  curseDeadlines,
+  type CurseEnv,
+  curseOutageGrace,
+  decideCurse,
+  tickCurses,
+} from "../curses/machine.ts";
+import { composeHooks, curseHooks } from "../curses/hooks.ts";
+import type { CursePorts } from "../curses/ports.ts";
+import { curseLocked } from "../curses/rules.ts";
+import {
+  CURSE_EVENT_TYPES,
+  CURSE_INTENT_TYPES,
+  type CurseEvent,
+  type CurseIntent,
+  emptyCurses,
+  evolveCurses,
+} from "../curses/state.ts";
 import { emptyScoring } from "../score/settlement.ts";
 import {
   CARD_EVENT_TYPES,
@@ -352,6 +371,7 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           exclusions: { moveWindows: [], overdueQuestions: [] },
           questions: [],
           thermometer: null,
+          curses: emptyCurses(),
         }],
       };
 
@@ -494,6 +514,9 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
 
 function evolve(state: PlayState, event: PlayEvent): PlayState {
   if (CARD_EVENT_TYPES.has(event.type)) return evolveCards(state, event);
+  if (CURSE_EVENT_TYPES.has(event.type)) {
+    return evolveCurses(state, event as CurseEvent);
+  }
   if (GAME_EVENT_TYPES.has(event.type)) {
     return {
       ...state,
@@ -619,13 +642,36 @@ function announce(runId: RunId, state: PlayState): Draft[] {
 /**
  * `ports.cards` is what the deck and scoring need (RULES-07). `ports.questions`
  * is what the questions engine needs from the geo engine and from the curses
- * (RULES-06). Without them, those intents are rejected.
+ * (RULES-06). `ports.curses` is what casting needs: the condition port and
+ * the RNG (RULES-09); with it, the curse hooks join the question hooks and
+ * the curse lock joins `CardsPort.curseLocked`. Without a port, the intents
+ * that need it are rejected.
  */
 function createPlayMachine(
   stations: StationPort,
-  ports: { cards?: CardsPort; questions?: QuestionPorts } = {},
+  ports: {
+    cards?: CardsPort;
+    questions?: QuestionPorts;
+    curses?: CursePorts;
+  } = {},
 ): PlayMachine {
-  const { cards, questions } = ports;
+  const cards: CardsPort | undefined = ports.cards === undefined ||
+      ports.curses === undefined
+    ? ports.cards
+    : {
+      ...ports.cards,
+      curseLocked: (s) => ports.cards!.curseLocked(s) || curseLocked(s),
+    };
+  const questions: QuestionPorts | undefined =
+    ports.questions === undefined || ports.curses === undefined
+      ? ports.questions
+      : {
+        ...ports.questions,
+        hooks: composeHooks(curseHooks(), ports.questions.hooks),
+      };
+  const curseEnv: CurseEnv | undefined = ports.curses === undefined
+    ? undefined
+    : { curses: ports.curses, cards };
   const zoneOf = (
     state: PlayState,
     run: RunRecord,
@@ -669,6 +715,7 @@ function createPlayMachine(
         cards,
       );
       const answers = asked.ok ? asked.events : [];
+      const grace = curseOutageGrace(state, outage);
       if (!cardsDecision.ok) {
         return cardsDecision.error.code === "error.no_active_run"
           ? accept<PlayEvent>(...runs.events, ...answers)
@@ -678,6 +725,7 @@ function createPlayMachine(
         ...runs.events,
         ...cardsDecision.events,
         ...answers,
+        ...grace,
       );
     }
     if (RUN_INTENT_TYPES.has(intent.type)) {
@@ -691,15 +739,29 @@ function createPlayMachine(
         cards,
       );
     }
+    if (CURSE_INTENT_TYPES.has(intent.type)) {
+      return decideCurse(state, intent as CurseIntent, ctx, curseEnv);
+    }
     if (QUESTION_INTENT_TYPES.has(intent.type)) {
       if (questions === undefined) return no("error.questions_unavailable");
-      return decideQuestionIntent(
+      const d = decideQuestionIntent(
         state,
         intent as QuestionIntent,
         ctx,
         questions,
         questionGate(state, ctx.now),
       );
+      if (!d.ok) return d;
+      const followUps = curseAfterQuestion(
+        state,
+        intent as QuestionIntent,
+        d.events as Draft[],
+        ctx,
+        curseEnv,
+      );
+      return followUps.length === 0
+        ? d
+        : accept<PlayEvent>(...d.events, ...followUps);
     }
     return gameMachine.decide(
       state.game,
@@ -1124,6 +1186,7 @@ function createPlayMachine(
       if (due.length === 0) break;
       acc.push(...due);
     }
+    acc.push(...tickCurses(acc.state, tick, ctx, curseEnv));
     acc.push(...tickCards(acc.state, tick, ctx, cards));
     return accept<PlayEvent>(...acc.drafts);
   }
@@ -1133,6 +1196,7 @@ function createPlayMachine(
     const d = runDeadline(state);
     if (d !== undefined) out.push(d);
     out.push(...cardsDeadlines(state));
+    out.push(...curseDeadlines(state));
     out.push(...questionDeadlines(state));
     return out;
   }
