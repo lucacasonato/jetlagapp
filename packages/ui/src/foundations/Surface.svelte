@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { useLook } from "../context/look.ts";
   import { type Space, spaceVar } from "./space.ts";
 
   interface Props {
@@ -44,6 +45,8 @@
     labelledby,
     children,
   }: Props = $props();
+
+  const look = useLook();
 </script>
 
 <svelte:element
@@ -52,6 +55,7 @@
   {role}
   aria-labelledby={labelledby}
   class="surface"
+  data-look={look.value}
   data-level={level}
   data-tone={tone}
   data-radius={radius}
@@ -199,7 +203,7 @@
   }
 
   /* The iOS look: the lowest level is a hairline, not a shadow. */
-  :global([data-look="ios"]) .surface[data-level="1"] {
+  .surface[data-look="ios"][data-level="1"] {
     --wp-surface-shadow: 0 0 0 1px var(--wp-sys-border-subtle);
   }
 </style>

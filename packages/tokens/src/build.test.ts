@@ -29,6 +29,7 @@ describe("token build", () => {
       const selector of [
         '[data-theme="dark"]',
         '[data-theme="sunlight"]',
+        '[data-look="web"]',
         '[data-look="ios"]',
         '[data-look="android"]',
         '[data-density="glove"]',

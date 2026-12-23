@@ -372,6 +372,13 @@ export const themes = {
           ]
         }
       },
+      "ripple": {
+        "expand": 450,
+        "fade": 150
+      },
+      "press": {
+        "min": 100
+      },
       "countUp": {
         "durationMin": 600,
         "durationMax": 900,
@@ -1314,6 +1321,13 @@ export const themes = {
           ]
         }
       },
+      "ripple": {
+        "expand": 450,
+        "fade": 150
+      },
+      "press": {
+        "min": 100
+      },
       "countUp": {
         "durationMin": 600,
         "durationMax": 900,
@@ -2255,6 +2269,13 @@ export const themes = {
             1
           ]
         }
+      },
+      "ripple": {
+        "expand": 450,
+        "fade": 150
+      },
+      "press": {
+        "min": 100
       },
       "countUp": {
         "durationMin": 600,

@@ -162,6 +162,33 @@
           }
         }
       },
+      "ripple": {
+        "$description": "Android press ripple (M3 timings): the circle expands for at least `expand`, then fades over `fade`.",
+        "expand": {
+          "$type": "duration",
+          "$value": {
+            "value": 450,
+            "unit": "ms"
+          }
+        },
+        "fade": {
+          "$type": "duration",
+          "$value": {
+            "value": 150,
+            "unit": "ms"
+          }
+        }
+      },
+      "press": {
+        "min": {
+          "$type": "duration",
+          "$description": "A press feedback (iOS fade) stays at least this long, so a quick tap is seen.",
+          "$value": {
+            "value": 100,
+            "unit": "ms"
+          }
+        }
+      },
       "countUp": {
         "$description": "Numerals roll up, ease-out, tabular.",
         "durationMin": {

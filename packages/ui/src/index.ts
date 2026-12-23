@@ -118,3 +118,40 @@ export {
 // Demo views from the gallery setup (DS-02)
 export { default as DemoPill } from "./DemoPill.svelte";
 export { default as DemoScreen } from "./screens/DemoScreen.svelte";
+
+// Actions (04 §5.2)
+export { default as Button } from "./actions/Button.svelte";
+export { default as IconButton } from "./actions/IconButton.svelte";
+export { default as ButtonGroup } from "./actions/ButtonGroup.svelte";
+export { default as FAB } from "./actions/FAB.svelte";
+export { default as HoldToConfirm } from "./actions/HoldToConfirm.svelte";
+export { default as MediaPicker } from "./actions/MediaPicker.svelte";
+export {
+  BUTTON_SIZES,
+  BUTTON_VARIANTS,
+  type ButtonSize,
+  type ButtonVariant,
+  CONFIRM_MODES,
+  type ConfirmMode,
+} from "./actions/button.ts";
+
+// Inputs (04 §5.2)
+export { default as TextField } from "./inputs/TextField.svelte";
+export { default as TextArea } from "./inputs/TextArea.svelte";
+export { default as SearchField } from "./inputs/SearchField.svelte";
+export { default as CodeInput } from "./inputs/CodeInput.svelte";
+export { default as Switch } from "./inputs/Switch.svelte";
+export { default as Checkbox } from "./inputs/Checkbox.svelte";
+export { default as RadioGroup } from "./inputs/RadioGroup.svelte";
+export { default as SegmentedControl } from "./inputs/SegmentedControl.svelte";
+export { default as Slider } from "./inputs/Slider.svelte";
+export { default as Stepper } from "./inputs/Stepper.svelte";
+export { default as Select } from "./inputs/Select.svelte";
+export { default as DateTimePicker } from "./inputs/DateTimePicker.svelte";
+export { default as DurationInput } from "./inputs/DurationInput.svelte";
+export { default as ChecklistItem } from "./inputs/ChecklistItem.svelte";
+export type { ListboxOption } from "./inputs/combobox.ts";
+export type { CodeCharset } from "./inputs/code.ts";
+export type { DurationField } from "./inputs/duration.ts";
+export type { ChecklistStatus, ChoiceOption } from "./inputs/types.ts";
+export { useLook } from "./context/look.ts";
