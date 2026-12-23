@@ -1,8 +1,11 @@
 // Shared setup for the questions engine scenario tests: a game on the
 // FakeClock with a fake GeoPort, seekers B and C, hider team A.
 import { FakeClock, minutes } from "@jetlag/time";
+import type { CardDefId } from "../catalog/card-schema.ts";
+import type { DeckConfig } from "../catalog/deck-builder.ts";
 import { gameVisibility } from "../events.ts";
 import type { Id } from "../harness.ts";
+import { Rng } from "../rng.ts";
 import { Simulation } from "../simulation.ts";
 import type { Size } from "../units.ts";
 import { NO_REVEALS, type Viewer } from "../visibility.ts";
@@ -13,6 +16,7 @@ import {
   type RosterMember,
   type TeamId,
 } from "../game/state.ts";
+import type { CardsPort } from "../run/cards.ts";
 import { createPlayMachine, runHiderClock } from "../run/machine.ts";
 import {
   currentRun,
@@ -55,7 +59,11 @@ export const roster: GameConfig["roster"] = {
   ] satisfies RosterMember[],
 };
 
-const STATIONS: Record<string, GeoPoint> = { s1: { lat: 47.0, lon: 8.0 } };
+const STATIONS: Record<string, GeoPoint> = {
+  s1: { lat: 47.0, lon: 8.0 },
+  s2: { lat: 47.01, lon: 8.0 },
+  s3: { lat: 47.02, lon: 8.0 },
+};
 export const HIDER: GeoPoint = { lat: 47.0, lon: 8.0 };
 /** 76 m east of the hider. */
 export const NEAR: GeoPoint = { lat: 47.0, lon: 8.001 };
@@ -78,7 +86,14 @@ export interface SetupOptions {
   size?: Size;
   settings?: Partial<RunSettings>;
   hooks?: QuestionHooks;
+  /** Cards in the run's deck. Without it the machine has no deck port. */
+  deck?: Readonly<Record<CardDefId, number>>;
+  /** The game's RNG seed byte. */
+  seed?: number;
 }
+
+/** The RNG the scenario deck port uses, for tests that predict a pick. */
+export const rngOf = (seed = 7) => new Rng(new Uint8Array(32).fill(seed));
 
 export function setup(options: SetupOptions = {}) {
   const clock = new FakeClock(T0);
@@ -87,7 +102,21 @@ export function setup(options: SetupOptions = {}) {
     geo,
     ...(options.hooks === undefined ? {} : { hooks: options.hooks }),
   };
-  const machine = createPlayMachine(stations, { questions: ports });
+  const deck: DeckConfig | undefined = options.deck === undefined
+    ? undefined
+    : {
+      entries: Object.entries(options.deck).map(([defId, count]) => ({
+        defId,
+        count,
+      })),
+    };
+  const cards: CardsPort | undefined = deck === undefined
+    ? undefined
+    : { rng: rngOf(options.seed), deck, curseLocked: () => false };
+  const machine = createPlayMachine(stations, {
+    questions: ports,
+    ...(cards === undefined ? {} : { cards }),
+  });
   const initial = initialPlayState(
     initialGameState({
       roster,
@@ -257,4 +286,27 @@ export function project(
     const p = gameVisibility.project(e, viewer, state);
     return p === null ? [] : [p];
   });
+}
+
+/** The hider draws the first cards of the deck into the hand. */
+export function drawAll(t: T, n: number): void {
+  ok(
+    t.sim,
+    intent("GrantDraw", {
+      source: { kind: "powerup", cardId: "x" as never },
+      draw: n,
+      keep: "all",
+    }),
+    "system",
+  );
+}
+
+/** The id of the card with this def in the hider's hand. */
+export const handCard = (t: T, defId: string) =>
+  run(t.sim).deck.hand.find((c) => c.defId === defId)!.id;
+
+/** The hider draws the Move card (a deck of just that card) and plays it. */
+export function playMove(t: T): string[] {
+  drawAll(t, 1);
+  return ok(t.sim, intent("PlayMove", { cardId: handCard(t, "move") }), HOST);
 }

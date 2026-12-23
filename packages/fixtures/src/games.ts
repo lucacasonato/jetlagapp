@@ -110,6 +110,7 @@ export function runSettingsOf(room: RoomFixture): RunSettings {
     announceEndGameToSeekers: s.announceEndGameToSeekers,
     // Not a room setting yet.
     randomizeIncludesCustomRadar: false,
+    diceMode: s.diceMode,
   };
 }
 

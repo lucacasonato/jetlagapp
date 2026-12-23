@@ -675,24 +675,8 @@ describe("end game", () => {
     ).toBe("error.end_game_already_started");
   });
 
-  test("the hider cannot declare it during a Move window", () => {
-    const { sim } = toSeeking();
-    // The Move window itself is RULES-08. Open one through the typed input.
-    const r = run(sim);
-    sim.state = {
-      ...sim.state,
-      runs: [{
-        ...r,
-        exclusions: {
-          ...r.exclusions,
-          moveWindows: [{ start: T0, end: null }],
-        },
-      }],
-    };
-    expect(
-      code(sim, intent("DeclareEndGame", { hidingSpot: SPOT }), HOST),
-    ).toBe("error.move_window_active");
-  });
+  // Declaring the end game during a Move window is tested with the Move
+  // card in `powerups/powerups.test.ts`.
 
   test("detection needs a zone, and not the planning or hiding phase", () => {
     const { sim } = setup();

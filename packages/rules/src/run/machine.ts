@@ -118,6 +118,20 @@ import {
 } from "../questions/engine.ts";
 import type { QuestionPorts } from "../questions/ports.ts";
 import {
+  decidePowerupIntent,
+  declareMoveStation,
+  endRunPowerups,
+  evolvePowerupEvent,
+  moveEndsAt,
+  powerupDraft,
+} from "../powerups/engine.ts";
+import {
+  POWERUP_EVENT_TYPES,
+  POWERUP_INTENT_TYPES,
+  type PowerupEvent,
+  type PowerupIntent,
+} from "../powerups/state.ts";
+import {
   QUESTION_INTENT_TYPES,
   type QuestionEvent,
   type QuestionIntent,
@@ -233,7 +247,8 @@ interface RunDeadline extends Deadline {
     | "planning_end"
     | "hiding_period_end"
     | "claim_auto_confirm"
-    | "settlement_auto";
+    | "settlement_auto"
+    | "move_end";
 }
 
 function runDeadline(state: PlayState): RunDeadline | undefined {
@@ -251,6 +266,11 @@ function runDeadline(state: PlayState): RunDeadline | undefined {
     case "hiding_period":
       kind = "hiding_period_end";
       at = gameClockDeadline("hiding_period", hidingTimer(run), state.game);
+      break;
+    case "seeking":
+      // The only run timer while seeking is the Move window (01 §2.7).
+      kind = "move_end";
+      at = moveEndsAt(state, run) ?? null;
       break;
     case "found_pending":
       kind = "claim_auto_confirm";
@@ -366,9 +386,12 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           abortReason: null,
           deck: emptyDeck(),
           scoring: emptyScoring(),
-          // TODO(RULES-08): Move windows. Overdue questions come from the
-          // question events (RULES-06).
+          // Move windows come from the powerup events (RULES-08), overdue
+          // questions from the question events (RULES-06).
           exclusions: { moveWindows: [], overdueQuestions: [] },
+          move: null,
+          moveStationDue: false,
+          randomizePending: null,
           questions: [],
           thermometer: null,
           curses: emptyCurses(),
@@ -408,6 +431,9 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
       return updateRun(state, id, (r) => ({
         ...r,
         zones: [...r.zones, event.payload],
+        moveStationDue: event.payload.cause === "move"
+          ? false
+          : r.moveStationDue,
       }));
 
     case "EndGameStarted":
@@ -462,12 +488,15 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
 
     case "HiderFoundConfirmed":
       return updateRun(state, id, (r) =>
-        cancelOpenQuestions({
-          ...r,
-          phase: "settlement",
-          endedAt: at,
-          endReason: event.payload.via === "hard_out" ? "hard_out" : "found",
-        }, at));
+        cancelOpenQuestions(
+          endRunPowerups({
+            ...r,
+            phase: "settlement",
+            endedAt: at,
+            endReason: event.payload.via === "hard_out" ? "hard_out" : "found",
+          }, at),
+          at,
+        ));
 
     case "HiderFoundDisputed":
       // The claim is gone and the clock counts as never stopped (§2.4).
@@ -481,13 +510,16 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
 
     case "RunHardOutSettled":
       return updateRun(state, id, (r) =>
-        cancelOpenQuestions({
-          ...r,
-          phase: "settlement",
-          stoppedAt: event.payload.stoppedAt,
-          endedAt: at,
-          endReason: "hard_out",
-        }, at));
+        cancelOpenQuestions(
+          endRunPowerups({
+            ...r,
+            phase: "settlement",
+            stoppedAt: event.payload.stoppedAt,
+            endedAt: at,
+            endReason: "hard_out",
+          }, at),
+          at,
+        ));
 
     case "RunScored":
       return updateRun(state, id, (r) => ({
@@ -502,13 +534,16 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
 
     case "RunAborted":
       return updateRun(state, id, (r) =>
-        cancelOpenQuestions({
-          ...r,
-          phase: "aborted",
-          endedAt: at,
-          endReason: "aborted",
-          abortReason: event.payload.reason,
-        }, at));
+        cancelOpenQuestions(
+          endRunPowerups({
+            ...r,
+            phase: "aborted",
+            endedAt: at,
+            endReason: "aborted",
+            abortReason: event.payload.reason,
+          }, at),
+          at,
+        ));
   }
 }
 
@@ -525,6 +560,9 @@ function evolve(state: PlayState, event: PlayEvent): PlayState {
   }
   if (QUESTION_EVENT_TYPES.has(event.type)) {
     return evolveQuestionEvent(state, event as QuestionEvent);
+  }
+  if (POWERUP_EVENT_TYPES.has(event.type)) {
+    return evolvePowerupEvent(state, event as PowerupEvent);
   }
   return evolveRun(state, event as RunEvent);
 }
@@ -676,6 +714,7 @@ function createPlayMachine(
     state: PlayState,
     run: RunRecord,
     at: Temporal.Instant,
+    cause: "hiding_period_end" | "move" = "hiding_period_end",
   ): ZoneVersion | null => {
     const center = run.station === null ? null : stations.center(run.station);
     if (run.station === null || center === null) return null;
@@ -684,8 +723,9 @@ function createPlayMachine(
       stationId: run.station,
       center,
       baseRadius: forSize(HIDING_ZONE_RADIUS, state.settings.size),
-      radiusFactor: 1,
-      cause: "hiding_period_end",
+      // Run-scoped effects carry over to the new zone (E-29).
+      radiusFactor: cause === "move" ? currentZone(run)?.radiusFactor ?? 1 : 1,
+      cause,
     };
   };
 
@@ -730,6 +770,14 @@ function createPlayMachine(
     }
     if (RUN_INTENT_TYPES.has(intent.type)) {
       return decideRun(state, intent as RunIntent, ctx);
+    }
+    if (POWERUP_INTENT_TYPES.has(intent.type)) {
+      return decidePowerupIntent(state, intent as PowerupIntent, ctx, {
+        evolve,
+        stations,
+        cards,
+        questions,
+      });
     }
     if (CARD_INTENT_TYPES.has(intent.type)) {
       return decideCards(
@@ -891,12 +939,21 @@ function createPlayMachine(
         if (run.phase === "planning") {
           return no("error.hiding_period_not_started");
         }
+        if (run.move !== null) {
+          return declareMoveStation(run, who, intent.payload, stations);
+        }
         const late = stationObligation(run);
         if (run.phase !== "hiding_period" && !late) {
           return no("error.station_locked");
         }
         const center = stations.center(intent.payload.stationId);
         if (center === null) return no("error.unknown_station");
+        if (
+          run.moveStationDue &&
+          intent.payload.stationId === currentZone(run)?.stationId
+        ) {
+          return no("error.station_same_as_original");
+        }
         const fix = intent.payload.anchorFix;
         const distance = fix === null
           ? null
@@ -924,6 +981,7 @@ function createPlayMachine(
             acc.state,
             currentRun(acc.state)!,
             ctx.now,
+            run.moveStationDue ? "move" : "hiding_period_end",
           )!;
           acc.push(rdraft(run.id, "ZoneChanged", zone));
         }
@@ -1141,6 +1199,15 @@ function createPlayMachine(
           via: "auto",
         }));
         break;
+      case "move_end": {
+        // The window ran out at `deadline.at`; the new zone starts there.
+        acc.push(powerupDraft(run.id, "MoveEnded", { endedAt: deadline.at }));
+        const zone = run.move!.declared === null
+          ? null
+          : zoneOf(acc.state, currentRun(acc.state)!, deadline.at, "move");
+        if (zone !== null) acc.push(rdraft(run.id, "ZoneChanged", zone));
+        break;
+      }
       case "settlement_auto":
         acc.push(
           ...settlementAutoDrafts(

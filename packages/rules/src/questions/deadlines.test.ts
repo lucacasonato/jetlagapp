@@ -19,6 +19,7 @@ import {
   now,
   ok,
   pause,
+  playMove,
   resume,
   run,
   seekStart,
@@ -26,8 +27,12 @@ import {
   sendCode,
   sendComputed,
   sendOk,
+  type SetupOptions,
   toSeeking,
 } from "./scenario.ts";
+
+/** A deck of just the Move card: draw one and the hider holds it. */
+const MOVE_DECK = { move: 1 };
 
 const offsets = (t: ReturnType<typeof toSeeking>) =>
   eventsOf(t.sim, "DeadlineReminderDue").map((e) => ({
@@ -38,8 +43,11 @@ const offsets = (t: ReturnType<typeof toSeeking>) =>
   }));
 
 /** Asks one minute into seeking, so the deadline is 5 minutes later. */
-function askedAtOneMinute(catalogId = "radar.r1") {
-  const t = toSeeking();
+function askedAtOneMinute(
+  catalogId = "radar.r1",
+  options: SetupOptions = {},
+) {
+  const t = toSeeking(options);
   t.clock.set(seekStart(t).add(minutes(1)));
   askOk(t, catalogId);
   return { t, s: now(t) };
@@ -120,71 +128,39 @@ describe("deadline reminders (§3.4)", () => {
   });
 
   test("a Move window freezes the deadline (R8, Q-RULE-9)", () => {
-    const { t } = askedAtOneMinute();
+    const { t } = askedAtOneMinute("radar.r1", { deck: MOVE_DECK });
     t.sim.advance(minutes(2));
-    // TODO(RULES-08): replace the hand-made window with the Move events.
-    const window = { start: now(t), end: null };
-    t.sim.state = {
-      ...t.sim.state,
-      runs: t.sim.state.runs.map((r) => ({
-        ...r,
-        exclusions: { ...r.exclusions, moveWindows: [window] },
-      })),
-    };
-    expect(t.sim.nextDeadline()).toBeUndefined();
+    const start = now(t);
+    playMove(t);
+    // The window is the only timer; the deadline and its reminders wait.
+    const end = start.add(minutes(10));
+    expect(t.sim.nextDeadline()).toEqual({ at: end, kind: "move_end" });
     t.sim.advance(minutes(10));
-    // Answering during the window is in time however long it lasts.
-    const closeAt = now(t);
-    t.sim.state = {
-      ...t.sim.state,
-      runs: t.sim.state.runs.map((r) => ({
-        ...r,
-        exclusions: {
-          ...r.exclusions,
-          moveWindows: [{ start: window.start, end: closeAt }],
-        },
-      })),
-    };
+    expect(eventsOf(t.sim, "QuestionDeadlinePassed")).toHaveLength(0);
+    // The question had 3 minutes left, so the -2 min reminder comes after 1.
     expect(t.sim.nextDeadline()).toEqual({
-      at: closeAt.add(minutes(1)),
+      at: end.add(minutes(1)),
       kind: "question_reminder",
     });
     t.sim.advance(minutes(3));
     expect(eventsOf(t.sim, "QuestionDeadlinePassed")[0]!.at).toEqual(
-      closeAt.add(minutes(3)),
+      end.add(minutes(3)),
     );
   });
 
   test("an answer during a Move window is not late", () => {
-    const { t } = askedAtOneMinute();
+    const { t } = askedAtOneMinute("radar.r1", { deck: MOVE_DECK });
     t.sim.advance(minutes(4));
-    t.sim.state = {
-      ...t.sim.state,
-      runs: t.sim.state.runs.map((r) => ({
-        ...r,
-        exclusions: {
-          ...r.exclusions,
-          moveWindows: [{ start: now(t), end: null }],
-        },
-      })),
-    };
-    t.sim.advance(minutes(30));
+    playMove(t);
+    // Well past the 5 minutes the question had, but inside the window.
+    t.sim.advance(minutes(9));
     sendOk(sendComputed(t));
     expect(last(t.sim).outcome).toBe("answered");
   });
 
   test("seekers cannot ask during a Move window", () => {
-    const t = toSeeking();
-    t.sim.state = {
-      ...t.sim.state,
-      runs: t.sim.state.runs.map((r) => ({
-        ...r,
-        exclusions: {
-          ...r.exclusions,
-          moveWindows: [{ start: now(t), end: null }],
-        },
-      })),
-    };
+    const t = toSeeking({ deck: MOVE_DECK });
+    playMove(t);
     expect(
       t.sim.submit(
         intent("AskQuestion", {
@@ -196,6 +172,9 @@ describe("deadline reminders (§3.4)", () => {
         B1,
       ),
     ).toMatchObject({ ok: false, error: { code: "error.move_window_active" } });
+    // Once the window is over they can.
+    t.sim.advance(minutes(10));
+    expect(askOk(t, "radar.r2")).toContain("QuestionAsked");
   });
 
   test("no timers while the run is not seeking", () => {

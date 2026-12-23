@@ -282,12 +282,14 @@ export function evolveQuestionEvent(
       return updateRun(
         state,
         id,
-        (r) =>
-          updateQuestion(
+        (r) => ({
+          ...updateQuestion(
             r,
             event.payload.questionId,
             (q) => closed(q, "randomized_away", at),
           ),
+          randomizePending: null,
+        }),
       );
 
     case "QuestionDeadlinePassed":
@@ -991,6 +993,9 @@ function sendAnswer(
   if (run.phase !== "seeking") return no("error.run_not_seeking");
   const q = questionOf(run, p.questionId);
   if (q === undefined) return no("error.unknown_question");
+  if (run.randomizePending?.questionId === q.id) {
+    return no("error.randomize_pending");
+  }
   if (!isOpen(q)) {
     return no(
       q.outcome === "answered" || q.outcome === "answered_late" ||
