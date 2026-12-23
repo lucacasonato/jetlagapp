@@ -78,6 +78,22 @@ export const LOG_EVENTS = {
   "auth.passkey_registered": ["userId"],
   "auth.social_sign_in": ["provider", "userId", "created", "emailVerified"],
   "auth.social_rejected": ["provider", "reason"],
+  // Never the answer, the challenge text or the import rows.
+  "unlock.issued": ["userId", "editionId", "challengeId", "skipped"],
+  "unlock.answer": ["userId", "editionId", "challengeId", "outcome"],
+  "unlock.blocked": ["userId", "reason"],
+  "unlock.disabled": ["reason"],
+  "unlock.import": [
+    "editionId",
+    "importId",
+    "dryRun",
+    "added",
+    "changed",
+    "retired",
+    "reactivated",
+    "errors",
+  ],
+  "entitlement.changed": ["userId", "product", "source", "change"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

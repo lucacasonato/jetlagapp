@@ -36,9 +36,13 @@ export interface ApiHandler {
   routes: readonly RouteInfo[];
 }
 
-/** Anything the API owns. Other paths belong to the rest of the server. */
+/**
+ * Anything the API owns: `/v1` and the admin API under `/admin/`. Other paths
+ * belong to the rest of the server.
+ */
 export function isApiPath(pathname: string): boolean {
-  return pathname === "/v1" || pathname.startsWith("/v1/");
+  return pathname === "/v1" || pathname.startsWith("/v1/") ||
+    pathname.startsWith("/admin/");
 }
 
 async function sha256Hex(

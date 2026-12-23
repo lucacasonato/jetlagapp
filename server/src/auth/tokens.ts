@@ -20,7 +20,20 @@ function randomText(bytes: number): string {
 
 /** An id with a type prefix, such as `usr_…`. 128 random bits. */
 export function newId(
-  prefix: "usr" | "ses" | "dev" | "aud" | "con" | "vch" | "pkc" | "pky" | "idn",
+  prefix:
+    | "usr"
+    | "ses"
+    | "dev"
+    | "aud"
+    | "con"
+    | "vch"
+    | "pkc"
+    | "pky"
+    | "idn"
+    | "chl"
+    | "att"
+    | "imp"
+    | "ubk",
 ): string {
   return `${prefix}_${randomText(16)}`;
 }

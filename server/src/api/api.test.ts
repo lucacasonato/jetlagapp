@@ -577,9 +577,12 @@ Deno.test("unknown paths are 404 problems, wrong methods 405 with Allow", async 
   await templated.body?.cancel();
 });
 
-Deno.test("only /v1 belongs to the API", () => {
+Deno.test("only /v1 and /admin belong to the API", () => {
   assert(isApiPath("/v1"));
   assert(isApiPath("/v1/me"));
+  assert(isApiPath("/admin/unlock/imports"));
+  assertFalse(isApiPath("/admin"));
+  assertFalse(isApiPath("/administrator"));
   assertFalse(isApiPath("/v10"));
   assertFalse(isApiPath("/healthz"));
 });

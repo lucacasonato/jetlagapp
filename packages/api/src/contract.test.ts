@@ -70,7 +70,13 @@ test("every route in the v1 contract has a valid policy", () => {
   expect(routes.length).toBeGreaterThan(0);
   for (const r of routes) {
     expect(zPolicy.safeParse(r.policy).success, r.httpPath).toBe(true);
-    expect(r.httpPath.startsWith("/v1/")).toBe(true);
+    // The admin API lives under /admin/ and only takes admin policies.
+    if (r.httpPath.startsWith("/admin/")) {
+      expect(r.policy?.kind, r.httpPath).toBe("admin");
+    } else {
+      expect(r.httpPath.startsWith("/v1/")).toBe(true);
+      expect(r.policy?.kind, r.httpPath).not.toBe("admin");
+    }
   }
 });
 

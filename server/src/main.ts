@@ -104,11 +104,15 @@ async function main(): Promise<void> {
         clock: time.clock,
         logger: serverLogger,
         identity: drivers.identity,
+        ...(config.unlock && { unlock: config.unlock }),
         ...(config.auth && {
           signIn: { mailer: drivers.mailer, config: config.auth },
         }),
       }),
   });
+  if (config.unlock === undefined) {
+    server.logger.warn("unlock.disabled", { reason: "no_peppers" });
+  }
   for (const database of ["main", "ephemeral"] as const) {
     server.logger.info("db.migrated", {
       database,

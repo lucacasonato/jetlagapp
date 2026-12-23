@@ -11,6 +11,8 @@ import {
   SignInError,
   SocialError,
   type SocialService,
+  UnlockError,
+  type UnlockService,
 } from "../auth/mod.ts";
 import {
   type ClientHeader,
@@ -44,6 +46,36 @@ function authOf(context: ApiContext): Auth {
   const auth = context.services.auth;
   if (auth === undefined) throw problem("server.unavailable");
   return auth;
+}
+
+/** The unlock service, or a 503 when the server has no unlock keys. */
+function unlockOf(context: ApiContext): UnlockService {
+  const unlock = authOf(context).unlock;
+  if (unlock === undefined) throw problem("server.unavailable");
+  return unlock;
+}
+
+/** The admin behind an admin route. A user without an admin row is refused. */
+function adminOf(context: ApiContext): { unlock: UnlockService; id: string } {
+  const unlock = unlockOf(context);
+  const id = unlock.adminId(userOf(context).userId);
+  if (id === null) throw problem("auth.forbidden");
+  return { unlock, id };
+}
+
+/** Turns the refusals of the unlock service into problems. */
+async function refusals<T>(run: () => T | Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof UnlockError) {
+      throw problem(
+        error.code,
+        Object.keys(error.params).length === 0 ? {} : { params: error.params },
+      );
+    }
+    throw error;
+  }
 }
 
 /** The policy guarantees a verified user. This only narrows the type. */
@@ -231,6 +263,73 @@ async function socialSignIn(
 
 export const router = os.router({
   media: mediaRouter,
+  unlock: {
+    editions: os.unlock.editions.handler(({ context }) => {
+      const unlock = unlockOf(context);
+      const userId = userOf(context).userId;
+      return {
+        items: unlock.listEditions(userId),
+        status: unlock.status(userId),
+      };
+    }),
+    challenge: os.unlock.challenge.handler(({ context, input }) =>
+      refusals(() =>
+        unlockOf(context).issue(userOf(context).userId, input, {
+          ipPrefix: ipPrefix(context.clientKey) ?? "unknown",
+        })
+      )
+    ),
+    answer: os.unlock.answer.handler(({ context, input }) =>
+      refusals(() =>
+        unlockOf(context).answer(
+          userOf(context).userId,
+          input.id,
+          input.answer,
+          { ipPrefix: ipPrefix(context.clientKey) ?? "unknown" },
+        )
+      )
+    ),
+  },
+  admin: {
+    unlock: {
+      import: os.admin.unlock.import.handler(({ context, input }) => {
+        const { unlock, id } = adminOf(context);
+        return refusals(() => unlock.importBank(id, input));
+      }),
+      retire: os.admin.unlock.retire.handler(({ context, input }) => {
+        const { unlock, id } = adminOf(context);
+        return refusals(() => ({
+          changed: unlock.retire(
+            id,
+            input.editionId,
+            input.entries,
+            input.reason,
+          ),
+        }));
+      }),
+      activate: os.admin.unlock.activate.handler(({ context, input }) => {
+        const { unlock, id } = adminOf(context);
+        return refusals(() => ({
+          changed: unlock.activate(id, input.editionId, input.entries),
+        }));
+      }),
+      setEdition: os.admin.unlock.setEdition.handler(({ context, input }) => {
+        const { unlock, id } = adminOf(context);
+        return refusals(() =>
+          unlock.setEdition(id, input.editionId, input.active)
+        );
+      }),
+      entries: os.admin.unlock.entries.handler(({ context, input }) => {
+        const { unlock } = adminOf(context);
+        return refusals(() =>
+          unlock.entryStats(input.editionId, {
+            cursor: input.cursor,
+            limit: input.limit,
+          })
+        );
+      }),
+    },
+  },
   server: {
     status: os.server.status.handler(({ context }) => {
       const deployPending = context.services.deployPending?.();
@@ -423,6 +522,11 @@ export const router = os.router({
     ),
   },
   me: {
+    entitlements: {
+      list: os.me.entitlements.list.handler(({ context }) => ({
+        items: authOf(context).entitlements.list(userOf(context).userId),
+      })),
+    },
     get: os.me.get.handler(({ context }) => {
       const profile = authOf(context).accounts.getProfile(
         userOf(context).userId,
