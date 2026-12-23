@@ -1,0 +1,11 @@
+{
+  "name": "@jetlag/maps-synthetic",
+  "version": "0.0.0",
+  "exports": "./src/mod.ts",
+  "imports": {
+    "@jetlag/geo/format": "../../../packages/geo/src/format/index.ts"
+  },
+  "tasks": {
+    "generate": "deno run --allow-write src/main.ts"
+  }
+}
