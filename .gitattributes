@@ -1,0 +1,1 @@
+apps/gallery/e2e/__screenshots__/**/*.png filter=lfs diff=lfs merge=lfs -text
