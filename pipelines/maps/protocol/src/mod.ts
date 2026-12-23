@@ -72,6 +72,11 @@ export const BuildInputs = z.object({
   categories: CategoryConfigs.optional(),
   /** MAP-04a: pinned Wikidata, Overture and OurAirports inputs (02 §2.2). */
   signals: SignalSources.optional(),
+  /** MAP-05: questions the author disabled, by question id, with their reason (02 §1.11). */
+  questionOverrides: z.record(
+    z.string().min(1),
+    z.object({ disabled: z.literal(true), authorReason: z.string().min(1) }),
+  ).optional(),
   transit: TransitInputs.prefault({}),
 });
 export type BuildInputs = z.infer<typeof BuildInputs>;

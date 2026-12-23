@@ -292,3 +292,16 @@ export const testRequest = (
   inputs: BuildInputs = TEST_INPUTS,
   buildId = "mb_test",
 ) => makeBuildRequest(buildId, inputs);
+
+/** The entries that the transit and physical steps raise, without the availability and deck entries. */
+export function stepEntries<
+  E extends { code: string },
+>(validation: readonly E[]): E[] {
+  const codes = [
+    "NO_STATIONS",
+    "DEM_MISSING",
+    "REVIEW_QUEUE_UNRESOLVED",
+    "ORPHANED_DECISIONS",
+  ];
+  return validation.filter((v) => codes.includes(v.code));
+}

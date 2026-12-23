@@ -12,10 +12,12 @@ import { StepFailure } from "./errors.ts";
 import { COPERNICUS_ATTRIBUTION } from "./physical/constants.ts";
 import { DEM_SNAPSHOT_ID } from "./physical/mod.ts";
 import { TransitInputs } from "@jetlag/maps-protocol";
+import { QUESTIONS } from "@jetlag/rules";
 import {
   fakeFetch,
   makeDeps,
   MINI_GTFS,
+  stepEntries,
   TEST_DEM_URL,
   TEST_EXTRACT_URL,
   TEST_FEED,
@@ -102,7 +104,7 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
     );
     const bundle = MapBundle.parse(json);
     assertEquals(bundle.stats.stationCount, 3);
-    assertEquals(bundle.validation.map((v) => v.code), []);
+    assertEquals(stepEntries(bundle.validation), []);
     assertEquals(bundle.primaryTimeZone, "Europe/Monaco");
 
     // The extract is cached with a sidecar.
@@ -376,7 +378,7 @@ Deno.test("a build with a feed: stations, lines and patterns, the feed version a
     ]);
     // The zip is cached by hash for later builds.
     assert(deps.store.objects.has(`sources/gtfs/${zipSha}.zip`));
-    assertEquals(bundle.validation.map((v) => v.code), [
+    assertEquals(stepEntries(bundle.validation).map((v) => v.code), [
       "REVIEW_QUEUE_UNRESOLVED",
     ]);
   } finally {
@@ -452,7 +454,7 @@ Deno.test("author overrides are part of the version and are applied again on eve
     const names = (b: MapBundle) => b.stations.name.map((i) => b.strings[i]);
     const { bundle } = await bundleOf(deps, edited);
     assert(names(bundle).includes("Summit"));
-    assertEquals(bundle.validation, []);
+    assertEquals(stepEntries(bundle.validation), []);
 
     // Rebuilt from other data (no OSM this time): the decisions that name GTFS stops still apply.
     const rebuilt = await runBuild(
@@ -484,7 +486,7 @@ Deno.test("author overrides are part of the version and are applied again on eve
       () => {},
     );
     const reported = await bundleOf(deps, orphan);
-    assertEquals(reported.bundle.validation.map((v) => v.code), [
+    assertEquals(stepEntries(reported.bundle.validation).map((v) => v.code), [
       "REVIEW_QUEUE_UNRESOLVED",
       "ORPHANED_DECISIONS",
     ]);
@@ -678,7 +680,7 @@ Deno.test("a region without any station still builds: the bundle says so", async
     const { bundle } = await published(deps, summary.manifestPath);
     assertEquals(bundle.stations.id, []);
     assertEquals(
-      bundle.validation.map((v) => [v.code, v.severity]),
+      stepEntries(bundle.validation).map((v) => [v.code, v.severity]),
       [["NO_STATIONS", "error"]],
     );
     // Every column of the feature index has the length of the station table: zero.
@@ -745,6 +747,101 @@ Deno.test("the feature index measures the stations to the layer files and the DE
     assert(centerDm.every((d) => d > 1_000));
     centerDm.forEach((d, i) => {
       assert(minAbsDm[0]![i]! <= d && d <= maxAbsDm[0]![i]!);
+    });
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a build reports availability for every question, from what it produced", async () => {
+  const deps = await makeDeps();
+  try {
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { bundle } = await bundleOf(deps, summary);
+    const a = bundle.questionAvailability;
+    assertEquals(Object.keys(a).length, QUESTIONS.length);
+    // Layers with a file: available. Radar needs no layer.
+    assertEquals(a["measuring.coastline"], { state: "available" });
+    assertEquals(a["measuring.body_of_water"], { state: "available" });
+    assertEquals(a["matching.street_or_path"], { state: "available" });
+    assertEquals(a["measuring.sea_level"], { state: "available" });
+    assertEquals(a["radar.r1"], { state: "available" });
+    assertEquals(
+      a["matching.transit_line"]!.state,
+      bundle.patterns.line.length > 0 ? "available" : "disabled",
+    );
+    // MAP-04c layers: landmass has a file, the borders are absent (empty), not unbuilt.
+    assertEquals(a["matching.landmass"], { state: "available" });
+    assertEquals(a["measuring.admin_1_border"]!.state, "alwaysNull");
+    // The disabled ones are listed as info entries.
+    const disabled = bundle.validation.filter((v) =>
+      v.code === "QUESTION_DISABLED"
+    );
+    assertEquals(
+      disabled.length,
+      Object.values(a).filter((x) => x.state === "disabled").length,
+    );
+    // The deck advice is in the bundle, and each code has an entry.
+    assert(bundle.deckRecommendations.length > 0);
+    for (const r of bundle.deckRecommendations) {
+      assert(bundle.validation.some((v) => v.code === r.reason));
+    }
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("empty layers make their questions alwaysNull, a missing DEM disables sea level", async () => {
+  const deps = await makeDeps({
+    fetchFn: fakeFetch({
+      [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+      [TEST_LAND_URL]: new TextEncoder().encode("land polygons"),
+    }),
+  });
+  deps.tools.layerFeatures = 0;
+  try {
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { bundle } = await bundleOf(deps, summary);
+    const a = bundle.questionAvailability;
+    assertEquals(a["measuring.coastline"], {
+      state: "alwaysNull",
+      reason: "category_empty",
+      params: { layer: "coastline" },
+    });
+    assertEquals(a["matching.street_or_path"]!.reason, "street_layer_empty");
+    assertEquals(a["measuring.sea_level"]!.reason, "dem_missing");
+    assert(
+      bundle.validation.some((v) =>
+        v.code === "CATEGORY_EMPTY" && v.params.category === "coastline"
+      ),
+    );
+    assert(
+      bundle.deckRecommendations.some((r) =>
+        r.card === "x_curse_seabird" && r.reason === "NO_WATER"
+      ),
+    );
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("an author override disables a question with their reason", async () => {
+  const deps = await makeDeps();
+  try {
+    const request = await testRequest({
+      ...TEST_INPUTS,
+      questionOverrides: {
+        "measuring.coastline": { disabled: true, authorReason: "Tidal flats" },
+      },
+    });
+    const { bundle } = await bundleOf(
+      deps,
+      await runBuild(request, deps, () => {}),
+    );
+    assertEquals(bundle.questionAvailability["measuring.coastline"], {
+      state: "disabled",
+      reason: "author_disabled",
+      authorReason: "Tidal flats",
     });
   } finally {
     await deps.cleanup();

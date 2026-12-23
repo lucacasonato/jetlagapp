@@ -215,6 +215,7 @@ export const DeckRecommendation = z.object({
   /** Validation code that caused it. */
   reason: z.enum(VALIDATION_CODES),
 });
+export type DeckRecommendation = z.infer<typeof DeckRecommendation>;
 
 export const RulesPageData = z.object({
   /** Author's intro text (user content). */

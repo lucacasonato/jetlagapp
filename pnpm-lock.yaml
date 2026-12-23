@@ -505,6 +505,9 @@ importers:
       '@jetlag/maps-protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@jetlag/rules':
+        specifier: workspace:*
+        version: link:../../../packages/rules
       aws4fetch:
         specifier: 1.0.20
         version: 1.0.20

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AVAILABILITY_REASONS } from "./keys.ts";
 
 // TODO(RULES-01): switch the time strings to the Temporal codecs from
 // `@jetlag/time` once they exist. Until then the wire shape is checked here.
@@ -57,9 +58,21 @@ export const SourceSnapshot = z.object({
 });
 export type SourceSnapshot = z.infer<typeof SourceSnapshot>;
 
+/**
+ * What the map can answer for one question (02 §1.11). It holds for every
+ * game size and unit set: the checks look at map data, not at size.
+ */
 export const QuestionAvailability = z.object({
   state: z.enum(["available", "alwaysNull", "disabled"]),
-  /** Machine reason, rendered by the client from the message catalog. */
-  reason: z.string().min(1).optional(),
+  /** Machine reason, rendered by the client from the message catalog. Required unless `available`. */
+  reason: z.enum(AVAILABILITY_REASONS).optional(),
+  /** Message arguments of the reason, such as `layer` or `coveragePct`. */
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+    .optional(),
+  /** The author's text for `author_disabled`. User content, stored as is. */
+  authorReason: z.string().min(1).optional(),
+}).refine((a) => (a.state === "available") === (a.reason === undefined), {
+  message: "a reason is required unless the question is available",
+  path: ["reason"],
 });
 export type QuestionAvailability = z.infer<typeof QuestionAvailability>;

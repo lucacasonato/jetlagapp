@@ -7,7 +7,7 @@ import {
   makeSnapshot,
   versionIdOf,
 } from "../bundle.ts";
-import { TEST_INPUTS } from "../testing.ts";
+import { stepEntries, TEST_INPUTS } from "../testing.ts";
 import { deriveTransit, type TransitLayer } from "./layer.ts";
 import { gtfsStopRef } from "./gtfs-source.ts";
 import { maskOf } from "./modes.ts";
@@ -103,7 +103,7 @@ Deno.test("fixture: the transit tables go into a valid bundle", async () => {
     6,
   );
   assertEquals(bundle.stations.nameLength.slice(0, 3), [14, 15, 12]);
-  assertEquals(bundle.validation.map((v) => v.code), [
+  assertEquals(stepEntries(bundle.validation).map((v) => v.code), [
     "REVIEW_QUEUE_UNRESOLVED",
   ]);
   assertEquals(bundle.lines.mode, [0, 3, 4]);
@@ -438,10 +438,11 @@ Deno.test("overrides: the bundle reports unresolved questions and orphaned decis
   const id = await versionIdOf(TEST_INPUTS, snapshot);
   const bundle = makeBundle(TEST_INPUTS, snapshot, id, undefined, layer);
   assertEquals(
-    bundle.validation.map((v) => [v.code, v.params]),
-    [["REVIEW_QUEUE_UNRESOLVED", { count: 1 }], ["ORPHANED_DECISIONS", {
-      count: 1,
-    }]],
+    stepEntries(bundle.validation).map((v) => [v.code, v.params]),
+    [
+      ["REVIEW_QUEUE_UNRESOLVED", { count: 1, stations: 1, features: 0 }],
+      ["ORPHANED_DECISIONS", { count: 1 }],
+    ],
   );
 });
 

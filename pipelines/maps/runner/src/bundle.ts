@@ -26,7 +26,6 @@ import {
   sha256Hex,
   type SourceSnapshot,
   TRANSIT_MODES,
-  type ValidationEntry,
 } from "@jetlag/geo/format";
 import type { BuildInputs, SignalSources } from "@jetlag/maps-protocol";
 import type { BundleFeatures } from "./features/output.ts";
@@ -36,6 +35,12 @@ import type { TransitLayer } from "./transit/layer.ts";
 import { DEM_ATTRIBUTION, DEM_SNAPSHOT_ID } from "./physical/mod.ts";
 import type { PhysicalResult } from "./physical/mod.ts";
 import { ELEV_RADII_M, type StationIndex } from "./station-index/mod.ts";
+import {
+  type BuildFacts,
+  type BundleBody,
+  NO_FACTS,
+} from "./validate/facts.ts";
+import { validateBuild } from "./validate/registry.ts";
 
 const EMPTY_FEATURES = {
   id: [],
@@ -143,36 +148,6 @@ export const EMPTY_LAYER: TransitLayer = {
   unnamed: 0,
 };
 
-/** Validation entries that only the transit layer can produce. MAP-05 adds the rest. */
-function transitValidation(layer: TransitLayer): ValidationEntry[] {
-  const out: ValidationEntry[] = [];
-  if (layer.stations.length === 0) {
-    out.push({
-      code: "NO_STATIONS",
-      severity: "error",
-      params: {},
-      featureRefs: [],
-    });
-  }
-  if (layer.reviewQueue.length > 0) {
-    out.push({
-      code: "REVIEW_QUEUE_UNRESOLVED",
-      severity: "warning",
-      params: { count: layer.reviewQueue.length },
-      featureRefs: [],
-    });
-  }
-  if (layer.orphans.length > 0) {
-    out.push({
-      code: "ORPHANED_DECISIONS",
-      severity: "warning",
-      params: { count: layer.orphans.length },
-      featureRefs: [],
-    });
-  }
-  return out;
-}
-
 /**
  * The feature index tables (02 §2.5). Without an index (tests) every column is
  * zero or empty, which is valid.
@@ -219,9 +194,10 @@ function featureIndexTables(
 
 /**
  * The bundle of a build: the border (the bbox), the transit tables of the
- * layer, and the feature tables of the feature step. TODO(MAP-05): the full
- * validation report. TODO(MAP-06a): rules page data comes from the publish
- * request.
+ * layer, and the feature tables of the feature step. The validation report,
+ * question availability and deck recommendations are computed from these
+ * tables and `facts` (validate/). TODO(MAP-06a): rules page data comes from
+ * the publish request.
  */
 export function makeBundle(
   inputs: BuildInputs,
@@ -231,12 +207,17 @@ export function makeBundle(
   layer: TransitLayer = EMPTY_LAYER,
   physical?: Pick<PhysicalResult, "featureCounts" | "demHasSource">,
   stationIndex?: StationIndex,
+  facts: BuildFacts = NO_FACTS,
 ): MapBundle {
   const strings = new StringTable();
   for (const text of features?.strings ?? []) strings.add(text);
   const transit = transitTables(layer, strings);
   const n = layer.stations.length;
-  const featureIndex = featureIndexTables(n, stationIndex, strings);
+  const featureIndex = featureIndexTables(
+    n,
+    stationIndex,
+    strings,
+  ) as BundleBody["featureIndex"];
   const [minLon, minLat, maxLon, maxLat] = inputs.border.bbox.map(degToE6) as [
     number,
     number,
@@ -250,7 +231,7 @@ export function makeBundle(
     ...physical?.featureCounts,
   } as Record<CategoryKey, number>;
 
-  return MapBundleSchema.parse({
+  const body: BundleBody = {
     format: BUNDLE_FORMAT,
     formatVersion: BUNDLE_FORMAT_VERSION,
     mapVersionId,
@@ -295,20 +276,6 @@ export function makeBundle(
       };
     }),
     featureIndex,
-    questionAvailability: {},
-    validation: [
-      ...transitValidation(layer),
-      // No GLO-30 tile covers the map: the DEM is flat sea level.
-      ...(physical && !physical.demHasSource
-        ? [{
-          code: "DEM_MISSING" as const,
-          severity: "error" as const,
-          params: {},
-          featureRefs: [],
-        }]
-        : []),
-    ],
-    deckRecommendations: [],
     rules: {
       intro: "",
       versionNumber: 1,
@@ -336,6 +303,21 @@ export function makeBundle(
       ...(physical?.demHasSource ? [DEM_ATTRIBUTION] : []),
     ],
     stats: { stationCount: n, areaM2, featureCounts },
+  };
+  return MapBundleSchema.parse({
+    ...body,
+    ...validateBuild({
+      bundle: body,
+      snapshot,
+      // The physical result alone also says whether there is a DEM.
+      facts: physical !== undefined && facts.dem === "not_built"
+        ? { ...facts, dem: physical.demHasSource ? "present" : "missing" }
+        : facts,
+      transit: {
+        reviewQueue: layer.reviewQueue.length,
+        orphans: layer.orphans.length,
+      },
+    }),
   });
 }
 
