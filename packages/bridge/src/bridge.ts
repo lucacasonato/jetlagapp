@@ -1,0 +1,165 @@
+// The typed bridge surface (05 §1.7). Payload types are inferred from the
+// schemas in schemas.ts. Method and event names, and the capability behind
+// each, are in protocol.ts.
+import type { z } from "zod";
+import type { BRIDGE_EVENTS, EventName } from "./protocol.ts";
+import type * as s from "./schemas.ts";
+
+export interface Handle {
+  remove(): void;
+}
+
+type GroupEvents<G extends string> = {
+  [K in EventName as K extends `${G}.${infer N}` ? N : never]: z.infer<
+    (typeof BRIDGE_EVENTS)[K]["payload"]
+  >;
+};
+
+interface Listenable<G extends string> {
+  addListener<E extends keyof GroupEvents<G>>(
+    event: E,
+    callback: (payload: GroupEvents<G>[E]) => void,
+  ): Handle;
+}
+
+/**
+ * Anything the platform can't do is still present on the object. Calling it
+ * rejects with `BridgeError("unsupported")`, and `addListener` throws it.
+ * Screens avoid that by checking `capabilities` first.
+ */
+export interface JetlagBridge {
+  /**
+   * Capability ids this platform supports (the same list `hello()` returns).
+   * Ids from a newer bridge may appear: ignore ones you don't know.
+   * Native wrappers must fill this in from `hello()` before handing the
+   * bridge to the app.
+   */
+  readonly capabilities: ReadonlySet<string>;
+
+  hello(): Promise<s.BridgeHello>;
+
+  /** Keychain (AfterFirstUnlockThisDeviceOnly) / Keystore-backed. Native only. */
+  secureStore: {
+    get(key: s.SecureKey): Promise<string | null>;
+    set(key: s.SecureKey, value: string): Promise<void>;
+    delete(key: s.SecureKey): Promise<void>;
+  };
+
+  /** Durable local DB for outbox, cursors and cached views (05 §4.6). */
+  store: {
+    exec(sql: string, params: s.SqlValue[]): Promise<s.SqlResult>;
+    tx(ops: s.SqlOp[]): Promise<s.SqlResult[]>;
+  };
+
+  auth: {
+    passkeyCreate(
+      options: z.infer<typeof s.PasskeyCreationOptionsJSON>,
+    ): Promise<z.infer<typeof s.PasskeyRegistrationResponseJSON>>;
+    passkeyGet(
+      options: z.infer<typeof s.PasskeyRequestOptionsJSON>,
+      mode: s.PasskeyMode,
+    ): Promise<z.infer<typeof s.PasskeyAuthenticationResponseJSON>>;
+    signInWithApple(nonceHash: string): Promise<s.AppleSignInResult>;
+    signInWithGoogle(nonce: string): Promise<s.GoogleSignInResult>;
+  };
+
+  /** 05 §8. Never asks for "always". */
+  location: Listenable<"location"> & {
+    permissionStatus(): Promise<s.LocationPermission>;
+    requestPermission(level: "whenInUse"): Promise<s.LocationPermission>;
+    /** Native upload session. Must be called while foregrounded. */
+    startSession(config: s.LocationSessionConfig): Promise<void>;
+    updateSession(patch: s.LocationSessionConfigPatch): Promise<void>;
+    stopSession(): Promise<void>;
+    getStatus(): Promise<s.LocationSessionStatus>;
+  };
+
+  /** Deliver deadline-critical intents while the webview is suspended (05 §4.6.4). */
+  courier: Listenable<"courier"> & {
+    enqueue(request: s.CourierRequest): Promise<void>;
+    status(ids: string[]): Promise<s.CourierStatus[]>;
+  };
+
+  push: Listenable<"push"> & {
+    register(): Promise<s.PushRegistration>;
+    permissionStatus(): Promise<s.NotifPermission>;
+    scheduleLocal(notifications: s.LocalNotification[]): Promise<void>;
+    cancelLocal(ids: string[]): Promise<void>;
+  };
+
+  /** iOS Live Activity. Android: ongoing notification equivalent. */
+  liveActivity: {
+    start(state: s.GameActivityState): Promise<s.LiveActivityHandle>;
+    update(activityId: string, state: s.GameActivityState): Promise<void>;
+    end(activityId: string): Promise<void>;
+  };
+  widget: { setSnapshot(snapshot: s.WidgetSnapshot): Promise<void> };
+
+  /** 05 §3.4. Captured files are re-encoded and carry no metadata. */
+  media: Listenable<"media"> & {
+    capturePhoto(options: s.CapturePhotoOptions): Promise<s.MediaFile>;
+    captureVideo(options: s.CaptureVideoOptions): Promise<s.MediaFile>;
+    /**
+     * Resolves when recording ends: `stopAudio()`, `maxDuration`, or rejects
+     * with `cancelled` after `cancelAudio()`. Level values stream through
+     * the `audioLevel` event meanwhile.
+     */
+    recordAudio(options: s.RecordAudioOptions): Promise<s.AudioRecording>;
+    stopAudio(): Promise<void>;
+    cancelAudio(): Promise<void>;
+    pickFromLibrary(options: s.PickFromLibraryOptions): Promise<s.MediaFile[]>;
+    /** Queues the upload and returns. Poll `uploadStatus`. Call again with a fresh plan to resume. */
+    upload(file: s.MediaFile, plan: s.MultipartPlan): Promise<void>;
+    uploadStatus(mediaId: string): Promise<s.UploadStatus>;
+  };
+
+  /** Offline map packs (05 §4.6.6). */
+  packs: {
+    download(manifest: s.PackManifest): Promise<void>;
+    status(mapVersionId: string): Promise<s.PackStatus>;
+    remove(mapVersionId: string): Promise<void>;
+    baseUrl(mapVersionId: string): Promise<string>;
+    storage(): Promise<s.PackStorage>;
+  };
+
+  /** Native tab bar and back gesture (05 §1.4). */
+  nav: Listenable<"nav"> & {
+    setTabs(tabs: s.NativeTab[]): void;
+    select(id: string): void;
+    setTabBarHidden(hidden: boolean): void;
+  };
+
+  /** Native chrome. Text is rendered natively from message keys. */
+  ui: {
+    alert(alert: s.NativeAlert): Promise<string | null>;
+    actionSheet(options: s.ActionSheetOptions): Promise<number | null>;
+    menu(options: s.MenuOptions): Promise<string | null>;
+    pickDateTime(
+      options: s.PickDateTimeOptions,
+    ): Promise<s.PickDateTimeOptions["value"] | null>;
+    openSettings(kind: s.SettingsKind): void;
+  };
+
+  /** Always callable. Does nothing where the device can't vibrate. */
+  haptics: {
+    impact(style: s.HapticImpactStyle): void;
+    notify(kind: s.HapticNotifyKind): void;
+    selection(): void;
+  };
+
+  share: { share(payload: s.SharePayload): Promise<s.ShareResult> };
+  qr: { scan(): Promise<s.QrScanResult | null> };
+
+  app: Listenable<"app"> & { keepAwake(on: boolean): void };
+
+  liveUpdate: {
+    current(): Promise<s.BundleInfo>;
+    ready(): Promise<void>;
+  };
+
+  /** 05 §9.4. Native crash reports are uploaded by native code itself. */
+  diagnostics: {
+    lastSessionEnd(): Promise<s.SessionEnd>;
+    webViewCrashes(): Promise<number>;
+  };
+}

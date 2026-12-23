@@ -1,0 +1,448 @@
+// Web media capture and upload (05 §3.4).
+//
+// Photos and videos come from a file input (`capture` opens the camera on
+// phones). Photos are re-encoded through a canvas, which drops EXIF, GPS and
+// other metadata. Videos are passed through as they are: the browser can't
+// enforce `maxDuration` or `maxEdge` on a file input, so the media worker
+// rejects and re-encodes (05 §3.4 step 7). Voice messages use `MediaRecorder`.
+import { BridgeError } from "../errors.ts";
+import type {
+  AudioLevel,
+  AudioRecording,
+  MediaFile,
+  MediaKind,
+  MultipartPlan,
+  PickFromLibraryOptions,
+  RecordAudioOptions,
+  UploadStatus,
+} from "../schemas.ts";
+import { durationToTimerDelay, msToDuration } from "../time.ts";
+import type { BlobLike, MediaStreamLike, WebEnv } from "./env.ts";
+import { createEmitter, emptyModule } from "./module.ts";
+import type { WebModule } from "./module.ts";
+
+const THUMB_EDGE = 320;
+const THUMB_QUALITY = 0.7;
+const LEVEL_INTERVAL_MS = 100;
+const AUDIO_MIME_PREFERENCE = [
+  "audio/mp4",
+  "audio/webm;codecs=opus",
+  "audio/webm",
+];
+
+interface StoredFile {
+  blob: BlobLike;
+  thumb: BlobLike | null;
+}
+
+interface UploadEntry {
+  status: UploadStatus;
+  running: boolean;
+}
+
+export function createMediaModule(env: WebEnv): WebModule {
+  const files = new Map<string, StoredFile>();
+  const uploads = new Map<string, UploadEntry>();
+  let counter = 0;
+
+  const canHash = !!env.crypto;
+  const canPick = !!env.document && canHash;
+
+  async function sha256(blob: BlobLike): Promise<string> {
+    const digest = await env.crypto!.subtle.digest(
+      "SHA-256",
+      await blob.arrayBuffer(),
+    );
+    return [...new Uint8Array(digest)].map((b) =>
+      b.toString(16).padStart(2, "0")
+    )
+      .join("");
+  }
+
+  /** Re-encodes to JPEG at most `maxEdge` on the long side. Null if unsupported. */
+  async function reencode(
+    blob: BlobLike,
+    maxEdge: number,
+    quality: number,
+  ): Promise<{ blob: BlobLike; width: number; height: number } | null> {
+    if (!env.createImageBitmap || !env.OffscreenCanvas) return null;
+    try {
+      const bitmap = await env.createImageBitmap(blob, {
+        imageOrientation: "from-image",
+      });
+      try {
+        const scale = Math.min(
+          1,
+          maxEdge / Math.max(bitmap.width, bitmap.height),
+        );
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = new env.OffscreenCanvas(width, height);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        const out = await canvas.convertToBlob({ type: "image/jpeg", quality });
+        return { blob: out, width, height };
+      } finally {
+        bitmap.close();
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  async function store(
+    blob: BlobLike,
+    kind: MediaKind,
+    extra: Partial<Pick<MediaFile, "width" | "height" | "duration">> = {},
+    thumb: BlobLike | null = null,
+  ): Promise<MediaFile> {
+    const hash = await sha256(blob);
+    const id = `local-${hash.slice(0, 16)}-${++counter}`;
+    files.set(id, { blob, thumb });
+    const file: MediaFile = {
+      id,
+      kind,
+      mime: blob.type,
+      bytes: blob.size,
+      sha256: hash,
+      ...extra,
+    };
+    if (thumb) file.thumbSha256 = await sha256(thumb);
+    return file;
+  }
+
+  async function storeImage(
+    raw: BlobLike,
+    maxEdge: number,
+    quality: number,
+  ): Promise<MediaFile> {
+    const image = await reencode(raw, maxEdge, quality);
+    const thumb = await reencode(raw, THUMB_EDGE, THUMB_QUALITY);
+    return store(
+      image?.blob ?? raw,
+      "image",
+      image ? { width: image.width, height: image.height } : {},
+      thumb?.blob ?? null,
+    );
+  }
+
+  /** Opens the file picker. Resolves with [] when the user cancels. */
+  function pickFiles(
+    accept: string,
+    options: { capture?: string; multiple: boolean },
+  ): Promise<BlobLike[]> {
+    return new Promise((resolve) => {
+      const input = env.document!.createElement("input");
+      input.type = "file";
+      input.accept = accept;
+      input.multiple = options.multiple;
+      if (options.capture) input.capture = options.capture;
+      const done = () => {
+        input.removeEventListener("change", onChange);
+        input.removeEventListener("cancel", onCancel);
+      };
+      const onChange = () => {
+        done();
+        resolve(input.files ? Array.from(input.files) : []);
+      };
+      const onCancel = () => {
+        done();
+        resolve([]);
+      };
+      input.addEventListener("change", onChange);
+      input.addEventListener("cancel", onCancel);
+      input.click();
+    });
+  }
+
+  const cancelled = () => new BridgeError("cancelled", "capture cancelled");
+
+  const capturePhoto = async (
+    options: { maxEdge: number; quality: number },
+  ): Promise<MediaFile> => {
+    const [raw] = await pickFiles("image/*", {
+      capture: "environment",
+      multiple: false,
+    });
+    if (!raw) throw cancelled();
+    return storeImage(raw, options.maxEdge, options.quality);
+  };
+
+  const captureVideo = async (): Promise<MediaFile> => {
+    const [raw] = await pickFiles("video/*", {
+      capture: "environment",
+      multiple: false,
+    });
+    if (!raw) throw cancelled();
+    return store(raw, "video");
+  };
+
+  const pickFromLibrary = async (
+    options: PickFromLibraryOptions,
+  ): Promise<MediaFile[]> => {
+    const accept = options.kinds.map((k) => `${k}/*`).join(",");
+    const picked = await pickFiles(accept, { multiple: options.multiple });
+    const out: MediaFile[] = [];
+    for (const raw of picked) {
+      out.push(
+        raw.type.startsWith("video/")
+          ? await store(raw, "video")
+          : await storeImage(raw, options.maxEdge, options.quality),
+      );
+    }
+    return out;
+  };
+
+  // --- Audio ---------------------------------------------------------------
+
+  const audioLevels = createEmitter<AudioLevel>();
+  let activeAudio: { stop(): void; cancel(): void } | null = null;
+
+  const canRecord = !!env.MediaRecorder && !!env.navigator.mediaDevices &&
+    !!env.Blob && canHash;
+
+  const recordAudio = async (
+    options: RecordAudioOptions,
+  ): Promise<AudioRecording> => {
+    if (activeAudio) throw new BridgeError("busy", "already recording");
+    const Recorder = env.MediaRecorder!;
+    let stream;
+    try {
+      stream = await env.navigator.mediaDevices!.getUserMedia({ audio: true });
+    } catch (cause) {
+      throw new BridgeError("permissionDenied", "microphone not available", {
+        cause,
+      });
+    }
+    const mimeType = AUDIO_MIME_PREFERENCE.find((m) =>
+      Recorder.isTypeSupported(m)
+    );
+    const recorder = new Recorder(stream, mimeType ? { mimeType } : undefined);
+    const chunks: BlobLike[] = [];
+    const startedAt = env.now();
+
+    return new Promise<AudioRecording>((resolve, reject) => {
+      let wasCancelled = false;
+      let meter: { stop(): void } | null = null;
+
+      const limit = env.setTimeout(
+        () => recorder.stop(),
+        durationToTimerDelay(options.maxDuration),
+      );
+      const cleanup = () => {
+        env.clearTimeout(limit);
+        meter?.stop();
+        for (const track of stream.getTracks()) track.stop();
+        activeAudio = null;
+      };
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        cleanup();
+        reject(new BridgeError("failed", "recording failed"));
+      };
+      recorder.onstop = () => {
+        const elapsed = env.now() - startedAt;
+        cleanup();
+        if (wasCancelled) return reject(cancelled());
+        const blob = new env.Blob!(chunks, { type: recorder.mimeType });
+        store(blob, "audio", { duration: msToDuration(elapsed) }).then(
+          (file) =>
+            resolve({
+              ...file,
+              kind: "audio",
+              duration: msToDuration(elapsed),
+            }),
+          reject,
+        );
+      };
+
+      activeAudio = {
+        stop: () => recorder.stop(),
+        cancel: () => {
+          wasCancelled = true;
+          recorder.stop();
+        },
+      };
+      meter = startMeter(env, stream, (level) => audioLevels.emit({ level }));
+      recorder.start();
+    });
+  };
+
+  // --- Upload --------------------------------------------------------------
+
+  async function put(
+    url: string,
+    body: BlobLike,
+    contentType?: string,
+  ): Promise<string | null> {
+    const res = await env.fetch!(url, {
+      method: "PUT",
+      body,
+      ...(contentType ? { headers: { "Content-Type": contentType } } : {}),
+    });
+    if (!res.ok) throw new UploadError(`http.${res.status}`);
+    return res.headers.get("ETag");
+  }
+
+  async function runUpload(
+    entry: UploadEntry,
+    stored: StoredFile,
+    plan: MultipartPlan,
+  ): Promise<void> {
+    const status = entry.status;
+    entry.running = true;
+    status.state = "uploading";
+    delete status.problemCode;
+    try {
+      if (plan.thumb && stored.thumb && !status.thumbUploaded) {
+        await put(plan.thumb.url, stored.thumb, stored.thumb.type);
+        status.thumbUploaded = true;
+      }
+      if (plan.upload.kind === "single") {
+        await put(plan.upload.url, stored.blob, stored.blob.type);
+        status.bytesSent = stored.blob.size;
+      } else {
+        const { partSize, parts } = plan.upload;
+        for (const part of parts) {
+          if (status.completedParts.some((p) => p.n === part.n)) continue;
+          const start = (part.n - 1) * partSize;
+          const slice = stored.blob.slice(start, start + partSize);
+          const etag = await put(part.url, slice);
+          // The bucket's CORS rules have to expose ETag (05 §3.4).
+          if (!etag) throw new UploadError("etag.missing");
+          status.completedParts.push({ n: part.n, etag });
+          status.bytesSent += slice.size;
+        }
+      }
+      status.state = "uploaded";
+    } catch (e) {
+      status.state = "failed";
+      status.problemCode = e instanceof UploadError ? e.problemCode : "network";
+    } finally {
+      entry.running = false;
+    }
+  }
+
+  const upload = (file: MediaFile, plan: MultipartPlan): Promise<void> => {
+    const stored = files.get(file.id);
+    if (!stored) {
+      return Promise.reject(
+        new BridgeError("notFound", `unknown file ${file.id}`),
+      );
+    }
+    let entry = uploads.get(plan.mediaId);
+    if (!entry) {
+      entry = {
+        status: {
+          mediaId: plan.mediaId,
+          state: "queued",
+          bytesSent: 0,
+          thumbUploaded: false,
+          completedParts: [],
+        },
+        running: false,
+      };
+      uploads.set(plan.mediaId, entry);
+    }
+    if (entry.running || entry.status.state === "uploaded") {
+      return Promise.resolve();
+    }
+    entry.status.state = "queued";
+    void runUpload(entry, stored, plan);
+    return Promise.resolve();
+  };
+
+  const uploadStatus = (mediaId: string): Promise<UploadStatus> => {
+    const entry = uploads.get(mediaId);
+    return Promise.resolve(
+      entry ? structuredCloneStatus(entry.status) : {
+        mediaId,
+        state: "unknown",
+        bytesSent: 0,
+        thumbUploaded: false,
+        completedParts: [],
+      },
+    );
+  };
+
+  // --- Module --------------------------------------------------------------
+
+  const module = emptyModule();
+  const group: NonNullable<WebModule["groups"]["media"]> = {};
+  module.groups.media = group;
+
+  if (canPick) {
+    group.capturePhoto = capturePhoto;
+    group.captureVideo = captureVideo;
+    group.pickFromLibrary = pickFromLibrary;
+    module.capabilities.push(
+      "media.photo.v1",
+      "media.video.v1",
+      "media.library.v1",
+    );
+  }
+  if (canRecord) {
+    group.recordAudio = recordAudio;
+    group.stopAudio = () => {
+      activeAudio?.stop();
+      return Promise.resolve();
+    };
+    group.cancelAudio = () => {
+      activeAudio?.cancel();
+      return Promise.resolve();
+    };
+    module.capabilities.push("media.audio.v1");
+    if (env.AudioContext) {
+      module.capabilities.push("media.audioLevel.v1");
+      module.events["media.audioLevel"] = audioLevels.subscribe;
+    }
+  }
+  if (env.fetch) {
+    group.upload = upload;
+    group.uploadStatus = uploadStatus;
+    module.capabilities.push("media.upload.v1");
+  }
+  return module;
+}
+
+class UploadError extends Error {
+  readonly problemCode: string;
+  constructor(problemCode: string) {
+    super(problemCode);
+    this.problemCode = problemCode;
+  }
+}
+
+function structuredCloneStatus(s: UploadStatus): UploadStatus {
+  return { ...s, completedParts: s.completedParts.map((p) => ({ ...p })) };
+}
+
+/** RMS level of the microphone stream, 0..1, every 100 ms. */
+function startMeter(
+  env: WebEnv,
+  stream: MediaStreamLike,
+  onLevel: (level: number) => void,
+): { stop(): void } | null {
+  if (!env.AudioContext) return null;
+  const context = new env.AudioContext();
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 512;
+  context.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Uint8Array(analyser.fftSize);
+  const timer = env.setInterval(() => {
+    analyser.getByteTimeDomainData(samples);
+    let sum = 0;
+    for (const v of samples) sum += ((v - 128) / 128) ** 2;
+    onLevel(Math.min(1, Math.sqrt(sum / samples.length)));
+  }, LEVEL_INTERVAL_MS);
+  return {
+    stop() {
+      env.clearInterval(timer);
+      void context.close();
+    },
+  };
+}
