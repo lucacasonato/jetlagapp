@@ -1,0 +1,5 @@
+{
+  "name": "@jetlag/deploy-gate",
+  "version": "0.0.0",
+  "exports": "./src/gate.ts"
+}

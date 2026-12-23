@@ -1,5 +1,12 @@
 import type { Clock } from "@jetlag/time";
 import type { Auth } from "./auth/mod.ts";
+import {
+  type DeadlineSource,
+  DeployState,
+  type DrainHooks,
+  type DrainOptions,
+  drainServer,
+} from "./deploy/mod.ts";
 import type { Config } from "./config.ts";
 import type { Storage } from "./db/mod.ts";
 import { DevRoutes } from "./dev.ts";
@@ -24,7 +31,12 @@ export interface RunningServer {
   drivers: Drivers;
   logger: Logger;
   port: number;
-  /** Starts draining, then stops accepting connections and waits for requests to finish. */
+  /** The announced deploy and the last measured outage. */
+  deploy: DeployState;
+  /**
+   * The drain of 05 §10.4: refuse writes, quiesce the games, send `drain` on
+   * every socket, close them, stop the HTTP server, close the databases.
+   */
   shutdown(): Promise<void>;
 }
 
@@ -51,6 +63,12 @@ export function startServer(
      * rest. A function gets the drivers (the mailer) the server built.
      */
     auth?: Auth | ((drivers: Drivers, logger: Logger) => Auth);
+    /** The games the deploy gate looks at, and what the drain does to them. */
+    deploy?: {
+      games(): Iterable<DeadlineSource>;
+      hooks?: DrainHooks;
+      drain?: DrainOptions;
+    };
   } = {},
 ): RunningServer {
   const clock = options.clock ?? createClock(config);
@@ -101,8 +119,14 @@ export function startServer(
     : undefined;
   mediaProcessor?.start();
   mediaRetention?.start();
+  const deployState = new DeployState();
   const app = createApp({
     logger,
+    deploy: {
+      state: deployState,
+      games: options.deploy?.games ?? (() => []),
+      token: config.deployToken,
+    },
     readiness: options.readiness,
     mapBuilds,
     ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
@@ -140,15 +164,25 @@ export function startServer(
     drivers,
     logger,
     port: server.addr.port,
+    deploy: deployState,
     async shutdown() {
-      logger.info("server.draining");
-      // Sockets are told to drain, then closed: they would hold the shutdown open.
-      // TODO(PLAT-06): the quiet-window and `reconnectAfter` sequence of 05 §10.4.
-      app.startDraining();
-      options.realtime?.gateway.shutdown();
-      await server.shutdown();
-      await mediaProcessor?.stop();
-      await mediaRetention?.stop();
+      await drainServer({
+        app,
+        gateway: options.realtime?.gateway,
+        state: deployState,
+        logger,
+        hooks: {
+          ...options.deploy?.hooks,
+          // The media jobs use the database, so they stop before it closes.
+          finish: async () => {
+            await mediaProcessor?.stop();
+            await mediaRetention?.stop();
+            await options.deploy?.hooks?.finish?.();
+          },
+        },
+        stopHttp: () => server.shutdown(),
+        options: options.deploy?.drain,
+      });
       s3?.close();
       logger.info("server.stopped");
     },

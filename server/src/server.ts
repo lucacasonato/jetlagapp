@@ -21,6 +21,17 @@ import {
   upgradeToGateway,
 } from "./realtime/mod.ts";
 import { recordHttpDuration } from "./metrics.ts";
+import {
+  type DeadlineSource,
+  deployReadiness,
+  type DeployState,
+  readinessJson,
+} from "./deploy/mod.ts";
+import { zDuration, zInstant } from "@jetlag/time";
+import { z } from "zod";
+
+/** What `Retry-After` says while the server drains (05 §10.4 step 3.1). */
+const RETRY_AFTER_SECONDS = "5";
 
 /** Throws if the dependency isn't usable. SRV-02 adds the SQLite checks. */
 export interface ReadinessCheck {
@@ -51,6 +62,17 @@ export interface AppOptions {
   dev?: DevRoutes | undefined;
   /** Overrides for the API layer. The defaults suit tests and the local stack. */
   api?: Partial<ApiServices>;
+  /**
+   * The deploy gate (05 §10.4). `games` lists what to check, `state` holds the
+   * announcement and the last measured outage. Without a `token` the admin
+   * routes do not exist.
+   * TODO(AUTH-05): admin role and passkey step-up instead of a shared token.
+   */
+  deploy?: {
+    state: DeployState;
+    games(): Iterable<DeadlineSource>;
+    token?: string | undefined;
+  };
 }
 
 export interface App {
@@ -62,8 +84,30 @@ export interface App {
     request: Request,
     info?: { remoteAddr?: { hostname?: string } },
   ): Promise<Response>;
-  /** `/readyz` answers 503 from now on, so the router stops sending traffic (05 §10.4). */
-  startDraining(): void;
+  /**
+   * `/readyz` answers 503 from now on, so the router stops sending traffic.
+   * Writes to `/v1` get `server.restarting` and new sockets are refused
+   * (05 §10.4 step 3.1). Open sockets get the `drain` frame now, or later from
+   * `gateway.drain()` when the caller sequences it (`announce: false`).
+   */
+  startDraining(options?: { announce?: boolean }): void;
+  readonly draining: boolean;
+}
+
+const zPendingBody = z.object({
+  expectedAt: zInstant,
+  expectedDowntime: zDuration,
+});
+
+/** Constant-time comparison of two strings. */
+function sameSecret(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  }
+  return diff === 0;
 }
 
 const json = (body: unknown, status = 200): Response =>
@@ -94,6 +138,9 @@ export function createApp(options: AppOptions): App {
           : () => Promise.resolve(null),
       },
       ...(options.realtime ? { catchup: options.realtime.catchup } : {}),
+      ...(options.deploy
+        ? { deployPending: () => options.deploy!.state.pending }
+        : {}),
       rateLimiter: options.auth?.rateLimiter ?? unlimitedRateLimiter,
       // TODO(SRV-02): the SQLite store.
       idempotency: new MemoryIdempotencyStore(),
@@ -101,6 +148,7 @@ export function createApp(options: AppOptions): App {
       ...options.api,
     },
   });
+  const clock = options.api?.clock ?? systemClock;
   let draining = false;
 
   async function readyz(): Promise<Response> {
@@ -123,6 +171,68 @@ export function createApp(options: AppOptions): App {
       { status: ok ? "ready" : "unavailable", checks: results },
       ok ? 200 : 503,
     );
+  }
+
+  /** The deploy gate's admin routes. Only called when a token is configured. */
+  async function admin(
+    request: Request,
+    pathname: string,
+  ): Promise<{ route: string; response: Response }> {
+    const deploy = options.deploy!;
+    const given = /^Bearer (.+)$/.exec(
+      request.headers.get("authorization") ?? "",
+    );
+    if (given === null || !sameSecret(given[1]!, deploy.token!)) {
+      return {
+        route: "admin.denied",
+        response: api.problem(request, "auth.unauthenticated"),
+      };
+    }
+    if (pathname === "/admin/deploy-readiness" && request.method === "GET") {
+      const report = deployReadiness(deploy.games(), clock.now());
+      const { pending, lastOutage } = deploy.state;
+      return {
+        route: "admin.deploy_readiness",
+        response: json(
+          readinessJson(report, { draining, pending, lastOutage }),
+        ),
+      };
+    }
+    if (pathname === "/admin/deploy-pending") {
+      if (request.method === "DELETE") {
+        deploy.state.clearPending();
+        return { route: "admin.deploy_pending", response: json({}) };
+      }
+      if (request.method === "PUT") {
+        const body = zPendingBody.safeParse(
+          await request.json().catch(() => null),
+        );
+        if (!body.success) {
+          return {
+            route: "admin.deploy_pending",
+            response: api.problem(request, "request.invalid"),
+          };
+        }
+        deploy.state.announce(body.data);
+        logger.info("deploy.announced", {
+          expectedAt: body.data.expectedAt,
+          expectedDowntime: body.data.expectedDowntime,
+        });
+        return {
+          route: "admin.deploy_pending",
+          response: json({
+            expectedAt: body.data.expectedAt.toString({
+              fractionalSecondDigits: 3,
+            }),
+            expectedDowntime: body.data.expectedDowntime.toString(),
+          }),
+        };
+      }
+    }
+    return {
+      route: "admin.unmatched",
+      response: api.problem(request, "route.method_not_allowed"),
+    };
   }
 
   /** Returns the route label for logs, or `null` for the health routes (not logged). */
@@ -174,6 +284,19 @@ export function createApp(options: AppOptions): App {
     if (options.dev && pathname.startsWith("/internal/dev/")) {
       const response = await options.dev.handle(request);
       if (response) return { route: "dev", response };
+    }
+    if (pathname.startsWith("/admin/") && options.deploy?.token) {
+      return await admin(request, pathname);
+    }
+    if (
+      draining && pathname.startsWith("/v1/") && !readOnly &&
+      request.method !== "OPTIONS"
+    ) {
+      // Intents are refused with a retryable problem. The client keeps them
+      // queued under their idempotency keys (05 §10.4).
+      const response = api.problem(request, "server.restarting");
+      response.headers.set("retry-after", RETRY_AFTER_SECONDS);
+      return { route: "draining", response };
     }
     const builds = options.mapBuilds;
     if (builds && pathname.startsWith("/internal/map-builds")) {
@@ -295,9 +418,12 @@ export function createApp(options: AppOptions): App {
 
   return {
     handler,
-    startDraining() {
+    startDraining({ announce = true } = {}) {
       draining = true;
-      options.realtime?.gateway.drain();
+      if (announce) options.realtime?.gateway.drain();
+    },
+    get draining() {
+      return draining;
     },
   };
 }

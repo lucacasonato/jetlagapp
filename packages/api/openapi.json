@@ -26,6 +26,23 @@
                     "serverTime": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "deployPending": {
+                      "type": "object",
+                      "properties": {
+                        "expectedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "expectedDowntime": {
+                          "type": "string",
+                          "format": "duration"
+                        }
+                      },
+                      "required": [
+                        "expectedAt",
+                        "expectedDowntime"
+                      ]
                     }
                   },
                   "required": [
@@ -3277,7 +3294,8 @@
               "media.not_found",
               "media.unavailable",
               "server.internal",
-              "server.unavailable"
+              "server.unavailable",
+              "server.restarting"
             ]
           },
           "params": {
@@ -3362,7 +3380,8 @@
                     "media.not_found",
                     "media.unavailable",
                     "server.internal",
-                    "server.unavailable"
+                    "server.unavailable",
+                    "server.restarting"
                   ]
                 },
                 "params": {

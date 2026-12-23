@@ -102,6 +102,16 @@ export interface Config {
    * 503.
    */
   auth?: AuthConfig;
+  /**
+   * Bearer token of the deploy gate's admin routes (05 §10.4). Unset: the
+   * routes do not exist. A sealed variable.
+   */
+  deployToken?: string;
+  /**
+   * Seconds Railway gives this process between SIGTERM and SIGKILL
+   * (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`). The drain has to finish inside.
+   */
+  drainSeconds: number;
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
 }
@@ -213,6 +223,11 @@ const envSchema = z.object({
   PASSKEY_ORIGINS: z.string().min(1).optional(),
   TRUSTED_PROXY_HOPS: z.string().regex(/^\d+$/, "must be an integer")
     .transform(Number).pipe(z.number().int().min(0).max(10)).optional(),
+  DEPLOY_TOKEN: z.string().min(16, "needs at least 16 characters").optional(),
+  RAILWAY_DEPLOYMENT_DRAINING_SECONDS: z.string().regex(
+    /^\d+$/,
+    "must be an integer",
+  ).transform(Number).pipe(z.number().int().min(1).max(3600)).default(30),
   OTEL_DENO: z.string().optional(),
 });
 
@@ -504,6 +519,10 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       }
       : undefined,
     ...(s3 && { s3 }),
+    ...(parsed.DEPLOY_TOKEN !== undefined && {
+      deployToken: parsed.DEPLOY_TOKEN,
+    }),
+    drainSeconds: parsed.RAILWAY_DEPLOYMENT_DRAINING_SECONDS,
     push,
     ...(auth && { auth }),
     otelEnabled: parsed.OTEL_DENO === "true",

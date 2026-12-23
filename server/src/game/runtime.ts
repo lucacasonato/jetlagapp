@@ -15,7 +15,7 @@ import type { Logger } from "../log.ts";
 import { GameActor } from "./actor.ts";
 import type { ActorDeps } from "./actor.ts";
 import type { GameDefinition } from "./definition.ts";
-import { Heartbeat } from "./heartbeat.ts";
+import { Heartbeat, type OutageWindow } from "./heartbeat.ts";
 import type { Scheduler } from "./scheduler.ts";
 
 export interface RuntimeOptions<S, I extends Intent, E extends DomainEvent> {
@@ -33,6 +33,8 @@ export interface BootReport {
   games: number;
   /** The downtime that was applied, if there was any. */
   outage?: Temporal.Duration;
+  /** The same downtime as a window: last heartbeat to boot. */
+  window?: OutageWindow;
 }
 
 export class GameRuntime<S, I extends Intent, E extends DomainEvent> {
@@ -89,7 +91,7 @@ export class GameRuntime<S, I extends Intent, E extends DomainEvent> {
 
     const report: BootReport = {
       games: ids.length,
-      ...(window === undefined ? {} : { outage: window.length }),
+      ...(window === undefined ? {} : { outage: window.length, window }),
     };
     logger?.info("game.boot", {
       games: report.games,

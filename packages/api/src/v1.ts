@@ -1,6 +1,6 @@
 // The v1 contract. Resource routes (05 §4.2) are added by the tasks that own
 // them.
-import { zInstant } from "@jetlag/time";
+import { zDuration, zInstant } from "@jetlag/time";
 import { z } from "zod";
 import {
   pushRegistration,
@@ -27,6 +27,11 @@ export const contract = defineContract({
       output: z.object({
         version: z.string(),
         serverTime: zInstant,
+        /** A deploy is announced: show "Brief server update" (05 §10.4). */
+        deployPending: z.object({
+          expectedAt: zInstant,
+          expectedDowntime: zDuration,
+        }).optional(),
       }),
     }),
   },

@@ -8,6 +8,7 @@ import {
 } from "./db/mod.ts";
 import type { Storage } from "./db/mod.ts";
 import { createTimeSource, gameDefinition, GameRuntime } from "./game/mod.ts";
+import { checkpointAndClose, recordBootOutage } from "./deploy/mod.ts";
 import { Logger } from "./log.ts";
 import {
   RealtimeGateway,
@@ -63,7 +64,7 @@ async function main(): Promise<void> {
       throw new Error("game.config_unavailable");
     }),
   });
-  await games.start();
+  const boot = await games.start();
 
   const streams = new StreamStore(storage.main);
   const directory = runtimeDirectory(games, (state) => state);
@@ -83,6 +84,15 @@ async function main(): Promise<void> {
     readiness: storageReadiness(storage),
     clock: time.clock,
     storage,
+    deploy: {
+      games: () => games.loaded.values(),
+      hooks: {
+        // The last heartbeat is written here, so the outage window starts
+        // when writes are refused (05 §10.4).
+        quiesce: () => games.stop(),
+        finish: () => checkpointAndClose(storage, logger),
+      },
+    },
     realtime: {
       gateway,
       catchup: new StreamCatchup({ games: directory, members, streams }),
@@ -105,12 +115,26 @@ async function main(): Promise<void> {
       to: storage.migrations[database].to,
     });
   }
+  recordBootOutage({
+    window: boot.window,
+    readyAt: time.clock.now(),
+    state: server.deploy,
+    logger: server.logger,
+  });
   startEventLoopMonitor();
+  let stopping = false;
   const stop = () => {
-    server.shutdown().then(() => games.stop()).then(() => {
-      storage.close();
-      Deno.exit(0);
-    });
+    if (stopping) return;
+    stopping = true;
+    // Railway kills the process `drainSeconds` after SIGTERM. Exit before
+    // that, so Litestream still gets to send its last sync (05 §10.4).
+    const limit = Math.max(5, config.drainSeconds - 8) * 1000;
+    const watchdog = setTimeout(() => {
+      server.logger.error("server.drain_timeout");
+      Deno.exit(1);
+    }, limit);
+    Deno.unrefTimer(watchdog);
+    server.shutdown().then(() => Deno.exit(0), () => Deno.exit(1));
   };
   Deno.addSignalListener("SIGTERM", stop);
   Deno.addSignalListener("SIGINT", stop);
