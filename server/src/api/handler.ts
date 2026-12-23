@@ -91,6 +91,42 @@ export function clientKeyOf(
   return peer === undefined || peer === "" ? "unknown" : peer;
 }
 
+/**
+ * The request body, or `null` if it is bigger than `max`. Reads from a clone,
+ * so the handler can still read the original.
+ */
+async function readBody(
+  request: Request,
+  max: number | undefined,
+): Promise<Uint8Array | null> {
+  if (max === undefined) {
+    return new Uint8Array(await request.clone().arrayBuffer());
+  }
+  const declared = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > max) return null;
+  const reader = request.clone().body?.getReader();
+  if (reader === undefined) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 /** `/v1/rooms/{roomId}` as a matcher for paths. */
 function pathMatcher(httpPath: string): RegExp {
   const source = httpPath.split("/").map((segment) =>
@@ -125,6 +161,7 @@ export function createApiHandler(options: {
   const matchers = routes.map((r) => ({
     method: r.method,
     pattern: pathMatcher(r.httpPath),
+    maxBodyBytes: r.maxBodyBytes,
   }));
 
   const handler = new OpenAPIHandler<ApiContext>(router, {
@@ -179,6 +216,16 @@ export function createApiHandler(options: {
     const principal = await services.authenticator.authenticate(request)
       .catch(() => null);
     const readOnly = request.method === "GET" || request.method === "HEAD";
+    const limit = matchers.find((m) =>
+      m.method === request.method && m.pattern.test(url.pathname)
+    )?.maxBodyBytes;
+    const body = readOnly ? null : await readBody(request, limit);
+    if (!readOnly && body === null) {
+      return finish(
+        problemResponse(coreOfCode("request.too_large"), info),
+        "unmatched",
+      );
+    }
     const state: RequestState = {
       replayed: false,
       route: null,
@@ -198,9 +245,9 @@ export function createApiHandler(options: {
         method: request.method,
         idempotencyKey: request.headers.get("idempotency-key"),
         headers: request.headers,
-        fingerprint: readOnly ? null : await sha256Hex([
+        fingerprint: body === null ? null : await sha256Hex([
           `${request.method} ${url.pathname}${url.search}\n`,
-          new Uint8Array(await request.clone().arrayBuffer()),
+          body,
         ]),
       },
       state,

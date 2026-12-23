@@ -104,6 +104,7 @@ const PUBLIC_ROUTES = [
   "POST /v1/auth/passkey/authenticate/verify",
   "POST /v1/auth/refresh",
   "POST /v1/auth/social/nonce",
+  "POST /v1/telemetry/errors",
 ];
 
 test("the Policy type and the runtime schema agree", () => {

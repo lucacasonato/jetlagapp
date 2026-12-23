@@ -11,6 +11,7 @@ import { z } from "zod";
 export const PROBLEMS = {
   "request.malformed": { status: 400, type: "bad-request" },
   "request.invalid": { status: 422, type: "validation" },
+  "request.too_large": { status: 413, type: "bad-request" },
   "idempotency.key_missing": { status: 400, type: "bad-request" },
   "idempotency.key_invalid": { status: 400, type: "bad-request" },
   "idempotency.key_reused": { status: 422, type: "idempotency" },

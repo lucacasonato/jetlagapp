@@ -47,6 +47,7 @@ const MAIN_TABLES = [
 ];
 
 const EPHEMERAL_TABLES = [
+  "client_errors",
   "email_outbox",
   "heartbeat",
   "location_latest",

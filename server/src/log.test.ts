@@ -94,3 +94,25 @@ Deno.test("span attribute scrubbing drops coordinates", () => {
     { "game.id": "g1", "http.route": "/x" },
   );
 });
+
+Deno.test("span attribute scrubbing cleans text, URLs and query attributes", () => {
+  assertEquals(
+    scrubAttributes({
+      "url.full": "https://api.example/v1/x?token=abc&lat=35.1234567#f",
+      "url.query": "token=abc",
+      "user.email": "luca@example.com",
+      "http.route": "/v1/games/{gameId}",
+      "game.id": "g1",
+      "retries": 3,
+      "paths": ["/a?token=abcdefgh", "/b"],
+    }),
+    {
+      "url.full": "https://api.example/v1/x",
+      "user.email": "[email]",
+      "http.route": "/v1/games/{gameId}",
+      "game.id": "g1",
+      "retries": 3,
+      "paths": ["/a", "/b"],
+    },
+  );
+});

@@ -330,6 +330,16 @@ export const router = os.router({
       )
     ),
   },
+  telemetry: {
+    errors: os.telemetry.errors.handler(async ({ input, context }) => {
+      const { principal } = context;
+      const accepted = await context.services.errors.ingest(input, {
+        clientKey: context.clientKey,
+        ...(principal === null ? {} : { userId: principal.userId }),
+      });
+      return { accepted };
+    }),
+  },
   admin: {
     unlock: {
       import: os.admin.unlock.import.handler(({ context, input }) => {
@@ -394,6 +404,25 @@ export const router = os.router({
       geo: os.admin.games.geo.handler(({ context, input }) => {
         const { games, id } = gamesAdminOf(context);
         return gameRefusals(() => games.geo(id, input.gameId));
+      }),
+    },
+    // TODO(CLI-01): the `/admin/errors` page (list, resolved sample stack,
+    // "resolved in release X" marker). There is no web app or admin area yet,
+    // so only these endpoints exist. They are what the page will call.
+    errors: {
+      list: os.admin.errors.list.handler(({ input, context }) =>
+        context.services.errors.list(input.limit, input.cursor)
+      ),
+      get: os.admin.errors.get.handler(async ({ input, context }) => {
+        const { errors } = context.services;
+        const row = await errors.detail(input.fingerprint);
+        if (row === null) throw problem("route.not_found");
+        return {
+          ...errors.summary(row),
+          sample: row.sample,
+          symbolication: row.symbolication,
+          stack: row.stack,
+        };
       }),
     },
   },

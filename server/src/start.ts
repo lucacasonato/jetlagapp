@@ -26,6 +26,7 @@ import { PipelineClient } from "./maps/pipeline-client.ts";
 import type { RealtimeGateway, StreamCatchup } from "./realtime/mod.ts";
 import type { RoomService } from "./rooms/mod.ts";
 import { createApp } from "./server.ts";
+import { SqliteClientErrorStore } from "./telemetry/mod.ts";
 import type { App, ReadinessCheck } from "./server.ts";
 
 export interface RunningServer {
@@ -170,6 +171,12 @@ export function startServer(
     mapBuilds,
     ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
     dev: localOnly ? new DevRoutes({ clock, sim: options.sim }) : undefined,
+    ...(options.storage === undefined
+      ? {}
+      : { errorStore: new SqliteClientErrorStore(options.storage.ephemeral) }),
+    // TODO(SRV-07a): the separate `symbols` bucket. Until the S3 driver exists
+    // the maps are read from the one blob store.
+    symbols: drivers.blob,
     api: {
       clock,
       trustedProxyHops: config.trustedProxyHops,

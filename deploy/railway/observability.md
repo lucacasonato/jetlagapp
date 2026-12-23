@@ -69,3 +69,65 @@ be reached from Railway, then:
     create-webhook url=https://<relay>/alert
     update-webhook ... headers Authorization
     test-webhook ...
+
+## Scrubbing Deno's own spans (PLAT-09)
+
+Deno's built-in spans for `Deno.serve` and `fetch` record `url.full`, `url.path`
+and `url.query`. Deno has no span processor or switch to change that. Setting
+the attribute again on the active span does not help either: the export then
+holds both the old and the new value (checked against a local collector on Deno
+2.9.5). Tokens, coordinates and signed URLs can be in a URL, so exported spans
+go through a relay.
+
+- `tools/otlp-scrub` is a small process (`/app/jetlag-otlp-scrub`, compiled
+  without `OTEL_DENO`, so it does not trace itself). It listens on
+  `127.0.0.1:4318`, drops `url.query` and `url.fragment`, cleans `url.full`,
+  `url.path` and every other string attribute with `@jetlag/api/scrub` (tokens,
+  emails, IPs, coordinates, query strings), drops geo keys, and forwards to the
+  collector with its headers.
+- `start-api.sh` always points the api exporter at the relay (`127.0.0.1:4318`,
+  `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`) and starts the relay when
+  `OTEL_EXPORTER_OTLP_ENDPOINT` is set. It fails closed: if the relay isn't
+  running, can't read a body (it answers 415 to anything but JSON) or can't
+  deliver (collector refuses JSON, is down, returns 4xx/5xx), the spans are
+  dropped. Nothing is ever sent to Railway unscrubbed, and there is no setting
+  that does that.
+- Failures are counted and logged as one `otlp_scrub.forward_failed` line per
+  minute at most (`reason`, `status`, `failures` since the last line,
+  `totalFailures`). Query it with
+  `logs{service=api @event=otlp_scrub.forward_failed}`.
+- Kill switch: `OTLP_EXPORT=off` on `api` sets all three OTel exporters to
+  `none`, so nothing is exported at all.
+- Custom spans (`withSpan`) are also scrubbed when created
+  (`server/src/otel.ts`).
+- `tools/otlp-scrub/src/e2e.test.ts` runs a real Deno process with
+  `OTEL_DENO=true` against the relay and a fake collector and checks that
+  nothing sensitive arrives. A control run without the relay checks that the
+  same spans do carry the secrets, so the test shows the relay is what scrubs.
+
+Not verified on Railway: that its collector accepts OTLP/JSON (the OTLP spec
+requires protobuf, JSON is optional), and which endpoint variables it injects.
+The relay assumes one base endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT`) with the
+standard `/v1/traces`, `/v1/metrics` and `/v1/logs` paths. After the next
+staging deploy check that spans still show up
+(`railql-query: spans{service=api}`) and look for `otlp_scrub.forward_failed`
+lines. If the collector refuses JSON, no spans arrive until the plan owner picks
+a way forward: a relay that re-encodes to protobuf, or `OTLP_EXPORT=off`.
+
+## Client errors (PLAT-09)
+
+- `POST /v1/telemetry/errors`: public, 64 KB body, 20 reports per batch, 30
+  reports/min per `deviceId`, 300/min per /24 (/48), sampling per fingerprint
+  above 1000/min. Scrubbed again on receipt, stored in `client_errors`
+  (`ephemeral.db`), logged as `@event=client_error`.
+- Source maps: the web build runs
+  `deno task symbols:upload-js --dir <dist>
+  --bundle-id <id>` with
+  `SYMBOLS_ENDPOINT`, `SYMBOLS_BUCKET`, `SYMBOLS_ACCESS_KEY_ID`,
+  `SYMBOLS_SECRET_ACCESS_KEY` (and `SYMBOLS_REGION`). Maps land in `symbols`
+  under `js/{bundleId}/{path}.map` and are removed from the build output. Build
+  with `sourcemap: "hidden"`.
+- `GET /admin/errors` and `GET /admin/errors/{fingerprint}` (admin scope
+  `errors`) list fingerprints and return the sample stack resolved through the
+  maps. Until the S3 driver exists (SRV-07a) the api reads maps from its one
+  blob store.

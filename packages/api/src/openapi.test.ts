@@ -19,6 +19,8 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
   const doc = await generateOpenApi(contract, OPENAPI_INFO) as Json;
   expect(doc["openapi"]).toMatch(/^3\.1\./);
   expect(Object.keys(doc["paths"]).sort()).toEqual([
+    "/admin/errors",
+    "/admin/errors/{fingerprint}",
     "/admin/games/{gameId}",
     "/admin/games/{gameId}/events",
     "/admin/games/{gameId}/geo-check",
@@ -66,6 +68,7 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
     "/v1/rooms/{roomId}/teams/shuffle",
     "/v1/rooms/{roomId}/teams/{teamId}",
     "/v1/server/status",
+    "/v1/telemetry/errors",
     "/v1/unlock/challenges",
     "/v1/unlock/challenges/{id}/answer",
     "/v1/unlock/editions",
@@ -138,7 +141,7 @@ test("every operation carries its policy and problem responses", async () => {
       expect(op["x-policy"]).toBeDefined();
       expect(op["security"]).toBeDefined();
       for (const [status, response] of Object.entries<Json>(op["responses"])) {
-        if (status === "200") continue;
+        if (status.startsWith("2")) continue;
         expect(Object.keys(response["content"]), status).toEqual([
           "application/problem+json",
         ]);

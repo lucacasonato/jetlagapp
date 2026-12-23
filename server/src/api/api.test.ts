@@ -10,6 +10,7 @@ import { PolicyConfigError } from "./policy.ts";
 import {
   createHarness,
   createTestRouter,
+  memoryErrorTelemetry,
   testContract,
   verifiedUser,
 } from "./testing.ts";
@@ -618,8 +619,10 @@ Deno.test("startup fails for a policy the services can't enforce", () => {
 });
 
 function createHarnessServices() {
+  const clock = new FakeClock(Temporal.Instant.from("2026-12-23T10:00:00Z"));
   return {
-    clock: new FakeClock(Temporal.Instant.from("2026-12-23T10:00:00Z")),
+    clock,
+    errors: memoryErrorTelemetry(clock),
     version: "test",
     authenticator: { authenticate: () => Promise.resolve(null) },
     access: {
