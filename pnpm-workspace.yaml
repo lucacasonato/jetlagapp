@@ -4,5 +4,6 @@ packages:
   - server
   - tools/dev-stack
   - tools/i18n
+  - deploy/railway
 allowBuilds:
   esbuild: false
