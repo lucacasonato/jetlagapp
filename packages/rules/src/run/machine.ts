@@ -89,6 +89,21 @@ import {
   stationObligation,
   type ZoneVersion,
 } from "./state.ts";
+import {
+  cancelOpenQuestions,
+  decideQuestionIntent,
+  dueQuestionDrafts,
+  evolveQuestionEvent,
+  questionDeadlines,
+  questionOutageGrace,
+} from "../questions/engine.ts";
+import type { QuestionPorts } from "../questions/ports.ts";
+import {
+  QUESTION_INTENT_TYPES,
+  type QuestionEvent,
+  type QuestionIntent,
+  questionVisibility,
+} from "../questions/state.ts";
 
 const cmp = Temporal.Instant.compare;
 
@@ -106,6 +121,10 @@ export interface StationPort {
 
 const GAME_EVENT_TYPES: ReadonlySet<string> = new Set(
   Object.keys(gameLifecycleVisibility),
+);
+
+const QUESTION_EVENT_TYPES: ReadonlySet<string> = new Set(
+  Object.keys(questionVisibility),
 );
 
 const runVis = createVisibility<RunEvent>(runVisibility);
@@ -253,7 +272,7 @@ export function runHiderClock(
 }
 
 /**
- * The gate every seeker question passes first (hook for RULES-06): no
+ * The gate every seeker question passes first (used by RULES-06): no
  * questions during planning or the hiding period (E-39), and none while the
  * hider has not declared a station, for at most `DECLARE_STATION_GRACE` of
  * game clock after seeking starts (E-1). Returns the rejection, or `null`.
@@ -328,8 +347,11 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           abortReason: null,
           deck: emptyDeck(),
           scoring: emptyScoring(),
-          // TODO(RULES-08): Move windows. TODO(RULES-06): overdue questions.
+          // TODO(RULES-08): Move windows. Overdue questions come from the
+          // question events (RULES-06).
           exclusions: { moveWindows: [], overdueQuestions: [] },
+          questions: [],
+          thermometer: null,
         }],
       };
 
@@ -419,12 +441,13 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
       }));
 
     case "HiderFoundConfirmed":
-      return updateRun(state, id, (r) => ({
-        ...r,
-        phase: "settlement",
-        endedAt: at,
-        endReason: event.payload.via === "hard_out" ? "hard_out" : "found",
-      }));
+      return updateRun(state, id, (r) =>
+        cancelOpenQuestions({
+          ...r,
+          phase: "settlement",
+          endedAt: at,
+          endReason: event.payload.via === "hard_out" ? "hard_out" : "found",
+        }, at));
 
     case "HiderFoundDisputed":
       // The claim is gone and the clock counts as never stopped (§2.4).
@@ -437,13 +460,14 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
       }));
 
     case "RunHardOutSettled":
-      return updateRun(state, id, (r) => ({
-        ...r,
-        phase: "settlement",
-        stoppedAt: event.payload.stoppedAt,
-        endedAt: at,
-        endReason: "hard_out",
-      }));
+      return updateRun(state, id, (r) =>
+        cancelOpenQuestions({
+          ...r,
+          phase: "settlement",
+          stoppedAt: event.payload.stoppedAt,
+          endedAt: at,
+          endReason: "hard_out",
+        }, at));
 
     case "RunScored":
       return updateRun(state, id, (r) => ({
@@ -457,13 +481,14 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
       }));
 
     case "RunAborted":
-      return updateRun(state, id, (r) => ({
-        ...r,
-        phase: "aborted",
-        endedAt: at,
-        endReason: "aborted",
-        abortReason: event.payload.reason,
-      }));
+      return updateRun(state, id, (r) =>
+        cancelOpenQuestions({
+          ...r,
+          phase: "aborted",
+          endedAt: at,
+          endReason: "aborted",
+          abortReason: event.payload.reason,
+        }, at));
   }
 }
 
@@ -474,6 +499,9 @@ function evolve(state: PlayState, event: PlayEvent): PlayState {
       ...state,
       game: gameMachine.evolve(state.game, event as GameLifecycleEvent),
     };
+  }
+  if (QUESTION_EVENT_TYPES.has(event.type)) {
+    return evolveQuestionEvent(state, event as QuestionEvent);
   }
   return evolveRun(state, event as RunEvent);
 }
@@ -588,10 +616,16 @@ function announce(runId: RunId, state: PlayState): Draft[] {
     : [];
 }
 
+/**
+ * `ports.cards` is what the deck and scoring need (RULES-07). `ports.questions`
+ * is what the questions engine needs from the geo engine and from the curses
+ * (RULES-06). Without them, those intents are rejected.
+ */
 function createPlayMachine(
   stations: StationPort,
-  cards?: CardsPort,
+  ports: { cards?: CardsPort; questions?: QuestionPorts } = {},
 ): PlayMachine {
+  const { cards, questions } = ports;
   const zoneOf = (
     state: PlayState,
     run: RunRecord,
@@ -617,23 +651,34 @@ function createPlayMachine(
     if (intent.type === "ClockTick") return onTick(state, intent, ctx);
     if (intent.type === "StartGame") return startGame(state, intent, ctx);
     if (intent.type === "OutageGrace") {
-      // One downtime window moves two things: the found-claim auto-confirm
-      // (run machine, PLAN R15) and the open pick and settlement windows
-      // (cards, PLAN R15). Both read the same state, so their events combine.
+      // One downtime window moves three things: the found-claim auto-confirm
+      // (run machine), the open pick and settlement windows (cards) and the
+      // answer deadlines (questions), all PLAN R15. They read the same state,
+      // so their events combine.
       const runs = decideRun(state, intent as RunIntent, ctx);
       if (!runs.ok) return runs;
+      const outage = intent.payload as {
+        from: Temporal.Instant;
+        to: Temporal.Instant;
+      };
+      const asked = questionOutageGrace(state, outage);
       const cardsDecision = decideCards(
         state,
         intent as Parameters<typeof decideCards>[1],
         ctx,
         cards,
       );
+      const answers = asked.ok ? asked.events : [];
       if (!cardsDecision.ok) {
         return cardsDecision.error.code === "error.no_active_run"
-          ? runs
+          ? accept<PlayEvent>(...runs.events, ...answers)
           : cardsDecision;
       }
-      return accept<PlayEvent>(...runs.events, ...cardsDecision.events);
+      return accept<PlayEvent>(
+        ...runs.events,
+        ...cardsDecision.events,
+        ...answers,
+      );
     }
     if (RUN_INTENT_TYPES.has(intent.type)) {
       return decideRun(state, intent as RunIntent, ctx);
@@ -644,6 +689,16 @@ function createPlayMachine(
         intent as Parameters<typeof decideCards>[1],
         ctx,
         cards,
+      );
+    }
+    if (QUESTION_INTENT_TYPES.has(intent.type)) {
+      if (questions === undefined) return no("error.questions_unavailable");
+      return decideQuestionIntent(
+        state,
+        intent as QuestionIntent,
+        ctx,
+        questions,
+        questionGate(state, ctx.now),
       );
     }
     return gameMachine.decide(
@@ -1063,7 +1118,12 @@ function createPlayMachine(
       acc.push(...g.events.slice(end));
     }
     // A tick can make several deadlines due, e.g. after a rest.
-    for (let i = 0; i < 8 && runTick(acc, tick, ctx); i++);
+    for (let i = 0; i < 16; i++) {
+      if (runTick(acc, tick, ctx)) continue;
+      const due = dueQuestionDrafts(acc.state, tick);
+      if (due.length === 0) break;
+      acc.push(...due);
+    }
     acc.push(...tickCards(acc.state, tick, ctx, cards));
     return accept<PlayEvent>(...acc.drafts);
   }
@@ -1073,6 +1133,7 @@ function createPlayMachine(
     const d = runDeadline(state);
     if (d !== undefined) out.push(d);
     out.push(...cardsDeadlines(state));
+    out.push(...questionDeadlines(state));
     return out;
   }
 

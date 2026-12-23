@@ -203,4 +203,26 @@ export const notificationPolicy: NotificationPolicy = {
   DuplicateAssigned: quiet,
   SettlementWindowExtended: quiet,
   RunScoreFinalized: inApp,
+
+  // -- Questions (RULES-06) ------------------------------------------------
+  // In-app only for now. TODO(notifications): the deadline reminders and
+  // "question answered: <answer>" pushes (01 §3.4) need `push.question_*`
+  // messages in the catalog first. Computations, provenance and the reward
+  // are hider-only and never carry text (01 §9).
+  ThermometerStarted: inApp,
+  ThermometerCancelled: quiet,
+  QuestionAsked: inApp,
+  QuestionAutoResolved: inApp,
+  AnswerComputed: quiet,
+  QuestionVetoed: { hider_team: () => "inApp", seeker_side: () => null },
+  QuestionRandomized: { hider_team: () => "inApp", seeker_side: () => null },
+  QuestionDeadlinePassed: inApp,
+  // Seekers learn of the overdue answer from QuestionDeadlinePassed.
+  DeadlineReminderDue: { hider_team: () => "inApp", seeker_side: () => null },
+  QuestionAnswered: inApp,
+  QuestionAnswerProvenance: quiet,
+  AssertedAnswerChecked: quiet,
+  QuestionRewardEarned: quiet,
+  QuestionClosed: quiet,
+  QuestionDeadlinesExtended: inApp,
 };

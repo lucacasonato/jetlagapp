@@ -108,6 +108,8 @@ export function runSettingsOf(room: RoomFixture): RunSettings {
     rotations: s.rotations,
     planningAutoStart: s.planningAutoStart,
     announceEndGameToSeekers: s.announceEndGameToSeekers,
+    // Not a room setting yet.
+    randomizeIncludesCustomRadar: false,
   };
 }
 

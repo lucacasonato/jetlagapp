@@ -22,6 +22,12 @@ import type {
   ScoringIntent,
   ScoringState,
 } from "../score/settlement.ts";
+import type {
+  OpenThermometer,
+  QuestionEvent,
+  QuestionIntent,
+  QuestionRecord,
+} from "../questions/state.ts";
 
 export type RunId = Id<"Run">;
 export type StationId = Id<"Station">;
@@ -42,6 +48,8 @@ export interface RunSettings {
   planningAutoStart: boolean;
   /** Tell seekers the end game began (R1). Default off. */
   announceEndGameToSeekers: boolean;
+  /** `radar.choose` may be a Randomize result (01 §4.6). Default off. */
+  randomizeIncludesCustomRadar: boolean;
 }
 
 export function defaultRunSettings(
@@ -55,6 +63,7 @@ export function defaultRunSettings(
     rotations: 1,
     planningAutoStart: true,
     announceEndGameToSeekers: false,
+    randomizeIncludesCustomRadar: false,
     ...over,
   };
 }
@@ -153,12 +162,16 @@ export interface RunRecord {
   endReason: RunEndReason | null;
   /** Why the run was aborted. `null` unless `endReason` is `aborted`. */
   abortReason: "hard_out_void" | "did_not_hide" | "host" | null;
-  /** Typed inputs for the hider clock. Filled by RULES-08 and RULES-06. */
+  /** Typed inputs for the hider clock. Move windows come with RULES-08. */
   exclusions: RunExclusions;
   /** Draw pile, hand and offers (RULES-07). */
   deck: DeckState;
   /** Awards, settlement prompts and the score (RULES-07). */
   scoring: ScoringState;
+  /** Every question asked in this run, oldest first (RULES-06). */
+  questions: readonly QuestionRecord[];
+  /** The thermometer being travelled, if any. */
+  thermometer: OpenThermometer | null;
 }
 
 export interface PlayState {
@@ -328,7 +341,8 @@ export type PlayEvent =
   | GameLifecycleEvent
   | RunEvent
   | DeckEvent
-  | ScoringEvent;
+  | ScoringEvent
+  | QuestionEvent;
 
 // ---------------------------------------------------------------------------
 // Intents. The actor is the intent's membership (`ctx.actor`).
@@ -377,7 +391,8 @@ export type PlayIntent =
   | PlayStartGame
   | RunIntent
   | DeckIntent
-  | ScoringIntent;
+  | ScoringIntent
+  | QuestionIntent;
 
 export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   RunIntent["type"]
