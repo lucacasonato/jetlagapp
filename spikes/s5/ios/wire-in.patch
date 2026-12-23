@@ -1,0 +1,55 @@
+diff --git a/apps/ios/App/App.xcodeproj/project.pbxproj b/apps/ios/App/App.xcodeproj/project.pbxproj
+index c522d63..ebee8a6 100644
+--- a/apps/ios/App/App.xcodeproj/project.pbxproj
++++ b/apps/ios/App/App.xcodeproj/project.pbxproj
+@@ -17,6 +17,7 @@
+ 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
+ 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
+ 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
++		A5C0FFEE00000000000000B1 /* NavChromeSpike.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C0FFEE00000000000000A1 /* NavChromeSpike.swift */; };
+ /* End PBXBuildFile section */
+ 
+ /* Begin PBXFileReference section */
+@@ -31,6 +32,7 @@
+ 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+ 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
+ 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
++		A5C0FFEE00000000000000A1 /* NavChromeSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavChromeSpike.swift; path = ../../../spikes/s5/ios/NavChromeSpike.swift; sourceTree = SOURCE_ROOT; };
+ 		A1B2C3D4E5F6A7B8C9D0E101 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+ 		A1B2C3D4E5F6A7B8C9D0E102 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+ 		A1B2C3D4E5F6A7B8C9D0E103 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+@@ -70,6 +72,7 @@
+ 			isa = PBXGroup;
+ 			children = (
+ 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
++				A5C0FFEE00000000000000A1 /* NavChromeSpike.swift */,
+ 				9575E844302683A6004C1ED7 /* App.swift */,
+ 				50379B222058CBB4000EE86E /* capacitor.config.json */,
+ 				504EC3071FED79650016851F /* AppDelegate.swift */,
+@@ -201,6 +204,7 @@
+ 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
+ 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+ 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
++				A5C0FFEE00000000000000B1 /* NavChromeSpike.swift in Sources */,
+ 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
+ 			);
+ 			runOnlyForDeploymentPostprocessing = 0;
+diff --git a/apps/ios/App/App/CapacitorView.swift b/apps/ios/App/App/CapacitorView.swift
+index 2c00403..c1c3c15 100644
+--- a/apps/ios/App/App/CapacitorView.swift
++++ b/apps/ios/App/App/CapacitorView.swift
+@@ -2,9 +2,11 @@ import SwiftUI
+ import Capacitor
+ 
+ public struct CapacitorView: UIViewControllerRepresentable {
+-    public func makeUIViewController(context: Context) -> CAPBridgeViewController {
+-        CAPBridgeViewController()
++    // TODO(SPK-S5): spike wiring. The container hosts the bridge view controller and a native
++    // UITabBar (spikes/s5/ios/NavChromeSpike.swift). NAT-03 replaces this.
++    public func makeUIViewController(context: Context) -> UIViewController {
++        NavChromeContainerViewController()
+     }
+ 
+-    public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
++    public func updateUIViewController(_ vc: UIViewController, context: Context) {}
+ }

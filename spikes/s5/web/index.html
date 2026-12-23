@@ -1,0 +1,372 @@
+<!doctype html>
+<!-- SPK-S5 spike page. Not production. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>S5 tab bar spike</title>
+    <style>
+    :root {
+      color-scheme: light dark;
+      --wp-inset-bottom: 0px;
+      --wp-inset-duration: 0s;
+      --safe-top: env(safe-area-inset-top);
+      --inset: var(--wp-inset-bottom);
+    }
+    html[data-mode=safeArea] {
+      --inset: env(safe-area-inset-bottom);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      font: 16px -apple-system, system-ui, sans-serif;
+    }
+    body {
+      background: Canvas;
+      color: CanvasText;
+    }
+    #app {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: calc(var(--safe-top) + 8px) 16px 8px;
+      background: color-mix(in srgb, Canvas 85%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, CanvasText 15%, transparent);
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button,
+    input {
+      font: inherit;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+      background: color-mix(in srgb, CanvasText 6%, Canvas);
+      color: inherit;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+    }
+    main {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      /* Content keeps clear of the native bar. The padding follows the native animation. */
+      padding: 12px 16px calc(var(--inset) + 12px);
+      transition: padding-bottom var(--wp-inset-duration) ease-in-out;
+      overscroll-behavior: contain;
+    }
+    .item {
+      padding: 14px;
+      margin: 0 0 8px;
+      border-radius: 12px;
+      color: #111;
+    }
+    #dock {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(var(--inset) + 8px);
+      transition: bottom var(--wp-inset-duration) ease-in-out;
+      height: 44px;
+      border-radius: 12px;
+      background: #e0245e;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+    }
+    #log {
+      font: 11px ui-monospace, monospace;
+      white-space: pre-wrap;
+      margin: 8px 0 0;
+      padding: 8px;
+      border-radius: 8px;
+      background: color-mix(in srgb, CanvasText 8%, Canvas);
+      max-height: 30vh;
+      overflow: auto;
+    }
+    #readout {
+      font: 11px ui-monospace, monospace;
+      margin-top: 6px;
+    }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <h1 id="title">Tab: map</h1>
+        <div class="row">
+          <button id="toggle">Hide bar</button>
+          <button id="mode">Mode: css</button>
+          <button id="auto">Run auto</button>
+        </div>
+        <div id="readout"></div>
+      </header>
+      <main id="main"></main>
+    </div>
+    <div id="dock">Docked on the inset</div>
+
+    <script src="capacitor-core.js"></script>
+    <script>
+    window.addEventListener("error", (e) => {
+      document.getElementById("readout").textContent =
+        `ERR ${e.message} @${e.lineno}`;
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      document.getElementById("readout").textContent = `REJ ${
+        e.reason?.message ?? e.reason
+      }`;
+    });
+    const NavChrome = window.capacitorExports?.registerPlugin("NavChrome");
+    const TABS = [
+      { id: "map", label: "Map", symbol: "map", color: "#bfe3ff" },
+      { id: "cards", label: "Cards", symbol: "rectangle.stack", color: "#ffd9a8" },
+      {
+        id: "chat",
+        label: "Chat",
+        symbol: "bubble.left.and.bubble.right",
+        color: "#d4f5c4",
+        badge: "3",
+      },
+      { id: "me", label: "Me", symbol: "person.crop.circle", color: "#e8d1ff" },
+    ];
+    let current = "map";
+    let mode = "css";
+    let visible = true;
+
+    const $ = (id) => document.getElementById(id);
+    const logLines = [];
+    function log(msg) {
+      const line = `${(performance.now() / 1000).toFixed(3)} ${msg}`;
+      logLines.push(line);
+      if (logLines.length > 60) logLines.shift();
+      $("log").textContent = logLines.join("\n");
+      $("log").scrollTop = 1e9;
+      NavChrome?.log({ msg }).catch(() => {});
+    }
+
+    function render(id) {
+      current = id;
+      const tab = TABS.find((t) => t.id === id);
+      $("title").textContent = `Tab: ${id}`;
+      const main = $("main");
+      main.replaceChildren();
+      for (let i = 1; i <= 40; i++) {
+        const d = document.createElement("div");
+        d.className = "item";
+        d.style.background = tab.color;
+        d.textContent = `${id} item ${i}`;
+        main.append(d);
+      }
+      const input = document.createElement("input");
+      input.id = "field";
+      input.placeholder = "Text input at the bottom of the list";
+      const row = document.createElement("div");
+      row.className = "row";
+      row.append(input);
+      main.append(row);
+      const pre = document.createElement("pre");
+      pre.id = "log";
+      main.append(pre);
+      pre.textContent = logLines.join("\n");
+    }
+
+    function readout() {
+      const probe = document.createElement("div");
+      probe.style.cssText =
+        "position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom)";
+      document.body.append(probe);
+      const envBottom = probe.getBoundingClientRect().height;
+      probe.remove();
+      const vv = window.visualViewport;
+      $("readout").textContent =
+        `env.bottom=${envBottom} var=${
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--wp-inset-bottom",
+          )
+        } ` +
+        `inner=${innerWidth}x${innerHeight} vv=${vv.width.toFixed(0)}x${
+          vv.height.toFixed(0)
+        }@${vv.offsetTop.toFixed(0)}`;
+    }
+
+    async function setVisible(v, animated = true) {
+      visible = v;
+      $("toggle").textContent = v ? "Hide bar" : "Show bar";
+      const t0 = performance.now();
+      await NavChrome.setVisible({ visible: v, animated });
+      log(`setVisible(${v}) round trip ${(performance.now() - t0).toFixed(1)} ms`);
+    }
+
+    // Samples the docked element and the viewport each frame to catch layout jumps.
+    function sampleFrames(label, ms) {
+      return new Promise((resolve) => {
+        const start = performance.now();
+        const dock = $("dock");
+        const main = $("main");
+        const rows = [];
+        function frame(now) {
+          const r = dock.getBoundingClientRect();
+          const vv = window.visualViewport;
+          rows.push({
+            t: now - start,
+            dockBottomGap: r.bottom - vv.offsetTop,
+            inner: innerHeight,
+            mainH: main.clientHeight,
+            scroll: main.scrollTop,
+          });
+          if (now - start < ms) requestAnimationFrame(frame);
+          else {
+            const gaps = rows.map((x) => x.dockBottomGap);
+            const inners = new Set(rows.map((x) => x.inner));
+            let maxStep = 0;
+            for (let i = 1; i < gaps.length; i++) {
+              maxStep = Math.max(maxStep, Math.abs(gaps[i] - gaps[i - 1]));
+            }
+            log(
+              `${label}: frames=${rows.length} gap ${gaps[0].toFixed(1)} -> ${
+                gaps.at(-1).toFixed(1)
+              } maxStep=${maxStep.toFixed(1)} innerHeights=${
+                [...inners].join("/")
+              } mainH ${rows[0].mainH}->${rows.at(-1).mainH} scroll ${
+                rows[0].scroll.toFixed(0)
+              }->${rows.at(-1).scroll.toFixed(0)}`,
+            );
+            resolve(rows);
+          }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function runAuto() {
+      log("auto start");
+      log("metrics " + JSON.stringify(await NavChrome.getMetrics()));
+      for (const m of ["css", "safeArea"]) {
+        mode = m;
+        await NavChrome.setInsetMode({ mode: m });
+        document.documentElement.dataset.mode = m;
+        $("mode").textContent = `Mode: ${m}`;
+        await sleep(300);
+        readout();
+        log(`--- mode ${m} ---`);
+        log($("readout").textContent);
+        // Hide, show.
+        let p = sampleFrames(`${m} hide`, 700);
+        await sleep(50);
+        await setVisible(false);
+        await p;
+        readout();
+        log($("readout").textContent);
+        p = sampleFrames(`${m} show`, 700);
+        await sleep(50);
+        await setVisible(true);
+        await p;
+        readout();
+        // Keyboard.
+        $("field").scrollIntoView({ block: "center" });
+        await sleep(300);
+        p = sampleFrames(`${m} keyboard show`, 1200);
+        await sleep(50);
+        $("field").focus();
+        await p;
+        readout();
+        log($("readout").textContent);
+        log("metrics " + JSON.stringify(await NavChrome.getMetrics()));
+        p = sampleFrames(`${m} keyboard hide`, 1200);
+        await sleep(50);
+        $("field").blur();
+        await p;
+        readout();
+        log($("readout").textContent);
+      }
+      mode = "css";
+      await NavChrome.setInsetMode({ mode });
+      document.documentElement.dataset.mode = mode;
+      $("mode").textContent = "Mode: css";
+      log("auto done");
+    }
+
+    async function init() {
+      render(current);
+      if (!NavChrome) {
+        log("no Capacitor runtime (running in a browser?)");
+        return;
+      }
+      $("toggle").onclick = () => setVisible(!visible);
+      $("mode").onclick = async () => {
+        mode = mode === "css" ? "safeArea" : "css";
+        await NavChrome.setInsetMode({ mode });
+        document.documentElement.dataset.mode = mode;
+        $("mode").textContent = `Mode: ${mode}`;
+      };
+      $("auto").onclick = runAuto;
+      $("main").addEventListener(
+        "click",
+        (e) => log(`click ${e.target.textContent.slice(0, 20)}`),
+      );
+
+      await NavChrome.addListener("tabSelected", (e) => {
+        const nativeToJs = Date.now() - e.ts;
+        const t0 = performance.now();
+        render(e.id);
+        requestAnimationFrame(() => {
+          log(
+            `tab ${e.id}: native->js ${nativeToJs} ms, render->raf ${
+              (performance.now() - t0).toFixed(1)
+            } ms`,
+          );
+        });
+      });
+      window.addEventListener(
+        "navinset",
+        (e) => log(`navinset ${e.detail.bottom}px over ${e.detail.duration}s`),
+      );
+      window.addEventListener(
+        "resize",
+        () => log(`resize ${innerWidth}x${innerHeight}`),
+      );
+
+      const t0 = performance.now();
+      const m = await NavChrome.setTabs({ tabs: TABS, selected: current });
+      log(`setTabs round trip ${(performance.now() - t0).toFixed(1)} ms`);
+      log("metrics " + JSON.stringify(m));
+      readout();
+
+      // Programmatic select (router -> native).
+      window.selectTab = async (id) => {
+        const t = performance.now();
+        await NavChrome.select({ id });
+        render(id);
+        log(`select(${id}) round trip ${(performance.now() - t).toFixed(1)} ms`);
+      };
+      window.runAuto = runAuto;
+      if ((await NavChrome.getMetrics()).args?.includes("--auto")) {
+        setTimeout(runAuto, 800);
+      }
+    }
+    init();
+    </script>
+  </body>
+</html>
