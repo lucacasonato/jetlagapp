@@ -2047,6 +2047,44 @@
       ]
     },
     "members": {
+      "apps/gallery": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@axe-core/playwright@4.14.1",
+            "npm:@playwright/test@1.66.1",
+            "npm:@storybook/addon-a11y@11.1.0",
+            "npm:@storybook/svelte-vite@11.1.0",
+            "npm:@sveltejs/ts-content-mapper@0.2.2",
+            "npm:@sveltejs/vite-plugin-svelte@7.4.0",
+            "npm:@types/node@26.6.12",
+            "npm:storybook@11.1.0",
+            "npm:svelte-check@4.8.2",
+            "npm:svelte@5.63.0",
+            "npm:typescript@7.1.2",
+            "npm:vite@8.4.5"
+          ]
+        }
+      },
+      "apps/native": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@capacitor/android@9.2.1",
+            "npm:@capacitor/cli@9.2.1",
+            "npm:@capacitor/core@9.2.1",
+            "npm:@capacitor/ios@9.2.1",
+            "npm:@capawesome/capacitor-live-update@9.1.0",
+            "npm:@types/node@26.6.12",
+            "npm:vite@8.4.5"
+          ]
+        }
+      },
+      "deploy/railway": {
+        "packageJson": {
+          "dependencies": [
+            "npm:railway@3.26.0"
+          ]
+        }
+      },
       "packages/api": {
         "packageJson": {
           "dependencies": [
@@ -2155,6 +2193,7 @@
             "npm:@opentelemetry/api@1.10.0",
             "npm:@orpc/openapi@1.17.4",
             "npm:@orpc/server@1.17.4",
+            "npm:@simplewebauthn/server@14.2.1",
             "npm:aws4fetch@1.0.20",
             "npm:zod@4.6.7"
           ]

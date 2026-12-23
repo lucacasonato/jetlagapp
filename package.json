@@ -32,5 +32,19 @@
     "eslint": "10.17.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "server",
+    "pipelines/maps/protocol",
+    "pipelines/maps/runner",
+    "tools/backup",
+    "tools/dev-stack",
+    "tools/e2e",
+    "tools/i18n",
+    "tools/lint",
+    "deploy/railway",
+    "workers/media"
+  ]
 }

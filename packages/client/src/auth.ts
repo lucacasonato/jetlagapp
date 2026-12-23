@@ -20,7 +20,7 @@ export type AuthState =
 
 /** Sends `POST /v1/auth/refresh`. The caller supplies the key and may retry with it. */
 export type RefreshCall = (
-  refreshToken: string,
+  refreshToken: string | null,
   idempotencyKey: string,
 ) => Promise<unknown>;
 
@@ -42,7 +42,7 @@ export type WireSession = {
   deviceId: string;
   accessToken: string;
   accessExpiresAt: string;
-  refreshToken: string;
+  refreshToken: string | null;
   refreshExpiresAt: string;
 };
 
@@ -120,8 +120,8 @@ export class AuthSession {
   async #refresh(): Promise<StoredSession> {
     let session = await this.#current();
     if (session === null) throw signedOut();
-    // TODO(AUTH-02): on the web the refresh token is an HttpOnly cookie and
-    // the request body carries none.
+    // On the web the refresh token is an HttpOnly cookie (`refreshToken` is
+    // `null`) and the request body carries none; the browser sends the cookie.
     if (session.refreshAttemptKey === undefined) {
       session = {
         ...session,
