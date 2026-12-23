@@ -99,6 +99,11 @@ export interface GateState {
   } | null;
   clearedAt: Temporal.Instant | null;
   clearedVia: "hider" | "auto" | "timeout" | null;
+  /**
+   * Who the requirement applies to: the human seekers at the cast, plus the
+   * egg when an Egg Partner curse is live (Lemon, Water Weight; E-20).
+   */
+  subjects: number;
 }
 
 export interface TimedState {
@@ -129,6 +134,20 @@ export interface WatchState {
   triggers: number;
 }
 
+/** Hidden Hangman, played outside the app (outcomes are logged). */
+export interface HangmanState {
+  kind: "hangman";
+  /** Seeker losses so far. */
+  losses: number;
+  /** Losses after which the final wait starts (S1/M2/L3). */
+  limit: number;
+  /** The wait after the last loss, then the curse is cleared. */
+  finalWait: Temporal.Duration;
+}
+
+/** Curses cleared by playing a game. Others add their state here. */
+export type SubgameState = HangmanState;
+
 export interface CurseInstance {
   id: CurseId;
   cardId: CardId;
@@ -150,6 +169,7 @@ export interface CurseInstance {
   forfeit: "pending" | "used" | null;
   /** The curse has a rest-of-run effect with no clear of its own. */
   persistent: boolean;
+  subgame: SubgameState | null;
   cooldowns: readonly Cooldown[];
   attempts: readonly CurseAttempt[];
 }
@@ -213,6 +233,7 @@ export type CurseEvent =
     autoClear: ClockTimer | null;
     watch: WatchState | null;
     persistent: boolean;
+    subgame: SubgameState | null;
   }>
   | CEv<"CurseDwellStarted", { curseId: CurseId; by: MembershipId }>
   | CEv<"CurseClearClaimed", {
@@ -237,6 +258,12 @@ export type CurseEvent =
     from: Temporal.Instant;
     to: Temporal.Instant;
     extendBy: Temporal.Duration;
+  }>
+  | CEv<"CurseHangmanLossLogged", {
+    curseId: CurseId;
+    by: MembershipId;
+    /** Total losses after this one. */
+    losses: number;
   }>
   | CEv<"CurseCooldownStarted", {
     curseId: CurseId;
@@ -282,6 +309,7 @@ export const curseVisibility = defineVisibility<CurseEvent>({
   CurseClearConfirmed: PUBLIC,
   CurseClearDisputed: PUBLIC,
   CurseClaimDeadlineExtended: PUBLIC,
+  CurseHangmanLossLogged: PUBLIC,
   CurseCooldownStarted: PUBLIC,
   CurseConstraintSatisfied: PUBLIC,
   CurseCounterDecremented: PUBLIC,
@@ -339,6 +367,14 @@ export type CurseIntent =
     evidence?: readonly CurseEvidence[];
   }>
   | Intent<"StartCurseCooldown", { curseId: CurseId; key: string }>
+  | Intent<"LogHangmanResult", {
+    curseId: CurseId;
+    /**
+     * `seekers_lost`: either side logs a lost game.
+     * `hider_missed_reply`: the hider side admits missing the reply window.
+     */
+    result: "seekers_lost" | "hider_missed_reply";
+  }>
   // Either side.
   | Intent<"ReportWatchFailure", { curseId: CurseId }>;
 
@@ -354,6 +390,7 @@ export const CURSE_INTENT_TYPES: ReadonlySet<string> = new Set<
   "ClaimCurseClear",
   "SatisfyCurseConstraint",
   "StartCurseCooldown",
+  "LogHangmanResult",
   "ReportWatchFailure",
 ]);
 
@@ -431,6 +468,7 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
         watch: p.watch,
         forfeit: p.forfeit ? "pending" : null,
         persistent: p.persistent,
+        subgame: p.subgame,
         cooldowns: [],
         attempts: [],
       };
@@ -499,8 +537,14 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
               clearedAt: at,
               clearedVia: p.via,
             },
-            watch: c.watch !== null && c.watch.status === "pending_gate"
+            watch: c.watch === null
+              ? null
+              : c.watch.status === "pending_gate"
               ? { ...c.watch, status: "active" }
+              // A repeating watch is about the gate's task (Endless Tumble's
+              // rolls): it is spent when the gate clears.
+              : !c.watch.once && c.watch.status === "active"
+              ? { ...c.watch, status: "triggered" }
               : c.watch,
           })),
       );
@@ -540,6 +584,19 @@ export function evolveCurses(state: PlayState, event: CurseEvent): PlayState {
                 ),
               },
             },
+          })),
+      );
+
+    case "CurseHangmanLossLogged":
+      return updateCurses(
+        state,
+        runId,
+        (s) =>
+          mapInstance(s, event.payload.curseId, (c) => ({
+            ...c,
+            subgame: c.subgame === null
+              ? null
+              : { ...c.subgame, losses: event.payload.losses },
           })),
       );
 

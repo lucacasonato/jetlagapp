@@ -20,6 +20,7 @@ import type {
   CurseConditionRequest,
   CursePorts,
 } from "./ports.ts";
+import { checkCastParams } from "./base/params.ts";
 import { lockBlocks, ran } from "./rules.ts";
 import type {
   ConditionInputs,
@@ -348,6 +349,8 @@ export function planCast(a: CastArgs): CastPlan | Rejection {
   // Conditions: computed and classified ones go to the port, asserted ones
   // need the hider's tick (01 §8.1).
   const params = payload.params ?? {};
+  const badParams = checkCastParams(def, params);
+  if (badParams !== null) return badParams;
   const asserted = new Set(payload.assertions ?? []);
   const conditionCosts = costs.flatMap((c) =>
     c.type === "condition"

@@ -242,6 +242,8 @@ export const notificationPolicy: NotificationPolicy = {
   CurseClearConfirmed: inApp,
   CurseClearDisputed: inApp,
   CurseClaimDeadlineExtended: quiet,
+  // A logged hangman loss starts a cooldown the seekers see.
+  CurseHangmanLossLogged: inApp,
   CurseCooldownStarted: inApp,
   CurseConstraintSatisfied: inApp,
   CurseCounterDecremented: inApp,

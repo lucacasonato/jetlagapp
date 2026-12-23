@@ -38,6 +38,14 @@ import {
 } from "../run/state.ts";
 import { createVisibility } from "../visibility.ts";
 import type { QuestionEvent, QuestionIntent } from "../questions/state.ts";
+import {
+  FINAL_WAIT,
+  finalWaitEnd,
+  initialHangman,
+  isHangman,
+  planHangmanResult,
+} from "./base/hangman.ts";
+import { requirementSubjects } from "./base/subjects.ts";
 import { type CastPlan, planCast } from "./cast.ts";
 import { CONSTRAINT_EVIDENCE } from "./hooks.ts";
 import type { CursePorts } from "./ports.ts";
@@ -193,6 +201,7 @@ function initialParts(
   size: PlayState["settings"]["size"],
   now: Temporal.Instant,
   curseId: CurseId,
+  subjects: number,
 ) {
   const out = {
     gate: null as GateState | null,
@@ -201,6 +210,7 @@ function initialParts(
     autoClear: null as CurseInstance["autoClear"],
     watch: null as CurseInstance["watch"],
     persistent: false,
+    subgame: initialHangman(def, size),
   };
   const effects = flatten(def.effects);
   for (const e of effects) {
@@ -222,6 +232,7 @@ function initialParts(
           claim: null,
           clearedAt: null,
           clearedVia: null,
+          subjects,
         };
         break;
       case "next_question_constraint":
@@ -352,6 +363,7 @@ function castEvents(acc: Acc, plan: CastPlan): void {
     acc.state.settings.size,
     acc.ctx.now,
     curseId,
+    requirementSubjects(acc.state),
   );
   acc.deck("DiscardCards", {
     cardIds: [card.id],
@@ -519,11 +531,15 @@ export function decideCurse(
       const g = c.gate;
       if (g === null) return no("error.curse_has_no_gate");
       if (g.status === "cleared") return no("error.curse_gate_cleared");
-      if (g.by !== "seekers_claim_hider_confirms") {
-        // TODO(RULES-10a, RULES-11b): subgame clears.
+      // A won game of hangman is claimed like any other clear.
+      if (g.by !== "seekers_claim_hider_confirms" && !isHangman(c)) {
+        // TODO(RULES-11b): the other subgame clears.
         return no("error.curse_not_claimable");
       }
       if (g.status === "claimed") return no("error.curse_claim_open");
+      if (cooldownRunning(state, c, FINAL_WAIT, ctx.now)) {
+        return no("error.curse_hangman_final_wait");
+      }
       if (intent.type === "StartCurseDwell") {
         if (g.dwell === null) return no("error.curse_has_no_dwell");
         acc.curse("CurseDwellStarted", { curseId: c.id, by: who.id } as never);
@@ -605,6 +621,35 @@ export function decideCurse(
       return finish(acc);
     }
 
+    case "LogHangmanResult": {
+      const c = curseOf(run, intent.payload.curseId);
+      if (c === undefined || c.status !== "active") {
+        return no("error.unknown_curse");
+      }
+      const plan = planHangmanResult(
+        state,
+        c,
+        hider ? "hider_team" : "seeker_side",
+        intent.payload.result,
+        ctx.now,
+      );
+      if ("code" in plan) return no(plan.code, plan.params);
+      if (plan.kind === "clear") {
+        cleared(acc, c, null, "hider", who.id);
+      } else {
+        acc.curse("CurseHangmanLossLogged", {
+          curseId: c.id,
+          by: who.id,
+          losses: plan.losses,
+        } as never);
+        acc.curse("CurseCooldownStarted", {
+          curseId: c.id,
+          ...plan.cooldown,
+        } as never);
+      }
+      return finish(acc);
+    }
+
     case "ReportWatchFailure": {
       const c = curseOf(run, intent.payload.curseId);
       if (c === undefined || c.status !== "active") {
@@ -667,7 +712,11 @@ function cleared(
 
 interface DueDeadline extends Deadline {
   curseId: CurseId;
-  kind: "curse_expiry" | "curse_claim_auto_confirm" | "curse_auto_clear";
+  kind:
+    | "curse_expiry"
+    | "curse_claim_auto_confirm"
+    | "curse_auto_clear"
+    | "curse_hangman_final_wait";
 }
 
 function deadlinesOf(state: PlayState): DueDeadline[] {
@@ -694,6 +743,7 @@ function deadlinesOf(state: PlayState): DueDeadline[] {
         }),
       );
     }
+    add("curse_hangman_final_wait", finalWaitEnd(state, c));
     if (g !== null && g.status !== "cleared" && c.autoClear !== null) {
       add(
         "curse_auto_clear",
@@ -734,6 +784,7 @@ export function tickCurses(
         cleared(acc, c, c.gate.claim?.attemptId ?? null, "auto", null);
         break;
       case "curse_auto_clear":
+      case "curse_hangman_final_wait":
         if (c.gate === null || c.gate.status === "cleared") break;
         cleared(acc, c, null, "timeout", null);
         break;

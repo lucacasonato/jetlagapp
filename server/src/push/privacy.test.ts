@@ -388,6 +388,7 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     autoClear: null,
     watch: null,
     persistent: false,
+    subgame: null,
   },
   CurseDwellStarted: { curseId: CURSE, by: m("cy") },
   CurseClearClaimed: {
@@ -409,6 +410,7 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     to: at,
     extendBy: seconds(60),
   },
+  CurseHangmanLossLogged: { curseId: CURSE, by: m("cy"), losses: 1 },
   CurseCooldownStarted: {
     curseId: CURSE,
     key: "attempt",
