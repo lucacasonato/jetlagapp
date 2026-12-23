@@ -1,0 +1,209 @@
+import { assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { FakeClock, systemClock } from "@jetlag/time";
+import { parseConfig } from "../config.ts";
+import {
+  type BlobStore,
+  createClock,
+  createDrivers,
+  DriverNotImplementedError,
+  FsBlobStore,
+  IdentityError,
+  InvalidBlobKeyError,
+  MemoryBlobStore,
+  MemoryMailer,
+  RecordingPushProvider,
+  StubIdentityProvider,
+} from "./mod.ts";
+
+const bytes = (s: string) => new TextEncoder().encode(s);
+const text = (b: Uint8Array) => new TextDecoder().decode(b);
+
+async function blobStoreSuite(store: BlobStore) {
+  assertEquals(await store.get("a/b.txt"), null);
+  assertEquals(await store.head("a/b.txt"), null);
+
+  const meta = await store.put("a/b.txt", bytes("hello world"), {
+    contentType: "text/plain",
+  });
+  assertEquals(meta, { key: "a/b.txt", size: 11, contentType: "text/plain" });
+  assertEquals(await store.head("a/b.txt"), meta);
+
+  const blob = await store.get("a/b.txt");
+  assertEquals(blob && text(blob.bytes), "hello world");
+  assertEquals(blob?.contentType, "text/plain");
+
+  const part = await store.get("a/b.txt", { offset: 6, length: 5 });
+  assertEquals(part && text(part.bytes), "world");
+  assertEquals(part?.size, 11);
+
+  await store.put("a/c.bin", bytes("x"));
+  await store.put("z.bin", bytes("y"));
+  assertEquals(
+    (await store.head("a/c.bin"))?.contentType,
+    "application/octet-stream",
+  );
+  assertEquals((await store.list("a/")).map((m) => m.key), [
+    "a/b.txt",
+    "a/c.bin",
+  ]);
+  assertEquals((await store.list()).map((m) => m.key), [
+    "a/b.txt",
+    "a/c.bin",
+    "z.bin",
+  ]);
+
+  await store.put("a/b.txt", bytes("new"));
+  assertEquals(text((await store.get("a/b.txt"))!.bytes), "new");
+
+  await store.delete("a/b.txt");
+  assertEquals(await store.get("a/b.txt"), null);
+  await store.delete("a/b.txt");
+
+  for (const key of ["", "../x", "a/../x", "/abs", "a//b", "a\\b", "a/./b"]) {
+    await assertRejects(() => store.put(key, bytes("x")), InvalidBlobKeyError);
+    await assertRejects(() => store.get(key), InvalidBlobKeyError);
+  }
+}
+
+Deno.test("MemoryBlobStore", async () => {
+  await blobStoreSuite(new MemoryBlobStore());
+});
+
+Deno.test("MemoryBlobStore copies bytes on put", async () => {
+  const store = new MemoryBlobStore();
+  const input = bytes("abc");
+  await store.put("k", input);
+  input[0] = 0;
+  assertEquals(text((await store.get("k"))!.bytes), "abc");
+});
+
+Deno.test("FsBlobStore", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "jetlag-blob-" });
+  try {
+    await blobStoreSuite(new FsBlobStore(dir));
+    // Nothing was written outside the root.
+    const names: string[] = [];
+    for await (const e of Deno.readDir(dir)) names.push(e.name);
+    assertEquals(names.sort(), ["a", "z.bin", "z.bin.meta"]);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("FsBlobStore refuses sidecar keys", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "jetlag-blob-" });
+  try {
+    await assertRejects(
+      () => new FsBlobStore(dir).put("x.meta", bytes("x")),
+      InvalidBlobKeyError,
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("MemoryMailer records messages with the clock's time", async () => {
+  const clock = new FakeClock(Temporal.Instant.from("2026-02-03T04:05:06Z"));
+  const mailer = new MemoryMailer(() => clock.now());
+  const first = await mailer.send({
+    to: "a@example.com",
+    subject: "S",
+    text: "T",
+  });
+  clock.advance(Temporal.Duration.from({ seconds: 5 }));
+  const second = await mailer.send({
+    to: "b@example.com",
+    subject: "S2",
+    text: "T2",
+    html: "<p>T2</p>",
+  });
+  assertEquals(first.id, "mail-1");
+  assertEquals(second.id, "mail-2");
+  assertEquals(mailer.sent.map((m) => m.to), [
+    "a@example.com",
+    "b@example.com",
+  ]);
+  assertEquals(mailer.sent[1].sentAt.toString(), "2026-02-03T04:05:11Z");
+  assertEquals(mailer.sent[1].html, "<p>T2</p>");
+});
+
+Deno.test("RecordingPushProvider records pushes and reports delivered", async () => {
+  const clock = new FakeClock(Temporal.Instant.from("2026-01-01T00:00:00Z"));
+  const push = new RecordingPushProvider(() => clock.now());
+  const result = await push.send(
+    { platform: "ios", token: "tok" },
+    {
+      title: "T",
+      body: "B",
+      urgency: "high",
+      collapseId: "q1",
+      ttl: Temporal.Duration.from({ minutes: 5 }),
+    },
+  );
+  assertEquals(result, { status: "delivered" });
+  assertEquals(push.sent.length, 1);
+  assertEquals(push.sent[0].target, { platform: "ios", token: "tok" });
+  assertEquals(push.sent[0].message.collapseId, "q1");
+  assertEquals(push.sent[0].message.ttl?.toString(), "PT5M");
+  assertEquals(push.sent[0].sentAt.toString(), clock.now().toString());
+});
+
+Deno.test("StubIdentityProvider verifies only registered tokens", async () => {
+  const idp = new StubIdentityProvider();
+  const identity = {
+    provider: "google" as const,
+    subject: "sub-1",
+    email: "a@example.com",
+    emailVerified: true,
+  };
+  idp.register("good", identity);
+  assertEquals(await idp.verifyIdToken("google", "good"), identity);
+  await assertRejects(() => idp.verifyIdToken("google", "bad"), IdentityError);
+  await assertRejects(() => idp.verifyIdToken("apple", "good"), IdentityError);
+});
+
+Deno.test("FakeClock is controllable and systemClock moves", () => {
+  const clock = new FakeClock(Temporal.Instant.from("2026-01-01T00:00:00Z"));
+  assertEquals(clock.now().toString(), "2026-01-01T00:00:00Z");
+  clock.advance(Temporal.Duration.from({ hours: 2, minutes: 10 }));
+  assertEquals(clock.now().toString(), "2026-01-01T02:10:00Z");
+  clock.set(Temporal.Instant.from("2027-01-01T00:00:00Z"));
+  assertEquals(clock.now().toString(), "2027-01-01T00:00:00Z");
+
+  const a = systemClock.now();
+  assertEquals(a instanceof Temporal.Instant, true);
+  assertEquals(
+    Temporal.Instant.compare(a, Temporal.Instant.from("2026-01-01T00:00:00Z")),
+    1,
+  );
+});
+
+Deno.test("createDrivers builds local drivers from config", () => {
+  const config = parseConfig({ APP_ENV: "test", CLOCK: "sim" });
+  const clock = createClock(config);
+  assertEquals(clock instanceof FakeClock, true);
+  const drivers = createDrivers(config, clock);
+  assertEquals(drivers.blob instanceof MemoryBlobStore, true);
+  assertEquals(drivers.mailer instanceof MemoryMailer, true);
+  assertEquals(drivers.push instanceof RecordingPushProvider, true);
+  assertEquals(drivers.identity instanceof StubIdentityProvider, true);
+  assertEquals(
+    createClock(parseConfig({ APP_ENV: "test" })) === systemClock,
+    true,
+  );
+});
+
+Deno.test("createDrivers fails clearly for drivers that don't exist yet", () => {
+  const config = parseConfig({
+    APP_ENV: "production",
+    IDP: "real",
+    PUSH: "real",
+    MAIL: "provider",
+    BLOB: "s3",
+  });
+  const error = assertThrows(
+    () => createDrivers(config, systemClock),
+    DriverNotImplementedError,
+  );
+  assertEquals(error.code, "config.driver_not_implemented");
+});

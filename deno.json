@@ -4,11 +4,12 @@
     "@std/assert": "jsr:@std/assert@1.0.19"
   },
   "tasks": {
+    "dev:server": "APP_ENV=local BLOB=fs deno run --watch --allow-net --allow-env --allow-read=.local --allow-write=.local server/src/main.ts",
     "check": "deno task check:fmt && deno task check:lint && deno task check:types && deno task check:test",
     "check:fmt": "deno fmt --check",
     "check:lint": "deno lint",
     "check:types": "deno check packages server tools vitest.config.ts",
-    "check:test": "deno test server tools"
+    "check:test": "deno test --allow-net=127.0.0.1 --allow-read --allow-write server tools"
   },
   "fmt": {
     "exclude": ["plan", "rules", "PLAN.md", "pnpm-lock.yaml"]

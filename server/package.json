@@ -1,0 +1,11 @@
+{
+  "name": "@jetlag/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jetlag/time": "workspace:*",
+    "@opentelemetry/api": "1.10.0",
+    "zod": "4.6.7"
+  }
+}

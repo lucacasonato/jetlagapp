@@ -1,0 +1,113 @@
+import { type Clock, zInstant } from "@jetlag/time";
+import { z } from "zod";
+import { LOG_LEVELS, type LogLevel } from "./config.ts";
+import { activeTraceId } from "./otel.ts";
+
+/**
+ * Every log event and the fields it may carry (05 §9.3). Fields outside the
+ * list are dropped and their names are reported in `droppedFields`.
+ * Never add coordinates, tokens, email addresses, push tokens or signed URLs.
+ */
+export const LOG_EVENTS = {
+  "server.starting": ["appEnv", "drivers", "otelEnabled"],
+  "server.listening": ["host", "port"],
+  "server.draining": [],
+  "server.stopped": [],
+  "http.request": [
+    "method",
+    "route",
+    "status",
+    "duration",
+    "userId",
+    "gameId",
+  ],
+  "http.error": ["method", "route", "errorCode", "errorName"],
+  "readiness.check_failed": ["check", "errorName"],
+} as const satisfies Record<string, readonly string[]>;
+
+export type LogEvent = keyof typeof LOG_EVENTS;
+
+/** Fields every event may carry. */
+const COMMON_FIELDS = ["message", "traceId"] as const;
+
+type FieldsOf<E extends LogEvent> =
+  & { [K in (typeof LOG_EVENTS)[E][number]]?: unknown }
+  & { [K in (typeof COMMON_FIELDS)[number]]?: string };
+
+/** Key names that are never logged, even if someone adds them to an allow-list. */
+const GEO_KEY =
+  /^(lat|lng|lon|latitude|longitude|coords?|coordinates)$|^geo\./i;
+
+function scrub(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(scrub);
+  if (value && typeof value === "object" && !isJsonNative(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (!GEO_KEY.test(k)) out[k] = scrub(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Temporal values and anything else with its own `toJSON` serialise themselves. */
+function isJsonNative(value: object): boolean {
+  return typeof (value as { toJSON?: unknown }).toJSON === "function";
+}
+
+export type LogSink = (line: string) => void;
+
+const consoleSink: LogSink = (line) => console.log(line);
+
+const LEVEL_ORDER: Record<LogLevel, number> = Object.fromEntries(
+  LOG_LEVELS.map((l, i) => [l, i]),
+) as Record<LogLevel, number>;
+
+export class Logger {
+  readonly #clock: Clock;
+  readonly #min: number;
+  readonly #sink: LogSink;
+
+  constructor(
+    options: { clock: Clock; level?: LogLevel; sink?: LogSink },
+  ) {
+    this.#clock = options.clock;
+    this.#min = LEVEL_ORDER[options.level ?? "info"];
+    this.#sink = options.sink ?? consoleSink;
+  }
+
+  debug<E extends LogEvent>(event: E, fields?: FieldsOf<E>): void {
+    this.#write("debug", event, fields);
+  }
+  info<E extends LogEvent>(event: E, fields?: FieldsOf<E>): void {
+    this.#write("info", event, fields);
+  }
+  warn<E extends LogEvent>(event: E, fields?: FieldsOf<E>): void {
+    this.#write("warn", event, fields);
+  }
+  error<E extends LogEvent>(event: E, fields?: FieldsOf<E>): void {
+    this.#write("error", event, fields);
+  }
+
+  #write(level: LogLevel, event: LogEvent, fields: object = {}): void {
+    if (LEVEL_ORDER[level] < this.#min) return;
+    const allowed = new Set<string>([...LOG_EVENTS[event], ...COMMON_FIELDS]);
+    const kept: Record<string, unknown> = {};
+    const dropped: string[] = [];
+    for (const [key, value] of Object.entries(fields)) {
+      if (value === undefined) continue;
+      if (allowed.has(key) && !GEO_KEY.test(key)) kept[key] = scrub(value);
+      else dropped.push(key);
+    }
+    const record: Record<string, unknown> = {
+      message: kept.message ?? event,
+      level,
+      timestamp: z.encode(zInstant, this.#clock.now()),
+      event,
+      traceId: kept.traceId ?? activeTraceId(),
+      ...kept,
+    };
+    if (dropped.length > 0) record.droppedFields = dropped;
+    this.#sink(JSON.stringify(record));
+  }
+}

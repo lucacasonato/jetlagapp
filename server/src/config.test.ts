@@ -1,0 +1,146 @@
+import { assertEquals, assertInstanceOf, assertThrows } from "@std/assert";
+import { ConfigError, parseConfig } from "./config.ts";
+
+const productionEnv = {
+  APP_ENV: "production",
+  IDP: "real",
+  PUSH: "real",
+  MAIL: "provider",
+  BLOB: "s3",
+};
+
+Deno.test("local env falls back to local drivers", () => {
+  const config = parseConfig({ APP_ENV: "local" });
+  assertEquals(config.drivers, {
+    idp: "dev",
+    push: "local",
+    mail: "memory",
+    clock: "system",
+    blob: "memory",
+  });
+  assertEquals(config.port, 8443);
+  assertEquals(config.logLevel, "info");
+});
+
+Deno.test("production accepts production drivers", () => {
+  const config = parseConfig({ ...productionEnv, PORT: "3000" });
+  assertEquals(config.appEnv, "production");
+  assertEquals(config.port, 3000);
+  assertEquals(config.drivers.clock, "system");
+});
+
+Deno.test("production refuses each local driver with its own code", () => {
+  const local = { IDP: "dev", PUSH: "local", MAIL: "mailpit", CLOCK: "sim" };
+  for (const [variable, value] of Object.entries(local)) {
+    const error = assertThrows(
+      () => parseConfig({ ...productionEnv, [variable]: value }),
+      ConfigError,
+    );
+    assertEquals(error.code, "config.local_driver_in_production");
+    assertEquals(error.issues.length, 1);
+    assertEquals(error.issues[0].variable, variable);
+    assertEquals(error.issues[0].code, "config.local_driver_in_production");
+  }
+});
+
+Deno.test("production refuses local blob and memory mail drivers", () => {
+  for (
+    const [variable, value] of [["BLOB", "fs"], ["BLOB", "memory"], [
+      "MAIL",
+      "memory",
+    ]]
+  ) {
+    const error = assertThrows(
+      () => parseConfig({ ...productionEnv, [variable]: value }),
+      ConfigError,
+    );
+    assertEquals(error.code, "config.local_driver_in_production");
+  }
+});
+
+Deno.test("production reports every local driver at once", () => {
+  const error = assertThrows(
+    () =>
+      parseConfig({
+        APP_ENV: "production",
+        IDP: "dev",
+        PUSH: "local",
+        MAIL: "mailpit",
+        CLOCK: "sim",
+        BLOB: "fs",
+      }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable).sort(), [
+    "BLOB",
+    "CLOCK",
+    "IDP",
+    "MAIL",
+    "PUSH",
+  ]);
+});
+
+Deno.test("production and staging require explicit drivers", () => {
+  for (const appEnv of ["production", "staging"]) {
+    const error = assertThrows(
+      () => parseConfig({ APP_ENV: appEnv }),
+      ConfigError,
+    );
+    assertEquals(error.code, "config.invalid");
+    assertEquals(error.issues.map((i) => i.variable).sort(), [
+      "BLOB",
+      "IDP",
+      "MAIL",
+      "PUSH",
+    ]);
+  }
+});
+
+Deno.test("staging may use the sim clock", () => {
+  const config = parseConfig({
+    ...productionEnv,
+    APP_ENV: "staging",
+    CLOCK: "sim",
+  });
+  assertEquals(config.drivers.clock, "sim");
+});
+
+Deno.test("APP_ENV is required", () => {
+  const error = assertThrows(() => parseConfig({}), ConfigError);
+  assertEquals(error.code, "config.invalid");
+  assertEquals(error.issues[0].variable, "APP_ENV");
+});
+
+Deno.test("invalid values are reported together", () => {
+  const error = assertThrows(
+    () =>
+      parseConfig({
+        APP_ENV: "local",
+        PORT: "http",
+        IDP: "nope",
+        LOG_LEVEL: "loud",
+      }),
+    ConfigError,
+  );
+  assertEquals(error.code, "config.invalid");
+  assertEquals(error.issues.map((i) => i.variable).sort(), [
+    "IDP",
+    "LOG_LEVEL",
+    "PORT",
+  ]);
+  assertInstanceOf(error, Error);
+});
+
+Deno.test("empty variables count as unset", () => {
+  const config = parseConfig({ APP_ENV: "local", PORT: "", IDP: "" });
+  assertEquals(config.port, 8443);
+  assertEquals(config.drivers.idp, "dev");
+});
+
+Deno.test("otelEnabled follows OTEL_DENO", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).otelEnabled, false);
+  assertEquals(
+    parseConfig({ APP_ENV: "local", OTEL_DENO: "true" }).otelEnabled,
+    true,
+  );
+});
