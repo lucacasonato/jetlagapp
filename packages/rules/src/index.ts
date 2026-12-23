@@ -74,3 +74,27 @@ export type {
 } from "./visibility.ts";
 export { gameVisibility } from "./events.ts";
 export type { GameEvent } from "./events.ts";
+export {
+  CATEGORIES,
+  getCategory,
+  getQuestion,
+  MAP_LAYER_IDS,
+  questionDeadline,
+  QUESTIONS,
+  questionsForSize,
+  rewardSteps,
+} from "./catalog/questions.ts";
+export type {
+  AnswerKind,
+  CategoryDef,
+  ComputationSpec,
+  MapLayerId,
+  QuestionCategory,
+  QuestionDef,
+  QuestionDefId,
+  QuestionGroup,
+  QuestionMeasure,
+  QuestionPrecondition,
+  QuestionReward,
+  SeekerInputSpec,
+} from "./catalog/questions.ts";
