@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+.local/
+dist/
+build/
+coverage/
+.env
+.env.*
+*.log
+.svelte-kit/
+storybook-static/

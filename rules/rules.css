@@ -1,0 +1,6 @@
+/*
+ * Rulebook-specific CSS placeholder. The shared custom-element styles
+ * for `<size-pill>` and `<dynamic-unit>` live in src/app.css so they
+ * work app-wide (maps list, game lobby, etc.). Add rulebook-only tweaks
+ * here when needed.
+ */
