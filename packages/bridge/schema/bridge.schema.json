@@ -1178,6 +1178,15 @@
       ],
       "additionalProperties": false
     },
+    "UploadHeaders": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
     "MultipartPlan": {
       "type": "object",
       "properties": {
@@ -1192,6 +1201,9 @@
                 "url": {
                   "type": "string",
                   "format": "uri"
+                },
+                "headers": {
+                  "$ref": "#/$defs/UploadHeaders"
                 }
               },
               "required": [
@@ -1216,6 +1228,9 @@
                 "url": {
                   "type": "string",
                   "format": "uri"
+                },
+                "headers": {
+                  "$ref": "#/$defs/UploadHeaders"
                 }
               },
               "required": [
@@ -1257,6 +1272,27 @@
                     "required": [
                       "n",
                       "url"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "completed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "n": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "etag": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "n",
+                      "etag"
                     ],
                     "additionalProperties": false
                   }
@@ -2196,6 +2232,16 @@
         "$ref": "#/$defs/UploadStatus"
       }
     },
+    "media.discard": {
+      "capability": "media.upload.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "type": "string"
+        }
+      ],
+      "result": null
+    },
     "packs.download": {
       "capability": "packs.v1",
       "fireAndForget": false,
@@ -2498,6 +2544,12 @@
       "capability": "media.audioLevel.v1",
       "payload": {
         "$ref": "#/$defs/AudioLevel"
+      }
+    },
+    "media.uploadChanged": {
+      "capability": "media.uploadEvents.v1",
+      "payload": {
+        "$ref": "#/$defs/UploadStatus"
       }
     },
     "nav.tabSelect": {

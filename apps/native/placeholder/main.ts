@@ -3,6 +3,7 @@
 // so the shells can be checked before the app exists.
 import { startNative, tapRoute } from "@jetlag/client";
 import type { InstantString, JetlagBridge } from "@jetlag/bridge";
+import { runMediaCheck } from "./media-check.ts";
 
 declare const __JETLAG_BOOT__: {
   manifestUrl: string;
@@ -10,6 +11,7 @@ declare const __JETLAG_BOOT__: {
   variant: string;
   failBoot: boolean;
   pushDemoSeconds: number;
+  mediaCheck: string | null;
 };
 
 const config = __JETLAG_BOOT__;
@@ -20,6 +22,7 @@ function say(line: string): void {
   const text = `[jetlag ${config.variant}] ${line}`;
   console.log(text);
   log.textContent += `${text}\n`;
+  globalThis.scrollTo(0, document.body.scrollHeight);
 }
 
 const result = await startNative({
@@ -90,4 +93,13 @@ async function pushDemo(bridge: JetlagBridge, seconds: number): Promise<void> {
 }
 if (result.bridge && config.pushDemoSeconds > 0) {
   await pushDemo(result.bridge, config.pushDemoSeconds);
+}
+if (result.bridge && config.mediaCheck) {
+  try {
+    await runMediaCheck(result.bridge, config.mediaCheck, say);
+  } catch (error) {
+    say(
+      `media check failed: ${error instanceof Error ? error.message : error}`,
+    );
+  }
 }

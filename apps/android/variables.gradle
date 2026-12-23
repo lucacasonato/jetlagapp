@@ -16,4 +16,6 @@ ext {
     cordovaAndroidVersion = '15.1.0'
     kotlinxSerializationVersion = '1.9.0'
     firebaseBomVersion = '34.19.0'
+    cameraxVersion = '1.7.0'
+    workVersion = '2.12.0'
 }

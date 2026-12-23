@@ -2155,6 +2155,7 @@
             "npm:@opentelemetry/api@1.10.0",
             "npm:@orpc/openapi@1.17.4",
             "npm:@orpc/server@1.17.4",
+            "npm:@simplewebauthn/server@14.2.1",
             "npm:aws4fetch@1.0.20",
             "npm:zod@4.6.7"
           ]

@@ -1,5 +1,9 @@
 {
   "native.app.name": "Jet Lag",
+  "native.capture.close": "Close the camera",
+  "native.capture.recordStart": "Start recording",
+  "native.capture.recordStop": "Stop recording",
+  "native.capture.shutter": "Take photo",
   "native.channel.chat.description": "Messages from your team.",
   "native.channel.chat.name": "Chat",
   "native.channel.curses.description": "Curses cast and curse timers.",

@@ -199,6 +199,11 @@ export const BRIDGE_METHODS = {
     params: [str()],
     result: s.UploadStatus,
   },
+  "media.discard": {
+    capability: "media.upload.v1",
+    params: [str()],
+    result: none,
+  },
 
   "packs.download": {
     capability: "packs.v1",
@@ -343,6 +348,10 @@ export const BRIDGE_EVENTS = {
   "media.audioLevel": {
     capability: "media.audioLevel.v1",
     payload: s.AudioLevel,
+  },
+  "media.uploadChanged": {
+    capability: "media.uploadEvents.v1",
+    payload: s.UploadStatus,
   },
   "nav.tabSelect": { capability: "nav.v1", payload: s.NavSelect },
   "nav.tabReselect": { capability: "nav.v1", payload: s.NavSelect },

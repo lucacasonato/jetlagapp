@@ -9,6 +9,8 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def kotlinxSerializationVersion = rootProject.ext.kotlinxSerializationVersion
 def firebaseBomVersion = rootProject.ext.firebaseBomVersion
+def cameraxVersion = rootProject.ext.cameraxVersion
+def workVersion = rootProject.ext.workVersion
 
 android {
     namespace = "dev.lcas.jetlagapp"
@@ -60,6 +62,13 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:$kotlinxSerializationVersion"
     implementation platform("com.google.firebase:firebase-bom:$firebaseBomVersion")
     implementation "com.google.firebase:firebase-messaging"
+    // Capture (CameraX) and resumable background uploads (WorkManager), 05 §3.4.
+    implementation "androidx.camera:camera-core:$cameraxVersion"
+    implementation "androidx.camera:camera-camera2:$cameraxVersion"
+    implementation "androidx.camera:camera-lifecycle:$cameraxVersion"
+    implementation "androidx.camera:camera-video:$cameraxVersion"
+    implementation "androidx.camera:camera-view:$cameraxVersion"
+    implementation "androidx.work:work-runtime:$workVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

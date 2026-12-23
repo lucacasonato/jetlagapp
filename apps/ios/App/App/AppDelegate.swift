@@ -4,6 +4,9 @@ import Capacitor
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         MainActor.assumeIsolated { PushCenter.shared.start() }
+        // Reattaches the background upload session, so uploads that finished
+        // while the app was not running are delivered.
+        MediaUploader.shared.start()
         return true
     }
 
@@ -13,6 +16,17 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         MainActor.assumeIsolated { PushCenter.shared.didFailToRegister(error: error) }
+    }
+
+    func application(
+        _ application: UIApplication,
+        handleEventsForBackgroundURLSession identifier: String,
+        completionHandler: @escaping () -> Void
+    ) {
+        guard identifier == MediaUploader.sessionIdentifier else { return completionHandler() }
+        // UIKit calls this on the main thread and wants the handler called there.
+        nonisolated(unsafe) let handler = completionHandler
+        MediaUploader.shared.setBackgroundCompletion { handler() }
     }
 
     func application(

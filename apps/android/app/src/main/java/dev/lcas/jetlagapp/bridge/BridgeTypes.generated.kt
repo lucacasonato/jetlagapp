@@ -469,6 +469,7 @@ data class MultipartPlan(
 @Serializable
 data class MultipartPlanThumb(
     val url: String,
+    val headers: UploadHeaders? = null,
 )
 
 @Serializable(with = MultipartPlanUploadSerializer::class)
@@ -511,7 +512,14 @@ data class MultipartPlanUploadMultipart(
     val uploadId: String,
     val partSize: Long,
     val parts: List<MultipartPlanUploadMultipartPartsItem>,
+    val completed: List<MultipartPlanUploadMultipartCompletedItem>? = null,
     val expiresAt: InstantString,
+)
+
+@Serializable
+data class MultipartPlanUploadMultipartCompletedItem(
+    val n: Long,
+    val etag: String,
 )
 
 @Serializable
@@ -523,6 +531,7 @@ data class MultipartPlanUploadMultipartPartsItem(
 @Serializable
 data class MultipartPlanUploadSingle(
     val url: String,
+    val headers: UploadHeaders? = null,
 )
 
 @Serializable
@@ -831,6 +840,8 @@ typealias SqlValue = JsonPrimitive
  */
 typealias TimeZoneId = String
 
+typealias UploadHeaders = Map<String, String>
+
 @Serializable
 data class UploadStatus(
     val mediaId: String,
@@ -926,6 +937,7 @@ object BridgeProtocol {
         "media.library.v1",
         "media.photo.v1",
         "media.upload.v1",
+        "media.uploadEvents.v1",
         "media.video.v1",
         "nav.v1",
         "packs.v1",
@@ -978,6 +990,7 @@ object BridgeProtocol {
         "media.pickFromLibrary" to BridgeMethodInfo("media.library.v1", false),
         "media.upload" to BridgeMethodInfo("media.upload.v1", false),
         "media.uploadStatus" to BridgeMethodInfo("media.upload.v1", false),
+        "media.discard" to BridgeMethodInfo("media.upload.v1", false),
         "packs.download" to BridgeMethodInfo("packs.v1", false),
         "packs.status" to BridgeMethodInfo("packs.v1", false),
         "packs.remove" to BridgeMethodInfo("packs.v1", false),
@@ -1012,6 +1025,7 @@ object BridgeProtocol {
         "push.received" to "push.events.v1",
         "push.tokenRefresh" to "push.events.v1",
         "media.audioLevel" to "media.audioLevel.v1",
+        "media.uploadChanged" to "media.uploadEvents.v1",
         "nav.tabSelect" to "nav.v1",
         "nav.tabReselect" to "nav.v1",
         "nav.backProgress" to "nav.v1",

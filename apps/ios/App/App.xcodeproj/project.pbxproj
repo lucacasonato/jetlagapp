@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4E5F6A7B8C9D0E410 /* VideoTranscoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E411 /* VideoTranscoder.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E400 /* MediaLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E401 /* MediaLibrary.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E402 /* MediaStripper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E403 /* MediaStripper.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E404 /* CaptureViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E405 /* CaptureViewController.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E406 /* MediaCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E407 /* MediaCaptureService.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E408 /* SimulatorCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E409 /* SimulatorCapture.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E40A /* MediaUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E40B /* MediaUploader.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E40C /* JetlagBridgePlugin+Media.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E40D /* JetlagBridgePlugin+Media.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -28,6 +36,14 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4E5F6A7B8C9D0E411 /* VideoTranscoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VideoTranscoder.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E401 /* MediaLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MediaLibrary.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E403 /* MediaStripper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MediaStripper.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E405 /* CaptureViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CaptureViewController.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E407 /* MediaCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MediaCaptureService.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E409 /* SimulatorCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SimulatorCapture.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E40B /* MediaUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MediaUploader.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E40D /* JetlagBridgePlugin+Media.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Media.swift"; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -87,6 +103,7 @@
 			children = (
 				A1B2C3D4E5F6A7B8C9D0E220 /* Bridge */,
 				A1B2C3D4E5F6A7B8C9D0E320 /* Push */,
+				A1B2C3D4E5F6A7B8C9D0E2FF /* Media */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -112,6 +129,21 @@
 				A1B2C3D4E5F6A7B8C9D0E313 /* LocalNotifications.swift */,
 			);
 			path = Push;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0E2FF /* Media */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0E401 /* MediaLibrary.swift */,
+				A1B2C3D4E5F6A7B8C9D0E403 /* MediaStripper.swift */,
+				A1B2C3D4E5F6A7B8C9D0E405 /* CaptureViewController.swift */,
+				A1B2C3D4E5F6A7B8C9D0E407 /* MediaCaptureService.swift */,
+				A1B2C3D4E5F6A7B8C9D0E409 /* SimulatorCapture.swift */,
+				A1B2C3D4E5F6A7B8C9D0E411 /* VideoTranscoder.swift */,
+				A1B2C3D4E5F6A7B8C9D0E40B /* MediaUploader.swift */,
+				A1B2C3D4E5F6A7B8C9D0E40D /* JetlagBridgePlugin+Media.swift */,
+			);
+			path = Media;
 			sourceTree = "<group>";
 		};
 		A1B2C3D4E5F6A7B8C9D0E220 /* Bridge */ = {
@@ -246,6 +278,14 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E201 /* BridgeTypes.generated.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E202 /* JetlagBridgePlugin.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E400 /* MediaLibrary.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E402 /* MediaStripper.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E404 /* CaptureViewController.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E406 /* MediaCaptureService.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E408 /* SimulatorCapture.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E410 /* VideoTranscoder.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E40A /* MediaUploader.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E40C /* JetlagBridgePlugin+Media.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E203 /* JetlagViewController.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E301 /* JetlagPushPlugin.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */,

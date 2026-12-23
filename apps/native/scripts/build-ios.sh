@@ -1,5 +1,7 @@
 #!/bin/sh
-# Builds the iOS shell for the simulator, unsigned. Debug and Release by default.
+# Builds the iOS shell for the simulator. Debug and Release by default.
+# It is signed ad hoc ("-", no certificate needed): an unsigned app cannot
+# reach nsurlsessiond in the simulator, so background uploads fail.
 # Usage: build-ios.sh [Debug|Release ...]
 set -eu
 
@@ -16,6 +18,8 @@ for configuration in "$@"; do
     -sdk iphonesimulator \
     -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath ../ios/build \
-    CODE_SIGNING_ALLOWED=NO \
+    CODE_SIGN_IDENTITY=- \
+    CODE_SIGNING_ALLOWED=YES \
+    CODE_SIGN_STYLE=Manual \
     build
 done

@@ -451,14 +451,32 @@ export type PickFromLibraryOptions = z.infer<typeof PickFromLibraryOptions>;
 
 const presignedUrl = z.url();
 
-/** The `POST /v1/media` response, minus fields the transport doesn't need. */
+/** Headers a presigned request is signed with. The PUT must send them as given. */
+export const UploadHeaders = named(
+  "UploadHeaders",
+  z.record(z.string(), z.string()),
+);
+export type UploadHeaders = z.infer<typeof UploadHeaders>;
+
+/**
+ * The `POST /v1/media` response, or the `GET /v1/media/{id}/upload` response
+ * when resuming. A resume plan lists only the parts still missing in `parts`
+ * and the ones the bucket already has in `completed`.
+ */
 export const MultipartPlan = named(
   "MultipartPlan",
   z.object({
     mediaId: z.string(),
-    thumb: z.object({ url: presignedUrl }).nullable(),
+    thumb: z.object({
+      url: presignedUrl,
+      headers: UploadHeaders.optional(),
+    }).nullable(),
     upload: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("single"), url: presignedUrl }),
+      z.object({
+        kind: z.literal("single"),
+        url: presignedUrl,
+        headers: UploadHeaders.optional(),
+      }),
       z.object({
         kind: z.literal("multipart"),
         uploadId: z.string(),
@@ -467,6 +485,10 @@ export const MultipartPlan = named(
           n: z.number().int().positive(),
           url: presignedUrl,
         })),
+        completed: z.array(z.object({
+          n: z.number().int().positive(),
+          etag: z.string(),
+        })).optional(),
         expiresAt: InstantString,
       }),
     ]),
