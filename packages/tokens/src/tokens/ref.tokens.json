@@ -36,9 +36,19 @@
           "$type": "color",
           "$value": "#8A96A6"
         },
+        "550": {
+          "$type": "color",
+          "$value": "#6D7A8B",
+          "$description": "Dark theme control border, 3:1 on ink.800"
+        },
         "600": {
           "$type": "color",
           "$value": "#5B6878"
+        },
+        "650": {
+          "$type": "color",
+          "$value": "#586575",
+          "$description": "Nothing card ink on ink.200"
         },
         "700": {
           "$type": "color",
@@ -176,11 +186,11 @@
         },
         "500": {
           "$type": "color",
-          "$value": "#D42F33"
+          "$value": "#DB3135"
         },
         "600": {
           "$type": "color",
-          "$value": "#C42A2E"
+          "$value": "#BD282C"
         },
         "700": {
           "$type": "color",
@@ -274,7 +284,7 @@
         },
         "600": {
           "$type": "color",
-          "$value": "#3F7A1E"
+          "$value": "#3A7119"
         },
         "700": {
           "$type": "color",

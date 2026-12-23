@@ -9,7 +9,8 @@
             "$value": "{wp.ref.green.600}",
             "$extensions": {
               "app.jetlag.modes": {
-                "dark": "{wp.ref.green.300}"
+                "dark": "{wp.ref.green.300}",
+                "sunlight": "{wp.ref.green.700}"
               }
             }
           },
@@ -29,7 +30,8 @@
             "$value": "{wp.ref.amber.700}",
             "$extensions": {
               "app.jetlag.modes": {
-                "dark": "{wp.ref.amber.300}"
+                "dark": "{wp.ref.amber.300}",
+                "sunlight": "{wp.ref.amber.800}"
               }
             }
           },
@@ -57,7 +59,8 @@
             "$value": "{wp.ref.red.600}",
             "$extensions": {
               "app.jetlag.modes": {
-                "dark": "{wp.ref.red.300}"
+                "dark": "{wp.ref.red.300}",
+                "sunlight": "{wp.ref.red.700}"
               }
             }
           },
@@ -82,7 +85,8 @@
             "$value": "{wp.ref.indigo.600}",
             "$extensions": {
               "app.jetlag.modes": {
-                "dark": "{wp.ref.indigo.300}"
+                "dark": "{wp.ref.indigo.300}",
+                "sunlight": "{wp.ref.indigo.700}"
               }
             }
           },
@@ -142,7 +146,8 @@
             "$value": "{wp.ref.amber.700}",
             "$extensions": {
               "app.jetlag.modes": {
-                "dark": "{wp.ref.amber.300}"
+                "dark": "{wp.ref.amber.300}",
+                "sunlight": "{wp.ref.amber.800}"
               }
             }
           },
@@ -164,7 +169,12 @@
         "pendingUrgent": {
           "solid": {
             "$type": "color",
-            "$value": "{wp.ref.red.400}"
+            "$value": "{wp.ref.red.500}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "sunlight": "{wp.ref.red.700}"
+              }
+            }
           },
           "onSolid": {
             "$type": "color",

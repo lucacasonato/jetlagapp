@@ -151,6 +151,7 @@
           "$description": "Control boundaries (WCAG 1.4.11, 3:1)",
           "$extensions": {
             "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.550}",
               "sunlight": "{wp.ref.black}"
             }
           }

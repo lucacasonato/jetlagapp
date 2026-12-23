@@ -26,7 +26,7 @@ export const themes = {
       "countdown": {
         "urgent": {
           "bg": "#FFD9DA",
-          "fg": "#C42A2E"
+          "fg": "#BD282C"
         }
       }
     },
@@ -393,7 +393,9 @@ export const themes = {
         "300": "#C9CFD7",
         "400": "#AEB8C4",
         "500": "#8A96A6",
+        "550": "#6D7A8B",
         "600": "#5B6878",
+        "650": "#586575",
         "700": "#3C4A5C",
         "800": "#202F40",
         "900": "#18232F",
@@ -431,8 +433,8 @@ export const themes = {
         "200": "#FFB0B2",
         "300": "#FF7A7C",
         "400": "#EB3539",
-        "500": "#D42F33",
-        "600": "#C42A2E",
+        "500": "#DB3135",
+        "600": "#BD282C",
         "700": "#9A2024",
         "800": "#70171A",
         "900": "#470E10",
@@ -458,7 +460,7 @@ export const themes = {
         "300": "#86C65E",
         "400": "#62AA38",
         "500": "#4A8A22",
-        "600": "#3F7A1E",
+        "600": "#3A7119",
         "700": "#305E17",
         "800": "#224410",
         "900": "#152B0A",
@@ -542,7 +544,7 @@ export const themes = {
         },
         "nothing": {
           "field": "#E2E5EA",
-          "ink": "#5B6878"
+          "ink": "#586575"
         }
       },
       "cat": {
@@ -605,7 +607,7 @@ export const themes = {
       },
       "status": {
         "success": {
-          "fg": "#3F7A1E",
+          "fg": "#3A7119",
           "container": "#D5EDC4"
         },
         "warning": {
@@ -615,7 +617,7 @@ export const themes = {
           "onSolid": "#202F40"
         },
         "danger": {
-          "fg": "#C42A2E",
+          "fg": "#BD282C",
           "container": "#FFD9DA",
           "solid": "#EB3539"
         },
@@ -637,7 +639,7 @@ export const themes = {
           "outline": "#FFBF40"
         },
         "pendingUrgent": {
-          "solid": "#EB3539",
+          "solid": "#DB3135",
           "onSolid": "#FFFFFF",
           "outline": "#202F40"
         }
@@ -1333,7 +1335,9 @@ export const themes = {
         "300": "#C9CFD7",
         "400": "#AEB8C4",
         "500": "#8A96A6",
+        "550": "#6D7A8B",
         "600": "#5B6878",
+        "650": "#586575",
         "700": "#3C4A5C",
         "800": "#202F40",
         "900": "#18232F",
@@ -1371,8 +1375,8 @@ export const themes = {
         "200": "#FFB0B2",
         "300": "#FF7A7C",
         "400": "#EB3539",
-        "500": "#D42F33",
-        "600": "#C42A2E",
+        "500": "#DB3135",
+        "600": "#BD282C",
         "700": "#9A2024",
         "800": "#70171A",
         "900": "#470E10",
@@ -1398,7 +1402,7 @@ export const themes = {
         "300": "#86C65E",
         "400": "#62AA38",
         "500": "#4A8A22",
-        "600": "#3F7A1E",
+        "600": "#3A7119",
         "700": "#305E17",
         "800": "#224410",
         "900": "#152B0A",
@@ -1439,7 +1443,7 @@ export const themes = {
       },
       "border": {
         "subtle": "#18232F",
-        "default": "#5B6878",
+        "default": "#6D7A8B",
         "strong": "#F0F0F0",
         "frame": {
           "badge": "#F0F0F0",
@@ -1577,7 +1581,7 @@ export const themes = {
           "outline": "#FFBF40"
         },
         "pendingUrgent": {
-          "solid": "#EB3539",
+          "solid": "#DB3135",
           "onSolid": "#FFFFFF",
           "outline": "#202F40"
         }
@@ -1913,7 +1917,7 @@ export const themes = {
       "countdown": {
         "urgent": {
           "bg": "#FFD9DA",
-          "fg": "#C42A2E"
+          "fg": "#9A2024"
         }
       }
     },
@@ -2273,7 +2277,9 @@ export const themes = {
         "300": "#C9CFD7",
         "400": "#AEB8C4",
         "500": "#8A96A6",
+        "550": "#6D7A8B",
         "600": "#5B6878",
+        "650": "#586575",
         "700": "#3C4A5C",
         "800": "#202F40",
         "900": "#18232F",
@@ -2311,8 +2317,8 @@ export const themes = {
         "200": "#FFB0B2",
         "300": "#FF7A7C",
         "400": "#EB3539",
-        "500": "#D42F33",
-        "600": "#C42A2E",
+        "500": "#DB3135",
+        "600": "#BD282C",
         "700": "#9A2024",
         "800": "#70171A",
         "900": "#470E10",
@@ -2338,7 +2344,7 @@ export const themes = {
         "300": "#86C65E",
         "400": "#62AA38",
         "500": "#4A8A22",
-        "600": "#3F7A1E",
+        "600": "#3A7119",
         "700": "#305E17",
         "800": "#224410",
         "900": "#152B0A",
@@ -2422,7 +2428,7 @@ export const themes = {
         },
         "nothing": {
           "field": "#E2E5EA",
-          "ink": "#5B6878"
+          "ink": "#3C4A5C"
         }
       },
       "cat": {
@@ -2485,22 +2491,22 @@ export const themes = {
       },
       "status": {
         "success": {
-          "fg": "#3F7A1E",
+          "fg": "#305E17",
           "container": "#D5EDC4"
         },
         "warning": {
-          "fg": "#8A6100",
+          "fg": "#664700",
           "container": "#FFEFC2",
           "solid": "#FFBF40",
           "onSolid": "#202F40"
         },
         "danger": {
-          "fg": "#C42A2E",
+          "fg": "#9A2024",
           "container": "#FFD9DA",
           "solid": "#EB3539"
         },
         "info": {
-          "fg": "#4B4FC9",
+          "fg": "#3B3E9E",
           "container": "#DCDDFF"
         },
         "paused": {
@@ -2512,12 +2518,12 @@ export const themes = {
           "container": "#E2E5EA"
         },
         "pending": {
-          "fg": "#8A6100",
+          "fg": "#664700",
           "container": "#FFEFC2",
           "outline": "#FFBF40"
         },
         "pendingUrgent": {
-          "solid": "#EB3539",
+          "solid": "#9A2024",
           "onSolid": "#FFFFFF",
           "outline": "#202F40"
         }

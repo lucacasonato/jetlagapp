@@ -96,10 +96,11 @@
           },
           "ink": {
             "$type": "color",
-            "$value": "{wp.ref.ink.600}",
+            "$value": "{wp.ref.ink.650}",
             "$extensions": {
               "app.jetlag.modes": {
-                "dark": "{wp.ref.ink.400}"
+                "dark": "{wp.ref.ink.400}",
+                "sunlight": "{wp.ref.ink.700}"
               }
             }
           }

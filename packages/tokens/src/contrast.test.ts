@@ -108,29 +108,10 @@ add(
 add("comp.countdown.urgent.fg", ["comp.countdown.urgent.bg"], TEXT);
 
 /**
- * Pairs where the value in 04 2.2 misses its own threshold. Kept as given and reported
- * (see the DS-01 report). Each entry must still fail: when the plan or tokens change and the
- * pair starts passing, this test fails so the entry gets removed.
+ * Pairs that are allowed to miss their threshold, as "<theme> <fg> on <bg>". Empty since DS-01b.
+ * An entry must still fail: when a listed pair starts passing, the test fails so it gets removed.
  */
-const KNOWN_FAILURES: string[] = [
-  // 04 2.2.5 nothing card: #5B6878 on #E2E5EA is 4.497:1, just under 4.5:1.
-  ...["light", "sunlight"].map((t) =>
-    `${t} card.nothing.ink on card.nothing.field`
-  ),
-  // 04 2.2.6 gives 5.2:1 and 5.7:1, measured on white. On the tinted container they are 4.17:1 and 4.35:1.
-  ...["light", "sunlight"].flatMap((t) => [
-    `${t} status.success.fg on status.success.container`,
-    `${t} status.danger.fg on status.danger.container`,
-    `${t} comp.countdown.urgent.fg on comp.countdown.urgent.bg`,
-  ]),
-  // 04 2.2.6 pendingUrgent: white bold text on #EB3539 is 4.12:1. Bold 15 px is not large text.
-  ...["light", "dark", "sunlight"].map((t) =>
-    `${t} status.pendingUrgent.onSolid on status.pendingUrgent.solid`
-  ),
-  // 04 2.2.2 border.default: dark #5B6878 is 2.99:1 on base and 2.40:1 on raised, needs 3:1.
-  "dark border.default on surface.base",
-  "dark border.default on surface.raised",
-];
+const KNOWN_FAILURES: string[] = [];
 
 const failKey = (theme: Theme, p: Pair) => `${theme} ${p.fg} on ${p.bg}`;
 
