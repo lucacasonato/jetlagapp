@@ -1,3 +1,4 @@
+import type { Clock } from "@jetlag/time";
 import type { Config } from "./config.ts";
 import { createClock, createDrivers, type Drivers } from "./drivers/mod.ts";
 import { Logger } from "./log.ts";
@@ -22,10 +23,12 @@ export function startServer(
   config: Config,
   options: {
     readiness?: readonly ReadinessCheck[];
+    /** The clock the game runtime uses. Defaults to one built from the config. */
+    clock?: Clock;
     sink?: (line: string) => void;
   } = {},
 ): RunningServer {
-  const clock = createClock(config);
+  const clock = options.clock ?? createClock(config);
   const logger = new Logger({
     clock,
     level: config.logLevel,

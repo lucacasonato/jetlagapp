@@ -396,6 +396,9 @@ importers:
 
   server:
     dependencies:
+      '@jetlag/rules':
+        specifier: workspace:*
+        version: link:../packages/rules
       '@jetlag/time':
         specifier: workspace:*
         version: link:../packages/time

@@ -24,6 +24,13 @@ export const LOG_EVENTS = {
   "http.error": ["method", "route", "errorCode", "errorName"],
   "readiness.check_failed": ["check", "errorName"],
   "db.migrated": ["database", "from", "to"],
+  "game.loaded": ["gameId", "seq", "snapshotSeq", "replayed"],
+  "game.tick": ["gameId", "kind", "events", "lateness"],
+  "game.tick_failed": ["gameId", "kind", "errorName"],
+  "game.outage_grace": ["gameId", "window", "events"],
+  "game.snapshot_unusable": ["gameId", "seq", "errorName"],
+  "game.boot": ["games", "outageWindow"],
+  "clock.jump": ["deviation"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;
