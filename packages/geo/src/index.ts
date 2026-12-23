@@ -1,2 +1,69 @@
-// @jetlag/geo is empty. First filled in by GEO-01.
-export {};
+// @jetlag/geo: geodesic distance, exact unit lengths, spatial indexes, the
+// map bundle reader and the location fix rule. Answer computation is GEO-03+.
+// The map artifact contract is in `@jetlag/geo/format`.
+export {
+  boxesAround,
+  compareStableIds,
+  type DegreeBox,
+  geodesicDistanceCm,
+  geodesicDistanceM,
+  isLonLat,
+  type LonLat,
+  QUANTIZATION,
+  quantize,
+  quantizeDeg,
+  roundToCm,
+} from "./geodesic.ts";
+export {
+  lengthToCm,
+  lengthToMetres,
+  lengthToTenthMm,
+  pairedToCm,
+  pairedToMetres,
+} from "./units.ts";
+export {
+  type Coords,
+  distanceToPolylineM,
+  distanceToSegmentM,
+  type LineHit,
+  nearestOnPolyline,
+  nearestOnSegment,
+  PreparedPolygon,
+} from "./shapes.ts";
+export {
+  type LineInput,
+  type LineMatch,
+  type PointHit,
+  PointIndex,
+  PolygonIndex,
+  type PolygonInput,
+  SegmentIndex,
+} from "./indexes.ts";
+export {
+  Fix,
+  FIX_MAX_ACCURACY,
+  FIX_MAX_AGE,
+  type FixUnusableReason,
+  type FixUsability,
+  fixUsability,
+  isFixUsable,
+} from "./fix.ts";
+export {
+  BundleReadError,
+  type BundleReadErrorCode,
+  parseBundleJson,
+  readBundle,
+} from "./reader.ts";
+export {
+  BORDER_ID,
+  buildMapIndex,
+  type LineView,
+  type MapIndex,
+  type NearestFeature,
+  type NearFeature,
+  type PatternView,
+  type PointCategorySet,
+  StationFeatureIndex,
+  type StationSet,
+  unpackToDegrees,
+} from "./map-index.ts";

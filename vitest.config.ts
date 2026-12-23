@@ -1,6 +1,16 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      // The synthetic map generator (pipelines/) imports the format by this
+      // name through its Deno import map. Geo tests load that generator.
+      "@jetlag/geo/format": fileURLToPath(
+        new URL("./packages/geo/src/format/index.ts", import.meta.url),
+      ),
+    },
+  },
   test: {
     include: ["packages/*/src/**/*.test.ts"],
     // Installs the Temporal polyfill when the runtime has none, or when

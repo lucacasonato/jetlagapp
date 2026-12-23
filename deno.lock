@@ -565,6 +565,10 @@
       "packages/geo": {
         "packageJson": {
           "dependencies": [
+            "npm:flatbush@4.10.0",
+            "npm:geographiclib-geodesic@2.2.0",
+            "npm:geokdbush@2.1.0",
+            "npm:kdbush@4.1.0",
             "npm:zod@4.6.7"
           ]
         }

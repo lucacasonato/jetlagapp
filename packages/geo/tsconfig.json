@@ -1,7 +1,10 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2024", "ESNext.Temporal", "DOM"]
+    "lib": ["ES2024", "ESNext.Temporal", "DOM"],
+    "types": ["node"]
   },
-  "include": ["src"]
+  "include": ["src"],
+  // Run by Deno only (imports @std/assert).
+  "exclude": ["src/determinism_test.ts"]
 }

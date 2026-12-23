@@ -1,0 +1,26 @@
+// Deno side of the determinism check: the same golden snapshot as
+// `golden.test.ts` (Vitest). Not named `*.test.ts` so Vitest skips it.
+// `Deno` is read from the global scope so the package's `tsc` check (no Deno
+// types) still passes.
+import { readFileSync } from "node:fs";
+import { assertEquals } from "@std/assert";
+import { computeGolden } from "./test-support/golden.ts";
+import { smallMap } from "./test-support/synthetic.ts";
+
+const { Deno } = globalThis as unknown as {
+  Deno: { test(name: string, fn: () => Promise<void>): void };
+};
+
+Deno.test("geo results match the golden snapshot under Deno", async () => {
+  const { bundleBytes, manifest } = await smallMap();
+  const actual = JSON.parse(
+    JSON.stringify(await computeGolden(bundleBytes, manifest)),
+  );
+  const expected = JSON.parse(
+    readFileSync(
+      new URL("./test-support/golden.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assertEquals(actual, expected);
+});
