@@ -24,3 +24,10 @@ export {
   pseudoMessage,
 } from "./pseudo.ts";
 export { buildCatalogs } from "./build.ts";
+export {
+  analyzeNative,
+  generateNative,
+  INFO_PLIST_KEYS,
+  NativeError,
+} from "./native.ts";
+export type { GeneratedFiles, NativeMessage } from "./native.ts";

@@ -1,0 +1,8 @@
+{
+  "native.app.name": "Jet Lag",
+  "native.permission.camera": "The camera takes the photos that answer questions.",
+  "native.permission.location": "Your location is used to run the game. Other players see it only when the rules say so.",
+  "native.permission.microphone": "The microphone records sound when you film an answer.",
+  "native.permission.notifications": "Notifications tell you about deadlines and game events.",
+  "native.permission.photoLibrary": "Photos are used to send an existing photo as an answer."
+}

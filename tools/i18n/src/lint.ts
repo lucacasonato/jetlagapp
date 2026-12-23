@@ -1,7 +1,6 @@
 // Catalog lint (05 §15.6, "Catalogs" row). Checks each message on its own and
 // the review file. Usage checks (unused and missing keys) are in `usage.ts`.
-//
-// TODO(I18N-03): `native.json` must stay inside the native-safe MF2 subset.
+// `native.json` must also stay inside the native-safe subset (`native.ts`).
 
 import {
   MessageSyntaxError,
@@ -13,6 +12,7 @@ import {
 import type { CatalogDir, Diagnostic, Entry, Severity } from "./catalog.ts";
 import { CatalogError, compileCatalog } from "./compile.ts";
 import { KNOWN_LITERAL_UNITS } from "./literal_units.ts";
+import { analyzeNative, INFO_PLIST_KEYS } from "./native.ts";
 
 /** Markup tags allowed in messages (05 §15.2), with the kinds and options. */
 export const MARKUP: Readonly<
@@ -242,6 +242,12 @@ export function lintCatalog(catalog: CatalogDir): Diagnostic[] {
       );
       diagnostics.push(...r.diagnostics);
       continue;
+    }
+    if (entry.area === "native") {
+      const { problems } = analyzeNative(message, {
+        infoPlist: entry.key in INFO_PLIST_KEYS,
+      });
+      for (const problem of problems) r.report("error", "native", problem);
     }
     checkMarkup(message, r);
     checkPlurals(message, catalog.locale, r);

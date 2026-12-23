@@ -22,6 +22,16 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- Purpose strings. Localized text is in InfoPlist.xcstrings. The English
+	     text here is the same and a test keeps them equal. -->
+	<key>NSCameraUsageDescription</key>
+	<string>The camera takes the photos that answer questions.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used to run the game. Other players see it only when the rules say so.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The microphone records sound when you film an answer.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Photos are used to send an existing photo as an answer.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

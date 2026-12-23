@@ -68,6 +68,14 @@ export async function runChecks(options: CheckOptions): Promise<CheckResult> {
   for (const key of options.contentKeys ?? []) {
     if (keys.has(key) && !listed.has(key)) listed.set(key, "catalog");
   }
+  // The native generator puts every `native` message into the shell projects.
+  for (const catalog of catalogs) {
+    for (const e of catalog.entries) {
+      if (e.area === "native" && !listed.has(e.key)) {
+        listed.set(e.key, "native build");
+      }
+    }
+  }
   const usage = checkUsage({ keys, scan, dynamic, listed });
   diagnostics.push(...usage.diagnostics);
 

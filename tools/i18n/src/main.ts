@@ -9,6 +9,10 @@
 //   review prune [--dir=D]
 //   build --out=DIR --runtime=SPECIFIER [--dir=D] [--locales=en,en-XA,ar-XB]
 //   compile CATALOG.json OUT.ts --runtime=SPECIFIER
+//   native [--check] [--dir=D]
+//       Generates the iOS String Catalogs, Android strings.xml and the
+//       argument order file from `<dir>/native.json`. With --check, fails when
+//       the committed files are out of date.
 
 import { parseArgs } from "node:util";
 import { ALL_CARDS, CATEGORIES, QUESTIONS } from "@jetlag/rules";
@@ -18,6 +22,7 @@ import { loadCatalogDir, REVIEW_FILE, serializeReview } from "./catalog.ts";
 import { formatDiagnostic, runChecks } from "./check.ts";
 import { CatalogError, compileCatalog } from "./compile.ts";
 import { expectedContentKeys } from "./content.ts";
+import { generateNative, NativeError } from "./native.ts";
 import { approve, prune, REASON_TEXT, statusOf } from "./review.ts";
 
 const DEFAULT_SOURCES = ["apps", "packages", "server"];
@@ -185,6 +190,56 @@ async function compile(args: string[]): Promise<void> {
   }
 }
 
+/** Where the generated native files live, relative to the repository root. */
+const NATIVE_OUTPUTS = {
+  localizable: "apps/ios/App/App/Localizable.xcstrings",
+  infoPlist: "apps/ios/App/App/InfoPlist.xcstrings",
+  androidStrings: "apps/android/app/src/main/res/values/strings.xml",
+  args: "apps/native/native-args.json",
+} as const;
+
+async function native(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      dir: { type: "string", default: "messages/en" },
+      check: { type: "boolean", default: false },
+    },
+  });
+  let files;
+  try {
+    files = generateNative(await loadCatalogDir(values.dir!));
+  } catch (error) {
+    if (!(error instanceof NativeError)) throw error;
+    for (const problem of error.problems) console.error(problem);
+    Deno.exit(1);
+  }
+  const stale: string[] = [];
+  for (const [name, path] of Object.entries(NATIVE_OUTPUTS)) {
+    const text = files[name as keyof typeof NATIVE_OUTPUTS];
+    if (values.check) {
+      let current: string | undefined;
+      try {
+        current = await Deno.readTextFile(path);
+      } catch (error) {
+        if (!(error instanceof Deno.errors.NotFound)) throw error;
+      }
+      if (current !== text) stale.push(path);
+    } else {
+      await Deno.writeTextFile(path, text);
+    }
+  }
+  if (stale.length > 0) {
+    console.error(
+      `out of date, run \`deno task i18n native\`:\n  ${stale.join("\n  ")}`,
+    );
+    Deno.exit(1);
+  }
+  console.log(
+    values.check ? "native strings are up to date" : "wrote native strings",
+  );
+}
+
 const [command, ...rest] = Deno.args;
 switch (command) {
   case "check":
@@ -199,6 +254,11 @@ switch (command) {
   case "compile":
     await compile(rest);
     break;
+  case "native":
+    await native(rest);
+    break;
   default:
-    fail("usage: i18n check|review|build|compile (see the header of main.ts)");
+    fail(
+      "usage: i18n check|review|build|compile|native (see the header of main.ts)",
+    );
 }
