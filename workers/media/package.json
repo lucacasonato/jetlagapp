@@ -1,0 +1,12 @@
+{
+  "name": "@jetlag/media-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jetlag/api": "workspace:*",
+    "@jetlag/server": "workspace:*",
+    "@jetlag/time": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

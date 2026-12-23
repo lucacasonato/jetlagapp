@@ -39,6 +39,11 @@ jobs:
       # deno check resolves npm packages from node_modules.
       - run: pnpm install --frozen-lockfile
         timeout-minutes: 5
+      # The media worker tests run ffmpeg and libvips (workers/media).
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libvips-tools libheif-plugin-aomdec libheif-plugin-aomenc libheif-plugin-dav1d libheif-plugin-libde265
+        timeout-minutes: 5
       - run: deno task check
         timeout-minutes: 10
 

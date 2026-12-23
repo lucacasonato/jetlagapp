@@ -222,6 +222,17 @@ export class FakeS3Server {
             "The SHA256 you specified did not match the calculated checksum.",
           );
         }
+        const declared = request.headers.get("x-amz-content-sha256");
+        if (
+          declared !== null && /^[0-9a-f]{64}$/.test(declared) &&
+          declared !== createHash("sha256").update(bytes).digest("hex")
+        ) {
+          return errorResponse(
+            400,
+            "XAmzContentSHA256Mismatch",
+            "The provided x-amz-content-sha256 header does not match what was computed.",
+          );
+        }
         if (uploadId !== null && query.has("partNumber")) {
           log("UploadPart");
           const upload = this.uploads.get(uploadId);

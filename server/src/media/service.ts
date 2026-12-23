@@ -25,10 +25,15 @@ import {
   ObjectStorageError,
   type PresignedUrl,
 } from "../drivers/s3.ts";
+import { originalKey, thumbKey } from "./keys.ts";
 import type { MediaRecord, MediaStore } from "./store.ts";
 
 /** Key of the processed file in `MediaRecord.derivedKeys`. */
 export const DERIVED_MAIN = "main";
+/** Key of the processed 320 px preview in `MediaRecord.derivedKeys`. */
+export const DERIVED_THUMB = "thumb";
+/** Key of the early 320 px preview, made from the client's thumb. */
+export const DERIVED_PREVIEW = "preview";
 
 const PURPOSES_WITH_GAME: Record<
   MediaPurpose,
@@ -120,9 +125,6 @@ export interface MediaView {
   thumb: { url: string; expiresAt: Temporal.Instant } | null;
   download: { url: string; expiresAt: Temporal.Instant } | null;
 }
-
-const originalKey = (id: string) => `quarantine/${id}/original`;
-const thumbKey = (id: string) => `quarantine/${id}/thumb`;
 
 const asPresigned = (p: PresignedUrl) => ({
   url: p.url,
@@ -583,14 +585,25 @@ export class MediaService {
     const expires = this.#downloadExpiry;
     const live = record.status !== "rejected";
 
-    const thumb = live && record.declaredThumbSha256 !== null &&
-        await this.#storage.head(thumbKey(id)) !== null
-      ? await this.#presignGet(thumbKey(id), expires)
+    // Files the client made can carry GPS and other metadata. Only the
+    // uploader is ever served those, and only until the worker's files exist.
+    // Everybody else gets worker-made files: the early preview first, then the
+    // full set.
+    const derived = record.derivedKeys;
+    const workerThumb = derived?.[DERIVED_THUMB] ?? derived?.[DERIVED_PREVIEW];
+    let thumbKeyToServe: string | undefined = workerThumb;
+    if (
+      thumbKeyToServe === undefined && owner &&
+      record.declaredThumbSha256 !== null &&
+      await this.#storage.head(thumbKey(id)) !== null
+    ) {
+      thumbKeyToServe = thumbKey(id);
+    }
+    const thumb = live && thumbKeyToServe !== undefined
+      ? await this.#presignGet(thumbKeyToServe, expires)
       : null;
 
-    // The raw upload may still carry metadata, so only its owner gets it, and
-    // only until the processed file replaces it.
-    let downloadKey: string | undefined = record.derivedKeys?.[DERIVED_MAIN];
+    let downloadKey: string | undefined = derived?.[DERIVED_MAIN];
     if (
       downloadKey === undefined && owner &&
       (record.status === "uploaded" || record.status === "processing")
@@ -605,7 +618,11 @@ export class MediaService {
       id: record.id,
       purpose: record.purpose,
       gameId: record.gameId,
-      status: record.status,
+      // Others see "processing" until the full files are ready.
+      status: !owner && (record.status === "uploaded" ||
+          record.status === "processing")
+        ? "processing"
+        : record.status,
       mime: record.mime,
       bytes: record.bytes,
       createdAt: record.createdAt,
