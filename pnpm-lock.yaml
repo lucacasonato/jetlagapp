@@ -400,8 +400,35 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
 
+  pipelines/maps/protocol:
+    dependencies:
+      '@jetlag/geo':
+        specifier: workspace:*
+        version: link:../../../packages/geo
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  pipelines/maps/runner:
+    dependencies:
+      '@jetlag/geo':
+        specifier: workspace:*
+        version: link:../../../packages/geo
+      '@jetlag/maps-protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   server:
     dependencies:
+      '@jetlag/maps-protocol':
+        specifier: workspace:*
+        version: link:../pipelines/maps/protocol
       '@jetlag/rules':
         specifier: workspace:*
         version: link:../packages/rules

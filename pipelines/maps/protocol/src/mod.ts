@@ -1,0 +1,215 @@
+// Job protocol between the api and the map-pipeline service (02 §2.4,
+// 05 §10.6.1).
+//
+//   POST /v1/jobs                       submit a build (api -> pipeline), idempotent by input hash
+//   GET  /v1/jobs/{inputHash}           status snapshot
+//   GET  /v1/jobs/{inputHash}/events    NDJSON stream of `BuildEvent`, replayed from `?after=<seq>`
+//
+// The api holds the events stream open while a build runs. That keeps the
+// service awake on Railway, and a restarted api re-attaches with `after`.
+// The api relays the events to the author's editor as `map.build.progress`.
+import { z } from "zod";
+import {
+  canonicalJson,
+  InstantString,
+  MapVersionId,
+  PlainDateString,
+  Sha256Hex,
+  sha256Hex,
+} from "@jetlag/geo/format";
+
+export const PROTOCOL_VERSION = 1;
+
+/** Steps of a build in order (02 §2.4). Later tasks split `layers` into the spec's jobs. */
+export const BUILD_STEPS = [
+  "snapshot",
+  "extract",
+  "clip",
+  "layers",
+  "bundle",
+  "basemap",
+  "publish",
+] as const;
+export type BuildStep = (typeof BUILD_STEPS)[number];
+
+const lon = z.number().min(-180).max(180);
+const lat = z.number().min(-90).max(90);
+
+/** `[minLon, minLat, maxLon, maxLat]` in degrees. */
+export const BBoxDeg = z.tuple([lon, lat, lon, lat]).refine(
+  ([minLon, minLat, maxLon, maxLat]) => minLon < maxLon && minLat < maxLat,
+  { message: "bbox must have min < max" },
+);
+export type BBoxDeg = z.infer<typeof BBoxDeg>;
+
+/**
+ * The part of the frozen map draft (02 §1.1) that a build reads. The skeleton
+ * only needs a bounding box; MAP-03 and later add the border polygon,
+ * exclusions, transit selection and categories here.
+ */
+export const BuildInputs = z.object({
+  /** Geofabrik region path, for example `europe/monaco`. */
+  region: z.string().regex(/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/),
+  /** Pinned extract date. Omitted: the latest extract at build time (previews). */
+  extractDate: PlainDateString.optional(),
+  border: z.object({ bbox: BBoxDeg }),
+  /** IANA zone id (`MapDraft.primaryTimeZone`). */
+  primaryTimeZone: z.string().min(1),
+  /** Pinned Protomaps build, for example `20261222` (`MapDraft.basemapBuild`). */
+  basemapBuild: z.string().regex(/^\d{8}$/),
+  /** Highest zoom of the basemap extract. */
+  basemapMaxZoom: z.int().min(0).max(15).default(15),
+});
+export type BuildInputs = z.infer<typeof BuildInputs>;
+
+const INPUT_HASH_DOMAIN = "jetlag.map-build-inputs.v1\n";
+
+/** Idempotency key of a build: SHA-256 of the canonical, parsed inputs. */
+export function computeInputHash(inputs: BuildInputs): Promise<string> {
+  return sha256Hex(
+    INPUT_HASH_DOMAIN + canonicalJson(BuildInputs.parse(inputs)),
+  );
+}
+
+export const BuildRequest = z.object({
+  protocol: z.literal(PROTOCOL_VERSION),
+  /** The api's id for this build (the map version row). Echoed in every event. */
+  buildId: z.string().min(1).max(80),
+  inputHash: Sha256Hex,
+  inputs: BuildInputs,
+});
+export type BuildRequest = z.infer<typeof BuildRequest>;
+
+/** Builds the request for `inputs`, with the hash the pipeline will check. */
+export async function makeBuildRequest(
+  buildId: string,
+  inputs: BuildInputs,
+): Promise<BuildRequest> {
+  const parsed = BuildInputs.parse(inputs);
+  return {
+    protocol: PROTOCOL_VERSION,
+    buildId,
+    inputHash: await computeInputHash(parsed),
+    inputs: parsed,
+  };
+}
+
+// ---- Events ----
+
+/** Stable failure codes. The editor renders `map.build.failure.<code>` (V2-6). */
+export const FAILURE_CODES = [
+  "input.invalid",
+  "map.too_large",
+  "source.unavailable",
+  "tool.failed",
+  "store.failed",
+  "internal",
+] as const;
+export type FailureCode = (typeof FAILURE_CODES)[number];
+
+const Base = {
+  /** 1, 2, 3 ... per job, across attempts. */
+  seq: z.int().min(1),
+  at: InstantString,
+  buildId: z.string().min(1),
+  inputHash: Sha256Hex,
+  attempt: z.int().min(1),
+};
+
+const Step = z.enum(BUILD_STEPS);
+
+export const BuildSummary = z.object({
+  mapVersionId: MapVersionId,
+  /** `maps/pm/{mapVersionId}/{sha256}.manifest.json`: bucket `maps`, key without the first segment. */
+  manifestPath: z.string().min(1),
+  manifestSha256: Sha256Hex,
+  /** True when the version had been built before and nothing was rebuilt. */
+  cached: z.boolean(),
+  stationCount: z.int().min(0),
+  gameDataBytes: z.int().min(0),
+  basemapBytes: z.int().min(0),
+});
+export type BuildSummary = z.infer<typeof BuildSummary>;
+
+export const BuildEvent = z.discriminatedUnion("type", [
+  z.object({ ...Base, type: z.literal("job.queued") }),
+  z.object({
+    ...Base,
+    type: z.literal("step.started"),
+    step: Step,
+    /** 1-based position of the step and the number of steps, for a progress bar. */
+    index: z.int().min(1),
+    count: z.int().min(1),
+  }),
+  z.object({
+    ...Base,
+    type: z.literal("step.progress"),
+    step: Step,
+    /** Machine code of what is happening; the editor renders it from the catalog. */
+    code: z.string().min(1),
+    bytes: z.int().min(0).optional(),
+    totalBytes: z.int().min(0).optional(),
+    count: z.int().min(0).optional(),
+  }),
+  z.object({
+    ...Base,
+    type: z.literal("step.finished"),
+    step: Step,
+    /** The step was skipped or served from a cache. */
+    cached: z.boolean(),
+    /** `Temporal.Duration` string. */
+    duration: z.string().min(1),
+  }),
+  z.object({ ...Base, type: z.literal("job.succeeded"), result: BuildSummary }),
+  z.object({
+    ...Base,
+    type: z.literal("job.failed"),
+    step: Step,
+    code: z.enum(FAILURE_CODES),
+    params: z.record(
+      z.string(),
+      z.union([z.string(), z.number(), z.boolean()]),
+    ),
+    /** Id of the log entry in the pipeline's logs. */
+    logId: z.string().min(1),
+  }),
+]);
+export type BuildEvent = z.infer<typeof BuildEvent>;
+
+export type BuildEventBody = BuildEvent extends infer E
+  ? E extends BuildEvent ? Omit<E, keyof typeof Base> : never
+  : never;
+
+export const TERMINAL_EVENT_TYPES = ["job.succeeded", "job.failed"] as const;
+
+export function isTerminal(event: { type: string }): boolean {
+  return (TERMINAL_EVENT_TYPES as readonly string[]).includes(event.type);
+}
+
+export const JOB_STATES = ["queued", "running", "succeeded", "failed"] as const;
+export type JobState = (typeof JOB_STATES)[number];
+
+export const JobStatus = z.object({
+  inputHash: Sha256Hex,
+  buildId: z.string().min(1),
+  state: z.enum(JOB_STATES),
+  attempt: z.int().min(1),
+  /** Seq of the last event; pass it as `after` to continue a stream. */
+  lastSeq: z.int().min(0),
+  result: BuildSummary.optional(),
+});
+export type JobStatus = z.infer<typeof JobStatus>;
+
+export const SubmitResponse = z.object({
+  status: JobStatus,
+  /** False when the input hash matched a job that already exists. */
+  created: z.boolean(),
+});
+export type SubmitResponse = z.infer<typeof SubmitResponse>;
+
+/** Parses one line of an events stream. Returns `null` for keep-alive blanks. */
+export function parseEventLine(line: string): BuildEvent | null {
+  const text = line.trim();
+  if (text === "") return null;
+  return BuildEvent.parse(JSON.parse(text));
+}

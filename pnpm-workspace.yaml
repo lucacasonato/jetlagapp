@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
   - server
+  - pipelines/maps/protocol
+  - pipelines/maps/runner
   - tools/dev-stack
   - tools/i18n
   - deploy/railway

@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "kind": "land" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[7.3, 43.6], [7.6, 43.6], [7.6, 43.9], [7.3, 43.9], [7.3, 43.6]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "kind": "rail" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[7.42, 43.73], [7.43, 43.74], [7.44, 43.75]]
+      }
+    }
+  ]
+}

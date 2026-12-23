@@ -2,6 +2,7 @@ import {
   BUCKETS,
   COMPOSE_FILE,
   CORS_BUCKETS,
+  PIPELINE_TOKEN,
   PORTS,
   ROOT,
   TLS,
@@ -14,6 +15,8 @@ import { ensureBucket, S3 } from "./s3.ts";
 export interface StackOptions {
   /** Fixture set to load, or `null` to skip seeding. */
   seed: string | null;
+  /** Also build and start the map pipeline container (`compose.yaml`, profile `pipeline`). */
+  pipeline: boolean;
 }
 
 const compose = (...args: string[]) => ["compose", "-f", COMPOSE_FILE, ...args];
@@ -102,7 +105,14 @@ export async function stack(options: StackOptions): Promise<void> {
     } catch {
       // Already gone.
     }
-    await run("docker", compose("down")).catch((e) => console.error(String(e)));
+    await run("docker", [
+      "compose",
+      "-f",
+      COMPOSE_FILE,
+      "--profile",
+      "pipeline",
+      "down",
+    ]).catch((e) => console.error(String(e)));
     if (api) {
       // `deno --watch` keeps running after the server has drained.
       const timer = setTimeout(() => {
@@ -120,7 +130,13 @@ export async function stack(options: StackOptions): Promise<void> {
 
   try {
     console.log("starting containers");
-    await run("docker", compose("up", "-d", "s3", "mailpit"), { quiet: true });
+    await run(
+      "docker",
+      options.pipeline
+        ? compose("up", "-d", "--build", "s3", "mailpit", "map-pipeline")
+        : compose("up", "-d", "s3", "mailpit"),
+      { quiet: true },
+    );
 
     await waitFor("s3", async () => {
       const response = await s3.fetch(`${URLS.s3}/health`);
@@ -132,18 +148,37 @@ export async function stack(options: StackOptions): Promise<void> {
       await response.body?.cancel();
       if (!response.ok) throw new Error(`status ${response.status}`);
     });
+    if (options.pipeline) {
+      await waitFor("map-pipeline", async () => {
+        const response = await fetch(`${URLS.pipeline}/readyz`);
+        await response.body?.cancel();
+        if (!response.ok) throw new Error(`status ${response.status}`);
+      });
+    }
     for (const bucket of BUCKETS) {
       await ensureBucket(s3, bucket, { cors: CORS_BUCKETS.includes(bucket) });
     }
     console.log(`buckets ready: ${BUCKETS.join(", ")}`);
 
     logs = new Deno.Command("docker", {
-      args: compose("logs", "-f", "--no-log-prefix", "--tail=0", "s3"),
+      args: compose(
+        "logs",
+        "-f",
+        // With two services the compose prefix says which one is talking.
+        ...(options.pipeline ? [] : ["--no-log-prefix"]),
+        "--tail=0",
+        "s3",
+        ...(options.pipeline ? ["map-pipeline"] : []),
+      ),
       stdout: "piped",
       stderr: "piped",
     }).spawn();
-    prefix("s3", logs.stdout, out).catch(() => {});
-    prefix("s3", logs.stderr, err).catch(() => {});
+    prefix(options.pipeline ? "docker" : "s3", logs.stdout, out).catch(
+      () => {},
+    );
+    prefix(options.pipeline ? "docker" : "s3", logs.stderr, err).catch(
+      () => {},
+    );
 
     api = new Deno.Command("deno", {
       args: API_ARGS,
@@ -157,6 +192,12 @@ export async function stack(options: StackOptions): Promise<void> {
         TLS_KEY_FILE: TLS.key,
         SMTP_HOST: "localhost",
         SMTP_PORT: String(PORTS.mailpitSmtp),
+        ...(options.pipeline
+          ? {
+            MAP_PIPELINE_URL: URLS.pipeline,
+            MAP_PIPELINE_TOKEN: PIPELINE_TOKEN,
+          }
+          : {}),
       },
       stdout: "piped",
       stderr: "piped",
@@ -187,6 +228,9 @@ export async function stack(options: StackOptions): Promise<void> {
           BUCKETS.join(", ")
         })`,
         `  mailpit  ${URLS.mailpit}  (SMTP localhost:${PORTS.mailpitSmtp})`,
+        ...(options.pipeline
+          ? [`  pipeline ${URLS.pipeline}  (run a build: pnpm dev:maps)`]
+          : []),
         "  Ctrl-C stops everything",
         "",
       ].join("\n"),

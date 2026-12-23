@@ -10,6 +10,7 @@
   "scripts": {
     "dev:setup": "deno task dev:setup",
     "dev:stack": "deno task dev:stack",
+    "dev:maps": "deno task dev:maps",
     "dev:smoke": "deno task dev:smoke",
     "check": "pnpm check:fmt && pnpm check:lint && pnpm check:types && pnpm check:test",
     "check:fmt": "deno fmt --check",

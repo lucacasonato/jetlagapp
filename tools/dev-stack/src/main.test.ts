@@ -6,6 +6,12 @@ Deno.test("parseArgs defaults", () => {
     command: "stack",
     seed: "demo",
     skipTrust: false,
+    pipeline: false,
+    maps: {},
+  });
+  assertEquals(parseArgs(["stack", "--pipeline"]).pipeline, true);
+  assertEquals(parseArgs(["maps", "--region", "europe/monaco"]).maps, {
+    region: "europe/monaco",
   });
   assertEquals(parseArgs(["stack", "--no-seed"]).seed, null);
   assertEquals(parseArgs(["stack", "--seed", "empty"]).seed, "empty");

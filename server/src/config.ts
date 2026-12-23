@@ -57,6 +57,8 @@ export interface Config {
   tls?: { certFile: string; keyFile: string };
   /** SMTP sink for `MAIL=mailpit`. */
   smtp: { host: string; port: number };
+  /** The map-pipeline service (05 §10.6.1). Unset: map builds are off. */
+  mapPipeline?: { url: string; token: string };
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
 }
@@ -116,6 +118,9 @@ const envSchema = z.object({
   SMTP_HOST: z.string().min(1).default("localhost"),
   SMTP_PORT: z.string().regex(/^\d+$/, "must be an integer").transform(Number)
     .pipe(z.number().int().min(1).max(65535)).default(1025),
+  MAP_PIPELINE_URL: z.url().optional(),
+  MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
+    .optional(),
   OTEL_DENO: z.string().optional(),
 });
 
@@ -181,6 +186,18 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       message: "TLS_CERT_FILE and TLS_KEY_FILE must be set together",
     });
   }
+  if (
+    (parsed.MAP_PIPELINE_URL === undefined) !==
+      (parsed.MAP_PIPELINE_TOKEN === undefined)
+  ) {
+    issues.push({
+      code: "config.invalid",
+      variable: parsed.MAP_PIPELINE_URL === undefined
+        ? "MAP_PIPELINE_URL"
+        : "MAP_PIPELINE_TOKEN",
+      message: "MAP_PIPELINE_URL and MAP_PIPELINE_TOKEN must be set together",
+    });
+  }
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -201,6 +218,13 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       ? { certFile: parsed.TLS_CERT_FILE, keyFile: parsed.TLS_KEY_FILE }
       : undefined,
     smtp: { host: parsed.SMTP_HOST, port: parsed.SMTP_PORT },
+    mapPipeline: parsed.MAP_PIPELINE_URL !== undefined &&
+        parsed.MAP_PIPELINE_TOKEN !== undefined
+      ? {
+        url: parsed.MAP_PIPELINE_URL.replace(/\/+$/, ""),
+        token: parsed.MAP_PIPELINE_TOKEN,
+      }
+      : undefined,
     otelEnabled: parsed.OTEL_DENO === "true",
   };
 }

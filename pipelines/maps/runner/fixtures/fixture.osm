@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Made-up data for the pipeline self-test. Not a real place. -->
+<osm version="0.6" generator="hand">
+  <node id="1" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7300000" lon="7.4200000">
+    <tag k="railway" v="station"/>
+    <tag k="name" v="Fixture Central"/>
+  </node>
+  <node id="2" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7400000" lon="7.4300000"/>
+  <node id="3" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7500000" lon="7.4400000"/>
+  <node id="4" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.9000000" lon="7.6000000">
+    <tag k="railway" v="station"/>
+    <tag k="name" v="Fixture Far Away"/>
+  </node>
+  <way id="10" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <tag k="railway" v="rail"/>
+  </way>
+</osm>

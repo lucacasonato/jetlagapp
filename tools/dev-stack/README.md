@@ -9,6 +9,15 @@ pnpm dev:stack   # start everything, Ctrl-C stops it
 pnpm dev:smoke   # S3 upload smoke test against the running stack
 ```
 
+`pnpm dev:stack --pipeline` also builds and starts the map pipeline container
+(osmium, GDAL, DuckDB, tippecanoe, pmtiles; the first build takes a few minutes)
+and gives the api `MAP_PIPELINE_URL`. `pnpm dev:maps` then runs a build of
+Monaco through the api's stub endpoint, follows the progress and checks the
+artifacts in the local S3 (needs network: Geofabrik and Protomaps). The
+container shares the network of the `s3` service, so it reaches the bucket at
+`https://localhost:9443` with the mkcert certificate. Offline check of the
+image: `docker run --rm jetlag-map-pipeline:dev selftest`.
+
 `dev:setup` is the only command that changes the system trust store: it runs
 `mkcert -install` (macOS keychain, browsers; it may ask for your password). Use
 `pnpm dev:setup --skip-trust` to only create the certificate in `.local/tls/`,

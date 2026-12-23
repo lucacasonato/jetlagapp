@@ -31,6 +31,9 @@ export const LOG_EVENTS = {
   "game.snapshot_unusable": ["gameId", "seq", "errorName"],
   "game.boot": ["games", "outageWindow"],
   "clock.jump": ["deviation"],
+  "map.build.submitted": ["buildId", "inputHash", "created"],
+  "map.build.event": ["buildId", "seq", "type", "step", "code"],
+  "map.build.stream_error": ["buildId", "errorName", "attempt"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

@@ -176,3 +176,30 @@ Deno.test("TLS cert and key must be set together", () => {
   );
   assertEquals(error.issues.map((i) => i.variable), ["TLS_KEY_FILE"]);
 });
+
+Deno.test("map pipeline URL and token are optional and set together", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).mapPipeline, undefined);
+  const config = parseConfig({
+    APP_ENV: "local",
+    MAP_PIPELINE_URL: "http://localhost:8090/",
+    MAP_PIPELINE_TOKEN: "0123456789abcdef",
+  });
+  assertEquals(config.mapPipeline, {
+    url: "http://localhost:8090",
+    token: "0123456789abcdef",
+  });
+  const error = assertThrows(
+    () => parseConfig({ APP_ENV: "local", MAP_PIPELINE_URL: "http://x" }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), ["MAP_PIPELINE_TOKEN"]);
+  assertThrows(
+    () =>
+      parseConfig({
+        APP_ENV: "local",
+        MAP_PIPELINE_URL: "http://x",
+        MAP_PIPELINE_TOKEN: "short",
+      }),
+    ConfigError,
+  );
+});

@@ -1,0 +1,381 @@
+import { createHash } from "node:crypto";
+import {
+  MapManifest,
+  type MapVersionId,
+  parseArtifactKey,
+} from "@jetlag/geo/format";
+import {
+  BUILD_STEPS,
+  type BuildEventBody,
+  type BuildInputs,
+  type BuildRequest,
+  type BuildStep,
+  type BuildSummary,
+} from "@jetlag/maps-protocol";
+import {
+  encodeBundle,
+  encodeManifest,
+  makeBundle,
+  makeSnapshot,
+  type PresentFile,
+  versionIdOf,
+} from "./bundle.ts";
+import type { RunnerConfig } from "./config.ts";
+import { BuildFailure, StepFailure } from "./errors.ts";
+import type { Logger } from "./log.ts";
+import {
+  basemapSource,
+  bboxAreaKm2,
+  download,
+  type ExtractRef,
+  resolveExtract,
+} from "./sources.ts";
+import { type ObjectStore, StoreError } from "./store.ts";
+import { ToolError, type Tools } from "./tools.ts";
+
+export interface BuildDeps {
+  store: ObjectStore;
+  tools: Tools;
+  config: Pick<
+    RunnerConfig,
+    "geofabrikBase" | "basemapBase" | "limits" | "workDir"
+  >;
+  now: () => Temporal.Instant;
+  logger: Logger;
+  fetchFn?: typeof fetch;
+}
+
+/** What a build reports while it runs. Sequence numbers and ids are added by the caller. */
+export type Emit = (body: BuildEventBody) => void;
+
+/** `maps/pm/...` is `{bucket}/{key}`; the store is bound to the bucket. */
+export function objectKey(path: string): string {
+  const slash = path.indexOf("/");
+  return path.slice(slash + 1);
+}
+
+const PROGRESS_INTERVAL_MS = 500;
+
+async function hashFile(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  const file = await Deno.open(path, { read: true });
+  for await (const chunk of file.readable) hash.update(chunk);
+  return hash.digest("hex");
+}
+
+/** Turns what a step throws into a `StepFailure` with a failure code. */
+function asStepFailure(step: BuildStep, error: unknown): StepFailure {
+  if (error instanceof StepFailure) return error;
+  if (error instanceof BuildFailure) return new StepFailure(step, error);
+  if (error instanceof ToolError) {
+    return new StepFailure(
+      step,
+      new BuildFailure("tool.failed", { tool: error.tool }, { cause: error }),
+    );
+  }
+  if (error instanceof StoreError) {
+    return new StepFailure(
+      step,
+      new BuildFailure("store.failed", { status: error.status ?? 0 }, {
+        cause: error,
+      }),
+    );
+  }
+  return new StepFailure(
+    step,
+    new BuildFailure("internal", {}, { cause: error }),
+  );
+}
+
+/**
+ * Finds a finished build of this version: its manifest is the last object
+ * written, so it being there (with every file it lists) means nothing is left
+ * to do (02 §2.4: unchanged work is reused).
+ */
+export async function findFinishedBuild(
+  store: ObjectStore,
+  mapVersionId: MapVersionId,
+): Promise<
+  { path: string; sha256: string; manifest: MapManifest } | null
+> {
+  const prefix = `pm/${mapVersionId}/`;
+  for (const object of await store.list(prefix)) {
+    if (!object.key.endsWith(".manifest.json")) continue;
+    const path = `maps/${object.key}`;
+    const parsed = parseArtifactKey(path);
+    if (!parsed) continue;
+    const bytes = await store.get(object.key);
+    if (!bytes) continue;
+    const manifest = MapManifest.safeParse(
+      JSON.parse(new TextDecoder().decode(bytes)),
+    );
+    if (!manifest.success) continue;
+    let complete = true;
+    for (const file of manifest.data.files) {
+      if (file.status !== "present") continue;
+      if (!await store.head(objectKey(file.path))) complete = false;
+    }
+    if (complete) {
+      return { path, sha256: parsed.sha256, manifest: manifest.data };
+    }
+  }
+  return null;
+}
+
+function summaryOf(
+  mapVersionId: MapVersionId,
+  manifestPath: string,
+  manifestSha256: string,
+  manifest: MapManifest,
+  cached: boolean,
+): BuildSummary {
+  const basemap = manifest.files.find((f) => f.role === "basemap");
+  return {
+    mapVersionId,
+    manifestPath,
+    manifestSha256,
+    cached,
+    stationCount: manifest.stats.stationCount,
+    gameDataBytes: manifest.sizes.gameDataBytes,
+    basemapBytes: basemap?.status === "present" ? basemap.bytes : 0,
+  };
+}
+
+/**
+ * One map build (02 §2.4, skeleton): resolve the OSM extract, fetch or reuse
+ * it from the cache in S3, clip it to the border, run the layer steps (a
+ * trivial one for now), write the bundle, cut the basemap extract and publish
+ * everything under `maps/pm/{mapVersionId}/`, manifest last.
+ */
+export async function runBuild(
+  request: BuildRequest,
+  deps: BuildDeps,
+  emit: Emit,
+): Promise<BuildSummary> {
+  const { store, tools, config, now, logger } = deps;
+  const inputs: BuildInputs = request.inputs;
+  const count = BUILD_STEPS.length;
+  const work = `${config.workDir}/${request.inputHash}`;
+  await Deno.mkdir(work, { recursive: true });
+
+  const progress = (step: BuildStep, body: {
+    code: string;
+    bytes?: number;
+    totalBytes?: number;
+    count?: number;
+  }) => emit({ type: "step.progress", step, ...body });
+
+  async function step<T>(
+    name: BuildStep,
+    fn: () => Promise<{ value: T; cached?: boolean }>,
+  ): Promise<T> {
+    const started = now();
+    emit({
+      type: "step.started",
+      step: name,
+      index: BUILD_STEPS.indexOf(name) + 1,
+      count,
+    });
+    let result: { value: T; cached?: boolean };
+    try {
+      result = await fn();
+    } catch (error) {
+      throw asStepFailure(name, error);
+    }
+    emit({
+      type: "step.finished",
+      step: name,
+      cached: result.cached ?? false,
+      duration: now().since(started).toString(),
+    });
+    return result.value;
+  }
+
+  /** Marks the steps after `from` as served from the cache. */
+  function skipRest(from: BuildStep): void {
+    for (const name of BUILD_STEPS.slice(BUILD_STEPS.indexOf(from) + 1)) {
+      emit({
+        type: "step.started",
+        step: name,
+        index: BUILD_STEPS.indexOf(name) + 1,
+        count,
+      });
+      emit({
+        type: "step.finished",
+        step: name,
+        cached: true,
+        duration: Temporal.Duration.from({ seconds: 0 }).toString(),
+      });
+    }
+  }
+
+  try {
+    // 1. Which extract, and is the map small enough?
+    const extract: ExtractRef = await step("snapshot", async () => {
+      const area = bboxAreaKm2(inputs.border.bbox);
+      if (area > config.limits.maxBboxAreaKm2) {
+        throw new BuildFailure("map.too_large", {
+          what: "border",
+          areaKm2: Math.round(area),
+          limitKm2: config.limits.maxBboxAreaKm2,
+        });
+      }
+      return { value: await resolveExtract(config, inputs, deps.fetchFn) };
+    });
+
+    // 2. The extract, from the S3 cache or from Geofabrik.
+    const source = `${work}/source.osm.pbf`;
+    const sourceKey = `sources/osm/${extract.region}/${extract.fileName}`;
+    const { snapshot, mapVersionId } = await step("extract", async () => {
+      const sidecarBytes = await store.get(`${sourceKey}.json`);
+      let cached = false;
+      if (sidecarBytes) {
+        const sidecar = JSON.parse(new TextDecoder().decode(sidecarBytes)) as {
+          bytes: number;
+        };
+        progress("extract", {
+          code: "extract.cache_hit",
+          bytes: sidecar.bytes,
+        });
+        cached = await store.downloadTo(sourceKey, source) &&
+          (await Deno.stat(source)).size === sidecar.bytes;
+      }
+      if (!cached) {
+        let last = -Infinity;
+        const got = await download(extract.url, source, {
+          maxBytes: config.limits.maxExtractBytes,
+          fetchFn: deps.fetchFn,
+          onProgress: (bytes, total) => {
+            const t = performance.now();
+            if (t - last < PROGRESS_INTERVAL_MS) return;
+            last = t;
+            progress("extract", {
+              code: "extract.download",
+              bytes,
+              ...(total === undefined ? {} : { totalBytes: total }),
+            });
+          },
+        });
+        progress("extract", { code: "extract.cache_store", bytes: got.bytes });
+        await store.putFile(sourceKey, source, "application/octet-stream");
+        await store.putBytes(
+          `${sourceKey}.json`,
+          new TextEncoder().encode(JSON.stringify({
+            sha256: got.sha256,
+            bytes: got.bytes,
+            region: extract.region,
+            date: extract.date,
+            fetchedAt: now().toString(),
+          })),
+          "application/json",
+        );
+      }
+      const snapshot = makeSnapshot(
+        await tools.replicationTimestamp(source),
+        inputs.basemapBuild,
+      );
+      return {
+        value: { snapshot, mapVersionId: await versionIdOf(inputs, snapshot) },
+        cached,
+      };
+    });
+
+    const finished = await findFinishedBuild(store, mapVersionId);
+    if (finished) {
+      skipRest("extract");
+      logger.info("build.reused", { inputHash: request.inputHash });
+      return summaryOf(
+        mapVersionId,
+        finished.path,
+        finished.sha256,
+        finished.manifest,
+        true,
+      );
+    }
+
+    // 3. Cut the extract to the border.
+    const clipped = `${work}/clip.osm.pbf`;
+    await step("clip", async () => {
+      await tools.clip(source, clipped, inputs.border.bbox);
+      return { value: undefined };
+    });
+
+    // 4. Layers. TODO(MAP-03, MAP-04a, MAP-04b): stations, features, derived layers.
+    await step("layers", async () => {
+      const n = await tools.countRailStations(clipped, work);
+      progress("layers", { code: "layers.rail_stations", count: n });
+      return { value: undefined };
+    });
+
+    // 5. Bundle.
+    const bundle = makeBundle(inputs, snapshot, mapVersionId);
+    const bundleFile = await step("bundle", async () => ({
+      value: await encodeBundle(bundle),
+    }));
+
+    // 6. Basemap extract.
+    const basemapPath = `${work}/basemap.pmtiles`;
+    const basemap = await step("basemap", async () => {
+      progress("basemap", { code: "basemap.extract" });
+      await tools.basemapExtract(
+        basemapSource(config, inputs.basemapBuild),
+        basemapPath,
+        inputs.border.bbox,
+        inputs.basemapMaxZoom,
+      );
+      const sha256 = await hashFile(basemapPath);
+      const bytes = (await Deno.stat(basemapPath)).size;
+      const file: PresentFile = {
+        sha256,
+        bytes,
+        path: `maps/pm/${mapVersionId}/${sha256}.pmtiles`,
+      };
+      return { value: file };
+    });
+
+    // 7. Artifacts first, manifest last.
+    return await step("publish", async () => {
+      const manifest = await encodeManifest({
+        mapVersionId,
+        snapshot,
+        bundle,
+        bundleFile,
+        basemapFile: basemap,
+        basemapMaxZoom: inputs.basemapMaxZoom,
+      });
+      let done = 0;
+      const put = async (
+        file: PresentFile,
+        write: (key: string) => Promise<void>,
+      ) => {
+        const key = objectKey(file.path);
+        // Content-addressed: a key that exists holds these bytes already.
+        if ((await store.head(key))?.size !== file.bytes) await write(key);
+        progress("publish", { code: "publish.file", count: ++done });
+      };
+      await put(
+        bundleFile,
+        (key) => store.putBytes(key, bundleFile.data, "application/gzip"),
+      );
+      await put(
+        basemap,
+        (key) => store.putFile(key, basemapPath, "application/octet-stream"),
+      );
+      await put(
+        manifest,
+        (key) => store.putBytes(key, manifest.data, "application/json"),
+      );
+      return {
+        value: summaryOf(
+          mapVersionId,
+          manifest.path,
+          manifest.sha256,
+          manifest.manifest,
+          false,
+        ),
+      };
+    });
+  } finally {
+    await Deno.remove(work, { recursive: true }).catch(() => {});
+  }
+}
