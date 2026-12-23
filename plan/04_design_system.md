@@ -392,6 +392,29 @@ the coloured fills would turn into noise. Revision 1 avoided red/green
 entirely. Revision 2 uses the rulebook colours to match the game (V2-11) and
 pairs every outcome with a pattern and an uppercase label.
 
+#### 2.2.8 Contrast adjustments (DS-01b, 2026-12-23)
+
+Some values above missed their own contrast targets. The built tokens use
+these instead (brand colours unchanged; ratios on the token's own container):
+
+| Token | Theme | Old | New | Ratio |
+|---|---|---|---|---|
+| `status.success.fg` (`ref.green.600`) | light | `#3F7A1E` | `#3A7119` | 4.71 |
+| `status.danger.fg` (`ref.red.600`) | light | `#C42A2E` | `#BD282C` | 4.62 |
+| `status.pendingUrgent.solid` (`ref.red.500`) | light, dark | `#EB3539` | `#DB3135` | 4.66 with white |
+| `card.nothing.ink` (`ref.ink.650`) | light | `#5B6878` | `#586575` | 4.71 |
+| `border.default` (`ref.ink.550`) | dark | `#5B6878` | `#6D7A8B` | 3.89 base, 3.12 raised |
+| `status.success.fg` | sunlight | inherited | `#305E17` | 6.11 |
+| `status.danger.fg` | sunlight | inherited | `#9A2024` | 6.21 |
+| `status.pendingUrgent.solid` | sunlight | inherited | `#9A2024` | 8.06 |
+| `card.nothing.ink` | sunlight | inherited | `#3C4A5C` | 7.15 |
+| `status.warning.fg`, `status.pending.fg` | sunlight | inherited | `#664700` | 7.45 |
+| `status.info.fg` | sunlight | inherited | `#3B3E9E` | 6.68 |
+
+The stated 5.5:1 for `status.warning` in light is actually 4.85:1 (passes).
+The success/danger figures above were measured on white, not on their
+containers.
+
 ### 2.3 Typography
 
 **Families.**
@@ -2239,6 +2262,17 @@ and the authoritative map depends on curation quality (V2-1).
 The map track starts early (spike in P2) because it is the longest-lead and
 riskiest component group; player-map authoring (pre-game, web-first) is the
 first map consumer.
+
+### 7.0 Views and controllers (V2-17)
+
+Screens are built as a view plus a controller. The view (in `@jetlag/ui` for
+shared components, or the app's view layer for screens) takes a view-model
+and callbacks as props. The controller builds the view-model from client
+state and handles the callbacks. Gallery stories render views only, with
+fixture view-models, so every screen and every state can be previewed
+without a backend. View modules may not import `@jetlag/client`,
+`@jetlag/bridge` or `@jetlag/api` (lint rule added with the first screen
+task).
 
 ### 7.1 How the gallery gates screen implementation
 

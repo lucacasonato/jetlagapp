@@ -344,3 +344,16 @@ services, the web app on localhost, and the iOS and Android apps on
 simulators/emulators, all connected to a local backend, with no dependency
 on cloud services after setup. E2E tests run against this stack, locally and
 in CI. See 05 §17.
+
+**V2-17. Views and controllers are separate.** Every UI component and every
+screen is a view: it renders only from props (state, `Msg` strings, flags)
+and reports user actions through callback props. Views never fetch data,
+call the API, the realtime client, the outbox, the bridge, timers or
+`navigator`, and never read global stores. That logic lives in controllers:
+plain TypeScript modules (Svelte runes classes or functions in
+`@jetlag/client` or the app's controller layer) that own state, talk to the
+client and bridge, and pass view-models to the view. Controllers are unit
+tested without rendering. Every screen therefore has a view that renders in
+Storybook from fixtures, in every state, with no running backend. Enforce
+with lint (no imports of `@jetlag/client`, `@jetlag/bridge` or the API from
+view modules) and with a screen story per screen (04 §7.1).

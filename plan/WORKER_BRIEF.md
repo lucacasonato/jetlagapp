@@ -6,7 +6,7 @@ commits it and merges it. Follow these rules strictly.
 
 ## Before you start
 
-1. Read `plan/00_brief.md`, especially §4 (Revision 2 decisions V2-1…V2-16).
+1. Read `plan/00_brief.md`, especially §4 (Revision 2 decisions V2-1…V2-17).
    These override anything else.
 2. Read the "Key decisions" and "Reconciliation decisions" in `PLAN.md` §2.
 3. Read your task's row in `plan/06_work_breakdown.md` §6 and the general

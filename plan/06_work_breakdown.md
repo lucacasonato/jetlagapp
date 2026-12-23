@@ -136,9 +136,9 @@ A milestone is reached when its gate tasks, the gate tasks of every earlier mile
 | **M0 Spikes decided** | Every architecture spike passed or has a decided fallback. | `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SPK-S7` | 12 | 4 |
 | **M1 Accounts and unlock** | Sign up, sign in and unlock on web, iOS and Android against staging. | `SCR-02`, `NAT-06`, `NAT-03`, `PLAT-05` | 41 | 9 |
 | **M2 Pre-game** | Curate and publish a real map, create a room, invite, form teams, start. | `SCR-04b`, `SCR-06`, `MAP-08` | 58 | 9 |
-| **M3 Playable core** | A full small game without curses, offline field test included. | `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-11`, `SCR-12`, `SCR-16`, `NAT-04a`, `NAT-04b`, `NAT-07a`, `TEST-02` | 95 | 9 |
-| **M4 Base game complete** | All base cards, multi-day play and corrections. Two-day field test. | `SCR-13`, `SCR-14`, `SCR-15`, `RULES-14`, `NAT-07b` | 104 | 10 |
-| **M5 Public beta** | Expansion, release pipelines, quality gates and store submission. | `SCR-17`, `RULES-15`, `TEST-04`, `TEST-05`, `TEST-06`, `NAT-08`, `NAT-09`, `PLAT-06`, `PLAT-07`, `PLAT-11`, `PLAT-12`, `I18N-02`, `I18N-03`, `SCR-03`, `AUTH-05`, `SRV-12` | 131 | 11 |
+| **M3 Playable core** | A full small game without curses, offline field test included. | `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-11`, `SCR-12`, `SCR-16`, `NAT-04a`, `NAT-04b`, `NAT-07a`, `TEST-02` | 96 | 9 |
+| **M4 Base game complete** | All base cards, multi-day play and corrections. Two-day field test. | `SCR-13`, `SCR-14`, `SCR-15`, `RULES-14`, `NAT-07b` | 105 | 10 |
+| **M5 Public beta** | Expansion, release pipelines, quality gates and store submission. | `SCR-17`, `RULES-15`, `TEST-04`, `TEST-05`, `TEST-06`, `NAT-08`, `NAT-09`, `PLAT-06`, `PLAT-07`, `PLAT-11`, `PLAT-12`, `I18N-02`, `I18N-03`, `SCR-03`, `AUTH-05`, `SRV-12` | 132 | 11 |
 
 ## 5. Lanes
 
@@ -152,13 +152,13 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Geo and map rendering** | 12 | 1 / 7 / 4 | 3–9 |
 | **Maps and map authoring** | 12 | 2 / 6 / 4 | 2–9 |
 | **Design system** | 12 | 0 / 6 / 6 | 2–7 |
-| **Client** | 16 | 4 / 10 / 2 | 3–9 |
+| **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 10 | 2 / 7 / 1 | 2–8 |
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 134 tasks (26 S, 84 M, 24 L) in 11 waves.
+Total: 135 tasks (26 S, 85 M, 24 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -311,6 +311,7 @@ Total: 134 tasks (26 S, 84 M, 24 L) in 11 waves.
 | `CLI-01` | Web app skeleton and routing | Client | M | 03 §1.1–1.4; 05 §1.8 | SvelteKit SPA with the route tree and deep links from 03 §1.4, the app shell from DS-05, error boundaries and catalog-driven copy, deployed as a preview. | `DS-05` | 7 |
 | `CLI-02b` | Local store, outbox and reconciliation | Client | L | 05 §4.6; 03 §9; 01 §8.6 | Durable store per game, intent outbox with idempotency and the optimistic/queued/online-only classes, catch-up and reconciliation, low-bandwidth mode. Offline Playwright scenarios pass. | `CLI-02a`, `RULES-06` | 7 |
 | `CLI-04` | Client rules and geo worker host | Client | S | 05 §2.5; 02 §4.7 | The client runs `@jetlag/rules` for previews and hosts the elimination worker. The hider's proposed answer is computed on device offline and matches the server. | `CLI-02b`, `GEO-06` | 8 |
+| `CLI-05` | Web service worker | Client | M | 05 §7, §4.6; 03 §7, §9 | A service worker for the web app handles Web Push while the tab is closed (shows the notification from the server payload, routes taps to the deep link), and caches the app shell and static assets for offline start. Tested with Playwright, including a push delivered through the DevTools protocol and an offline reload. | `CLI-03`, `SRV-08`, `CLI-01` | 8 |
 
 ### SCR — Screens and features
 
@@ -332,7 +333,7 @@ Total: 134 tasks (26 S, 84 M, 24 L) in 11 waves.
 | `SCR-11` | Answering questions | Screens | M | 03 §5.6, §9.4 | Computed, asserted and Trickster answer modes, photo answers with hash commit, veto and randomize, and the not-delivered escalation work in E2E including offline. | `SCR-07a`, `DS-08`, `SRV-10`, `SRV-07a`, `TEST-03` | 9 |
 | `SCR-12` | Hand, draw-keep and powerups | Screens | M | 03 §5.7–5.8 | Draw-keep picker, hand tray with forced overflow and every base powerup including the Move window work in E2E. | `SCR-07a`, `DS-09`, `RULES-08`, `TEST-03` | 9 |
 | `SCR-14` | Multi-day play, pause and resume | Client | M | 03 §8 | Game-day timer, rest overlay, game-day start rules, pause and resume confirmations, host force-resume, hard-out and zoned times work in E2E on the sim clock. | `SCR-07a`, `DS-09` | 9 |
-| `SCR-16` | Notification routing and settings | Client | M | 03 §7 | Every notification in 03 §7.2 deep-links to its target on web, iOS and Android, and per-user notification settings work. | `SCR-07a`, `NAT-05` | 9 |
+| `SCR-16` | Notification routing and settings | Client | M | 03 §7 | Every notification in 03 §7.2 deep-links to its target on web, iOS and Android, and per-user notification settings work. | `SCR-07a`, `NAT-05`, `CLI-05` | 9 |
 | `SCR-13` | Curses: casting and handling | Screens | L | 03 §5.9–5.10 | Casting with cost payment, evidence and the curse lock, and seekers clearing curses with timers, dice and evidence, for all base curses, in E2E. | `SCR-09`, `DS-09`, `RULES-10a`, `RULES-10b`, `TEST-03` | 10 |
 | `SCR-15` | Corrections, disputes and audit log | Screens | S | 03 §5.13 | Correction requests, approvals, disputes and the audit log view work in E2E. | `SCR-07b`, `RULES-13` | 10 |
 | `SCR-17` | Expansion UI | Screens | M | 03 §5; 01 §5 | Time trap placement and markers, percentage bonuses in the score breakdown and the expansion curse interactions (Trickster override, Soothsayer prediction, Gilded secret pick and so on) work in E2E. | `SCR-12`, `SCR-13`, `RULES-11a`, `RULES-11b`, `I18N-06` | 11 |
@@ -407,7 +408,7 @@ flowchart LR
 | 5 | 24 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
 | 6 | 21 | `CLI-02a`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
 | 7 | 18 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
-| 8 | 10 | `CLI-04`, `NAT-07b`, `NAT-09`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
+| 8 | 11 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
 | 9 | 13 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16` |
 | 10 | 2 | `SCR-13`, `SCR-15` |
 | 11 | 2 | `SCR-17`, `TEST-06` |
@@ -622,8 +623,8 @@ flowchart LR
   SRV_07a["SRV-07a<br/>Media upload API"]
   SRV_04["SRV-04<br/>Game actors, scheduler and sim clock"]
   SRV_05["SRV-05<br/>Realtime gateway"]
-  SRV_09["SRV-09<br/>Location ingest and fan-out"]
   SRV_08["SRV-08<br/>Push service and notification rendering"]
+  SRV_09["SRV-09<br/>Location ingest and fan-out"]
   SRV_06["SRV-06<br/>Rooms, teams, invites and lobby"]
   SRV_11["SRV-11<br/>Feed and chat backend"]
   SRV_07b["SRV-07b<br/>Media worker"]
@@ -640,9 +641,9 @@ flowchart LR
   SRV_03 --> SRV_05
   SRV_04 --> SRV_05
   RULES_12 --> SRV_05
-  SRV_05 --> SRV_09
   SRV_04 --> SRV_08
   I18N_01 --> SRV_08
+  SRV_05 --> SRV_09
   SRV_05 --> SRV_06
   RULES_04 --> SRV_06
   AUTH_04 --> SRV_06
@@ -767,11 +768,13 @@ flowchart LR
   PLAT_01["PLAT-01"]:::ext
   RULES_06["RULES-06"]:::ext
   SRV_05["SRV-05"]:::ext
+  SRV_08["SRV-08"]:::ext
   CLI_01["CLI-01<br/>Web app skeleton and routing"]
   CLI_02a["CLI-02a<br/>HTTP and WebSocket clients, clock sync"]
   CLI_02b["CLI-02b<br/>Local store, outbox and reconciliation"]
   CLI_03["CLI-03<br/>Bridge interface and web implementations"]
   CLI_04["CLI-04<br/>Client rules and geo worker host"]
+  CLI_05["CLI-05<br/>Web service worker"]
   DS_05 --> CLI_01
   SRV_05 --> CLI_02a
   CLI_02a --> CLI_02b
@@ -779,6 +782,9 @@ flowchart LR
   PLAT_01 --> CLI_03
   CLI_02b --> CLI_04
   GEO_06 --> CLI_04
+  CLI_03 --> CLI_05
+  SRV_08 --> CLI_05
+  CLI_01 --> CLI_05
 ```
 
 ### SCR
@@ -793,6 +799,7 @@ flowchart LR
   CLI_02a["CLI-02a"]:::ext
   CLI_02b["CLI-02b"]:::ext
   CLI_04["CLI-04"]:::ext
+  CLI_05["CLI-05"]:::ext
   DS_06["DS-06"]:::ext
   DS_07["DS-07"]:::ext
   DS_08["DS-08"]:::ext
@@ -907,6 +914,7 @@ flowchart LR
   RULES_13 --> SCR_15
   SCR_07a --> SCR_16
   NAT_05 --> SCR_16
+  CLI_05 --> SCR_16
   SCR_12 --> SCR_17
   SCR_13 --> SCR_17
   RULES_11a --> SCR_17
@@ -1052,7 +1060,7 @@ flowchart LR
   AUTH -- 2 --> SRV
   AUTH -- 1 --> TEST
   CLI -- 2 --> NAT
-  CLI -- 10 --> SCR
+  CLI -- 11 --> SCR
   CLI -- 1 --> TEST
   DS -- 1 --> CLI
   DS -- 1 --> NAT
@@ -1090,7 +1098,7 @@ flowchart LR
   SPK -- 1 --> DS
   SPK -- 6 --> NAT
   SRV -- 3 --> AUTH
-  SRV -- 1 --> CLI
+  SRV -- 2 --> CLI
   SRV -- 4 --> NAT
   SRV -- 6 --> PLAT
   SRV -- 9 --> SCR
