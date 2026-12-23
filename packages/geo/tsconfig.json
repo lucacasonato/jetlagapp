@@ -2,9 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2024", "ESNext.Temporal", "DOM"],
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "@jetlag/geo/format": ["./src/format/index.ts"] }
   },
-  "include": ["src"],
+  "include": ["src", "test"],
   // Run by Deno only (imports @std/assert).
   "exclude": ["src/determinism_test.ts"]
 }

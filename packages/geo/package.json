@@ -8,7 +8,8 @@
     "./format": "./src/format/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bench": "vitest bench --run --config ../../vitest.config.ts --root ../.. packages/geo"
   },
   "dependencies": {
     "@jetlag/rules": "workspace:*",
