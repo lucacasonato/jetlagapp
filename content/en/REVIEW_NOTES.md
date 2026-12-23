@@ -11,12 +11,12 @@ review entry is `draft`, so all of them are. I18N-02 owns that file.
 
 ## What the files hold
 
-| File              | Keys                                                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------------------- |
-| `questions.json`  | `question.category.<category>.{name,template,answer.<kind>}`, `question.<id>.{subject,clarification}`           |
-| `cards.json`      | `card.<id>.{name,text,cost,clarification,removalAdvice.<advice>}` for the 100 base cards                        |
-| `conditions.json` | `condition.<id>.label` for the cost conditions of base curses                                                   |
-| `effects.json`    | `effect.<ruleId>`, `effect.watch.<failure>`, `effect.constraint.<id>`, `clear.<id>.requirement` for base curses |
+| File              | Keys                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `questions.json`  | `question.category.<category>.{name,template,answer.<kind>}`, `question.<id>.{subject,clarification}`               |
+| `cards.json`      | `card.<id>.{name,text,cost,clarification,removalAdvice.<advice>}` for the 100 base cards and the 80 expansion cards |
+| `conditions.json` | `condition.<id>.label` for the cost conditions of base curses                                                       |
+| `effects.json`    | `effect.<ruleId>`, `effect.watch.<failure>`, `effect.constraint.<id>`, `clear.<id>.requirement` for base curses     |
 
 Conventions:
 
@@ -56,8 +56,8 @@ hold").
   curses. The catalog has one copy of each (24 curses, 100 cards). Check the
   physical deck. The investigation book was not available, so differences
   between the book and the rulebook were not checked.
-- **Q-CAT-2, Q-CAT-4** (expansion time bonus M36, Seventh Seal cost) are
-  expansion items for I18N-06.
+- **Q-CAT-2, Q-CAT-4** (expansion time bonus M36, Seventh Seal cost): see
+  "Expansion cards (I18N-06)" below.
 
 Every catalog value that `deck.md` and `rules/03_seeking` print was compared
 with the catalog: time bonus table, powerup counts, all curse durations,
@@ -210,8 +210,7 @@ values and could drift from them:
   `hasClarification: false` for powerups, so the card text is only `deck.md`.
 - Per-question `definitionRef` and map category definitions (02 owns them).
 - `rules.json` and `game.json`.
-- Expansion cards (I18N-06). When they are added, pass them in the catalog given
-  to `checkContent`, or their keys fail as "no catalog ID".
+- Expansion cards: see "Expansion cards (I18N-06)" below.
 
 ## Decisions for the engineer
 
@@ -229,3 +228,135 @@ values and could drift from them:
   Landmass.
 - Photo templates ("Send me a photo of ____") take the heading without an
   article, so "tree" and "you" read "Send me a photo of tree".
+
+## Expansion cards (I18N-06)
+
+All 80 expansion cards (`x_*` IDs) are in the same files as the base cards.
+Every message is a draft (no `_review.json` entry).
+`tools/i18n/src/content.test.ts` now passes `ALL_CARDS` to `checkContent`, so
+expansion keys are required and checked both ways. Source:
+`rules/expansion_deck.md` for names, texts and costs,
+`rules/07_expansion_pack_1/*` for clarifications. Same conventions as above.
+Compared with the deck file: every text and cost differs from the printed one
+only where a number or unit became an argument. Every printed number and unit
+that has a catalog value was compared with the catalog (all 80 cards, including
+the km/mi pairs): no differences found.
+
+Check against the physical expansion:
+
+- **Q-CAT-2, time bonus M36.** The deck prints "S20, M36, L60 min". The message
+  is `{$value :jl:duration}`, so it follows the catalog. 36 may be a misprint
+  (30 would match the pattern of the base bonuses).
+- **Q-CAT-3, curse counts.** The deck prints no count for curses. The catalog
+  has one copy of each of the 50.
+- **Q-CAT-4, Seventh Seal.** No casting cost is printed, so there is no `.cost`
+  key (the check does not require one for a `none` cost).
+- **Power-up lists.** Shark and Zipped Lip print "Power-ups include veto,
+  randomize, duplicate, discard 1 draw 2, discard 2 draw 3, discard 3 draw 4,
+  expand maximum hand size by 1, and expand maximum hand size by 2." Move is not
+  in the list, but the catalog counts it (Q-RULE-17).
+
+### Wording I wrote
+
+- All `removalAdvice.*` for the expansion (not printed): `single_seeker` (Mind
+  Meld, Passenger Princess, Hide-and-Seek-ception), `car_mode` (Express Route,
+  Data Leak, Freewheeler), `spends_money` (Bargain Hunter, Anonymous
+  Benefactor), `no_airports`, `no_post_offices`, `no_museums`, `no_water`,
+  `privacy_home_address`, `google_dependent`. Passenger Princess also keeps the
+  printed "If there is only one seeker, this card cannot be played." in its
+  clarification.
+- All `condition.*.label`, `effect.*`, `effect.constraint.*` and
+  `clear.*.requirement` texts for expansion curses, derived from the card text
+  as for the base curses. `post_office_letter_mailed` says "the hider's home
+  address" where the card says "your". The Grass-Toucher constraint leaves out
+  "(on Google Maps.)". `quill_category_matches_spelled` and
+  `ask_far_from_cast_location` are new sentences (the card has no matching
+  sentence).
+- Curse of the 5-Minute King: the card prints "[S2, M3, L5] minute bonus". The
+  messages say "time bonus cards of {$bonus}" ("time bonus cards of 3 minutes").
+  The name keeps the printed "5-Minute".
+- Percentage time bonus: `{$percent :integer}%`. The `%` is literal.
+- Sniper: `{$window :jl:duration style=long largestUnit=second}` so 60 seconds
+  does not render as "1 minute".
+- Okaihau Express: the lyrics are in
+  `card.x_curse_okaihau_express.clarification` (the printed clarification is
+  "The full lyrics are as follows:" and the lyrics). 01 §5.5.2 names the key
+  `rules.okaihau_lyrics`. That key does not exist; the card clarification is the
+  only copy in these files.
+- Where the printed text says "for the next hour/two hours" and the catalog has
+  a duration, the message renders it, so "the next {duration}" reads "the next 1
+  hour" in some sizes (Post Office, Curious Explorer, Plagued Word).
+
+### Numbers the catalog does not hold (expansion)
+
+Literal number and unit, in `KNOWN_LITERAL_UNITS`:
+
+- `card.x_curse_runner.clarification`: "5 seconds" (both feet down).
+- `card.x_curse_strider.text`: the example "3 miles".
+- `card.x_curse_okaihau_express.clarification`: lyrics "30 miles" and "10 miles
+  an hour". Song text, not a rules value.
+
+Literal numbers kept as printed, with no argument in the catalog:
+
+- Tiny Home "50% extra" and Prosperous Home "by 50%" (the catalog has factors
+  1.5 and 0.5 but no `messageArgs`).
+- Impenetrable Fog "For the next hour" (`effects[0].duration` exists, no
+  `messageArgs`).
+- Counts written as words: "three questions" (Void, Chasm, Trickster,
+  Freewheeler), "three extra cards" (Gilded Inquiry), "three times in a row"
+  (Oracle), "three cards" (Empty Mind), "three attempts" (Pong), "five cards"
+  (Sniper), "ten cards" (Prophet), "Discard 3 curses." (Divine Blessing),
+  "Discard three time bonuses." (Okaihau Express), "Discard two cards" and
+  similar, "at least two people" (Queue). Die faces "1, 2, 3, or 4" (Void,
+  Chasm). Card names "Discard 3, Draw 4" and "Draw 2, Expand 2".
+- Pong Champion "maximum {$diameter}": printed as "15 cm / 6 inches"; the
+  message shows one unit system.
+- Shrewd Critic rating `{$rating :number}`: the star rating is a number argument
+  without a unit.
+
+### Catalog problem found
+
+- `condition.seekers_far_from_hider.label` is shared and uses `$distance`. Blind
+  Wanderer binds `distance` to the distance of the next question and
+  `minDistance` to the casting condition, so the label would show the wrong
+  value. The check cannot see this. The Rules lane should rename the Blind
+  Wanderer arguments (or give it its own condition id).
+  `card.x_curse_blind_wanderer.cost` uses `$minDistance` correctly.
+
+### Conflicts with V2-1 (expansion)
+
+- "mapping app you are using / choose to use": Curious Explorer, Impenetrable
+  Fog, Seabird clarifications.
+- "(on Google Maps.)": Grass-Toucher text.
+- Google Maps rating and pin: Shrewd Critic text, cost and clarification, the
+  `seekers_near_rated_place` label and `clear.shrewd_critic_rated_place`. 01
+  §5.5.2 keeps this human and asserted, with `google_dependent` advice.
+- "Museum" = whatever the mapping app lists (Curious Explorer clarification);
+  "body of water ... visible on the mapping app" (Seabird clarification).
+- Rewind: "It is the responsibility of the hider to keep track of where the last
+  question was asked." The app computes this.
+
+### Typos and oddities kept as printed
+
+- Hide-and-Seek-ception: the deck prints "Hide-and-Seek-ception", the
+  clarification heading "Hide-And-Seek-Ception". The deck name is used.
+- Curse of Featherless Flight has no "the", as printed.
+- Mind Meld lists "[S1 M3 L5]" without commas.
+- Strongman "ie."; "Do X push-ups."; several texts (Archaeologist, Impenetrable
+  Fog, Featherless Flight, Queue, Sniper, Okaihau Express) are wrapped across
+  lines in the source and are joined with a space.
+- Voice: Planespotter says "the hider" where other cards say "you". Anonymous
+  Benefactor says "your country's equivalent" about the seekers' country.
+  Passenger Princess assumes exactly two seekers ("The other seeker is the
+  driver").
+- Grass-Toucher cost: "This curse must be cast" repeats the distance; the text
+  and cost use the same argument.
+
+### Overlap with I18N-05
+
+I18N-05 (not on main yet) also transcribes the expansion curse clarifications
+(`rules.expansion_pack_1.curses.*`), the additional reference rules (percentage
+bonuses, time traps) and the lyrics (`quote1.v1`–`v12`) from the same source
+files. The texts here were copied from the same markdown, so they match. There
+are two copies to review until one is made a reference to the other. The lyrics
+also trigger the `literal-unit` lint there.

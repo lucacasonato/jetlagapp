@@ -11,7 +11,7 @@
 //   compile CATALOG.json OUT.ts --runtime=SPECIFIER
 
 import { parseArgs } from "node:util";
-import { BASE_CARDS, CATEGORIES, QUESTIONS } from "@jetlag/rules";
+import { ALL_CARDS, CATEGORIES, QUESTIONS } from "@jetlag/rules";
 import { loadTemporal } from "@jetlag/time";
 import { buildCatalogs } from "./build.ts";
 import { loadCatalogDir, REVIEW_FILE, serializeReview } from "./catalog.ts";
@@ -59,7 +59,7 @@ async function check(args: string[]): Promise<void> {
     contentKeys: expectedContentKeys({
       categories: CATEGORIES,
       questions: QUESTIONS,
-      cards: BASE_CARDS,
+      cards: ALL_CARDS,
     }),
     sources: values.src ?? DEFAULT_SOURCES,
     keyLists: values.keys,
