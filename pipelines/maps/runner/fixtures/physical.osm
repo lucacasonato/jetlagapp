@@ -1,0 +1,123 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!-- Made-up data for the physical layer tests. Not a real place. Written by physical-fixtures.ts. -->
+<osm version="0.6" generator="physical-fixtures.ts">
+  <node id="1" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7769784" lon="7.4126929"/>
+  <node id="2" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7769784" lon="7.4313464"/>
+  <node id="3" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7904676" lon="7.4313464"/>
+  <node id="4" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7904676" lon="7.4126929"/>
+  <node id="5" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7859712" lon="7.4562179"/>
+  <node id="6" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7859712" lon="7.458705"/>
+  <node id="7" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7877698" lon="7.458705"/>
+  <node id="8" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7877698" lon="7.4562179"/>
+  <node id="9" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7769784" lon="7.3940393"/>
+  <node id="10" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7769784" lon="7.5059607"/>
+  <node id="11" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7140288" lon="7.3940393"/>
+  <node id="12" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7140288" lon="7.5059607"/>
+  <node id="13" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.794964" lon="7.3940393"/>
+  <node id="14" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.794964" lon="7.5059607"/>
+  <node id="15" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7679856" lon="7.3940393"/>
+  <node id="16" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7679856" lon="7.5059607"/>
+  <node id="17" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7589928" lon="7.45">
+    <tag k="railway" v="station"/>
+    <tag k="name" v="Fixture Halt"/>
+  </node>
+  <node id="18" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7697842" lon="7.4251286"/>
+  <node id="19" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7697842" lon="7.45"/>
+  <node id="20" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7697842" lon="7.4748714"/>
+  <node id="21" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7814748" lon="7.4251286"/>
+  <node id="22" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7814748" lon="7.45"/>
+  <node id="23" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7931655" lon="7.4251286"/>
+  <node id="24" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7931655" lon="7.4748714"/>
+  <node id="25" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7967626" lon="7.4251286"/>
+  <node id="26" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7967626" lon="7.4748714"/>
+  <node id="27" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7230216" lon="7.4251286"/>
+  <node id="28" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7230216" lon="7.4748714"/>
+  <node id="29" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7535971" lon="7.4251286"/>
+  <node id="30" version="1" timestamp="2026-12-20T10:00:00Z" lat="43.7535971" lon="7.4375643"/>
+  <way id="201" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <nd ref="1"/>
+    <tag k="natural" v="water"/>
+    <tag k="name" v="Fixture Lake"/>
+  </way>
+  <way id="202" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="5"/>
+    <nd ref="6"/>
+    <nd ref="7"/>
+    <nd ref="8"/>
+    <nd ref="5"/>
+    <tag k="natural" v="water"/>
+    <tag k="water" v="wastewater"/>
+    <tag k="name" v="Fixture Basin"/>
+  </way>
+  <way id="301" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="9"/>
+    <nd ref="10"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="2"/>
+  </way>
+  <way id="302" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="11"/>
+    <nd ref="12"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="2"/>
+  </way>
+  <way id="303" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="13"/>
+    <nd ref="14"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="2"/>
+    <tag k="maritime" v="yes"/>
+  </way>
+  <way id="304" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="15"/>
+    <nd ref="16"/>
+    <tag k="boundary" v="administrative"/>
+    <tag k="admin_level" v="8"/>
+  </way>
+  <way id="401" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="18"/>
+    <nd ref="19"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Fixture Street"/>
+  </way>
+  <way id="402" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="19"/>
+    <nd ref="20"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Fixture Street"/>
+  </way>
+  <way id="403" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="21"/>
+    <nd ref="22"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Fixture Street"/>
+  </way>
+  <way id="404" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="23"/>
+    <nd ref="24"/>
+    <tag k="highway" v="footway"/>
+    <tag k="name" v="Fixture Path"/>
+  </way>
+  <way id="405" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="25"/>
+    <nd ref="26"/>
+    <tag k="highway" v="residential"/>
+  </way>
+  <way id="406" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="27"/>
+    <nd ref="28"/>
+    <tag k="highway" v="motorway"/>
+    <tag k="name" v="Fixture Motorway"/>
+  </way>
+  <way id="407" version="1" timestamp="2026-12-20T10:00:00Z">
+    <nd ref="29"/>
+    <nd ref="30"/>
+    <tag k="highway" v="service"/>
+    <tag k="name" v="Fixture Private"/>
+    <tag k="access" v="private"/>
+  </way>
+</osm>

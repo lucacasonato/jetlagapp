@@ -8,7 +8,13 @@ import type { BuildDeps } from "./build.ts";
 import { silentLogger } from "./log.ts";
 import { MemoryStore } from "./store.ts";
 import type { FeatureTools } from "./features/tools.ts";
-import { ToolError, type Tools } from "./tools.ts";
+import {
+  type DuckdbRun,
+  type ElevationRequest,
+  type ExportOptions,
+  ToolError,
+  type Tools,
+} from "./tools.ts";
 
 /** Feature tools over canned GeoJSON sequences: `poi` and `admin` are what `exportOsm` "exports". */
 export class FakeFeatureTools implements FeatureTools {
@@ -76,9 +82,27 @@ export const TEST_FEED = {
 
 export const TEST_EXTRACT_URL =
   "https://geofabrik.test/europe/testland/testland-261222.osm.pbf";
+export const TEST_LAND_URL =
+  "https://osmdata.test/land-polygons-split-4326.zip";
+/** The elevation tile that covers `TEST_INPUTS`. */
+export const TEST_DEM_URL =
+  "https://dem.test/Copernicus_DSM_COG_10_N43_00_E007_00_DEM/Copernicus_DSM_COG_10_N43_00_E007_00_DEM.tif";
+
+const sample = (name: string) =>
+  Deno.readFileSync(new URL(`../fixtures/${name}`, import.meta.url));
+
+/** The elevation the fake serves at a Web Mercator position (metres). */
+export const fakeElevationM = (x: number, y: number) =>
+  500 + 400 * Math.sin(x / 5_000) + 100 * Math.cos(y / 7_000);
 
 export class FakeTools implements Tools {
   readonly calls: string[] = [];
+  /** The DuckDB scripts that ran, in order. */
+  readonly scripts: string[] = [];
+  /** Features in every OSM export. */
+  exportedFeatures = 2;
+  /** Rows in every layer table. */
+  layerFeatures = 2;
   failOn: keyof Tools | undefined;
   timestamp = Temporal.Instant.from("2026-12-22T21:21:12Z");
   readonly features = new FakeFeatureTools();
@@ -117,6 +141,62 @@ export class FakeTools implements Tools {
 
   versions(): Promise<Record<string, string>> {
     return Promise.resolve({});
+  }
+
+  async extract(_input: string, output: string): Promise<void> {
+    this.#enter("extract");
+    await Deno.writeTextFile(output, "extract");
+  }
+
+  async osmExport(
+    _input: string,
+    output: string,
+    _options: ExportOptions,
+  ): Promise<number> {
+    this.#enter("osmExport");
+    await Deno.writeTextFile(output, "{}\n".repeat(this.exportedFeatures));
+    return this.exportedFeatures;
+  }
+
+  async cutLand(_source: string, output: string): Promise<void> {
+    this.#enter("cutLand");
+    await Deno.writeTextFile(output, "land");
+  }
+
+  async duckdb(run: DuckdbRun): Promise<string> {
+    this.#enter("duckdb");
+    this.scripts.push(run.script);
+    const target = /TO '([^']+\.fgb)'/.exec(run.script);
+    if (target) {
+      const base = sample(
+        run.script.includes("GEOMETRY_TYPE 'MULTIPOLYGON'")
+          ? "sample-polygons.fgb"
+          : "sample-lines.fgb",
+      );
+      // Bytes after the features are ignored; they make every layer file distinct.
+      const tail = new TextEncoder().encode(target[1]!.split("/").at(-1));
+      const bytes = new Uint8Array(base.length + tail.length);
+      bytes.set(base);
+      bytes.set(tail, base.length);
+      await Deno.writeFile(target[1]!, bytes);
+    }
+    return run.json ? `[{"n": ${this.layerFeatures}}]` : "";
+  }
+
+  elevation(request: ElevationRequest): Promise<Float32Array> {
+    this.#enter("elevation");
+    const [minX, minY, maxX, maxY] = request.extent;
+    const out = new Float32Array(request.width * request.height);
+    // No source tile: sea level, as the real tool answers.
+    if (request.sources.length === 0) return Promise.resolve(out);
+    for (let row = 0; row < request.height; row++) {
+      const y = maxY - (row + 0.5) * (maxY - minY) / request.height;
+      for (let col = 0; col < request.width; col++) {
+        const x = minX + (col + 0.5) * (maxX - minX) / request.width;
+        out[row * request.width + col] = fakeElevationM(x, y);
+      }
+    }
+    return Promise.resolve(out);
   }
 }
 
@@ -166,6 +246,8 @@ export async function makeDeps(
     config: {
       geofabrikBase: "https://geofabrik.test",
       basemapBase: "https://basemap.test",
+      landBase: "https://osmdata.test",
+      demBase: "https://dem.test",
       limits: {
         maxBboxAreaKm2: 1_000,
         maxExtractBytes: 1_000_000,
@@ -180,6 +262,8 @@ export async function makeDeps(
     fetchFn: fakeFetch({
       [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
       [TEST_FEED_URL]: Deno.readFileSync(MINI_GTFS),
+      [TEST_LAND_URL]: new TextEncoder().encode("land polygons"),
+      [TEST_DEM_URL]: new TextEncoder().encode("dem tile"),
     }),
     ...overrides,
     cleanup: () => Deno.remove(workDir, { recursive: true }),

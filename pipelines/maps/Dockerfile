@@ -65,7 +65,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile --filter "@jetlag/maps-pipeline..."
 RUN deno compile --no-prompt --output /out/maps-pipeline \
       --allow-net --allow-read --allow-write --allow-env \
-      --allow-run=osmium,duckdb,pmtiles,ogr2ogr,tippecanoe \
+      --allow-run=osmium,duckdb,pmtiles,ogr2ogr,gdalwarp,gdalbuildvrt,tippecanoe \
       pipelines/maps/runner/src/main.ts
 
 # ---- runtime ----

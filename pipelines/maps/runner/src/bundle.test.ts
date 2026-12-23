@@ -75,3 +75,80 @@ Deno.test("the manifest lists the bundle and the basemap and marks the rest abse
   assertEquals(manifest.manifest.sizes.gameDataBytes, bundleFile.bytes);
   assert(manifest.path.endsWith(`${manifest.sha256}.manifest.json`));
 });
+
+Deno.test("a manifest takes the files and reasons the build reports", async () => {
+  const snapshot = makeSnapshot(AT, "20261222");
+  const id = await versionIdOf(TEST_INPUTS, snapshot);
+  const bundle = makeBundle(TEST_INPUTS, snapshot, id);
+  const bundleFile = await encodeBundle(bundle);
+  const sha = "d".repeat(64);
+  const manifest = await encodeManifest({
+    mapVersionId: id,
+    snapshot,
+    bundle,
+    bundleFile,
+    basemapFile: {
+      path: `maps/pm/${id}/${"c".repeat(64)}.pmtiles`,
+      sha256: "c".repeat(64),
+      bytes: 10,
+    },
+    basemapMaxZoom: 15,
+    files: {
+      "layer:coastline": {
+        status: "present",
+        path: `maps/pm/${id}/${sha}.fgb`,
+        sha256: sha,
+        bytes: 1_000,
+      },
+      "layer:body_of_water": { status: "absent", reason: "no water" },
+      dem: {
+        status: "present",
+        path: `maps/pm/${id}/${"e".repeat(64)}.pmtiles`,
+        sha256: "e".repeat(64),
+        bytes: 5_000,
+      },
+    },
+  });
+  const files = manifest.manifest.files;
+  assertEquals(
+    files.filter((f) => f.status === "present").map((f) => f.id),
+    ["bundle", "layer:coastline", "dem", "basemap"],
+  );
+  const water = files.find((f) => f.id === "layer:body_of_water")!;
+  assert(water.status === "absent" && water.reason === "no water");
+  // Roles stay what the format says.
+  assertEquals(
+    files.find((f) => f.id === "layer:coastline")?.role,
+    "layer",
+  );
+  assertEquals(files.find((f) => f.id === "dem")?.role, "dem");
+  // Game data is the bundle and the layer files, not the basemap.
+  assertEquals(
+    manifest.manifest.sizes.gameDataBytes,
+    bundleFile.bytes + 1_000 + 5_000,
+  );
+});
+
+Deno.test("the physical result changes the bundle's counts, validation and credits", async () => {
+  const snapshot = makeSnapshot(AT, "20261222");
+  const id = await versionIdOf(TEST_INPUTS, snapshot);
+  const withDem = makeBundle(TEST_INPUTS, snapshot, id, undefined, undefined, {
+    featureCounts: { coastline: 7, street: 99 },
+    demHasSource: true,
+  });
+  assertEquals(withDem.stats.featureCounts.coastline, 7);
+  assertEquals(withDem.stats.featureCounts.street, 99);
+  assertEquals(withDem.stats.featureCounts.museum, 0);
+  assert(withDem.attribution.some((a) => a.kind === "dem"));
+  assertEquals(withDem.validation.map((v) => v.code), ["NO_STATIONS"]);
+
+  const flat = makeBundle(TEST_INPUTS, snapshot, id, undefined, undefined, {
+    featureCounts: {},
+    demHasSource: false,
+  });
+  assertEquals(flat.validation.map((v) => v.code), [
+    "NO_STATIONS",
+    "DEM_MISSING",
+  ]);
+  assert(!flat.attribution.some((a) => a.kind === "dem"));
+});

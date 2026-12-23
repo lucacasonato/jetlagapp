@@ -7,16 +7,21 @@ import {
 } from "@jetlag/geo/format";
 import type { BuildEventBody } from "@jetlag/maps-protocol";
 import { objectKey, runBuild } from "./build.ts";
+import { PIPELINE_VERSION } from "./config.ts";
 import { StepFailure } from "./errors.ts";
+import { COPERNICUS_ATTRIBUTION } from "./physical/constants.ts";
+import { DEM_SNAPSHOT_ID } from "./physical/mod.ts";
 import { TransitInputs } from "@jetlag/maps-protocol";
 import {
   fakeFetch,
   makeDeps,
   MINI_GTFS,
+  TEST_DEM_URL,
   TEST_EXTRACT_URL,
   TEST_FEED,
   TEST_FEED_URL,
   TEST_INPUTS,
+  TEST_LAND_URL,
   type TestDeps,
   testRequest,
 } from "./testing.ts";
@@ -27,6 +32,9 @@ async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   );
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+
+const geofabrikCalls = (fetchFn: { calls: string[] }) =>
+  fetchFn.calls.filter((c) => c.includes("geofabrik.test"));
 
 const names = (events: BuildEventBody[]) =>
   events
@@ -64,8 +72,8 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
     assert(written.at(-2)!.endsWith(".manifest.json"));
     const prefix = `pm/${summary.mapVersionId}/`;
     const artifacts = written.filter((k) => k.startsWith(prefix));
-    // Bundle, basemap, candidates file, manifest, pack.
-    assertEquals(artifacts.length, 5);
+    // Bundle, four layer files, the DEM, basemap, candidates file, manifest, pack.
+    assertEquals(artifacts.length, 10);
 
     const manifestKey = objectKey(summary.manifestPath);
     const manifestBytes = deps.store.objects.get(manifestKey)!;
@@ -155,7 +163,7 @@ Deno.test("building the same inputs again reuses everything", async () => {
     );
     // The extract came from S3, not from Geofabrik, the second time.
     assertEquals(
-      (deps.fetchFn as ReturnType<typeof fakeFetch>).calls.length,
+      geofabrikCalls(deps.fetchFn as ReturnType<typeof fakeFetch>).length,
       1,
     );
   } finally {
@@ -175,7 +183,14 @@ Deno.test("another basemap build is a new version but reuses the cached extract"
     assert(other.mapVersionId !== first.mapVersionId);
     assertEquals(other.cached, false);
     assertEquals(
-      (deps.fetchFn as ReturnType<typeof fakeFetch>).calls.length,
+      geofabrikCalls(deps.fetchFn as ReturnType<typeof fakeFetch>).length,
+      1,
+    );
+    // The land polygons came from the S3 cache as well.
+    assertEquals(
+      (deps.fetchFn as ReturnType<typeof fakeFetch>).calls.filter((c) =>
+        c.includes("osmdata.test")
+      ).length,
       1,
     );
     // The bundle differs only by version id, but both versions carry their own files.
@@ -208,7 +223,11 @@ Deno.test("a build whose manifest is missing a file is rebuilt", async () => {
 
 Deno.test("the latest extract is resolved from Geofabrik's redirect", async () => {
   const fetchFn = fakeFetch(
-    { [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes") },
+    {
+      [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+      [TEST_LAND_URL]: new TextEncoder().encode("land polygons"),
+      [TEST_DEM_URL]: new TextEncoder().encode("dem tile"),
+    },
     {
       "https://geofabrik.test/europe/testland/testland-latest.osm.pbf":
         "https://geofabrik.test/europe/testland/testland-261222.osm.pbf",
@@ -223,7 +242,7 @@ Deno.test("the latest extract is resolved from Geofabrik's redirect", async () =
       () => {},
     );
     assertEquals(summary.cached, false);
-    assertEquals(fetchFn.calls, [
+    assertEquals(geofabrikCalls(fetchFn), [
       "HEAD https://geofabrik.test/europe/testland/testland-latest.osm.pbf",
       `GET ${TEST_EXTRACT_URL}`,
     ]);
@@ -348,11 +367,12 @@ Deno.test("a build with a feed: stations, lines and patterns, the feed version a
       manifest.sourceSnapshot.feeds.map((f) => [f.catalog, f.feedId, f.sha256]),
       [["manual", "fixture/mini", zipSha]],
     );
-    // Attribution: OSM, the basemap, and the feed (named after its agency, no licence recorded).
+    // Attribution: OSM, the basemap, the feed (named after its agency, no licence recorded) and the DEM.
     assertEquals(bundle.attribution.map((a) => [a.id, a.kind, a.text]), [
       ["osm", "osm", "© OpenStreetMap contributors"],
       ["protomaps", "basemap", "Protomaps"],
       ["feed:fixture/mini", "feed", "Fixture Transit Co"],
+      ["dem", "dem", COPERNICUS_ATTRIBUTION],
     ]);
     // The zip is cached by hash for later builds.
     assert(deps.store.objects.has(`sources/gtfs/${zipSha}.zip`));
@@ -378,6 +398,8 @@ Deno.test("a changed feed is a new version, an unchanged one is the same", async
       ...deps,
       fetchFn: fakeFetch({
         [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+        [TEST_LAND_URL]: new TextEncoder().encode("land polygons"),
+        [TEST_DEM_URL]: new TextEncoder().encode("dem tile"),
         [TEST_FEED_URL]: new Uint8Array([...zip, 0]),
       }),
     };
@@ -483,6 +505,125 @@ Deno.test("a broken feed fails the build with a code, not with its contents", as
     assertEquals(error.step, "layers");
     assertEquals(error.failure.code, "input.invalid");
     assertEquals(error.failure.params, { reason: "zip", feed: "fixture/mini" });
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+// ---- The physical layers in a build (MAP-04b) ----
+
+Deno.test("the manifest lists the physical layers, with sizes that add up", async () => {
+  const deps = await makeDeps();
+  try {
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { bundle, manifest } = await bundleOf(deps, summary);
+    const present = manifest.files.filter((f) => f.status === "present");
+    const ids = present.map((f) => f.id);
+    for (
+      const id of [
+        "layer:coastline",
+        "layer:international_border",
+        "layer:body_of_water",
+        "streets",
+        "dem",
+      ]
+    ) assert(ids.includes(id), id);
+    for (const f of present) {
+      if (f.id === "dem") assert(f.path.endsWith(".pmtiles"));
+      else if (f.id.startsWith("layer:") || f.id === "streets") {
+        assert(f.path.endsWith(".fgb"));
+      }
+    }
+    assertEquals(
+      present.filter((f) => f.part === "gameData").reduce(
+        (n, f) => n + f.bytes,
+        0,
+      ),
+      manifest.sizes.gameDataBytes,
+    );
+    assertEquals(manifest.sourceSnapshot.dem, DEM_SNAPSHOT_ID);
+    assertEquals(manifest.pipelineVersion, PIPELINE_VERSION);
+
+    // The bundle counts the features and credits the DEM.
+    assertEquals(bundle.stats.featureCounts.coastline, 2);
+    assertEquals(bundle.stats.featureCounts.street, 2);
+    assert(bundle.attribution.some((a) => a.kind === "dem"));
+    assert(!bundle.validation.some((v) => v.code === "DEM_MISSING"));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("empty layers are absent in the manifest, with their reason", async () => {
+  const deps = await makeDeps();
+  deps.tools.layerFeatures = 0;
+  try {
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { manifest } = await bundleOf(deps, summary);
+    const coast = manifest.files.find((f) => f.id === "layer:coastline")!;
+    assert(
+      coast.status === "absent" &&
+        coast.reason === "no coast inside the border",
+    );
+    const ids = manifest.files.filter((f) => f.status === "present").map((f) =>
+      f.id
+    );
+    assert(ids.includes("dem"));
+    assert(!ids.includes("layer:coastline") && !ids.includes("streets"));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a map with no elevation tile says DEM_MISSING and credits no DEM", async () => {
+  const deps = await makeDeps({
+    fetchFn: fakeFetch({
+      [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+      [TEST_LAND_URL]: new TextEncoder().encode("land polygons"),
+    }),
+  });
+  try {
+    const summary = await runBuild(await testRequest(), deps, () => {});
+    const { bundle, manifest } = await bundleOf(deps, summary);
+    assert(bundle.validation.some((v) => v.code === "DEM_MISSING"));
+    assert(!bundle.attribution.some((a) => a.kind === "dem"));
+    // The DEM file exists anyway: flat sea level.
+    assertEquals(
+      manifest.files.find((f) => f.id === "dem")?.status,
+      "present",
+    );
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a build whose DEM file is gone is rebuilt", async () => {
+  const deps = await makeDeps();
+  try {
+    const first = await runBuild(await testRequest(), deps, () => {});
+    const { manifest } = await bundleOf(deps, first);
+    const dem = manifest.files.find((f) => f.id === "dem")!;
+    assert(dem.status === "present");
+    deps.store.objects.delete(objectKey(dem.path));
+    const again = await runBuild(await testRequest(), deps, () => {});
+    assertEquals(again.cached, false);
+    assert(deps.store.objects.has(objectKey(dem.path)));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("missing land polygons fail the layers step", async () => {
+  const deps = await makeDeps({
+    fetchFn: fakeFetch({
+      [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+    }),
+  });
+  try {
+    const error = await failure(deps);
+    assertEquals(error.step, "layers");
+    assertEquals(error.failure.code, "source.unavailable");
+    assertEquals(error.failure.params.source, "land");
   } finally {
     await deps.cleanup();
   }

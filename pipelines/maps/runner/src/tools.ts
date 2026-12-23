@@ -24,6 +24,60 @@ export interface Tools {
   versions(): Promise<Record<string, string>>;
   /** MAP-04a: admin divisions and point categories. */
   readonly features: FeatureTools;
+
+  // ---- Physical layers (MAP-04b) ----
+
+  /**
+   * Cuts `input` to the bbox. `smart` also keeps every multipolygon relation
+   * that touches the bbox complete, so lakes that cross the edge stay whole.
+   */
+  extract(
+    input: string,
+    output: string,
+    bbox: BBoxDeg,
+    strategy: "complete_ways" | "smart",
+  ): Promise<void>;
+  /**
+   * Selects OSM objects with `osmium tags-filter` expressions and writes them as
+   * newline-delimited GeoJSON features with ids such as `w123` or `a456`
+   * (areas). Returns the number of features.
+   */
+  osmExport(
+    input: string,
+    output: string,
+    options: ExportOptions,
+  ): Promise<number>;
+  /** Writes the polygons of a land polygon file (zip) that touch the bbox as FlatGeobuf. */
+  cutLand(source: string, output: string, bbox: BBoxDeg): Promise<void>;
+  /** Runs a DuckDB script against a database file and returns what it prints. */
+  duckdb(run: DuckdbRun): Promise<string>;
+  /** Samples a Web Mercator window of the elevation source. Metres, row by row. */
+  elevation(request: ElevationRequest): Promise<Float32Array>;
+}
+
+export interface ExportOptions {
+  /** `tags-filter` expressions, for example `a/natural=water`. */
+  filters: readonly string[];
+  geometry: "linestring" | "polygon";
+  scratchDir: string;
+}
+
+export interface DuckdbRun {
+  database: string;
+  script: string;
+  /** Print the result as JSON. */
+  json?: boolean;
+}
+
+export interface ElevationRequest {
+  /** GLO-30 tiles (paths or URLs). Empty: all sea level. */
+  sources: readonly string[];
+  /** `[minX, minY, maxX, maxY]` in EPSG:3857. */
+  extent: readonly [number, number, number, number];
+  width: number;
+  height: number;
+  resampling: "bilinear" | "average";
+  scratchDir: string;
 }
 
 export class ToolError extends Error {
@@ -43,11 +97,15 @@ export class ToolError extends Error {
 async function exec(
   command: string,
   args: string[],
+  env?: Record<string, string>,
+  cwd?: string,
 ): Promise<{ stdout: string; stderr: string }> {
   let output: Deno.CommandOutput;
   try {
     output = await new Deno.Command(command, {
       args,
+      ...(env ? { env } : {}),
+      ...(cwd ? { cwd } : {}),
       stdin: "null",
       stdout: "piped",
       stderr: "piped",
@@ -87,6 +145,28 @@ export const TRANSIT_FILTER = [
 ];
 
 const bboxArg = (b: BBoxDeg) => b.join(",");
+
+/** Numbers the script files, so that no file name is reused within a build. */
+let scripts = 0;
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await Deno.stat(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Number of lines of a (possibly very large) file. */
+async function countLines(path: string): Promise<number> {
+  let lines = 0;
+  const file = await Deno.open(path, { read: true });
+  for await (const chunk of file.readable) {
+    for (const byte of chunk) if (byte === 10) lines++;
+  }
+  return lines;
+}
 
 export class ProcessTools implements Tools {
   readonly features: FeatureTools = new ProcessFeatureTools(exec);
@@ -164,6 +244,159 @@ export class ProcessTools implements Tools {
     ]);
   }
 
+  async extract(
+    input: string,
+    output: string,
+    bbox: BBoxDeg,
+    strategy: "complete_ways" | "smart",
+  ): Promise<void> {
+    await exec("osmium", [
+      "extract",
+      `--bbox=${bboxArg(bbox)}`,
+      `--strategy=${strategy}`,
+      ...(strategy === "smart" ? ["-S", "types=multipolygon"] : []),
+      "--overwrite",
+      "-o",
+      output,
+      input,
+    ]);
+  }
+
+  async osmExport(
+    input: string,
+    output: string,
+    options: ExportOptions,
+  ): Promise<number> {
+    const filtered = `${output}.osm.pbf`;
+    // Closed ways stay lines unless the export is of polygons.
+    const config = `${options.scratchDir}/export-${options.geometry}.json`;
+    await Deno.writeTextFile(
+      config,
+      JSON.stringify(
+        options.geometry === "linestring"
+          ? { linear_tags: true, area_tags: false }
+          : {},
+      ),
+    );
+    await exec("osmium", [
+      "tags-filter",
+      "--overwrite",
+      "-o",
+      filtered,
+      input,
+      ...options.filters,
+    ]);
+    await exec("osmium", [
+      "export",
+      "--overwrite",
+      "-c",
+      config,
+      "-f",
+      "geojsonseq",
+      "-x",
+      "print_record_separator=false",
+      "--add-unique-id=type_id",
+      `--geometry-types=${options.geometry}`,
+      "-o",
+      output,
+      filtered,
+    ]);
+    await Deno.remove(filtered);
+    return await countLines(output);
+  }
+
+  async cutLand(source: string, output: string, bbox: BBoxDeg): Promise<void> {
+    const [minLon, minLat, maxLon, maxLat] = bbox;
+    await exec("ogr2ogr", [
+      "-f",
+      "FlatGeobuf",
+      "-nlt",
+      "PROMOTE_TO_MULTI",
+      "-spat",
+      String(minLon),
+      String(minLat),
+      String(maxLon),
+      String(maxLat),
+      "-overwrite",
+      output,
+      // The README of the zip names the shapefile.
+      `/vsizip/${source}/land-polygons-split-4326/land_polygons.shp`,
+    ]);
+  }
+
+  async duckdb(run: DuckdbRun): Promise<string> {
+    const file = `${run.database}.${++scripts}.sql`;
+    await Deno.writeTextFile(file, run.script);
+    try {
+      // GDAL writes next to its working directory when it creates a FlatGeobuf
+      // file with an index, so that has to be somewhere we may write.
+      const { stdout } = await exec(
+        "duckdb",
+        [
+          run.database,
+          "-bail",
+          ...(run.json ? ["-json"] : []),
+          "-f",
+          file,
+        ],
+        undefined,
+        run.database.slice(0, run.database.lastIndexOf("/")) || "/",
+      );
+      return stdout;
+    } finally {
+      await Deno.remove(file).catch(() => {});
+    }
+  }
+
+  async elevation(request: ElevationRequest): Promise<Float32Array> {
+    const pixels = request.width * request.height;
+    if (request.sources.length === 0) return new Float32Array(pixels);
+    const dir = request.scratchDir;
+    const vrt = `${dir}/dem.vrt`;
+    // Only the .tif is read from a URL (no probing for sidecar files). Not
+    // GDAL_DISABLE_READDIR_ON_OPEN: it stops gdalwarp from creating its output.
+    const env = { CPL_VSIL_CURL_ALLOWED_EXTENSIONS: ".tif" };
+    if (!await exists(vrt)) {
+      const list = `${dir}/dem-sources.txt`;
+      await Deno.writeTextFile(
+        list,
+        request.sources.map((s) => s.startsWith("http") ? `/vsicurl/${s}` : s)
+          .join("\n") + "\n",
+      );
+      await exec("gdalbuildvrt", ["-q", "-input_file_list", list, vrt], env);
+    }
+    // A new directory per window: the output is never created over a deleted file.
+    const windowDir = await Deno.makeTempDir({ dir, prefix: "window-" });
+    const out = `${windowDir}/dem.bin`;
+    await exec("gdalwarp", [
+      "-overwrite",
+      "-t_srs",
+      "EPSG:3857",
+      "-te",
+      ...request.extent.map(String),
+      "-ts",
+      String(request.width),
+      String(request.height),
+      "-r",
+      request.resampling,
+      "-ot",
+      "Float32",
+      "-dstnodata",
+      "-9999",
+      "-of",
+      "ENVI",
+      vrt,
+      out,
+    ], env);
+    const bytes = await Deno.readFile(out);
+    await Deno.remove(windowDir, { recursive: true });
+    if (bytes.length !== pixels * 4) {
+      throw new ToolError("gdalwarp", 0, "unexpected raster size");
+    }
+    // ENVI float32 is little endian on the machines we run on (header: byte order = 0).
+    return new Float32Array(bytes.slice().buffer);
+  }
+
   async versions(): Promise<Record<string, string>> {
     const probe = async (
       name: string,
@@ -184,6 +417,7 @@ export class ProcessTools implements Tools {
         probe("duckdb", "duckdb", ["--version"]),
         probe("tippecanoe", "tippecanoe", ["--version"]),
         probe("pmtiles", "pmtiles", ["version"]),
+        probe("gdalwarp", "gdalwarp", ["--version"]),
       ]),
     );
   }

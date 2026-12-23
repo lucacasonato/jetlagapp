@@ -17,6 +17,7 @@ import {
 import {
   encodeBundle,
   encodeManifest,
+  type FileOverride,
   gzip,
   makeBundle,
   makeSnapshot,
@@ -42,6 +43,7 @@ import {
 } from "./sources.ts";
 import { type ObjectStore, StoreError } from "./store.ts";
 import { runPack } from "./pack.ts";
+import { buildPhysicalLayers, type PhysicalResult } from "./physical/mod.ts";
 import { ToolError, type Tools } from "./tools.ts";
 import { loadFeeds } from "./transit/feeds.ts";
 import {
@@ -55,7 +57,12 @@ export interface BuildDeps {
   tools: Tools;
   config: Pick<
     RunnerConfig,
-    "geofabrikBase" | "basemapBase" | "limits" | "workDir"
+    | "geofabrikBase"
+    | "basemapBase"
+    | "landBase"
+    | "demBase"
+    | "limits"
+    | "workDir"
   >;
   now: () => Temporal.Instant;
   logger: Logger;
@@ -143,6 +150,31 @@ export async function findFinishedBuild(
     }
   }
   return null;
+}
+
+const physicalPath = (
+  mapVersionId: MapVersionId,
+  artifact: PhysicalResult["artifacts"][number],
+) => artifactKey(mapVersionId, artifact.sha256, artifact.ext);
+
+/** What the physical layers add to the manifest. */
+function fileOverrides(
+  mapVersionId: MapVersionId,
+  physical: PhysicalResult,
+): Record<string, FileOverride> {
+  const files: Record<string, FileOverride> = {};
+  for (const a of physical.artifacts) {
+    files[a.id] = {
+      status: "present",
+      path: physicalPath(mapVersionId, a),
+      sha256: a.sha256,
+      bytes: a.bytes,
+    };
+  }
+  for (const a of physical.absent) {
+    files[a.id] = { status: "absent", reason: a.reason };
+  }
+  return files;
 }
 
 function summaryOf(
@@ -406,9 +438,9 @@ export async function runBuild(
       return { value: undefined };
     });
 
-    // 4. Layers: the transit layer (MAP-03) and the feature step (MAP-04a).
-    // TODO(MAP-04b): coastline, water, DEM, streets, borders.
-    const { layer, features } = await step("layers", async () => {
+    // 4. Layers: the transit layer (MAP-03), the feature step (MAP-04a) and
+    //    the physical layers: coastline, water, borders, streets, DEM (MAP-04b).
+    const { layer, features, physical } = await step("layers", async () => {
       const opl = inputs.transit.osm.enabled
         ? await tools.exportTransit(clipped, work)
         : null;
@@ -460,7 +492,21 @@ export async function runBuild(
         code: "layers.features.review_queue",
         count: queueSize(result),
       });
-      return { value: { layer, features: result } };
+      // Sea, lakes and the DEM need the whole extract: lakes cross the border.
+      const physical = await buildPhysicalLayers({
+        inputs,
+        source,
+        extractDate: extract.date,
+        work,
+        store,
+        tools,
+        config,
+        now,
+        fetchFn: deps.fetchFn,
+        progress: (code, count) =>
+          progress("layers", count === undefined ? { code } : { code, count }),
+      });
+      return { value: { layer, features: result, physical } };
     });
 
     // 5. Bundle, layer files and the candidates file.
@@ -470,6 +516,7 @@ export async function runBuild(
       mapVersionId,
       bundleFeatures(features),
       layer,
+      physical,
     );
     const bundleFile = await step("bundle", async () => ({
       value: await encodeBundle(bundle),
@@ -529,6 +576,7 @@ export async function runBuild(
         layerFiles: Object.fromEntries(
           layerFiles.map((l) => [l.layer, l.file]),
         ),
+        files: fileOverrides(mapVersionId, physical),
       });
       let done = 0;
       const put = async (
@@ -554,6 +602,16 @@ export async function runBuild(
         candidates,
         (key) => store.putBytes(key, candidates.data, "application/gzip"),
       );
+      for (const artifact of physical.artifacts) {
+        await put(
+          {
+            path: physicalPath(mapVersionId, artifact),
+            sha256: artifact.sha256,
+            bytes: artifact.bytes,
+          },
+          (key) => store.putFile(key, artifact.path, artifact.contentType),
+        );
+      }
       await put(
         basemap,
         (key) => store.putFile(key, basemapPath, "application/octet-stream"),
@@ -569,7 +627,10 @@ export async function runBuild(
     const packed = await packStep(
       published.manifest,
       published,
-      new Map([["basemap", basemapPath]]),
+      new Map([
+        ["basemap", basemapPath],
+        ...physical.artifacts.map((a): [string, string] => [a.id, a.path]),
+      ]),
     );
     return summaryOf(
       mapVersionId,
