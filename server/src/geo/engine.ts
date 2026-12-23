@@ -1,0 +1,136 @@
+// The server's geo engine: map versions on demand, the rules `GeoPort` for a
+// game, curse condition checks, and the replay log behind both (05 §2.5).
+import {
+  type ConditionResult,
+  type CurseContext,
+  evaluateCurseConditions,
+  type SeekerTrack,
+} from "@jetlag/geo";
+import type { CardDef, GeoPort } from "@jetlag/rules";
+import type { Logger } from "../log.ts";
+import type { GeoMap, GeoMaps, MapLease } from "./maps.ts";
+import { EngineGeoPort } from "./port.ts";
+import {
+  checkRecord,
+  GEO_ENGINE_VERSION,
+  type ReplayCheck,
+  type ReplayLog,
+} from "./replay.ts";
+
+export interface GameGeoOptions {
+  gameId: string;
+  /** The game's pinned map version (`mv_...`). */
+  mapVersionId: string;
+  /** The seekers' tracks now. */
+  seekers(): readonly SeekerTrack[];
+  now(): Temporal.Instant;
+  /** The hider's locked station id, or `null`. */
+  hiderStation(): string | null;
+}
+
+/** The geo engine for one game, holding its map version until released. */
+export class GameGeo {
+  readonly port: GeoPort;
+  readonly #lease: MapLease;
+  readonly #options: GameGeoOptions;
+  readonly #replay: ReplayLog;
+  readonly #logger: Logger | undefined;
+
+  constructor(
+    lease: MapLease,
+    options: GameGeoOptions,
+    replay: ReplayLog,
+    logger: Logger | undefined,
+  ) {
+    this.#lease = lease;
+    this.#options = options;
+    this.#replay = replay;
+    this.#logger = logger;
+    this.port = new EngineGeoPort(lease.map, {
+      gameId: options.gameId,
+      replay,
+      ...(logger === undefined ? {} : { logger }),
+      seekers: options.seekers,
+      now: options.now,
+      hiderStation: options.hiderStation,
+    });
+  }
+
+  get map(): GeoMap {
+    return this.#lease.map;
+  }
+
+  /**
+   * Checks the computed conditions of a card's casting costs (02 §5.5) and
+   * logs the inputs and results.
+   * TODO(RULES-09): the `CurseConditionPort` adapter calls this.
+   */
+  evaluateConditions(card: CardDef, ctx: CurseContext): ConditionResult[] {
+    const results = evaluateCurseConditions(this.map.map, card, ctx);
+    const replayId = this.#replay.append({
+      gameId: this.#options.gameId,
+      kind: "conditions",
+      subject: card.id,
+      at: ctx.now,
+      mapVersionId: this.map.mapVersionId,
+      geoAlgoVersion: this.map.geoAlgoVersion,
+      engineVersion: GEO_ENGINE_VERSION,
+      inputs: { cardId: card.id, ctx },
+      outputs: results,
+    });
+    this.#logger?.debug("geo.computed", {
+      gameId: this.#options.gameId,
+      kind: "conditions",
+      subject: card.id,
+      mapVersionId: this.map.mapVersionId,
+      replayId,
+      status: "ok",
+    });
+    return results;
+  }
+
+  release(): void {
+    this.#lease.release();
+  }
+}
+
+export interface GeoEngineOptions {
+  maps: GeoMaps;
+  replay: ReplayLog;
+  logger?: Logger;
+}
+
+export class GeoEngine {
+  readonly maps: GeoMaps;
+  readonly replay: ReplayLog;
+  readonly #logger: Logger | undefined;
+
+  constructor(options: GeoEngineOptions) {
+    this.maps = options.maps;
+    this.replay = options.replay;
+    this.#logger = options.logger;
+  }
+
+  /** Loads the game's map version if needed and returns the game's engine. */
+  async forGame(options: GameGeoOptions): Promise<GameGeo> {
+    const lease = await this.maps.acquire(options.mapVersionId);
+    return new GameGeo(lease, options, this.replay, this.#logger);
+  }
+
+  /**
+   * Recomputes every logged computation of a game on the map version it was
+   * computed on and compares it with what was stored (05 §2.5.3).
+   */
+  async verify(gameId: string): Promise<ReplayCheck[]> {
+    const checks: ReplayCheck[] = [];
+    for (const record of this.replay.list(gameId)) {
+      const lease = await this.maps.acquire(record.mapVersionId);
+      try {
+        checks.push(checkRecord(record, lease.map));
+      } finally {
+        lease.release();
+      }
+    }
+    return checks;
+  }
+}
