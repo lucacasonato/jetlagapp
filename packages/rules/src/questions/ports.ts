@@ -131,7 +131,11 @@ export interface QuestionHooks {
     readonly state: PlayState;
     readonly def: QuestionDef;
     readonly replacedQuestionId: string | null;
+    /** How the original was replaced: the hider's card or the Chasm curse. */
+    readonly replacedVia: "card" | "chasm" | null;
     readonly now: Temporal.Instant;
+    /** The questions a Randomize of this one can pick (§4.6), in catalog order. */
+    readonly randomPool: () => readonly QuestionDefId[];
   }): AskedHookResult;
   /** The Trickster instance with an unused lie for this question, or `null` (§4.8). */
   tricksterAllowance?(state: PlayState, questionId: string): string | null;

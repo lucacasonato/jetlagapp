@@ -4,6 +4,7 @@ import type { CardDef } from "../catalog/card-schema.ts";
 import {
   type ClockTimer,
   elapsed,
+  hiderClock,
   projectedEndAt,
   remaining,
   type TimerKind,
@@ -119,4 +120,17 @@ export function cooldownRunning(
   const k = c.cooldowns.find((x) => x.key === key);
   return k !== undefined &&
     timeLeft(state, "curse_cooldown", k.timer, now).total("second") > 0;
+}
+
+/** The hider clock of `run` at `now` (01 §3.1). */
+export function hiderClockOf(
+  state: PlayState,
+  run: RunRecord,
+  now: Temporal.Instant,
+): Temporal.Duration {
+  return hiderClock(
+    { seekingStartedAt: run.seekingStartedAt, stoppedAt: run.stoppedAt },
+    now,
+    withRun(exclusionsOf(state.game), run.exclusions),
+  );
 }

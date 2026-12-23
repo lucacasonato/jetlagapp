@@ -364,6 +364,7 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     watch: null,
     persistent: false,
     subgame: null,
+    special: null,
   },
   CurseDwellStarted: { curseId: CURSE, by: m("cy") },
   CurseClearClaimed: {
@@ -454,5 +455,51 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     by: m("cy"),
   },
   CurseForcedActionDone: { curseId: CURSE, by: m("cy") },
+
+  // Expansion curses (RULES-11b). The Gilded question and the prediction are
+  // hider secrets. A correct Long Shot guess is the D6 exception that shows the
+  // station, so the sample is a timeout, whose view carries no station. The
+  // Post Office address is for the seeker side only, so it holds no sentinel.
+  CurseWindowAdvanced: {
+    curseId: CURSE,
+    questionId: "q1",
+    remaining: 2,
+    roll: { face: 3, effect: "veto" },
+  },
+  TricksterLieUsed: { curseId: CURSE, questionId: "q1" },
+  CurseSecretChosen: { curseId: CURSE, catalogId: "matching.SECRET_zoo" },
+  CurseTrapTriggered: {
+    curseId: CURSE,
+    questionId: "q1",
+    catalogId: "radar.r1",
+  },
+  SoothsayerPredicted: { curseId: CURSE, catalogId: "matching.SECRET_zoo" },
+  SoothsayerResolved: {
+    curseId: CURSE,
+    questionId: "q1",
+    predicted: "matching.SECRET_zoo",
+    actual: "radar.r1",
+    hit: false,
+  },
+  TrackerReversed: { curseId: CURSE },
+  LongShotResolved: {
+    curseId: CURSE,
+    outcome: "timeout",
+    by: null,
+    guess: null,
+    freeze: seconds(1080),
+  },
+  LongShotDeadlineExtended: {
+    curseId: CURSE,
+    from: at,
+    to: at,
+    extendBy: seconds(60),
+  },
+  CurseAreaBanned: {
+    curseId: CURSE,
+    questionId: "q1",
+    center: { lat: 46.9, lon: 7.9 },
+  },
+  CurseHomeAddressShared: { curseId: CURSE, address: "Seekerstrasse 1" },
 };
 export const RUN = "run_1" as Id<"Run">;

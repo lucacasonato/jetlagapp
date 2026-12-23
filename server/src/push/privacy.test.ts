@@ -390,6 +390,7 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     watch: null,
     persistent: false,
     subgame: null,
+    special: null,
   },
   CurseDwellStarted: { curseId: CURSE, by: m("cy") },
   CurseClearClaimed: {
@@ -480,6 +481,50 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     cardId: "SECRET_card" as Id<"Card">,
     hiderFix: { ...SECRET_SPOT, accuracyM: 5, fixAt: at },
   },
+
+  // Expansion curses. The lie, the Gilded question, the prediction, the
+  // station of a Long Shot and the Post Office address are secrets.
+  CurseWindowAdvanced: {
+    curseId: CURSE,
+    questionId: "q1",
+    remaining: 2,
+    roll: { face: 3, effect: "veto" },
+  },
+  TricksterLieUsed: { curseId: CURSE, questionId: "q1" },
+  CurseSecretChosen: { curseId: CURSE, catalogId: "matching.SECRET_zoo" },
+  CurseTrapTriggered: {
+    curseId: CURSE,
+    questionId: "q1",
+    catalogId: "radar.r1",
+  },
+  SoothsayerPredicted: { curseId: CURSE, catalogId: "matching.SECRET_zoo" },
+  SoothsayerResolved: {
+    curseId: CURSE,
+    questionId: "q1",
+    predicted: "matching.SECRET_zoo",
+    actual: "radar.r1",
+    hit: false,
+  },
+  TrackerReversed: { curseId: CURSE },
+  LongShotResolved: {
+    curseId: CURSE,
+    outcome: "correct",
+    by: m("cy"),
+    guess: SECRET_STATION,
+    freeze: null,
+  },
+  LongShotDeadlineExtended: {
+    curseId: CURSE,
+    from: at,
+    to: at,
+    extendBy: seconds(60),
+  },
+  CurseAreaBanned: {
+    curseId: CURSE,
+    questionId: "q1",
+    center: { lat: 47.1, lon: 8.1 },
+  },
+  CurseHomeAddressShared: { curseId: CURSE, address: "SECRET Street 1" },
 };
 
 const RUN = "run_1" as Id<"Run">;
@@ -522,6 +567,7 @@ const REVEALS: Record<string, RevealState> = {
   none: NO_REVEALS,
   "run revealed": { ...NO_REVEALS, revealedRuns: new Set([RUN]) },
   "game ended": { ...NO_REVEALS, gameEnded: true },
+  "tracker reversed": { ...NO_REVEALS, trackerReversedRuns: new Set([RUN]) },
 };
 
 function everything(

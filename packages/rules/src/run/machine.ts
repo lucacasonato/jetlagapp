@@ -771,7 +771,7 @@ function createPlayMachine(
       ? ports.questions
       : {
         ...ports.questions,
-        hooks: composeHooks(curseHooks(), ports.questions.hooks),
+        hooks: composeHooks(curseHooks(ports.curses), ports.questions.hooks),
       };
   const curseEnv: CurseEnv | undefined = ports.curses === undefined
     ? undefined

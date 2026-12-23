@@ -280,7 +280,7 @@ export function composer(
 export function randomizePool(
   state: PlayState,
   run: RunRecord,
-  original: QuestionRecord,
+  original: Pick<QuestionRecord, "category" | "catalogId">,
   deps: QuestionPorts,
 ): readonly QuestionDefId[] {
   const transit = deps.geo.seekersTransit();

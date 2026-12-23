@@ -8,6 +8,7 @@ import type { CardDef } from "../catalog/card-schema.ts";
 import type { Rng } from "../rng.ts";
 import type { PairedLength, Size, UnitSystem } from "../units.ts";
 import type { GeoPoint } from "../run/state.ts";
+import type { GeoFix } from "../questions/state.ts";
 
 /** A hiding zone as the geo package reads it (Tiny Home). */
 export interface CurseZone {
@@ -91,9 +92,50 @@ export interface CurseConditionResult {
   readonly outcome: CurseConditionOutcome;
 }
 
+/**
+ * One computed next-question constraint, judged when the seekers ask (01 §5.5.2
+ * Rewind, Grass-Toucher, Blind Wanderer, Freewheeler). The adapter reads the
+ * distances and the street layer from the card and the referee map.
+ */
+export interface AskConstraintRequest {
+  readonly card: CardDef;
+  /** The catalog constraint id, e.g. `rewind_ask_from_last_place`. */
+  readonly constraint: string;
+  readonly size: Size;
+  readonly units: UnitSystem;
+  readonly now: Temporal.Instant;
+  /** The ask fix. A manual pin has `manual` set and is judged as it is. */
+  readonly askFix: GeoFix;
+  readonly manual: boolean;
+  /**
+   * The point to compare with: the previous ask location (Rewind) or the
+   * seekers' position at the cast (Blind Wanderer). `null` for the others.
+   */
+  readonly reference: GeoPoint | null;
+}
+
+export type AskConstraintOutcome =
+  /** The data decides. A cross rejects the ask. */
+  | {
+    readonly check: "computed";
+    readonly pass: boolean;
+    readonly facts: Readonly<Record<string, number | string | boolean | null>>;
+  }
+  /** The transit classifier (Freewheeler). Anything but `on_transit` needs the seekers' declaration. */
+  | {
+    readonly check: "classifier";
+    readonly hint: "off_transit" | "on_transit" | "unknown";
+  }
+  /** No data to judge with (a missing layer): the seekers' declaration stands. */
+  | { readonly check: "asserted"; readonly reason: string };
+
 export interface CurseConditionPort {
   /** Every condition cost of `request.card`, in card order. */
   evaluate(request: CurseConditionRequest): readonly CurseConditionResult[];
+  /** One computed next-question constraint against an ask fix. */
+  constraint(request: AskConstraintRequest): AskConstraintOutcome;
+  /** The centroid of the seekers' usable fixes at `now`, or `null` (Blind Wanderer). */
+  seekerCentroid(now: Temporal.Instant): GeoPoint | null;
 }
 
 /** What the curse machine needs besides the deck and scoring ports. */
@@ -101,4 +143,6 @@ export interface CursePorts {
   readonly conditions: CurseConditionPort;
   /** The game's seeded RNG: cost dice derive from it (01 §8.4). */
   readonly rng: Rng;
+  /** Long Shot: the id is a station of the referee map. Absent: any id counts. */
+  readonly stationKnown?: (stationId: string) => boolean;
 }

@@ -54,6 +54,8 @@ const seed = (n: number) => new Uint8Array(32).fill(n);
 export interface Options {
   size?: Size;
   settings?: Partial<RunSettings>;
+  /** The byte the curse RNG seed is filled with. Default 9. */
+  curseSeed?: number;
 }
 
 /** `deck` maps card def ids to copies. */
@@ -71,7 +73,7 @@ export function setup(deck: Record<CardDefId, number>, o: Options = {}) {
   const machine = createPlayMachine(stations, {
     cards,
     questions: { geo },
-    curses: { conditions, rng: new Rng(seed(9)) },
+    curses: { conditions, rng: new Rng(seed(o.curseSeed ?? 9)) },
   });
   const sim = new Simulation(
     machine,
