@@ -14,6 +14,11 @@ commits it and merges it. Follow these rules strictly.
 4. Read every spec section listed in your task's "Spec" column, in full.
 5. If you need to understand gameplay, read the relevant files in `rules/`.
 
+6. In a fresh worktree, run `pnpm install --frozen-lockfile` before any
+   `deno` command. Without `node_modules`, Deno rewrites the root
+   `package.json`. Before reporting, check `git status`: the root
+   `package.json` must only change if your task needs it.
+
 ## Scope
 
 - Do only your task. Its "Done when" is the finish line. Don't build parts of

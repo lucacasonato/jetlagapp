@@ -519,7 +519,7 @@ The model in `01_game_model.md` §0.5 (which types mean what) is implemented her
 
 All API, realtime, bridge, job and log fields use strings:
 
-| Type | Canonical string | Zod (in `@jetlag/api/time`) |
+| Type | Canonical string | Zod (in `@jetlag/time`) |
 |---|---|---|
 | Instant | `2026-12-22T18:11:00.123Z`: UTC `Z`, **always exactly 3 fractional digits** | `zInstant = z.codec(z.iso.datetime({ offset: false, precision: 3 }), z.instanceof(Temporal.Instant), { decode: Temporal.Instant.from, encode: (i) => i.toString({ fractionalSecondDigits: 3 }) })` |
 | Duration | `PT5M`, `PT2H10M`, `PT0.5S`; balanced to hours | `zDuration`: `z.iso.duration()` plus a refinement rejecting Y/M/W/D, decode `Temporal.Duration.from`, encode `d.round({ largestUnit: "hour" }).toString()` |
@@ -554,7 +554,7 @@ All API, realtime, bridge, job and log fields use strings:
 - **Offset sync:** every WS `ping` carries `serverNow` (Instant string). The client records `t0`/`t1` from a monotonic source and estimates `offset: Temporal.Duration = serverNow − (t0 + rtt/2)`. It keeps the sample with the lowest RTT out of the last 8 and re-syncs every 20 s and on reconnect. The offset is persisted, so an offline cold start still has an estimate. In that case the UI marks clocks "unverified" (04 `SyncStatusIndicator`).
 - `serverNow()` = anchor Instant + monotonic elapsed (from `performance.now()`), re-anchored on each sync. Changing the device clock or time zone doesn't affect countdowns.
 - Countdowns render `deadline.since(serverNow())` and display in the **room's time zone** for wall times (V2-4, 03). Local notifications are scheduled for `deadline − offset` converted to device time on the native side.
-- **Native code** gets Instants as strings and the offset as an ISO duration (`PT-0.84S`), and uses `ISO8601FormatStyle` / `java.time` (`Duration.parse`). Live Activities use `Text(timerInterval:)` with the corrected end date.
+- **Native code** gets Instants as strings and the offset as an ISO duration (`-PT0.84S`), and uses `ISO8601FormatStyle` / `java.time` (`Duration.parse`). Live Activities use `Text(timerInterval:)` with the corrected end date.
 
 #### 2.6.7 Runtime support and polyfill strategy
 
