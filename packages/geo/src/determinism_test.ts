@@ -7,6 +7,8 @@ import { assertEquals } from "@std/assert";
 import { computeGoldenAnswers } from "./test-support/answers.ts";
 import { computeGolden } from "./test-support/golden.ts";
 import { smallMap } from "./test-support/synthetic.ts";
+import { ALL_CASES } from "../test/conditions/cases.ts";
+import { buildConditionsMap } from "../test/conditions/map.ts";
 
 const { Deno } = globalThis as unknown as {
   Deno: { test(name: string, fn: () => Promise<void>): void };
@@ -35,4 +37,11 @@ Deno.test("geo answers match the golden snapshot under Deno", async () => {
     ),
   );
   assertEquals(actual, expected);
+});
+
+Deno.test("geo condition fixtures give the same results under Deno", async () => {
+  const map = await buildConditionsMap();
+  for (const c of ALL_CASES) {
+    assertEquals(JSON.parse(JSON.stringify(c.run(map))), c.expected, c.id);
+  }
 });

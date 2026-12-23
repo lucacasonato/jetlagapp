@@ -1,6 +1,7 @@
 // @jetlag/geo: geodesic distance, exact unit lengths, spatial indexes, the
-// map bundle reader, the location fix rule and answer computation (radar,
-// thermometer, matching, measuring, tentacles).
+// map bundle reader, the location fix rule, answer computation (radar,
+// thermometer, matching, measuring, tentacles) and curse conditions with the
+// transit, zone and end-game classifiers.
 // The map artifact contract is in `@jetlag/geo/format`.
 export {
   boxesAround,
@@ -107,3 +108,5 @@ export {
   THERMOMETER_IDS,
   type ThermometerId,
 } from "./answer/index.ts";
+
+export * from "./conditions/index.ts";
