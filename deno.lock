@@ -2041,6 +2041,7 @@
     "packageJson": {
       "dependencies": [
         "npm:@types/node@26.6.12",
+        "npm:eslint@10.17.0",
         "npm:typescript@7.1.2",
         "npm:vitest@5.1.2"
       ]
@@ -2165,6 +2166,18 @@
         "packageJson": {
           "dependencies": [
             "npm:messageformat@4.1.0"
+          ]
+        }
+      },
+      "tools/lint": {
+        "packageJson": {
+          "dependencies": [
+            "npm:eslint-plugin-svelte@3.24.1",
+            "npm:eslint@10.17.0",
+            "npm:svelte-eslint-parser@1.13.0",
+            "npm:svelte@5.63.0",
+            "npm:typescript-eslint@8.77.0",
+            "npm:typescript@6.0.3"
           ]
         }
       }

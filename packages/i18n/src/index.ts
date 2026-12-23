@@ -36,5 +36,7 @@ export {
   localeUnits,
 } from "./jl.ts";
 export { ev, Out, pick, plain } from "./runtime.ts";
+export { Catalog, messageFunctionName } from "./catalog.ts";
+export type { CatalogModule } from "./catalog.ts";
 export { FUNCTIONS } from "./registry.ts";
 export type { FunctionSpec, OperandKind, OptionSpec } from "./registry.ts";

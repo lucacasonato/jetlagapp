@@ -1,74 +1,62 @@
 <!--
-  Demo component that proves the gallery setup (DS-02). It reads tokens only
-  and takes its text from the locale context. Real components start in DS-03.
+  Demo component from the gallery setup (DS-02). It shows how a component
+  composes the foundations: text is a `TextContent` prop, colour comes from
+  the role accent, and the press behaviour is Pressable's. Real buttons start
+  in DS-04a.
 -->
 <script lang="ts">
-  import { getLocaleContext } from "./locale-context.ts";
+  import type { TextContent } from "./msg.ts";
+  import Pressable from "./foundations/Pressable.svelte";
+  import Stack from "./foundations/Stack.svelte";
+  import Text from "./foundations/Text.svelte";
 
   interface Props {
+    label: TextContent;
+    hint: TextContent;
     variant?: "filled" | "tinted";
     disabled?: boolean;
     onPress?: (() => void) | undefined;
   }
 
-  const { variant = "filled", disabled = false, onPress }: Props = $props();
-
-  const locale = getLocaleContext();
+  const {
+    label,
+    hint,
+    variant = "filled",
+    disabled = false,
+    onPress,
+  }: Props = $props();
 </script>
 
-<div class="demo">
-  <button type="button" class="pill {variant}" {disabled} onclick={onPress}>
-    {locale.t("demo.pill.label")}
-  </button>
-  <p class="hint">{locale.t("demo.pill.hint")}</p>
-</div>
+<Stack gap="200" align="start">
+  <span class="host" data-variant={variant} data-disabled={disabled || undefined}>
+    <Pressable {onPress} {disabled} radius="pill">
+      <span class="face"><Text msg={label} role="button" as="span" tone="inherit" /></span>
+    </Pressable>
+  </span>
+  <Text msg={hint} tone="secondary" />
+</Stack>
 
 <style>
-  .demo {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--wp-space-200);
-    max-inline-size: 100%;
+  .host {
+    display: contents;
   }
 
-  .pill {
-    min-block-size: var(--wp-size-target-min);
+  .host[data-variant="filled"] {
+    --wp-pressable-bg: var(--wp-accent);
+    --wp-pressable-fg: var(--wp-on-accent);
+  }
+
+  .host[data-variant="tinted"] {
+    --wp-pressable-bg: var(--wp-accent-container);
+    --wp-pressable-fg: var(--wp-on-accent-container);
+  }
+
+  .host[data-disabled] {
+    --wp-pressable-bg: var(--wp-sys-surface-sunken);
+    --wp-pressable-fg: var(--wp-sys-text-disabled);
+  }
+
+  .face {
     padding-inline: var(--wp-space-600);
-    border: 0;
-    border-radius: var(--wp-radius-button);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .pill:active:not(:disabled) {
-    border-radius: var(--wp-radius-button-pressed);
-  }
-
-  .pill:focus-visible {
-    outline: 3px solid var(--wp-accent);
-    outline-offset: 2px;
-  }
-
-  .filled {
-    background: var(--wp-accent);
-    color: var(--wp-on-accent);
-  }
-
-  .tinted {
-    background: var(--wp-accent-container);
-    color: var(--wp-on-accent-container);
-  }
-
-  .pill:disabled {
-    background: var(--wp-sys-surface-sunken);
-    color: var(--wp-sys-text-disabled);
-    cursor: not-allowed;
-  }
-
-  .hint {
-    margin: 0;
-    color: var(--wp-sys-text-secondary);
   }
 </style>

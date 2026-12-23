@@ -14,7 +14,7 @@
     "dev:smoke": "deno task dev:smoke",
     "check": "pnpm check:fmt && pnpm check:lint && pnpm check:types && pnpm check:test",
     "check:fmt": "deno fmt --check",
-    "check:lint": "deno lint",
+    "check:lint": "deno lint && eslint .",
     "check:types": "pnpm -r --no-bail run typecheck",
     "check:test": "vitest run",
     "native:sync": "pnpm --filter @jetlag/native exec cap sync",
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
+    "eslint": "10.17.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

@@ -82,6 +82,9 @@ jobs:
       - name: Accessibility (axe)
         timeout-minutes: 8
         run: pnpm --filter @jetlag/gallery run test:a11y
+      - name: Interaction
+        run: pnpm --filter @jetlag/gallery run test:interaction
+        timeout-minutes: 8
       # Baselines are per platform and only the Linux ones are committed, so
       # they must be made here. While none are committed (or when asked to
       # regenerate), the step writes them and uploads them instead of

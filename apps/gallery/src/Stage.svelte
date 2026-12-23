@@ -4,9 +4,9 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { ComponentStatus } from "@jetlag/ui";
+  import type { ComponentStatus, Look } from "@jetlag/ui";
   import Frame from "./Frame.svelte";
-  import { resolveDirection, type GalleryGlobals, type Look } from "./globals.ts";
+  import { type GalleryGlobals, resolveDirection } from "./globals.ts";
 
   interface Props {
     globals: GalleryGlobals;
@@ -25,9 +25,13 @@
   const dir = $derived(resolveDirection(globals.dir, globals.locale));
 
   // The font scale applies to the root, so every `rem` in the frames follows.
+  // This is the toolbar toggle standing in for the shell, which sets it from
+  // the OS text size, so it is the one place that writes a root style.
   $effect(() => {
     const root = document.documentElement;
+    // eslint-disable-next-line jetlag/no-raw-style -- gallery chrome
     root.style.fontSize = `${globals.fontScale}%`;
+    // eslint-disable-next-line jetlag/no-raw-style -- gallery chrome
     return () => root.style.removeProperty("font-size");
   });
 </script>
@@ -45,6 +49,8 @@
         role={globals.role}
         density={globals.density}
         locale={globals.locale}
+        units={globals.units}
+        timeZone={globals.timeZone}
         {dir}
         framed={triptych}
       >

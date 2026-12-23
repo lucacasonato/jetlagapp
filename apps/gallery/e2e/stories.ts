@@ -51,6 +51,12 @@ export const VARIANTS: readonly Variant[] = [
   { name: "pseudo-xa", globals: { locale: "en-XA" }, viewport: WIDE },
   { name: "pseudo-xb", globals: { locale: "ar-XB" }, viewport: WIDE },
   { name: "font-200", globals: { fontScale: "200" }, viewport: WIDE },
+  {
+    name: "game-imperial-tokyo",
+    globals: { units: "imperial", timeZone: "tokyo", locale: "de" },
+    viewport: WIDE,
+  },
+  { name: "no-game", globals: { units: "none" }, viewport: WIDE },
   { name: "phone-ios", globals: { look: "ios" }, viewport: PHONE },
   {
     name: "phone-android-dark",

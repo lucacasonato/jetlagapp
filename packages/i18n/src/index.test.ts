@@ -3,6 +3,7 @@ import * as mod from "./index.ts";
 
 test("@jetlag/i18n exports the runtime and the :jl:* functions", () => {
   expect(Object.keys(FUNCTIONS_OF(mod)).sort()).toEqual([
+    "Catalog",
     "FUNCTIONS",
     "MsgError",
     "Out",
@@ -16,6 +17,7 @@ test("@jetlag/i18n exports the runtime and the :jl:* functions", () => {
     "jlDistance",
     "jlDuration",
     "localeUnits",
+    "messageFunctionName",
     "number",
     "offset",
     "percent",

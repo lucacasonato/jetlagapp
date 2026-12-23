@@ -1,40 +1,75 @@
 <!--
   One device frame: its own look, theme, role, density, language and
-  direction, plus the locale context for the story inside it.
-  TODO(DS-03): the theme, look and messages providers replace the data
-  attributes, the role variables and the locale context set here.
+  direction, with the providers every component reads (04 §3.4, §5.1).
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { setLocaleContext, type Direction } from "@jetlag/ui";
-  import { translate } from "./demo-messages.ts";
-  import type { Density, GalleryLocale, Look, Role, Theme } from "./globals.ts";
+  import {
+    Announcer,
+    type Direction,
+    GameContextProvider,
+    type Look,
+    ThemeProvider,
+    UiMessagesProvider,
+  } from "@jetlag/ui";
+  import type { TimeZoneId } from "@jetlag/time";
+  import type {
+    GalleryDensity,
+    GalleryLocale,
+    GalleryRole,
+    GalleryTimeZone,
+    GalleryUnits,
+    Theme,
+  } from "./globals.ts";
+  import { TIME_ZONE_IDS, viewerRole } from "./globals.ts";
+  import { catalogFor } from "./messages.ts";
 
   interface Props {
     look: Look;
     theme: Theme;
-    role: Role;
-    density: Density;
+    role: GalleryRole;
+    density: GalleryDensity;
     locale: GalleryLocale;
     dir: Direction;
+    units: GalleryUnits;
+    timeZone: GalleryTimeZone;
     /** Draw the device bezel (triptych). Off for the single full-size frame. */
     framed: boolean;
     children: Snippet;
   }
 
-  const { look, theme, role, density, locale, dir, framed, children }: Props =
-    $props();
+  const {
+    look,
+    theme,
+    role,
+    density,
+    locale,
+    dir,
+    units,
+    timeZone,
+    framed,
+    children,
+  }: Props = $props();
 
-  setLocaleContext({
-    get locale() {
-      return locale;
-    },
-    get dir() {
-      return dir;
-    },
-    t: (key) => translate(locale, key),
-  });
+  const catalog = $derived(catalogFor(locale));
+
+  // Messages that fail to resolve show as {key}. The console says which.
+  function onError(error: unknown): void {
+    console.warn(error instanceof Error ? error.message : String(error));
+  }
 </script>
+
+{#snippet screen()}
+  <UiMessagesProvider {catalog} {onError}>
+    <Announcer>
+      <!-- A frame that scrolls has to be reachable with the keyboard (axe: scrollable-region-focusable). -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="screen" data-frame-screen tabindex="0">
+        {@render children()}
+      </div>
+    </Announcer>
+  </UiMessagesProvider>
+{/snippet}
 
 <figure class={["device", look, framed && "framed"]} data-frame={look}>
   {#if framed && look === "web"}
@@ -46,17 +81,22 @@
   {#if framed && look !== "web"}
     <span class="cutout" aria-hidden="true"></span>
   {/if}
-  <div
-    class="screen"
-    data-look={look}
-    data-theme={theme}
-    data-role={role}
-    data-density={density}
-    lang={locale}
-    {dir}
-  >
-    {@render children()}
-  </div>
+  <ThemeProvider fill {theme} {role} {look} {density} {locale} {dir}>
+    {#if units === "none"}
+      {@render screen()}
+    {:else}
+      <GameContextProvider
+        {units}
+        timeZone={TIME_ZONE_IDS[timeZone] as TimeZoneId}
+        size="M"
+        expansion={false}
+        mapVersion="v1"
+        viewerRole={viewerRole(role)}
+      >
+        {@render screen()}
+      </GameContextProvider>
+    {/if}
+  </ThemeProvider>
   <figcaption class="caption">{look}</figcaption>
 </figure>
 
@@ -146,35 +186,12 @@
     flex: 1;
     overflow: auto;
     padding: var(--wp-space-400);
-    background: var(--wp-sys-surface-base);
-    color: var(--wp-sys-text-primary);
-    font-family: var(--wp-type-body-family);
-    font-size: var(--wp-type-body-size);
-    line-height: var(--wp-type-body-line);
-    --wp-accent: var(--wp-sys-role-neutral-accent);
-    --wp-on-accent: var(--wp-sys-role-neutral-on-accent);
-    --wp-accent-container: var(--wp-sys-role-neutral-container);
-    --wp-on-accent-container: var(--wp-sys-role-neutral-on-container);
   }
 
   /* Leaves room for the camera cutout on the phone frames. */
   .framed.ios .screen,
   .framed.android .screen {
     padding-block-start: calc(var(--wp-space-400) + 40px);
-  }
-
-  .screen[data-role="hider"] {
-    --wp-accent: var(--wp-sys-role-hider-accent);
-    --wp-on-accent: var(--wp-sys-role-hider-on-accent);
-    --wp-accent-container: var(--wp-sys-role-hider-container);
-    --wp-on-accent-container: var(--wp-sys-role-hider-on-container);
-  }
-
-  .screen[data-role="seeker"] {
-    --wp-accent: var(--wp-sys-role-seeker-accent);
-    --wp-on-accent: var(--wp-sys-role-seeker-on-accent);
-    --wp-accent-container: var(--wp-sys-role-seeker-container);
-    --wp-on-accent-container: var(--wp-sys-role-seeker-on-container);
   }
 
   .caption {

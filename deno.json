@@ -19,7 +19,7 @@
     "backup": "deno run -A tools/backup/src/main.ts",
     "backup:e2e": "deno run -A tools/backup/src/e2e.ts",
     "i18n": "deno run --allow-read --allow-write tools/i18n/src/main.ts",
-    "i18n:check": "deno task i18n check",
+    "i18n:check": "deno task i18n check --dir=messages/en --dir=content/en --dir=packages/fixtures/messages/en",
     "i18n:native": "deno task i18n native",
     "i18n:native:check": "deno task i18n native --check",
     "i18n:release": "deno task i18n check --release",
@@ -39,7 +39,8 @@
       "packages/tokens/dist",
       "tools/i18n/fixtures/sample.generated.ts",
       "apps/ios",
-      "apps/android"
+      "apps/android",
+      "apps/gallery/src/generated"
     ]
   },
   "lint": {
@@ -49,7 +50,8 @@
       "rules",
       "tools/i18n/fixtures/sample.generated.ts",
       "packages/tokens/src/generated",
-      "packages/tokens/dist"
+      "packages/tokens/dist",
+      "apps/gallery/src/generated"
     ]
   }
 }

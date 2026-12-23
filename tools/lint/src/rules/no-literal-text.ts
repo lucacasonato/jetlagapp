@@ -1,46 +1,14 @@
 import { keyNameOf, nameOf, stringsIn } from "../ast.ts";
 import { isUiScope } from "../scope.ts";
-
-/**
- * Props and keys that carry text a user reads or hears. Compared lower-cased.
- * Other `aria-*` attributes (ids, enums, booleans) are not text.
- */
-const TEXT_NAMES = new Set([
-  "label",
-  "title",
-  "placeholder",
-  "alt",
-  "text",
-  "message",
-  "description",
-  "heading",
-  "caption",
-  "subtitle",
-  "tooltip",
-  "arialabel",
-  "aria-label",
-  "aria-description",
-  "aria-placeholder",
-  "aria-roledescription",
-  "aria-valuetext",
-  "accessibilitylabel",
-  "accessibilityhint",
-]);
-
-/** Functions whose arguments are read out by screen readers. */
-const SPEAKING_CALLS = new Set(["announce"]);
-
-/** A string is visible text if it has at least one letter. */
-function hasLetters(text: string): boolean {
-  return /\p{L}/u.test(text);
-}
+import { hasLetters, SPEAKING_CALLS, TEXT_NAMES } from "../shared.ts";
 
 /**
  * Bans visible text literals in UI code: JSX text, string literals in
  * text-bearing props, and `announce()` arguments. Text comes from message
  * catalogs (05 §15, 04 §4.7). Punctuation, digits and symbols are allowed.
  *
- * This covers `.ts`/`.tsx`. For `.svelte` see the TODO in `plugin.ts`.
+ * This covers `.ts`/`.tsx`. The ESLint plugin (`tools/lint/eslint`) does the
+ * same for `.svelte`, with the same word lists from `shared.ts`.
  */
 const rule: Deno.lint.Rule = {
   create(context) {
