@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@jetlag/i18n": "workspace:*",
     "@jetlag/rules": "workspace:*",
     "@jetlag/maps-protocol": "workspace:*",
     "@jetlag/time": "workspace:*",

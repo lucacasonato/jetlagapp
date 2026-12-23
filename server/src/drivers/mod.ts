@@ -1,14 +1,24 @@
 import { type Clock, FakeClock, systemClock } from "@jetlag/time";
-import type { Config } from "../config.ts";
+import { type Config, ConfigError } from "../config.ts";
 import { type BlobStore, FsBlobStore, MemoryBlobStore } from "./blob.ts";
 import { type IdentityProvider, StubIdentityProvider } from "./identity.ts";
 import { type Mailer, MemoryMailer, SmtpMailer } from "./mailer.ts";
 import { type PushProvider, RecordingPushProvider } from "./push.ts";
+import { ApnsPushProvider } from "./push-apns.ts";
+import { FcmPushProvider } from "./push-fcm.ts";
+import { denoCommandRunner, LocalPushProvider } from "./push-local.ts";
+import { RoutingPushProvider } from "./push-router.ts";
+import { WebPushProvider } from "./push-web.ts";
 
 export * from "./blob.ts";
 export * from "./identity.ts";
 export * from "./mailer.ts";
 export * from "./push.ts";
+export * from "./push-apns.ts";
+export * from "./push-fcm.ts";
+export * from "./push-local.ts";
+export * from "./push-router.ts";
+export * from "./push-web.ts";
 
 export interface Drivers {
   clock: Clock;
@@ -51,7 +61,13 @@ export function createDrivers(config: Config, clock: Clock): Drivers {
       mailpit: () => new SmtpMailer({ ...config.smtp, now }),
     }),
     push: pick("PUSH", drivers.push, {
-      local: () => new RecordingPushProvider(now),
+      // Tests must not start `xcrun` or `adb`.
+      local: () =>
+        config.appEnv === "test"
+          ? new RecordingPushProvider(now)
+          : new LocalPushProvider({ now, run: denoCommandRunner }),
+      sandbox: () => createPushProvider(config, now),
+      real: () => createPushProvider(config, now),
     }),
     identity: pick("IDP", drivers.idp, {
       dev: () => new StubIdentityProvider(),
@@ -67,4 +83,42 @@ function pick<T>(
   const factory = factories[value];
   if (!factory) throw new DriverNotImplementedError(variable, value);
   return factory();
+}
+
+/**
+ * APNs, FCM and Web Push from the credentials in the config. `real` needs all
+ * three. `sandbox` uses what it has and sends APNs to the sandbox host.
+ */
+export function createPushProvider(
+  config: Config,
+  now: () => Temporal.Instant,
+): PushProvider {
+  const { apns, fcm, vapid } = config.push;
+  if (config.drivers.push === "real") {
+    const missing = [
+      ["APNS_KEY", apns],
+      ["FCM_SERVICE_ACCOUNT", fcm],
+      ["VAPID_PUBLIC_KEY", vapid],
+    ].filter(([, group]) => group === undefined);
+    if (missing.length > 0) {
+      throw new ConfigError(missing.map(([variable]) => ({
+        code: "config.invalid" as const,
+        variable: variable as string,
+        message: "required when PUSH=real",
+      })));
+    }
+  }
+  return new RoutingPushProvider({
+    ...(apns && {
+      ios: new ApnsPushProvider({
+        config: apns,
+        now,
+        defaultEnvironment: config.drivers.push === "real"
+          ? "production"
+          : "sandbox",
+      }),
+    }),
+    ...(fcm && { android: new FcmPushProvider({ config: fcm, now }) }),
+    ...(vapid && { web: new WebPushProvider({ config: vapid, now }) }),
+  });
 }

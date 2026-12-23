@@ -1,0 +1,183 @@
+// The notification policy (05 §7.2 step 1, 03 §7.2): which projected events
+// notify whom, how loudly, and with what arguments.
+//
+// Privacy (03 §7.1, D6). A rule runs on an event as one viewer class sees it,
+// never on the domain event, and only for a `full` view. A viewer that gets a
+// redacted or revealed view, or nothing, gets no push. Arguments are picked
+// field by field from the payload the viewer already has, and a rule that
+// needs no payload ignores it, so a hider secret that reaches a hider's own
+// stream can't reach their lock screen either. Lock screens can be seen by
+// seekers during the end game.
+//
+// `NotificationPolicy` has one entry per event type, so a new event that
+// ships without a decision fails the type check.
+import type { GameEvent, PayloadOf } from "@jetlag/rules";
+import type { PushId } from "./messages.ts";
+
+/** The viewer classes that get pushes. Spectators don't (05 §4.4). */
+export type PushViewer = "hider_team" | "seeker_side";
+
+export type PushChannel = "deadlines" | "game" | "chat";
+
+export interface Notification {
+  id: PushId;
+  /** `pushTimeSensitive` maps to `time-sensitive` / HIGH / `Urgency: high`. */
+  level: "push" | "pushTimeSensitive";
+  /** Plain values, `Temporal` values or numbers. Taken from the projected payload only. */
+  args?: Readonly<Record<string, unknown>>;
+  /** Pushes with the same subject replace each other (collapse id). */
+  subject: string;
+  channel: PushChannel;
+  /** How long the push is worth sending. Defaults by level. */
+  ttl?: Temporal.Duration;
+  /** The member who caused the event gets it too. Default: no (03 §7.1.5). */
+  notifyActor?: boolean;
+}
+
+/**
+ * What a rule decides: a push, `"inApp"` (a banner or feed item, no push),
+ * or `null` (nothing).
+ */
+export type Decision = Notification | "inApp" | null;
+
+type Rule<K extends GameEvent["type"]> = (
+  payload: PayloadOf<GameEvent, K>,
+) => Decision;
+
+export type NotificationPolicy = {
+  readonly [K in GameEvent["type"]]: {
+    hider_team?: Rule<K>;
+    seeker_side?: Rule<K>;
+  };
+};
+
+const TIME_SENSITIVE_TTL = Temporal.Duration.from({ minutes: 10 });
+const DEFAULT_TTL = Temporal.Duration.from({ hours: 1 });
+
+/** Time to live of a push when its rule doesn't say. */
+export function ttlOf(notification: Notification): Temporal.Duration {
+  return notification.ttl ??
+    (notification.level === "pushTimeSensitive"
+      ? TIME_SENSITIVE_TTL
+      : DEFAULT_TTL);
+}
+
+const push = (
+  id: PushId,
+  subject: string,
+  extra: Partial<Notification> = {},
+): Notification => ({ id, level: "push", subject, channel: "game", ...extra });
+
+const urgent = (
+  id: PushId,
+  subject: string,
+  extra: Partial<Notification> = {},
+): Notification => ({
+  id,
+  level: "pushTimeSensitive",
+  subject,
+  channel: "game",
+  ...extra,
+});
+
+/** The same rule for both sides. */
+const both = <K extends GameEvent["type"]>(rule: Rule<K>) => ({
+  hider_team: rule,
+  seeker_side: rule,
+});
+
+const quiet = {
+  hider_team: (): Decision => null,
+  seeker_side: (): Decision => null,
+} as const;
+const inApp = {
+  hider_team: (): Decision => "inApp",
+  seeker_side: (): Decision => "inApp",
+} as const;
+
+export const notificationPolicy: NotificationPolicy = {
+  // -- Game lifecycle ------------------------------------------------------
+  GameStarted: both(() => push("game_started", "game.start")),
+  HiderTeamAssigned: quiet,
+  MemberLeft: inApp,
+  GamePaused: both((p) =>
+    urgent("game_paused", "pause", { args: { reason: p.reason } })
+  ),
+  // Positions are private to one player. The event is never in a team stream.
+  ResumePositionPinned: quiet,
+  GameResumeApproved: inApp,
+  GameResumeForced: both(() => urgent("game_resume_forced", "pause")),
+  GameResumed: both(() => push("game_resumed", "pause")),
+  PlayerBackAtPosition: inApp,
+  GameDayEnded: both((p) =>
+    push("game_day_ended", "day", { args: { dayIndex: p.dayIndex } })
+  ),
+  GameDayStartCheckOpened: both((p) =>
+    push("game_day_starting", "day", { args: { dayIndex: p.dayIndex } })
+  ),
+  GameDayStartConfirmed: inApp,
+  GameDayStarted: both((p) =>
+    urgent("game_day_started", "day", { args: { dayIndex: p.dayIndex } })
+  ),
+  HardOutReached: both(() => push("hard_out_reached", "hard_out")),
+  GameEnded: both(() => push("game_ended", "game.end")),
+  GameAbandoned: both(() => push("game_abandoned", "game.end")),
+
+  // -- Runs ----------------------------------------------------------------
+  RunPlanningStarted: {
+    hider_team: () => push("run_planning_hider", "run.phase"),
+    seeker_side: () => null,
+  },
+  HidingPeriodStarted: {
+    hider_team: (p) =>
+      urgent("hiding_period_started_hider", "run.phase", {
+        args: { duration: p.duration },
+      }),
+    seeker_side: (p) =>
+      push("hiding_period_started_seekers", "run.phase", {
+        args: { duration: p.duration },
+      }),
+  },
+  // Hider team only, and never text: the station is the hider's secret.
+  HiderStationDeclared: { hider_team: () => "inApp", seeker_side: () => null },
+  LocationAnchorChanged: { hider_team: () => "inApp", seeker_side: () => null },
+  // The spot is the hider's secret until the run ends.
+  HidingSpotCorrected: { hider_team: () => "inApp", seeker_side: () => null },
+  HidingPeriodEnded: {
+    hider_team: () => urgent("hiding_period_ended_hider", "run.phase"),
+    seeker_side: () => urgent("seeking_started", "run.phase"),
+  },
+  ZoneChanged: { hider_team: () => "inApp", seeker_side: () => null },
+  EndGameDetected: quiet,
+  // The text is generic on purpose: the hider's lock screen can be seen.
+  EndGameStarted: {
+    hider_team: () => urgent("end_game_started_hider", "run.endgame"),
+    seeker_side: () => null,
+  },
+  EndGameAnnounced: {
+    hider_team: () => null,
+    seeker_side: () => push("end_game_announced", "run.endgame"),
+  },
+  HiderFoundClaimed: {
+    // The other side is asked to confirm. The claimant knows.
+    hider_team: (p) =>
+      p.claimantSide === "seeker_side"
+        ? urgent("found_claimed_by_seekers", "found")
+        : null,
+    seeker_side: (p) =>
+      p.claimantSide === "hider_team"
+        ? urgent("found_claimed_by_hider", "found")
+        : null,
+  },
+  HiderFoundConfirmed: inApp,
+  HiderFoundDisputed: both(() => push("found_disputed", "found")),
+  ClaimDeadlineExtended: quiet,
+  RunHardOutSettled: inApp,
+  RunScored: both((p) =>
+    push("run_scored", "run.end", { args: { hidingTime: p.hidingTime } })
+  ),
+  RunAborted: both((p) =>
+    push("run_aborted", "run.end", { args: { reason: p.reason } })
+  ),
+  RunRevealed: inApp,
+};

@@ -203,3 +203,75 @@ Deno.test("map pipeline URL and token are optional and set together", () => {
     ConfigError,
   );
 });
+
+const apnsEnv = {
+  APNS_KEY: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----",
+  APNS_KEY_ID: "KEY1",
+  APNS_TEAM_ID: "TEAM1",
+};
+const fcmEnv = {
+  FCM_SERVICE_ACCOUNT: JSON.stringify({
+    project_id: "jetlag",
+    client_email: "svc@jetlag.example",
+    private_key: "pem",
+  }),
+};
+const vapidEnv = {
+  VAPID_PUBLIC_KEY: "pub",
+  VAPID_PRIVATE_KEY: "priv",
+  VAPID_SUBJECT: "mailto:ops@jetlag.example",
+};
+
+Deno.test("push credentials are read as secrets in groups", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).push, {});
+  const config = parseConfig({
+    APP_ENV: "local",
+    ...apnsEnv,
+    ...fcmEnv,
+    ...vapidEnv,
+  });
+  assertEquals(config.push.apns, {
+    keyPem: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----",
+    keyId: "KEY1",
+    teamId: "TEAM1",
+  });
+  assertEquals(config.push.fcm, {
+    projectId: "jetlag",
+    clientEmail: "svc@jetlag.example",
+    privateKeyPem: "pem",
+  });
+  assertEquals(config.push.vapid?.subject, "mailto:ops@jetlag.example");
+});
+
+Deno.test("a partly set credential group is refused", () => {
+  const error = assertThrows(
+    () => parseConfig({ APP_ENV: "local", APNS_KEY: "pem" }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), ["APNS_KEY_ID"]);
+  assertThrows(
+    () => parseConfig({ APP_ENV: "local", FCM_SERVICE_ACCOUNT: "{not json" }),
+    ConfigError,
+  );
+  assertThrows(
+    () =>
+      parseConfig({
+        APP_ENV: "local",
+        ...vapidEnv,
+        VAPID_SUBJECT: "ops@jetlag.example",
+      }),
+    ConfigError,
+  );
+});
+
+Deno.test("credentials never appear in a config error", () => {
+  const error = assertThrows(
+    () =>
+      parseConfig({
+        APP_ENV: "local",
+        FCM_SERVICE_ACCOUNT: '{"private_key":"TOPSECRET"',
+      }),
+    ConfigError,
+  );
+  assertEquals(error.message.includes("TOPSECRET"), false);
+});

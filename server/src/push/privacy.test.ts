@@ -1,0 +1,302 @@
+// No hider-sensitive data in any push (03 §7.1, 05 §7.3, D6). Every event type
+// gets a payload whose hider-only fields hold sentinels. Each one is fed
+// through the real visibility projection and the push service, with and
+// without the end-of-run and end-of-game reveals, and every push that goes
+// out is searched for the sentinels. The check covers pushes to seekers and
+// to the hider team: a hider's lock screen can be seen by seekers.
+import { assert, assertEquals } from "@std/assert";
+import {
+  type GameEvent,
+  gameVisibility,
+  type Id,
+  NO_REVEALS,
+  type PayloadOf,
+  type RevealState,
+  type Viewer,
+} from "@jetlag/rules";
+import { FakeClock } from "@jetlag/time";
+import { openStorage } from "../db/open.ts";
+import { SimScheduler } from "../game/scheduler.ts";
+import type {
+  PushMessage,
+  PushProvider,
+  PushResult,
+  PushTarget,
+} from "../drivers/push.ts";
+import { notificationPolicy } from "./policy.ts";
+import { decide, PushService } from "./service.ts";
+import {
+  domainEvent,
+  member,
+  seedDevice,
+  seedUser,
+  streamsOf,
+  T0,
+  TEAM_A,
+  TEAM_B,
+  testGame,
+  userOf,
+} from "./testing.ts";
+
+/** Strings and numbers that only the hider team may know. */
+const SECRET_STATION = "stn_SECRET_Hauptbahnhof";
+const SECRET_LAT = 47.377123;
+const SECRET_LON = 8.540987;
+const SECRET_SPOT = { lat: SECRET_LAT, lon: SECRET_LON };
+const SENTINELS = [
+  "SECRET",
+  "Hauptbahnhof",
+  String(SECRET_LAT),
+  String(SECRET_LON),
+  "47.377",
+  "8.540",
+];
+
+const m = member;
+const at = T0;
+const seconds = (n: number) => Temporal.Duration.from({ seconds: n });
+
+/** One payload per event type. The type makes this list exhaustive. */
+const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
+  GameStarted: {
+    hidingOrder: [TEAM_A, TEAM_B],
+    rngSeedCommitment: "commitment",
+    plannedEndAt: null,
+  },
+  HiderTeamAssigned: { teamId: TEAM_A },
+  MemberLeft: { membershipId: m("cy") },
+  GamePaused: {
+    pauseId: "p1" as Id<"Pause">,
+    reason: "safety",
+    note: "SECRET note",
+  },
+  ResumePositionPinned: { membershipId: m("ada"), fixId: null },
+  GameResumeApproved: {
+    pauseId: "p1" as Id<"Pause">,
+    membershipId: m("cy"),
+    side: "seeker_side",
+  },
+  GameResumeForced: {
+    pauseId: "p1" as Id<"Pause">,
+    hostId: m("ada"),
+    notApproved: [m("cy")],
+  },
+  GameResumed: { pauseId: "p1" as Id<"Pause">, via: "approvals" },
+  PlayerBackAtPosition: { membershipId: m("ada") },
+  GameDayEnded: { dayIndex: 1, trigger: "scheduled" },
+  GameDayStartCheckOpened: { dayIndex: 2 },
+  GameDayStartConfirmed: {
+    dayIndex: 2,
+    membershipId: m("ada"),
+    teamId: TEAM_A,
+  },
+  GameDayStarted: { dayIndex: 2, startedBy: "host", plannedEndAt: null },
+  HardOutReached: { runPolicy: "score_as_found" },
+  GameEnded: { reason: "all_runs_complete" },
+  GameAbandoned: {},
+  RunPlanningStarted: {
+    runIndex: 0,
+    rotation: 0,
+    hiderTeamId: TEAM_A,
+    startLocation: SECRET_SPOT,
+    planningLimit: null,
+  },
+  HidingPeriodStarted: { duration: seconds(5400), trigger: "auto" },
+  HiderStationDeclared: {
+    stationId: SECRET_STATION as Id<"Station">,
+    declaredBy: m("ada"),
+    farFromAnchor: false,
+    auditFlagged: false,
+    anchorDistanceMeters: 40,
+  },
+  LocationAnchorChanged: { membershipId: m("bo") },
+  HidingPeriodEnded: {},
+  ZoneChanged: {
+    validFrom: at,
+    stationId: SECRET_STATION as Id<"Station">,
+    center: SECRET_SPOT,
+    baseRadius: {
+      imperial: { unit: "mi", value: 0.5 },
+      metric: { unit: "km", value: 0.8 },
+    },
+    radiusFactor: 1,
+    cause: "hiding_period_end",
+  },
+  EndGameDetected: { seekerId: m("cy"), offTransitFor: seconds(120) },
+  EndGameStarted: { source: "computed", hidingSpot: SECRET_SPOT },
+  HidingSpotCorrected: {
+    from: SECRET_SPOT,
+    to: SECRET_SPOT,
+    distanceMeters: 20,
+  },
+  EndGameAnnounced: {},
+  HiderFoundClaimed: { claimantId: m("cy"), claimantSide: "seeker_side" },
+  HiderFoundConfirmed: { confirmedBy: m("ada"), via: "other_side" },
+  HiderFoundDisputed: { disputedBy: m("ada") },
+  ClaimDeadlineExtended: { from: at, to: at, extendBy: seconds(60) },
+  RunHardOutSettled: { stoppedAt: at },
+  RunScored: { hidingTime: seconds(12527) },
+  RunAborted: { reason: "host" },
+  RunRevealed: {},
+};
+
+const RUN = "run_1" as Id<"Run">;
+
+class Recorder implements PushProvider {
+  readonly sent: { target: PushTarget; message: PushMessage }[] = [];
+  send(target: PushTarget, message: PushMessage): Promise<PushResult> {
+    this.sent.push({ target, message });
+    return Promise.resolve({ status: "delivered" });
+  }
+}
+
+function setup() {
+  const storage = openStorage(":memory:");
+  for (const name of ["ada", "bo", "cy", "di", "eve"]) {
+    seedUser(storage.main, `usr_${name}`);
+    seedDevice(storage.main, {
+      id: `${name}-ios`,
+      userId: `usr_${name}`,
+      platform: "ios",
+    });
+  }
+  const clock = new FakeClock(T0);
+  const provider = new Recorder();
+  const service = new PushService({
+    main: storage.main,
+    ephemeral: storage.ephemeral,
+    provider,
+    clock,
+    scheduler: new SimScheduler(clock),
+    userOf,
+  });
+  return { provider, service };
+}
+
+const HIDERS = ["apns-token-ada-ios", "apns-token-bo-ios"];
+const SEEKERS = ["apns-token-cy-ios", "apns-token-di-ios"];
+
+const REVEALS: Record<string, RevealState> = {
+  none: NO_REVEALS,
+  "run revealed": { ...NO_REVEALS, revealedRuns: new Set([RUN]) },
+  "game ended": { ...NO_REVEALS, gameEnded: true },
+};
+
+function everything(
+  push: { message: PushMessage; target: PushTarget },
+): string {
+  return JSON.stringify(push);
+}
+
+for (const [revealName, reveal] of Object.entries(REVEALS)) {
+  Deno.test(`no hider secret reaches any push (${revealName})`, async () => {
+    const { provider, service } = setup();
+    let seq = 0;
+    for (const type of Object.keys(SAMPLES) as GameEvent["type"][]) {
+      const event = domainEvent<GameEvent>(type, SAMPLES[type] as never, {
+        seq: ++seq,
+        runId: RUN,
+        actor: "system",
+      });
+      service.handleCommit("gam_1", testGame(), streamsOf([event], reveal));
+    }
+    await service.idle();
+
+    assert(provider.sent.length > 0);
+    for (const push of provider.sent) {
+      const text = everything(push);
+      for (const secret of SENTINELS) {
+        assert(
+          !text.includes(secret),
+          `${secret} found in a push to ${push.target.token}: ${text}`,
+        );
+      }
+    }
+    // What waits in the outbox is searched too: arguments are stored there.
+    for (const row of service.outbox.all()) {
+      const text = JSON.stringify(row);
+      for (const secret of SENTINELS) {
+        assert(!text.includes(secret), `${secret} in outbox row ${row.id}`);
+      }
+    }
+    // Both sides were covered.
+    assert(provider.sent.some((p) => SEEKERS.includes(p.target.token)));
+    assert(provider.sent.some((p) => HIDERS.includes(p.target.token)));
+  });
+}
+
+Deno.test("a seeker is only notified of events their projection holds in full", () => {
+  const seeker: Viewer = { class: "seeker_side" };
+  for (const type of Object.keys(SAMPLES) as GameEvent["type"][]) {
+    const event = domainEvent<GameEvent>(type, SAMPLES[type] as never, {
+      runId: RUN,
+    });
+    for (const [name, reveal] of Object.entries(REVEALS)) {
+      const projected = gameVisibility.project(event, seeker, reveal);
+      const notification = projected === null
+        ? undefined
+        : decide(projected, "seeker_side");
+      if (notification === undefined) continue;
+      assertEquals(projected!.view, "full", `${type} (${name})`);
+      // The args come from the payload the seeker has.
+      assertEquals(
+        gameVisibility.rules[type].visibility === "hider_team" ||
+          gameVisibility.rules[type].visibility === "server_only",
+        false,
+        `${type} is hider-only but notifies seekers`,
+      );
+    }
+  }
+});
+
+Deno.test("redacted and revealed views never push", () => {
+  for (const type of Object.keys(SAMPLES) as GameEvent["type"][]) {
+    const event = domainEvent<GameEvent>(type, SAMPLES[type] as never, {
+      runId: RUN,
+    });
+    for (const viewer of ["hider_team", "seeker_side"] as const) {
+      for (const reveal of Object.values(REVEALS)) {
+        const projected = gameVisibility.project(
+          event,
+          { class: viewer },
+          reveal,
+        );
+        if (projected === null || projected.view === "full") continue;
+        assertEquals(
+          decide(projected, viewer),
+          undefined,
+          `${type} as ${viewer}`,
+        );
+      }
+    }
+  }
+});
+
+Deno.test("hider-only events never notify seekers, whatever the payload", () => {
+  const hiderOnly = Object.entries(gameVisibility.rules)
+    .filter(([, rule]) => rule.visibility === "hider_team")
+    .map(([type]) => type as GameEvent["type"]);
+  assert(hiderOnly.length > 0);
+  for (const type of hiderOnly) {
+    // Even if a seeker rule is written, a seeker's stream has no full view of it.
+    const event = domainEvent<GameEvent>(type, SAMPLES[type] as never, {
+      runId: RUN,
+    });
+    const projected = gameVisibility.project(event, { class: "seeker_side" });
+    assert(projected === null || projected.view !== "full", type);
+  }
+});
+
+Deno.test("hider-only events push generic text or nothing to the hider team", () => {
+  // The hider's own lock screen can be seen too: a push for a hider-only event
+  // may only be the generic "check your game" one.
+  for (const [type, rule] of Object.entries(gameVisibility.rules)) {
+    if (rule.visibility !== "hider_team") continue;
+    const decision = notificationPolicy[type as GameEvent["type"]].hider_team?.(
+      SAMPLES[type as GameEvent["type"]] as never,
+    );
+    if (typeof decision !== "object" || decision === null) continue;
+    assertEquals(decision.id, "end_game_started_hider", type);
+    assertEquals(decision.args, undefined, type);
+  }
+});

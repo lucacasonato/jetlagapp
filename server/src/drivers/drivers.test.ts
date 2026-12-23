@@ -1,17 +1,20 @@
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { FakeClock, systemClock } from "@jetlag/time";
-import { parseConfig } from "../config.ts";
+import { ConfigError, parseConfig } from "../config.ts";
 import {
   type BlobStore,
   createClock,
   createDrivers,
+  createPushProvider,
   DriverNotImplementedError,
   FsBlobStore,
   IdentityError,
   InvalidBlobKeyError,
+  LocalPushProvider,
   MemoryBlobStore,
   MemoryMailer,
   RecordingPushProvider,
+  RoutingPushProvider,
   SmtpMailer,
   StubIdentityProvider,
 } from "./mod.ts";
@@ -213,4 +216,55 @@ Deno.test("createDrivers fails clearly for drivers that don't exist yet", () => 
     DriverNotImplementedError,
   );
   assertEquals(error.code, "config.driver_not_implemented");
+});
+
+Deno.test("PUSH=local outside tests delivers to simulators, not just records", () => {
+  const config = parseConfig({ APP_ENV: "local" });
+  assertEquals(
+    createDrivers(config, systemClock).push instanceof LocalPushProvider,
+    true,
+  );
+});
+
+Deno.test("PUSH=sandbox routes to the providers it has credentials for", async () => {
+  const config = parseConfig({
+    APP_ENV: "staging",
+    IDP: "real",
+    PUSH: "sandbox",
+    MAIL: "provider",
+    BLOB: "s3",
+    VAPID_PUBLIC_KEY: "pub",
+    VAPID_PRIVATE_KEY: "priv",
+    VAPID_SUBJECT: "mailto:ops@jetlag.example",
+  });
+  const push = createPushProvider(config, () => systemClock.now());
+  assertEquals(push instanceof RoutingPushProvider, true);
+  // No APNs credentials, so iOS pushes fail without a retry.
+  assertEquals(
+    await push.send({ platform: "ios", token: "t", bundleId: "b" }, {
+      title: "t",
+      body: "b",
+      urgency: "normal",
+    }),
+    { status: "failed", retryable: false },
+  );
+});
+
+Deno.test("PUSH=real needs credentials for all three platforms", () => {
+  const config = parseConfig({
+    APP_ENV: "production",
+    IDP: "real",
+    PUSH: "real",
+    MAIL: "provider",
+    BLOB: "s3",
+  });
+  const error = assertThrows(
+    () => createPushProvider(config, () => systemClock.now()),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), [
+    "APNS_KEY",
+    "FCM_SERVICE_ACCOUNT",
+    "VAPID_PUBLIC_KEY",
+  ]);
 });
