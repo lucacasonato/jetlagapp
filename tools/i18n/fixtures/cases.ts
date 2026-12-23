@@ -15,6 +15,26 @@ export interface GoldenCase {
   readonly ctx: FormatContext;
 }
 
+/**
+ * Messages whose output doesn't depend on locale data for dates, durations,
+ * units or number formats, so it is stable across ICU/CLDR versions. Only
+ * these are compared with `golden.json`; every case is compared with the
+ * reference runtime run in the same process.
+ */
+export const INTL_DATA_FREE: ReadonlySet<string> = new Set([
+  "test.plain",
+  "test.escapes",
+  "test.answer",
+  "test.count",
+  "test.count.exact",
+  "test.ordinal",
+  "test.multi",
+  "test.summary",
+  "test.markup",
+  "test.missing",
+  "test.local",
+]);
+
 const zone = (id: string) => id as TimeZoneId;
 
 export const CONTEXTS: Readonly<Record<string, FormatContext>> = {

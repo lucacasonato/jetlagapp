@@ -1,16 +1,16 @@
-// Golden tests on Deno (05 §11.6): the compiled sample catalog must give the
-// reference runtime's output for every case, with native Temporal and with
-// the polyfill. `golden.json` pins that output; the browser suite
-// (packages/i18n/src/golden.test.ts) checks the same file.
+// Golden tests on Deno (05 §11.6). The compiled sample catalog must equal the
+// reference runtime's output for every case, both computed in this process,
+// with native Temporal and with the polyfill. `golden.json` pins the reference
+// output on Deno, but ICU/CLDR data varies between Deno builds, so it is only
+// compared for messages that don't depend on that data (`INTL_DATA_FREE`).
 
 import { assert, assertEquals } from "@std/assert";
 import { loadTemporal } from "@jetlag/time";
 import * as compiled from "../fixtures/sample.generated.ts";
-import { goldenCases } from "../fixtures/cases.ts";
+import { goldenCases, INTL_DATA_FREE } from "../fixtures/cases.ts";
 import {
   compileSample,
   FIXTURES,
-  goldenText,
   readCatalog,
   referenceOutputs,
 } from "./fixtures.ts";
@@ -50,6 +50,7 @@ async function withPolyfill(fn: () => void): Promise<void> {
   }
 }
 
+/** Every case. */
 function assertSame(
   actual: Record<string, string>,
   expected: Record<string, string>,
@@ -58,6 +59,17 @@ function assertSame(
   for (const [id, text] of Object.entries(expected)) {
     assertEquals(actual[id], text, id);
   }
+}
+
+/** Only the messages whose output doesn't depend on ICU data. */
+function assertGolden(actual: Record<string, string>): void {
+  let compared = 0;
+  for (const [id, text] of Object.entries(golden)) {
+    if (!INTL_DATA_FREE.has(id.slice(0, id.indexOf("#")))) continue;
+    assertEquals(actual[id], text, id);
+    compared++;
+  }
+  assert(compared > 200);
 }
 
 Deno.test("sample.generated.ts is up to date", async () => {
@@ -71,24 +83,31 @@ Deno.test("sample.generated.ts is up to date", async () => {
   );
 });
 
-Deno.test("golden.json is the reference runtime's output", async () => {
+Deno.test("golden.json has every case", () => {
   assertEquals(
-    goldenText(referenceOutputs(await readCatalog())),
-    goldenText(golden),
-    "run `deno task --cwd tools/i18n fixtures`",
+    goldenCases().map((c) => c.id).sort(),
+    Object.keys(golden).sort(),
   );
 });
 
-Deno.test("compiled messages match the golden output (native Temporal)", () => {
+Deno.test("compiled messages equal the reference runtime (native Temporal)", async () => {
   assert(typeof Temporal.Instant === "function");
-  assertSame(compiledOutputs(), golden);
+  assertSame(compiledOutputs(), referenceOutputs(await readCatalog()));
 });
 
-Deno.test("compiled messages match the golden output (polyfill)", async () => {
-  await withPolyfill(() => assertSame(compiledOutputs(), golden));
-});
-
-Deno.test("the reference runtime gives the golden output (polyfill)", async () => {
+Deno.test("compiled messages equal the reference runtime (polyfill)", async () => {
   const catalog = await readCatalog();
-  await withPolyfill(() => assertSame(referenceOutputs(catalog), golden));
+  await withPolyfill(() =>
+    assertSame(compiledOutputs(), referenceOutputs(catalog))
+  );
+});
+
+Deno.test("ICU-independent messages match golden.json (native and polyfill)", async () => {
+  const catalog = await readCatalog();
+  assertGolden(compiledOutputs());
+  assertGolden(referenceOutputs(catalog));
+  await withPolyfill(() => {
+    assertGolden(compiledOutputs());
+    assertGolden(referenceOutputs(catalog));
+  });
 });

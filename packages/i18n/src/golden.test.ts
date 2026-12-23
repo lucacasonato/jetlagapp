@@ -15,27 +15,16 @@ import golden from "../../../tools/i18n/fixtures/golden.json" with {
   type: "json",
 };
 import * as compiled from "../../../tools/i18n/fixtures/sample.generated.ts";
-import { goldenCases } from "../../../tools/i18n/fixtures/cases.ts";
+import {
+  goldenCases,
+  INTL_DATA_FREE,
+} from "../../../tools/i18n/fixtures/cases.ts";
 import { formatReference } from "./reference.ts";
 
 type Message = (args: unknown, ctx: unknown) => string;
 const messages = compiled as unknown as Record<string, Message>;
 const expected: Record<string, string> = golden;
 const sources: Record<string, string> = catalog;
-
-const INTL_DATA_FREE = new Set([
-  "test.plain",
-  "test.escapes",
-  "test.answer",
-  "test.count",
-  "test.count.exact",
-  "test.ordinal",
-  "test.multi",
-  "test.summary",
-  "test.markup",
-  "test.missing",
-  "test.local",
-]);
 
 function exportName(key: string): string {
   return key.replace(/[^A-Za-z0-9_$]/g, "_");
