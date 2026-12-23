@@ -42,6 +42,12 @@ Ctrl-C (`--keep-devices` leaves them running).
   `google_apis` system image (Google Play images are production builds and can't
   be rooted). The AVD is created from `config.ini` if missing (no `avdmanager`
   needed). `ANDROID_HOME` defaults to `~/Library/Android/sdk`.
+- Camera and microphone: the AVD has the virtual-scene back camera and uses the
+  host microphone. An AVD created before this needs
+  `hw.camera.back=virtualscene`, `hw.camera.front=emulated` and
+  `hw.audioInput=yes` in its `config.ini`. The iOS simulator has no camera:
+  debug builds capture a generated frame or clip (with GPS and location
+  metadata, to exercise the strip step) instead.
 - The shell loads the bundle in `apps/native/placeholder`, which for now only
   checks that the api is reachable over trusted TLS. Android's log shows the
   result (`[android] bundle: ...`); on iOS take a screenshot

@@ -11,6 +11,8 @@ import { defineConfig } from "vite";
 //   JETLAG_FAIL_BOOT=1   fail the boot self-check, to test rollback
 //   JETLAG_PUSH_DEMO=<s> register for push and schedule deadline reminders for
 //                        a deadline <s> seconds after launch (NAT-05 checks)
+//   JETLAG_MEDIA_CHECK   base URL of a media plan service; runs the capture and
+//                        upload check on start (see placeholder/media-check.ts)
 export default defineConfig({
   root: fileURLToPath(new URL("./placeholder", import.meta.url)),
   base: "./",
@@ -22,6 +24,7 @@ export default defineConfig({
       variant: process.env["JETLAG_VARIANT"] ?? "built-in",
       failBoot: process.env["JETLAG_FAIL_BOOT"] === "1",
       pushDemoSeconds: Number(process.env["JETLAG_PUSH_DEMO"] ?? 0),
+      mediaCheck: process.env["JETLAG_MEDIA_CHECK"] ?? null,
     }),
   },
   build: {

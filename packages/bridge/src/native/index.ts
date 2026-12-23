@@ -6,12 +6,14 @@ import { assembleBridge } from "../assemble.ts";
 import type { BridgeModule } from "../assemble.ts";
 import type { JetlagBridge } from "../bridge.ts";
 import { BridgeHello } from "../schemas.ts";
+import { createNativeMediaModule } from "./media.ts";
+import type { NativeMediaPlugin } from "./media.ts";
 
 /** Name the shells register the plugin under (`jsName` / `@CapacitorPlugin`). */
 export const NATIVE_PLUGIN_NAME = "JetlagBridge";
 
 /** What the shell's plugin exposes to JavaScript. */
-export interface NativeBridgePlugin {
+export interface NativeBridgePlugin extends NativeMediaPlugin {
   hello(): Promise<unknown>;
 }
 
@@ -30,7 +32,12 @@ export async function createNativeBridge(
   options: NativeBridgeOptions,
 ): Promise<JetlagBridge> {
   const hello = BridgeHello.parse(await options.plugin.hello());
-  return assembleBridge(hello, options.modules ?? []);
+  return assembleBridge(hello, [
+    createNativeMediaModule(options.plugin, new Set(hello.capabilities)),
+    ...(options.modules ?? []),
+  ]);
 }
 
+export { createNativeMediaModule } from "./media.ts";
+export type { NativeMediaPlugin } from "./media.ts";
 export type { BridgeModule } from "../assemble.ts";

@@ -747,9 +747,11 @@ public struct MultipartPlan: Codable, Sendable, Equatable {
 
 public struct MultipartPlanThumb: Codable, Sendable, Equatable {
     public var url: String
+    public var headers: UploadHeaders?
 
-    public init(url: String) {
+    public init(url: String, headers: UploadHeaders? = nil) {
         self.url = url
+        self.headers = headers
     }
 }
 
@@ -793,13 +795,25 @@ public struct MultipartPlanUploadMultipart: Codable, Sendable, Equatable {
     public var uploadId: String
     public var partSize: Int
     public var parts: [MultipartPlanUploadMultipartPartsItem]
+    public var completed: [MultipartPlanUploadMultipartCompletedItem]?
     public var expiresAt: InstantString
 
-    public init(uploadId: String, partSize: Int, parts: [MultipartPlanUploadMultipartPartsItem], expiresAt: InstantString) {
+    public init(uploadId: String, partSize: Int, parts: [MultipartPlanUploadMultipartPartsItem], completed: [MultipartPlanUploadMultipartCompletedItem]? = nil, expiresAt: InstantString) {
         self.uploadId = uploadId
         self.partSize = partSize
         self.parts = parts
+        self.completed = completed
         self.expiresAt = expiresAt
+    }
+}
+
+public struct MultipartPlanUploadMultipartCompletedItem: Codable, Sendable, Equatable {
+    public var n: Int
+    public var etag: String
+
+    public init(n: Int, etag: String) {
+        self.n = n
+        self.etag = etag
     }
 }
 
@@ -815,9 +829,11 @@ public struct MultipartPlanUploadMultipartPartsItem: Codable, Sendable, Equatabl
 
 public struct MultipartPlanUploadSingle: Codable, Sendable, Equatable {
     public var url: String
+    public var headers: UploadHeaders?
 
-    public init(url: String) {
+    public init(url: String, headers: UploadHeaders? = nil) {
         self.url = url
+        self.headers = headers
     }
 }
 
@@ -1317,6 +1333,8 @@ public enum SqlValue: Codable, Sendable, Equatable {
 /// IANA time zone id, e.g. Europe/Zurich.
 public typealias TimeZoneId = String
 
+public typealias UploadHeaders = [String: String]
+
 public struct UploadStatus: Codable, Sendable, Equatable {
     public var mediaId: String
     public var state: UploadStatusState
@@ -1426,6 +1444,7 @@ public enum BridgeProtocol {
         "media.library.v1",
         "media.photo.v1",
         "media.upload.v1",
+        "media.uploadEvents.v1",
         "media.video.v1",
         "nav.v1",
         "packs.v1",
@@ -1478,6 +1497,7 @@ public enum BridgeProtocol {
         "media.pickFromLibrary": BridgeMethodInfo(capability: "media.library.v1", fireAndForget: false),
         "media.upload": BridgeMethodInfo(capability: "media.upload.v1", fireAndForget: false),
         "media.uploadStatus": BridgeMethodInfo(capability: "media.upload.v1", fireAndForget: false),
+        "media.discard": BridgeMethodInfo(capability: "media.upload.v1", fireAndForget: false),
         "packs.download": BridgeMethodInfo(capability: "packs.v1", fireAndForget: false),
         "packs.status": BridgeMethodInfo(capability: "packs.v1", fireAndForget: false),
         "packs.remove": BridgeMethodInfo(capability: "packs.v1", fireAndForget: false),
@@ -1512,6 +1532,7 @@ public enum BridgeProtocol {
         "push.received": "push.events.v1",
         "push.tokenRefresh": "push.events.v1",
         "media.audioLevel": "media.audioLevel.v1",
+        "media.uploadChanged": "media.uploadEvents.v1",
         "nav.tabSelect": "nav.v1",
         "nav.tabReselect": "nav.v1",
         "nav.backProgress": "nav.v1",

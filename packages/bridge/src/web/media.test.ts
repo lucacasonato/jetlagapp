@@ -615,3 +615,56 @@ test("upload of an unknown file and status of an unknown upload", async () => {
     state: "unknown",
   });
 });
+
+test("signed headers go out as given, on the thumbnail and the file", async () => {
+  const ctx = uploadBridge(() => ({}));
+  const file = await capture(ctx, 100);
+  await ctx.bridge.media.upload(file, {
+    mediaId: "m8",
+    thumb: null,
+    upload: {
+      kind: "single",
+      url: "https://b/x",
+      headers: { "x-amz-checksum-sha256": "abc=" },
+    },
+  });
+  await settled();
+  expect(ctx.puts[0]!.headers).toEqual({
+    "Content-Type": "video/mp4",
+    "x-amz-checksum-sha256": "abc=",
+  });
+});
+
+test("a resume plan skips the parts the bucket already has", async () => {
+  const ctx = uploadBridge((_u, n) => etag(`"new${n}"`));
+  const file = await capture(ctx, 25);
+  const plan = multipart("m9", 10, ["https://b/p3"]);
+  if (plan.upload.kind !== "multipart") throw new Error("unreachable");
+  plan.upload.parts = [{ n: 3, url: "https://b/p3" }];
+  plan.upload.completed = [{ n: 1, etag: '"a"' }, { n: 2, etag: '"b"' }];
+  await ctx.bridge.media.upload(file, plan);
+  await settled();
+  expect(ctx.puts.map((p) => p.url)).toEqual(["https://b/p3"]);
+  expect(await ctx.bridge.media.uploadStatus("m9")).toMatchObject({
+    state: "uploaded",
+    bytesSent: 25,
+    completedParts: [
+      { n: 1, etag: '"a"' },
+      { n: 2, etag: '"b"' },
+      { n: 3, etag: '"new1"' },
+    ],
+  });
+});
+
+test("discard forgets the file", async () => {
+  const ctx = uploadBridge(() => ({}));
+  const file = await capture(ctx, 5);
+  await ctx.bridge.media.discard(file.id);
+  await expect(
+    ctx.bridge.media.upload(file, {
+      mediaId: "m10",
+      thumb: null,
+      upload: { kind: "single", url: "https://b/x" },
+    }),
+  ).rejects.toMatchObject({ code: "notFound" });
+});

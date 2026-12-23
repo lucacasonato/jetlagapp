@@ -35,11 +35,26 @@ describe("live updates (05 §1.5)", () => {
   });
 });
 
+/** What both shells compile in, in the order they list it. */
+const SHELL_CAPABILITIES = [
+  "liveUpdate.v1",
+  "push.events.v1",
+  "push.local.v1",
+  "push.permission.v1",
+  "push.register.v1",
+  "media.photo.v1",
+  "media.video.v1",
+  "media.audio.v1",
+  "media.audioLevel.v1",
+  "media.upload.v1",
+  "media.uploadEvents.v1",
+];
+
 describe("the bridge plugin", () => {
   it("is registered by name in both shells", () => {
     expect(read(SWIFT_PLUGIN)).toContain(`jsName = "${NATIVE_PLUGIN_NAME}"`);
-    expect(read(KOTLIN_PLUGIN)).toContain(
-      `@CapacitorPlugin(name = "${NATIVE_PLUGIN_NAME}")`,
+    expect(read(KOTLIN_PLUGIN)).toMatch(
+      new RegExp(`@CapacitorPlugin\\(\\s*name = "${NATIVE_PLUGIN_NAME}"`),
     );
     expect(
       read("android/app/src/main/java/dev/lcas/jetlagapp/MainActivity.java"),
@@ -53,13 +68,7 @@ describe("the bridge plugin", () => {
     for (const text of [read(SWIFT_PLUGIN), read(KOTLIN_PLUGIN)]) {
       const ids = [...text.matchAll(/"([a-zA-Z]+(?:\.[a-zA-Z]+)*\.v\d+)"/g)]
         .map((m) => m[1]);
-      expect(ids).toEqual([
-        "liveUpdate.v1",
-        "push.events.v1",
-        "push.local.v1",
-        "push.permission.v1",
-        "push.register.v1",
-      ]);
+      expect(ids).toEqual(SHELL_CAPABILITIES);
       for (const id of ids) expect(ALL_CAPABILITIES).toContain(id);
     }
   });

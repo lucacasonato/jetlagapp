@@ -11,7 +11,28 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "JetlagBridge"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "hello", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "capturePhoto", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "captureVideo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recordAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "uploadMedia", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "mediaUploadStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "discardMedia", returnType: CAPPluginReturnPromise),
     ]
+
+    override public func load() {
+        let emitter = PluginEmitter(plugin: self)
+        Task { @MainActor in
+            MediaCaptureService.shared.onAudioLevel = { level in
+                emitter.emit("mediaAudioLevel", ["level": level])
+            }
+        }
+        MediaUploader.shared.onChange = { status in
+            guard let object = try? status.jsObject() else { return }
+            emitter.emit("mediaUploadChanged", object)
+        }
+    }
 
     @objc func hello(_ call: CAPPluginCall) {
         do {
@@ -19,6 +40,18 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         } catch {
             call.reject("hello failed", nil, error)
         }
+    }
+}
+
+/// Lets callbacks on other queues send events. Capacitor's `notifyListeners`
+/// is safe to call from any thread.
+final class PluginEmitter: @unchecked Sendable {
+    private weak var plugin: JetlagBridgePlugin?
+
+    init(plugin: JetlagBridgePlugin) { self.plugin = plugin }
+
+    func emit(_ event: String, _ data: [String: Any]) {
+        plugin?.notifyListeners(event, data: data)
     }
 }
 
@@ -34,6 +67,13 @@ enum NativeCapabilities {
         "push.local.v1",
         "push.permission.v1",
         "push.register.v1",
+        // Capture and background uploads (05 §3.4). No library picker yet.
+        "media.photo.v1",
+        "media.video.v1",
+        "media.audio.v1",
+        "media.audioLevel.v1",
+        "media.upload.v1",
+        "media.uploadEvents.v1",
     ]
 }
 

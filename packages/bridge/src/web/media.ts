@@ -278,11 +278,17 @@ export function createMediaModule(env: WebEnv): WebModule {
     url: string,
     body: BlobLike,
     contentType?: string,
+    signed: Record<string, string> = {},
   ): Promise<string | null> {
+    const headers = {
+      ...(contentType ? { "Content-Type": contentType } : {}),
+      // The signature covers these, so they go out exactly as given.
+      ...signed,
+    };
     const res = await env.fetch!(url, {
       method: "PUT",
       body,
-      ...(contentType ? { headers: { "Content-Type": contentType } } : {}),
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
     });
     if (!res.ok) throw new UploadError(`http.${res.status}`);
     return res.headers.get("ETag");
@@ -299,14 +305,30 @@ export function createMediaModule(env: WebEnv): WebModule {
     delete status.problemCode;
     try {
       if (plan.thumb && stored.thumb && !status.thumbUploaded) {
-        await put(plan.thumb.url, stored.thumb, stored.thumb.type);
+        await put(
+          plan.thumb.url,
+          stored.thumb,
+          stored.thumb.type,
+          plan.thumb.headers,
+        );
         status.thumbUploaded = true;
       }
       if (plan.upload.kind === "single") {
-        await put(plan.upload.url, stored.blob, stored.blob.type);
+        await put(
+          plan.upload.url,
+          stored.blob,
+          stored.blob.type,
+          plan.upload.headers,
+        );
         status.bytesSent = stored.blob.size;
       } else {
         const { partSize, parts } = plan.upload;
+        // A resume plan names the parts the bucket already has.
+        for (const done of plan.upload.completed ?? []) {
+          if (status.completedParts.some((p) => p.n === done.n)) continue;
+          status.completedParts.push({ n: done.n, etag: done.etag });
+          status.bytesSent += partBytes(stored.blob.size, partSize, done.n);
+        }
         for (const part of parts) {
           if (status.completedParts.some((p) => p.n === part.n)) continue;
           const start = (part.n - 1) * partSize;
@@ -326,6 +348,9 @@ export function createMediaModule(env: WebEnv): WebModule {
       entry.running = false;
     }
   }
+
+  const partBytes = (total: number, partSize: number, n: number): number =>
+    Math.max(0, Math.min(partSize, total - (n - 1) * partSize));
 
   const upload = (file: MediaFile, plan: MultipartPlan): Promise<void> => {
     const stored = files.get(file.id);
@@ -369,6 +394,11 @@ export function createMediaModule(env: WebEnv): WebModule {
     );
   };
 
+  const discard = (fileId: string): Promise<void> => {
+    files.delete(fileId);
+    return Promise.resolve();
+  };
+
   // --- Module --------------------------------------------------------------
 
   const module = emptyModule();
@@ -404,6 +434,7 @@ export function createMediaModule(env: WebEnv): WebModule {
   if (env.fetch) {
     group.upload = upload;
     group.uploadStatus = uploadStatus;
+    group.discard = discard;
     module.capabilities.push("media.upload.v1");
   }
   return module;

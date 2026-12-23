@@ -111,6 +111,8 @@ export interface JetlagBridge {
     /** Queues the upload and returns. Poll `uploadStatus`. Call again with a fresh plan to resume. */
     upload(file: s.MediaFile, plan: s.MultipartPlan): Promise<void>;
     uploadStatus(mediaId: string): Promise<s.UploadStatus>;
+    /** Deletes the local file and thumbnail, and stops its upload. Unknown ids are fine. */
+    discard(fileId: string): Promise<void>;
   };
 
   /** Offline map packs (05 §4.6.6). */
