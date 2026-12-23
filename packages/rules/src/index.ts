@@ -51,3 +51,26 @@ export type {
   Visibility,
 } from "./harness.ts";
 export { Simulation } from "./simulation.ts";
+export {
+  createVisibility,
+  defineVisibility,
+  mergeRules,
+  NO_REVEALS,
+  pick,
+} from "./visibility.ts";
+export type {
+  EventVisibility,
+  PayloadOf,
+  ProjectedEvent,
+  ProjectedView,
+  Projection,
+  Reveal,
+  RevealKind,
+  RevealState,
+  Viewer,
+  ViewerClass,
+  VisibilityRule,
+  VisibilityRules,
+} from "./visibility.ts";
+export { gameVisibility } from "./events.ts";
+export type { GameEvent } from "./events.ts";

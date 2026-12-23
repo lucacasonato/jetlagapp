@@ -1,0 +1,18 @@
+// The central event union and its visibility registry (05 §4.5).
+//
+// To add an event module (say `FooEvent` in `foo.ts`, with
+// `export const fooVisibility = defineVisibility<FooEvent>({...})`):
+//   1. import both here,
+//   2. add `| FooEvent` to `GameEvent`,
+//   3. replace `{}` below with `mergeRules(fooVisibility, ...)`.
+// Skipping step 3 fails the type check, because `createVisibility` needs a
+// rule for every type in `GameEvent`.
+
+import { createVisibility, type EventVisibility } from "./visibility.ts";
+
+// TODO: each rules task adds its event union here.
+export type GameEvent = never;
+
+export const gameVisibility: EventVisibility<GameEvent> = createVisibility<
+  GameEvent
+>({});
