@@ -8,6 +8,7 @@ import {
   computeMapVersionId,
   degToE6,
   LAYER_FILE_KEYS,
+  type LayerFileKey,
   MANIFEST_FORMAT,
   MANIFEST_FORMAT_VERSION,
   type MapBundle,
@@ -21,7 +22,8 @@ import {
   sha256Hex,
   type SourceSnapshot,
 } from "@jetlag/geo/format";
-import type { BuildInputs } from "@jetlag/maps-protocol";
+import type { BuildInputs, SignalSources } from "@jetlag/maps-protocol";
+import type { BundleFeatures } from "./features/output.ts";
 import { bboxAreaKm2 } from "./sources.ts";
 import { GEO_ALGO_VERSION, PIPELINE_VERSION } from "./config.ts";
 
@@ -41,12 +43,19 @@ const EMPTY_FEATURES = {
 export function makeSnapshot(
   osmReplicationAt: Temporal.Instant,
   basemapBuild: string,
+  signals?: SignalSources,
 ): SourceSnapshot {
   return {
     osmReplicationAt: osmReplicationAt.toString(),
     feeds: [],
     dem: "none",
     basemapBuild,
+    ...(signals?.overtureRelease === undefined
+      ? {}
+      : { overtureRelease: signals.overtureRelease }),
+    ...(signals?.wikidataDumpAt === undefined
+      ? {}
+      : { wikidataDumpAt: signals.wikidataDumpAt }),
     pipelineVersion: PIPELINE_VERSION,
     geoAlgoVersion: GEO_ALGO_VERSION,
   };
@@ -62,13 +71,15 @@ export function versionIdOf(
 /**
  * The bundle of a skeleton build: the border (the bbox) and no stations or
  * features yet. It validates against the format and carries `NO_STATIONS`.
- * TODO(MAP-03): stations, lines and patterns. TODO(MAP-04a): categories.
+ * `features` (MAP-04a) fills the point categories and the divisions.
+ * TODO(MAP-03): stations, lines and patterns.
  * TODO(MAP-06a): rules page data comes from the publish request.
  */
 export function makeBundle(
   inputs: BuildInputs,
   snapshot: SourceSnapshot,
   mapVersionId: MapVersionId,
+  features?: BundleFeatures,
 ): MapBundle {
   const [minLon, minLat, maxLon, maxLat] = inputs.border.bbox.map(degToE6) as [
     number,
@@ -77,9 +88,10 @@ export function makeBundle(
     number,
   ];
   const areaM2 = Math.round(bboxAreaKm2(inputs.border.bbox) * 1_000_000);
-  const featureCounts = Object.fromEntries(
-    CATEGORY_KEYS.map((key) => [key, 0]),
-  ) as Record<CategoryKey, number>;
+  const featureCounts = {
+    ...Object.fromEntries(CATEGORY_KEYS.map((key) => [key, 0])),
+    ...features?.featureCounts,
+  } as Record<CategoryKey, number>;
 
   return MapBundleSchema.parse({
     format: BUNDLE_FORMAT,
@@ -89,7 +101,7 @@ export function makeBundle(
     geoAlgoVersion: snapshot.geoAlgoVersion,
     primaryTimeZone: inputs.primaryTimeZone,
     bbox: [minLon, minLat, maxLon, maxLat],
-    strings: [],
+    strings: features?.strings ?? [],
     border: {
       polygons: [{
         rings: [packCoords([
@@ -102,7 +114,7 @@ export function makeBundle(
       areaM2,
     },
     exclusions: [],
-    divisions: [1, 2, 3, 4].map((level) => ({
+    divisions: features?.divisions ?? [1, 2, 3, 4].map((level) => ({
       level,
       applicable: false,
       name: -1,
@@ -131,15 +143,20 @@ export function makeBundle(
       serviceStart: [],
       serviceEnd: [],
     },
-    categories: CATEGORY_KEYS.map((key) => ({
-      key,
-      enabled: true,
-      definitionKey: `map.category.${key}.definition`,
-      options: {},
-      ...((POINT_CATEGORY_KEYS as readonly string[]).includes(key)
-        ? { features: EMPTY_FEATURES }
-        : {}),
-    })),
+    categories: CATEGORY_KEYS.map((key) => {
+      const built = features?.categories.get(
+        key as Parameters<typeof features.categories.get>[0],
+      );
+      return {
+        key,
+        enabled: built?.enabled ?? true,
+        definitionKey: `map.category.${key}.definition`,
+        options: built?.options ?? {},
+        ...((POINT_CATEGORY_KEYS as readonly string[]).includes(key)
+          ? { features: built?.features ?? EMPTY_FEATURES }
+          : {}),
+      };
+    }),
     featureIndex: {
       nearest: {},
       near: Object.fromEntries(
@@ -232,6 +249,8 @@ export async function encodeManifest(options: {
   bundleFile: PresentFile;
   basemapFile: PresentFile;
   basemapMaxZoom: number;
+  /** Layer files this build produced; the other layers stay absent. */
+  layerFiles?: Partial<Record<LayerFileKey, PresentFile>>;
 }): Promise<PresentFile & { data: Uint8Array; manifest: MapManifest }> {
   const { mapVersionId, snapshot, bundle } = options;
   const only = ({ path, sha256, bytes }: PresentFile): PresentFile => ({
@@ -241,6 +260,9 @@ export async function encodeManifest(options: {
   });
   const bundleFile = only(options.bundleFile);
   const basemapFile = only(options.basemapFile);
+  const layerFiles = options.layerFiles ?? {};
+  const gameDataBytes = bundleFile.bytes +
+    Object.values(layerFiles).reduce((n, f) => n + f.bytes, 0);
   const manifest = MapManifestSchema.parse({
     format: MANIFEST_FORMAT,
     formatVersion: MANIFEST_FORMAT_VERSION,
@@ -250,7 +272,7 @@ export async function encodeManifest(options: {
     sourceSnapshot: snapshot,
     stats: bundle.stats,
     sizes: {
-      gameDataBytes: bundleFile.bytes,
+      gameDataBytes,
       basemapBytesByMaxZoom: {
         [String(options.basemapMaxZoom)]: basemapFile.bytes,
       },
@@ -264,11 +286,23 @@ export async function encodeManifest(options: {
         encoding: "json+gzip",
         ...bundleFile,
       },
-      ...LAYER_FILE_KEYS.map((layer) => ({
-        ...absent(`layer:${layer}`, "gameData"),
-        role: "layer" as const,
-        layer,
-      })),
+      ...LAYER_FILE_KEYS.map((layer) => {
+        const file = layerFiles[layer];
+        return file
+          ? {
+            id: `layer:${layer}`,
+            part: "gameData" as const,
+            status: "present" as const,
+            role: "layer" as const,
+            layer,
+            ...only(file),
+          }
+          : {
+            ...absent(`layer:${layer}`, "gameData"),
+            role: "layer" as const,
+            layer,
+          };
+      }),
       { ...absent("streets", "gameData"), role: "streets" as const },
       {
         ...absent("overlay_tiles", "gameData"),

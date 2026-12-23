@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import {
+  artifactKey,
+  type LayerFileKey,
   MapManifest,
   type MapVersionId,
   parseArtifactKey,
@@ -15,6 +17,7 @@ import {
 import {
   encodeBundle,
   encodeManifest,
+  gzip,
   makeBundle,
   makeSnapshot,
   type PresentFile,
@@ -22,6 +25,13 @@ import {
 } from "./bundle.ts";
 import type { RunnerConfig } from "./config.ts";
 import { BuildFailure, StepFailure } from "./errors.ts";
+import {
+  bundleFeatures,
+  candidatesFile,
+  encodeCandidates,
+  queueSize,
+} from "./features/output.ts";
+import { runFeatureStep } from "./features/step.ts";
 import type { Logger } from "./log.ts";
 import {
   basemapSource,
@@ -287,6 +297,7 @@ export async function runBuild(
       const snapshot = makeSnapshot(
         await tools.replicationTimestamp(source),
         inputs.basemapBuild,
+        inputs.signals,
       );
       return {
         value: { snapshot, mapVersionId: await versionIdOf(inputs, snapshot) },
@@ -365,18 +376,62 @@ export async function runBuild(
       return { value: undefined };
     });
 
-    // 4. Layers. TODO(MAP-03, MAP-04a, MAP-04b): stations, features, derived layers.
-    await step("layers", async () => {
+    // 4. Layers. TODO(MAP-03): stations. TODO(MAP-04b): coastline, water, DEM, streets, borders.
+    const features = await step("layers", async () => {
       const n = await tools.countRailStations(clipped, work);
       progress("layers", { code: "layers.rail_stations", count: n });
-      return { value: undefined };
+      // Boundaries and large parks must be whole, so this reads the unclipped extract.
+      const result = await runFeatureStep({
+        inputs,
+        source,
+        work,
+        store,
+        tools: tools.features,
+        progress: (code, count) =>
+          progress("layers", {
+            code: `layers.${code}`,
+            ...(count === undefined ? {} : { count }),
+          }),
+      });
+      progress("layers", {
+        code: "layers.features.review_queue",
+        count: queueSize(result),
+      });
+      return { value: result };
     });
 
-    // 5. Bundle.
-    const bundle = makeBundle(inputs, snapshot, mapVersionId);
+    // 5. Bundle, layer files and the candidates file.
+    const bundle = makeBundle(
+      inputs,
+      snapshot,
+      mapVersionId,
+      bundleFeatures(features),
+    );
     const bundleFile = await step("bundle", async () => ({
       value: await encodeBundle(bundle),
     }));
+    const layerFiles: {
+      layer: LayerFileKey;
+      localPath: string;
+      file: PresentFile;
+    }[] = [];
+    for (const out of features.layers) {
+      const sha256 = await hashFile(out.path);
+      layerFiles.push({
+        layer: out.layer,
+        localPath: out.path,
+        file: {
+          sha256,
+          bytes: (await Deno.stat(out.path)).size,
+          path: artifactKey(mapVersionId, sha256, "fgb"),
+        },
+      });
+    }
+    // For the curation tools. Not in the manifest: players never load it.
+    const candidates = await encodeCandidates(
+      candidatesFile(features, mapVersionId),
+      gzip,
+    );
 
     // 6. Basemap extract.
     const basemapPath = `${work}/basemap.pmtiles`;
@@ -407,6 +462,9 @@ export async function runBuild(
         bundleFile,
         basemapFile: basemap,
         basemapMaxZoom: inputs.basemapMaxZoom,
+        layerFiles: Object.fromEntries(
+          layerFiles.map((l) => [l.layer, l.file]),
+        ),
       });
       let done = 0;
       const put = async (
@@ -421,6 +479,16 @@ export async function runBuild(
       await put(
         bundleFile,
         (key) => store.putBytes(key, bundleFile.data, "application/gzip"),
+      );
+      for (const { file, localPath } of layerFiles) {
+        await put(
+          file,
+          (key) => store.putFile(key, localPath, "application/octet-stream"),
+        );
+      }
+      await put(
+        candidates,
+        (key) => store.putBytes(key, candidates.data, "application/gzip"),
       );
       await put(
         basemap,

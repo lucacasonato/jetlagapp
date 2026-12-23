@@ -17,6 +17,9 @@ import {
   Sha256Hex,
   sha256Hex,
 } from "@jetlag/geo/format";
+import { AdminLevels, CategoryConfigs, SignalSources } from "./features.ts";
+
+export * from "./features.ts";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -60,6 +63,12 @@ export const BuildInputs = z.object({
   basemapBuild: z.string().regex(/^\d{8}$/),
   /** Highest zoom of the basemap extract. */
   basemapMaxZoom: z.int().min(0).max(15).default(15),
+  /** MAP-04a: game division levels 1 to 4 (02 §1.8). Missing levels get the country default. */
+  adminLevels: AdminLevels.optional(),
+  /** MAP-04a: per category overrides (02 §1.9). */
+  categories: CategoryConfigs.optional(),
+  /** MAP-04a: pinned Wikidata, Overture and OurAirports inputs (02 §2.2). */
+  signals: SignalSources.optional(),
 });
 export type BuildInputs = z.infer<typeof BuildInputs>;
 

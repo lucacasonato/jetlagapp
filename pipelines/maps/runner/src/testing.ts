@@ -3,7 +3,44 @@ import { type BuildInputs, makeBuildRequest } from "@jetlag/maps-protocol";
 import type { BuildDeps } from "./build.ts";
 import { silentLogger } from "./log.ts";
 import { MemoryStore } from "./store.ts";
+import type { FeatureTools } from "./features/tools.ts";
 import { ToolError, type Tools } from "./tools.ts";
+
+/** Feature tools over canned GeoJSON sequences: `poi` and `admin` are what `exportOsm` "exports". */
+export class FakeFeatureTools implements FeatureTools {
+  poi = "";
+  admin = "";
+  readonly calls: string[] = [];
+
+  async exportOsm(
+    _source: string,
+    scratchDir: string,
+    name: string,
+  ): Promise<string> {
+    this.calls.push(`exportOsm:${name}`);
+    const path = `${scratchDir}/${name}.geojsonseq`;
+    await Deno.writeTextFile(path, name === "admin" ? this.admin : this.poi);
+    return path;
+  }
+
+  /** The canned data is already inside the border: copy it. */
+  async clip(input: string, output: string): Promise<void> {
+    this.calls.push("clip");
+    await Deno.copyFile(input, output);
+  }
+
+  async toFlatGeobuf(
+    input: string,
+    output: string,
+    layer: string,
+  ): Promise<void> {
+    this.calls.push(`toFlatGeobuf:${layer}`);
+    await Deno.writeTextFile(
+      output,
+      `fgb:${layer}\n${await Deno.readTextFile(input)}`,
+    );
+  }
+}
 
 export const TEST_INPUTS: BuildInputs = {
   region: "europe/testland",
@@ -21,6 +58,7 @@ export class FakeTools implements Tools {
   readonly calls: string[] = [];
   failOn: keyof Tools | undefined;
   timestamp = Temporal.Instant.from("2026-12-22T21:21:12Z");
+  readonly features = new FakeFeatureTools();
 
   #enter(name: keyof Tools): void {
     this.calls.push(name);

@@ -83,3 +83,35 @@ Deno.test("event lines: blank is a keep-alive, unknown types are errors", () => 
   assertEquals(isTerminal(event), false);
   assertEquals(isTerminal({ type: "job.failed" }), true);
 });
+
+Deno.test("admin levels, categories and signals are validated and hashed", async () => {
+  const base = await computeInputHash(INPUTS);
+  const withLevels = BuildInputs.parse({
+    ...INPUTS,
+    adminLevels: {
+      "1": { name: "canton", rules: [{ kind: "osmLevel", level: 4 }] },
+      "4": { rules: [{ kind: "none" }] },
+    },
+    categories: {
+      museum: { options: { galleriesCount: true } },
+      park: { enabled: false, reviewPolicy: "strict" },
+    },
+    signals: { overtureRelease: "2026-12-17.0" },
+  });
+  assertEquals(withLevels.adminLevels?.["1"]?.name, "canton");
+  assertEquals(withLevels.categories?.museum?.options, {
+    galleriesCount: true,
+  });
+  const hash = await computeInputHash(withLevels);
+  if (hash === base) throw new Error("the new inputs change nothing");
+
+  const bad = (patch: Record<string, unknown>) =>
+    assertThrows(() => BuildInputs.parse({ ...INPUTS, ...patch }));
+  bad({ adminLevels: { "5": { rules: [] } } });
+  bad({ adminLevels: { "1": { rules: [{ kind: "osmLevel", level: 1 }] } } });
+  bad({ adminLevels: { "1": { rules: [{ kind: "osmRelations", ids: [] }] } } });
+  bad({ adminLevels: { "1": { rules: [{ kind: "other" }] } } });
+  bad({ categories: { not_a_category: { enabled: false } } });
+  bad({ categories: { museum: { reviewPolicy: "loose" } } });
+  bad({ signals: { overtureRelease: "../x" } });
+});

@@ -60,7 +60,8 @@ Deno.test("a build writes content-addressed artifacts and the manifest last", as
     assert(written.at(-2)!.endsWith(".manifest.json"));
     const prefix = `pm/${summary.mapVersionId}/`;
     const artifacts = written.filter((k) => k.startsWith(prefix));
-    assertEquals(artifacts.length, 4);
+    // Bundle, basemap, candidates file, manifest, pack.
+    assertEquals(artifacts.length, 5);
 
     const manifestKey = objectKey(summary.manifestPath);
     const manifestBytes = deps.store.objects.get(manifestKey)!;
