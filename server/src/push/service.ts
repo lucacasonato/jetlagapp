@@ -8,8 +8,8 @@
 // Everything is derived from `StreamEntry`, the per-viewer projection the
 // actor already wrote (D6). The service never sees a domain event.
 //
-// TODO(SRV-05): `foreground` needs the realtime gateway's presence (a socket
-// that acks within 2 s means no push). Until then every device is sent to.
+// `foreground` is the realtime gateway's presence (`RealtimeGateway.foreground`):
+// a device whose foreground socket answers within 2 s gets no push (05 §7.2).
 import type { DatabaseSync } from "node:sqlite";
 import { type GameState, type ProjectedEvent, sideOf } from "@jetlag/rules";
 import type { Clock, TimeZoneId } from "@jetlag/time";
@@ -63,8 +63,12 @@ export interface PushServiceOptions {
   roomContext?: (gameId: string, game: GameState) => RoomContext;
   /** The user's "hide notification details" setting (03 §7.1, 05 §7.3). */
   hideDetails?: (userId: string) => boolean;
-  /** `true` when the device has the app open and a push is not needed. */
-  foreground?: (deviceId: string) => boolean;
+  /**
+   * `true` when the device has the app open and a push is not needed. May
+   * answer later (the gateway waits for the socket's ack); the push is held
+   * until then.
+   */
+  foreground?: (deviceId: string) => boolean | Promise<boolean>;
   logger?: Logger;
   /** Row ids. Defaults to random UUIDs. */
   newId?: () => string;
@@ -78,6 +82,8 @@ export class PushService {
   readonly #renderer: PushRenderer;
   readonly #inflight = new Set<Promise<void>>();
   readonly #timers = new Map<string, () => void>();
+  /** Pushes waiting for a presence answer, by collapse key. */
+  readonly #checks = new Map<string, Set<{ dropped: boolean }>>();
   #stopped = false;
 
   constructor(options: PushServiceOptions) {
@@ -144,33 +150,75 @@ export class PushService {
     const context = this.#o.roomContext?.(gameId, game) ?? {
       timeZone: game.config.timeZone as TimeZoneId,
     };
+    const collapseKey = `${gameId}:${notification.subject}`;
     for (const device of devicesOf(this.#o.main, userId)) {
-      if (this.#o.foreground?.(device.deviceId)) continue;
-      // Without the iOS permission a time-sensitive push is a normal one.
-      const urgent = notification.level === "pushTimeSensitive" &&
-        (device.platform !== "ios" || device.timeSensitiveEnabled);
-      const collapseKey = `${gameId}:${notification.subject}`;
-      const row: Omit<OutboxRow, "status" | "attempts"> = {
-        id: this.#o.newId?.() ?? crypto.randomUUID(),
-        deviceId: device.deviceId,
-        gameId,
-        messageKey: `push.${notification.id}`,
-        args: { ...notification.args },
-        locale: this.#renderer.resolveLocale(device.locales),
+      const foreground = this.#o.foreground?.(device.deviceId) ?? false;
+      if (foreground === true) continue;
+      if (foreground === false) {
+        this.#enqueueDevice(device, gameId, notification, context, now);
+        continue;
+      }
+      this.#enqueueAfterPresence(
+        foreground,
         collapseKey,
-        notAfter: now.add(ttlOf(notification)),
-        urgency: urgent ? "high" : "normal",
-        channel: notification.channel,
-        context,
-        data: {
-          route: `/games/${gameId}`,
-          gameId,
-          subject: notification.subject,
-        },
-      };
-      this.#outbox.enqueue(row);
-      this.#start(row.id);
+        () => this.#enqueueDevice(device, gameId, notification, context, now),
+      );
     }
+  }
+
+  /** Holds a push until the device's presence is known. A resolved subject drops it. */
+  #enqueueAfterPresence(
+    presence: Promise<boolean>,
+    collapseKey: string,
+    enqueue: () => void,
+  ): void {
+    const check = { dropped: false };
+    let checks = this.#checks.get(collapseKey);
+    if (checks === undefined) {
+      checks = new Set();
+      this.#checks.set(collapseKey, checks);
+    }
+    const group = checks;
+    group.add(check);
+    // Like a retry timer, the wait is not part of `idle()`: the send is.
+    void presence.catch(() => false).then((foreground) => {
+      group.delete(check);
+      if (group.size === 0) this.#checks.delete(collapseKey);
+      if (!foreground && !check.dropped && !this.#stopped) enqueue();
+    });
+  }
+
+  #enqueueDevice(
+    device: PushDevice,
+    gameId: string,
+    notification: Notification,
+    context: RoomContext,
+    now: Temporal.Instant,
+  ): void {
+    // Without the iOS permission a time-sensitive push is a normal one.
+    const urgent = notification.level === "pushTimeSensitive" &&
+      (device.platform !== "ios" || device.timeSensitiveEnabled);
+    const collapseKey = `${gameId}:${notification.subject}`;
+    const row: Omit<OutboxRow, "status" | "attempts"> = {
+      id: this.#o.newId?.() ?? crypto.randomUUID(),
+      deviceId: device.deviceId,
+      gameId,
+      messageKey: `push.${notification.id}`,
+      args: { ...notification.args },
+      locale: this.#renderer.resolveLocale(device.locales),
+      collapseKey,
+      notAfter: now.add(ttlOf(notification)),
+      urgency: urgent ? "high" : "normal",
+      channel: notification.channel,
+      context,
+      data: {
+        route: `/games/${gameId}`,
+        gameId,
+        subject: notification.subject,
+      },
+    };
+    this.#outbox.enqueue(row);
+    this.#start(row.id);
   }
 
   /**
@@ -178,6 +226,9 @@ export class PushService {
    * pushes for it are dropped and not retried.
    */
   resolveSubject(gameId: string, subject: string): void {
+    for (const check of this.#checks.get(`${gameId}:${subject}`) ?? []) {
+      check.dropped = true;
+    }
     for (const id of this.#outbox.expireCollapseKey(`${gameId}:${subject}`)) {
       this.#timers.get(id)?.();
       this.#timers.delete(id);

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./problems": "./src/problems.ts",
+    "./realtime": "./src/realtime.ts",
     "./openapi.json": "./openapi.json"
   },
   "scripts": {
