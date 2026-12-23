@@ -2170,6 +2170,13 @@
           ]
         }
       },
+      "tools/e2e": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@playwright/test@1.66.1"
+          ]
+        }
+      },
       "tools/i18n": {
         "packageJson": {
           "dependencies": [

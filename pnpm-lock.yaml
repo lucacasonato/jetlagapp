@@ -566,6 +566,12 @@ importers:
         specifier: 1.0.20
         version: 1.0.20
 
+  tools/e2e:
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.66.1
+        version: 1.66.1
+
   tools/i18n:
     dependencies:
       '@jetlag/i18n':

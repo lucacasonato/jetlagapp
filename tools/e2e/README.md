@@ -1,0 +1,51 @@
+# e2e
+
+End-to-end harness on the local stack (05 §11.4, §17.6). Needs what
+`pnpm dev:stack` needs (Docker, `pnpm dev:setup` run once), and for the browsers
+`pnpm --filter @jetlag/e2e exec playwright install`.
+
+```sh
+pnpm e2e:web      # Playwright: Chromium, WebKit, Firefox
+pnpm e2e:ios      # iOS simulator shell
+pnpm e2e:android  # Android emulator shell
+pnpm e2e:mixed    # both shells and a Chromium browser, one stack
+```
+
+Add `--headless` for no simulator or emulator window, and `-- <args>` to pass
+arguments to `playwright test`, for example
+`pnpm e2e:web -- --project=chromium`.
+
+Each run starts `tools/dev-stack` with `CLOCK=sim` and its own data directory
+(`.local/e2e/<suite>/`), runs the suite and stops the stack.
+
+- **Ports.** The web suite uses its own port set (`JETLAG_PORT_OFFSET=10000`,
+  api on 18443, Mailpit on 18025) and compose project, so it runs next to
+  `pnpm dev:stack`. The native shells are built for the default ports, so the
+  iOS, Android and mixed suites need those free. A busy port stops the stack
+  with a message that names it.
+- **Sim clock.** `src/clock.ts` reads and moves the server clock through
+  `/internal/dev/clock` (`server/src/dev.ts`, local and test only):
+  `clock.advance("PT30M")`. Only exact durations are accepted.
+- **Mail.** `src/mailpit.ts` reads the code that the api mailed:
+  `mail.waitForCode(address, { ignore: await mail.knownIds(address) })`. The
+  code pattern (six digits) is a placeholder until AUTH-02 sets the template.
+- **Passkeys.** `src/webauthn.ts` attaches a virtual authenticator through the
+  DevTools protocol. Chromium only. Native passkeys need a public domain and
+  can't run on a simulator against `localhost` (05 §17.3).
+- **Reading a shell.** The iOS web view console can't be read from tools. The
+  placeholder page reports its state to `/internal/dev/probe`, and
+  `src/probe.ts` waits for it. The same route serves the web fixture pages.
+  TODO(CLI-01): the web app reports its own state the same way.
+- **Maestro** flows are in `maestro/`. Maestro is a system tool, not an npm
+  package (https://maestro.mobile.dev). Without it the native suites run the
+  probe smoke only; `E2E_REQUIRE_MAESTRO=1` makes a missing Maestro an error.
+
+A failed run keeps `.local/e2e-artifacts/<suite>/`: `stack.log`,
+`containers.log`, `mailpit-messages.json`, `probes.json`, `clock.json`, the
+database files in `data/`, `event-log.json` (the `game_events` table), and for
+web the Playwright report, traces and videos, for native a screenshot, the
+device log and a screen recording. CI uploads that directory.
+
+The full sign-in and game flows are marked `TODO(CLI-01, AUTH-02)` in
+`web/smoke.spec.ts`, `mixed/mixed.spec.ts` and `maestro/smoke.yaml`, with the
+steps each one will take.

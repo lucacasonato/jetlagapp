@@ -1,5 +1,8 @@
 # Third-party services for the local stack (05 §17.2). Our own services run
 # natively. Started by `pnpm dev:stack`; certificates come from `pnpm dev:setup`.
+# `JETLAG_PORT_OFFSET` (see tools/dev-stack/src/config.ts) moves the published
+# host ports and the project name, so a second stack such as the E2E one can run
+# next to the development one. The ports inside the containers stay fixed.
 name: jetlag-dev
 
 services:
@@ -18,9 +21,9 @@ services:
       - posix
       - /data
     ports:
-      - "127.0.0.1:9443:9443"
+      - "127.0.0.1:${JETLAG_PORT_S3:-9443}:9443"
       # The map pipeline shares this container's network (see `map-pipeline`).
-      - "127.0.0.1:8090:8090"
+      - "127.0.0.1:${JETLAG_PORT_PIPELINE:-8090}:8090"
     volumes:
       - ./.local/tls:/tls:ro
       - s3-data:/data
@@ -29,8 +32,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
-      - "127.0.0.1:8025:8025"
-      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:${JETLAG_PORT_MAILPIT_UI:-8025}:8025"
+      - "127.0.0.1:${JETLAG_PORT_MAILPIT_SMTP:-1025}:1025"
     environment:
       MP_MAX_MESSAGES: "500"
 

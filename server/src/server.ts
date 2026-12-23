@@ -1,4 +1,5 @@
 import { BuildInputs, BuildRequest } from "@jetlag/maps-protocol";
+import type { DevRoutes } from "./dev.ts";
 import type { MapBuilds } from "./maps/builds.ts";
 import { systemClock } from "@jetlag/time";
 import { contract } from "@jetlag/api";
@@ -45,6 +46,8 @@ export interface AppOptions {
    * Without it `/v1/ws` does not exist and no game route admits anyone.
    */
   realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
+  /** Local stack and E2E routes under `/internal/dev/` (`dev.ts`). Never set in production. */
+  dev?: DevRoutes | undefined;
   /** Overrides for the API layer. The defaults suit tests and the local stack. */
   api?: Partial<ApiServices>;
 }
@@ -155,6 +158,10 @@ export function createApp(options: AppOptions): App {
         route: "realtime.ws",
         response: upgradeToGateway(request, gateway),
       };
+    }
+    if (options.dev && pathname.startsWith("/internal/dev/")) {
+      const response = await options.dev.handle(request);
+      if (response) return { route: "dev", response };
     }
     const builds = options.mapBuilds;
     if (builds && pathname.startsWith("/internal/map-builds")) {
