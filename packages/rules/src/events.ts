@@ -8,11 +8,13 @@
 // Skipping step 3 fails the type check, because `createVisibility` needs a
 // rule for every type in `GameEvent`.
 
+import { type DeckEvent, deckVisibility } from "./deck/state.ts";
 import {
   type GameLifecycleEvent,
   gameLifecycleVisibility,
 } from "./game/state.ts";
 import { type RunEvent, runVisibility } from "./run/state.ts";
+import { type ScoringEvent, scoringVisibility } from "./score/settlement.ts";
 import {
   createVisibility,
   type EventVisibility,
@@ -20,8 +22,17 @@ import {
 } from "./visibility.ts";
 
 // Each rules task adds its event union here.
-export type GameEvent = GameLifecycleEvent | RunEvent;
+export type GameEvent =
+  | GameLifecycleEvent
+  | RunEvent
+  | DeckEvent
+  | ScoringEvent;
 
 export const gameVisibility: EventVisibility<GameEvent> = createVisibility<
   GameEvent
->(mergeRules(gameLifecycleVisibility, runVisibility));
+>(mergeRules(
+  gameLifecycleVisibility,
+  runVisibility,
+  deckVisibility,
+  scoringVisibility,
+));

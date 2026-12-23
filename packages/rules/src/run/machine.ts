@@ -24,6 +24,23 @@ import {
   type Rejection,
 } from "../harness.ts";
 import { createVisibility } from "../visibility.ts";
+import { emptyDeck } from "../deck/state.ts";
+import { emptyScoring } from "../score/settlement.ts";
+import {
+  CARD_EVENT_TYPES,
+  CARD_INTENT_TYPES,
+  cardsDeadlines,
+  type CardsPort,
+  decideCards,
+  evolveCards,
+  scoreOfRun,
+  settlementAutoDrafts,
+  settlementBlock,
+  settlementPending,
+  settlementTimer,
+  shuffleDraft,
+  tickCards,
+} from "./cards.ts";
 import {
   type ClockTimer,
   elapsed,
@@ -174,7 +191,11 @@ function claimTimer(run: RunRecord): ClockTimer {
 }
 
 interface RunDeadline extends Deadline {
-  kind: "planning_end" | "hiding_period_end" | "claim_auto_confirm";
+  kind:
+    | "planning_end"
+    | "hiding_period_end"
+    | "claim_auto_confirm"
+    | "settlement_auto";
 }
 
 function runDeadline(state: PlayState): RunDeadline | undefined {
@@ -201,6 +222,17 @@ function runDeadline(state: PlayState): RunDeadline | undefined {
         state.game,
       );
       break;
+    case "settlement": {
+      // The hider's time to resolve what is open runs out (01 §7.2).
+      if (!settlementPending(run)) return undefined;
+      kind = "settlement_auto";
+      const timer = settlementTimer(run);
+      at = state.game.status === "in_progress"
+        ? gameClockDeadline("claim_auto_confirm", timer, state.game)
+        // After the hard-out the game clock is over: wall time.
+        : timer.startedAt.add(timer.duration);
+      break;
+    }
     default:
       return undefined;
   }
@@ -293,6 +325,9 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
           stoppedAt: null,
           endedAt: null,
           endReason: null,
+          abortReason: null,
+          deck: emptyDeck(),
+          scoring: emptyScoring(),
           // TODO(RULES-08): Move windows. TODO(RULES-06): overdue questions.
           exclusions: { moveWindows: [], overdueQuestions: [] },
         }],
@@ -411,7 +446,15 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
       }));
 
     case "RunScored":
-      return updateRun(state, id, (r) => ({ ...r, phase: "scored" }));
+      return updateRun(state, id, (r) => ({
+        ...r,
+        phase: "scored",
+        scoring: {
+          ...r.scoring,
+          score: event.payload.score,
+          scoreVersion: event.payload.version,
+        },
+      }));
 
     case "RunAborted":
       return updateRun(state, id, (r) => ({
@@ -419,11 +462,13 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
         phase: "aborted",
         endedAt: at,
         endReason: "aborted",
+        abortReason: event.payload.reason,
       }));
   }
 }
 
 function evolve(state: PlayState, event: PlayEvent): PlayState {
+  if (CARD_EVENT_TYPES.has(event.type)) return evolveCards(state, event);
   if (GAME_EVENT_TYPES.has(event.type)) {
     return {
       ...state,
@@ -483,7 +528,11 @@ function planningDraft(
 }
 
 /** After a run ends: the next run's planning, or the end of the game. */
-function rotate(acc: Acc, ctx: DecideContext): void {
+function rotate(
+  acc: Acc,
+  ctx: DecideContext,
+  cards: CardsPort | undefined,
+): void {
   const s = acc.state;
   if (s.game.status !== "in_progress") return;
   const total = s.game.hidingOrder.length * s.settings.rotations;
@@ -502,9 +551,27 @@ function rotate(acc: Acc, ctx: DecideContext): void {
   }
   const next = s.game.hidingOrder[index % s.game.hidingOrder.length]!;
   system("AssignHiderTeam", { teamId: next } as never);
-  acc.push(bySystem(
-    planningDraft(acc.state, index, currentRun(s)?.endGame?.hidingSpot ?? null),
-  ));
+  acc.push(
+    ...planning(
+      acc.state,
+      index,
+      currentRun(s)?.endGame?.hidingSpot ?? null,
+      cards,
+    ).map(bySystem),
+  );
+}
+
+/** The planning event of a run and the shuffle of its deck (01 §5.6). */
+function planning(
+  state: PlayState,
+  index: number,
+  startLocation: GeoPoint | null,
+  cards: CardsPort | undefined,
+): Draft[] {
+  return [
+    planningDraft(state, index, startLocation),
+    ...(cards === undefined ? [] : [shuffleDraft(cards, runIdOf(index))]),
+  ];
 }
 
 function endRun(
@@ -521,7 +588,10 @@ function announce(runId: RunId, state: PlayState): Draft[] {
     : [];
 }
 
-function createPlayMachine(stations: StationPort): PlayMachine {
+function createPlayMachine(
+  stations: StationPort,
+  cards?: CardsPort,
+): PlayMachine {
   const zoneOf = (
     state: PlayState,
     run: RunRecord,
@@ -546,8 +616,35 @@ function createPlayMachine(stations: StationPort): PlayMachine {
   ): Decision<PlayEvent> {
     if (intent.type === "ClockTick") return onTick(state, intent, ctx);
     if (intent.type === "StartGame") return startGame(state, intent, ctx);
+    if (intent.type === "OutageGrace") {
+      // One downtime window moves two things: the found-claim auto-confirm
+      // (run machine, PLAN R15) and the open pick and settlement windows
+      // (cards, PLAN R15). Both read the same state, so their events combine.
+      const runs = decideRun(state, intent as RunIntent, ctx);
+      if (!runs.ok) return runs;
+      const cardsDecision = decideCards(
+        state,
+        intent as Parameters<typeof decideCards>[1],
+        ctx,
+        cards,
+      );
+      if (!cardsDecision.ok) {
+        return cardsDecision.error.code === "error.no_active_run"
+          ? runs
+          : cardsDecision;
+      }
+      return accept<PlayEvent>(...runs.events, ...cardsDecision.events);
+    }
     if (RUN_INTENT_TYPES.has(intent.type)) {
       return decideRun(state, intent as RunIntent, ctx);
+    }
+    if (CARD_INTENT_TYPES.has(intent.type)) {
+      return decideCards(
+        state,
+        intent as Parameters<typeof decideCards>[1],
+        ctx,
+        cards,
+      );
     }
     return gameMachine.decide(
       state.game,
@@ -570,7 +667,7 @@ function createPlayMachine(stations: StationPort): PlayMachine {
     if (!d.ok) return d;
     const acc = new Acc(state, ctx);
     acc.push(...d.events);
-    acc.push(planningDraft(acc.state, 0, startLocation));
+    acc.push(...planning(acc.state, 0, startLocation, cards));
     return accept<PlayEvent>(...acc.drafts);
   }
 
@@ -622,14 +719,20 @@ function createPlayMachine(stations: StationPort): PlayMachine {
         return no("error.run_not_in_settlement");
       }
       const acc = new Acc(state, ctx);
+      const block = settlementBlock(settled);
+      if (block !== null) return no(block.code, block.params);
+      const score = scoreOfRun(
+        state,
+        settled,
+        runHiderClock(state, settled, ctx.now),
+        ctx.now,
+      );
       endRun(
         acc,
         settled.id,
-        rdraft(settled.id, "RunScored", {
-          hidingTime: runHiderClock(state, settled, ctx.now),
-        }),
+        rdraft(settled.id, "RunScored", { score, version: 1 }),
       );
-      rotate(acc, ctx);
+      rotate(acc, ctx, cards);
       return accept<PlayEvent>(...acc.drafts);
     }
 
@@ -849,7 +952,7 @@ function createPlayMachine(stations: StationPort): PlayMachine {
         if (run.phase === "settlement") return no("error.run_settling");
         const acc = new Acc(state, ctx);
         endRun(acc, run.id, rdraft(run.id, "RunAborted", { reason: "host" }));
-        rotate(acc, ctx);
+        rotate(acc, ctx, cards);
         return accept<PlayEvent>(...acc.drafts);
       }
     }
@@ -921,6 +1024,17 @@ function createPlayMachine(stations: StationPort): PlayMachine {
           via: "auto",
         }));
         break;
+      case "settlement_auto":
+        acc.push(
+          ...settlementAutoDrafts(
+            acc.state,
+            run,
+            runHiderClock(acc.state, run, ctx.now),
+            ctx.now,
+            cards,
+          ),
+        );
+        break;
     }
     return true;
   }
@@ -950,6 +1064,7 @@ function createPlayMachine(stations: StationPort): PlayMachine {
     }
     // A tick can make several deadlines due, e.g. after a rest.
     for (let i = 0; i < 8 && runTick(acc, tick, ctx); i++);
+    acc.push(...tickCards(acc.state, tick, ctx, cards));
     return accept<PlayEvent>(...acc.drafts);
   }
 
@@ -957,6 +1072,7 @@ function createPlayMachine(stations: StationPort): PlayMachine {
     const out = [...gameMachine.nextDeadlines(state.game)];
     const d = runDeadline(state);
     if (d !== undefined) out.push(d);
+    out.push(...cardsDeadlines(state));
     return out;
   }
 
