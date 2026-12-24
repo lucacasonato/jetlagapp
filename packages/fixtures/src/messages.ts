@@ -116,3 +116,9 @@ export {
   navSelected,
   navVetoes,
 } from "./messages-nav.ts";
+// Fixtures for the question components (DS-08).
+export {
+  FIXTURE_CURATOR_NOTE,
+  FIXTURE_PLACE_NAMES,
+  questionMessages,
+} from "./messages-questions.ts";

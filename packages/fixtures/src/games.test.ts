@@ -123,4 +123,25 @@ describe("game state fixtures", () => {
     });
     expect(phaseOf("hardOutVoid").run?.phase).toBe("aborted");
   });
+
+  test("question states", () => {
+    const pending = phaseOf("questionPending").run!.questions.at(-1)!;
+    expect(pending).toMatchObject({ status: "pending", answer: null });
+    expect(pending.computation).toMatchObject({ status: "ok" });
+
+    const answered = phaseOf("questionAnswered").run!.questions.at(-1)!;
+    expect(answered.outcome).toBe("answered");
+    expect(answered.answer).toMatchObject({
+      publicProvenance: "computed",
+      provenance: "computed",
+    });
+
+    const asserted = phaseOf("questionAsserted").run!.questions.at(-1)!;
+    expect(asserted.answer).toMatchObject({
+      publicProvenance: "asserted_location_unavailable",
+    });
+
+    expect(phaseOf("questionOverdue").run!.questions.at(-1)!.status)
+      .toBe("overdue");
+  });
 });
