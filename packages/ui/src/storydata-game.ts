@@ -6,10 +6,22 @@ import {
   fixtureEpoch,
   gameState,
   makeRoom,
+  roomVariant,
+  type RoomVariantName,
   type TeamColorSlot,
 } from "@jetlag/fixtures";
 import type { BoardTeam } from "./lobby/board.ts";
-import type { PlayerView, TeamSlot } from "./game/game.ts";
+import {
+  type PlayerView,
+  sizeName,
+  type TeamSlot,
+  type TeamView,
+} from "./game/game.ts";
+import {
+  type HidingRunView,
+  type RoomSettingsView,
+  runStatus,
+} from "./lobby/room.ts";
 import { type UserText, userText } from "./msg.ts";
 
 const SLOT: Readonly<Record<TeamColorSlot, TeamSlot>> = {
@@ -107,4 +119,53 @@ export function storyInvite(): {
 /** The address a sign-in story verifies: an example address. */
 export function storyEmail(): UserText {
   return userText(["mira", "example.test"].join("@"));
+}
+
+/**
+ * The settings of a fixture room as the summary shows them. The map name is
+ * user text made up for the story: the fixtures only carry a map id.
+ */
+export function storyRoomSettings(
+  variant: RoomVariantName = "multiDay",
+  options: { readonly latestVersion?: number } = {},
+): RoomSettingsView {
+  const { room } = roomVariant(variant);
+  return {
+    size: sizeName(room.settings.size),
+    units: room.settings.units,
+    timeZone: room.timeZone,
+    map: {
+      name: userText("Zurich"),
+      version: room.map.version,
+      latestVersion: options.latestVersion,
+    },
+    rotations: room.settings.rotations,
+    expansion: room.settings.expansion1Enabled,
+    schedule: room.schedule.map((day) => ({
+      index: day.index,
+      startsAt: day.startsAt,
+      endsAt: day.endsAt,
+    })),
+    hardOutAt: room.hardOutAt,
+  };
+}
+
+/** The teams of the fixture lobby, as the run order needs them. */
+export function storyTeams(): TeamView[] {
+  return storyBoard().teams.map((entry) => entry.team);
+}
+
+/**
+ * One run per team, in order. `current` is the index of the run being played,
+ * or -1 before the game starts. Finished runs carry a made-up hiding time.
+ */
+export function storyRuns(current: number, count = 3): HidingRunView[] {
+  const teams = storyTeams();
+  return Array.from({ length: count }, (_, index) => ({
+    team: teams[index % teams.length]!,
+    status: runStatus(index, current),
+    score: index < current
+      ? Temporal.Duration.from({ minutes: 48 + index * 11, seconds: 20 })
+      : undefined,
+  }));
 }

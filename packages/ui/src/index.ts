@@ -293,6 +293,24 @@ export { default as ShareLink } from "./lobby/ShareLink.svelte";
 export { default as UnlockChallenge } from "./lobby/UnlockChallenge.svelte";
 export { default as UnlockBadge } from "./lobby/UnlockBadge.svelte";
 export type { BoardTeam, Destination } from "./lobby/board.ts";
+export { default as RoomSettingsSummary } from "./lobby/RoomSettingsSummary.svelte";
+export { default as HidingOrderList } from "./lobby/HidingOrderList.svelte";
+export { default as RoomCard } from "./lobby/RoomCard.svelte";
+export {
+  type GameDayView,
+  type HidingRunView,
+  type PinnedMapView,
+  type RoomCardBadges,
+  type RoomCardRole,
+  type RoomCardRunClock,
+  type RoomCardVariant,
+  type RoomCardView,
+  type RoomCardWinner,
+  type RoomSettingsView,
+  type RunStatus,
+  runStatus,
+  type UnitsName,
+} from "./lobby/room.ts";
 export { default as PermissionPrimer } from "./onboarding/PermissionPrimer.svelte";
 export { default as EmailOtpVerification } from "./onboarding/EmailOtpVerification.svelte";
 export { default as PasskeyPrompt } from "./onboarding/PasskeyPrompt.svelte";
