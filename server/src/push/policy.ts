@@ -302,4 +302,19 @@ export const notificationPolicy: NotificationPolicy = {
   // map thing, so it stays out of the push text.
   TimeTrapPlaced: inApp,
   TimeTrapTriggered: inApp,
+  // -- Corrections and disputes (RULES-13) ---------------------------------
+  // In-app only for now. TODO(notifications): "correction waiting for your
+  // approval" and "dispute opened" want pushes once `push.correction_*` and
+  // `push.dispute_*` messages exist. A hider-team correction reaches seekers
+  // only as a bare notice, so it never gets text for them: the rule runs on a
+  // full view only, and seekers get a redacted one.
+  CorrectionProposed: inApp,
+  CorrectionApproved: quiet,
+  CorrectionRejected: inApp,
+  CorrectionExpired: quiet,
+  // The "state corrected" notice (01 §8.3).
+  CorrectionApplied: inApp,
+  ClockAdjusted: inApp,
+  DisputeOpened: inApp,
+  DisputeResolved: inApp,
 };

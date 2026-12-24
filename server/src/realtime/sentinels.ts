@@ -518,5 +518,56 @@ export const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     by: m("cy"),
     override: false,
   },
+  CorrectionProposed: {
+    correctionId: "c1" as Id<"Correction">,
+    kind: "change_station",
+    proposedBy: m("ada"),
+    runId: null,
+    targetSeqs: [4, 9],
+    replacements: [{
+      type: "HiderStationDeclared",
+      payload: { stationId: SECRET_STATION, center: SECRET_SPOT },
+      visibility: "hider_team",
+    }],
+    reason: "SECRET reason",
+    approvalPolicy: "hider_team",
+    scope: "hider_team",
+    disputeId: null,
+  },
+  CorrectionApproved: {
+    correctionId: "c1" as Id<"Correction">,
+    by: m("cy"),
+    via: "player",
+  },
+  CorrectionRejected: { correctionId: "c1" as Id<"Correction">, by: m("cy") },
+  CorrectionExpired: {
+    correctionId: "c1" as Id<"Correction">,
+    because: "c2" as Id<"Correction">,
+  },
+  CorrectionApplied: {
+    correctionId: "c1" as Id<"Correction">,
+    kind: "change_station",
+    targetSeqs: [4, 9],
+    via: "approvals",
+    scope: "hider_team",
+    disputeId: null,
+  },
+  ClockAdjusted: {
+    correctionId: "c1" as Id<"Correction">,
+    runId: "run_1" as Id<"Run">,
+    delta: seconds(90),
+  },
+  DisputeOpened: {
+    disputeId: "d1" as Id<"Dispute">,
+    subject: { kind: "question", id: "q1" },
+    openedBy: m("cy"),
+    evidenceSeqs: [3],
+    pauseRequested: false,
+  },
+  DisputeResolved: {
+    disputeId: "d1" as Id<"Dispute">,
+    outcome: "overturned",
+    correctionId: "c1" as Id<"Correction">,
+  },
 };
 export const RUN = "run_1" as Id<"Run">;

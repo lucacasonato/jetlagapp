@@ -765,8 +765,11 @@ describe("found claim and dispute", () => {
     sim.advance(minutes(10));
     ok(sim, intent("ClaimFound"), B1);
     sim.advance(minutes(1));
+    // The dispute is also recorded (RULES-13).
     expect(ok(sim, intent("DisputeFound"), HOST)).toEqual([
       "HiderFoundDisputed",
+      "DisputeOpened",
+      "DisputeResolved",
     ]);
     expect(run(sim)).toMatchObject({
       phase: "seeking",
