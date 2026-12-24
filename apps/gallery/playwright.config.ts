@@ -1,7 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 6007;
 const CI = process.env["CI"] !== undefined;
+// `GALLERY_PORT` picks the port of the preview server. Without it the port
+// comes from this checkout's path, so that worktrees side by side never test
+// each other's builds. The config is evaluated again in every worker, so the
+// default must not be random.
+const EXPLICIT_PORT = process.env["GALLERY_PORT"];
+const PORT = EXPLICIT_PORT !== undefined ? Number(EXPLICIT_PORT) : 6100 +
+  [...process.cwd()].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) %
+    800;
 // The test titles are matched with their file name.
 const CORE = /@core|interaction\.spec/;
 
@@ -59,6 +66,7 @@ export default defineConfig({
   webServer: {
     command: `node e2e/serve.ts storybook-static ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: !CI,
+    // Only a server the caller asked for by port is reused.
+    reuseExistingServer: !CI && EXPLICIT_PORT !== undefined,
   },
 });
