@@ -46,6 +46,10 @@ jobs:
         timeout-minutes: 5
       - run: deno task check
         timeout-minutes: 10
+      # Deno rewrites deno.lock and can rewrite package.json when they are
+      # stale. Commit the result instead of letting it drift.
+      - run: git diff --exit-code deno.lock package.json
+        timeout-minutes: 1
 
   pnpm:
     name: pnpm check
