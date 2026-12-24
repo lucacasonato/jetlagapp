@@ -1,0 +1,138 @@
+// The admin API as seen by the CLI. Rows go over TLS to the server, which
+// normalises and hashes them. The CLI never holds the pepper (05 §6.4).
+import type {
+  Edition,
+  ImportReport,
+  ImportRow,
+  Position,
+  ProblemParams,
+} from "@jetlag/api";
+
+/** A problem answer of the server: a code and params, no text. */
+export class AdminApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+    readonly params: ProblemParams = {},
+  ) {
+    super(code);
+    this.name = "AdminApiError";
+  }
+}
+
+export interface AdminClientOptions {
+  baseUrl: string;
+  token: string;
+  fetch?: typeof fetch;
+}
+
+/** Plain HTTP is only for a server on this machine. */
+export function assertSecureUrl(raw: string): URL {
+  const url = new URL(raw);
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1" ||
+    url.hostname === "[::1]";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) {
+    throw new Error("url.insecure");
+  }
+  return url;
+}
+
+/** A UUID v7, which the API takes as an `Idempotency-Key`. */
+export function uuidV7(now: Temporal.Instant): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let ms = BigInt(now.epochMilliseconds);
+  for (let i = 5; i >= 0; i--) {
+    bytes[i] = Number(ms & 0xffn);
+    ms >>= 8n;
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${
+    hex.slice(16, 20)
+  }-${hex.slice(20)}`;
+}
+
+export class AdminClient {
+  readonly #base: URL;
+  readonly #token: string;
+  readonly #fetch: typeof fetch;
+
+  constructor(options: AdminClientOptions) {
+    this.#base = assertSecureUrl(options.baseUrl);
+    this.#token = options.token;
+    this.#fetch = options.fetch ?? fetch;
+  }
+
+  async #post<T>(path: string, body: unknown): Promise<T> {
+    const response = await this.#fetch(new URL(path, this.#base), {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${this.#token}`,
+        "content-type": "application/json",
+        "idempotency-key": uuidV7(Temporal.Now.instant()),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      let code = "server.unexpected";
+      let params: ProblemParams = {};
+      try {
+        const problem = await response.json() as {
+          code?: string;
+          params?: ProblemParams;
+        };
+        if (typeof problem.code === "string") code = problem.code;
+        if (problem.params !== undefined) params = problem.params;
+      } catch {
+        // Not a problem body. The status says enough.
+      }
+      throw new AdminApiError(code, response.status, params);
+    }
+    return await response.json() as T;
+  }
+
+  /** Previews (`dryRun`) or applies the bank of one edition. */
+  importBank(
+    edition: Edition,
+    rows: readonly ImportRow[],
+    dryRun: boolean,
+  ): Promise<ImportReport> {
+    return this.#post("/admin/unlock/imports", { edition, rows, dryRun });
+  }
+
+  retire(
+    editionId: string,
+    entries: readonly Position[],
+    reason: string,
+  ): Promise<{ changed: number }> {
+    return this.#post(
+      `/admin/unlock/editions/${encodeURIComponent(editionId)}/entries/retire`,
+      { entries, reason },
+    );
+  }
+
+  activate(
+    editionId: string,
+    entries: readonly Position[],
+  ): Promise<{ changed: number }> {
+    return this.#post(
+      `/admin/unlock/editions/${
+        encodeURIComponent(editionId)
+      }/entries/activate`,
+      { entries },
+    );
+  }
+
+  setEdition(
+    editionId: string,
+    active: boolean,
+  ): Promise<{ editionId: string; active: boolean; activeEntries: number }> {
+    return this.#post(
+      `/admin/unlock/editions/${encodeURIComponent(editionId)}/state`,
+      { active },
+    );
+  }
+}

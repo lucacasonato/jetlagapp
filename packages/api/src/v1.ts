@@ -18,6 +18,11 @@ import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { emailRoutes, passkeyRoutes } from "./auth.ts";
+import {
+  adminUnlockRoutes,
+  entitlementRoutes,
+  unlockRoutes,
+} from "./unlock.ts";
 
 export const contract = defineContract({
   server: {
@@ -39,6 +44,8 @@ export const contract = defineContract({
     }),
   },
   media: mediaRoutes,
+  unlock: unlockRoutes,
+  admin: { unlock: adminUnlockRoutes },
   auth: {
     email: emailRoutes,
     passkey: passkeyRoutes,
@@ -138,6 +145,7 @@ export const contract = defineContract({
     }),
   },
   me: {
+    entitlements: entitlementRoutes,
     get: route({
       method: "GET",
       path: "/v1/me",

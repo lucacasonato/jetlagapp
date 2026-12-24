@@ -1,0 +1,10 @@
+{
+  "name": "@jetlag/admin-cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jetlag/api": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

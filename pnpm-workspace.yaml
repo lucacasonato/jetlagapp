@@ -4,6 +4,7 @@ packages:
   - server
   - pipelines/maps/protocol
   - pipelines/maps/runner
+  - tools/admin-cli
   - tools/backup
   - tools/dev-stack
   - tools/e2e

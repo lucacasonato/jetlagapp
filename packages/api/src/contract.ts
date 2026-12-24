@@ -85,8 +85,8 @@ export interface RouteDef<
   E extends ErrorMap,
 > {
   method: RouteMethod;
-  /** oRPC path syntax: `/v1/rooms/{roomId}`. */
-  path: `/v1/${string}`;
+  /** oRPC path syntax: `/v1/rooms/{roomId}`. Admin routes live under `/admin/`. */
+  path: `/v1/${string}` | `/admin/${string}`;
   summary: string;
   tags: readonly [string, ...string[]];
   policy: P;

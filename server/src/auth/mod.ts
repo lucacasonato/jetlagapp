@@ -2,12 +2,13 @@ import type { DatabaseSync } from "node:sqlite";
 import type { RateLimitKey } from "@jetlag/api";
 import type { Clock } from "@jetlag/time";
 import type { Authenticator, RateLimiter } from "../api/context.ts";
-import type { AuthConfig } from "../config.ts";
+import type { AuthConfig, UnlockPeppers } from "../config.ts";
 import type { IdentityProvider } from "../drivers/identity.ts";
 import type { Mailer } from "../drivers/mailer.ts";
 import type { Logger } from "../log.ts";
 import { AccountService } from "./accounts.ts";
 import { EmailSignIn } from "./email.ts";
+import { EntitlementService } from "./entitlements.ts";
 import { KeyedHasher } from "./keyed.ts";
 import { PasskeyService } from "./passkeys.ts";
 import {
@@ -19,6 +20,7 @@ import {
 import { SessionService } from "./sessions.ts";
 import { SocialService } from "./social.ts";
 import { bearerToken } from "./tokens.ts";
+import { UnlockService } from "./unlock.ts";
 
 export {
   AccountError,
@@ -39,6 +41,12 @@ export type { SignedInUser } from "./email.ts";
 export { PasskeyError, PasskeyService } from "./passkeys.ts";
 export { WindowRateLimiter } from "./rate.ts";
 export {
+  canEnableExpansion,
+  checkRoomStart,
+  EntitlementService,
+} from "./entitlements.ts";
+export type { StartCheck } from "./entitlements.ts";
+export {
   ACCESS_TTL,
   REFRESH_TTL,
   SESSION_MAX_AGE,
@@ -56,12 +64,17 @@ export type {
   RevokeReason,
 } from "./sessions.ts";
 
-/** Accounts, sessions and the authenticator built on them. */
+export { LIMITS, UnlockError, UnlockService } from "./unlock.ts";
+
+/** Accounts, sessions, entitlements and the authenticator built on them. */
 export interface Auth {
   accounts: AccountService;
   sessions: SessionService;
+  entitlements: EntitlementService;
   /** Apple and Google sign-in. Absent without an identity provider. */
   social?: SocialService;
+  /** Without peppers the unlock routes answer 503. */
+  unlock?: UnlockService;
   authenticator: Authenticator;
   /** Email code and magic link. Unset when sign-in is not configured. */
   email?: EmailSignIn;
@@ -87,10 +100,18 @@ export function createAuth(
     logger?: Logger;
     signIn?: SignInOptions;
     identity?: IdentityProvider;
+    /** Keys for the unlock hashes (`Config.unlock`). */
+    unlock?: UnlockPeppers;
   },
 ): Auth {
   const accounts = new AccountService(options);
   const sessions = new SessionService(options);
+  const entitlements = new EntitlementService(options);
+  const unlock = options.unlock === undefined ? undefined : new UnlockService({
+    ...options,
+    peppers: options.unlock,
+    entitlements,
+  });
   const authenticator: Authenticator = {
     async authenticate(request) {
       const token = bearerToken(request);
@@ -103,8 +124,8 @@ export function createAuth(
         sessionId: grant.sessionId,
         deviceId: grant.deviceId,
         emailVerified: grant.emailVerified,
-        // TODO(AUTH-04): entitlements. TODO(ADM): admin scopes.
-        entitlements: [],
+        entitlements: entitlements.products(grant.userId),
+        // TODO(ADM): admin scopes.
         adminScopes: [],
       };
     },
@@ -112,8 +133,10 @@ export function createAuth(
   const auth: Auth = {
     accounts,
     sessions,
+    entitlements,
     authenticator,
     webOrigins: options.signIn?.config.webOrigins ?? [],
+    ...(unlock && { unlock }),
   };
   const signIn = options.signIn;
   if (signIn !== undefined) {

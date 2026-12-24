@@ -37,3 +37,54 @@ export function writeAudit(
     JSON.stringify(entry.details ?? {}),
   );
 }
+
+// Unlock and entitlement decisions (05 §6) and admin actions.
+type Details = Record<string, string | number | boolean | null>;
+
+export function securityAudit(
+  db: DatabaseSync,
+  at: Temporal.Instant,
+  entry: {
+    userId: string | null;
+    kind: string;
+    ipPrefix?: string | null;
+    details?: Details;
+  },
+): void {
+  db.prepare(
+    `INSERT INTO security_audit (id, at, user_id, kind, ip_prefix, details_json)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    newId("aud"),
+    instantToDb(at),
+    entry.userId,
+    entry.kind,
+    entry.ipPrefix ?? null,
+    JSON.stringify(entry.details ?? {}),
+  );
+}
+
+export function adminAudit(
+  db: DatabaseSync,
+  at: Temporal.Instant,
+  entry: { adminId: string; kind: string; details?: Details },
+): void {
+  db.prepare(
+    `INSERT INTO admin_audit (id, at, admin_user_id, kind, details_json)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(
+    newId("aud"),
+    instantToDb(at),
+    entry.adminId,
+    entry.kind,
+    JSON.stringify(entry.details ?? {}),
+  );
+}
+
+/** The `admin_users` id of a user, or `null` if they are not an active admin. */
+export function adminIdOf(db: DatabaseSync, userId: string): string | null {
+  const row = db.prepare(
+    "SELECT id FROM admin_users WHERE user_id = ? AND disabled_at IS NULL",
+  ).get(userId) as { id: string } | undefined;
+  return row?.id ?? null;
+}

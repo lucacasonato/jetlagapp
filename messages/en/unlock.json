@@ -1,0 +1,21 @@
+{
+  "unlock.intro.title": "Grab your rulebook",
+  "unlock.intro.body": "We ask for one word from your copy of the game.",
+  "unlock.product.base": "Base game",
+  "unlock.product.exp1": "Expansion Pack 1",
+  "unlock.component.rulebook": "rulebook",
+  "unlock.component.investigation_book": "investigation book",
+  "unlock.lineRule.body_text_only": "Count body text only. Skip headings, captions and page numbers.",
+  "unlock.lineRule.all_text_lines": "Count every line of text, headings and captions included.",
+  "unlock.challenge.prompt": "Open the {$component} to page {$page :integer}. Count to line {$line :integer}. What is word {$word :integer}?",
+  "unlock.answer.label": "Word",
+  "unlock.answer.submit": "Check",
+  "unlock.answer.wrong": "That is not it. Check the page, the line and the word.",
+  "unlock.skip.button": "Get a different question",
+  "unlock.skip.remaining": ".input {$count :integer} .match $count 0 {{No swaps left today}} one {{{$count} swap left today}} * {{{$count} swaps left today}}",
+  "unlock.success.title": "Unlocked",
+  "unlock.success.body": "You can create rooms and player maps now.",
+  "unlock.expansion.question": "Do you also own Expansion Pack 1?",
+  "unlock.state.unlocked": "Unlocked",
+  "unlock.state.locked": "Not unlocked"
+}

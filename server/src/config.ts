@@ -128,6 +128,11 @@ export interface Config {
    * (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`). The drain has to finish inside.
    */
   drainSeconds: number;
+  /**
+   * Keys for the unlock hashes (05 §6.4). Unset in staging and production:
+   * the unlock routes answer 503. Local and test runs get a fixed dev key.
+   */
+  unlock?: UnlockPeppers;
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
 }
@@ -157,6 +162,48 @@ export const DEV_AUTH: AuthConfig = {
   ],
   passkeyOrigins: [],
 };
+
+/** Secret keys by id. `current` signs new hashes, the others still verify. */
+export interface UnlockPeppers {
+  /** Key id to base64url key (at least 32 bytes). */
+  keys: Record<string, string>;
+  current: string;
+}
+
+/** Not a secret. Only local and test runs use it. */
+const DEV_UNLOCK_PEPPERS: UnlockPeppers = {
+  keys: { dev: "ZGV2LW9ubHktdW5sb2NrLXBlcHBlci1ub3Qtc2VjcmV0LTAwMDA" },
+  current: "dev",
+};
+
+const PEPPER_KID = /^[A-Za-z0-9_-]{1,32}$/;
+const PEPPER_KEY = /^[A-Za-z0-9_-]{43,}$/;
+
+/** `kid:key,kid:key`. Returns the peppers or a message for the issue. */
+function parsePeppers(
+  list: string,
+  current: string | undefined,
+): UnlockPeppers | string {
+  const keys: Record<string, string> = {};
+  for (const entry of list.split(",")) {
+    const [kid, key, ...rest] = entry.trim().split(":");
+    if (
+      kid === undefined || key === undefined || rest.length > 0 ||
+      !PEPPER_KID.test(kid) || !PEPPER_KEY.test(key)
+    ) {
+      return "must be kid:key pairs, comma separated, with keys of at least 32 bytes in base64url";
+    }
+    if (Object.hasOwn(keys, kid)) return `duplicate key id ${kid}`;
+    keys[kid] = key;
+  }
+  if (current === undefined) {
+    return "UNLOCK_PEPPER_CURRENT is required when UNLOCK_PEPPERS is set";
+  }
+  if (!Object.hasOwn(keys, current)) {
+    return "UNLOCK_PEPPER_CURRENT must be one of the key ids";
+  }
+  return { keys, current };
+}
 
 export type ConfigErrorCode =
   | "config.invalid"
@@ -256,6 +303,8 @@ const envSchema = z.object({
     /^\d+$/,
     "must be an integer",
   ).transform(Number).pipe(z.number().int().min(1).max(3600)).default(30),
+  UNLOCK_PEPPERS: z.string().min(1).optional(),
+  UNLOCK_PEPPER_CURRENT: z.string().min(1).optional(),
   OTEL_DENO: z.string().optional(),
 });
 
@@ -510,6 +559,24 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   );
   if (vapid) push.vapid = vapid;
   const auth = authConfig(parsed, issues);
+  let unlock: UnlockPeppers | undefined;
+  if (parsed.UNLOCK_PEPPERS !== undefined) {
+    const peppers = parsePeppers(
+      parsed.UNLOCK_PEPPERS,
+      parsed.UNLOCK_PEPPER_CURRENT,
+    );
+    if (typeof peppers === "string") {
+      issues.push({
+        code: "config.invalid",
+        variable: "UNLOCK_PEPPERS",
+        message: peppers,
+      });
+    } else {
+      unlock = peppers;
+    }
+  } else if (parsed.APP_ENV === "local" || parsed.APP_ENV === "test") {
+    unlock = DEV_UNLOCK_PEPPERS;
+  }
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -566,6 +633,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     drainSeconds: parsed.RAILWAY_DEPLOYMENT_DRAINING_SECONDS,
     push,
     ...(auth && { auth }),
+    ...(unlock && { unlock }),
     otelEnabled: parsed.OTEL_DENO === "true",
   };
 }

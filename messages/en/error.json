@@ -10,5 +10,16 @@
   "error.offline.curse_conditions": "Needs a connection. The server checks a curse against everyone's current position.",
   "error.offline.needs_connection": "Needs a connection. Try again when you are back online.",
   "error.offline.server_draw": "Needs a connection. The server draws the cards.",
-  "error.push.invalid_registration": "Notifications could not be set up on this device."
+  "error.push.invalid_registration": "Notifications could not be set up on this device.",
+  "error.unlock.already_unlocked": "You already have this unlocked.",
+  "error.unlock.attempt_limit": "Too many tries from this network today. Try again tomorrow.",
+  "error.unlock.challenge_answered": "This question was already answered. Get a new one.",
+  "error.unlock.challenge_expired": "This question timed out. Get a new one.",
+  "error.unlock.challenge_not_found": "This question does not exist. Get a new one.",
+  "error.unlock.cooldown": "Three wrong answers. Try again at {$until :jl:datetime timeStyle=short zone=device}.",
+  "error.unlock.edition_not_found": "That edition cannot be unlocked here.",
+  "error.unlock.locked_out": "Too many wrong answers. Unlocking is closed until {$until :jl:datetime dateStyle=medium timeStyle=short zone=device}.",
+  "error.unlock.no_entries": "No more questions for this edition. Ask support.",
+  "error.unlock.revoked": "This unlock was removed from your account. Ask support.",
+  "error.unlock.skip_limit": "No more swaps today."
 }

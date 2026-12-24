@@ -337,3 +337,46 @@ Deno.test("client ids are read per provider and platform", () => {
   assertEquals(config.identity.google.ios, []);
   assertEquals(config.identity.devIssuerUrl, "http://localhost:8444");
 });
+
+const KEY_A = "dGVzdC1wZXBwZXItb25lLXRlc3QtcGVwcGVyLW9uZS0wMDAwMDA";
+const KEY_B = "dGVzdC1wZXBwZXItdHdvLXRlc3QtcGVwcGVyLXR3by0wMDAwMDA";
+
+Deno.test("unlock peppers: local and test get the dev key, production none", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).unlock?.current, "dev");
+  assertEquals(parseConfig({ APP_ENV: "test" }).unlock?.current, "dev");
+  // Production never falls back. The unlock routes stay off instead.
+  assertEquals(parseConfig(productionEnv).unlock, undefined);
+});
+
+Deno.test("unlock peppers: kid:key pairs and a current kid", () => {
+  const config = parseConfig({
+    ...productionEnv,
+    UNLOCK_PEPPERS: `2026a:${KEY_A},2026b:${KEY_B}`,
+    UNLOCK_PEPPER_CURRENT: "2026b",
+  });
+  assertEquals(config.unlock, {
+    keys: { "2026a": KEY_A, "2026b": KEY_B },
+    current: "2026b",
+  });
+});
+
+Deno.test("unlock peppers: refuses bad lists without repeating the key", () => {
+  const bad = [
+    { UNLOCK_PEPPERS: `k1:${KEY_A}` },
+    { UNLOCK_PEPPERS: `k1:${KEY_A}`, UNLOCK_PEPPER_CURRENT: "k2" },
+    { UNLOCK_PEPPERS: "k1:short", UNLOCK_PEPPER_CURRENT: "k1" },
+    { UNLOCK_PEPPERS: KEY_A, UNLOCK_PEPPER_CURRENT: "k1" },
+    {
+      UNLOCK_PEPPERS: `k1:${KEY_A},k1:${KEY_B}`,
+      UNLOCK_PEPPER_CURRENT: "k1",
+    },
+  ];
+  for (const env of bad) {
+    const error = assertThrows(
+      () => parseConfig({ ...productionEnv, ...env }),
+      ConfigError,
+    );
+    assertEquals(error.issues[0]?.variable, "UNLOCK_PEPPERS");
+    assertEquals(error.message.includes(KEY_A), false);
+  }
+});

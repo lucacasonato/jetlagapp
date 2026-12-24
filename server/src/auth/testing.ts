@@ -10,6 +10,15 @@ import { Logger } from "../log.ts";
 import { type Auth, createAuth, type SignInOptions } from "./mod.ts";
 import type { DeviceInfo, IssuedSession } from "./sessions.ts";
 
+/** Two keys, so tests can rotate. Not secret. */
+export const TEST_PEPPERS = {
+  keys: {
+    k1: "dGVzdC1wZXBwZXItb25lLXRlc3QtcGVwcGVyLW9uZS0wMDAwMDA",
+    k2: "dGVzdC1wZXBwZXItdHdvLXRlc3QtcGVwcGVyLXR3by0wMDAwMDA",
+  },
+  current: "k1",
+};
+
 export const START = Temporal.Instant.from("2026-12-23T10:00:00Z");
 
 export interface TestAuth {
@@ -42,6 +51,7 @@ export function createTestAuth(
     db: storage.main,
     clock,
     logger,
+    unlock: TEST_PEPPERS,
     signIn: {
       mailer,
       config: DEV_AUTH,
