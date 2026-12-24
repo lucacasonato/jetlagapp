@@ -32,7 +32,8 @@ export const zRoomId = z.string().regex(/^rom_[A-Za-z0-9_-]{22}$/);
 export const zTeamId = z.string().regex(/^tem_[A-Za-z0-9_-]{22}$/);
 export const zInviteId = z.string().regex(/^inv_[A-Za-z0-9_-]{22}$/);
 export const zMembershipId = z.string().regex(/^mbr_[A-Za-z0-9_-]{22}$/);
-export const zMapVersionRef = z.string().min(1).max(64);
+/** `mv_` and a SHA-256 is 67 characters. */
+export const zMapVersionRef = z.string().min(1).max(80);
 
 /** One game day. Both times carry the room's zone (V2-4). */
 export const zGameDay = z.object({
@@ -122,6 +123,18 @@ export const zRoomSettingsPatch = z.object({
   schedule: fields.schedule.optional(),
 });
 export type RoomSettingsPatch = z.output<typeof zRoomSettingsPatch>;
+
+/**
+ * A new room. The host names a version, or a map to take its latest usable
+ * version from (02 §1.12). `confirmDeprecated` accepts a version its author
+ * marked as wrong.
+ */
+export const zRoomCreate = zRoomSettings.extend({
+  mapVersionId: fields.mapVersionId.optional(),
+  mapId: z.string().min(1).max(80).optional(),
+  confirmDeprecated: z.boolean().optional(),
+});
+export type RoomCreate = z.output<typeof zRoomCreate>;
 
 export const ROOM_STATUSES = ["lobby", "started", "archived"] as const;
 export const zRoomStatus = z.enum(ROOM_STATUSES);
@@ -353,13 +366,15 @@ export const roomRoutes = {
     summary: "Create a room. The creator is the host and the first member",
     tags,
     policy: { ...userPolicy, entitlement: "base", rateLimit: "user.default" },
-    input: zRoomSettings,
+    input: zRoomCreate,
     output: zRoomView,
     errors: problemErrors(
       "auth.entitlement_required",
       "request.invalid",
       "room.map_unavailable",
       "room.expansion_locked",
+      "map.version_deprecated",
+      "map.version_unusable",
     ),
   }),
   get: route({
@@ -377,13 +392,18 @@ export const roomRoutes = {
     summary: "Change the settings of a lobby (host)",
     tags,
     policy: ownerPolicy,
-    input: zRoomSettingsPatch.extend({ roomId: zRoomId }),
+    input: zRoomSettingsPatch.extend({
+      roomId: zRoomId,
+      confirmDeprecated: z.boolean().optional(),
+    }),
     output: zRoomView,
     errors: problemErrors(
       "request.invalid",
       "room.already_started",
       "room.map_unavailable",
       "room.expansion_locked",
+      "map.version_deprecated",
+      "map.version_unusable",
     ),
   }),
   delete: route({

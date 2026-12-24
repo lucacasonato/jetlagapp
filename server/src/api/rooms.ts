@@ -33,7 +33,25 @@ export const roomsRouter = {
   }),
   create: os.rooms.create.handler(({ context, input }) => {
     const { userId, rooms } = parts(context);
-    return refusals(() => rooms.create(userId, input));
+    const { mapId, mapVersionId, confirmDeprecated, ...rest } = input;
+    return refusals(() => {
+      // A map without a version starts on its latest usable one.
+      const version = mapVersionId ??
+        (mapId === undefined ? undefined : rooms.defaultVersion(userId, mapId));
+      if (version === undefined) {
+        throw new RoomError("request.invalid", {
+          errors: [{
+            pointer: "/mapVersionId",
+            code: "validation.required",
+            params: {},
+          }],
+        });
+      }
+      if (version === null) throw new RoomError("room.map_unavailable");
+      return rooms.create(userId, { ...rest, mapVersionId: version }, {
+        confirmDeprecated,
+      });
+    });
   }),
   get: os.rooms.get.handler(({ context, input }) => {
     const { userId, rooms } = parts(context);
@@ -41,8 +59,10 @@ export const roomsRouter = {
   }),
   update: os.rooms.update.handler(({ context, input }) => {
     const { userId, rooms } = parts(context);
-    const { roomId, ...patch } = input;
-    return refusals(() => rooms.update(userId, roomId, patch));
+    const { roomId, confirmDeprecated, ...patch } = input;
+    return refusals(() =>
+      rooms.update(userId, roomId, patch, { confirmDeprecated })
+    );
   }),
   delete: os.rooms.delete.handler(({ context, input }) => {
     const { userId, rooms } = parts(context);

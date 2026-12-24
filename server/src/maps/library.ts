@@ -1,0 +1,576 @@
+// Maps and their versions (02 §1.1, §1.12): ownership, sharing, publication
+// state, forking, the checks rooms make when they pin a version, and the
+// retention rules. Drafts are in `drafts.ts`, builds and publishing in
+// `authoring.ts`.
+import type { DatabaseSync } from "node:sqlite";
+import type { MapVisibility } from "@jetlag/api";
+import type { BuildSummary } from "@jetlag/maps-protocol";
+import type { Clock } from "@jetlag/time";
+import { instantFromDb, instantToDb } from "../db/time.ts";
+import { transaction } from "../db/transaction.ts";
+import type { DraftStore } from "./drafts.ts";
+import { MapError } from "./errors.ts";
+import type { MapDiff, VersionFacts } from "./facts.ts";
+import type { Json } from "./patch.ts";
+
+/** Unreferenced superseded versions are collected after this (02 §1.12). */
+export const SUPERSEDED_RETENTION: Temporal.Duration = Temporal.Duration.from({
+  hours: 180 * 24,
+});
+
+export type Lifecycle = "preview" | "current" | "superseded" | "deprecated";
+export type MapSize = "S" | "M" | "L";
+
+export interface MapRecord {
+  id: string;
+  ownerId: string;
+  title: string;
+  description: string | null;
+  visibility: MapVisibility;
+  recommendedSize: MapSize | null;
+  forkedFromVersionId: string | null;
+  createdAt: Temporal.Instant;
+  updatedAt: Temporal.Instant;
+}
+
+export interface VersionRecord {
+  id: string;
+  mapId: string;
+  number: number;
+  lifecycle: Lifecycle;
+  publishedAt: Temporal.Instant | null;
+  publishedBy: string | null;
+  changelog: string;
+  previousVersionId: string | null;
+  expiresAt: Temporal.Instant | null;
+  /** The frozen inputs. */
+  definition: Json;
+  manifestPath: string | null;
+  manifestSha256: string | null;
+  summary: BuildSummary | null;
+  facts: VersionFacts | null;
+  diff: MapDiff | null;
+}
+
+export interface VersionRef {
+  id: string;
+  number: number;
+  lifecycle: Exclude<Lifecycle, "preview">;
+  publishedAt: Temporal.Instant;
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+interface MapRow {
+  id: string;
+  owner_user_id: string;
+  title: string;
+  description: string | null;
+  visibility: MapVisibility;
+  recommended_size: MapSize | null;
+  forked_from_version_id: string | null;
+  created_at: string;
+  updated_at: string | null;
+  deleted_at: string | null;
+}
+
+interface VersionRow {
+  id: string;
+  map_id: string;
+  version: number;
+  lifecycle: Lifecycle;
+  published_at: string | null;
+  published_by: string | null;
+  changelog: string;
+  previous_version_id: string | null;
+  expires_at: string | null;
+  definition_json: string;
+  manifest_path: string | null;
+  manifest_sha256: string | null;
+  summary_json: string | null;
+  facts_json: string | null;
+  diff_json: string | null;
+}
+
+const mapOf = (row: MapRow): MapRecord => ({
+  id: row.id,
+  ownerId: row.owner_user_id,
+  title: row.title,
+  description: row.description,
+  visibility: row.visibility,
+  recommendedSize: row.recommended_size,
+  forkedFromVersionId: row.forked_from_version_id,
+  createdAt: instantFromDb(row.created_at),
+  updatedAt: instantFromDb(row.updated_at ?? row.created_at),
+});
+
+export const versionOf = (row: VersionRow): VersionRecord => ({
+  id: row.id,
+  mapId: row.map_id,
+  number: row.lifecycle === "preview" ? 0 : row.version,
+  lifecycle: row.lifecycle,
+  publishedAt: row.published_at === null
+    ? null
+    : instantFromDb(row.published_at),
+  publishedBy: row.published_by,
+  changelog: row.changelog,
+  previousVersionId: row.previous_version_id,
+  expiresAt: row.expires_at === null ? null : instantFromDb(row.expires_at),
+  definition: JSON.parse(row.definition_json),
+  manifestPath: row.manifest_path,
+  manifestSha256: row.manifest_sha256,
+  summary: row.summary_json === null ? null : JSON.parse(row.summary_json),
+  facts: row.facts_json === null ? null : JSON.parse(row.facts_json),
+  diff: row.diff_json === null ? null : JSON.parse(row.diff_json),
+});
+
+export interface LibraryOptions {
+  db: DatabaseSync;
+  clock: Clock;
+  drafts: DraftStore;
+  newId?: () => string;
+}
+
+/** What a room needs to know about a version it is about to pin. */
+export interface PinInfo {
+  versionId: string;
+  mapId: string;
+  number: number;
+  /** A newer version of the map exists. The lobby shows the upgrade banner. */
+  superseded: boolean;
+  newerVersion: (VersionRef & { changelog: string }) | null;
+  /** Needed: `confirmDeprecated`. A sandbox pin is never deprecated. */
+  deprecated: boolean;
+  sandbox: boolean;
+}
+
+export class MapLibrary {
+  readonly #db: DatabaseSync;
+  readonly #clock: Clock;
+  readonly #drafts: DraftStore;
+  readonly #newId: () => string;
+
+  constructor(options: LibraryOptions) {
+    this.#db = options.db;
+    this.#clock = options.clock;
+    this.#drafts = options.drafts;
+    this.#newId = options.newId ?? (() => `map_${crypto.randomUUID()}`);
+  }
+
+  // ---- Maps ----
+
+  create(
+    ownerId: string,
+    input: {
+      title: string;
+      description?: string | undefined;
+      visibility: MapVisibility;
+    },
+    seed: { document?: Json; forkedFromVersionId?: string } = {},
+  ): MapRecord {
+    const id = this.#newId();
+    const now = instantToDb(this.#clock.now());
+    return transaction(this.#db, () => {
+      this.#db.prepare(
+        `INSERT INTO player_maps
+           (id, owner_user_id, title, description, visibility,
+            forked_from_version_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        id,
+        ownerId,
+        input.title,
+        input.description ?? null,
+        input.visibility,
+        seed.forkedFromVersionId ?? null,
+        now,
+        now,
+      );
+      this.#drafts.create(id, seed.document ?? {});
+      return this.#need(id);
+    });
+  }
+
+  /** A map that is not deleted, whoever may see it. */
+  find(mapId: string): MapRecord | null {
+    const row = this.#mapRow(mapId);
+    return row === undefined ? null : mapOf(row);
+  }
+
+  /** The map for a viewer: their own, or a shared one. Otherwise `null`. */
+  viewable(viewerId: string, mapId: string): MapRecord | null {
+    const map = this.find(mapId);
+    if (map === null) return null;
+    return map.ownerId === viewerId || map.visibility !== "private"
+      ? map
+      : null;
+  }
+
+  /**
+   * The map of an owner. A map the viewer cannot see is `map.not_found`, one
+   * they can see but do not own is `auth.forbidden`.
+   */
+  owned(userId: string, mapId: string): MapRecord {
+    const map = this.viewable(userId, mapId);
+    if (map === null) throw new MapError("map.not_found");
+    if (map.ownerId !== userId) throw new MapError("auth.forbidden");
+    return map;
+  }
+
+  list(
+    ownerId: string,
+    page: { cursor?: string | undefined; limit: number },
+  ): Page<MapRecord> {
+    const [at, id] = splitCursor(page.cursor);
+    const rows = this.#db.prepare(
+      `SELECT * FROM player_maps
+       WHERE owner_user_id = ? AND deleted_at IS NULL
+         AND (created_at < ? OR (created_at = ? AND id < ?))
+       ORDER BY created_at DESC, id DESC LIMIT ?`,
+    ).all(ownerId, at, at, id, page.limit + 1) as unknown as MapRow[];
+    return pageOf(rows, page.limit, (r) => `${r.created_at}|${r.id}`, mapOf);
+  }
+
+  /** Public maps that have a published version, newest first. */
+  gallery(
+    query: string | undefined,
+    page: { cursor?: string | undefined; limit: number },
+  ): Page<MapRecord> {
+    const [at, id] = splitCursor(page.cursor);
+    const like = query === undefined || query === ""
+      ? "%"
+      : `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+    const rows = this.#db.prepare(
+      `SELECT * FROM player_maps m
+       WHERE visibility = 'public' AND deleted_at IS NULL
+         AND title LIKE ? ESCAPE '\\'
+         AND EXISTS (SELECT 1 FROM player_map_versions v
+                     WHERE v.map_id = m.id AND v.lifecycle <> 'preview')
+         AND (created_at < ? OR (created_at = ? AND id < ?))
+       ORDER BY created_at DESC, id DESC LIMIT ?`,
+    ).all(like, at, at, id, page.limit + 1) as unknown as MapRow[];
+    return pageOf(rows, page.limit, (r) => `${r.created_at}|${r.id}`, mapOf);
+  }
+
+  update(
+    userId: string,
+    mapId: string,
+    changes: {
+      title?: string | undefined;
+      description?: string | null | undefined;
+      visibility?: MapVisibility | undefined;
+      recommendedSize?: MapSize | null | undefined;
+    },
+  ): MapRecord {
+    const map = this.owned(userId, mapId);
+    this.#db.prepare(
+      `UPDATE player_maps SET title = ?, description = ?, visibility = ?,
+         recommended_size = ?, updated_at = ? WHERE id = ?`,
+    ).run(
+      changes.title ?? map.title,
+      changes.description === undefined ? map.description : changes.description,
+      changes.visibility ?? map.visibility,
+      changes.recommendedSize === undefined
+        ? map.recommendedSize
+        : changes.recommendedSize,
+      instantToDb(this.#clock.now()),
+      mapId,
+    );
+    return this.#need(mapId);
+  }
+
+  /**
+   * Hides the map from its owner. Its draft and builds go. Versions stay: rooms
+   * may use them, and the rest are collected by `collect`.
+   */
+  remove(userId: string, mapId: string): void {
+    this.owned(userId, mapId);
+    transaction(this.#db, () => {
+      this.#drafts.remove(mapId);
+      this.#db.prepare("DELETE FROM map_builds WHERE map_id = ?").run(mapId);
+      const now = instantToDb(this.#clock.now());
+      this.#db.prepare(
+        "UPDATE player_maps SET deleted_at = ?, updated_at = ? WHERE id = ?",
+      ).run(now, now, mapId);
+    });
+  }
+
+  // ---- Versions ----
+
+  version(versionId: string): VersionRecord | null {
+    const row = this.#db.prepare(
+      "SELECT * FROM player_map_versions WHERE id = ?",
+    ).get(versionId) as VersionRow | undefined;
+    return row === undefined ? null : versionOf(row);
+  }
+
+  /** Published versions of a map, newest first. Previews are not listed. */
+  versions(
+    mapId: string,
+    page: { cursor?: string | undefined; limit: number },
+  ): Page<VersionRecord> {
+    const before = page.cursor === undefined
+      ? Number.MAX_SAFE_INTEGER
+      : Number(page.cursor);
+    const rows = this.#db.prepare(
+      `SELECT * FROM player_map_versions
+       WHERE map_id = ? AND lifecycle <> 'preview' AND version < ?
+       ORDER BY version DESC LIMIT ?`,
+    ).all(
+      mapId,
+      Number.isFinite(before) ? before : 0,
+      page.limit + 1,
+    ) as unknown as VersionRow[];
+    return pageOf(rows, page.limit, (r) => String(r.version), versionOf);
+  }
+
+  /** The newest published version that is not deprecated, else the newest. */
+  latest(mapId: string): VersionRef | null {
+    const row = this.#db.prepare(
+      `SELECT id, version, lifecycle, published_at FROM player_map_versions
+       WHERE map_id = ? AND lifecycle <> 'preview'
+       ORDER BY (lifecycle = 'deprecated'), version DESC LIMIT 1`,
+    ).get(mapId) as unknown as
+      | {
+        id: string;
+        version: number;
+        lifecycle: VersionRef["lifecycle"];
+        published_at: string;
+      }
+      | undefined;
+    return row === undefined ? null : refOf(row);
+  }
+
+  /** The last published version of a map, for `previousVersion` of a build. */
+  lastPublished(mapId: string): VersionRecord | null {
+    const row = this.#db.prepare(
+      `SELECT * FROM player_map_versions
+       WHERE map_id = ? AND lifecycle <> 'preview'
+       ORDER BY version DESC LIMIT 1`,
+    ).get(mapId) as VersionRow | undefined;
+    return row === undefined ? null : versionOf(row);
+  }
+
+  /**
+   * A version for a viewer. A published version is visible where its map is.
+   * A preview is visible to the owner. `asRoomMember` is for the room side:
+   * a member of a room that pins the version may read it, whatever the sharing
+   * of the map says now.
+   */
+  viewableVersion(
+    viewerId: string,
+    versionId: string,
+    options: { asRoomMember?: boolean } = {},
+  ): VersionRecord | null {
+    const version = this.version(versionId);
+    if (version === null) return null;
+    if (options.asRoomMember === true) return version;
+    const map = this.viewable(viewerId, version.mapId);
+    if (map === null) return null;
+    if (version.lifecycle === "preview" && map.ownerId !== viewerId) {
+      return null;
+    }
+    return version;
+  }
+
+  /** A newer published version of the same map, if there is one. */
+  newer(version: VersionRecord): (VersionRef & { changelog: string }) | null {
+    if (version.lifecycle === "preview") return null;
+    const row = this.#db.prepare(
+      `SELECT id, version, lifecycle, published_at, changelog
+       FROM player_map_versions
+       WHERE map_id = ? AND lifecycle <> 'preview' AND version > ?
+       ORDER BY (lifecycle = 'deprecated'), version DESC LIMIT 1`,
+    ).get(version.mapId, version.number) as unknown as
+      | {
+        id: string;
+        version: number;
+        lifecycle: VersionRef["lifecycle"];
+        published_at: string;
+        changelog: string;
+      }
+      | undefined;
+    return row === undefined
+      ? null
+      : { ...refOf(row), changelog: row.changelog };
+  }
+
+  /** Marks a version as wrong. A deprecated version stays deprecated. */
+  deprecate(userId: string, mapId: string, versionId: string): VersionRecord {
+    this.owned(userId, mapId);
+    const version = this.version(versionId);
+    if (
+      version === null || version.mapId !== mapId ||
+      version.lifecycle === "preview"
+    ) {
+      throw new MapError("map.version_not_found");
+    }
+    if (version.lifecycle !== "deprecated") {
+      this.#db.prepare(
+        `UPDATE player_map_versions SET lifecycle = 'deprecated',
+           deprecated_at = ? WHERE id = ?`,
+      ).run(instantToDb(this.#clock.now()), versionId);
+    }
+    return this.version(versionId)!;
+  }
+
+  /**
+   * Copies a version's inputs into a new map of the viewer (02 §1.12). The
+   * new draft has the decisions of the source and a `forkedFrom` link.
+   */
+  fork(userId: string, versionId: string, title?: string): MapRecord {
+    const version = this.viewableVersion(userId, versionId);
+    if (version === null || version.lifecycle === "preview") {
+      throw new MapError("map.version_not_found");
+    }
+    const source = this.#need(version.mapId);
+    return this.create(
+      userId,
+      { title: title ?? source.title, visibility: "private" },
+      { document: version.definition, forkedFromVersionId: versionId },
+    );
+  }
+
+  // ---- What rooms call (02 §1.12, "Rooms pinned to old versions") ----
+
+  /**
+   * Checks that a user may pin a version to a room and says what the lobby
+   * has to tell them. A room needs the base unlock of its host (the policy of
+   * the room route checks it). Previews are for sandbox rooms, which may
+   * also pin published versions. A deprecated version needs
+   * `confirmDeprecated`, except in a sandbox.
+   */
+  checkPin(
+    userId: string,
+    versionId: string,
+    options: { sandbox?: boolean; confirmDeprecated?: boolean } = {},
+  ): PinInfo {
+    const version = this.viewableVersion(userId, versionId);
+    if (version === null) throw new MapError("map.version_not_found");
+    const sandbox = options.sandbox === true;
+    if (version.lifecycle === "preview" && !sandbox) {
+      throw new MapError("map.version_unusable");
+    }
+    const deprecated = version.lifecycle === "deprecated";
+    if (deprecated && !sandbox && options.confirmDeprecated !== true) {
+      throw new MapError("map.version_deprecated");
+    }
+    const newerVersion = this.newer(version);
+    return {
+      versionId,
+      mapId: version.mapId,
+      number: version.number,
+      superseded: newerVersion !== null,
+      newerVersion,
+      deprecated,
+      sandbox,
+    };
+  }
+
+  /** The version a new room on this map starts with: the latest usable one. */
+  defaultVersion(userId: string, mapId: string): string | null {
+    if (this.viewable(userId, mapId) === null) return null;
+    const latest = this.latest(mapId);
+    return latest === null ? null : latest.id;
+  }
+
+  /** Whether a room is a sandbox room of a map. */
+  isSandbox(roomId: string): boolean {
+    return this.#db.prepare(
+      "SELECT 1 FROM map_sandboxes WHERE room_id = ?",
+    ).get(roomId) !== undefined;
+  }
+
+  /** The version a room pins, or `null` for an unknown room. */
+  pinnedBy(roomId: string): string | null {
+    const row = this.#db.prepare(
+      "SELECT map_version_id FROM rooms WHERE id = ?",
+    ).get(roomId) as { map_version_id: string } | undefined;
+    return row?.map_version_id ?? null;
+  }
+
+  /** Whether a room (or sandbox) holds the version, so it must be kept. */
+  referenced(versionId: string): boolean {
+    return this.#db.prepare(
+      "SELECT 1 FROM rooms WHERE map_version_id = ? LIMIT 1",
+    ).get(versionId) !== undefined;
+  }
+
+  // ---- Retention ----
+
+  /**
+   * Drops previews past their expiry and superseded versions older than 180
+   * days that no room uses. Returns the ids removed. Their artifacts are
+   * content-addressed and shared, so the object store is cleaned separately.
+   */
+  collect(): string[] {
+    const now = this.#clock.now();
+    const stale = this.#db.prepare(
+      `SELECT id FROM player_map_versions v
+       WHERE ((lifecycle = 'preview' AND expires_at <= ?)
+          OR (lifecycle = 'superseded' AND published_at <= ?))
+         AND NOT EXISTS (SELECT 1 FROM rooms r WHERE r.map_version_id = v.id)`,
+    ).all(
+      instantToDb(now),
+      instantToDb(now.subtract(SUPERSEDED_RETENTION)),
+    ) as unknown as { id: string }[];
+    const remove = this.#db.prepare(
+      "DELETE FROM player_map_versions WHERE id = ?",
+    );
+    for (const { id } of stale) remove.run(id);
+    return stale.map((s) => s.id);
+  }
+
+  // ---- Internals ----
+
+  #mapRow(mapId: string): MapRow | undefined {
+    return this.#db.prepare(
+      "SELECT * FROM player_maps WHERE id = ? AND deleted_at IS NULL",
+    ).get(mapId) as MapRow | undefined;
+  }
+
+  #need(mapId: string): MapRecord {
+    const map = this.find(mapId);
+    if (map === null) throw new MapError("map.not_found");
+    return map;
+  }
+}
+
+function refOf(row: {
+  id: string;
+  version: number;
+  lifecycle: VersionRef["lifecycle"];
+  published_at: string;
+}): VersionRef {
+  return {
+    id: row.id,
+    number: row.version,
+    lifecycle: row.lifecycle,
+    publishedAt: instantFromDb(row.published_at),
+  };
+}
+
+/** `[created_at, id]` of a cursor. Without one, everything is older. */
+function splitCursor(cursor: string | undefined): [string, string] {
+  if (cursor === undefined) return ["9999-12-31T23:59:59.999Z", "￿"];
+  const at = cursor.indexOf("|");
+  if (at < 0) return ["", ""];
+  return [cursor.slice(0, at), cursor.slice(at + 1)];
+}
+
+function pageOf<R, T>(
+  rows: R[],
+  limit: number,
+  cursorOf: (row: R) => string,
+  map: (row: R) => T,
+): Page<T> {
+  const more = rows.length > limit;
+  const items = rows.slice(0, limit);
+  return {
+    items: items.map(map),
+    nextCursor: more ? cursorOf(items[items.length - 1]!) : null,
+  };
+}

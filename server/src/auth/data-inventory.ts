@@ -89,6 +89,9 @@ const scrub = (names: string, reason: string) =>
 const USER = "user_id = $userId";
 const BY_DEVICE = "device_id IN (SELECT value FROM json_each($deviceIds))";
 
+const OWN_MAP =
+  "map_id IN (SELECT id FROM player_maps WHERE owner_user_id = $userId)";
+
 const PSEUDONYM = "Pseudonymous id of the deleted user.";
 const GAME_RECORD = "Game record that other players rely on.";
 
@@ -496,13 +499,54 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "main",
+    table: "map_draft_ops",
+    rows: "delete",
+    phase: "tx",
+    where: OWN_MAP + " OR actor_user_id = $userId",
+    reason: "Undo history of the user's drafts: the edits they made.",
+  },
+  {
+    database: "main",
+    table: "map_drafts",
+    rows: "delete",
+    phase: "tx",
+    where: OWN_MAP + " OR lock_user_id = $userId",
+    reason: "Unpublished working copy of the user's maps and its edit lock.",
+  },
+  {
+    database: "main",
+    table: "map_builds",
+    rows: "delete",
+    phase: "tx",
+    where: OWN_MAP + " OR requested_by = $userId",
+    reason: "Build requests of the user's drafts. Published inputs are kept.",
+  },
+  {
+    database: "main",
+    table: "map_sandboxes",
+    rows: "retain",
+    reason: "Marks a room as a sandbox. The room itself is retained.",
+    columns: {
+      ...keep(
+        "room_id, map_id, created_at, expires_at",
+        "Sandbox room of a map, deleted after seven days.",
+      ),
+      ...keep("owner_user_id", PSEUDONYM),
+    },
+  },
+  {
+    database: "main",
     table: "player_maps",
     rows: "retain",
     reason: "Games on these maps rely on them.",
     columns: {
       ...keep(
-        "id, title, visibility, recommended_size, created_at",
+        "id, title, description, visibility, recommended_size, created_at, updated_at, deleted_at",
         GAME_RECORD,
+      ),
+      ...keep(
+        "forked_from_version_id",
+        "Provenance of a fork. Names a version, not a person.",
       ),
       ...keep("owner_user_id", PSEUDONYM),
     },
@@ -512,10 +556,13 @@ export const INVENTORY: readonly TableRule[] = [
     table: "player_map_versions",
     rows: "retain",
     reason: "Games pin a map version.",
-    columns: keep(
-      "id, map_id, version, definition_json, status, artifact_manifest_json, geo_index_key, source_snapshot_json, built_at",
-      GAME_RECORD,
-    ),
+    columns: {
+      ...keep(
+        "id, map_id, version, definition_json, status, artifact_manifest_json, geo_index_key, source_snapshot_json, built_at, lifecycle, changelog, published_at, deprecated_at, expires_at, previous_version_id, manifest_path, manifest_sha256, summary_json, facts_json, diff_json",
+        GAME_RECORD,
+      ),
+      ...keep("published_by", PSEUDONYM),
+    },
   },
   {
     database: "main",

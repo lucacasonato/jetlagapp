@@ -18,6 +18,8 @@ import { Logger } from "./log.ts";
 import { MapBuilds } from "./maps/builds.ts";
 import { JobQueue } from "./media/jobs.ts";
 import { MediaProcessor } from "./media/processor.ts";
+import { createMaps } from "./maps/mod.ts";
+import { PollLoop } from "./media/loop.ts";
 import { MediaRetention } from "./media/retention.ts";
 import { MediaService } from "./media/service.ts";
 import { MediaStore } from "./media/store.ts";
@@ -88,14 +90,42 @@ export function startServer(
     otelEnabled: config.otelEnabled,
   });
   const drivers = createDrivers(config, clock);
-  // The stub routes are for local runs and tests only (see `AppOptions.mapBuilds`).
-  const mapBuilds = config.mapPipeline &&
-      (config.appEnv === "local" || config.appEnv === "test")
+  const pipelineBuilds = config.mapPipeline
     ? new MapBuilds({ client: new PipelineClient(config.mapPipeline), logger })
     : undefined;
   const caCert = config.s3?.caFile === undefined
     ? undefined
     : Deno.readTextFileSync(config.s3.caFile);
+  // The stub routes are for local runs and tests only (see `AppOptions.mapBuilds`).
+  const mapBuilds = config.appEnv === "local" || config.appEnv === "test"
+    ? pipelineBuilds
+    : undefined;
+  // Maps, drafts and versions. Builds and publishing also need the pipeline.
+  // TODO(SRV-13): the maps bucket as a `BlobStore` and the realtime relay of
+  // `map.build.progress`. Until then builds need `BLOB` to hold the bucket.
+  const maps = options.storage && createMaps({
+    db: options.storage.main,
+    clock,
+    logger,
+    ...(pipelineBuilds && options.rooms &&
+      { builds: pipelineBuilds, store: drivers.blob, rooms: options.rooms }),
+  });
+  // Rooms ask the library whether a version may be pinned.
+  if (maps) options.rooms?.attachMaps(maps.library);
+  const mapsSweep = maps && new PollLoop(
+    () => {
+      maps.sweep();
+      return Promise.resolve(false);
+    },
+    {
+      idle: Temporal.Duration.from({ hours: 1 }),
+      onError: (error) =>
+        logger.error("map.sweep_failed", {
+          errorName: error instanceof Error ? error.name : "unknown",
+        }),
+    },
+  );
+  mapsSweep?.start();
   const s3 = config.s3 !== undefined && options.storage !== undefined
     ? new S3ObjectStorage({
       ...config.s3,
@@ -183,6 +213,7 @@ export function startServer(
       ...(media && { media }),
       ...(accountData && { accountData }),
       ...(options.rooms && { rooms: options.rooms }),
+      ...(maps && { maps }),
     },
     ...(auth === undefined ? {} : { auth }),
   });
@@ -222,6 +253,7 @@ export function startServer(
             await mediaProcessor?.stop();
             await mediaRetention?.stop();
             await jobs?.stop();
+            await mapsSweep?.stop();
             await options.deploy?.hooks?.finish?.();
           },
         },

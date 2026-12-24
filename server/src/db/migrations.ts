@@ -49,6 +49,9 @@ import main0014 from "../../migrations/main/0014_rooms_lobby.sql" with {
 import main0015 from "../../migrations/main/0015_admin_auth.sql" with {
   type: "text",
 };
+import main0016 from "../../migrations/main/0016_map_authoring.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -75,6 +78,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0013_data_exports": main0013,
   "0014_rooms_lobby": main0014,
   "0015_admin_auth": main0015,
+  "0016_map_authoring": main0016,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({
