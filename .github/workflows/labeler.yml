@@ -1,11 +1,13 @@
 name: Labeler
 
 # Labels pull requests from the paths they change (.github/labeler.yml).
-# `pull_request_target` lets it label PRs from forks. It never checks out or
-# runs the PR's code: the action only reads the list of changed files and the
-# config from the base branch.
+# It runs on `pull_request`: every PR comes from a branch of this repository,
+# so the token can write labels. `pull_request_target` failed at startup on
+# every run (startup_failure, no job) while this same file ran fine on
+# `pull_request`. The action never checks out or runs the PR's code: it only
+# reads the list of changed files and the config.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
