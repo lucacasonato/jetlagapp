@@ -131,6 +131,11 @@ export function createApp(options: AppOptions): App {
       authenticator: options.auth?.authenticator ?? anonymousAuthenticator,
       ...(options.auth === undefined ? {} : { auth: options.auth }),
       access: {
+        // Without a room service nobody is in any room.
+        roomRole: options.api?.rooms
+          ? (userId, roomId) =>
+            Promise.resolve(options.api!.rooms!.roleOf(userId, roomId))
+          : () => Promise.resolve(null),
         // Without a gateway nobody is a member of any game.
         gameRoles: options.realtime
           ? (userId, gameId) =>

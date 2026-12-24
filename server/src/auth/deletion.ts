@@ -59,6 +59,11 @@ export interface DeletionDeps {
   /** The bucket for media and exports. Without it, only a user without files can be deleted. */
   storage?: ObjectStorage | undefined;
   logger?: Logger | undefined;
+  /**
+   * Leaves every lobby the user is in, handing an owned lobby to another
+   * member (`RoomService.leaveLobbies`). Runs in the deletion transaction.
+   */
+  leaveLobbies?: ((userId: string) => number) | undefined;
 }
 
 type Params = Partial<Record<RuleParam, string>>;
@@ -128,6 +133,9 @@ export function deleteAccount(
       contactIds: contacts.map((c) => c.id),
     };
 
+    // Lobbies lose the member and their invites first; started rooms keep the
+    // roster, where the id is a pseudonym.
+    deps.leaveLobbies?.(userId);
     // Closes sockets and drops push tokens through the revoke listeners.
     deps.sessions.revokeAll(userId, { reason: "account" });
     applyRules(main, "main", "tx", {

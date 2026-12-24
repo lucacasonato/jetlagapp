@@ -1,4 +1,4 @@
-import { createAuth } from "./auth/mod.ts";
+import { createAuth, EntitlementService } from "./auth/mod.ts";
 import { ConfigError, parseConfig } from "./config.ts";
 import {
   durationToDb,
@@ -18,6 +18,7 @@ import {
   StreamStore,
 } from "./realtime/mod.ts";
 import { startEventLoopMonitor } from "./metrics.ts";
+import { gameConfigOf, RoomService, runtimeStarter } from "./rooms/mod.ts";
 import { startServer } from "./start.ts";
 
 async function main(): Promise<void> {
@@ -59,19 +60,33 @@ async function main(): Promise<void> {
     clock: time.clock,
     scheduler: time.scheduler,
     logger,
-    definition: gameDefinition(() => {
-      // TODO(SRV-06): read the frozen room config when the room starts a game.
-      throw new Error("game.config_unavailable");
-    }),
+    definition: gameDefinition(gameConfigOf(storage.main)),
   });
   const boot = await games.start();
   // TODO(SRV-13): pass `api.adminGames` (`AdminGames` over `games.loaded`, the
   // geo engine and the seed decryption) so the admin CLI can replay games.
 
+  // Rooms need `AUTH_SECRET` for invite hashes and the seed seal, and a web
+  // origin for invite links. Without them the room routes answer 503.
+  const rooms = config.auth === undefined ? undefined : new RoomService({
+    db: storage.main,
+    clock: time.clock,
+    logger,
+    secret: config.auth.secret,
+    linkOrigin: config.auth.webOrigins[0]!,
+    entitlements: new EntitlementService({
+      db: storage.main,
+      clock: time.clock,
+    }),
+    games: runtimeStarter(games),
+    maxPlayers: config.maxRoomPlayers,
+  });
+  // A start that died between the game row and `GameStarted` finishes now.
+  await rooms?.resumeStarts();
+
   const streams = new StreamStore(storage.main);
   const directory = runtimeDirectory(games, (state) => state);
-  // TODO(SRV-06): `room_members` maps users to memberships.
-  const members = { membershipOf: () => undefined };
+  const members = rooms ?? { membershipOf: () => undefined };
   const gateway = new RealtimeGateway({
     clock: time.clock,
     scheduler: time.scheduler,
@@ -86,6 +101,7 @@ async function main(): Promise<void> {
     readiness: storageReadiness(storage),
     clock: time.clock,
     storage,
+    ...(rooms && { rooms }),
     deploy: {
       games: () => games.loaded.values(),
       hooks: {

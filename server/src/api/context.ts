@@ -1,6 +1,7 @@
 import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
 import type { MediaService } from "../media/service.ts";
+import type { RoomService } from "../rooms/service.ts";
 import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
 import type { AccountData, Auth } from "../auth/mod.ts";
 import type { AdminGamesService } from "../game/admin.ts";
@@ -49,7 +50,7 @@ export interface GameRoles {
 /**
  * Membership lookups for `room` and `game` policies. Returns `null` when the
  * user has no access, which includes "does not exist".
- * TODO(SRV-04): backed by the room and game actors.
+ * Rooms: `RoomService.roleOf`. Games: the realtime catch-up.
  */
 export interface AccessResolver {
   roomRole?(userId: string, roomId: string): Promise<"owner" | "member" | null>;
@@ -106,6 +107,8 @@ export interface ApiServices {
   accountData?: AccountData;
   /** Media uploads. Without it the media routes answer 503. */
   media?: MediaService;
+  /** Rooms and invites. Without it their routes answer 503. */
+  rooms?: RoomService;
   catchup?: StreamCatchupService;
   /** Position uploads. Without it the route answers 503. */
   locations?: LocationUplinkService;

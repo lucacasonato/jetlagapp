@@ -63,8 +63,8 @@ export interface GameDirectory {
 }
 
 /**
- * Which membership a user holds in a game.
- * TODO(SRV-06): backed by `room_members`; until rooms exist the caller brings it.
+ * Which membership a user holds in a game. `RoomService` implements it from
+ * `room_members`.
  */
 export interface MembershipLookup {
   membershipOf(gameId: string, userId: string): string | undefined;

@@ -20,6 +20,7 @@ import { defineContract, problemErrors, route } from "./contract.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
+import { inviteRoutes, roomRoutes } from "./rooms.ts";
 import { emailRoutes, passkeyRoutes } from "./auth.ts";
 import {
   adminUnlockRoutes,
@@ -47,6 +48,8 @@ export const contract = defineContract({
     }),
   },
   media: mediaRoutes,
+  rooms: roomRoutes,
+  invites: inviteRoutes,
   unlock: unlockRoutes,
   admin: { unlock: adminUnlockRoutes, games: adminGameRoutes },
   auth: {

@@ -43,6 +43,9 @@ import main0012 from "../../migrations/main/0012_unlock_ext.sql" with {
 import main0013 from "../../migrations/main/0013_data_exports.sql" with {
   type: "text",
 };
+import main0014 from "../../migrations/main/0014_rooms_lobby.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -64,6 +67,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0011_social_nonces": main0011,
   "0012_unlock_ext": main0012,
   "0013_data_exports": main0013,
+  "0014_rooms_lobby": main0014,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({
