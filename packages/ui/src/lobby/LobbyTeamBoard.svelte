@@ -1,0 +1,309 @@
+<!--
+  The lobby board (04 §5.4): players arranged into teams, and the order the
+  teams hide in. The board is a view. It never changes the lists: every move is
+  reported (`onMove`, `onReorder`, `onShuffle`) and the lists it is given next
+  are the truth.
+
+  Moving a player has two ways. Dragging a row onto a team works with a mouse.
+  The "Move" menu on every row works with a keyboard, a screen reader and a
+  finger, and is always there while the board is `editable`. The hiding order
+  has earlier/later buttons per team. A move is announced.
+-->
+<script lang="ts">
+  import { getAnnouncer } from "../a11y/announcer.ts";
+  import Button from "../actions/Button.svelte";
+  import IconButton from "../actions/IconButton.svelte";
+  import { getMessagesContext } from "../context/messages.ts";
+  import Heading from "../foundations/Heading.svelte";
+  import Text from "../foundations/Text.svelte";
+  import { flip } from "svelte/animate";
+  import { reducedMotion } from "../internal/motion.ts";
+  import { getThemeContext } from "../context/theme.ts";
+  import type { MenuItem } from "../overlays/menu.ts";
+  import TeamMark from "../game/TeamMark.svelte";
+  import type { PlayerView, TeamView } from "../game/game.ts";
+  import BoardPlayer from "./BoardPlayer.svelte";
+  import {
+    type BoardTeam,
+    type Destination,
+    destinations,
+    inHidingOrder,
+    moveInOrder,
+  } from "./board.ts";
+
+  interface Props {
+    teams: readonly BoardTeam[];
+    unassigned: readonly PlayerView[];
+    editable?: boolean;
+    /** Team ids in hiding order. Without it the list order is the order. */
+    hidingOrder?: readonly string[] | undefined;
+    /** The order is being drawn: shows that and keeps the buttons still. */
+    shuffling?: boolean;
+    onMove?: ((playerId: string, to: Destination) => void) | undefined;
+    onReorder?: ((order: readonly string[]) => void) | undefined;
+    onShuffle?: (() => void) | undefined;
+  }
+
+  const {
+    teams,
+    unassigned,
+    editable = false,
+    hidingOrder,
+    shuffling = false,
+    onMove,
+    onReorder,
+    onShuffle,
+  }: Props = $props();
+
+  const messages = getMessagesContext();
+  const announcer = getAnnouncer();
+  const theme = getThemeContext();
+
+  const ordered = $derived(inHidingOrder(teams, hidingOrder));
+  const showOrder = $derived(hidingOrder !== undefined);
+  const flipMs = $derived(reducedMotion(theme.motion) ? 0 : 280);
+  const uid = $props.id();
+  let over = $state<Destination | undefined>(undefined);
+
+  function targetsFor(from: Destination) {
+    return destinations(teams, from).map((to): { to: Destination; item: MenuItem } => {
+      const team = to === null ? undefined : teams.find((entry) => entry.team.id === to)?.team;
+      return {
+        to,
+        item: {
+          id: to ?? "unassigned",
+          label: team === undefined
+            ? { key: "lobby.board.moveToUnassigned" }
+            : { key: "lobby.board.moveTo", params: { team: messages.resolve(team.name) } },
+        },
+      };
+    });
+  }
+
+  function move(player: PlayerView, to: Destination): void {
+    const team: TeamView | undefined = to === null ? undefined : teams.find((e) => e.team.id === to)?.team;
+    announcer.announce(
+      team === undefined
+        ? { key: "lobby.board.movedUnassigned", params: { player: messages.resolve(player.name) } }
+        : { key: "lobby.board.moved", params: { player: messages.resolve(player.name), team: messages.resolve(team.name) } },
+    );
+    onMove?.(player.id, to);
+  }
+
+  function find(id: string): { player: PlayerView; from: Destination } | undefined {
+    const free = unassigned.find((p) => p.id === id);
+    if (free !== undefined) return { player: free, from: null };
+    for (const entry of teams) {
+      const player = entry.players.find((p) => p.id === id);
+      if (player !== undefined) return { player, from: entry.team.id };
+    }
+    return undefined;
+  }
+
+  function drop(event: DragEvent, to: Destination): void {
+    event.preventDefault();
+    over = undefined;
+    const id = event.dataTransfer?.getData("text/plain");
+    const found = id === undefined ? undefined : find(id);
+    if (found !== undefined && found.from !== to) move(found.player, to);
+  }
+
+  function allow(event: DragEvent, to: Destination): void {
+    if (!editable) return;
+    event.preventDefault();
+    over = to;
+  }
+
+  function shift(id: string, by: -1 | 1): void {
+    const ids = ordered.map((entry) => entry.team.id);
+    onReorder?.(moveInOrder(ids, id, by));
+  }
+</script>
+
+<div class="board" role="group" aria-label={messages.resolve({ key: "lobby.board.label" })} aria-busy={shuffling || undefined}>
+  {#if showOrder}
+    <div class="order-bar">
+      <Heading msg={{ key: "lobby.board.order" }} level={3} />
+      {#if editable && onShuffle !== undefined}
+        <Button
+          label={{ key: "lobby.board.randomise" }}
+          variant="secondary"
+          loading={shuffling}
+          onPress={onShuffle}
+        />
+      {/if}
+    </div>
+  {/if}
+  {#if shuffling}
+    <Text msg={{ key: "lobby.board.shuffling" }} role="callout" tone="secondary" as="p" />
+  {/if}
+  {#if editable}
+    <Text msg={{ key: "lobby.board.dragHint" }} role="caption" tone="secondary" as="p" />
+  {/if}
+
+  <ol class="teams">
+    {#each ordered as entry, index (entry.team.id)}
+      <li
+        class="team"
+        animate:flip={{ duration: flipMs }}
+        data-over={over === entry.team.id || undefined}
+        ondragover={(event) => allow(event, entry.team.id)}
+        ondragleave={() => (over = undefined)}
+        ondrop={(event) => drop(event, entry.team.id)}
+        aria-label={messages.resolve({
+          key: "lobby.board.teamRegion",
+          params: { name: messages.resolve(entry.team.name), position: index + 1 },
+        })}
+      >
+        <div class="team-head">
+          {#if showOrder}
+            <span class="position" aria-hidden="true">
+              <Text msg={{ key: "lobby.board.orderPosition", params: { position: index + 1 } }} role="timerS" tone="inherit" numeric />
+            </span>
+          {/if}
+          <span class="mark" aria-hidden="true"><TeamMark slot={entry.team.slot} /></span>
+          <span class="team-name"><Heading msg={entry.team.name} level={4} /></span>
+          {#if showOrder && editable && onReorder !== undefined}
+            <span class="shift">
+              <IconButton
+                icon="game.chevronUp"
+                label={{ key: "lobby.board.moveUp", params: { name: messages.resolve(entry.team.name) } }}
+                variant="standard"
+                disabled={index === 0 || shuffling}
+                onPress={() => shift(entry.team.id, -1)}
+              />
+              <IconButton
+                icon="ui.chevronDown"
+                label={{ key: "lobby.board.moveDown", params: { name: messages.resolve(entry.team.name) } }}
+                variant="standard"
+                disabled={index === ordered.length - 1 || shuffling}
+                onPress={() => shift(entry.team.id, 1)}
+              />
+            </span>
+          {/if}
+        </div>
+        {#if entry.players.length === 0}
+          <Text msg={{ key: "lobby.board.teamEmpty" }} role="callout" tone="secondary" as="p" />
+        {:else}
+          <ul class="players">
+            {#each entry.players as player (player.id)}
+              <BoardPlayer
+                {player}
+                {editable}
+                targets={targetsFor(entry.team.id)}
+                onMove={(to) => move(player, to)}
+              />
+            {/each}
+          </ul>
+        {/if}
+      </li>
+    {/each}
+  </ol>
+
+  <section
+    class="unassigned"
+    data-over={over === null || undefined}
+    aria-labelledby="{uid}-unassigned"
+    ondragover={(event) => allow(event, null)}
+    ondragleave={() => (over = undefined)}
+    ondrop={(event) => drop(event, null)}
+  >
+    <Heading msg={{ key: "lobby.board.unassigned" }} level={4} id="{uid}-unassigned" />
+    {#if unassigned.length === 0}
+      <Text msg={{ key: "lobby.board.unassignedEmpty" }} role="callout" tone="secondary" as="p" />
+    {:else}
+      <ul class="players">
+        {#each unassigned as player (player.id)}
+          <BoardPlayer {player} {editable} targets={targetsFor(null)} onMove={(to) => move(player, to)} />
+        {/each}
+      </ul>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .board {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-300);
+  }
+
+  .order-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wp-space-200);
+  }
+
+  .teams {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-300);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .team,
+  .unassigned {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
+    padding: var(--wp-space-300);
+    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-default);
+    border-radius: var(--wp-radius-md);
+    background: var(--wp-sys-surface-raised);
+  }
+
+  .unassigned {
+    border-style: dashed;
+    background: var(--wp-sys-surface-sunken);
+  }
+
+  .team[data-over],
+  .unassigned[data-over] {
+    border-color: var(--wp-accent);
+    border-style: solid;
+    background: var(--wp-accent-container);
+  }
+
+  .team-head {
+    display: flex;
+    align-items: center;
+    gap: var(--wp-space-200);
+  }
+
+  .position {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: var(--wp-size-icon-lg);
+    padding-inline: var(--wp-space-100);
+    border-radius: var(--wp-radius-sm);
+    background: var(--wp-sys-surface-badge-field);
+    color: var(--wp-sys-surface-badge-frame);
+  }
+
+  .mark {
+    display: inline-flex;
+    color: var(--wp-accent);
+  }
+
+  .team-name {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .shift {
+    display: inline-flex;
+  }
+
+  .players {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-100);
+    margin: 0;
+    padding: 0;
+  }
+</style>

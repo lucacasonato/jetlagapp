@@ -236,3 +236,74 @@ export {
   SHARING_STATES,
   type SharingState,
 } from "./session/session.ts";
+// Game atoms, time, lobby, onboarding and sync (DS-06)
+export { default as ClockProvider } from "./providers/ClockProvider.svelte";
+export {
+  type ClockContext,
+  getClockContext,
+  requireClockContext,
+} from "./context/clock.ts";
+export { default as Countdown } from "./time/Countdown.svelte";
+export { default as TimerChip } from "./time/TimerChip.svelte";
+export { default as RunClock } from "./time/RunClock.svelte";
+export { default as ZonedTime } from "./time/ZonedTime.svelte";
+export {
+  CLOCK_BASES,
+  type ClockBasis,
+  COUNTDOWN_KINDS,
+  COUNTDOWN_STATES,
+  type CountdownKind,
+  type CountdownState,
+  countdownView,
+  DEFAULT_BASIS,
+  defaultThresholds,
+  formatCountdown,
+  PAUSE_REASONS,
+  type PauseReason,
+  type Thresholds,
+} from "./time/countdown.ts";
+export {
+  RUN_CLOCK_STATES,
+  RUN_CLOCK_VARIANTS,
+  type RunBonuses,
+  type RunClockState,
+  type RunClockVariant,
+} from "./time/runclock.ts";
+export { ZONED_STYLES, type ZonedStyle } from "./time/zoned.ts";
+export { default as SizePill } from "./game/SizePill.svelte";
+export { default as SizeValue } from "./game/SizeValue.svelte";
+export { default as DynamicUnit } from "./game/DynamicUnit.svelte";
+export { default as TeamBadge } from "./game/TeamBadge.svelte";
+export { default as PlayerAvatarStack } from "./game/PlayerAvatarStack.svelte";
+export { default as PlayerRow } from "./game/PlayerRow.svelte";
+export { default as RoleBanner } from "./game/RoleBanner.svelte";
+export {
+  type LocationSharing,
+  type PlayerView,
+  SIZE_NAMES,
+  type SizeName,
+  TEAM_SLOTS,
+  type TeamRole,
+  type TeamSlot,
+  type TeamView,
+} from "./game/game.ts";
+export { default as LobbyTeamBoard } from "./lobby/LobbyTeamBoard.svelte";
+export { default as InviteQR } from "./lobby/InviteQR.svelte";
+export { default as ShareLink } from "./lobby/ShareLink.svelte";
+export { default as UnlockChallenge } from "./lobby/UnlockChallenge.svelte";
+export { default as UnlockBadge } from "./lobby/UnlockBadge.svelte";
+export type { BoardTeam, Destination } from "./lobby/board.ts";
+export { default as PermissionPrimer } from "./onboarding/PermissionPrimer.svelte";
+export { default as EmailOtpVerification } from "./onboarding/EmailOtpVerification.svelte";
+export { default as PasskeyPrompt } from "./onboarding/PasskeyPrompt.svelte";
+export { default as SocialSignInButton } from "./onboarding/SocialSignInButton.svelte";
+export {
+  PRIMER_KINDS,
+  PRIMER_PLATFORMS,
+  PRIMER_STATES,
+  type PrimerKind,
+  type PrimerPlatform,
+  type PrimerState,
+} from "./onboarding/primer.ts";
+export { default as ConnectionStatusBanner } from "./sync/ConnectionStatusBanner.svelte";
+export { default as SyncStatusIndicator } from "./sync/SyncStatusIndicator.svelte";

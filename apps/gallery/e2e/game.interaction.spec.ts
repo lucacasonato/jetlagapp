@@ -1,0 +1,457 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { GalleryGlobals } from "../src/globals.ts";
+import { openStory } from "./stories.ts";
+
+// Interaction tests for the game atoms, time, lobby, onboarding and sync
+// components (DS-06). The time stories run on a fake clock that moves only
+// with their buttons, so nothing here waits for a real second except the
+// two-second "Back online" confirmation. Each test waits on the state it
+// expects.
+
+const DESKTOP = [800, 900] as const;
+
+async function open(
+  page: Page,
+  id: string,
+  globals: Partial<GalleryGlobals> = {},
+): Promise<void> {
+  await openStory(
+    page,
+    { id, title: id, name: id },
+    { name: id, globals: { look: "web", ...globals }, viewport: DESKTOP },
+  );
+}
+
+// Messages isolate their parameters for bidirectional text, so a name that
+// holds a parameter has invisible marks around it. These patterns skip them.
+const ISOLATES = "[\\u2066-\\u2069]*";
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A pattern for `text` that ignores the isolation marks. */
+const rx = (text: string, anchored = true): RegExp =>
+  new RegExp(
+    `${anchored ? `^${ISOLATES}` : ""}${[...text].map(escape).join(ISOLATES)}${
+      anchored ? `${ISOLATES}$` : ""
+    }`,
+  );
+
+const polite = (page: Page) =>
+  page.locator("[data-wp-live] [aria-live='polite']");
+const assertive = (page: Page) =>
+  page.locator("[data-wp-live] [aria-live='assertive']");
+
+/** Presses a button with the keyboard, which works in every engine. */
+async function press(button: Locator): Promise<void> {
+  await button.focus();
+  await button.press("Enter");
+}
+
+test.describe("Countdown", () => {
+  test("moves through its states as the clock moves, and says so", async ({ page }) => {
+    await open(page, "time-countdown--scrub");
+    const timer = page.getByRole("timer");
+    await expect(timer).toHaveAttribute("data-state", "normal");
+    await expect(timer).toHaveAccessibleName(
+      rx("Answer due, 5 minutes remaining"),
+    );
+    await expect(timer).toContainText("5:00");
+
+    const forward = page.getByRole("button", { name: "Forward 1m" });
+    for (let i = 0; i < 3; i++) await press(forward);
+    await expect(timer).toHaveAttribute("data-state", "attention");
+    await expect(timer).toContainText("Soon");
+    await expect(polite(page)).toContainText(
+      rx("Answer due: 2 minutes left", false),
+    );
+
+    await press(forward);
+    await expect(timer).toHaveAttribute("data-state", "urgent");
+    await expect(timer).toContainText("Hurry");
+    await expect(timer).toContainText("1:00");
+
+    // Each threshold is announced once: back across it and forward again is a new crossing.
+    const ten = page.getByRole("button", { name: "Forward 10s" });
+    for (let i = 0; i < 5; i++) await press(ten);
+    await expect(timer).toHaveAttribute("data-state", "critical");
+    await expect(timer).toContainText("0:10");
+
+    await press(forward);
+    await expect(timer).toHaveAttribute("data-state", "overdue");
+    await expect(timer).toContainText("+0:50");
+    await expect(timer).toHaveAccessibleName(
+      rx("Answer due, overdue by 50 seconds"),
+    );
+    await expect(polite(page)).toContainText(
+      rx("Answer due is overdue", false),
+    );
+  });
+
+  test("going back in time goes back through the states", async ({ page }) => {
+    await open(page, "time-countdown--scrub");
+    const timer = page.getByRole("timer");
+    const forward = page.getByRole("button", { name: "Forward 1m" });
+    for (let i = 0; i < 4; i++) await press(forward);
+    await expect(timer).toHaveAttribute("data-state", "urgent");
+    await press(page.getByRole("button", { name: "Back 1m" }));
+    await expect(timer).toHaveAttribute("data-state", "attention");
+  });
+
+  test("a paused timer shows the server's frozen value whatever the clock does", async ({ page }) => {
+    await open(page, "time-countdown--paused");
+    const timers = page.getByRole("timer");
+    await expect(timers).toHaveCount(4);
+    for (const timer of await timers.all()) {
+      await expect(timer).toHaveAttribute("data-state", "paused");
+      await expect(timer).toContainText("10:00");
+    }
+    await expect(timers.nth(0)).toContainText("Game paused");
+    await expect(timers.nth(1)).toContainText("Rest period");
+    await expect(timers.nth(2)).toContainText("Move in progress");
+    await expect(timers.nth(3)).toContainText("Question overdue");
+    await press(page.getByRole("button", { name: "Forward 1m" }));
+    await expect(timers.nth(0)).toContainText("10:00");
+    await expect(timers.nth(0)).toHaveAccessibleName(
+      rx("Answer due, paused with 10 minutes remaining"),
+    );
+  });
+
+  test("an extended deadline shows by how much, and counts to the new deadline", async ({ page }) => {
+    await open(page, "time-countdown--extended");
+    const timer = page.getByRole("timer");
+    await expect(timer).toContainText("Deadline extended by 3 minutes");
+    await expect(timer).toContainText("3:20");
+    await press(page.getByRole("button", { name: "Forward 1m" }));
+    await expect(timer).toContainText("2:20");
+  });
+
+  test("offline keeps counting and says so; an undelivered answer is marked", async ({ page }) => {
+    await open(page, "time-countdown--offline-and-pending");
+    const timer = page.getByRole("timer");
+    await expect(timer).toContainText("Offline");
+    await expect(timer).toContainText("Not delivered");
+    await expect(timer).toContainText("1:00");
+  });
+
+  test("the server offset moves the numerals, not the deadline", async ({ page }) => {
+    await open(page, "time-countdown--server-offset");
+    // The server is 90 s ahead of the fake local clock: 300 s deadline, 210 s left.
+    await expect(page.getByRole("timer")).toContainText("3:30");
+  });
+});
+
+test.describe("TimerChip", () => {
+  test("changes state like the countdown", async ({ page }) => {
+    await open(page, "time-timerchip--scrub");
+    const chip = page.getByRole("timer");
+    await expect(chip).toHaveAttribute("data-state", "normal");
+    const forward = page.getByRole("button", { name: "Forward 1m" });
+    for (let i = 0; i < 4; i++) await press(forward);
+    await expect(chip).toHaveAttribute("data-state", "urgent");
+    await expect(chip).toHaveAccessibleName(
+      rx("Answer due, 1 minute remaining"),
+    );
+  });
+});
+
+test.describe("RunClock", () => {
+  test("only the hider's own clock shows bonuses in hand", async ({ page }) => {
+    await open(page, "time-runclock--variants-and-viewers");
+    await expect(page.getByText("in hand")).toHaveCount(1);
+    await expect(page.getByRole("group", { name: /Plus 18 minutes/ }))
+      .toHaveCount(1);
+  });
+
+  test("keeps running from the time the rules derived", async ({ page }) => {
+    await open(page, "time-runclock--running");
+    await expect(page.getByRole("group").first()).toContainText("1:12:00");
+    await press(page.getByRole("button", { name: "Forward 1m" }));
+    await expect(page.getByRole("group").first()).toContainText("1:13:00");
+    await expect(page.getByRole("group").first()).toContainText("Projected");
+  });
+});
+
+test.describe("ZonedTime", () => {
+  test("shows the viewer's time as a second line only when it differs", async ({ page }) => {
+    await open(page, "time-zonedtime--styles", { timeZone: "zurich" });
+    const rows = page.getByRole("group");
+    await expect(rows.nth(0)).not.toContainText("your time");
+    await expect(rows.nth(1)).toContainText("your time");
+  });
+
+  test("notes the days the clocks change", async ({ page }) => {
+    await open(page, "time-zonedtime--daylight-saving", { timeZone: "zurich" });
+    await expect(page.getByText("Clocks go forward on this day."))
+      .toBeVisible();
+    await expect(page.getByText("Clocks go back on this day.")).toBeVisible();
+    await expect(page.getByText("This time happens twice that night."))
+      .toBeVisible();
+  });
+});
+
+test.describe("DynamicUnit", () => {
+  test("shows the member of the pair for the game's units, never a conversion", async ({ page }) => {
+    await open(page, "game-dynamicunit--radar", { units: "metric" });
+    await expect(page.locator("[data-frame-screen]")).toContainText("500 m");
+    await open(page, "game-dynamicunit--radar", { units: "imperial" });
+    await expect(page.locator("[data-frame-screen]")).toContainText("¼ mi");
+    await expect(page.locator("[data-frame-screen]")).not.toContainText("402");
+  });
+});
+
+test.describe("SizePill", () => {
+  test("a toggle group: one is selected, one is not offered", async ({ page }) => {
+    await open(page, "game-sizepill--picker");
+    const small = page.getByRole("button", { name: "Small" });
+    const medium = page.getByRole("button", { name: "Medium" });
+    await expect(small).toHaveAttribute("aria-pressed", "true");
+    await press(medium);
+    await expect(medium).toHaveAttribute("aria-pressed", "true");
+    await expect(small).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: "Large" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+});
+
+test.describe("LobbyTeamBoard", () => {
+  test("a player moves to another team from the menu, with the keyboard", async ({ page }) => {
+    await open(page, "lobby-lobbyteamboard--interactive");
+    const foxes = page.getByRole("listitem", { name: rx("Foxes", false) });
+    const owls = page.getByRole("listitem", { name: rx("Nachteulen", false) });
+    await expect(foxes.locator("li.player")).toHaveCount(3);
+    await expect(owls.locator("li.player")).toHaveCount(2);
+
+    const first = foxes.locator("li.player").first();
+    const more = first.getByRole("button");
+    await press(more);
+    await page.getByRole("menuitem", { name: rx("Move to Nachteulen", false) })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(foxes.locator("li.player")).toHaveCount(2);
+    await expect(owls.locator("li.player")).toHaveCount(3);
+    await expect(polite(page)).toContainText(rx("moved to Nachteulen", false));
+  });
+
+  test("a player leaves a team for the unassigned list", async ({ page }) => {
+    await open(page, "lobby-lobbyteamboard--interactive");
+    const unassigned = page.getByRole("region", { name: "Not on a team" });
+    await expect(unassigned.locator("li.player")).toHaveCount(2);
+    await press(
+      page.getByRole("listitem", { name: rx("Foxes", false) }).locator(
+        "li.player",
+      )
+        .first().getByRole("button"),
+    );
+    await page.getByRole("menuitem", { name: "Remove from team" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(unassigned.locator("li.player")).toHaveCount(3);
+  });
+
+  test("the hiding order has earlier and later buttons", async ({ page }) => {
+    await open(page, "lobby-lobbyteamboard--interactive");
+    const teams = page.getByRole("list").first().getByRole("listitem", {
+      name: /hides/,
+    });
+    await expect(teams.first()).toHaveAccessibleName(
+      rx("Foxes, hides 1", false),
+    );
+    await press(
+      page.getByRole("button", {
+        name: rx("Move Foxes later in the order", false),
+      }),
+    );
+    await expect(teams.first()).not.toHaveAccessibleName(rx("Foxes", false));
+    await expect(
+      page.getByRole("listitem", { name: rx("Foxes, hides 2", false) }),
+    )
+      .toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: rx("Move Foxes later in the order", false),
+      }),
+    )
+      .toBeVisible();
+  });
+
+  test("shuffling reorders the teams", async ({ page }) => {
+    await open(page, "lobby-lobbyteamboard--interactive");
+    await press(page.getByRole("button", { name: "Shuffle order" }));
+    await expect(
+      page.getByRole("listitem", { name: rx("Foxes, hides 3", false) }),
+    )
+      .toBeVisible();
+  });
+
+  test("read only: no menus and no order buttons", async ({ page }) => {
+    await open(page, "lobby-lobbyteamboard--read-only");
+    await expect(page.getByRole("button")).toHaveCount(0);
+  });
+});
+
+test.describe("InviteQR", () => {
+  test("the code is an image, and the link and join code are written beside it", async ({ page }) => {
+    await open(page, "lobby-inviteqr--valid");
+    await expect(
+      page.getByRole("img", {
+        name: rx("QR code that opens the invite to", false),
+      }),
+    )
+      .toBeVisible();
+    await expect(page.getByText("K7QM-4TXD")).toBeVisible();
+    await expect(page.getByText(/^https:\/\/jetlag\.example\/join\//))
+      .toBeVisible();
+    await expect(page.getByText(/^Expires /)).toBeVisible();
+  });
+
+  test("an expired invite says so and offers a new one", async ({ page }) => {
+    await open(page, "lobby-inviteqr--expired-and-regenerating");
+    await expect(page.getByText("This invite has expired.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Make a new invite" }))
+      .toHaveCount(2);
+  });
+});
+
+test.describe("UnlockChallenge", () => {
+  test("wrong words cost tries, three lock it, the right one verifies", async ({ page }) => {
+    await open(page, "lobby-unlockchallenge--interactive");
+    const field = page.getByRole("textbox", { name: "Word" });
+    const check = page.getByRole("button", { name: "Check", exact: true });
+    await expect(check).toBeDisabled();
+
+    await field.fill("tentacle");
+    await press(check);
+    await expect(page.getByText("That is not it.").first()).toBeVisible();
+    await expect(page.getByText("2 tries left")).toBeVisible();
+
+    await field.fill("matching");
+    await field.press("Enter");
+    await expect(page.getByText("1 try left")).toBeVisible();
+
+    await field.fill("photo");
+    await press(check);
+    await expect(page.getByText("Too many wrong words").first()).toBeVisible();
+    await expect(page.getByRole("timer")).toContainText("15:00");
+    await expect(page.getByRole("textbox")).toHaveCount(0);
+  });
+
+  test("the right word verifies", async ({ page }) => {
+    await open(page, "lobby-unlockchallenge--interactive");
+    await page.getByRole("textbox", { name: "Word" }).fill("radar");
+    await press(page.getByRole("button", { name: "Check", exact: true }));
+    await expect(page.getByText("You can create rooms and player maps now."))
+      .toBeVisible();
+    await expect(polite(page)).toContainText("Unlocked");
+  });
+
+  test("a different question changes the page", async ({ page }) => {
+    await open(page, "lobby-unlockchallenge--interactive");
+    await expect(page.getByText(/to page 12\. Count to line 7/)).toBeVisible();
+    await expect(page.getByText("Count body text only.")).toBeVisible();
+    await press(page.getByRole("button", { name: "Get a different question" }));
+    await expect(page.getByText(/to page 13\. Count to line 7/)).toBeVisible();
+    await expect(page.getByText("2 swaps left today")).toBeVisible();
+  });
+});
+
+test.describe("EmailOtpVerification", () => {
+  test("a wrong code shows the tries left, the right one verifies", async ({ page }) => {
+    await open(page, "onboarding-emailotpverification--interactive");
+    const code = page.getByLabel("Code from the email");
+    await code.fill("000000");
+    await expect(page.getByText("That code is wrong. 2 tries left.").first())
+      .toBeVisible();
+    await code.fill("123456");
+    await expect(page.getByText("Your email address is confirmed."))
+      .toBeVisible();
+  });
+
+  test("the resend button waits out the cooldown on the server clock", async ({ page }) => {
+    await open(page, "onboarding-emailotpverification--interactive");
+    const resend = page.getByRole("button", { name: "Send a new code" });
+    await expect(resend).toBeDisabled();
+    await expect(page.getByRole("timer")).toContainText("0:45");
+    const forward = page.getByRole("button", { name: "Forward 30s" });
+    await press(forward);
+    await press(forward);
+    await expect(resend).toBeEnabled();
+    await expect(page.getByRole("timer")).toHaveCount(0);
+  });
+});
+
+test.describe("PermissionPrimer", () => {
+  test("the location primer says what the plan requires", async ({ page }) => {
+    await open(page, "onboarding-permissionprimer--location");
+    const screen = page.locator("[data-frame-screen]");
+    await expect(screen).toContainText(
+      "Choose Allow While Using App. You do not need Always.",
+    );
+    await expect(screen).toContainText("Keep Precise Location on");
+    await expect(screen).toContainText("only during your runs");
+  });
+
+  test("the sharing explainer has no system prompt button, only Got it", async ({ page }) => {
+    await open(page, "onboarding-permissionprimer--sharing-during-run");
+    await expect(page.getByRole("button", { name: "Got it" })).toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+    await expect(page.getByText("blue indicator and a Live Activity"))
+      .toBeVisible();
+    await expect(page.getByText("Sharing location notification")).toBeVisible();
+  });
+
+  test("a blocked permission offers settings, not another ask", async ({ page }) => {
+    await open(page, "onboarding-permissionprimer--states");
+    await expect(page.getByRole("button", { name: "Open settings" }))
+      .toHaveCount(2);
+    await expect(page.getByText("Allowed")).toBeVisible();
+  });
+});
+
+test.describe("PasskeyPrompt", () => {
+  test("cancelling is neutral and email stays available", async ({ page }) => {
+    await open(page, "onboarding-passkeyprompt--states");
+    await expect(page.getByText("Nothing was changed.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Use email code instead" }))
+      .not.toHaveCount(0);
+  });
+});
+
+test.describe("ConnectionStatusBanner", () => {
+  test("offline, offline with an undelivered answer, and back online", async ({ page }) => {
+    await open(
+      page,
+      "sync-connectionstatusbanner-and-syncstatusindicator--interactive",
+    );
+    const banner = page.getByRole("status").filter({
+      hasText: "You are offline",
+    });
+    await press(page.getByRole("button", { name: "Go offline", exact: true }));
+    await expect(banner).toContainText("3 changes are waiting to go out");
+    await expect(page.getByRole("button", { name: "Show waiting changes" }))
+      .toBeVisible();
+
+    await press(
+      page.getByRole("button", { name: "Go offline with an answer waiting" }),
+    );
+    const urgent = page.locator("[data-tone='urgent']");
+    await expect(urgent).toBeVisible();
+    await expect(assertive(page)).toContainText(
+      "Your answer has not been delivered",
+    );
+
+    await press(page.getByRole("button", { name: "Go online" }));
+    await expect(page.getByText("Back online")).toBeVisible();
+    await expect(page.getByText("Back online")).toBeHidden();
+  });
+
+  test("the indicator names its state in words and in its accessible name", async ({ page }) => {
+    await open(
+      page,
+      "sync-connectionstatusbanner-and-syncstatusindicator--indicator-states",
+    );
+    await expect(
+      page.getByRole("button", { name: /^Offline · .*Last synced/ }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /^3 waiting/ }))
+      .toBeVisible();
+  });
+});
