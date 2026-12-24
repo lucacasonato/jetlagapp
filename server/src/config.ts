@@ -128,6 +128,8 @@ export interface Config {
    * (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`). The drain has to finish inside.
    */
   drainSeconds: number;
+  /** Players per room (03 §4.3). */
+  maxRoomPlayers: number;
   /**
    * Keys for the unlock hashes (05 §6.4). Unset in staging and production:
    * the unlock routes answer 503. Local and test runs get a fixed dev key.
@@ -305,6 +307,8 @@ const envSchema = z.object({
   ).transform(Number).pipe(z.number().int().min(1).max(3600)).default(30),
   UNLOCK_PEPPERS: z.string().min(1).optional(),
   UNLOCK_PEPPER_CURRENT: z.string().min(1).optional(),
+  ROOM_MAX_PLAYERS: z.string().regex(/^\d+$/, "must be an integer")
+    .transform(Number).pipe(z.number().int().min(2).max(50)).default(12),
   OTEL_DENO: z.string().optional(),
 });
 
@@ -631,6 +635,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       deployToken: parsed.DEPLOY_TOKEN,
     }),
     drainSeconds: parsed.RAILWAY_DEPLOYMENT_DRAINING_SECONDS,
+    maxRoomPlayers: parsed.ROOM_MAX_PLAYERS,
     push,
     ...(auth && { auth }),
     ...(unlock && { unlock }),

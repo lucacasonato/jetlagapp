@@ -24,6 +24,7 @@ import { MediaStore } from "./media/store.ts";
 import { MediaWorkerClient } from "./media/worker-client.ts";
 import { PipelineClient } from "./maps/pipeline-client.ts";
 import type { RealtimeGateway, StreamCatchup } from "./realtime/mod.ts";
+import type { RoomService } from "./rooms/mod.ts";
 import { createApp } from "./server.ts";
 import type { App, ReadinessCheck } from "./server.ts";
 
@@ -56,6 +57,8 @@ export function startServer(
     storage?: Storage;
     /** The realtime gateway and HTTP catch-up (05 §4.4). Without them `/v1/ws` does not exist. */
     realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
+    /** Rooms and invites. Without it their routes answer 503. */
+    rooms?: RoomService;
     /** Moves the sim clock through `/internal/dev/clock`. Only with `CLOCK=sim`. */
     sim?: SimTime;
     sink?: (line: string) => void;
@@ -142,6 +145,9 @@ export function startServer(
       mailer: drivers.mailer,
       storage: s3,
       logger,
+      ...(options.rooms && {
+        leaveLobbies: (userId: string) => options.rooms!.leaveLobbies(userId),
+      }),
       tempDir: `${config.dataDir}/tmp`,
       ...(bucketHttp && {
         fetch: (input: string | URL | Request, init?: RequestInit) =>
@@ -169,6 +175,7 @@ export function startServer(
       trustedProxyHops: config.trustedProxyHops,
       ...(media && { media }),
       ...(accountData && { accountData }),
+      ...(options.rooms && { rooms: options.rooms }),
     },
     ...(auth === undefined ? {} : { auth }),
   });

@@ -110,6 +110,7 @@ export interface Fixture {
 }
 
 export const access: AccessResolver = {
+  roomRole: () => Promise.resolve(null),
   gameRoles: (userId, gameId) =>
     Promise.resolve(
       gameId !== GAME

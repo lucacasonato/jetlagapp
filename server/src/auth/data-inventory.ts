@@ -368,7 +368,8 @@ export const INVENTORY: readonly TableRule[] = [
         "id, map_version_id, time_zone, settings_json, status, created_at",
         GAME_RECORD,
       ),
-      // TODO(SRV-06): hand a lobby to another member when its owner leaves.
+      ...keep("name", "A room name is written for the group."),
+      // A lobby is handed to another member when its owner leaves (`leaveLobbies`).
       ...keep("owner_user_id", PSEUDONYM),
     },
   },
@@ -387,6 +388,19 @@ export const INVENTORY: readonly TableRule[] = [
     columns: {
       ...keep("room_id, team_id, role, joined_at, left_at", GAME_RECORD),
       ...keep("user_id", PSEUDONYM),
+      ...keep(
+        "membership_id",
+        "The pseudonym of the member in the event log. It is not the user id.",
+      ),
+      ...keep("ready_at", "When the member said they were ready."),
+      ...keep(
+        "report_json",
+        "Permission states, app version and pack flags for the readiness rows. Nothing that identifies the person.",
+      ),
+      ...keep(
+        "tracker_override",
+        "The host accepted an external tracker for the member.",
+      ),
     },
   },
   {
@@ -399,7 +413,12 @@ export const INVENTORY: readonly TableRule[] = [
         "id, room_id, token_hash, expires_at, max_uses, uses, revoked_at",
         "Expiring invite of a room.",
       ),
-      // TODO(SRV-06): revoke the invites of a user who leaves a room.
+      ...keep(
+        "code_hash",
+        "A keyed hash of the join code. The code itself is not stored.",
+      ),
+      ...keep("created_at", "When the invite was made."),
+      // `leaveLobbies` revokes the invites of a user who leaves a room.
       ...keep("created_by", PSEUDONYM),
     },
   },
@@ -408,10 +427,16 @@ export const INVENTORY: readonly TableRule[] = [
     table: "games",
     rows: "retain",
     reason: "Other players' history.",
-    columns: keep(
-      "id, rules_version, geo_engine_version, content_version, seed_commitment, seed, started_at, ended_at, last_snapshot_seq",
-      GAME_RECORD,
-    ),
+    columns: {
+      ...keep(
+        "id, rules_version, geo_engine_version, content_version, seed_commitment, seed, started_at, ended_at, last_snapshot_seq",
+        GAME_RECORD,
+      ),
+      ...keep(
+        "config_json, hiding_order_json",
+        "The room facts and hiding order frozen at start, public once the game has started.",
+      ),
+    },
   },
   {
     database: "main",

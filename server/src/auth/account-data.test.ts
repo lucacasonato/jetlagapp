@@ -64,6 +64,7 @@ async function fixture(
     withStorage?: boolean;
     partSize?: number;
     viewerStreams?: (userId: string, gameId: string) => readonly string[];
+    leaveLobbies?: (userId: string) => number;
   } = {},
 ): Promise<Fixture> {
   const t = createTestAuth();
@@ -81,6 +82,9 @@ async function fixture(
     logger: t.logger,
     tempDir,
     ...(options.partSize === undefined ? {} : { partSize: options.partSize }),
+    ...(options.leaveLobbies === undefined
+      ? {}
+      : { leaveLobbies: options.leaveLobbies }),
     ...(options.viewerStreams === undefined
       ? {}
       : { viewerStreams: options.viewerStreams }),
@@ -355,6 +359,24 @@ function scan(
 
 const count = (db: DatabaseSync, sql: string, ...params: string[]) =>
   (db.prepare(sql).get(...params) as { n: number }).n;
+
+Deno.test("deletion: the user leaves their lobbies", async () => {
+  const left: string[] = [];
+  const f = await fixture({
+    leaveLobbies: (userId) => {
+      left.push(userId);
+      return 1;
+    },
+  });
+  try {
+    const person = await seedPerson(f);
+    const response = await f.call("DELETE", "/v1/me", person.accessToken);
+    assertEquals(response.status, 200);
+    assertEquals(left, [person.userId]);
+  } finally {
+    await f.close();
+  }
+});
 
 Deno.test("deletion: personal data is gone from every table and the bucket", async () => {
   const f = await fixture();
