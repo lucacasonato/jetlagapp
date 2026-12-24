@@ -35,7 +35,7 @@ import type { Outbox, OutboxRecord } from "./outbox.ts";
 /**
  * How a game's events become state. `evolve` is the rules machine's `evolve`
  * (a `Machine` from `@jetlag/rules` fits). It must not change the state it is
- * given. TODO(CLI-04): the client rules host supplies the real fold.
+ * given. `playFold` in `rules/` is the real one.
  */
 export interface GameFold<S, E> {
   initial(): S;

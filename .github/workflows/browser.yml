@@ -1,0 +1,59 @@
+name: Browser
+
+# The client's browser tests (Vitest browser mode): the elimination module
+# worker and the hider's offline answers in Chromium. Only runs when the
+# client, the geo engine, the rules or the build inputs change.
+on:
+  pull_request:
+    paths:
+      - "packages/client/**"
+      - "packages/geo/**"
+      - "packages/rules/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - "mise.toml"
+      - ".github/workflows/browser.yml"
+  push:
+    branches: [main]
+    paths:
+      - "packages/client/**"
+      - "packages/geo/**"
+      - "packages/rules/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - "mise.toml"
+      - ".github/workflows/browser.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  browser:
+    name: client browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The Playwright image has the browser; its tag must equal the locked
+    # Playwright version (the check in tools/ci fails when they drift).
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+      options: --init --ipc=host
+    env:
+      # Actions sets HOME to /github/home in a container job.
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+      - run: pnpm --filter @jetlag/client run test:browser
+        timeout-minutes: 5

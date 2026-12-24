@@ -52,3 +52,6 @@ export type { ClockStatus } from "./server-clock.ts";
 export { memoryTokenStore } from "./tokens.ts";
 export type { StoredSession, TokenStore } from "./tokens.ts";
 export * from "./offline/index.ts";
+// The rules host and the geo worker host (CLI-04).
+export * from "./rules/index.ts";
+export * from "./geo/index.ts";

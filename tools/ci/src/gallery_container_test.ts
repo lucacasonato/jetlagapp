@@ -19,6 +19,7 @@ function lockfileVersions(pkg: string): string[] {
 }
 
 const WORKFLOWS = [
+  ".github/workflows/browser.yml",
   ".github/workflows/gallery.yml",
   ".github/workflows/gallery-baselines.yml",
   ".github/workflows/e2e.yml",

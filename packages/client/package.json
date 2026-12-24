@@ -7,12 +7,15 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "dependencies": {
     "@capacitor/core": "9.2.1",
     "@jetlag/api": "workspace:*",
     "@jetlag/bridge": "workspace:*",
+    "@jetlag/geo": "workspace:*",
+    "@jetlag/rules": "workspace:*",
     "@jetlag/time": "workspace:*",
     "@orpc/client": "1.17.4",
     "@orpc/contract": "1.17.4",
@@ -20,6 +23,9 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "fake-indexeddb": "6.2.9"
+    "@jetlag/fixtures": "workspace:*",
+    "@vitest/browser-playwright": "5.1.2",
+    "fake-indexeddb": "6.2.9",
+    "playwright": "1.66.1"
   }
 }
