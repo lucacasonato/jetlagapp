@@ -523,4 +523,19 @@ export const OUTSIDE_VIEW: { [K in GameEvent["type"]]: OutsideView } = {
     ],
   },
   DisputeResolved: { base: ["disputeId", "outcome", "correctionId"] },
+  // Feed and chat (SRV-11). The sample is a message of the hider team's own
+  // chat: the event names its `recipients`, so only those members' own streams
+  // carry it, and seekers and spectators get nothing, not even a redacted
+  // shell. A message in Everyone is public by design (its recipients are
+  // `null`); `server/src/feed/feed.test.ts` checks both cases through HTTP and
+  // sockets. The read and played markers go to the member's own stream, and a
+  // played marker also to a sender on the same side.
+  MessagePosted: { base: [] },
+  MessageEdited: { base: [] },
+  MessageDeleted: { base: [] },
+  ReactionAdded: { base: [] },
+  ReactionRemoved: { base: [] },
+  ChannelRead: { base: [] },
+  VoicePlayed: { base: [] },
+  MediaReady: { base: [] },
 };

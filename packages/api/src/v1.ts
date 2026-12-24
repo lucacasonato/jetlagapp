@@ -18,6 +18,8 @@ import {
 import { adminGameRoutes } from "./admin-games.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { mapRoutes, mapVersionRoutes } from "./maps.ts";
+import { zPage, zPageQuery } from "./pagination.ts";
+import { feedRoutes } from "./feed.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
@@ -28,7 +30,6 @@ import {
   entitlementRoutes,
   unlockRoutes,
 } from "./unlock.ts";
-import { zPage, zPageQuery } from "./pagination.ts";
 import { REPORT_LIMITS } from "./scrub.ts";
 import {
   zErrorBatch,
@@ -158,6 +159,7 @@ export const contract = defineContract({
     }),
   },
   games: {
+    feed: feedRoutes,
     // The HTTP side of the realtime streams (05 §4.4). Same items as `evs`.
     streamPage: route({
       method: "GET",

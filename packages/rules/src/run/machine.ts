@@ -58,6 +58,14 @@ import {
   disputeFollowUps,
 } from "../corrections/machine.ts";
 import { emptyScoring } from "../score/settlement.ts";
+import { decideFeed } from "../feed/engine.ts";
+import {
+  evolveFeedState,
+  FEED_EVENT_TYPES,
+  FEED_INTENT_TYPES,
+  type FeedEvent,
+  type FeedIntent,
+} from "../feed/state.ts";
 import {
   CARD_EVENT_TYPES,
   CARD_INTENT_TYPES,
@@ -580,6 +588,9 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
 }
 
 function evolve(state: PlayState, event: PlayEvent): PlayState {
+  if (FEED_EVENT_TYPES.has(event.type)) {
+    return { ...state, feed: evolveFeedState(state.feed, event as FeedEvent) };
+  }
   if (CARD_EVENT_TYPES.has(event.type)) return evolveCards(state, event);
   if (CURSE_EVENT_TYPES.has(event.type)) {
     return evolveCurses(state, event as CurseEvent);
@@ -902,6 +913,9 @@ function createPlayMachine(
         ...answers,
         ...grace,
       );
+    }
+    if (FEED_INTENT_TYPES.has(intent.type)) {
+      return decideFeed(state, intent as FeedIntent, ctx);
     }
     if (RUN_INTENT_TYPES.has(intent.type)) {
       return decideRun(state, intent as RunIntent, ctx);

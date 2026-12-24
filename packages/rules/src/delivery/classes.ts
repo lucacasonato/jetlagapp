@@ -173,6 +173,14 @@ export const INTENT_CLASSES:
     PostMessage: "Q",
     React: "Q",
     LocationBatch: "Q",
+    // Feed (SRV-11): commutative edits of chat state are fine to queue.
+    EditMessage: "Q",
+    DeleteMessage: "Q",
+    AddReaction: "Q",
+    RemoveReaction: "Q",
+    MarkChannelRead: "Q",
+    MarkVoicePlayed: "Q",
+    ReportMediaReady: "system",
   };
 
 /** `O` for an intent the table does not know: the safe class. */

@@ -41,6 +41,7 @@ import { PushRegistrationError } from "../push/registry.ts";
 import type { ApiContext, UserPrincipal } from "./context.ts";
 import { implementApi, UUID_V7 } from "./implement.ts";
 import { mapsRouter } from "./maps.ts";
+import { feedRouter } from "./feed.ts";
 import { mediaRouter } from "./media.ts";
 import { problem } from "./problems.ts";
 import { invitesRouter, roomsRouter } from "./rooms.ts";
@@ -680,6 +681,7 @@ export const router = os.router({
     }),
   },
   games: {
+    feed: feedRouter,
     streamPage: os.games.streamPage.handler(({ context, input }) => {
       const { principal, services } = context;
       // The policy guarantees a verified user. This only narrows the type.

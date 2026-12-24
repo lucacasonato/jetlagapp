@@ -65,6 +65,7 @@ export const LOG_EVENTS = {
   ],
   "media.processed": ["mediaId", "outcome", "reason"],
   "media.process_failed": ["mediaId", "errorName", "attempt", "willRetry"],
+  "feed.media_ready_failed": ["mediaId", "errorName"],
   "media.purged": ["mediaId"],
   "media.purge_failed": ["mediaId", "errorName"],
   "media.worker.listening": ["host", "port"],

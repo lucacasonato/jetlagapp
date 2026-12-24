@@ -38,6 +38,7 @@ import { SimScheduler } from "../game/scheduler.ts";
 import { SimTime } from "../game/time-source.ts";
 import { openTestStorage } from "../game/testing.ts";
 import { Logger } from "../log.ts";
+import { StreamMediaAudience } from "../feed/read.ts";
 import { MediaService } from "../media/service.ts";
 import { MediaStore } from "../media/store.ts";
 import { PushService } from "../push/service.ts";
@@ -314,6 +315,11 @@ export class World {
       store: new MediaStore(storage.main),
       clock: sim.clock,
       partSize: 5 * 1024 * 1024,
+      // Files are as visible as the event that names them (SRV-11).
+      audience: new StreamMediaAudience(
+        storage.main,
+        (gameId, userId) => this.catchup.streamsOf(gameId, userId),
+      ),
     });
     const authenticator: Authenticator = {
       authenticate: async (request) => {

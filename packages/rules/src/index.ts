@@ -565,3 +565,57 @@ export type {
   UseInstant,
   WhenStale,
 } from "./delivery/freshness.ts";
+export {
+  chatSoftBlock,
+  decideFeed,
+  isEmoji,
+  SOFT_BLOCK_RULES,
+} from "./feed/engine.ts";
+export type { SoftBlock } from "./feed/engine.ts";
+export {
+  EDIT_WINDOW,
+  emptyFeed,
+  EVERYONE,
+  evolveFeedState,
+  FEED_EVENT_TYPES,
+  FEED_INTENT_TYPES,
+  feedVisibility,
+  MAX_LABEL_LENGTH,
+  MAX_MEDIA_PER_MESSAGE,
+  MAX_MENTIONS,
+  MAX_REACTIONS_PER_MESSAGE,
+  MAX_VOICE_DURATION,
+  parseChannel,
+  SEEKERS,
+  teamChannel,
+} from "./feed/state.ts";
+export type {
+  BodyKind,
+  ChannelRef,
+  EditedBody,
+  FeedChannel,
+  FeedEvent,
+  FeedEventType,
+  FeedIntent,
+  FeedMessage,
+  FeedPoint,
+  FeedState,
+  MediaRef,
+  MessageBody,
+  MessageId,
+  NewBody,
+  RichText,
+  SoftBlockOverride,
+} from "./feed/state.ts";
+export {
+  MAX_TEXT_LENGTH,
+  parseMarkdown,
+  plainText,
+  serialize as serializeMarkdown,
+} from "./feed/markdown.ts";
+export type {
+  Block,
+  Inline,
+  MarkdownProblem,
+  MarkdownResult,
+} from "./feed/markdown.ts";

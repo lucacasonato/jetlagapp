@@ -498,57 +498,87 @@ test(
   },
 );
 
-test("media is private: only the owner, then game members once committed", async (f) => {
-  const file = bytesOf(2_000, 25);
-  const thumb = bytesOf(500, 26);
-  const made = await create(f, file, { purpose: "answer_photo" }, thumb);
-  await put(f, made.thumb, thumb);
+/**
+ * A stand-in for the stream-based audience: the files that "an event names" are
+ * the ones in `visibleToSeeker`.
+ */
+const visibleToSeeker = new Set<string>();
+const seekerAudience = {
+  canSee: (userId: string, record: { id: string }) =>
+    Promise.resolve(userId === SEEKER && visibleToSeeker.has(record.id)),
+};
+
+test(
+  "media is private: only the owner, then members who can see its event",
+  async (f) => {
+    const file = bytesOf(2_000, 25);
+    const thumb = bytesOf(500, 26);
+    const made = await create(f, file, { purpose: "answer_photo" }, thumb);
+    await put(f, made.thumb, thumb);
+    await put(f, made.upload, file);
+    assertEquals((await complete(f, made.mediaId)).status, 200);
+    const path = `/v1/media/${made.mediaId}`;
+
+    // Not committed yet: a seeker can't see that it exists.
+    for (const user of [SEEKER, OTHER]) {
+      const res = await f.call("GET", path, { as: as(user) });
+      assertEquals(res.status, 404);
+      assertEquals(problemCode(res), "media.not_found");
+    }
+    assertEquals((await f.call("GET", path, { as: null })).status, 401);
+
+    // Resume and complete are for the owner only.
+    const resume = await f.call("GET", `${path}/upload`, { as: as(SEEKER) });
+    assertEquals(resume.status, 404);
+    const foreign = await complete(f, made.mediaId, [], SEEKER);
+    assertEquals(foreign.status, 404);
+
+    // An intent commits it. A member whose streams do not hold the event that
+    // names it still sees nothing: membership is not enough (05 §4.5).
+    f.service.markCommitted(made.mediaId, f.clock.now());
+    const unseen = await f.call("GET", path, { as: as(SEEKER) });
+    assertEquals(unseen.status, 404);
+    // Once the event is in the seeker's stream they see the record. They get
+    // nothing the client made, not the thumb either: it may carry GPS.
+    visibleToSeeker.add(made.mediaId);
+    const seeker = await f.call("GET", path, { as: as(SEEKER) });
+    assertEquals(seeker.status, 200);
+    assertEquals(seeker.body.thumb, null);
+    assertEquals(seeker.body.download, null);
+    assertEquals(seeker.body.status, "processing");
+    assertEquals(seeker.body.committedAt !== null, true);
+    const stranger = await f.call("GET", path, { as: as(OTHER) });
+    assertEquals(stranger.status, 404);
+
+    // Once the worker has processed it, members get the processed file.
+    const key = `media/${made.mediaId}/main.jpg`;
+    const processed = bytesOf(1_500, 27);
+    const loose = await f.storage.presignPut(key, {
+      expires: Temporal.Duration.from({ minutes: 5 }),
+    });
+    assertEquals((await put(f, loose, processed)).status, 200);
+    f.db.main.prepare(
+      "UPDATE media_objects SET status = 'ready', derived_keys_json = ? WHERE id = ?",
+    ).run(JSON.stringify({ main: key }), made.mediaId);
+    const ready = await f.call("GET", path, { as: as(SEEKER) });
+    assertEquals(ready.body.status, "ready");
+    const bytes = new Uint8Array(
+      await (await f.s3Fetch(ready.body.download.url)).arrayBuffer(),
+    );
+    assertEquals(sha256Hex(bytes), sha256Hex(processed));
+  },
+  { audience: seekerAudience },
+);
+
+test("without an audience nobody but the owner sees game media", async (f) => {
+  const file = bytesOf(1_000, 29);
+  const made = await create(f, file, { purpose: "evidence" });
   await put(f, made.upload, file);
   assertEquals((await complete(f, made.mediaId)).status, 200);
-  const path = `/v1/media/${made.mediaId}`;
-
-  // Not committed yet: a seeker can't see that it exists.
-  for (const user of [SEEKER, OTHER]) {
-    const res = await f.call("GET", path, { as: as(user) });
-    assertEquals(res.status, 404);
-    assertEquals(problemCode(res), "media.not_found");
-  }
-  assertEquals((await f.call("GET", path, { as: null })).status, 401);
-
-  // Resume and complete are for the owner only.
-  const resume = await f.call("GET", `${path}/upload`, { as: as(SEEKER) });
-  assertEquals(resume.status, 404);
-  const foreign = await complete(f, made.mediaId, [], SEEKER);
-  assertEquals(foreign.status, 404);
-
-  // An intent commits it. Seekers get nothing the client made, not the thumb
-  // either: it may carry GPS. They see "processing" until the worker is done.
   f.service.markCommitted(made.mediaId, f.clock.now());
-  const seeker = await f.call("GET", path, { as: as(SEEKER) });
-  assertEquals(seeker.status, 200);
-  assertEquals(seeker.body.thumb, null);
-  assertEquals(seeker.body.download, null);
-  assertEquals(seeker.body.status, "processing");
-  assertEquals(seeker.body.committedAt !== null, true);
-  const stranger = await f.call("GET", path, { as: as(OTHER) });
-  assertEquals(stranger.status, 404);
-
-  // Once the worker has processed it, members get the processed file.
-  const key = `media/${made.mediaId}/main.jpg`;
-  const processed = bytesOf(1_500, 27);
-  const loose = await f.storage.presignPut(key, {
-    expires: Temporal.Duration.from({ minutes: 5 }),
-  });
-  assertEquals((await put(f, loose, processed)).status, 200);
-  f.db.main.prepare(
-    "UPDATE media_objects SET status = 'ready', derived_keys_json = ? WHERE id = ?",
-  ).run(JSON.stringify({ main: key }), made.mediaId);
-  const ready = await f.call("GET", path, { as: as(SEEKER) });
-  assertEquals(ready.body.status, "ready");
-  const bytes = new Uint8Array(
-    await (await f.s3Fetch(ready.body.download.url)).arrayBuffer(),
-  );
-  assertEquals(sha256Hex(bytes), sha256Hex(processed));
+  const path = `/v1/media/${made.mediaId}`;
+  assertEquals((await f.call("GET", path, { as: as(SEEKER) })).status, 404);
+  assertEquals((await f.call("GET", path, { as: as(HIDER) })).status, 200);
 });
 
 test("creating media is checked against the game and the purpose", async (f) => {

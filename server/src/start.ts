@@ -21,12 +21,16 @@ import { MediaProcessor } from "./media/processor.ts";
 import { createMaps } from "./maps/mod.ts";
 import { PollLoop } from "./media/loop.ts";
 import { MediaRetention } from "./media/retention.ts";
+import { FeedReads, StreamMediaAudience } from "./feed/read.ts";
+import { FeedService } from "./feed/service.ts";
+import type { FeedGames } from "./feed/service.ts";
 import { MediaService } from "./media/service.ts";
 import { MediaStore } from "./media/store.ts";
 import { MediaWorkerClient } from "./media/worker-client.ts";
 import { PipelineClient } from "./maps/pipeline-client.ts";
 import type { RealtimeGateway, StreamCatchup } from "./realtime/mod.ts";
 import type { RoomService } from "./rooms/mod.ts";
+import type { MembershipLookup } from "./realtime/viewers.ts";
 import { createApp } from "./server.ts";
 import { SqliteClientErrorStore } from "./telemetry/mod.ts";
 import type { App, ReadinessCheck } from "./server.ts";
@@ -62,6 +66,13 @@ export function startServer(
     realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
     /** Rooms and invites. Without it their routes answer 503. */
     rooms?: RoomService;
+    /**
+     * Feed and chat (03 §6). Needs the games on the play machine and the
+     * roster lookup, so it comes with the game runtime (SRV-13). With it, the
+     * feed routes work, chat files follow their message and `media.ready` is
+     * sent when the worker finishes a file.
+     */
+    feed?: { games: FeedGames; members: MembershipLookup };
     /** Moves the sim clock through `/internal/dev/clock`. Only with `CLOCK=sim`. */
     sim?: SimTime;
     sink?: (line: string) => void;
@@ -134,7 +145,30 @@ export function startServer(
     : undefined;
   const mediaStore = options.storage && new MediaStore(options.storage.main);
   const media = s3 && mediaStore
-    ? new MediaService({ storage: s3, store: mediaStore, clock })
+    ? new MediaService({
+      storage: s3,
+      store: mediaStore,
+      clock,
+      // Game files are as visible as the event that names them. Without the
+      // realtime side nobody can be shown to belong to a game, so only the
+      // owner sees a file (fail closed).
+      ...(options.realtime && {
+        audience: new StreamMediaAudience(
+          options.storage!.main,
+          (gameId, userId) =>
+            options.realtime!.catchup.streamsOf(gameId, userId),
+        ),
+      }),
+    })
+    : undefined;
+  const feed = options.feed && media && mediaStore && options.storage
+    ? new FeedService({
+      games: options.feed.games,
+      members: options.feed.members,
+      reads: new FeedReads(options.storage.main),
+      clock,
+      media: { service: media, store: mediaStore },
+    })
     : undefined;
   // Uploaded files go to the media worker, and files past their deadline are
   // deleted (05 §3.4). Both run in this process; the CPU work does not.
@@ -147,6 +181,14 @@ export function startServer(
       storage: s3,
       clock,
       logger,
+      onReady: (file) => {
+        feed?.mediaReady(file.id).catch((error) =>
+          logger.warn("feed.media_ready_failed", {
+            mediaId: file.id,
+            errorName: error instanceof Error ? error.name : "unknown",
+          })
+        );
+      },
     })
     : undefined;
   const localOnly = config.appEnv === "local" || config.appEnv === "test";
@@ -214,6 +256,7 @@ export function startServer(
       ...(accountData && { accountData }),
       ...(options.rooms && { rooms: options.rooms }),
       ...(maps && { maps }),
+      ...(feed && { feed }),
     },
     ...(auth === undefined ? {} : { auth }),
   });

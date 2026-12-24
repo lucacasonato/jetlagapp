@@ -9,6 +9,7 @@ import {
   type GameEvent,
   gameVisibility,
   type Id,
+  type MessageId,
   NO_REVEALS,
   type PayloadOf,
   type RevealState,
@@ -633,6 +634,80 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
     disputeId: "d1" as Id<"Dispute">,
     outcome: "overturned",
     correctionId: "c1" as Id<"Correction">,
+  },
+  // Chat of the hider team: the text is a secret, and only their own streams
+  // carry it.
+  MessagePosted: {
+    messageId: "msg_1" as MessageId,
+    channel: "team:team_a",
+    recipients: [m("ada"), m("bo")],
+    author: m("ada"),
+    body: {
+      kind: "text",
+      text: "SECRET we are at Hauptbahnhof",
+      blocks: [{
+        t: "p",
+        c: [{ t: "text", v: "SECRET we are at Hauptbahnhof" }],
+      }],
+      mentions: [],
+    },
+    replyTo: null,
+    softBlockOverridden: null,
+  },
+  MessageEdited: {
+    messageId: "msg_1" as MessageId,
+    channel: "team:team_a",
+    recipients: [m("ada"), m("bo")],
+    author: m("ada"),
+    body: {
+      kind: "text",
+      text: "SECRET Hauptbahnhof, platform 4",
+      blocks: [{
+        t: "p",
+        c: [{ t: "text", v: "SECRET Hauptbahnhof, platform 4" }],
+      }],
+    },
+  },
+  MessageDeleted: {
+    messageId: "msg_1" as MessageId,
+    channel: "team:team_a",
+    recipients: [m("ada"), m("bo")],
+    author: m("ada"),
+  },
+  ReactionAdded: {
+    messageId: "msg_1" as MessageId,
+    channel: "team:team_a",
+    recipients: [m("ada"), m("bo")],
+    emoji: "👀",
+    by: m("bo"),
+  },
+  ReactionRemoved: {
+    messageId: "msg_1" as MessageId,
+    channel: "team:team_a",
+    recipients: [m("ada"), m("bo")],
+    emoji: "👀",
+    by: m("bo"),
+  },
+  ChannelRead: {
+    membershipId: m("bo"),
+    channel: "team:team_a",
+    upTo: "msg_1" as MessageId,
+  },
+  VoicePlayed: {
+    messageId: "msg_1" as MessageId,
+    by: m("bo"),
+    author: m("ada"),
+    notify: [m("bo"), m("ada")],
+  },
+  MediaReady: {
+    messageId: "msg_1" as MessageId,
+    channel: "team:team_a",
+    recipients: [m("ada"), m("bo")],
+    mediaId: "med_SECRET",
+    width: 640,
+    height: 480,
+    duration: null,
+    waveform: null,
   },
 };
 
