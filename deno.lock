@@ -2050,13 +2050,13 @@
       "apps/gallery": {
         "packageJson": {
           "dependencies": [
-            "npm:@axe-core/playwright@4.14.1",
             "npm:@playwright/test@1.66.1",
             "npm:@storybook/addon-a11y@11.1.0",
             "npm:@storybook/svelte-vite@11.1.0",
             "npm:@sveltejs/ts-content-mapper@0.2.2",
             "npm:@sveltejs/vite-plugin-svelte@7.4.0",
             "npm:@types/node@26.6.12",
+            "npm:axe-core@4.14.1",
             "npm:storybook@11.1.0",
             "npm:svelte-check@4.8.2",
             "npm:svelte@5.63.0",
@@ -2108,7 +2108,9 @@
             "npm:@orpc/client@1.17.4",
             "npm:@orpc/contract@1.17.4",
             "npm:@orpc/openapi-client@1.17.4",
+            "npm:@vitest/browser-playwright@5.1.2",
             "npm:fake-indexeddb@6.2.9",
+            "npm:playwright@1.66.1",
             "npm:zod@4.6.7"
           ]
         }
