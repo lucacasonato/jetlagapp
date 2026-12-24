@@ -73,6 +73,39 @@ write-only key, run `keygen`, keep the identity in the team password manager
 (two copies, never on Railway), and set the variables above on `backup` in
 production (and staging if wanted).
 
+## Account deletion and backups (05 §5.6)
+
+Deleting an account removes its personal data from `main.db`, `ephemeral.db` and
+the media bucket at once (`server/src/auth/data-inventory.ts` lists what happens
+to every column). Backups are copies of the past, so they still hold the account
+until they expire. The media bucket is not backed up, so no file outlives the
+deletion job.
+
+| Copy                           | Holds a deleted account for at most |
+| ------------------------------ | ----------------------------------- |
+| Litestream replica (`backups`) | 14 days (snapshot retention)        |
+| Railway volume backup, daily   | 6 days                              |
+| Railway volume backup, weekly  | 27 days                             |
+| Railway volume backup, monthly | 89 days                             |
+| Off-Railway nightly copy (age) | 30 days (`OFFSITE_RETENTION_DAYS`)  |
+
+The longest wait is 89 days, the monthly volume backup. The deletion email says
+"within three months" for that reason. Changing a retention above means changing
+that sentence in `messages/en/account.json`.
+
+**After any restore, deletions must be applied again.** A restored file may
+contain accounts that were deleted after the backup was taken. Before the
+restored server takes traffic, delete every user whose deletion is newer than
+the backup. The ids are in the `account.deleted` log lines (`userId` only, no
+personal data), which Railway keeps for 30 days. The `security_audit` rows of
+kind `account.deleted` in the live database are lost with it, so they cannot
+serve as the list.
+
+Known gap: a restore from the monthly volume backup (30 to 89 days old) can miss
+deletions that fell out of the log window. Closing it needs a list of deleted
+ids kept outside the database, for example an append-only object in the
+`backups` bucket. The ids are pseudonyms and hold no personal data.
+
 ## Runbooks
 
 **Volume lost or corrupted.** Railway volume backup: restore it from the

@@ -1,0 +1,7 @@
+{
+  "account.deletedPlayer.name": "Deleted player",
+  "account.email.deleted.subject": "Your account is deleted",
+  "account.email.deleted.body": "Your account is deleted. We removed your profile, sign-in methods, devices, photos and location data. Games you played keep your moves under the name Deleted player. Backup copies are overwritten within three months.",
+  "account.email.exportReady.subject": "Your data export is ready",
+  "account.email.exportReady.body": "Your export is ready. Open the app and go to your account to download it. The file is removed a week after it was made."
+}

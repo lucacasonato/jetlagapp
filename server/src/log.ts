@@ -94,6 +94,13 @@ export const LOG_EVENTS = {
     "errors",
   ],
   "entitlement.changed": ["userId", "product", "source", "change"],
+  "account.deleted": ["userId"],
+  "account.delete_done": ["userId", "media"],
+  "account.export_ready": ["userId", "exportId", "bytes"],
+  "account.export_failed": ["userId", "exportId", "errorName", "errorCode"],
+  "account.mail_failed": ["template", "errorName"],
+  "job.failed": ["kind", "attempt", "errorName"],
+  "job.runner_failed": ["errorName"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

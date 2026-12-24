@@ -107,6 +107,31 @@ export const zProfileUpdate = z.object({
 }).strict();
 export type ProfileUpdate = z.infer<typeof zProfileUpdate>;
 
+/** The answer to account deletion. Personal data is gone once this returns. */
+export const zAccountDeletion = z.object({ deletedAt: zInstant });
+export type AccountDeletion = z.infer<typeof zAccountDeletion>;
+
+export const EXPORT_STATUSES = [
+  "none",
+  "pending",
+  "ready",
+  "failed",
+  "expired",
+] as const;
+
+/**
+ * The latest data export of the signed-in user (05 §5.6). `download` is a
+ * short-lived link and only set while the archive is `ready`.
+ */
+export const zDataExport = z.object({
+  status: z.enum(EXPORT_STATUSES),
+  requestedAt: zInstant.nullable(),
+  /** When the archive is removed. */
+  expiresAt: zInstant.nullable(),
+  download: z.object({ url: z.string(), expiresAt: zInstant }).nullable(),
+});
+export type DataExport = z.infer<typeof zDataExport>;
+
 export const zDevice = z.object({
   deviceId: z.string(),
   platform: zPlatform,
