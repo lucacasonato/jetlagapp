@@ -1,0 +1,85 @@
+// Sign-in of the admin CLI with a device code (RFC 8628 style) and the admin
+// session it gets (05 §5.4, §6.6). The CLI shows a short code. An admin who is
+// signed in with a fresh passkey or email code approves it. The CLI then trades
+// its secret device code for a short-lived access token that only reaches
+// admin routes.
+import { zDuration, zInstant } from "@jetlag/time";
+import { z } from "zod";
+import { problemErrors, route } from "./contract.ts";
+import { ADMIN_SCOPES } from "./policy.ts";
+
+export const zAdminDeviceStart = z.object({
+  /** Secret. Only the CLI that asked for it can trade it for a token. */
+  deviceCode: z.string(),
+  /** Shown to the person, who types it where they approve. `ABCD-EFGH`. */
+  userCode: z.string(),
+  expiresAt: zInstant,
+  /** The shortest time between two polls. */
+  interval: zDuration,
+});
+export type AdminDeviceStart = z.infer<typeof zAdminDeviceStart>;
+
+export const zAdminToken = z.object({
+  accessToken: z.string(),
+  accessExpiresAt: zInstant,
+  scopes: z.array(z.enum(ADMIN_SCOPES)),
+});
+export type AdminToken = z.infer<typeof zAdminToken>;
+
+export const adminAuthRoutes = {
+  deviceStart: route({
+    method: "POST",
+    path: "/v1/auth/admin/device",
+    summary: "Start a device-code sign-in for the admin CLI",
+    tags: ["admin"],
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    secretOutput: true,
+    output: zAdminDeviceStart,
+    errors: problemErrors("rate_limit.exceeded", "server.unavailable"),
+  }),
+  deviceToken: route({
+    method: "POST",
+    path: "/v1/auth/admin/device/token",
+    summary: "Poll for the admin session of an approved device code",
+    tags: ["admin"],
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    secretOutput: true,
+    input: z.object({ deviceCode: z.string().max(100) }),
+    output: zAdminToken,
+    errors: problemErrors(
+      "auth.device_pending",
+      "auth.device_slow_down",
+      "auth.device_expired",
+      "rate_limit.exceeded",
+    ),
+  }),
+  deviceApprove: route({
+    method: "POST",
+    path: "/v1/auth/admin/device/approve",
+    summary: "Approve the device code that the CLI shows",
+    tags: ["admin"],
+    // Only a signed-in admin who passed a step-up in the last 5 minutes.
+    policy: {
+      kind: "user",
+      verified: true,
+      stepUp: true,
+      rateLimit: "user.default",
+    },
+    input: z.object({ userCode: z.string().max(40) }),
+    output: z.object({ approved: z.literal(true) }),
+    errors: problemErrors(
+      "auth.step_up_required",
+      "auth.forbidden",
+      "auth.device_code_invalid",
+      "auth.device_expired",
+    ),
+  }),
+  logout: route({
+    method: "POST",
+    path: "/admin/auth/logout",
+    summary: "End the admin session of the CLI",
+    tags: ["admin"],
+    policy: { kind: "admin", scope: "any" },
+    output: z.object({}),
+  }),
+};

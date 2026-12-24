@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import type { AdminEventWire, AdminGameWire } from "@jetlag/api";
 import { commitSeed, seedToHex } from "@jetlag/rules";
 import { run } from "../cli.ts";
+import type { StoredLogin, TokenStore } from "../auth/store.ts";
 import type { CliDeps } from "../common.ts";
 import { canonical, decodeJson, differences, encodeJson } from "./codec.ts";
 import type { FoldMachine } from "./machines.ts";
@@ -218,13 +219,31 @@ Deno.test("seed: the reveal must match the commitment in GameStarted", () => {
 
 // -- The command line ------------------------------------------------------
 
+const SESSION: StoredLogin = {
+  accessToken: "tok",
+  accessExpiresAt: "2026-12-23T14:00:00Z",
+  scopes: ["games"],
+};
+
+/** Keeps the same login for every server, or none. */
+function memoryStore(login: StoredLogin | null): TokenStore {
+  return {
+    get: () => Promise.resolve(login),
+    set: () => Promise.resolve("file"),
+    delete: () => Promise.resolve(),
+  };
+}
+
 function deps(over: Partial<CliDeps> = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const calls: string[] = [];
   const cliDeps: CliDeps = {
-    env: (name) => ({ JETLAG_ADMIN_TOKEN: "tok" })[name],
+    env: () => undefined,
     readFile: () => Promise.reject(new Deno.errors.NotFound()),
+    tokens: memoryStore(SESSION),
+    now: () => Temporal.Instant.from("2026-12-23T10:00:00Z"),
+    sleep: () => Promise.resolve(),
     fetch: (input, init) => {
       const url = new URL(String(input));
       calls.push(`${init?.method} ${url.pathname}${url.search}`);
@@ -246,15 +265,17 @@ function deps(over: Partial<CliDeps> = {}) {
   return { cliDeps, out, err, calls };
 }
 
-Deno.test("cli: a missing game id, command or token is a usage error", async () => {
+Deno.test("cli: a missing game id, command or session is a usage error", async () => {
   const t = deps();
   assertEquals(await run(["game", "replay"], t.cliDeps), 2);
   assertEquals(await run(["game", "nope", "gam_1"], t.cliDeps), 2);
   assertEquals(await run(["other"], t.cliDeps), 2);
-  const noToken = deps({ env: () => undefined });
-  assertEquals(await run(["game", "replay", "gam_1"], noToken.cliDeps), 2);
-  assertEquals(noToken.err, ["error: set JETLAG_ADMIN_TOKEN"]);
-  assertEquals(noToken.calls, []);
+  const signedOut = deps({ tokens: memoryStore(null) });
+  assertEquals(await run(["game", "replay", "gam_1"], signedOut.cliDeps), 2);
+  assertEquals(signedOut.err, [
+    "error: not signed in. run: deno task admin login --env local",
+  ]);
+  assertEquals(signedOut.calls, []);
 });
 
 Deno.test("cli: problems of the server are printed as codes", async () => {
@@ -268,10 +289,7 @@ Deno.test("cli: --env reads the URL of that environment, https only", async () =
   const seen: string[] = [];
   const t = deps({
     env: (name) =>
-      ({
-        JETLAG_ADMIN_TOKEN: "tok",
-        JETLAG_ADMIN_URL_STAGING: "https://staging.example",
-      })[name],
+      ({ JETLAG_ADMIN_URL_STAGING: "https://staging.example" })[name],
     fetch: (input) => {
       seen.push(String(input));
       return Promise.resolve(

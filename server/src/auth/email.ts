@@ -256,6 +256,102 @@ export class EmailSignIn {
     input: VerifyInput,
     ipPrefix: string | null,
   ): Promise<SignedInUser> {
+    const { db, clock } = this.#o;
+    const { row, now } = await this.#redeem(input, ipPrefix);
+
+    // Consume and find or create the user in one step. If another request
+    // got there first, the update changes no row and this one fails.
+    const user = transaction(db, () => {
+      const consumed = db.prepare(
+        `UPDATE verification_challenges SET consumed_at = ?
+         WHERE id = ? AND consumed_at IS NULL`,
+      ).run(instantToDb(now), row.id);
+      if (consumed.changes !== 1) return null;
+      return this.#userFor(row, now, ipPrefix);
+    });
+    if (user === null) throw new SignInError("code_expired");
+
+    const session = await this.#o.sessions.createSession(
+      user.userId,
+      input.device,
+      input.client,
+      "email",
+    );
+    const passkeys = db.prepare(
+      "SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?",
+    ).get(user.userId) as { n: number };
+    writeAudit(db, {
+      at: clock.now(),
+      userId: user.userId,
+      kind: "email.verified",
+      ipPrefix,
+      details: { via: input.code !== undefined ? "code" : "link" },
+    });
+    this.#o.logger?.info("auth.sign_in", {
+      userId: user.userId,
+      method: input.code !== undefined ? "email_code" : "email_link",
+      isNewUser: user.isNew,
+    });
+    return {
+      session,
+      isNewUser: user.isNew,
+      hasPasskey: passkeys.n > 0,
+    };
+  }
+
+  /**
+   * Step-up: checks the code or link token of a challenge for an address of
+   * the signed-in user and marks the session as freshly authenticated.
+   * Returns until when that counts. A challenge for any other address fails
+   * like an unknown one and is left alone.
+   */
+  async stepUp(
+    input: {
+      challengeId: string;
+      code?: string | undefined;
+      linkToken?: string | undefined;
+      userId: string;
+      sessionId: string;
+    },
+    ipPrefix: string | null,
+  ): Promise<Temporal.Instant> {
+    const { db } = this.#o;
+    const { row, now } = await this.#redeem(input, ipPrefix, input.userId);
+    const consumed = db.prepare(
+      `UPDATE verification_challenges SET consumed_at = ?
+       WHERE id = ? AND consumed_at IS NULL`,
+    ).run(instantToDb(now), row.id);
+    if (consumed.changes !== 1) throw new SignInError("code_expired");
+    const validUntil = this.#o.sessions.recordStrongAuth(
+      input.sessionId,
+      input.userId,
+      "email",
+    );
+    if (validUntil === null) throw new SignInError("code_expired");
+    writeAudit(db, {
+      at: now,
+      userId: input.userId,
+      kind: "email.step_up",
+      ipPrefix,
+      details: { via: input.code !== undefined ? "code" : "link" },
+    });
+    return validUntil;
+  }
+
+  /**
+   * Applies the limits and checks the code or link token of a challenge,
+   * without consuming it. With `onlyUser`, the challenge must be for a
+   * verified address of that user.
+   */
+  async #redeem(
+    input: {
+      challengeId: string;
+      code?: string | undefined;
+      linkToken?: string | undefined;
+    },
+    ipPrefix: string | null,
+    onlyUser?: string,
+  ): Promise<{ row: ChallengeRow; now: Temporal.Instant }> {
     const { db, clock, hasher } = this.#o;
     await this.#limitVerify(ipPrefix);
     if (!CHALLENGE_ID.test(input.challengeId)) {
@@ -264,6 +360,13 @@ export class EmailSignIn {
     const now = clock.now();
     let row = this.#row(input.challengeId);
     if (row === undefined) throw new SignInError("code_expired");
+    if (onlyUser !== undefined) {
+      const own = db.prepare(
+        `SELECT 1 FROM user_contacts WHERE user_id = ? AND kind = 'email'
+         AND value_normalized = ? AND verified_at IS NOT NULL`,
+      ).get(onlyUser, row.contact_normalized);
+      if (own === undefined) throw new SignInError("code_expired");
+    }
     const addr = await hasher.hex("addr", row.contact_normalized);
     this.#limit(
       [[`verifyaddr:${addr}`, { count: 10, window: hours(1) }]],
@@ -284,44 +387,7 @@ export class EmailSignIn {
     } else {
       throw new SignInError("code_invalid", 0);
     }
-
-    // Consume and find or create the user in one step. If another request
-    // got there first, the update changes no row and this one fails.
-    const user = transaction(db, () => {
-      const consumed = db.prepare(
-        `UPDATE verification_challenges SET consumed_at = ?
-         WHERE id = ? AND consumed_at IS NULL`,
-      ).run(instantToDb(now), row.id);
-      if (consumed.changes !== 1) return null;
-      return this.#userFor(row, now, ipPrefix);
-    });
-    if (user === null) throw new SignInError("code_expired");
-
-    const session = await this.#o.sessions.createSession(
-      user.userId,
-      input.device,
-      input.client,
-    );
-    const passkeys = db.prepare(
-      "SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?",
-    ).get(user.userId) as { n: number };
-    writeAudit(db, {
-      at: now,
-      userId: user.userId,
-      kind: "email.verified",
-      ipPrefix,
-      details: { via: input.code !== undefined ? "code" : "link" },
-    });
-    this.#o.logger?.info("auth.sign_in", {
-      userId: user.userId,
-      method: input.code !== undefined ? "email_code" : "email_link",
-      isNewUser: user.isNew,
-    });
-    return {
-      session,
-      isNewUser: user.isNew,
-      hasPasskey: passkeys.n > 0,
-    };
+    return { row, now };
   }
 
   #row(id: string): ChallengeRow | undefined {

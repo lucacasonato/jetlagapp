@@ -329,6 +329,8 @@ export class World {
           emailVerified: true,
           entitlements: [],
           adminScopes: [],
+          sessionScope: "user",
+          strongAuthAt: null,
         };
       },
     };

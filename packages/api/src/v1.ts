@@ -20,7 +20,8 @@ import { defineContract, problemErrors, route } from "./contract.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
-import { emailRoutes, passkeyRoutes } from "./auth.ts";
+import { emailRoutes, passkeyRoutes, stepUpRoutes } from "./auth.ts";
+import { adminAuthRoutes } from "./admin-auth.ts";
 import {
   adminUnlockRoutes,
   entitlementRoutes,
@@ -82,10 +83,12 @@ export const contract = defineContract({
         errors: problemErrors("route.not_found"),
       }),
     },
+    auth: adminAuthRoutes,
   },
   auth: {
     email: emailRoutes,
     passkey: passkeyRoutes,
+    stepUp: stepUpRoutes,
     socialNonce: route({
       method: "POST",
       path: "/v1/auth/social/nonce",
@@ -223,8 +226,14 @@ export const contract = defineContract({
       path: "/v1/me",
       summary: "Delete the account and its personal data",
       tags: ["me"],
-      policy: { kind: "user", verified: true, rateLimit: "user.default" },
+      policy: {
+        kind: "user",
+        verified: true,
+        rateLimit: "user.default",
+        stepUp: true,
+      },
       output: zAccountDeletion,
+      errors: problemErrors("auth.step_up_required"),
     }),
     export: {
       request: route({

@@ -5,7 +5,7 @@
 // is checked against the `sessions` row.
 import type { DatabaseSync } from "node:sqlite";
 import type { Clock } from "@jetlag/time";
-import type { Platform } from "@jetlag/api";
+import { type Platform, STEP_UP_MAX_AGE, type StepUpMethod } from "@jetlag/api";
 import { instantFromDb, instantToDb } from "../db/time.ts";
 import { transaction } from "../db/transaction.ts";
 import type { Logger } from "../log.ts";
@@ -34,6 +34,12 @@ export const ACCESS_TTL: Temporal.Duration = Temporal.Duration.from({
 export const REFRESH_TTL: Temporal.Duration = hours(60 * 24);
 /** Counted from sign-in. A session never lives longer. */
 export const SESSION_MAX_AGE: Temporal.Duration = hours(180 * 24);
+/** How long a passkey or email-code sign-in counts as fresh (05 §5.4). */
+export const STEP_UP_WINDOW: Temporal.Duration = Temporal.Duration.from(
+  STEP_UP_MAX_AGE,
+);
+/** The admin CLI session lives this long. It cannot be refreshed. */
+export const ADMIN_SESSION_TTL: Temporal.Duration = hours(4);
 /** A retry with the same idempotency key gets the same answer this long. */
 export const REPLAY_WINDOW: Temporal.Duration = Temporal.Duration.from({
   minutes: 2,
@@ -81,6 +87,18 @@ export interface AccessGrant {
   userId: string;
   deviceId: string | null;
   emailVerified: boolean;
+  /** `admin` is the session of the admin CLI: admin routes only. */
+  scope: "user" | "admin";
+  /** The last passkey or email-code sign-in of this session. */
+  strongAuthAt: Temporal.Instant | null;
+}
+
+/** An admin CLI session. It has an access token and no refresh token. */
+export interface IssuedAdminSession {
+  sessionId: string;
+  userId: string;
+  accessToken: string;
+  accessExpiresAt: Temporal.Instant;
 }
 
 export type RevokeReason =
@@ -88,7 +106,9 @@ export type RevokeReason =
   | "device_revoked"
   | "refresh_reuse"
   | "replaced"
-  | "account";
+  | "account"
+  | "admin_logout"
+  | "admin_disabled";
 
 export interface RevokedSession {
   sessionId: string;
@@ -129,12 +149,15 @@ interface SessionRow {
   access_expires_at: string | null;
   verified_at: string | null;
   deleted_at: string | null;
+  scope: "user" | "admin";
+  strong_auth_at: string | null;
 }
 
 const SESSION_SELECT = `
   SELECT s.id, s.user_id, s.device_id, s.refresh_hash, s.refresh_family,
          s.created_at, s.expires_at, s.revoked_at, s.access_hash,
-         s.access_expires_at, u.verified_at, u.deleted_at
+         s.access_expires_at, s.scope, s.strong_auth_at, u.verified_at,
+         u.deleted_at
   FROM sessions s JOIN users u ON u.id = s.user_id
   WHERE s.id = ?`;
 
@@ -166,11 +189,16 @@ export class SessionService {
    * Starts a session for a user who has just proved who they are. The sign-in
    * methods (AUTH-02, AUTH-03) call this and nothing else makes sessions. A
    * device that already has a session here is signed out of it first.
+   *
+   * `strongAuth` names the passkey or email code that was just checked. The
+   * session then counts as freshly authenticated (step-up). Social sign-in
+   * passes nothing.
    */
   async createSession(
     userId: string,
     device: DeviceInfo,
     client: ClientInfo = {},
+    strongAuth?: StepUpMethod,
   ): Promise<IssuedSession> {
     const sessionId = newId("ses");
     const accessSecret = newSecret();
@@ -247,8 +275,9 @@ export class SessionService {
       this.#db.prepare(
         `INSERT INTO sessions (id, user_id, device_id, refresh_hash,
            refresh_family, created_at, last_used_at, expires_at, ip_prefix,
-           user_agent_summary, access_hash, access_expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           user_agent_summary, access_hash, access_expires_at,
+           strong_auth_at, strong_auth_method)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         sessionId,
         userId,
@@ -262,6 +291,8 @@ export class SessionService {
         client.userAgentSummary?.slice(0, 200) ?? null,
         accessHash,
         instantToDb(accessExpiresAt),
+        strongAuth === undefined ? null : at,
+        strongAuth ?? null,
       );
       this.#audit(now, userId, "session.created", client, {
         sessionId,
@@ -318,7 +349,103 @@ export class SessionService {
       userId: row.user_id,
       deviceId: row.device_id,
       emailVerified: row.verified_at !== null,
+      scope: row.scope,
+      strongAuthAt: row.strong_auth_at === null
+        ? null
+        : instantFromDb(row.strong_auth_at),
     };
+  }
+
+  /**
+   * Notes that the session just proved who it is with a passkey or an email
+   * code. Returns until when that counts, or `null` if the session is gone
+   * or is not a plain user session of this user.
+   */
+  recordStrongAuth(
+    sessionId: string,
+    userId: string,
+    method: StepUpMethod,
+  ): Temporal.Instant | null {
+    const now = this.#clock.now();
+    const changed = this.#db.prepare(
+      `UPDATE sessions SET strong_auth_at = ?, strong_auth_method = ?
+       WHERE id = ? AND user_id = ? AND scope = 'user' AND revoked_at IS NULL`,
+    ).run(instantToDb(now), method, sessionId, userId);
+    if (changed.changes !== 1) return null;
+    this.#audit(now, userId, "session.step_up", {}, { sessionId, method });
+    return now.add(STEP_UP_WINDOW);
+  }
+
+  /**
+   * Starts the session of an approved admin CLI. It reaches admin routes
+   * only, has no device and no refresh token, and ends after
+   * `ADMIN_SESSION_TTL`. The caller has checked that the user is an active
+   * admin and that the approval was a step-up.
+   */
+  async createAdminSession(userId: string): Promise<IssuedAdminSession> {
+    const sessionId = newId("ses");
+    const accessSecret = newSecret();
+    // Nobody knows this secret, so the refresh token cannot be formed.
+    const [accessHash, refreshHash] = await Promise.all([
+      hashSecret(accessSecret),
+      hashSecret(newSecret()),
+    ]);
+    const now = this.#clock.now();
+    const at = instantToDb(now);
+    const expiresAt = now.add(ADMIN_SESSION_TTL);
+    transaction(this.#db, () => {
+      const user = this.#db.prepare(
+        "SELECT deleted_at FROM users WHERE id = ?",
+      ).get(userId) as { deleted_at: string | null } | undefined;
+      if (user === undefined || user.deleted_at !== null) {
+        throw new SessionError("user_not_found");
+      }
+      this.#db.prepare(
+        `INSERT INTO sessions (id, user_id, device_id, refresh_hash,
+           refresh_family, created_at, last_used_at, expires_at, access_hash,
+           access_expires_at, scope)
+         VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 'admin')`,
+      ).run(
+        sessionId,
+        userId,
+        refreshHash,
+        sessionId,
+        at,
+        at,
+        instantToDb(expiresAt),
+        accessHash,
+        instantToDb(expiresAt),
+      );
+      this.#audit(now, userId, "session.created", {}, {
+        sessionId,
+        scope: "admin",
+      });
+    });
+    return {
+      sessionId,
+      userId,
+      accessToken: formatToken("access", sessionId, accessSecret),
+      accessExpiresAt: expiresAt,
+    };
+  }
+
+  /** Ends the admin CLI sessions of a user (all, or just one). */
+  revokeAdminSessions(
+    userId: string,
+    reason: "admin_logout" | "admin_disabled",
+    sessionId?: string,
+  ): number {
+    const now = this.#clock.now();
+    const revoked = transaction(this.#db, () =>
+      this.#revokeWhere(
+        "user_id = ? AND scope = 'admin' AND id = COALESCE(?, id)",
+        [userId, sessionId ?? null],
+        reason,
+        now,
+        false,
+      ));
+    this.#notify(revoked);
+    return revoked.length;
   }
 
   /**
@@ -647,7 +774,7 @@ export class SessionService {
   /** Revokes the active sessions matching `where`. Must run in a transaction. */
   #revokeWhere(
     where: string,
-    params: (string | number)[],
+    params: (string | number | null)[],
     reason: RevokeReason,
     now: Temporal.Instant,
     forgetPush: boolean,

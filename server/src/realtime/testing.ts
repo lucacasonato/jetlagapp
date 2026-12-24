@@ -325,6 +325,8 @@ export async function harness(
             emailVerified: true,
             entitlements: [],
             adminScopes: [],
+            sessionScope: "user",
+            strongAuthAt: null,
           };
         },
       };

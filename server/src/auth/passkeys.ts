@@ -199,6 +199,7 @@ export class PasskeyService {
     };
   }
 
+  /** Signs in with a passkey assertion. The session counts as freshly authenticated. */
   async authenticate(
     input: {
       challengeId: string;
@@ -208,13 +209,78 @@ export class PasskeyService {
     },
     ipPrefix: string | null,
   ): Promise<SignedInUser> {
+    const { db, clock } = this.#o;
+    const { userId, passkeyId } = await this.#assertion(input, ipPrefix);
+    const now = clock.now();
+    const session = await this.#o.sessions.createSession(
+      userId,
+      input.device,
+      input.client,
+      "passkey",
+    );
+    writeAudit(db, {
+      at: now,
+      userId,
+      kind: "passkey.signed_in",
+      ipPrefix,
+      details: { passkeyId },
+    });
+    this.#o.logger?.info("auth.sign_in", {
+      userId,
+      method: "passkey",
+      isNewUser: false,
+    });
+    return { session, isNewUser: false, hasPasskey: true };
+  }
+
+  /**
+   * Step-up: checks an assertion of a passkey that belongs to `userId` and
+   * marks the session as freshly authenticated. Returns until when that
+   * counts. The options come from `authenticationOptions`.
+   */
+  async stepUp(
+    input: {
+      challengeId: string;
+      response: Record<string, unknown>;
+      userId: string;
+      sessionId: string;
+    },
+    ipPrefix: string | null,
+  ): Promise<Temporal.Instant> {
+    const { db, clock } = this.#o;
+    const { passkeyId } = await this.#assertion(input, ipPrefix, input.userId);
+    const validUntil = this.#o.sessions.recordStrongAuth(
+      input.sessionId,
+      input.userId,
+      "passkey",
+    );
+    if (validUntil === null) throw new PasskeyError();
+    writeAudit(db, {
+      at: clock.now(),
+      userId: input.userId,
+      kind: "passkey.step_up",
+      ipPrefix,
+      details: { passkeyId },
+    });
+    return validUntil;
+  }
+
+  /**
+   * Checks the assertion against the stored passkey and counts it. With
+   * `onlyUser`, a passkey of anyone else fails like an unknown one.
+   */
+  async #assertion(
+    input: { challengeId: string; response: Record<string, unknown> },
+    ipPrefix: string | null,
+    onlyUser?: string,
+  ): Promise<{ userId: string; passkeyId: string }> {
     const { db, clock, rp } = this.#o;
     const challenge = this.#takeChallenge(input.challengeId, "authenticate");
     const now = clock.now();
     const fail = (): never => {
       writeAudit(db, {
         at: now,
-        userId: null,
+        userId: onlyUser ?? null,
         kind: "passkey.failed",
         ipPrefix,
       });
@@ -230,7 +296,9 @@ export class PasskeyService {
        FROM passkeys p JOIN users u ON u.id = p.user_id WHERE p.id = ?`,
     ).get(credentialId) as PasskeyRow | undefined;
     if (
-      row === undefined || row.deleted_at !== null || row.verified_at === null
+      row === undefined || row.deleted_at !== null ||
+      row.verified_at === null ||
+      (onlyUser !== undefined && row.user_id !== onlyUser)
     ) {
       return fail();
     }
@@ -272,25 +340,7 @@ export class PasskeyService {
       `UPDATE passkeys SET sign_count = ?, backup_state = ?, last_used_at = ?
        WHERE id = ?`,
     ).run(newCounter, credentialBackedUp ? 1 : 0, instantToDb(now), row.id);
-
-    const session = await this.#o.sessions.createSession(
-      row.user_id,
-      input.device,
-      input.client,
-    );
-    writeAudit(db, {
-      at: now,
-      userId: row.user_id,
-      kind: "passkey.signed_in",
-      ipPrefix,
-      details: { passkeyId: row.id },
-    });
-    this.#o.logger?.info("auth.sign_in", {
-      userId: row.user_id,
-      method: "passkey",
-      isNewUser: false,
-    });
-    return { session, isNewUser: false, hasPasskey: true };
+    return { userId: row.user_id, passkeyId: row.id };
   }
 
   #storeChallenge(

@@ -8,7 +8,6 @@ import {
   zImportRow,
 } from "@jetlag/api";
 import { run as runCli } from "../../../tools/admin-cli/src/unlock/cli.ts";
-import type { Authenticator } from "../api/context.ts";
 import { createApiHandler, MemoryIdempotencyStore } from "../api/mod.ts";
 import {
   createTestRouter,
@@ -77,21 +76,9 @@ function setup(options: { unlock?: boolean } = {}) {
   const auth = options.unlock === false
     ? createAuth({ db: t.storage.main, clock: t.clock, logger: t.logger })
     : t.auth;
-  // Stands in for the admin scopes until the ADM task: a header grants them.
-  const authenticator: Authenticator = {
-    async authenticate(request) {
-      const principal = await auth.authenticator.authenticate(request);
-      if (
-        principal?.kind === "user" && request.headers.has("x-test-admin")
-      ) {
-        return { ...principal, adminScopes: ["unlock"] };
-      }
-      return principal;
-    },
-  };
   const app = createApp({
     logger: t.logger,
-    auth: { ...auth, authenticator },
+    auth,
     api: { clock: t.clock, trustedProxyHops: 1 },
   });
 
@@ -101,7 +88,6 @@ function setup(options: { unlock?: boolean } = {}) {
     path: string,
     options: {
       body?: unknown;
-      admin?: boolean;
       ip?: string;
       key?: string;
     } = {},
@@ -110,12 +96,14 @@ function setup(options: { unlock?: boolean } = {}) {
     if (who !== null) {
       // Access tokens last 15 minutes. Tests move the clock further than
       // that, so every call signs in again.
-      const session = await auth.sessions.createSession(who, {
-        platform: "ios",
-      });
+      const session = await auth.sessions.createSession(
+        who,
+        { platform: "ios" },
+        {},
+        "email",
+      );
       headers.set("authorization", `Bearer ${session.accessToken}`);
     }
-    if (options.admin) headers.set("x-test-admin", "1");
     if (options.ip !== undefined) headers.set("x-forwarded-for", options.ip);
     if (method !== "GET") headers.set("idempotency-key", options.key ?? key());
     if (options.body !== undefined) {
@@ -140,11 +128,17 @@ function setup(options: { unlock?: boolean } = {}) {
     });
   }
 
-  function newAdmin(): string {
+  function newAdmin(scopes: readonly string[] = ["unlock"]): string {
     const userId = newUser("Admin");
     t.storage.main.prepare(
-      "INSERT INTO admin_users (id, user_id, created_at) VALUES (?, ?, ?)",
-    ).run(`adm_${userId}`, userId, "2026-12-23T10:00:00.000Z");
+      `INSERT INTO admin_users (id, user_id, created_at, scopes_json)
+       VALUES (?, ?, ?, ?)`,
+    ).run(
+      `adm_${userId}`,
+      userId,
+      "2026-12-23T10:00:00.000Z",
+      JSON.stringify(scopes),
+    );
     return userId;
   }
 
@@ -154,7 +148,6 @@ function setup(options: { unlock?: boolean } = {}) {
     over: { edition?: Record<string, unknown>; rows?: unknown[] } = {},
   ): Promise<ImportReport> {
     const res = await call(admin, "POST", "/admin/unlock/imports", {
-      admin: true,
       body: {
         edition: editionJson(over.edition),
         rows: over.rows ?? rows(),
@@ -168,7 +161,7 @@ function setup(options: { unlock?: boolean } = {}) {
       `/admin/unlock/editions/${
         (over.edition?.["id"] as string) ?? "test-en-1"
       }/state`,
-      { admin: true, body: { active: true } },
+      { body: { active: true } },
     );
     assertEquals(on.status, 200, await on.clone().text());
     return report;
@@ -243,7 +236,6 @@ Deno.test("a dry run reports the diff and writes nothing", async () => {
   const s = setup();
   const admin = s.newAdmin();
   const res = await s.call(admin, "POST", "/admin/unlock/imports", {
-    admin: true,
     body: { edition: editionJson(), rows: rows(5), dryRun: true },
   });
   assertEquals(res.status, 200);
@@ -335,7 +327,6 @@ Deno.test("re-importing diffs: unchanged, changed, retired, reactivated", async 
 
   const again = async (list: unknown[], dryRun = false) => {
     const res = await s.call(admin, "POST", "/admin/unlock/imports", {
-      admin: true,
       body: { edition: editionJson(), rows: list, dryRun },
     });
     assertEquals(res.status, 200, await res.clone().text());
@@ -453,7 +444,6 @@ Deno.test("invalid rows are refused and the report names them without answers", 
     { ...rows(1)[0]!, page: 6, component: "poster" },
   ];
   const dry = await s.call(admin, "POST", "/admin/unlock/imports", {
-    admin: true,
     body: { edition: editionJson(), rows: bad, dryRun: true },
   });
   assertEquals(dry.status, 200);
@@ -467,7 +457,6 @@ Deno.test("invalid rows are refused and the report names them without answers", 
   assertFalse(JSON.stringify(report).includes("two words"));
 
   const real = await s.call(admin, "POST", "/admin/unlock/imports", {
-    admin: true,
     body: { edition: editionJson(), rows: bad },
   });
   assertEquals(real.status, 422);
@@ -487,7 +476,6 @@ Deno.test("an edition keeps its product and language", async () => {
   await s.seedBank(admin);
   for (const over of [{ product: "exp1" }, { language: "de" }]) {
     const res = await s.call(admin, "POST", "/admin/unlock/imports", {
-      admin: true,
       body: { edition: editionJson(over), rows: rows() },
     });
     assertEquals(res.status, 409);
@@ -506,23 +494,24 @@ Deno.test("only an admin with the unlock scope can use the admin routes", async 
     (await problemOf(await s.call(null, "POST", path, { body }))).code,
     "auth.unauthenticated",
   );
-  // No scope.
+  // An admin with another scope.
+  const other = s.newAdmin(["deploy"]);
   assertEquals(
-    (await problemOf(await s.call(admin, "POST", path, { body }))).code,
+    (await problemOf(await s.call(other, "POST", path, { body }))).code,
     "auth.forbidden",
   );
-  // The scope without an admin account behind it.
+  // No admin account.
   assertEquals(
-    (await problemOf(await s.call(user, "POST", path, { body, admin: true })))
+    (await problemOf(await s.call(user, "POST", path, { body })))
       .code,
     "auth.forbidden",
   );
   assertEquals(
-    (await s.call(admin, "POST", path, { body, admin: true })).status,
+    (await s.call(admin, "POST", path, { body })).status,
     200,
   );
   assertEquals(
-    (await s.call(admin, "GET", "/admin/unlock/editions/x-1/entries"))
+    (await s.call(user, "GET", "/admin/unlock/editions/x-1/entries"))
       .status,
     403,
   );
@@ -532,12 +521,10 @@ Deno.test("an edition needs enough entries before it can be switched on", async 
   const s = setup();
   const admin = s.newAdmin();
   await s.call(admin, "POST", "/admin/unlock/imports", {
-    admin: true,
     body: { edition: editionJson(), rows: rows(2) },
   });
   const state = (active: boolean) =>
     s.call(admin, "POST", "/admin/unlock/editions/test-en-1/state", {
-      admin: true,
       body: { active },
     });
   const refused = await state(true);
@@ -554,7 +541,6 @@ Deno.test("an edition needs enough entries before it can be switched on", async 
   );
   assertEquals(
     (await s.call(admin, "POST", "/admin/unlock/editions/nope-1/state", {
-      admin: true,
       body: { active: true },
     })).status,
     404,
@@ -571,7 +557,7 @@ Deno.test("retire and activate change single entries and are audited", async () 
     admin,
     "POST",
     "/admin/unlock/editions/test-en-1/entries/retire",
-    { admin: true, body: { entries: [entry], reason: "leaked" } },
+    { body: { entries: [entry], reason: "leaked" } },
   );
   assertEquals(await retired.json(), { changed: 1 });
   const row = s.t.storage.main.prepare(
@@ -592,14 +578,14 @@ Deno.test("retire and activate change single entries and are audited", async () 
     admin,
     "POST",
     "/admin/unlock/editions/test-en-1/entries/activate",
-    { admin: true, body: { entries: [{ ...entry, page: 99 }] } },
+    { body: { entries: [{ ...entry, page: 99 }] } },
   );
   assertEquals((await problemOf(missing)).code, "unlock.entry_not_found");
   const back = await s.call(
     admin,
     "POST",
     "/admin/unlock/editions/test-en-1/entries/activate",
-    { admin: true, body: { entries: [entry] } },
+    { body: { entries: [entry] } },
   );
   assertEquals(await back.json(), { changed: 1 });
   const kinds = s.t.storage.main.prepare(
@@ -637,7 +623,7 @@ Deno.test("entry stats flag entries that are answered too well", async () => {
     admin,
     "GET",
     "/admin/unlock/editions/test-en-1/entries?limit=5",
-    { admin: true },
+    {},
   );
   assertEquals(res.status, 200);
   const first = await res.json();
@@ -653,7 +639,7 @@ Deno.test("entry stats flag entries that are answered too well", async () => {
     admin,
     "GET",
     `/admin/unlock/editions/test-en-1/entries?limit=50&cursor=${first.nextCursor}`,
-    { admin: true },
+    {},
   )).json();
   assertEquals(rest.items.length, 7);
   assertEquals(rest.nextCursor, null);
@@ -1171,9 +1157,12 @@ Deno.test("a start needs one member with base, an expansion one with exp1", () =
 Deno.test("the admin CLI imports a bank through the real routes", async () => {
   const s = setup();
   const admin = s.newAdmin();
-  const session = await s.auth.sessions.createSession(admin, {
-    platform: "web",
-  });
+  // The CLI's session comes from the device-code flow (admin.test.ts tests the
+  // sign-in itself): the admin approves a code, the CLI trades its device code.
+  const device = await s.auth.admin.startDevice();
+  await s.auth.admin.approveDevice(admin, device.userCode);
+  s.t.clock.advance(Temporal.Duration.from({ seconds: 5 }));
+  const granted = await s.auth.admin.pollDevice(device.deviceCode);
   const files: Record<string, string> = {
     "editions.json": JSON.stringify([editionJson({ minActiveEntries: 2 })]),
     "bank.csv": [
@@ -1187,16 +1176,23 @@ Deno.test("the admin CLI imports a bank through the real routes", async () => {
   const err: string[] = [];
   const cli = (args: string[]) =>
     runCli(args, {
-      env: (name) => ({ JETLAG_ADMIN_TOKEN: session.accessToken })[name],
+      env: () => undefined,
+      tokens: {
+        get: () =>
+          Promise.resolve({
+            accessToken: granted.accessToken,
+            accessExpiresAt: granted.accessExpiresAt.toString(),
+            scopes: granted.scopes,
+          }),
+        set: () => Promise.resolve("file"),
+        delete: () => Promise.resolve(),
+      },
+      now: () => s.t.clock.now(),
+      sleep: () => Promise.resolve(),
       readFile: (path) =>
         Promise.resolve(new TextEncoder().encode(files[path] ?? "")),
-      // The server's app stands in for the network. The test-only header
-      // stands in for the admin scope.
-      fetch: (input, init) => {
-        const headers = new Headers(init?.headers);
-        headers.set("x-test-admin", "1");
-        return s.app.handler(new Request(input, { ...init, headers }));
-      },
+      // The server's app stands in for the network.
+      fetch: (input, init) => s.app.handler(new Request(input, init)),
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     });

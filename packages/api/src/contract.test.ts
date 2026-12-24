@@ -91,10 +91,14 @@ test("public routes are on the reviewed allow-list", () => {
 
 // The auth routes prove themselves with a refresh token (body or cookie), an
 // email code or link token, a passkey assertion or a provider ID token, or
-// hand out a nonce.
+// hand out a nonce. The device-code routes of the admin CLI prove themselves
+// with a secret device code that only the CLI holds, and only hand out a
+// session after an admin with a fresh step-up approved the user code.
 const PUBLIC_ROUTES = [
   "GET /v1/auth/email/link/{token}",
   "GET /v1/server/status",
+  "POST /v1/auth/admin/device",
+  "POST /v1/auth/admin/device/token",
   "POST /v1/auth/apple",
   "POST /v1/auth/email/start",
   "POST /v1/auth/email/verify",
@@ -111,6 +115,8 @@ test("the Policy type and the runtime schema agree", () => {
   const policies: Policy[] = [
     { kind: "public", rateLimit: "public.default" },
     { kind: "user", verified: true, entitlement: "base" },
+    { kind: "user", verified: true, stepUp: true },
+    { kind: "admin", scope: "any" },
     { kind: "unverifiedUser", purpose: "verifyEmail" },
     { kind: "room", param: "roomId", role: "owner" },
     { kind: "game", param: "gameId", as: "currentSeeker" },

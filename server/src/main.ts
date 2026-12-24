@@ -1,3 +1,4 @@
+import { runAdminOps } from "./admin-ops.ts";
 import { createAuth, EntitlementService } from "./auth/mod.ts";
 import { ConfigError, parseConfig } from "./config.ts";
 import {
@@ -22,6 +23,16 @@ import { gameConfigOf, RoomService, runtimeStarter } from "./rooms/mod.ts";
 import { startServer } from "./start.ts";
 
 async function main(): Promise<void> {
+  // `jetlag-server admin ...` is the operator's tool, not the server.
+  if (Deno.args[0] === "admin") {
+    Deno.exit(
+      await runAdminOps(Deno.args.slice(1), {
+        env: (name) => Deno.env.get(name),
+        out: (line) => console.log(line),
+        err: (line) => console.error(line),
+      }),
+    );
+  }
   let config;
   try {
     config = parseConfig(Deno.env.toObject());

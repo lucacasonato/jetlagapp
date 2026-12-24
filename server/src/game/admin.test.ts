@@ -16,7 +16,6 @@ import {
   decodeJson as cliDecode,
   encodeJson as cliEncode,
 } from "../../../tools/admin-cli/src/game/codec.ts";
-import type { Authenticator } from "../api/context.ts";
 import { createTestAuth } from "../auth/testing.ts";
 import { seedGame } from "../db/testing.ts";
 import { GeoEngine } from "../geo/engine.ts";
@@ -123,19 +122,9 @@ async function setup(
     openSeed: (stored) => stored,
   });
 
-  // Stands in for the admin scopes until the ADM task: a header grants them.
-  const authenticator: Authenticator = {
-    async authenticate(request) {
-      const principal = await t.auth.authenticator.authenticate(request);
-      if (principal?.kind === "user" && request.headers.has("x-test-admin")) {
-        return { ...principal, adminScopes: ["games"] };
-      }
-      return principal;
-    },
-  };
   const app = createApp({
     logger: t.logger,
-    auth: { ...t.auth, authenticator },
+    auth: t.auth,
     api: { clock: t.clock, adminGames: games },
   });
 
@@ -145,42 +134,58 @@ async function setup(
       locale: "en",
       verified: true,
     });
-  const adminUser = newUser("Admin");
-  storage.main.prepare(
-    "INSERT INTO admin_users (id, user_id, created_at) VALUES ('adm_1', ?, '2026-12-23T10:00:00.000Z')",
-  ).run(adminUser);
+  const makeAdmin = (name: string, id: string, scopes: string[]) => {
+    const userId = newUser(name);
+    storage.main.prepare(
+      `INSERT INTO admin_users (id, user_id, created_at, scopes_json)
+       VALUES (?, ?, '2026-12-23T10:00:00.000Z', ?)`,
+    ).run(id, userId, JSON.stringify(scopes));
+    return userId;
+  };
+  const adminUser = makeAdmin("Admin", "adm_1", ["games"]);
+  /** An admin with another scope. */
+  const otherAdmin = makeAdmin("Unlock admin", "adm_2", ["unlock"]);
 
-  async function call(userId: string, path: string, scope = true) {
-    const session = await t.auth.sessions.createSession(userId, {
-      platform: "ios",
-    });
+  /** A request signed in with a fresh email code, as the step-up wants. */
+  async function call(userId: string, path: string) {
+    const session = await t.auth.sessions.createSession(
+      userId,
+      { platform: "ios" },
+      {},
+      "email",
+    );
     const headers = new Headers({
       authorization: `Bearer ${session.accessToken}`,
     });
-    if (scope) headers.set("x-test-admin", "1");
     return await app.handler(
       new Request(`http://localhost${path}`, { headers }),
     );
   }
 
-  /** The CLI against this app, with the admin's token. */
+  /** The CLI against this app, with an admin CLI session (see admin.test.ts). */
   async function cli(args: string[], files: Record<string, string> = {}) {
-    const session = await t.auth.sessions.createSession(adminUser, {
-      platform: "ios",
-    });
+    const session = await t.auth.sessions.createAdminSession(adminUser);
     const out: string[] = [];
     const err: string[] = [];
     const code = await runCli(args, {
-      env: (name) => ({ JETLAG_ADMIN_TOKEN: session.accessToken })[name],
+      env: () => undefined,
+      tokens: {
+        get: () =>
+          Promise.resolve({
+            accessToken: session.accessToken,
+            accessExpiresAt: session.accessExpiresAt.toString(),
+            scopes: ["games"],
+          }),
+        set: () => Promise.resolve("file"),
+        delete: () => Promise.resolve(),
+      },
+      now: () => t.clock.now(),
+      sleep: () => Promise.resolve(),
       readFile: (path) =>
         files[path] === undefined
           ? Promise.reject(new Deno.errors.NotFound())
           : Promise.resolve(new TextEncoder().encode(files[path])),
-      fetch: (input, init) => {
-        const headers = new Headers(init?.headers);
-        headers.set("x-test-admin", "1");
-        return app.handler(new Request(input, { ...init, headers }));
-      },
+      fetch: (input, init) => app.handler(new Request(input, init)),
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     });
@@ -205,6 +210,7 @@ async function setup(
     games,
     app,
     adminUser,
+    otherAdmin,
     newUser,
     call,
     cli,
@@ -282,9 +288,9 @@ Deno.test("the routes need the games scope and an admin row", async () => {
   try {
     const path = "/admin/games/gam_1";
     assertEquals((await s.call(s.adminUser, path)).status, 200);
-    // A user without the scope.
-    assertEquals((await s.call(s.adminUser, path, false)).status, 403);
-    // The scope without an admin row.
+    // An admin with another scope.
+    assertEquals((await s.call(s.otherAdmin, path)).status, 403);
+    // No admin row.
     const other = s.newUser("Other");
     const refused = await s.call(other, path);
     assertEquals(refused.status, 403);

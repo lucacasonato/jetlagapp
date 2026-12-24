@@ -27,8 +27,22 @@ export class AdminApiError extends Error {
 
 export interface AdminClientOptions {
   baseUrl: string;
-  token: string;
+  /** The admin session. Without it only the sign-in calls work. */
+  token?: string;
   fetch?: typeof fetch;
+}
+
+export interface DeviceStart {
+  deviceCode: string;
+  userCode: string;
+  expiresAt: Temporal.Instant;
+  interval: Temporal.Duration;
+}
+
+export interface AdminLogin {
+  accessToken: string;
+  accessExpiresAt: Temporal.Instant;
+  scopes: string[];
 }
 
 /** Plain HTTP is only for a server on this machine. */
@@ -82,7 +96,7 @@ async function answer<T>(response: Response): Promise<T> {
 
 export class AdminClient {
   readonly #base: URL;
-  readonly #token: string;
+  readonly #token: string | undefined;
   readonly #fetch: typeof fetch;
 
   constructor(options: AdminClientOptions) {
@@ -95,7 +109,9 @@ export class AdminClient {
     const response = await this.#fetch(new URL(path, this.#base), {
       method: "POST",
       headers: {
-        authorization: `Bearer ${this.#token}`,
+        ...(this.#token === undefined
+          ? {}
+          : { authorization: `Bearer ${this.#token}` }),
         "content-type": "application/json",
         "idempotency-key": uuidV7(Temporal.Now.instant()),
       },
@@ -117,6 +133,41 @@ export class AdminClient {
       headers: { authorization: `Bearer ${this.#token}` },
     });
     return await answer<T>(response);
+  }
+
+  /** Asks for a device code pair. Nothing is signed in yet. */
+  async deviceStart(): Promise<DeviceStart> {
+    const body = await this.#post<{
+      deviceCode: string;
+      userCode: string;
+      expiresAt: string;
+      interval: string;
+    }>("/v1/auth/admin/device", {});
+    return {
+      deviceCode: body.deviceCode,
+      userCode: body.userCode,
+      expiresAt: Temporal.Instant.from(body.expiresAt),
+      interval: Temporal.Duration.from(body.interval),
+    };
+  }
+
+  /** The admin session of an approved device code. Throws while it is pending. */
+  async deviceToken(deviceCode: string): Promise<AdminLogin> {
+    const body = await this.#post<{
+      accessToken: string;
+      accessExpiresAt: string;
+      scopes: string[];
+    }>("/v1/auth/admin/device/token", { deviceCode });
+    return {
+      accessToken: body.accessToken,
+      accessExpiresAt: Temporal.Instant.from(body.accessExpiresAt),
+      scopes: body.scopes,
+    };
+  }
+
+  /** Ends the admin session on the server. */
+  async logout(): Promise<void> {
+    await this.#post("/admin/auth/logout", {});
   }
 
   /** Previews (`dryRun`) or applies the bank of one edition. */

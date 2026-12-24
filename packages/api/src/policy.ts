@@ -21,6 +21,15 @@ export const ADMIN_SCOPES = [
 ] as const;
 export type AdminScope = (typeof ADMIN_SCOPES)[number];
 
+/**
+ * How long a passkey or email-code sign-in counts as fresh for the actions
+ * that need a step-up (05 §5.4).
+ */
+export const STEP_UP_MAX_AGE = "PT5M";
+/** The ways to prove a fresh sign-in. Social sign-in does not count. */
+export const STEP_UP_METHODS = ["passkey", "email"] as const;
+export type StepUpMethod = (typeof STEP_UP_METHODS)[number];
+
 export type Policy =
   | { kind: "public"; rateLimit: RateLimitKey }
   | {
@@ -28,6 +37,8 @@ export type Policy =
     verified: true;
     entitlement?: Entitlement;
     rateLimit?: RateLimitKey;
+    /** A passkey or email-code sign-in within `STEP_UP_MAX_AGE`. */
+    stepUp?: true;
   }
   /** Only the email verification routes (V2-7). */
   | { kind: "unverifiedUser"; purpose: "verifyEmail" }
@@ -42,7 +53,12 @@ export type Policy =
     param: "gameId";
     as: "member" | "currentHider" | "currentSeeker";
   }
-  | { kind: "admin"; scope: AdminScope }
+  /**
+   * An active admin with the scope (`any`: with any scope). A session of a
+   * signed-in user also needs a step-up. The session of the admin CLI is
+   * minted by one and is short-lived, so it passes.
+   */
+  | { kind: "admin"; scope: AdminScope | "any" }
   | { kind: "scopedToken"; token: "location" | "courier"; param: "gameId" };
 
 export type PolicyKind = Policy["kind"];
@@ -58,6 +74,7 @@ export const zPolicy = z.discriminatedUnion("kind", [
     verified: z.literal(true),
     entitlement: zEntitlement.optional(),
     rateLimit: zRateLimitKey.optional(),
+    stepUp: z.literal(true).optional(),
   }).strict(),
   z.object({
     kind: z.literal("unverifiedUser"),
@@ -74,7 +91,10 @@ export const zPolicy = z.discriminatedUnion("kind", [
     param: z.literal("gameId"),
     as: z.enum(["member", "currentHider", "currentSeeker"]),
   }).strict(),
-  z.object({ kind: z.literal("admin"), scope: z.enum(ADMIN_SCOPES) }).strict(),
+  z.object({
+    kind: z.literal("admin"),
+    scope: z.enum([...ADMIN_SCOPES, "any"]),
+  }).strict(),
   z.object({
     kind: z.literal("scopedToken"),
     token: z.enum(["location", "courier"]),

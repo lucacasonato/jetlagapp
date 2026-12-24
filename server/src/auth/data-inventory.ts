@@ -230,15 +230,24 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "main",
+    table: "admin_device_codes",
+    rows: "delete",
+    phase: "tx",
+    where:
+      "approved_by IN (SELECT id FROM admin_users WHERE user_id = $userId)",
+    reason: "Codes the user approved. They hold hashes and no personal data.",
+  },
+  {
+    database: "main",
     table: "admin_users",
     rows: "anonymise",
     where: USER,
-    setTx: "disabled_at = COALESCE(disabled_at, $now)",
+    setTx: "disabled_at = COALESCE(disabled_at, $now), scopes_json = '[]'",
     reason: "admin_audit points at it, so the row stays but can no longer act.",
     columns: {
       ...keep("id, created_at", "Referenced by admin_audit."),
       ...keep("user_id", PSEUDONYM),
-      ...scrub("disabled_at", "Set, so the admin is disabled."),
+      ...scrub("disabled_at, scopes_json", "Set, so the admin is disabled."),
     },
   },
   {

@@ -5,6 +5,7 @@ import {
   type AccountData,
   AccountDataError,
   AccountError,
+  AdminError,
   type Auth,
   MailFailedError,
   PasskeyError,
@@ -86,6 +87,27 @@ async function gameRefusals<T>(run: () => T | Promise<T>): Promise<T> {
     if (error instanceof AdminGameError) throw problem(error.code);
     throw error;
   }
+}
+
+/** Turns the refusals of the admin sign-in into problems. */
+function adminProblem(error: unknown): never {
+  if (error instanceof AdminError) {
+    switch (error.code) {
+      case "device_pending":
+        throw problem("auth.device_pending");
+      case "device_slow_down":
+        throw problem("auth.device_slow_down");
+      case "device_expired":
+        throw problem("auth.device_expired");
+      case "device_code_invalid":
+        throw problem("auth.device_code_invalid");
+      case "too_many_pending":
+        throw problem("rate_limit.exceeded");
+      default:
+        throw problem("auth.forbidden");
+    }
+  }
+  throw error;
 }
 
 /** Turns the refusals of the unlock service into problems. */
@@ -341,6 +363,42 @@ export const router = os.router({
     }),
   },
   admin: {
+    auth: {
+      deviceStart: os.admin.auth.deviceStart.handler(async ({ context }) => {
+        try {
+          return await authOf(context).admin.startDevice();
+        } catch (error) {
+          adminProblem(error);
+        }
+      }),
+      deviceToken: os.admin.auth.deviceToken.handler(
+        async ({ context, input }) => {
+          try {
+            return await authOf(context).admin.pollDevice(input.deviceCode);
+          } catch (error) {
+            adminProblem(error);
+          }
+        },
+      ),
+      deviceApprove: os.admin.auth.deviceApprove.handler(
+        async ({ context, input }) => {
+          try {
+            await authOf(context).admin.approveDevice(
+              userOf(context).userId,
+              input.userCode,
+            );
+            return { approved: true as const };
+          } catch (error) {
+            adminProblem(error);
+          }
+        },
+      ),
+      logout: os.admin.auth.logout.handler(({ context }) => {
+        const user = userOf(context);
+        authOf(context).admin.logout(user.userId, user.sessionId);
+        return {};
+      }),
+    },
     unlock: {
       import: os.admin.unlock.import.handler(({ context, input }) => {
         const { unlock, id } = adminOf(context);
@@ -437,6 +495,37 @@ export const router = os.router({
     }),
   },
   auth: {
+    stepUp: {
+      email: os.auth.stepUp.email.handler(async ({ context, input }) => {
+        const user = userOf(context);
+        try {
+          const validUntil = await emailOf(context).stepUp({
+            challengeId: input.challengeId,
+            code: input.code,
+            linkToken: input.linkToken,
+            userId: user.userId,
+            sessionId: user.sessionId,
+          }, networkOf(context));
+          return { validUntil };
+        } catch (error) {
+          signInProblem(error);
+        }
+      }),
+      passkey: os.auth.stepUp.passkey.handler(async ({ context, input }) => {
+        const user = userOf(context);
+        try {
+          const validUntil = await passkeysOf(context).stepUp({
+            challengeId: input.challengeId,
+            response: input.response,
+            userId: user.userId,
+            sessionId: user.sessionId,
+          }, networkOf(context));
+          return { validUntil };
+        } catch (error) {
+          signInProblem(error);
+        }
+      }),
+    },
     email: {
       start: os.auth.email.start.handler(async ({ context, input }) => {
         try {
@@ -644,10 +733,8 @@ export const router = os.router({
       return profile;
     }),
     delete: os.me.delete.handler(({ context }) => {
+      // The policy has checked the step-up (a sign-in from the last 5 minutes).
       const user = userOf(context);
-      // TODO(AUTH-02): step-up. Deleting an account needs a fresh
-      // authentication, less than 5 minutes old (05 §5.4). Check it here and
-      // answer with a "sign in again" problem when it is missing.
       const result = accountDataOf(context).deleteAccount(user.userId);
       if (result === null) throw problem("auth.unauthenticated");
       return { deletedAt: result.deletedAt };

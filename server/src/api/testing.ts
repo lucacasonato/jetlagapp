@@ -81,6 +81,15 @@ export const testContract = defineContract({
       policy: { kind: "user", verified: true, entitlement: "exp1" },
       output: z.object({ ok: z.literal(true) }),
     }),
+    sensitive: route({
+      method: "POST",
+      path: "/v1/test/sensitive",
+      summary: "Needs a fresh sign-in",
+      tags: ["test"],
+      policy: { kind: "user", verified: true, stepUp: true },
+      output: z.object({ ok: z.literal(true) }),
+      errors: problemErrors("auth.step_up_required"),
+    }),
     reject: route({
       method: "POST",
       path: "/v1/test/reject",
@@ -187,6 +196,7 @@ export function createTestRouter(calls: Calls) {
         };
       }),
       premium: os.things.premium.handler(() => ({ ok: true as const })),
+      sensitive: os.things.sensitive.handler(() => ({ ok: true as const })),
       reject: os.things.reject.handler(() => {
         ++calls.count;
         throw problem("request.invalid", { params: { reason: "test" } });
@@ -216,7 +226,18 @@ export function createTestRouter(calls: Calls) {
 export const headerAuthenticator: Authenticator = {
   authenticate(request) {
     const raw = request.headers.get("x-test-principal");
-    return Promise.resolve(raw === null ? null : JSON.parse(raw) as Principal);
+    if (raw === null) return Promise.resolve(null);
+    const principal = JSON.parse(raw) as Principal & { strongAuthAt?: string };
+    // JSON carries instants as text.
+    if (
+      principal.kind === "user" && typeof principal.strongAuthAt === "string"
+    ) {
+      return Promise.resolve({
+        ...principal,
+        strongAuthAt: Temporal.Instant.from(principal.strongAuthAt),
+      });
+    }
+    return Promise.resolve(principal);
   },
 };
 
@@ -231,6 +252,8 @@ export const verifiedUser = (
   emailVerified: true,
   entitlements: [],
   adminScopes: [],
+  sessionScope: "user",
+  strongAuthAt: null,
   ...extra,
 });
 
