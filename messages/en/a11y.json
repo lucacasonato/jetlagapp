@@ -13,5 +13,9 @@
   "a11y.coach.step": "{$current :integer} of {$total :integer}",
   "a11y.media.position": "{$index :integer} of {$total :integer}",
   "a11y.media.viewer": "Media viewer",
-  "a11y.scan.viewfinder": "Camera view for scanning a code"
+  "a11y.scan.viewfinder": "Camera view for scanning a code",
+  "a11y.nav.main": "Main navigation",
+  "a11y.nav.backTo": "Back to {$title}",
+  "a11y.nav.badgeCount": "{$count :integer} new",
+  "a11y.nav.badgeDot": "New activity"
 }

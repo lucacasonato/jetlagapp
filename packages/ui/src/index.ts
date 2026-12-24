@@ -325,3 +325,41 @@ export {
 } from "./onboarding/primer.ts";
 export { default as ConnectionStatusBanner } from "./sync/ConnectionStatusBanner.svelte";
 export { default as SyncStatusIndicator } from "./sync/SyncStatusIndicator.svelte";
+
+// Navigation host components (DS-05)
+export { default as AppShell } from "./nav/AppShell.svelte";
+export { default as TabBar } from "./nav/TabBar.svelte";
+export { default as NavigationBar } from "./nav/NavigationBar.svelte";
+export { default as NavigationRail } from "./nav/NavigationRail.svelte";
+export { default as Sidebar } from "./nav/Sidebar.svelte";
+export { default as TopBar } from "./nav/TopBar.svelte";
+export { default as StackHost } from "./nav/StackHost.svelte";
+export { default as StackScreen } from "./nav/StackScreen.svelte";
+export { default as BackHandler } from "./nav/BackHandler.svelte";
+export {
+  backCancel,
+  backCommit,
+  type BackEdge,
+  type BackHandlerFn,
+  backProgress,
+  type BackResult,
+  handleBack,
+  type PredictiveTarget,
+  registerBackHandler,
+  registerPredictiveTarget,
+} from "./nav/back.ts";
+export { type NativeTabModel, toNativeTabs } from "./nav/native-tabs.ts";
+export {
+  type BackBehaviour,
+  type BackConfirm,
+  type BarAction,
+  NAV_CHROMES,
+  type NavBadge,
+  type NavChrome,
+  type NavItem,
+  STACK_PRESENTATIONS,
+  type StackPresentation,
+  WINDOW_CLASSES,
+  type WindowClass,
+  windowClassFor,
+} from "./nav/types.ts";

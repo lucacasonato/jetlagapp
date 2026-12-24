@@ -7,4 +7,6 @@ import type { IconName } from "@jetlag/tokens";
  */
 export const DIRECTIONAL_ICONS: ReadonlySet<IconName> = new Set<IconName>([
   "ui.chevronRight",
+  "nav.back",
+  "nav.backArrow",
 ]);

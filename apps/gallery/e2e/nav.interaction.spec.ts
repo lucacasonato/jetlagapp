@@ -1,0 +1,539 @@
+import { expect, type Page, test } from "@playwright/test";
+import type { GalleryGlobals } from "../src/globals.ts";
+import { openStory } from "./stories.ts";
+
+// Interaction tests for the navigation host components (DS-05): tabs, the
+// native-chrome placeholder, the stack with swipe-back, the back chain and the
+// app shell. The playwright config reduces motion, so springs and entrances
+// are instant unless a test asks for motion. Each test waits on the state it
+// expects. Where a gesture has to be slow (not a flick), the test rests for
+// longer than the gesture's "still" time before it lets go.
+
+const DESKTOP = [800, 900] as const;
+const PHONE = [400, 800] as const;
+
+async function open(
+  page: Page,
+  id: string,
+  globals: Partial<GalleryGlobals> = {},
+  viewport: readonly [number, number] = DESKTOP,
+): Promise<void> {
+  await openStory(
+    page,
+    { id, title: id, name: id },
+    { name: id, globals: { look: "web", ...globals }, viewport },
+  );
+}
+
+/**
+ * A readout such as "Selected: cards". Parameters are wrapped in direction
+ * isolates, so the match ignores characters that are not letters or digits
+ * around the value.
+ */
+function saying(text: string): RegExp {
+  const [label = "", value = ""] = text.split(": ");
+  return new RegExp(`^${label}: \\W*${value}\\W*$`);
+}
+
+/** Rests the pointer for longer than the swipe's still time. */
+const rest = (page: Page) =>
+  page.evaluate(() => new Promise((r) => setTimeout(r, 160)));
+
+const screen = (page: Page, id: string) =>
+  page.locator(`[data-screen-id="${id}"]`);
+
+test.describe("TabBar", () => {
+  test("a tap selects the tab, marks it current and a second tap reselects", async ({ page }) => {
+    await open(page, "navigation-tabbar--default");
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(nav).toBeVisible();
+    await expect(nav.getByRole("button", { name: /^Map/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    await nav.getByRole("button", { name: /^Cards/ }).click();
+    await expect(page.getByTestId("selected")).toHaveText(
+      saying("Selected: cards"),
+    );
+    await expect(nav.getByRole("button", { name: /^Cards/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(nav.getByRole("button", { name: /^Map/ })).not.toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    await nav.getByRole("button", { name: /^Cards/ }).click();
+    await expect(page.getByTestId("reselected")).toHaveText(
+      saying("Reselected: cards"),
+    );
+    await expect(page.getByTestId("selected")).toHaveText(
+      saying("Selected: cards"),
+    );
+  });
+
+  test("a badge is part of the item's name and the keyboard selects", async ({ page }) => {
+    await open(page, "navigation-tabbar--default");
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(nav.getByRole("button", { name: "Chat 3 new" })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Cards New activity" }))
+      .toBeVisible();
+
+    await nav.getByRole("button", { name: "Me" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("selected")).toHaveText(
+      saying("Selected: me"),
+    );
+  });
+
+  test("the iOS look floats the bar, the Material bar is flat", async ({ page }) => {
+    await open(page, "navigation-tabbar--default", { look: "ios" }, PHONE);
+    const bar = page.locator("nav[data-look='ios']");
+    await expect(bar).toBeVisible();
+    const box = (await bar.boundingBox())!;
+    // Floats clear of the edges of the stage.
+    expect(box.x).toBeGreaterThan(10);
+
+    await open(
+      page,
+      "navigation-navigationbar--default",
+      { look: "android" },
+      PHONE,
+    );
+    const material = page.getByRole("navigation", { name: "Main navigation" });
+    await expect(material.getByRole("button", { name: /^Map/ }))
+      .toHaveAttribute("aria-current", "page");
+  });
+});
+
+test.describe("TabBar with native chrome", () => {
+  test("draws nothing and reserves the room the native bar covers", async ({ page }) => {
+    await open(
+      page,
+      "navigation-tabbar--native-placeholder",
+      { look: "ios" },
+      PHONE,
+    );
+    const placeholder = page.locator("[data-chrome='native']");
+    await expect(placeholder).toHaveAttribute("aria-hidden", "true");
+    // The web side has no navigation landmark of its own.
+    await expect(page.getByRole("navigation", { name: "Main navigation" }))
+      .toHaveCount(0);
+    await expect.poll(async () => (await placeholder.boundingBox())?.height)
+      .toBe(83);
+  });
+
+  test("follows the inset the shell publishes when the bar hides and shows", async ({ page }) => {
+    await open(
+      page,
+      "navigation-tabbar--native-placeholder",
+      { look: "ios" },
+      PHONE,
+    );
+    const placeholder = page.locator("[data-chrome='native']");
+    await page.getByRole("button", { name: "Hide tab bar" }).click();
+    await expect.poll(async () => (await placeholder.boundingBox())?.height)
+      .toBe(34);
+    await page.getByRole("button", { name: "Show tab bar" }).click();
+    await expect.poll(async () => (await placeholder.boundingBox())?.height)
+      .toBe(83);
+  });
+
+  test("a tap on the native bar goes to the router", async ({ page }) => {
+    await open(
+      page,
+      "navigation-tabbar--native-placeholder",
+      { look: "ios" },
+      PHONE,
+    );
+    await page.locator("[data-native-simulation] .native").getByRole("button", {
+      name: "Chat",
+    }).click();
+    await expect(page.getByTestId("selected")).toHaveText(
+      saying("Selected: chat"),
+    );
+  });
+});
+
+test.describe("StackScreen swipe-back (iOS look)", () => {
+  async function push(page: Page): Promise<void> {
+    await page.getByRole("button", { name: "Open next screen" }).click();
+    await expect(screen(page, "screen-2")).toBeVisible();
+  }
+
+  test("the screen below shows behind the dragged screen, and a flick goes back", async ({ page }) => {
+    await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
+    await expect(screen(page, "screen-1")).toBeVisible();
+    await push(page);
+    // Covered: hidden from the page and from assistive technology.
+    await expect(screen(page, "screen-1")).toBeHidden();
+
+    const box = (await screen(page, "screen-2").boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 300, { steps: 4 });
+    await expect(screen(page, "screen-1")).toBeVisible();
+    await page.mouse.move(box.x + 300, box.y + 300, { steps: 4 });
+    await page.mouse.up();
+
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+    await expect(screen(page, "screen-1")).toBeVisible();
+  });
+
+  test("a slow release before 40% springs back", async ({ page }) => {
+    await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
+    await push(page);
+    const box = (await screen(page, "screen-2").boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 80, box.y + 300, { steps: 4 });
+    await rest(page);
+    await page.mouse.up();
+
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await expect.poll(async () =>
+      (await screen(page, "screen-2").boundingBox())?.x
+    ).toBe(box.x);
+    await expect(screen(page, "screen-2")).not.toHaveAttribute(
+      "data-moving",
+      /^(|true)$/,
+    );
+    await expect(screen(page, "screen-1")).toBeHidden();
+  });
+
+  test("a slow release past 40% goes back", async ({ page }) => {
+    await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
+    await push(page);
+    const box = (await screen(page, "screen-2").boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 220, box.y + 300, { steps: 4 });
+    await rest(page);
+    await page.mouse.up();
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+  });
+
+  test("a press away from the edge does not start a swipe", async ({ page }) => {
+    await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
+    await push(page);
+    const box = (await screen(page, "screen-2").boundingBox())!;
+    await page.mouse.move(box.x + 120, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 330, box.y + 300, { steps: 4 });
+    await page.mouse.up();
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await expect.poll(async () =>
+      (await screen(page, "screen-2").boundingBox())?.x
+    ).toBe(box.x);
+  });
+
+  test("a swipe can be taken again while the screen settles", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
+    await push(page);
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().map((a) => a.finished))
+    );
+    const box = (await screen(page, "screen-2").boundingBox())!;
+
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 70, box.y + 300, { steps: 4 });
+    await rest(page);
+    await page.mouse.up();
+    // It is springing back: any press takes it, even away from the edge.
+    await expect(page.locator("[data-catcher]")).toBeVisible();
+    await page.mouse.move(box.x + 200, box.y + 400);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 360, box.y + 400, { steps: 4 });
+    await page.mouse.up();
+
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+  });
+
+  test("the back button goes back without a gesture", async ({ page }) => {
+    await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
+    await push(page);
+    await page.getByRole("button", { name: /Back to \W*Questions/ }).click();
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+    await expect(screen(page, "screen-1")).toBeVisible();
+  });
+
+  test("it swipes from the right edge in right-to-left text", async ({ page }) => {
+    await open(page, "navigation-stackscreen--default", {
+      look: "ios",
+      locale: "ar",
+    }, PHONE);
+    await page.getByRole("button", { name: "Open next screen" }).click();
+    await expect(screen(page, "screen-2")).toBeVisible();
+    const box = (await screen(page, "screen-2").boundingBox())!;
+    await page.mouse.move(box.x + box.width - 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 300, box.y + 300, { steps: 4 });
+    await page.mouse.up();
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+  });
+
+  test("other looks have no edge swipe", async ({ page }) => {
+    await open(
+      page,
+      "navigation-stackscreen--default",
+      { look: "android" },
+      PHONE,
+    );
+    await push(page);
+    await expect(page.locator("[data-edge]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+  });
+});
+
+test.describe("StackScreen", () => {
+  test("a large title collapses into the bar as the body scrolls", async ({ page }) => {
+    await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
+    // The inline copy is hidden from assistive technology: one heading.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.locator("[data-screen-id='screen-1'] header")).not
+      .toHaveAttribute("data-collapsed", /^(|true)$/);
+    await page.locator("[data-screen-id='screen-1'] .body").evaluate((el) => {
+      el.scrollTop = 200;
+    });
+    await expect(page.locator("[data-screen-id='screen-1'] header"))
+      .toHaveAttribute("data-collapsed", /^(|true)$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  });
+
+  test("a screen that confirms asks before it lets go", async ({ page }) => {
+    await open(
+      page,
+      "navigation-stackscreen--confirm-back",
+      { look: "ios" },
+      PHONE,
+    );
+    await page.getByRole("button", { name: "Open next screen" }).click();
+    await expect(screen(page, "screen-2")).toBeVisible();
+
+    // A swipe asks, and the screen comes back to rest under the dialog.
+    const box = (await screen(page, "screen-2").boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 300, box.y + 300, { steps: 4 });
+    await page.mouse.up();
+    const dialog = page.getByRole("dialog", { name: "Leave this form?" });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep editing" }))
+      .toBeFocused();
+    await expect.poll(async () =>
+      (await screen(page, "screen-2").boundingBox())?.x
+    ).toBe(box.x);
+
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(screen(page, "screen-2")).toBeVisible();
+
+    await page.getByRole("button", { name: /Back to \W*Questions/ }).click();
+    await expect(dialog).toBeVisible();
+    await page.getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+  });
+});
+
+test.describe("Predictive back (Android look)", () => {
+  async function push(page: Page): Promise<void> {
+    await page.getByRole("button", { name: "Open next screen" }).click();
+    await expect(screen(page, "screen-2")).toBeVisible();
+  }
+
+  test("progress shows a preview, cancel restores it and commit goes back", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page, "navigation-stackscreen--predictive-back", {
+      look: "android",
+    }, PHONE);
+    await push(page);
+
+    await page.getByRole("button", { name: "Preview back (60%)" }).click();
+    await expect(screen(page, "screen-2")).toHaveAttribute(
+      "data-previewing",
+      /^(|true)$/,
+    );
+
+    await page.getByRole("button", { name: "Cancel back" }).click();
+    await expect(screen(page, "screen-2")).not.toHaveAttribute(
+      "data-previewing",
+      /^(|true)$/,
+    );
+    await expect(screen(page, "screen-2")).toBeVisible();
+
+    await page.getByRole("button", { name: "Preview back (60%)" }).click();
+    await page.getByRole("button", { name: "Commit back" }).click();
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+    await expect(screen(page, "screen-1")).toBeVisible();
+  });
+
+  test("with reduced motion there is no preview and a commit goes back at once", async ({ page }) => {
+    await open(page, "navigation-stackscreen--predictive-back", {
+      look: "android",
+    }, PHONE);
+    await push(page);
+    await page.getByRole("button", { name: "Preview back (60%)" }).click();
+    await expect(screen(page, "screen-2")).not.toHaveAttribute(
+      "data-previewing",
+      /^(|true)$/,
+    );
+    await page.getByRole("button", { name: "Commit back" }).click();
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+  });
+
+  test("a commit on the first screen leaves the system to handle it", async ({ page }) => {
+    await open(page, "navigation-stackscreen--predictive-back", {
+      look: "android",
+    }, PHONE);
+    await page.getByRole("button", { name: "Commit back" }).click();
+    await expect(screen(page, "screen-1")).toBeVisible();
+  });
+});
+
+test.describe("BackHandler", () => {
+  test("nobody takes a back request: the system default", async ({ page }) => {
+    await open(page, "navigation-backhandler--default");
+    await page.getByRole("button", { name: "Send a back request" }).click();
+    await expect(page.getByTestId("result")).toHaveText(
+      saying("Back: default"),
+    );
+  });
+
+  test("a handler with unsent changes vetoes the back", async ({ page }) => {
+    await open(page, "navigation-backhandler--default");
+    await page.getByRole("button", { name: "Unsent changes" }).click();
+    await expect(page.getByTestId("dirty")).toHaveText(
+      saying("Unsent changes: on"),
+    );
+    await page.getByRole("button", { name: "Send a back request" }).click();
+    await expect(page.getByTestId("result")).toHaveText(
+      saying("Back: handled"),
+    );
+    await expect(page.getByTestId("vetoes")).toHaveText(saying("Vetoes: 1"));
+
+    await page.getByRole("button", { name: "Unsent changes" }).click();
+    await page.getByRole("button", { name: "Send a back request" }).click();
+    await expect(page.getByTestId("result")).toHaveText(
+      saying("Back: default"),
+    );
+    await expect(page.getByTestId("vetoes")).toHaveText(saying("Vetoes: 1"));
+  });
+
+  test("an open layer closes first and the handler is not asked", async ({ page }) => {
+    await open(page, "navigation-backhandler--default");
+    await page.getByRole("button", { name: "Unsent changes" }).click();
+    await page.getByRole("button", { name: "Open dialog" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "A dialog" });
+    await expect(dialog).toBeVisible();
+
+    // The dialog makes the page inert, so the request comes from the back key.
+    await page.evaluate(() =>
+      globalThis.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "BrowserBack" }),
+      )
+    );
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("result")).toHaveText(
+      saying("Back: handled"),
+    );
+    await expect(page.getByTestId("vetoes")).toHaveText(saying("Vetoes: 0"));
+  });
+});
+
+test.describe("AppShell", () => {
+  test("a bottom bar when compact, a rail when medium, the sidebar when expanded", async ({ page }) => {
+    await open(page, "navigation-appshell--default", { look: "web" }, PHONE);
+    const shell = page.locator(".shell");
+    await expect(shell).toHaveAttribute("data-window", "compact");
+    await expect(page.locator("nav[data-chrome='web']")).toBeVisible();
+
+    await page.setViewportSize({ width: 700, height: 800 });
+    await expect(shell).toHaveAttribute("data-window", "medium");
+    await expect(page.locator("nav[data-variant='rail']")).toBeVisible();
+    await expect(page.locator("nav[data-chrome='web']")).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(shell).toHaveAttribute("data-window", "expanded");
+    await expect(page.locator("nav[data-variant='full']")).toBeVisible();
+  });
+
+  test("the Android look uses the Material bar, and the rail when wide", async ({ page }) => {
+    await open(
+      page,
+      "navigation-appshell--compact",
+      { look: "android" },
+      PHONE,
+    );
+    await expect(page.getByRole("navigation", { name: "Main navigation" }))
+      .toBeVisible();
+    await expect(page.locator("nav[data-look='android']")).toBeVisible();
+    await open(page, "navigation-appshell--expanded", { look: "android" }, [
+      1100,
+      800,
+    ]);
+    await expect(page.locator("nav[data-variant='rail']")).toBeVisible();
+  });
+
+  test("one navigation and one main landmark; a tab changes the content", async ({ page }) => {
+    await open(page, "navigation-appshell--compact", { look: "web" }, PHONE);
+    await expect(page.getByRole("navigation")).toHaveCount(1);
+    await expect(page.getByRole("main")).toHaveCount(1);
+    await page.getByRole("navigation").getByRole("button", { name: "Me" })
+      .click();
+    await expect(page.getByTestId("selected")).toHaveText(
+      saying("Selected: me"),
+    );
+    await expect(page.getByRole("heading", { level: 1, name: "Me" }))
+      .toBeVisible();
+  });
+
+  test("the second pane shows only when expanded", async ({ page }) => {
+    await open(page, "navigation-appshell--expanded", { look: "web" }, [
+      1100,
+      800,
+    ]);
+    await expect(page.locator("[data-pane='secondary']")).toBeVisible();
+    await open(page, "navigation-appshell--medium", { look: "web" }, [
+      1100,
+      800,
+    ]);
+    await expect(page.locator("[data-pane='secondary']")).toHaveCount(0);
+  });
+
+  test("game slots sit above the content and above the bar", async ({ page }) => {
+    await open(page, "navigation-appshell--game-slots", { look: "web" }, PHONE);
+    const strip = (await page.getByText("Question pending: answer due soon")
+      .boundingBox())!;
+    const main = (await page.getByRole("main").boundingBox())!;
+    const back = (await page.getByText("Return to the game").boundingBox())!;
+    const bar = (await page.getByRole("navigation").boundingBox())!;
+    expect(strip.y + strip.height).toBeLessThanOrEqual(main.y + 1);
+    expect(main.y + main.height).toBeLessThanOrEqual(back.y + 1);
+    expect(back.y + back.height).toBeLessThanOrEqual(bar.y + 1);
+  });
+
+  test("with the native chrome the bottom bar is a placeholder at every size", async ({ page }) => {
+    await open(
+      page,
+      "navigation-appshell--native-chrome",
+      { look: "ios" },
+      PHONE,
+    );
+    await expect(page.locator("[aria-hidden='true'][data-chrome='native']"))
+      .toBeAttached();
+    await expect(page.getByRole("navigation", { name: "Main navigation" }))
+      .toHaveCount(0);
+    await page.locator("[data-native-simulation] .native").getByRole("button", {
+      name: "Cards",
+    }).click();
+    await expect(page.getByTestId("selected")).toHaveText(
+      saying("Selected: cards"),
+    );
+  });
+});

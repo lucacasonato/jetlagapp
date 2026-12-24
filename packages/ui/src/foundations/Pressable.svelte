@@ -41,6 +41,8 @@
     busy?: boolean;
     /** Makes it a toggle button. */
     pressed?: boolean | undefined;
+    /** Marks the current item of a navigation (`aria-current`). */
+    current?: "page" | undefined;
     /** `auto` extends the hit area to the minimum target size. */
     hitSlop?: "auto" | "none";
     radius?: "none" | "sm" | "md" | "lg" | "pill" | "inherit";
@@ -57,6 +59,7 @@
     disabledReason,
     busy = false,
     pressed,
+    current,
     hitSlop = "auto",
     radius = "inherit",
     describedby,
@@ -230,6 +233,7 @@
   aria-disabled={reason === undefined ? undefined : true}
   aria-busy={busy || undefined}
   aria-pressed={pressed}
+  aria-current={current}
   aria-label={label === undefined ? undefined : messages.resolve(label)}
   aria-describedby={describedBy}
   onclick={press}

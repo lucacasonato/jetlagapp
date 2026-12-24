@@ -104,3 +104,15 @@ export {
   scrubBack,
   scrubForward,
 } from "./messages-game.ts";
+
+// Fixtures for the navigation components (DS-05).
+export {
+  navBackResult,
+  navDepth,
+  navDirty,
+  navMessages,
+  navReselected,
+  navRow,
+  navSelected,
+  navVetoes,
+} from "./messages-nav.ts";

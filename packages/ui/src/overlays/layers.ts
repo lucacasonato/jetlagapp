@@ -146,6 +146,11 @@ export function dismissTopLayer(): boolean {
   return true;
 }
 
+/** True when a layer is open that Escape or back would close. */
+export function hasDismissibleLayer(): boolean {
+  return stack[stack.length - 1]?.onEscape !== undefined;
+}
+
 /** The outermost app root above `element`, where layers are mounted. */
 export function findHost(element: Element): HTMLElement {
   let found: HTMLElement | null = null;

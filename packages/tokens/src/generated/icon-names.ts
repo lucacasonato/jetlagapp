@@ -19,6 +19,12 @@ export const iconNames = [
   "game.host",
   "game.share",
   "game.user",
+  "nav.back",
+  "nav.backArrow",
+  "nav.cards",
+  "nav.chat",
+  "nav.map",
+  "nav.me",
   "permission.bell",
   "permission.camera",
   "permission.install",
@@ -75,6 +81,14 @@ export const iconGroups = {
     "game.host",
     "game.share",
     "game.user"
+  ],
+  "nav": [
+    "nav.back",
+    "nav.backArrow",
+    "nav.cards",
+    "nav.chat",
+    "nav.map",
+    "nav.me"
   ],
   "permission": [
     "permission.bell",

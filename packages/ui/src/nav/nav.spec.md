@@ -1,0 +1,153 @@
+# Navigation host components: AppShell, TabBar, NavigationBar, NavigationRail, Sidebar, TopBar, StackHost, StackScreen, BackHandler
+
+04 §3.5, §5.3; 05 §1.4. Status: `beta`.
+
+Navigation content is data, not markup: tab items, titles and bar actions are
+props, so the iOS tab model can go to the native tab bar (`toNativeTabs`). Game
+status lives in the content area, never in a bar. Content reads its insets from
+`--wp-inset-*` (the shell sets them; without them `env(safe-area-inset-*)`
+applies).
+
+## NavItem and BarAction
+
+`NavItem`: `id`, `icon` (`IconName`, the `nav.*` icons), `label` (`TextContent`,
+always shown), `badge` (a count, or `"dot"`). `BarAction`: `id`, `icon`,
+`label`, `onPress`. A badge is hidden from assistive technology and added to the
+item's name ("Chat 3 new", "Cards New activity").
+
+## TabBar
+
+`items`, `value`, `chrome` (`web` | `native`), `label`, `onChange`,
+`onReselect`. Tapping the selected tab calls `onReselect` (scroll to top, pop to
+the root), not `onChange`.
+
+- `chrome="web"`: a `nav` with `aria-current="page"` on the selected item. iOS
+  look: a floating capsule of blurred material. Other looks: a flat bar. It is
+  not drawn while an on-screen keyboard is open (`keyboard.ts`: touch devices
+  only, a focused text field and a visual viewport much shorter than the tallest
+  one seen at this width; covers the iOS 26 case where only the visual viewport
+  shrinks, and Android `adjustResize`).
+- `chrome="native"` (iOS shell, SPK-S5): draws nothing, `aria-hidden`. It is a
+  spacer whose height is `--wp-inset-bottom` and whose transition runs for
+  `--wp-inset-duration`, both published by the shell (the bar plus the home
+  indicator; 0 for the bar while the keyboard covers it or in a full-screen
+  camera). `toNativeTabs(items)` gives the model for `nav.setTabs`: labels must
+  be message references, a `dot` badge is sent as `0` (the bridge schema has no
+  dot, TODO(NAT-03)).
+
+## NavigationBar
+
+Material 3 bottom bar, same props as `TabBar` without `chrome`. A pill behind
+the icon marks the selected item. Drawn on every platform.
+
+## Sidebar and NavigationRail
+
+`Sidebar`: `items`, `value`, `variant` (`full` | `rail`), `label`, `header`,
+`onChange`, `onReselect`. `NavigationRail` is `Sidebar` with `variant="rail"`.
+
+## TopBar
+
+`title`, `subtitle`, `onBack`, `backTitle`, `leading`, `trailing`, `largeTitle`,
+`collapsed`, `titleId`. The title is the level-1 heading; with `largeTitle` the
+inline copy is hidden from assistive technology. iOS: blurred bar, centred
+title, chevron plus the previous title as back (its name is "Back to {title}").
+Android and web: arrow back, title at the start.
+
+## StackHost and StackScreen
+
+`StackHost` clips the stack and shifts the screen below while the top one is
+dragged away. Covered screens are `visibility: hidden`. The router renders the
+whole stack in it.
+
+`StackScreen`: `id`, `title`, `subtitle`, `presentation` (`push`, `modal`,
+`sheet`, `fullScreen`), `onBack`, `backBehaviour` (`default` | `confirm`),
+`confirm` (title, body, leave, stay), `backTitle`, `leading`, `trailing`,
+`largeTitle`, `bar`, `animateEnter`.
+
+- No `onBack` means a root screen: no back button, no gesture, no back handler.
+- Back always goes through `handleBack()`. With `confirm` it asks first and
+  calls `onBack` only on "leave".
+- **Swipe back (iOS look, push):** a 20 px strip along the start edge (the end
+  edge in right-to-left text) starts a drag after 8 px. The screen follows the
+  finger, the screen below slides in behind it. Release: a flick of 0.5 px/ms
+  decides, otherwise 40% of the width. Not committed: a spring
+  (`motion.spring.default`) returns it. The spring is JS, so the drag is
+  **interruptible**: while it settles, a full-screen catcher takes any press and
+  the drag continues from the current offset. A pointer that rested for 100 ms
+  has no velocity. The release asks `handleBack()`; if a handler said no, the
+  screen springs back.
+- **Predictive back (Android):** `backProgress`, `backCommit`, `backCancel` from
+  the shell drive a preview (scale to 0.9, a shift towards the edge, growing
+  corner radius). Commit shrinks and fades out, then pops. Cancel returns.
+- **Reduced motion:** the drag still follows the finger; the release, the
+  preview, the exit and the entrance are instant.
+- Entrance: iOS slides from the end side, Android shared-axis, web fade with an
+  8 px slide, modal and sheet from the bottom. The router owns other pop
+  transitions (View Transitions API); the screen only animates gestures.
+
+## BackHandler and the back chain
+
+`BackHandler` (`onBack(): "handled" | "default"`, `enabled`) registers for its
+lifetime. `back.ts` is the single entry: `handleBack()` closes the top overlay
+layer (`dismissTopLayer`), then asks handlers, most recent first. Returns
+`default` when nobody took it. Shells and router call:
+
+- `handleBack()`: Android back button, browser back. TODO(NAT-03): bridge back
+  event. TODO(CLI-01): `popstate`.
+- `backProgress`, `backCommit`, `backCancel`: predictive back
+  (`nav.backProgress`, `nav.backCommit`, `nav.backCancel`). TODO(NAT-03).
+
+## AppShell
+
+`nav`, `value`, `content`, `secondary`, `variant` (`app` | `game`), `chrome`,
+`windowClass`, `navLabel`, `activeStripSlot`, `returnToGameSlot`, `brand`,
+`onChange`, `onReselect`. The class comes from the shell's own width in rem:
+compact under 37.5 rem (600 px), medium to 52.5 rem (840 px), expanded above.
+
+| Class    | iOS look | Android look  | Web look |
+| -------- | -------- | ------------- | -------- |
+| compact  | TabBar   | NavigationBar | TabBar   |
+| medium   | rail     | rail          | rail     |
+| expanded | Sidebar  | rail          | Sidebar  |
+
+`secondary` shows next to the content in expanded windows only. With
+`chrome="native"` the bottom bar is the placeholder at every size. Landmarks:
+one `nav`, one `main`.
+
+## Message keys
+
+`common.action.back`, `a11y.nav.main`, `a11y.nav.badgeDot` (in
+`UI_MESSAGE_KEYS`); `a11y.nav.backTo`, `a11y.nav.badgeCount` (used by
+reference).
+
+## Gallery
+
+Not exported: `NativeShellSimulation` (stories only) sets the inset variables
+and draws a labelled stand-in for the native bar, so the placeholder can be seen
+and tested. There is no toolbar toggle for it yet: the stories choose
+`chrome="native"`.
+
+## Remaining for `stable`
+
+Common to all: the 04 §6.7 manual checks (310% font scale, VoiceOver and
+TalkBack passes with transcripts, greyscale and CVD review, on-device iOS and
+Android checks, design review sign-off), copy review of the message keys (all
+`draft`), and visual baselines (generated in CI).
+
+- **TabBar:** the native placeholder against the real `UITabBar` (NAT-03):
+  insets, `--wp-inset-duration`, keyboard and a hidden bar on a device; the
+  Liquid Glass look of the web capsule against UIKit. Keyboard detection on real
+  iOS 26 Safari and Android.
+- **NavigationBar, Sidebar, NavigationRail:** against Material 3 (indicator
+  size, ripple, rail header); keyboard shortcuts for the web sidebar are not
+  built.
+- **TopBar:** large-title collapse feel and Material medium and large bars
+  against Material (only one inline and one large variant exist); the `leading`
+  action next to a back button is not offered.
+- **StackScreen:** swipe feel on a real touch screen (edge zone, velocity,
+  spring, the 20 px strip taking a tap at the edge); the predictive preview
+  against Android's own; `modal`/`sheet` presentations have an entrance but no
+  drag-to-dismiss; haptics.
+- **BackHandler, back chain:** wiring in the shells and router (NAT-03, CLI-01).
+- **AppShell:** the window classes on real tablets and foldables; the split of
+  the second pane is a fixed share.
