@@ -477,7 +477,7 @@ TASKS = [
      "Versioned `@jetlag/bridge` TS interface with capability detection and web implementations (geolocation, Web Push, capture, share, haptics), plus the JSON Schema export for Swift/Kotlin codegen.",
      ["PLAT-01"]),
     ("CLI-05", "client", "M", "Web service worker",
-     "05 §7, §4.6; 03 §7, §9",
+     "05 §7, §4.6; 03 §7, §9. Offline map packs also work on the web: downloaded resumably into OPFS with per-chunk verification (SPK-S2: Safari needs seek() then write()) and served to GL JS with Range support.",
      "A service worker for the web app handles Web Push while the tab is closed (shows the notification from the server payload, routes taps to the deep link), and caches the app shell and static assets for offline start. Tested with Playwright, including a push delivered through the DevTools protocol and an offline reload.",
      ["CLI-03", "SRV-08", "CLI-01"]),
     ("CLI-04", "client", "S", "Client rules and geo worker host",
