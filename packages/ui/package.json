@@ -13,7 +13,8 @@
     "@jetlag/i18n": "workspace:*",
     "@jetlag/rules": "workspace:*",
     "@jetlag/time": "workspace:*",
-    "@jetlag/tokens": "workspace:*"
+    "@jetlag/tokens": "workspace:*",
+    "jsqr": "1.4.0"
   },
   "peerDependencies": {
     "svelte": "^5.0.0"

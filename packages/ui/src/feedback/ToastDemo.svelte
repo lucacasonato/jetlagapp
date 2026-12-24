@@ -4,7 +4,7 @@
 <script lang="ts">
   import { displayMessages } from "@jetlag/fixtures/messages";
   import Stack from "../foundations/Stack.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
+  import Button from "../actions/Button.svelte";
   import { getToasts } from "./toasts.ts";
 
   const toasts = getToasts();
@@ -12,11 +12,11 @@
 </script>
 
 <Stack gap="300" align="start">
-  <ActionButton
+  <Button
     label={displayMessages.action.share}
     onPress={() => toasts.show({ msg: displayMessages.toast.saved, tone: "success" })}
   />
-  <ActionButton
+  <Button
     label={displayMessages.action.undo}
     onPress={() =>
     toasts.show({
@@ -24,7 +24,7 @@
       action: { label: displayMessages.action.undo, onPress: () => (undone = true) },
     })}
   />
-  <ActionButton
+  <Button
     label={displayMessages.action.delete}
     onPress={() => toasts.show({ msg: displayMessages.toast.failed, tone: "danger" })}
   />

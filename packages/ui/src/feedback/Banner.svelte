@@ -10,9 +10,9 @@
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
-  import type { ActionSpec } from "../internal/actions.ts";
-  import GlyphButton from "../internal/GlyphButton.svelte";
+  import Button from "../actions/Button.svelte";
+  import IconButton from "../actions/IconButton.svelte";
+  import { type ActionSpec, buttonVariant, noop } from "../internal/actions.ts";
   import type { TextContent } from "../msg.ts";
   import { type FeedbackTone, toneIcon } from "./tone.ts";
 
@@ -52,18 +52,18 @@
     {#if actions.length > 0}
       <div class="actions">
         {#each actions as action, index (index)}
-          <ActionButton
+          <Button
             label={action.label}
-            variant={action.variant ?? "text"}
+            variant={buttonVariant(action.variant, "tertiary")}
             disabled={action.disabled ?? false}
-            onPress={action.onPress}
+            onPress={action.onPress ?? noop}
           />
         {/each}
       </div>
     {/if}
   </div>
   {#if dismissible}
-    <GlyphButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss} />
+    <IconButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss ?? noop} />
   {/if}
 </div>
 
@@ -78,8 +78,13 @@
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
-    --wp-action-fg: currentColor;
     --wp-pressable-fg: currentColor;
+  }
+
+  /* The tone sets the text colour: quiet actions and the dismiss button follow it. */
+  .banner :global(.wp-button[data-variant="tertiary"]),
+  .banner :global(.wp-icon-button) {
+    --wp-button-fg: currentColor;
   }
 
   .banner[data-tone="info"] {

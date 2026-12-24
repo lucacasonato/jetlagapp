@@ -15,7 +15,7 @@
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
-  import GlyphButton from "../internal/GlyphButton.svelte";
+  import IconButton from "../actions/IconButton.svelte";
   import type { TextContent } from "../msg.ts";
 
   interface Props {
@@ -79,7 +79,7 @@
   {/if}
   {#if variant === "input" && onRemove !== undefined}
     <span class="remove">
-      <GlyphButton icon="ui.close" label={removeLabel} onPress={onRemove} size="sm" />
+      <IconButton icon="ui.close" label={removeLabel} onPress={onRemove} />
     </span>
   {/if}
 </span>
@@ -156,8 +156,10 @@
     padding-inline-end: var(--wp-space-100);
   }
 
+  /* The button has a 48 px target; the chip keeps its height around it. */
   .remove {
     display: inline-flex;
-    margin-inline-end: var(--wp-space-050);
+    margin-block: min(0px, calc((var(--chip-height) - var(--wp-size-target-min)) / 2));
+    margin-inline: calc(var(--wp-space-100) * -1) calc(var(--wp-space-100) * -1);
   }
 </style>

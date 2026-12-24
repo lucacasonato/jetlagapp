@@ -6,7 +6,8 @@
   import { displayMessages, fixtureMessages, value } from "@jetlag/fixtures/messages";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
+  import Button from "../actions/Button.svelte";
+  import { noop } from "../internal/actions.ts";
   import Sheet from "./Sheet.svelte";
   import type { Detent, SheetSize } from "./detents.ts";
 
@@ -35,8 +36,8 @@
 
 <div class="stage">
   <Stack gap="300" align="start">
-    <ActionButton label={displayMessages.action.open} onPress={() => (open = true)} />
-    <ActionButton label={fixtureMessages.action.ask} />
+    <Button label={displayMessages.action.open} onPress={() => (open = true)} />
+    <Button label={fixtureMessages.action.ask} onPress={noop} />
     <span data-testid="detent"><Text msg={value(detent ?? "none")} /></span>
   </Stack>
 </div>

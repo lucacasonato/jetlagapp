@@ -14,9 +14,9 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
+  import Button from "../actions/Button.svelte";
   import type { DialogAction } from "./dialog.ts";
-  import { leastDestructiveIndex } from "../internal/actions.ts";
+  import { buttonVariant, leastDestructiveIndex } from "../internal/actions.ts";
   import { getThemeContext } from "../context/theme.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
@@ -99,13 +99,15 @@
         </div>
         <div class="actions">
           {#each actions as action, index (index)}
-            <ActionButton
-              label={action.label}
-              variant={action.variant ?? "secondary"}
-              disabled={action.disabled ?? false}
-              initialFocus={index === initial}
-              onPress={() => press(action)}
-            />
+            <span class="slot" data-initial-focus={index === initial ? "" : undefined}>
+              <Button
+                label={action.label}
+                variant={buttonVariant(action.variant, "secondary")}
+                disabled={action.disabled ?? false}
+                fullWidth={theme.look === "ios"}
+                onPress={() => press(action)}
+              />
+            </span>
           {/each}
         </div>
       </div>
@@ -189,12 +191,8 @@
     align-items: stretch;
   }
 
-  .panel[data-look="ios"] .actions :global(.action) {
-    display: flex;
-  }
-
-  .panel[data-look="ios"] .actions :global(.pressable) {
-    flex: 1;
+  .slot {
+    display: contents;
   }
 
   /* Android: the card is a little tighter, text actions at the end. */

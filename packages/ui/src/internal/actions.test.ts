@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { type ActionSpec, leastDestructiveIndex } from "./actions.ts";
+import {
+  type ActionSpec,
+  buttonVariant,
+  leastDestructiveIndex,
+} from "./actions.ts";
 
 const label = { key: "x" };
 const action = (
@@ -24,4 +28,10 @@ test("with only destructive actions, the first", () => {
     leastDestructiveIndex([action("destructive"), action("destructive")]),
   ).toBe(0);
   expect(leastDestructiveIndex([])).toBe(0);
+});
+
+test("a container variant maps to a Button variant", () => {
+  expect(buttonVariant("text", "secondary")).toBe("tertiary");
+  expect(buttonVariant("destructive", "secondary")).toBe("destructive");
+  expect(buttonVariant(undefined, "primary")).toBe("primary");
 });

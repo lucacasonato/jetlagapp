@@ -13,7 +13,8 @@ inside the real app window alike.
   regions (`data-wp-live`: the Announcer and the toasts) stay active, so
   announcements still arrive.
 - **Focus in.** Focus moves to the element marked `data-initial-focus`, else the
-  first focusable element, else the panel.
+  first focusable element, else the panel. The mark can sit on an element with a
+  `tabindex` (a heading), which then takes focus itself.
 - **Focus trap.** Tab from the last control goes to the first, Shift+Tab the
   other way. Between the ends the browser moves focus as usual.
 - **Focus out.** On close, focus returns to what had it when the layer opened,
@@ -80,7 +81,8 @@ inside the real app window alike.
   closes it and focus goes back to the anchor.
 - Placed with `position.ts` (flips to the other side when it does not fit and
   stays inside the app root; start and end follow the text direction).
-- Below 600 px it renders as a `fit` Sheet.
+- Below 600 px (`compactBelow`) it renders as a `fit` Sheet. `compactBelow={0}`
+  keeps it anchored on any width (CoachMark does).
 
 ## Menu
 

@@ -70,8 +70,8 @@ description list; rows wrap, so large text never clips.
 The common list (see `overlays.spec.md`), and:
 
 - Avatar: team colour rings; real pictures and the failed-load state on device.
-- Chip: uses the internal glyph button for remove (stand-in for `IconButton`,
-  DS-04a).
+- Chip: remove is an `IconButton` (48 px target inside a 32 px chip); check the
+  hit area against the chip next to it on a phone.
 - ProgressBar: Android wavy form (M3 Expressive).
 - Spinner: the Android look should match the M3 loading indicator.
 - Skeleton: shimmer cost on a mid-range Android device.

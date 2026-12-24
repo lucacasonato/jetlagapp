@@ -67,7 +67,10 @@ export function focusInitial(layer: HTMLElement): void {
   );
   if (marked !== null) {
     // The mark may sit on a wrapper around the control.
-    const target = marked.matches(FOCUSABLE) ? marked : focusables(marked)[0];
+    // A mark with a tabindex (a heading with `-1`) takes focus itself.
+    const target = marked.matches(FOCUSABLE) || marked.hasAttribute("tabindex")
+      ? marked
+      : focusables(marked)[0];
     if (target !== undefined && isVisible(target)) {
       target.focus();
       return;
