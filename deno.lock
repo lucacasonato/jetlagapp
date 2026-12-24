@@ -2050,13 +2050,13 @@
       "apps/gallery": {
         "packageJson": {
           "dependencies": [
-            "npm:@axe-core/playwright@4.14.1",
             "npm:@playwright/test@1.66.1",
             "npm:@storybook/addon-a11y@11.1.0",
             "npm:@storybook/svelte-vite@11.1.0",
             "npm:@sveltejs/ts-content-mapper@0.2.2",
             "npm:@sveltejs/vite-plugin-svelte@7.4.0",
             "npm:@types/node@26.6.12",
+            "npm:axe-core@4.14.1",
             "npm:storybook@11.1.0",
             "npm:svelte-check@4.8.2",
             "npm:svelte@5.63.0",
@@ -2197,6 +2197,13 @@
             "npm:@simplewebauthn/server@14.2.1",
             "npm:aws4fetch@1.0.20",
             "npm:jose@6.3.1",
+            "npm:zod@4.6.7"
+          ]
+        }
+      },
+      "tools/admin-cli": {
+        "packageJson": {
+          "dependencies": [
             "npm:zod@4.6.7"
           ]
         }
