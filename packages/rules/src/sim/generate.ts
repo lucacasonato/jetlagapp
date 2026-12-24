@@ -125,14 +125,22 @@ function otherIds(g: Gx, card: CardInstance, n: number): CardId[] {
 // ---------------------------------------------------------------------------
 // Curse payloads
 
-function castPayload(g: Gx, card: CardInstance): Record<string, unknown> {
+/**
+ * The cast of `card`. A Duplicate (`spent`) casts a copy: it is the card the
+ * cast spends, and neither it nor the copied curse pays for the cost.
+ */
+function castPayload(
+  g: Gx,
+  card: CardInstance,
+  spent: CardInstance = card,
+): Record<string, unknown> {
   const def = cardDef(card.defId)!;
-  const p: Record<string, unknown> = { cardId: card.id };
+  const p: Record<string, unknown> = { cardId: spent.id };
   const casting = g.run!.curses.casting;
-  if (casting !== null && casting.cardId === card.id) {
+  if (casting !== null && casting.cardId === spent.id) {
     p["castId"] = casting.castId;
   }
-  const others = hand(g).filter((c) => c.id !== card.id);
+  const others = hand(g).filter((c) => c.id !== card.id && c.id !== spent.id);
   const assertions: string[] = [];
   for (const cost of def.costs) {
     switch (cost.type) {
@@ -195,7 +203,7 @@ function castPayload(g: Gx, card: CardInstance): Record<string, unknown> {
         if (g.r.chance(0.3)) p["diceRoll"] = g.r.range(1, cost.sides);
         break;
       case "share_home_address":
-        p["homeAddress"] = "1 Main St";
+        p["homeAddress"] = `${g.w.seed} Sim Street, Zurich`;
         break;
       default:
         break;
@@ -211,6 +219,16 @@ function castPayload(g: Gx, card: CardInstance): Record<string, unknown> {
     }
     params["banned"] = [...byCat.values()].slice(0, 3);
   }
+  if (def.effects.some((e) => e.type === "secret_question_trap")) {
+    // Gilded Inquiry: a question of this size, now and then a bad id.
+    p["secret"] = g.r.chance(0.05)
+      ? "no.such.question"
+      : g.r.pick(questionsForSize(g.state.settings.size)).id;
+  }
+  if (def.effects.some((e) => e.type === "role_assignment")) {
+    // Passenger Princess: one seeker.
+    params["member"] = pickOne(g, g.seekers)?.id;
+  }
   // A public pin the hider names. Never the hider's own position.
   params["destination"] = { lat: 47.4 + g.r.next() * 0.01, lon: 8.4 };
   params["pattern"] = g.r.range(1, 3);
@@ -223,6 +241,33 @@ function castPayload(g: Gx, card: CardInstance): Record<string, unknown> {
 
 type Maker = (g: Gx) => Pick | null;
 type Entry = readonly [string, number, Maker];
+
+/** The question is in the window of a Trickster that has not lied yet. */
+function trickster(g: Gx, questionId: string | undefined): boolean {
+  if (questionId === undefined) return false;
+  return liveCurses(g).some((c) =>
+    c.special?.kind === "lie_allowance" && !c.special.used &&
+    c.special.covered.includes(questionId)
+  ) && g.r.chance(0.5);
+}
+
+/** Expansion curses with rules and privacy of their own. */
+const KEEN_CASTS: ReadonlySet<string> = new Set([
+  "x_curse_tiny_home",
+  "x_curse_prosperous_home",
+  "x_curse_seventh_seal",
+  "x_curse_sniper",
+  "x_curse_soothsayer",
+  "x_curse_trickster",
+  "x_curse_gilded_inquiry",
+  "x_curse_void",
+  "x_curse_chasm",
+  "x_curse_long_shot",
+  "x_curse_post_office",
+  "x_curse_prophet",
+  "x_curse_five_minute_king",
+  "x_curse_divine_blessing",
+]);
 
 const hiderActor = (g: Gx) => pickOne(g, g.hiders);
 const seekerActor = (g: Gx) => pickOne(g, g.seekers);
@@ -468,6 +513,19 @@ function build(g: Gx): Entry[] {
           q.category !== "thermometer"
         );
         def = g.r.pick(defs);
+        // The secret of a Gilded Inquiry and the guess of a Soothsayer are
+        // asked now and then, or neither would ever come to pass.
+        const aimed = liveCurses(g).flatMap((c) =>
+          c.special?.kind === "secret_trap" && c.special.removed === null &&
+            c.special.secret !== null
+            ? [c.special.secret]
+            : c.special?.kind === "prediction" && c.special.predicted !== null
+            ? [c.special.predicted]
+            : []
+        ).filter((id) => defs.some((d) => d.id === id));
+        if (aimed.length > 0 && g.r.chance(0.4)) {
+          def = getQuestion(g.r.pick(aimed));
+        }
       }
       const extra: Record<string, unknown> = {};
       if (def.id === "radar.choose") extra["customRadius"] = length(g);
@@ -502,6 +560,22 @@ function build(g: Gx): Entry[] {
         how: "human",
         answer,
       });
+    }
+    // Trickster: any answer of the category, once, and now and then without
+    // a window (rejected).
+    const lie = trickster(g, q?.id);
+    if (def !== undefined && (lie || g.r.chance(0.02))) {
+      const kinds = def.answerKinds.filter((k) =>
+        k !== "cannot_answer" && k !== "photo"
+      );
+      if (kinds.length > 0 && (def.answerSource === "computed" || lie)) {
+        return self(g, who, "SendAnswer", {
+          questionId: id,
+          how: "override",
+          answer: { kind: g.r.pick(kinds) },
+          answerFix: g.r.chance(0.7) ? hiderFix(g) : null,
+        });
+      }
     }
     const roll = g.r.next();
     if (roll < 0.85) {
@@ -600,10 +674,28 @@ function build(g: Gx): Entry[] {
     const who = anyPlayer(g);
     if (who === undefined) return null;
     const type = g.r.pick(
-      ["ScoreRun", "ChangeHandLimit", "GrantDraw", "DetectEndGame"] as const,
+      [
+        "ScoreRun",
+        "ChangeHandLimit",
+        "GrantDraw",
+        "DetectEndGame",
+        "RemoveFromDeck",
+        "OpenReorder",
+        "OpenSearch",
+        "LapseSearch",
+        "SetRewardModifier",
+      ] as const,
     );
     const payload = type === "ChangeHandLimit"
       ? { delta: 1, cause: "probe" }
+      : type === "RemoveFromDeck"
+      ? { defIds: ["tb_2_3_5"], cause: "probe" }
+      : type === "OpenReorder"
+      ? { curseId: "probe", count: 3 }
+      : type === "OpenSearch"
+      ? { curseId: "probe", picks: 3 }
+      : type === "SetRewardModifier"
+      ? { modifier: "divine_blessing" }
       : type === "GrantDraw"
       ? { source: { kind: "powerup", cardId: "x" }, draw: 1, keep: "all" }
       : type === "DetectEndGame"
@@ -616,25 +708,38 @@ function build(g: Gx): Entry[] {
   const q0 = open;
   const play = (name: string, defId: string, weight: number, make: Maker) =>
     add(name, handOf(g, (d) => d.id === defId).length > 0 ? weight : 0, make);
-  play("PlayVeto", "veto", q0 !== undefined ? 6 : 0, (g) => {
-    const c = pickOne(g, handOf(g, (d) => d.id === "veto"))!;
-    return self(g, hiderActor(g), "PlayVeto", {
-      cardId: c.id,
-      questionId: q0?.id,
-    });
-  });
-  play("PlayRandomize", "randomize", q0 !== undefined ? 6 : 0, (g) => {
-    const c = pickOne(g, handOf(g, (d) => d.id === "randomize"))!;
-    const mode = g.state.settings.diceMode;
-    return self(g, hiderActor(g), "PlayRandomize", {
-      cardId: c.id,
-      questionId: q0?.id,
-      hiderFix: hiderFix(g),
-      ...(mode === "physical" || (mode === "either" && g.r.chance(0.5))
-        ? { physicalDice: true }
-        : {}),
-    });
-  });
+  // A Veto pays for the Void and a Randomize for the Chasm: keep them then.
+  const kept = (curse: string) =>
+    hand(g).some((c) => c.defId === curse) ? 0.05 : 1;
+  play(
+    "PlayVeto",
+    "veto",
+    q0 !== undefined ? 6 * kept("x_curse_void") : 0,
+    (g) => {
+      const c = pickOne(g, handOf(g, (d) => d.id === "veto"))!;
+      return self(g, hiderActor(g), "PlayVeto", {
+        cardId: c.id,
+        questionId: q0?.id,
+      });
+    },
+  );
+  play(
+    "PlayRandomize",
+    "randomize",
+    q0 !== undefined ? 6 * kept("x_curse_chasm") : 0,
+    (g) => {
+      const c = pickOne(g, handOf(g, (d) => d.id === "randomize"))!;
+      const mode = g.state.settings.diceMode;
+      return self(g, hiderActor(g), "PlayRandomize", {
+        cardId: c.id,
+        questionId: q0?.id,
+        hiderFix: hiderFix(g),
+        ...(mode === "physical" || (mode === "either" && g.r.chance(0.5))
+          ? { physicalDice: true }
+          : {}),
+      });
+    },
+  );
   for (const id of ["draw1_expand1", "discard2_draw3", "discard1_draw2"]) {
     play(`PlayDrawPowerup:${id}`, id, 2, (g) => {
       const c = pickOne(g, handOf(g, (d) => d.id === id))!;
@@ -662,6 +767,46 @@ function build(g: Gx): Entry[] {
       stationId: g.r.pick(STATION_IDS),
     });
   });
+  const timedCost = (c: CardInstance) =>
+    cardDef(c.defId)!.costs.some((x) =>
+      x.type === "physical" &&
+      (x.timer !== undefined || x.mustCastImmediately === true)
+    );
+  // A Duplicate that copies a curse of the hand (E-35).
+  const copyable = hand(g).filter((c) => cardDef(c.defId)?.kind === "curse");
+  play(
+    "PlayDuplicateCurse",
+    "duplicate",
+    copyable.length > 0 ? 4 : 0,
+    (g) => {
+      const dup = pickOne(g, handOf(g, (d) => d.id === "duplicate"))!;
+      const casting = g.run!.curses.casting;
+      const target = casting === null
+        ? pickOne(g, copyable)
+        : copyable.find((c) => c.defId === casting.defId);
+      if (target === undefined) return null;
+      const { cardId: _spent, ...cast } = castPayload(g, target, dup);
+      return self(g, hiderActor(g), "PlayDuplicate", {
+        cardId: dup.id,
+        targetCardId: target.id,
+        cast,
+      });
+    },
+  );
+  play(
+    "StartDuplicateCurseCost",
+    "duplicate",
+    copyable.some(timedCost) && run?.curses.casting === null ? 3 : 0,
+    (g) => {
+      const dup = pickOne(g, handOf(g, (d) => d.id === "duplicate"))!;
+      const target = pickOne(g, copyable.filter(timedCost));
+      if (target === undefined) return null;
+      return self(g, hiderActor(g), "StartCurseCost", {
+        cardId: dup.id,
+        copyOf: target.id,
+      });
+    },
+  );
   add(
     "EnterRandomizeRoll",
     run?.randomizePending?.stage === "roll" ? 8 : 0,
@@ -681,11 +826,6 @@ function build(g: Gx): Entry[] {
 
   // --- curses
   const curses = hand(g).filter((c) => cardDef(c.defId)?.kind === "curse");
-  const timedCost = (c: CardInstance) =>
-    cardDef(c.defId)!.costs.some((x) =>
-      x.type === "physical" &&
-      (x.timer !== undefined || x.mustCastImmediately === true)
-    );
   const startable = curses.filter(timedCost);
   add(
     "StartCurseCost",
@@ -711,7 +851,9 @@ function build(g: Gx): Entry[] {
       const pool = casting === null
         ? [...curses.filter((c) => !timedCost(c)), ...g.run!.deck.castNow]
         : curses.filter((c) => c.id === casting.cardId);
-      const c = pickOne(g, pool);
+      // The cards with the most rules of their own are cast more often.
+      const keen = pool.filter((c) => KEEN_CASTS.has(c.defId));
+      const c = pickOne(g, keen.length > 0 && g.r.chance(0.5) ? keen : pool);
       return c === undefined
         ? null
         : self(g, hiderActor(g), "CastCurse", castPayload(g, c));
@@ -837,6 +979,107 @@ function build(g: Gx): Entry[] {
     "any",
     (c) => c.watch !== null,
   );
+
+  // --- expansion: time traps
+  const traps = run?.timeTraps.filter((t) => t.triggeredAt === null) ?? [];
+  play("PlaceTimeTrap", "x_time_trap", seeking ? 3 : 0.2, (g) => {
+    const c = pickOne(g, handOf(g, (d) => d.id === "x_time_trap"))!;
+    return self(g, hiderActor(g), "PlaceTimeTrap", {
+      cardId: c.id,
+      stationId: g.r.chance(0.04) ? "st-none" : g.r.pick(STATION_IDS),
+    });
+  });
+  add("TriggerTimeTrap", traps.length > 0 ? 3 : 0, (g) => {
+    const open = g.run!.timeTraps.filter((t) => t.triggeredAt === null);
+    const trap = pickOne(g, open);
+    if (trap === undefined) return null;
+    const roll = g.r.next();
+    if (roll < 0.55) {
+      // The seekers' track shows a pass between the placement and now.
+      const span = g.now.since(trap.placedAt).total("millisecond");
+      const at = trap.placedAt.add({
+        milliseconds: Math.floor(g.r.next() * Math.max(0, span)),
+      });
+      g.w.passes.passes.set(trap.stationId, at);
+      return sys(g, "TriggerTimeTrap", { trapId: trap.id });
+    }
+    // A claim with no track behind it, or one from either side.
+    return self(
+      g,
+      g.r.chance(0.7) ? seekerActor(g) : hiderActor(g),
+      "TriggerTimeTrap",
+      { trapId: g.r.chance(0.03) ? "no-trap" : trap.id },
+    );
+  });
+
+  // --- expansion: special curses
+  const special = (kind: string) => (c: CurseInstance) =>
+    c.special?.kind === kind;
+  onCurse(
+    "PredictQuestion",
+    4,
+    "PredictQuestion",
+    "hider",
+    special("prediction"),
+    (g) => ({
+      catalogId: g.r.chance(0.05)
+        ? "no.such.question"
+        : g.r.pick(questionsForSize(g.state.settings.size)).id,
+    }),
+  );
+  onCurse(
+    "GuessLongShotStation",
+    20,
+    "GuessLongShotStation",
+    "seeker",
+    (c) => c.special?.kind === "long_shot" && c.special.outcome === null,
+    (g) => ({
+      stationId: g.r.chance(0.08) ? "st-none" : g.r.pick(STATION_IDS),
+    }),
+  );
+  onCurse(
+    "SubmitSniperPhoto",
+    30,
+    "SubmitSniperPhoto",
+    "seeker",
+    (c) =>
+      c.special?.kind === "sniper" && c.special.outcome === null &&
+      c.special.photo === null,
+    (g) => ({
+      // The device clock may be early or late; the rules clamp it.
+      capturedAt: g.now.subtract({ seconds: g.r.range(-5, 75) }),
+      evidence: g.r.chance(0.9)
+        ? [{ kind: "photo", ref: "sn1" }]
+        : [{ kind: "text", ref: "no photo" }],
+    }),
+  );
+  const photoSent = (c: CurseInstance) =>
+    c.special?.kind === "sniper" && c.special.outcome === null &&
+    c.special.photo !== null;
+  onCurse("ConfirmSniperPhoto", 12, "ConfirmSniperPhoto", "hider", photoSent);
+  onCurse("RejectSniperPhoto", 12, "RejectSniperPhoto", "hider", photoSent);
+
+  // --- expansion: deck operations (Prophet, Empty Mind)
+  add("ReorderTop", run?.deck.reorder ? 9 : 0, (g) => {
+    const open = g.run!.deck.reorder!;
+    const top = g.run!.deck.drawPile.slice(0, open.count).map((c) => c.id);
+    const order = g.r.shuffle(top);
+    return self(
+      g,
+      hiderActor(g),
+      "ReorderTop",
+      { order: g.r.chance(0.05) ? order.slice(1) : order },
+    );
+  });
+  add("SearchPick", run?.deck.search ? 9 : 0, (g) => {
+    const open = g.run!.deck.search!;
+    const eligible = g.run!.deck.drawPile.filter((c) =>
+      cardDef(c.defId)?.play.kind !== "immediately_on_keep"
+    );
+    return self(g, hiderActor(g), "SearchPick", {
+      cardIds: g.r.sample(eligible, open.picks).map((c) => c.id),
+    });
+  });
 
   // --- corrections
   const corrections = state.corrections;

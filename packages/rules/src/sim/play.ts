@@ -3,7 +3,12 @@ import { hours, minutes, seconds, ZERO } from "@jetlag/time";
 import type { PlayEvent, PlayState } from "../run/state.ts";
 import { generate } from "./generate.ts";
 import { Checker } from "./invariants.ts";
-import { createWorld, type World, type WorldOptions } from "./world.ts";
+import {
+  createWorld,
+  moveConstraints,
+  type World,
+  type WorldOptions,
+} from "./world.ts";
 
 export interface PlayOptions extends WorldOptions {
   /** Intents and clock moves together. Default 2500. */
@@ -23,6 +28,8 @@ export interface GameReport {
   rejected: Readonly<Record<string, number>>;
   /** Event counts by type. */
   eventTypes: Readonly<Record<string, number>>;
+  /** Curses cast, by card def id. */
+  casts: Readonly<Record<string, number>>;
 }
 
 function bump(map: Record<string, number>, key: string): void {
@@ -112,6 +119,7 @@ export function playGame(seed: number, options: PlayOptions = {}): GameReport {
         onMovingTransit: w.rnd.chance(0.4),
         routePattern: w.rnd.chance(0.6) ? "route-1" : null,
       };
+      moveConstraints(w);
     }
     checker.afterStep(w.sim.events.slice(before));
   }
@@ -120,7 +128,11 @@ export function playGame(seed: number, options: PlayOptions = {}): GameReport {
   const ended = status === "completed" || status === "abandoned";
   if (ended && checker.violations.length === 0) checker.finish();
   const eventTypes: Record<string, number> = {};
-  for (const e of w.sim.events) bump(eventTypes, e.type);
+  const casts: Record<string, number> = {};
+  for (const e of w.sim.events) {
+    bump(eventTypes, e.type);
+    if (e.type === "CurseCast") bump(casts, e.payload.defId);
+  }
   return {
     seed,
     steps,
@@ -131,5 +143,6 @@ export function playGame(seed: number, options: PlayOptions = {}): GameReport {
     accepted,
     rejected,
     eventTypes,
+    casts,
   };
 }

@@ -41,8 +41,12 @@ import type { GeoMap } from "./maps.ts";
 
 const cmp = Temporal.Instant.compare;
 
-/** Rewind: the ask must come from where the last question was, give or take this (02 §5.5). */
-export const REWIND_TOLERANCE_M = 15;
+/**
+ * Rewind: the ask must come from where the last question was, give or take
+ * the larger of this and the fix accuracy (01 §10 E-10). A pin placed by hand
+ * has no accuracy, so it gets this alone.
+ */
+export const REWIND_TOLERANCE_M = 25;
 
 const REWIND = "rewind_ask_from_last_place";
 const GRASS_TOUCHER = "grass_toucher_far_from_named_street";
@@ -167,8 +171,10 @@ export class EngineCurseConditions implements CurseConditionPort {
         if (request.reference === null) return asserted("missing_input");
         const d = geodesicDistanceCm(ask, request.reference);
         // The fix is as good as its accuracy; a pin placed by hand has none.
-        const slack = (REWIND_TOLERANCE_M +
-          (request.manual ? 0 : request.askFix.accuracyM)) * 100;
+        const slack = Math.max(
+          REWIND_TOLERANCE_M,
+          request.manual ? 0 : request.askFix.accuracyM,
+        ) * 100;
         return {
           check: "computed",
           pass: d <= slack,

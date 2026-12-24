@@ -534,11 +534,11 @@ export function decidePowerupIntent(
   if (targetDef === undefined) return no("error.card_not_in_hand");
   const kind = kindOf(targetDef);
   if (kind === "duplicate" || kind === "other") {
-    // Time bonuses and neutral cards cannot be copied while playing.
-    // TODO(RULES-09): curses, copied with their own casting cost.
+    // Time bonuses and neutral cards cannot be copied while playing. A curse
+    // is copied by the curse machine, which the run machine asks first.
     return no(
       targetDef.kind === "curse"
-        ? "error.card_not_playable_yet"
+        ? "error.curses_unavailable"
         : "error.duplicate_target_invalid",
       { defId: targetDef.id },
     );

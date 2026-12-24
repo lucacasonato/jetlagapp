@@ -150,7 +150,7 @@ Deno.test("the centroid is right across the antimeridian", () => {
   assertEquals(centroidOf([{ lat: 0, lon: 0 }, { lat: 0, lon: 180 }]), null);
 });
 
-Deno.test("Rewind: the ask must come from the last place, give or take 15 m and the accuracy", async () => {
+Deno.test("Rewind: the ask must come from the last place, give or take 25 m or the accuracy", async () => {
   const { geo } = await game({});
   const last = { lat: 0.3, lon: 0 };
   const judge = (lat: number, accuracyM: number, manual = false) =>
@@ -163,14 +163,18 @@ Deno.test("Rewind: the ask must come from the last place, give or take 15 m and 
         { manual },
       ),
     );
-  // 0.0001 degrees of latitude is 11.1 m.
+  // 0.0001 degrees of latitude is 11.1 m, 0.0002 is 22.2 m: both within 25 m.
   assert(judge(0.3001, 0).check === "computed");
   assertEquals((judge(0.3001, 0) as { pass: boolean }).pass, true);
-  // 0.0002 degrees is 22.2 m: out, unless the fix is that inaccurate.
-  assertEquals((judge(0.3002, 0) as { pass: boolean }).pass, false);
-  assertEquals((judge(0.3002, 10) as { pass: boolean }).pass, true);
-  // A pin placed by hand has no accuracy to lean on.
-  assertEquals((judge(0.3002, 10, true) as { pass: boolean }).pass, false);
+  assertEquals((judge(0.3002, 0) as { pass: boolean }).pass, true);
+  // 0.0003 degrees is 33.3 m: out, unless the fix is that inaccurate. The
+  // slack is the larger of 25 m and the accuracy, not their sum.
+  assertEquals((judge(0.3003, 0) as { pass: boolean }).pass, false);
+  assertEquals((judge(0.3003, 10) as { pass: boolean }).pass, false);
+  assertEquals((judge(0.3003, 40) as { pass: boolean }).pass, true);
+  // A pin placed by hand has no accuracy to lean on: 25 m.
+  assertEquals((judge(0.3003, 40, true) as { pass: boolean }).pass, false);
+  assertEquals((judge(0.3002, 40, true) as { pass: boolean }).pass, true);
   const none = geo.conditions.constraint(
     request(
       "x_curse_rewind",

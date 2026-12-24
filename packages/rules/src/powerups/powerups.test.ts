@@ -779,8 +779,8 @@ describe("duplicate", () => {
     expect(play(hand(t)[1]!.id)).toBe("error.duplicate_target_invalid");
     expect(play(cardId(t, "tb_2_3_5"))).toBe("error.duplicate_target_invalid");
     expect(play(cardId(t, "x_nothing"))).toBe("error.duplicate_target_invalid");
-    // TODO(RULES-09): curses.
-    expect(play(cardId(t, curse))).toBe("error.card_not_playable_yet");
+    // Curses are copied by the curse machine, which this scenario lacks.
+    expect(play(cardId(t, curse))).toBe("error.curses_unavailable");
     expect(
       rejection(
         submit(t, "PlayVeto", { cardId: dup, questionId: "q" as never }),

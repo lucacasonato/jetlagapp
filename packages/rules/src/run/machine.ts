@@ -10,6 +10,7 @@ import {
   HIDING_ZONE_RADIUS,
 } from "../constants.ts";
 import { clampNonNegative, ZERO } from "@jetlag/time";
+import { cardDef } from "../catalog/all-cards.ts";
 import { forSize, type Length, lengthIn } from "../units.ts";
 import {
   accept,
@@ -31,6 +32,7 @@ import {
   type CurseEnv,
   curseOutageGrace,
   decideCurse,
+  decideDuplicateCurse,
   tickCurses,
 } from "../curses/machine.ts";
 import { composeHooks, curseHooks } from "../curses/hooks.ts";
@@ -919,6 +921,15 @@ function createPlayMachine(
     }
     if (RUN_INTENT_TYPES.has(intent.type)) {
       return decideRun(state, intent as RunIntent, ctx);
+    }
+    if (intent.type === "PlayDuplicate" && curseEnv !== undefined) {
+      // A Duplicate of a curse is a cast of that curse (E-35).
+      const target = activeRun(state)?.deck.hand.find((c) =>
+        c.id === intent.payload.targetCardId
+      );
+      if (target !== undefined && cardDef(target.defId)?.kind === "curse") {
+        return decideDuplicateCurse(state, intent, ctx, curseEnv);
+      }
     }
     if (POWERUP_INTENT_TYPES.has(intent.type)) {
       return decidePowerupIntent(state, intent as PowerupIntent, ctx, {

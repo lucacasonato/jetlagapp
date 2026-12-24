@@ -5,7 +5,7 @@
 // Nothing is consumed unless the whole plan is valid.
 import { cardDef } from "../catalog/all-cards.ts";
 import type { CardDef, CastingCost } from "../catalog/card-schema.ts";
-import type { CardId, CardInstance } from "../deck/state.ts";
+import type { CardId, CardInstance, DeckState } from "../deck/state.ts";
 import { activePlayers, type MembershipId, sideOf } from "../game/state.ts";
 import type { Rejection } from "../harness.ts";
 import {
@@ -78,6 +78,42 @@ const isPoint = (v: unknown): v is GeoPoint =>
   typeof v === "object" && v !== null &&
   typeof (v as GeoPoint).lat === "number" &&
   typeof (v as GeoPoint).lon === "number";
+
+/**
+ * The card a cast spends and the curse it casts. With `copyOf`, the card is a
+ * Duplicate of the hand and the curse is another card of the hand, which stays
+ * (E-35); the copy pays the curse's own cost.
+ */
+export function castCard(
+  deck: DeckState,
+  cardId: CardId,
+  copyOf: CardId | undefined,
+): { card: CardInstance; def: CardDef; copy: CardInstance | null } | Rejection {
+  const card = deck.hand.find((c) => c.id === cardId) ??
+    (copyOf === undefined
+      ? deck.castNow.find((c) => c.id === cardId)
+      : undefined);
+  if (card === undefined) return no("error.card_not_in_hand");
+  const own = cardDef(card.defId);
+  if (copyOf === undefined) {
+    if (own === undefined || own.kind !== "curse") {
+      return no("error.not_a_curse");
+    }
+    return { card, def: own, copy: null };
+  }
+  if (!own?.effects.some((e) => e.type === "duplicate")) {
+    return no("error.wrong_card", { defId: card.defId });
+  }
+  const copy = deck.hand.find((c) => c.id === copyOf);
+  if (copy === undefined || copy.id === card.id) {
+    return no("error.card_not_in_hand");
+  }
+  const def = cardDef(copy.defId);
+  if (def === undefined || def.kind !== "curse") {
+    return no("error.duplicate_target_invalid", { defId: copy.defId });
+  }
+  return { card, def, copy };
+}
 
 export function nextCurseId(run: RunRecord): CurseId {
   return `${run.id}-curse-${run.curses.instances.length + 1}` as CurseId;
@@ -228,11 +264,9 @@ export function planCast(a: CastArgs): CastPlan | Rejection {
   const { state, run, now, who, payload, ports } = a;
   const { size, units } = state.settings;
   const deck = run.deck;
-  const card = deck.hand.find((c) => c.id === payload.cardId) ??
-    deck.castNow.find((c) => c.id === payload.cardId);
-  if (card === undefined) return no("error.card_not_in_hand");
-  const def = cardDef(card.defId);
-  if (def === undefined || def.kind !== "curse") return no("error.not_a_curse");
+  const spent = castCard(deck, payload.cardId, payload.copyOf);
+  if ("code" in spent) return spent;
+  const { card, def, copy } = spent;
   if (def.play.kind !== "any_time" && def.play.kind !== "immediately_on_keep") {
     return no("error.card_not_playable");
   }
@@ -294,7 +328,12 @@ export function planCast(a: CastArgs): CastPlan | Rejection {
 
   let discardIds: readonly CardId[] = [];
   if (discards.length === 1) {
-    const paid = payDiscard(discards[0]!, deck.hand, card, payload, size);
+    // The copied curse is not part of its own payment, unless the whole hand
+    // goes (Open Mind), like the original Move of a copied Move (E-35).
+    const hand = copy === null || discards[0]!.type === "discard_hand"
+      ? deck.hand
+      : deck.hand.filter((c) => c.id !== copy.id);
+    const paid = payDiscard(discards[0]!, hand, card, payload, size);
     if (isRejection(paid)) return paid;
     discardIds = paid;
   }

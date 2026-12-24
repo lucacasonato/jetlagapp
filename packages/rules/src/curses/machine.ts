@@ -9,7 +9,6 @@ import { forSize } from "../units.ts";
 import type { DurationBySize } from "../units.ts";
 import type { EffectSpec } from "../catalog/card-schema.ts";
 import type { CardDef } from "../catalog/card-schema.ts";
-import { cardDef } from "../catalog/all-cards.ts";
 import { CLAIM_AUTO_CONFIRM } from "../run/constants.ts";
 import {
   CARD_EVENT_TYPES,
@@ -33,6 +32,7 @@ import {
   activeRun,
   type GeoPoint,
   type PlayEvent,
+  type PlayIntent,
   type PlayState,
   type RunId,
   type RunRecord,
@@ -54,7 +54,7 @@ import {
   planHangmanResult,
 } from "./base/hangman.ts";
 import { requirementSubjects } from "./base/subjects.ts";
-import { type CastPlan, planCast } from "./cast.ts";
+import { castCard, type CastPlan, planCast } from "./cast.ts";
 import {
   BLIND_WANDERER,
   CLAIMABLE_SUBGAMES,
@@ -466,6 +466,11 @@ function castEvents(
     acc.curse("CurseCostFailed", { cardId: card.id, defId: def.id } as never);
     return;
   }
+  // First of all: the discards below let the deck open the next step of a
+  // reward, and Empty Mind's cost ends the rest of it (E-21).
+  if (plan.noMoreDraws && plan.kind !== "fizzle") {
+    acc.deck("SetRewardModifier", { modifier: "no_more_draws" }, "system");
+  }
   if (plan.discardIds.length > 0) {
     acc.deck("DiscardCards", {
       cardIds: plan.discardIds,
@@ -512,9 +517,6 @@ function castEvents(
     forfeit: plan.forfeit,
     ...parts,
   } as never);
-  if (plan.noMoreDraws) {
-    acc.deck("SetRewardModifier", { modifier: "no_more_draws" }, "system");
-  }
   // Overflowing Chalice: the deck counts the charges (01 §6.4).
   const charges = chaliceCharges(def);
   if (charges > 0) {
@@ -542,6 +544,45 @@ function actorPlayer(
       state.game.leftMembers.includes(who.id)
     ? undefined
     : who;
+}
+
+/**
+ * A Duplicate that copies a curse of the hand (01 §5.3, E-35). The cast is the
+ * curse's own, paid with the curse's own cost; the Duplicate is the card that
+ * is spent. `DuplicatePlayed` comes first and is public like the cast.
+ */
+export function decideDuplicateCurse(
+  state: PlayState,
+  intent: Extract<PlayIntent, { type: "PlayDuplicate" }>,
+  ctx: DecideContext,
+  env: CurseEnv | undefined,
+): Decision<PlayEvent> {
+  const { cardId, targetCardId, cast } = intent.payload;
+  const run = activeRun(state);
+  const target = run?.deck.hand.find((c) => c.id === targetCardId);
+  const d = decideCurse(
+    state,
+    {
+      type: "CastCurse",
+      intentId: intent.intentId,
+      payload: { ...cast, cardId, copyOf: targetCardId },
+    } as CurseIntent,
+    ctx,
+    env,
+  );
+  if (!d.ok || run === undefined || target === undefined) return d;
+  const played = {
+    type: "DuplicatePlayed",
+    runId: run.id,
+    payload: {
+      cardId,
+      copiedCardId: target.id,
+      copiedDefId: target.defId,
+      isPublic: true,
+    },
+    visibility: "public",
+  } as unknown as Draft;
+  return accept<PlayEvent>(played, ...(d.events as Draft[]));
 }
 
 export function decideCurse(
@@ -574,12 +615,13 @@ export function decideCurse(
     case "StartCurseCost": {
       const denied = hiderOnly();
       if (denied !== null) return denied;
-      const card = run.deck.hand.find((c) => c.id === intent.payload.cardId);
-      const def = card === undefined ? undefined : cardDef(card.defId);
-      if (card === undefined || def === undefined) {
-        return no("error.card_not_in_hand");
-      }
-      if (def.kind !== "curse") return no("error.not_a_curse");
+      const spent = castCard(
+        run.deck,
+        intent.payload.cardId,
+        intent.payload.copyOf,
+      );
+      if ("code" in spent) return no(spent.code, spent.params);
+      const { card, def } = spent;
       const phys = def.costs.find((c) => c.type === "physical");
       if (
         phys?.type !== "physical" ||

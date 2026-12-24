@@ -352,14 +352,19 @@ function reshuffleDrawPile(acc: Acc, cause: string): void {
 const cardNumber = (card: CardInstance): number =>
   Number(card.id.slice(card.id.lastIndexOf("-") + 1));
 
-/** Opens the next draw while nothing blocks it (§6.2, §6.3). */
+/**
+ * Opens the next draw while nothing blocks it (§6.2, §6.3). While a card that
+ * is cast on keeping (Empty Mind) waits to be cast, the later steps of a
+ * reward wait too: its cost ends the rest of the reward, which must then draw
+ * nothing (E-21).
+ */
 function advance(acc: Acc): void {
   for (;;) {
     const s = acc.state;
     const next: PendingDraw | undefined = s.queue[0];
     if (
       next === undefined || s.offer !== null || s.reorder !== null ||
-      handOverflow(s) > 0
+      (s.castNow.length > 0 && next.sequenceIndex > 1) || handOverflow(s) > 0
     ) return;
     const cards = reveal(acc, next.draw);
     const keep = next.keep === "all"
