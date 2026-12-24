@@ -130,3 +130,5 @@ export {
   FIXTURE_PLACE_NAMES,
   questionMessages,
 } from "./messages-questions.ts";
+// Fixtures for the scoring and results components (DS-12).
+export { resultsMessages } from "./messages-results.ts";

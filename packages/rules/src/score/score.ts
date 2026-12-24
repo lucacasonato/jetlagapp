@@ -60,6 +60,47 @@ export interface RunScore {
   finalizedAt: Temporal.Instant | null;
 }
 
+/**
+ * One term of the formula, as a key of `RunScore` (01 §7.1). `part` terms are
+ * the inputs of the next `subtotal` or `total`; `factor` is not a time.
+ */
+export interface ScoreTerm {
+  readonly term:
+    | "hiderClock"
+    | "seventhSeal"
+    | "base"
+    | "handFixed"
+    | "handPct"
+    | "duplicate"
+    | "tinyMultiplier"
+    | "handBonus"
+    | "awards"
+    | "total";
+  /** The symbol the formula uses, where it has one. */
+  readonly symbol?: "H" | "S" | "B" | "A";
+  readonly role: "part" | "subtotal" | "factor" | "total";
+  /** The part of the formula the term belongs to. */
+  readonly group: "base" | "hand" | "awards" | "total";
+}
+
+/**
+ * The terms of the score in the order of the formula: H, S, B, the hand
+ * (fixed, percentage, Duplicate copies, Tiny Home factor, hand bonus), A and
+ * the total. Screens that show a breakdown take their rows from here.
+ */
+export const SCORE_TERMS: readonly ScoreTerm[] = [
+  { term: "hiderClock", symbol: "H", role: "part", group: "base" },
+  { term: "seventhSeal", symbol: "S", role: "part", group: "base" },
+  { term: "base", symbol: "B", role: "subtotal", group: "base" },
+  { term: "handFixed", role: "part", group: "hand" },
+  { term: "handPct", role: "part", group: "hand" },
+  { term: "duplicate", role: "part", group: "hand" },
+  { term: "tinyMultiplier", role: "factor", group: "hand" },
+  { term: "handBonus", role: "subtotal", group: "hand" },
+  { term: "awards", symbol: "A", role: "part", group: "awards" },
+  { term: "total", role: "total", group: "total" },
+];
+
 export interface ScoreInput {
   size: Size;
   /** H at the end of the run. */
