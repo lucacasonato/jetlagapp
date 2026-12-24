@@ -288,7 +288,7 @@ interface JetlagBridge {
     download(p: PackManifest): Promise<void>;           // resumable Range downloads, sha256 verify, background
     status(mapVersionId: string): Promise<PackStatus>;
     remove(mapVersionId: string): Promise<void>;
-    baseUrl(mapVersionId: string): Promise<string>;     // e.g. capacitor://localhost/_packs/{id}/ served with Range support
+    baseUrl(mapVersionId: string): Promise<string>;     // iOS: jetlag-pack://localhost/{id}/ (own scheme, CORS); Android: https://localhost/_packs/{id}/; both with Range support
     storage(): Promise<{ used: number; free: number }>;
   };
 
@@ -1411,7 +1411,7 @@ flowchart LR
 | `map-pipeline` | Docker (osmium, GDAL, tippecanoe, DuckDB, pmtiles, Deno) | Bursts up to 16 vCPU / 24 GB, 100 GB ephemeral disk | Sleeps when idle (serverless/app-sleep; verify that private-network calls wake it, otherwise the api starts runs via the Railway API). One job at a time per replica. |
 | `catalog-sync` | Cron (nightly 02:00 UTC) | small | Pulls the Transitous feed catalog and Mobility Database metadata, checks feed freshness, refreshes Geofabrik extract dates, writes to `maps/sources/` (§16). |
 | `web` | Railway Website | — | SvelteKit static build, SPA fallback, `_headers` for CSP/HSTS. PR previews. |
-| `apex` | Railway Website | — | Landing, `/.well-known/apple-app-site-association` and `assetlinks.json` (JSON content type via `_headers`), invite and magic-link paths `/j/{token}` and `/l/{token}` that open the app (universal/app links) or fall through to the web app. |
+| `apex` | Railway Website | — | Landing, `/.well-known/apple-app-site-association` and `assetlinks.json` (JSON content type via `_headers`), invite and magic-link paths `/join/{token}` and `/l/{token}` that open the app (universal/app links) or fall through to the web app. |
 | `gallery` | Railway Website (staging only) | — | `apps/gallery` build. |
 | `transit-router` | Optional, later (§16) | 4–8 GB RAM per region set, volume | Self-hosted MOTIS. Private only. |
 
@@ -1965,6 +1965,7 @@ thing.
 - **Same code, different drivers.** Every external dependency sits behind an
   interface with a production driver and a local driver: `BlobStore`,
   `Mailer`, `PushProvider`, `IdentityProvider`, `Clock`, `MetricsExporter`.
+  Email in staging and production goes through Postmark (product owner decision, `MAIL=postmark`).
   The local stack changes configuration, not code paths. The game server,
   rules engine, geo engine, media worker, web bundle and native shells are the
   real artifacts.
@@ -2163,7 +2164,7 @@ updates and every game flow, runs and is tested locally.
   - the notification policy table with message keys (§7);
   - the offline action matrix (§4.6.3) and the "not yet delivered" escalation UX (§4.6.8);
   - onboarding order (email code → passkey → name → unlock); location permission is **When In Use / while-in-use only**, no *Always* upgrade (§8.1), and the "tap to resume" push and force-quit explainer;
-  - invite and magic-link routes (`/j/{token}`, `/l/{token}`);
+  - invite and magic-link routes (`/join/{token}`, `/l/{token}`);
   - offline-pack prompts in the lobby and readiness checks;
   - deploy/maintenance banners.
 - **`04_design_system.md`:**

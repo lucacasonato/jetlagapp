@@ -148,17 +148,17 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 |---|---|---|---|
 | **Platform** | 17 | 5 / 12 / 0 | 1–8 |
 | **Rules** | 22 | 6 / 12 / 4 | 2–9 |
-| **Server** | 18 | 2 / 14 / 2 | 2–9 |
+| **Server** | 20 | 3 / 15 / 2 | 2–9 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 14 | 3 / 7 / 4 | 2–9 |
-| **Design system** | 13 | 0 / 7 / 6 | 2–7 |
+| **Design system** | 14 | 1 / 7 / 6 | 2–7 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 10 | 2 / 7 / 1 | 2–8 |
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
+Total: 147 tasks (33 S, 89 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -268,6 +268,7 @@ Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
 | `SRV-10` | Server geo integration | Geo and map rendering | M | 05 §2.5; 01 §4.7 | Per-version in-memory indexes load on demand, the rules `GeoPort` is implemented with the geo engine, and computed answers and conditions are logged with inputs for replay. | `SRV-04`, `GEO-04`, `GEO-05`, `RULES-06` | 6 |
 | `SRV-11` | Feed and chat backend | Server | M | 03 §6; 05 §4.2 | Channels, text with the markdown subset, media, voice and location messages, reactions, edits and deletes, read and played markers and the Zipped Lip soft block work through the API and realtime. | `SRV-05`, `SRV-07a` | 6 |
 | `SRV-12` | Admin CLI | Server | S | 05 §6.6 | Unlock bank import (validate, dry run, diff), game replay and seed verification work against staging. | `AUTH-04`, `SRV-04` | 6 |
+| `SRV-14` | Postmark mailer driver | Server | S | 05 §5.3; product owner decision (Postmark) | A `MAIL=postmark` Mailer driver sends sign-in codes, magic links and account emails through Postmark's API with a server token from a sealed Railway variable, message streams for transactional mail, bounce and error handling, and no addresses or codes in logs; staging and production use it, and the deploy docs list the domain verification steps for the product owner. | `AUTH-02`, `AUTH-05` | 6 |
 | `SRV-13` | Game runtime integration | Server | L | 05 §2.5, §4.2–4.4, §8, §10.4; 01 §8 | The server runs games on the full play machine: a GameDefinition with the cards, questions, curses and time-trap ports (geo adapters from SRV-10/RULES-11c), outage grace, correction refold with RescoreRuns, and a stateSchemaVersion bump; the realtime gateway uses the real session verifier and room membership; location ingest, the feed, push (with the foreground check) and the media worker's ready hook are constructed in main.ts; `GET /v1/games/{id}/view` serves the per-viewer state for resync; and the PLAT-06 deploy drill passes on staging with a running game. | `SRV-06`, `SRV-07b`, `SRV-09`, `SRV-11`, `RULES-13`, `RULES-11c`, `PLAT-06`, `AUTH-02` | 9 |
 
 ### AUTH — Accounts, auth and unlock
@@ -279,6 +280,7 @@ Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
 | `AUTH-03` | Apple and Google sign-in | Server | M | 05 §5.3, §17.4 | Apple and Google ID tokens are verified with `jose`, accounts are created without automatic linking, and the dev OIDC issuer works locally. | `AUTH-01` | 5 |
 | `AUTH-04` | Unlock and entitlements | Server | M | 05 §6 | Bank import format and validation, keyed hashing, challenge issuance, attempts and lockout, and base/expansion entitlements in the policy layer. | `AUTH-01` | 5 |
 | `AUTH-05` | Account deletion and export | Server | S | 05 §5.6 | Deletion removes or anonymises all personal data and media. Export returns a complete archive. Tested end to end. | `AUTH-01`, `SRV-07a` | 5 |
+| `AUTH-06` | Admin roles and step-up auth | Server | M | 05 §5.4, §6.6 | Admin scopes come from `admin_users` instead of the hardcoded empty list; sensitive actions (account deletion, admin routes) require a recent sign-in (passkey or email code within 5 minutes); and the admin CLI signs in with a device-code flow instead of a pasted token. The AUTH-04 unlock routes and SRV-12 game routes work on staging with a real admin. | `AUTH-02`, `AUTH-04`, `AUTH-05` | 6 |
 
 ### I18N — Strings and content
 
@@ -306,6 +308,7 @@ Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
 | `DS-06` | Game atoms, time, lobby and onboarding components | Design system | L | 04 §5.4–5.5 | SizePill, DynamicUnit, ZonedTime, Countdown and TimerChip (clock basis), RunClock, team and player components, LobbyTeamBoard, InviteQR, UnlockChallenge, PermissionPrimer, auth components and sync/connection indicators reach `stable`. | `DS-04a`, `DS-04b`, `TEST-01a` | 6 |
 | `DS-10b` | Map overlays | Geo and map rendering | M | 04 §5.7; 02 §4.5, §4.8 | Question geometry overlays, EliminationMask and AnswerExplanationVisual reach `stable` with fixture geometry. | `DS-10a` | 6 |
 | `DS-11` | Map authoring components | Design system | L | 04 §5.7; 02 §1 | Border and exclusion editors, StationCurator, curation queue items, provenance, bulk actions, category definition editor, publish dialog, sandbox controls, version diff and build progress reach `stable`. | `DS-10a`, `DS-04a` | 6 |
+| `DS-06b` | Room summary components | Design system | S | 04 §5.4 | RoomSettingsSummary, HidingOrderList and RoomCard reach beta with stories, interaction tests and axe coverage, and the Apple and Google sign-in buttons use the providers' official marks once those assets are added. | `DS-06` | 7 |
 | `DS-07` | Feed components | Design system | L | 04 §5.6 | Feed list, message bubbles, media and voice messages, VoiceRecorder, location pins, system events, rich-card shell, reactions, Composer, attachments, DeliveryStatus, OutboxSheet and upload progress reach `stable`. | `DS-06` | 7 |
 | `DS-08` | Question and computed-answer components | Design system | L | 04 §5.6, §5.9 | Question tiles, catalog, composer with the "uses" block, QuestionCard in every state, AnswerControls modes, ComputedAnswerPanel, provenance, Trickster and stale flags, history, ActiveStrip and MapRulesView reach `stable`. | `DS-06`, `TEST-01b` | 7 |
 | `DS-09` | Card, curse, dice and pause components | Design system | L | 04 §5.6, §5.9 | HiderCard, DrawKeepPicker, HandTray, deck and discard, CurseCard, CurseCastFlow, PowerupPlayFlow, EvidenceCapture, DiceRoller, CoinFlip, PauseOverlay, RestPeriodScreen and GameDayTimer reach `stable`. | `DS-06`, `TEST-01b` | 7 |
@@ -320,7 +323,7 @@ Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
 | `CLI-01` | Web app skeleton and routing | Client | M | 03 §1.1–1.4; 05 §1.8 | SvelteKit SPA with the route tree and deep links from 03 §1.4, the app shell from DS-05, error boundaries and catalog-driven copy, deployed as a preview. | `DS-05` | 7 |
 | `CLI-02b` | Local store, outbox and reconciliation | Client | L | 05 §4.6; 03 §9; 01 §8.6 | Durable store per game, intent outbox with idempotency and the optimistic/queued/online-only classes, catch-up and reconciliation, low-bandwidth mode. Offline Playwright scenarios pass. | `CLI-02a`, `RULES-06` | 7 |
 | `CLI-04` | Client rules and geo worker host | Client | S | 05 §2.5; 02 §4.7 | The client runs `@jetlag/rules` for previews and hosts the elimination worker. The hider's proposed answer is computed on device offline and matches the server. | `CLI-02b`, `GEO-06` | 8 |
-| `CLI-05` | Web service worker | Client | M | 05 §7, §4.6; 03 §7, §9 | A service worker for the web app handles Web Push while the tab is closed (shows the notification from the server payload, routes taps to the deep link), and caches the app shell and static assets for offline start. Tested with Playwright, including a push delivered through the DevTools protocol and an offline reload. | `CLI-03`, `SRV-08`, `CLI-01` | 8 |
+| `CLI-05` | Web service worker | Client | M | 05 §7, §4.6; 03 §7, §9. Offline map packs also work on the web: downloaded resumably into OPFS with per-chunk verification (SPK-S2: Safari needs seek() then write()) and served to GL JS with Range support. | A service worker for the web app handles Web Push while the tab is closed (shows the notification from the server payload, routes taps to the deep link), and caches the app shell and static assets for offline start. Tested with Playwright, including a push delivered through the DevTools protocol and an offline reload. | `CLI-03`, `SRV-08`, `CLI-01` | 8 |
 
 ### SCR — Screens and features
 
@@ -415,8 +418,8 @@ flowchart LR
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
 | 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
-| 6 | 25 | `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
-| 7 | 19 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
+| 6 | 27 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `SRV-14`, `TEST-02` |
+| 7 | 20 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
 | 8 | 12 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
 | 9 | 14 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SRV-13` |
 | 10 | 2 | `SCR-13`, `SCR-15` |
@@ -647,6 +650,7 @@ flowchart LR
   classDef ext stroke-dasharray: 5 5
   AUTH_02["AUTH-02"]:::ext
   AUTH_04["AUTH-04"]:::ext
+  AUTH_05["AUTH-05"]:::ext
   GEO_04["GEO-04"]:::ext
   GEO_05["GEO-05"]:::ext
   I18N_01["I18N-01"]:::ext
@@ -673,6 +677,7 @@ flowchart LR
   SRV_07b["SRV-07b<br/>Media worker"]
   SRV_12["SRV-12<br/>Admin CLI"]
   SRV_13["SRV-13<br/>Game runtime integration"]
+  SRV_14["SRV-14<br/>Postmark mailer driver"]
   PLAT_01 --> SRV_01
   SRV_01 --> SRV_02
   SRV_01 --> SRV_03
@@ -707,6 +712,8 @@ flowchart LR
   RULES_11c --> SRV_13
   PLAT_06 --> SRV_13
   AUTH_02 --> SRV_13
+  AUTH_02 --> SRV_14
+  AUTH_05 --> SRV_14
 ```
 
 ### AUTH
@@ -723,6 +730,7 @@ flowchart LR
   AUTH_03["AUTH-03<br/>Apple and Google sign-in"]
   AUTH_04["AUTH-04<br/>Unlock and entitlements"]
   AUTH_05["AUTH-05<br/>Account deletion and export"]
+  AUTH_06["AUTH-06<br/>Admin roles and step-up auth"]
   SRV_02 --> AUTH_01
   SRV_03 --> AUTH_01
   AUTH_01 --> AUTH_02
@@ -731,6 +739,9 @@ flowchart LR
   AUTH_01 --> AUTH_04
   AUTH_01 --> AUTH_05
   SRV_07a --> AUTH_05
+  AUTH_02 --> AUTH_06
+  AUTH_04 --> AUTH_06
+  AUTH_05 --> AUTH_06
 ```
 
 ### I18N
@@ -779,6 +790,7 @@ flowchart LR
   DS_04a["DS-04a<br/>Primitives: actions and inputs"]
   DS_04c["DS-04c<br/>Remaining 04 §5.3 components"]
   DS_06["DS-06<br/>Game atoms, time, lobby and onboarding components"]
+  DS_06b["DS-06b<br/>Room summary components"]
   DS_07["DS-07<br/>Feed components"]
   DS_08["DS-08<br/>Question and computed-answer components"]
   DS_09["DS-09<br/>Card, curse, dice and pause components"]
@@ -798,6 +810,7 @@ flowchart LR
   DS_04a --> DS_06
   DS_04b --> DS_06
   TEST_01a --> DS_06
+  DS_06 --> DS_06b
   DS_06 --> DS_07
   DS_06 --> DS_08
   TEST_01b --> DS_08
@@ -1111,7 +1124,7 @@ flowchart LR
   AUTH -- 1 --> MAP
   AUTH -- 2 --> NAT
   AUTH -- 3 --> SCR
-  AUTH -- 3 --> SRV
+  AUTH -- 5 --> SRV
   AUTH -- 1 --> TEST
   CLI -- 2 --> NAT
   CLI -- 11 --> SCR

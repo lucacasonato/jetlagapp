@@ -635,7 +635,7 @@ Checks per question family:
 | Family | `alwaysNull` when | `disabled` when |
 |---|---|---|
 | Matching / measuring / tentacle POI categories | 0 features in the curated set | category disabled by author |
-| Matching admin division N | — | level N mapped to `none` / not applicable; coverage < 50% of the border area |
+| Matching admin division N | — | level N mapped to `none` / not applicable; coverage < 50% of the land inside the border (divisions ∩ land ∩ border over land ∩ border; sea doesn't count, foreign land does — product owner decision) |
 | Measuring division border 1/2, international border, coastline, high-speed line | no segment inside the border | — |
 | Matching landmass | — | (never; one landmass gives "always yes", reported as info) |
 | Matching street/path | — | street layer empty |
@@ -1742,7 +1742,7 @@ anchor. All values come from the room's unit set.
 | Tiny Home | hider within half the radius of the station | **C** | `dist(H, σ) ≤ r/2`; new radius applied to zone & warnings |
 | Prosperous Home | — | — | radius ×1.5 applied |
 | Rewind | cast: last question asked during end game | **C** | game state |
-|  | effect: ask from the exact place of the last question | **C** | composer checks distance to the recorded anchor ≤ 15 m + accuracy |
+|  | effect: ask from the exact place of the last question | **C** | composer checks distance to the recorded anchor ≤ max(25 m, fix accuracy) (01 §10, product owner decision; a manual pin counts as 25 m) |
 | Strider | hider's on-foot distance over 30 min | P | trail length (hider-private) with walking segments by speed/activity. Value sent to seekers when cast (the card makes it public). Seekers' collective distance tracker |
 | Express Route | effect: can't disembark unless at end of line | P | end of line from the confirmed pattern |
 | Data Leak | effect: declare route & destination when boarding | **C** (format) / P (compliance) | picker over bundled patterns + destination station. Compliance hint compares trail to pattern |
