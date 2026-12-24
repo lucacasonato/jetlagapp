@@ -151,14 +151,14 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Server** | 20 | 3 / 15 / 2 | 2–9 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 14 | 3 / 7 / 4 | 2–9 |
-| **Design system** | 14 | 1 / 7 / 6 | 2–7 |
+| **Design system** | 20 | 1 / 13 / 6 | 2–9 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 10 | 2 / 7 / 1 | 2–8 |
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 147 tasks (33 S, 89 M, 25 L) in 11 waves.
+Total: 153 tasks (33 S, 95 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -313,6 +313,12 @@ Total: 147 tasks (33 S, 89 M, 25 L) in 11 waves.
 | `DS-08` | Question and computed-answer components | Design system | L | 04 §5.6, §5.9 | Question tiles, catalog, composer with the "uses" block, QuestionCard in every state, AnswerControls modes, ComputedAnswerPanel, provenance, Trickster and stale flags, history, ActiveStrip and MapRulesView reach `stable`. | `DS-06`, `TEST-01b` | 7 |
 | `DS-09` | Card, curse, dice and pause components | Design system | L | 04 §5.6, §5.9 | HiderCard, DrawKeepPicker, HandTray, deck and discard, CurseCard, CurseCastFlow, PowerupPlayFlow, EvidenceCapture, DiceRoller, CoinFlip, PauseOverlay, RestPeriodScreen and GameDayTimer reach `stable`. | `DS-06`, `TEST-01b` | 7 |
 | `DS-12` | Scoring and results components | Design system | M | 04 §5.6 | ScoreBoard, RunSummary with ScoreBreakdown, RunTimeline and the celebration motion reach `stable`. | `DS-06`, `TEST-01b` | 7 |
+| `DS-13a` | Content bugs, text wrapping and keyboard-only focus | Design system | M | plan/reviews/2026-12-24-storybook.md (Content bugs, Shared causes 2 and 5) | Every content bug in the review is fixed (UnlockChallenge param, generic passkey wording, official sign-in logos and Google-first order on Android, calm resend countdown, no mail-app button on web, Countdown copy order, working CoachMark action); UI text is never hyphenated and emails, URLs and codes wrap without inserted hyphens; narrow layouts reflow instead of breaking words; the focus ring shows only for keyboard focus, never on click, tap, overlay open or programmatic heading focus. | `DS-09`, `DS-12` | 8 |
+| `DS-13b` | Pressable and buttons per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Shared cause 1 (Pressable), Buttons) | Pressable gives iOS a soft dim with no corner change and Android a spring-animated corner morph that fires on every tap from the real pill radius, with ripple and hover layers that fill every shape; it exposes a state-layer primitive other components can use; every item under Buttons is fixed, including HoldToConfirm as a hold on desktop and a swipe-to-confirm slider on iOS and Android, the two-step destructive button, button groups per platform, the toggle IconButton and no FAB on iOS. | `DS-09`, `DS-12` | 8 |
+| `DS-13c` | Fields per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Shared causes 3 and 4 for fields, Fields) | Every item under Fields is fixed: hover states, no outline through the Android floating label, stable heights, per-platform search (iOS grey fill with Cancel; Android filled bar with back arrow, clear and placeholder), Select dropdown anchored to the field, DateTimePicker and DurationInput usable at phone width with native pickers on iOS. | `DS-09`, `DS-12` | 8 |
+| `DS-13d` | Selection controls per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Selection controls) | Every item under Selection controls is fixed using DS-13b’s state layer: Switch, Checkbox and Radio match each platform with hover and press feedback, RadioGroup, SegmentedControl, Slider (with discrete ticks), Stepper, chips, SizePill, ChecklistItem and the location-sharing checkboxes lay out correctly at phone width and don’t shift on selection. | `DS-13b` | 9 |
+| `DS-13e` | Feedback, display and overlays per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Feedback and display, Overlays, Shared cause 6) | Every item under Feedback and display and Overlays is fixed: per-platform Progress, Spinner, Toast, Dialog actions and destructive confirmations; Banner, Countdown, TimerChip, Divider, KeyValue, PlayerAvatarStack and ErrorState spacing and contrast; Popover, CoachMark (arrow and spotlight), MediaViewer and FullScreenTakeover respect safe areas and render in the three-platform view; tooltips never show on touch and are never clipped. The spinner-vs-bar rule is documented. | `DS-13b` | 9 |
+| `DS-13f` | Navigation, lists and game components per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Navigation and lists, Game and lobby components) | Every item under Navigation and lists and Game and lobby components is fixed: Tabs with a sliding indicator and no shifting, consistent list corners, iOS row highlight and aligned separators, Menu and Accordion press feedback, a per-platform back control, FlowStepper with tappable earlier steps, readable PlayerRow and RoleBanner at phone width, a calmer LobbyTeamBoard, and aligned status banners and chips. | `DS-13b` | 9 |
 
 ### CLI — Client core (`@jetlag/client`, `@jetlag/bridge`, `apps/web`)
 
@@ -420,8 +426,8 @@ flowchart LR
 | 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
 | 6 | 27 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `SRV-14`, `TEST-02` |
 | 7 | 20 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
-| 8 | 12 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
-| 9 | 14 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SRV-13` |
+| 8 | 15 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
+| 9 | 17 | `DS-13d`, `DS-13e`, `DS-13f`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SRV-13` |
 | 10 | 2 | `SCR-13`, `SCR-15` |
 | 11 | 2 | `SCR-17`, `TEST-06` |
 
@@ -798,6 +804,12 @@ flowchart LR
   DS_10b["DS-10b<br/>Map overlays"]
   DS_11["DS-11<br/>Map authoring components"]
   DS_12["DS-12<br/>Scoring and results components"]
+  DS_13a["DS-13a<br/>Content bugs, text wrapping and keyboard-only focus"]
+  DS_13b["DS-13b<br/>Pressable and buttons per platform"]
+  DS_13c["DS-13c<br/>Fields per platform"]
+  DS_13d["DS-13d<br/>Selection controls per platform"]
+  DS_13e["DS-13e<br/>Feedback, display and overlays per platform"]
+  DS_13f["DS-13f<br/>Navigation, lists and game components per platform"]
   PLAT_01 --> DS_01
   DS_01 --> DS_02
   DS_02 --> DS_03
@@ -823,6 +835,15 @@ flowchart LR
   DS_04a --> DS_11
   DS_06 --> DS_12
   TEST_01b --> DS_12
+  DS_09 --> DS_13a
+  DS_12 --> DS_13a
+  DS_09 --> DS_13b
+  DS_12 --> DS_13b
+  DS_09 --> DS_13c
+  DS_12 --> DS_13c
+  DS_13b --> DS_13d
+  DS_13b --> DS_13e
+  DS_13b --> DS_13f
 ```
 
 ### CLI
