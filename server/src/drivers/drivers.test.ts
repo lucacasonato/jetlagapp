@@ -8,15 +8,14 @@ import {
   createPushProvider,
   DriverNotImplementedError,
   FsBlobStore,
-  IdentityError,
   InvalidBlobKeyError,
+  JoseIdentityProvider,
   LocalPushProvider,
   MemoryBlobStore,
   MemoryMailer,
   RecordingPushProvider,
   RoutingPushProvider,
   SmtpMailer,
-  StubIdentityProvider,
 } from "./mod.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
@@ -152,20 +151,6 @@ Deno.test("RecordingPushProvider records pushes and reports delivered", async ()
   assertEquals(push.sent[0].sentAt.toString(), clock.now().toString());
 });
 
-Deno.test("StubIdentityProvider verifies only registered tokens", async () => {
-  const idp = new StubIdentityProvider();
-  const identity = {
-    provider: "google" as const,
-    subject: "sub-1",
-    email: "a@example.com",
-    emailVerified: true,
-  };
-  idp.register("good", identity);
-  assertEquals(await idp.verifyIdToken("google", "good"), identity);
-  await assertRejects(() => idp.verifyIdToken("google", "bad"), IdentityError);
-  await assertRejects(() => idp.verifyIdToken("apple", "good"), IdentityError);
-});
-
 Deno.test("FakeClock is controllable and systemClock moves", () => {
   const clock = new FakeClock(Temporal.Instant.from("2026-01-01T00:00:00Z"));
   assertEquals(clock.now().toString(), "2026-01-01T00:00:00Z");
@@ -190,7 +175,7 @@ Deno.test("createDrivers builds local drivers from config", () => {
   assertEquals(drivers.blob instanceof MemoryBlobStore, true);
   assertEquals(drivers.mailer instanceof MemoryMailer, true);
   assertEquals(drivers.push instanceof RecordingPushProvider, true);
-  assertEquals(drivers.identity instanceof StubIdentityProvider, true);
+  assertEquals(drivers.identity instanceof JoseIdentityProvider, true);
   assertEquals(
     createClock(parseConfig({ APP_ENV: "test" })) === systemClock,
     true,

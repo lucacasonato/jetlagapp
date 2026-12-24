@@ -3,6 +3,7 @@ import type { RateLimitKey } from "@jetlag/api";
 import type { Clock } from "@jetlag/time";
 import type { Authenticator, RateLimiter } from "../api/context.ts";
 import type { AuthConfig } from "../config.ts";
+import type { IdentityProvider } from "../drivers/identity.ts";
 import type { Mailer } from "../drivers/mailer.ts";
 import type { Logger } from "../log.ts";
 import { AccountService } from "./accounts.ts";
@@ -16,6 +17,7 @@ import {
   WindowRateLimiter,
 } from "./rate.ts";
 import { SessionService } from "./sessions.ts";
+import { SocialService } from "./social.ts";
 import { bearerToken } from "./tokens.ts";
 
 export {
@@ -24,6 +26,9 @@ export {
   normalizeDisplayName,
 } from "./accounts.ts";
 export type { NewUser } from "./accounts.ts";
+export { normalizeEmail } from "./email.ts";
+export { NONCE_TTL, SocialError, SocialService } from "./social.ts";
+export type { SocialSignInResult } from "./social.ts";
 export {
   EmailSignIn,
   MailFailedError,
@@ -55,6 +60,8 @@ export type {
 export interface Auth {
   accounts: AccountService;
   sessions: SessionService;
+  /** Apple and Google sign-in. Absent without an identity provider. */
+  social?: SocialService;
   authenticator: Authenticator;
   /** Email code and magic link. Unset when sign-in is not configured. */
   email?: EmailSignIn;
@@ -79,6 +86,7 @@ export function createAuth(
     clock: Clock;
     logger?: Logger;
     signIn?: SignInOptions;
+    identity?: IdentityProvider;
   },
 ): Auth {
   const accounts = new AccountService(options);
@@ -142,6 +150,16 @@ export function createAuth(
         signIn.policyLimits ?? DEFAULT_POLICY_LIMITS,
       );
     }
+  }
+  if (options.identity !== undefined) {
+    auth.social = new SocialService({
+      db: options.db,
+      clock: options.clock,
+      ...(options.logger && { logger: options.logger }),
+      identity: options.identity,
+      accounts,
+      sessions,
+    });
   }
   return auth;
 }

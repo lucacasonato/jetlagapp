@@ -9,6 +9,9 @@ import {
   zProfile,
   zProfileUpdate,
   zSession,
+  zSocialNonce,
+  zSocialSession,
+  zSocialSignIn,
 } from "./account.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
@@ -31,10 +34,50 @@ export const contract = defineContract({
     }),
   },
   media: mediaRoutes,
-  // Apple and Google sign-in are AUTH-03.
   auth: {
     email: emailRoutes,
     passkey: passkeyRoutes,
+    socialNonce: route({
+      method: "POST",
+      path: "/v1/auth/social/nonce",
+      summary: "A single-use nonce for Apple or Google sign-in",
+      tags: ["auth"],
+      policy: { kind: "public", rateLimit: "public.sensitive" },
+      secretOutput: true,
+      output: zSocialNonce,
+    }),
+    apple: route({
+      method: "POST",
+      path: "/v1/auth/apple",
+      summary: "Sign in or sign up with an Apple ID token",
+      tags: ["auth"],
+      policy: { kind: "public", rateLimit: "public.sensitive" },
+      secretOutput: true,
+      input: zSocialSignIn,
+      output: zSocialSession,
+      errors: problemErrors(
+        "auth.identity_invalid",
+        "auth.email_in_use",
+        "rate_limit.exceeded",
+        "server.unavailable",
+      ),
+    }),
+    google: route({
+      method: "POST",
+      path: "/v1/auth/google",
+      summary: "Sign in or sign up with a Google ID token",
+      tags: ["auth"],
+      policy: { kind: "public", rateLimit: "public.sensitive" },
+      secretOutput: true,
+      input: zSocialSignIn,
+      output: zSocialSession,
+      errors: problemErrors(
+        "auth.identity_invalid",
+        "auth.email_in_use",
+        "rate_limit.exceeded",
+        "server.unavailable",
+      ),
+    }),
     refresh: route({
       method: "POST",
       path: "/v1/auth/refresh",

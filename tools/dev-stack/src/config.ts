@@ -46,6 +46,8 @@ export function portsFor(offset: number) {
     webPreview: 4173 + offset,
     gallery: 6006 + offset,
     otel: 3000 + offset,
+    /** The dev OIDC issuer for Apple and Google sign-in (05 §17.4). */
+    devIdp: 8444 + offset,
   } as const;
 }
 
@@ -141,6 +143,7 @@ export const REVERSE_PORTS: readonly number[] = [
   PORTS.webPreview,
   PORTS.gallery,
   PORTS.otel,
+  PORTS.devIdp,
 ];
 
 /** Name of the simulator and emulator that `--ios`, `--android` and `--all` use. */
@@ -165,6 +168,7 @@ export const URLS = {
   s3: EXTERNAL.s3 ?? `https://localhost:${PORTS.s3}`,
   mailpit: EXTERNAL.mailpit?.url ?? `http://localhost:${PORTS.mailpitUi}`,
   pipeline: `http://localhost:${PORTS.pipeline}`,
+  devIdp: `http://localhost:${PORTS.devIdp}`,
 } as const;
 
 /** Where the api sends mail (SMTP). */

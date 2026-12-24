@@ -55,6 +55,36 @@ export type SignedIn = z.infer<typeof zSignedIn>;
 /** The id of an earlier sign-in on this install (`dev_` and 22 characters). */
 export const zDeviceId = z.string().regex(/^dev_[A-Za-z0-9_-]{22}$/);
 
+/** A nonce for one Apple or Google sign-in attempt (05 §5.3). */
+export const zSocialNonce = z.object({
+  /** Random. The provider gets its SHA-256 as lower-case hex. */
+  nonce: z.string(),
+  expiresAt: zInstant,
+});
+export type SocialNonce = z.infer<typeof zSocialNonce>;
+
+export const SOCIAL_ID_TOKEN_MAX = 8192;
+
+/** Body of `POST /v1/auth/apple` and `POST /v1/auth/google`. */
+export const zSocialSignIn = z.object({
+  idToken: z.string().min(1).max(SOCIAL_ID_TOKEN_MAX),
+  /** The nonce from `POST /v1/auth/social/nonce`, as issued (not hashed). */
+  nonce: z.string().min(1).max(256),
+  deviceId: zDeviceId.optional(),
+  /** For a new account: Apple only gives the name to the app, not in the token. */
+  displayName: zDisplayName.optional(),
+  /** For a new account. Defaults to the device locale, then `en`. */
+  locale: zLocale.optional(),
+});
+export type SocialSignIn = z.infer<typeof zSocialSignIn>;
+
+/** What an Apple or Google sign-in answers: a `zSignedIn` and the email state. */
+export const zSocialSession = zSignedIn.extend({
+  /** `false`: the provider gave no verified email, so the email code flow is next. */
+  emailVerified: z.boolean(),
+});
+export type SocialSession = z.infer<typeof zSocialSession>;
+
 export const zProfile = z.object({
   userId: z.string(),
   /** `null` until the user picks a name (the profile step). */

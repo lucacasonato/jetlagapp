@@ -1,13 +1,22 @@
+import type { Platform } from "@jetlag/api";
+
 export type IdentityProviderName = "apple" | "google";
 
 export interface VerifiedIdentity {
   provider: IdentityProviderName;
   /** The provider's stable user id (`sub`). */
   subject: string;
+  /** Never logged. */
   email?: string;
+  /** The provider asserts that the user controls `email` (05 §5.3). */
   emailVerified: boolean;
+  /** An Apple private relay address. */
+  isPrivateRelay: boolean;
+  /** Google only: the profile name. */
+  name?: string;
 }
 
+/** The token is not valid for this provider, this client or this attempt. */
 export class IdentityError extends Error {
   readonly code = "identity.invalid_token";
   constructor() {
@@ -16,36 +25,34 @@ export class IdentityError extends Error {
   }
 }
 
-/** Verifies Sign in with Apple / Google ID tokens (05 §5, §17.2). */
-export interface IdentityProvider {
-  /** Throws `IdentityError` if the token isn't valid for `provider`. */
-  verifyIdToken(
-    provider: IdentityProviderName,
-    idToken: string,
-  ): Promise<VerifiedIdentity>;
+/**
+ * The provider cannot be asked right now (not configured for the platform,
+ * or its keys cannot be fetched). Not the user's fault.
+ */
+export class IdentityUnavailableError extends Error {
+  readonly code = "identity.unavailable";
+  constructor() {
+    super("The identity provider is not available");
+    this.name = "IdentityUnavailableError";
+  }
 }
 
-/**
- * Stub that accepts only tokens it was given. `IDP=dev` uses it until the dev
- * OIDC issuer exists.
- * TODO(AUTH-03): replace with the dev issuer and the real ID-token verifier.
- */
-export class StubIdentityProvider implements IdentityProvider {
-  readonly #identities = new Map<string, VerifiedIdentity>();
+export interface VerifyOptions {
+  /** Picks the client ids the token's `aud` must be one of. */
+  platform: Platform;
+  /** The exact value of the token's `nonce` claim: SHA-256 hex of the server nonce. */
+  nonce: string;
+}
 
-  /** Makes `idToken` verify as `identity`. */
-  register(idToken: string, identity: VerifiedIdentity): void {
-    this.#identities.set(idToken, identity);
-  }
-
+/** Verifies Sign in with Apple / Google ID tokens (05 §5.3, §17.4). */
+export interface IdentityProvider {
+  /**
+   * Throws `IdentityError` if the token isn't valid and
+   * `IdentityUnavailableError` if the provider can't be asked.
+   */
   verifyIdToken(
     provider: IdentityProviderName,
     idToken: string,
-  ): Promise<VerifiedIdentity> {
-    const identity = this.#identities.get(idToken);
-    if (!identity || identity.provider !== provider) {
-      return Promise.reject(new IdentityError());
-    }
-    return Promise.resolve(identity);
-  }
+    options: VerifyOptions,
+  ): Promise<VerifiedIdentity>;
 }

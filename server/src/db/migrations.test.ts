@@ -34,6 +34,7 @@ const MAIN_TABLES = [
   "security_audit",
   "session_refresh_history",
   "sessions",
+  "social_nonces",
   "teams",
   "unlock_attempts",
   "unlock_bank",

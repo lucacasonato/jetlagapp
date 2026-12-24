@@ -71,6 +71,8 @@ export const LOG_EVENTS = {
   "auth.rate_limited": ["scope"],
   "auth.sign_in": ["userId", "method", "isNewUser"],
   "auth.passkey_registered": ["userId"],
+  "auth.social_sign_in": ["provider", "userId", "created", "emailVerified"],
+  "auth.social_rejected": ["provider", "reason"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

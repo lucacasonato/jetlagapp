@@ -84,16 +84,20 @@ test("public routes are on the reviewed allow-list", () => {
 });
 
 // The auth routes prove themselves with a refresh token (body or cookie), an
-// email code or link token, or a passkey assertion.
+// email code or link token, a passkey assertion or a provider ID token, or
+// hand out a nonce.
 const PUBLIC_ROUTES = [
   "GET /v1/auth/email/link/{token}",
   "GET /v1/server/status",
+  "POST /v1/auth/apple",
   "POST /v1/auth/email/start",
   "POST /v1/auth/email/verify",
+  "POST /v1/auth/google",
   "POST /v1/auth/logout",
   "POST /v1/auth/passkey/authenticate/options",
   "POST /v1/auth/passkey/authenticate/verify",
   "POST /v1/auth/refresh",
+  "POST /v1/auth/social/nonce",
 ];
 
 test("the Policy type and the runtime schema agree", () => {

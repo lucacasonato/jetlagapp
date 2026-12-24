@@ -19,15 +19,18 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
   const doc = await generateOpenApi(contract, OPENAPI_INFO) as Json;
   expect(doc["openapi"]).toMatch(/^3\.1\./);
   expect(Object.keys(doc["paths"]).sort()).toEqual([
+    "/v1/auth/apple",
     "/v1/auth/email/link/{token}",
     "/v1/auth/email/start",
     "/v1/auth/email/verify",
+    "/v1/auth/google",
     "/v1/auth/logout",
     "/v1/auth/passkey/authenticate/options",
     "/v1/auth/passkey/authenticate/verify",
     "/v1/auth/passkey/register/options",
     "/v1/auth/passkey/register/verify",
     "/v1/auth/refresh",
+    "/v1/auth/social/nonce",
     "/v1/games/{gameId}/locations",
     "/v1/games/{gameId}/streams/{stream}",
     "/v1/me",

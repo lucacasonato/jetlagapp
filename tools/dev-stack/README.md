@@ -65,7 +65,14 @@ Ports are fixed, and `dev:stack` stops with a message that names the busy ones
 if another stack is running. `JETLAG_PORT_OFFSET=<n>` shifts every port and the
 compose project by `n`, which is how `pnpm e2e:web` runs next to a development
 stack. It can't be combined with `--ios`, `--android` or `--all`: the shells are
-built for the default ports.
+built for the default ports. The stack also runs the dev OIDC issuer
+(`server/src/dev-issuer.ts`, port 8444) and starts the api with `IDP=dev`. It
+signs ID tokens for fixture Apple and Google accounts, so sign-in works offline
+(05 §17.4). The api trusts it only with `APP_ENV=local|test`.
+`GET /<apple|google>/authorize?nonce=<sha256 hex of
+the server nonce>&state=…&redirect_uri=…`
+shows the account chooser, and `POST /<provider>/token {fixture, nonce}` answers
+a token without it.
 
 `dev:setup` is the only command that changes the system trust store: it runs
 `mkcert -install` (macOS keychain, browsers; it may ask for your password). Use

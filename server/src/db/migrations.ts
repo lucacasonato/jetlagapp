@@ -34,6 +34,9 @@ import main0009 from "../../migrations/main/0009_session_tokens.sql" with {
 import main0010 from "../../migrations/main/0010_email_passkeys.sql" with {
   type: "text",
 };
+import main0011 from "../../migrations/main/0011_social_nonces.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -52,6 +55,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0008_geo_computations": main0008,
   "0009_session_tokens": main0009,
   "0010_email_passkeys": main0010,
+  "0011_social_nonces": main0011,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({

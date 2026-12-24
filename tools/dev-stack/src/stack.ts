@@ -49,6 +49,16 @@ function apiArgs(devices: DeviceSelection): string[] {
   ];
 }
 
+/** The dev OIDC issuer (05 §17.4): fixture Apple and Google accounts, offline. */
+function devIdpArgs(): string[] {
+  return [
+    "run",
+    "--allow-net=127.0.0.1",
+    "--allow-env=APP_ENV,DEV_IDP_URL",
+    "server/src/dev-issuer.ts",
+  ];
+}
+
 async function requireFile(path: string, hint: string): Promise<void> {
   try {
     await Deno.stat(path);
@@ -130,6 +140,7 @@ export async function stack(options: StackOptions): Promise<void> {
   const err = (text: string) => Deno.stderr.writeSync(encoder.encode(text));
 
   let api: Deno.ChildProcess | undefined;
+  let devIdp: Deno.ChildProcess | undefined;
   let logs: Deno.ChildProcess | undefined;
   let stopping = false;
   const devices = createDevices(options.devices);
@@ -144,6 +155,11 @@ export async function stack(options: StackOptions): Promise<void> {
     await Promise.all(devices.map((d) => d.stop()));
     try {
       api?.kill("SIGTERM");
+    } catch {
+      // Already gone.
+    }
+    try {
+      devIdp?.kill("SIGTERM");
     } catch {
       // Already gone.
     }
@@ -241,11 +257,30 @@ export async function stack(options: StackOptions): Promise<void> {
       prefix(name, logs.stderr, err).catch(() => {});
     }
 
+    devIdp = new Deno.Command("deno", {
+      args: devIdpArgs(),
+      cwd: ROOT,
+      env: { APP_ENV: "local", DEV_IDP_URL: URLS.devIdp },
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    prefix("idp", devIdp.stdout, out).catch(() => {});
+    prefix("idp", devIdp.stderr, err).catch(() => {});
+    await waitFor("dev idp", async () => {
+      const response = await fetch(
+        `${URLS.devIdp}/google/.well-known/openid-configuration`,
+      );
+      await response.body?.cancel();
+      if (!response.ok) throw new Error(`status ${response.status}`);
+    });
+
     api = new Deno.Command("deno", {
       args: apiArgs(options.devices),
       cwd: ROOT,
       env: {
         APP_ENV: "local",
+        IDP: "dev",
+        DEV_IDP_URL: URLS.devIdp,
         BLOB: "fs",
         MAIL: "mailpit",
         PORT: String(PORTS.api),
@@ -297,6 +332,7 @@ export async function stack(options: StackOptions): Promise<void> {
         `  s3       ${URLS.s3}  (key jetlag-dev, buckets: ${
           BUCKETS.join(", ")
         })`,
+        `  dev idp  ${URLS.devIdp}  (fixture Apple and Google accounts)`,
         `  mailpit  ${URLS.mailpit}  (SMTP ${SMTP.host}:${SMTP.port})`,
         ...(options.pipeline
           ? [`  pipeline ${URLS.pipeline}  (run a build: pnpm dev:maps)`]

@@ -1,7 +1,13 @@
 import { type Clock, FakeClock, systemClock } from "@jetlag/time";
 import { type Config, ConfigError } from "../config.ts";
 import { type BlobStore, FsBlobStore, MemoryBlobStore } from "./blob.ts";
-import { type IdentityProvider, StubIdentityProvider } from "./identity.ts";
+import type { IdentityProvider } from "./identity.ts";
+import { devIssuerConfigs } from "./identity-dev.ts";
+import {
+  APPLE_ISSUER,
+  GOOGLE_ISSUER,
+  JoseIdentityProvider,
+} from "./identity-jose.ts";
 import { type Mailer, MemoryMailer, SmtpMailer } from "./mailer.ts";
 import { type PushProvider, RecordingPushProvider } from "./push.ts";
 import { ApnsPushProvider } from "./push-apns.ts";
@@ -12,6 +18,8 @@ import { WebPushProvider } from "./push-web.ts";
 
 export * from "./blob.ts";
 export * from "./identity.ts";
+export * from "./identity-dev.ts";
+export * from "./identity-jose.ts";
 export * from "./mailer.ts";
 export * from "./push.ts";
 export * from "./push-apns.ts";
@@ -69,10 +77,37 @@ export function createDrivers(config: Config, clock: Clock): Drivers {
       sandbox: () => createPushProvider(config, now),
       real: () => createPushProvider(config, now),
     }),
-    identity: pick("IDP", drivers.idp, {
-      dev: () => new StubIdentityProvider(),
-    }),
+    identity: createIdentityProvider(config, clock),
   };
+}
+
+/**
+ * Verifies Apple and Google ID tokens. `IDP=real` trusts the providers
+ * themselves. `IDP=dev` trusts the dev issuer, and only with `APP_ENV=local`
+ * or `test`: anywhere else it trusts nothing, so every sign-in is unavailable.
+ */
+export function createIdentityProvider(
+  config: Config,
+  clock: Clock,
+): IdentityProvider {
+  const { identity } = config;
+  return pick<IdentityProvider>("IDP", config.drivers.idp, {
+    real: () =>
+      new JoseIdentityProvider({
+        clock,
+        providers: {
+          apple: { ...APPLE_ISSUER, audiences: identity.apple },
+          google: { ...GOOGLE_ISSUER, audiences: identity.google },
+        },
+      }),
+    dev: () =>
+      new JoseIdentityProvider({
+        clock,
+        providers: config.appEnv === "local" || config.appEnv === "test"
+          ? devIssuerConfigs(identity.devIssuerUrl)
+          : {},
+      }),
+  });
 }
 
 function pick<T>(
