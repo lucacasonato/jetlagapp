@@ -33,6 +33,12 @@
 		A1B2C3D4E5F6A7B8C9D0E301 /* JetlagPushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E311 /* JetlagPushPlugin.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E312 /* PushCenter.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E303 /* LocalNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E313 /* LocalNotifications.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E500 /* PackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E501 /* PackStore.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E510 /* PackDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E511 /* PackDownloader.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E520 /* PackSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E521 /* PackSchemeHandler.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E530 /* JetlagBridgePlugin+Packs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E531 /* JetlagBridgePlugin+Packs.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E600 /* CourierRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E601 /* CourierRules.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E610 /* Courier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E611 /* Courier.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -67,6 +73,12 @@
 		A1B2C3D4E5F6A7B8C9D0E311 /* JetlagPushPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JetlagPushPlugin.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E312 /* PushCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushCenter.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E313 /* LocalNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNotifications.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E501 /* PackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PackStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E511 /* PackDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PackDownloader.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E521 /* PackSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PackSchemeHandler.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E531 /* JetlagBridgePlugin+Packs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Packs.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E601 /* CourierRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CourierRules.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E611 /* Courier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Courier.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -104,6 +116,8 @@
 				A1B2C3D4E5F6A7B8C9D0E220 /* Bridge */,
 				A1B2C3D4E5F6A7B8C9D0E320 /* Push */,
 				A1B2C3D4E5F6A7B8C9D0E2FF /* Media */,
+				A1B2C3D4E5F6A7B8C9D0E5F0 /* Packs */,
+				A1B2C3D4E5F6A7B8C9D0E6F0 /* Courier */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -164,6 +178,26 @@
 				A1B2C3D4E5F6A7B8C9D0E103 /* Release.xcconfig */,
 			);
 			path = Config;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0E5F0 /* Packs */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0E501 /* PackStore.swift */,
+				A1B2C3D4E5F6A7B8C9D0E511 /* PackDownloader.swift */,
+				A1B2C3D4E5F6A7B8C9D0E521 /* PackSchemeHandler.swift */,
+				A1B2C3D4E5F6A7B8C9D0E531 /* JetlagBridgePlugin+Packs.swift */,
+			);
+			path = Packs;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0E6F0 /* Courier */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0E601 /* CourierRules.swift */,
+				A1B2C3D4E5F6A7B8C9D0E611 /* Courier.swift */,
+			);
+			path = Courier;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -272,6 +306,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B2C3D4E5F6A7B8C9D0E500 /* PackStore.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E510 /* PackDownloader.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E520 /* PackSchemeHandler.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E530 /* JetlagBridgePlugin+Packs.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E600 /* CourierRules.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E610 /* Courier.swift in Sources */,
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,

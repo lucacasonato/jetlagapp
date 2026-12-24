@@ -22,12 +22,17 @@ android {
         // Release builds get both from the tag (05 §10.6.2); local builds keep these.
         versionCode((System.getenv("JETLAG_VERSION_CODE") ?: "1") as Integer)
         versionName(System.getenv("JETLAG_VERSION_NAME") ?: "1.0")
+        // Where the deadline courier sends (05 §4.6.4): https://<host>. Debug builds use the local stack.
+        buildConfigField "String", "JETLAG_API_HOST", "\"${project.property("jetlagApiHost")}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig true
     }
     // The upload key is read from the environment only. Without a keystore
     // file, `assembleRelease` and `bundleRelease` stay unsigned.
@@ -43,6 +48,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            buildConfigField "String", "JETLAG_API_HOST", "\"${project.property("jetlagApiHostDebug")}\""
+        }
         release {
             if (uploadKeystore) {
                 signingConfig signingConfigs.upload

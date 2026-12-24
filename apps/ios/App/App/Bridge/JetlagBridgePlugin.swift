@@ -19,6 +19,13 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "uploadMedia", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "mediaUploadStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "discardMedia", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "downloadPack", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "packStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "removePack", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "packBaseUrl", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "packStorage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "courierEnqueue", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "courierStatus", returnType: CAPPluginReturnPromise),
     ]
 
     override public func load() {
@@ -31,6 +38,12 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         MediaUploader.shared.onChange = { status in
             guard let object = try? status.jsObject() else { return }
             emitter.emit("mediaUploadChanged", object)
+        }
+        Courier.shared.onDelivered = { id, receivedAt in
+            emitter.emit("courierDelivered", ["id": id, "receivedAt": receivedAt])
+        }
+        Courier.shared.onFailed = { id, problemCode in
+            emitter.emit("courierFailed", ["id": id, "problemCode": problemCode])
         }
     }
 
@@ -74,6 +87,11 @@ enum NativeCapabilities {
         "media.audioLevel.v1",
         "media.upload.v1",
         "media.uploadEvents.v1",
+        // Offline map packs (05 §4.6.6) and the deadline courier (05 §4.6.4).
+        "packs.v1",
+        "courier.v1",
+        // Implemented in TypeScript from page visibility.
+        "app.stateChange.v1",
     ]
 }
 

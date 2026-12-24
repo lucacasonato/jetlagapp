@@ -20,6 +20,9 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<!-- Host of the API the deadline courier sends to (05 §4.6.4). Always https. -->
+	<key>JetlagApiHost</key>
+	<string>$(JETLAG_API_HOST)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- Purpose strings. Localized text is in InfoPlist.xcstrings. The English

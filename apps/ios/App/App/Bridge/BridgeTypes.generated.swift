@@ -956,6 +956,7 @@ public enum NotifPermissionAuthorization: String, Codable, Sendable, Equatable, 
 
 public struct PackManifest: Codable, Sendable, Equatable {
     public var mapVersionId: String
+    /// Content-addressed: a file with the same name in another complete pack is reused instead of downloaded.
     public var files: [PackManifestFilesItem]
     public var expiresAt: InstantString
 
@@ -967,16 +968,31 @@ public struct PackManifest: Codable, Sendable, Equatable {
 }
 
 public struct PackManifestFilesItem: Codable, Sendable, Equatable {
+    /// Object key `maps/pm/{mapVersionId}/{sha256}.{ext}`. The last segment is the file name in the pack and in the served URL.
     public var path: String
     public var url: String
     public var sha256: String
     public var bytes: Int
+    /// Files larger than one chunk: one hash per chunk, the last chunk is the short one. The download resumes and verifies per chunk.
+    public var chunk: PackManifestFilesItemChunk?
 
-    public init(path: String, url: String, sha256: String, bytes: Int) {
+    public init(path: String, url: String, sha256: String, bytes: Int, chunk: PackManifestFilesItemChunk? = nil) {
         self.path = path
         self.url = url
         self.sha256 = sha256
         self.bytes = bytes
+        self.chunk = chunk
+    }
+}
+
+/// Files larger than one chunk: one hash per chunk, the last chunk is the short one. The download resumes and verifies per chunk.
+public struct PackManifestFilesItemChunk: Codable, Sendable, Equatable {
+    public var bytes: Int
+    public var sha256: [String]
+
+    public init(bytes: Int, sha256: [String]) {
+        self.bytes = bytes
+        self.sha256 = sha256
     }
 }
 

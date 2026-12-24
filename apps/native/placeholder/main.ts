@@ -1,9 +1,12 @@
 // TODO(CLI-01): replaced by the SvelteKit app, which calls `startNative` the
 // same way. This page only shows what the shell and the live-update boot did,
 // so the shells can be checked before the app exists.
+import "./temporal.ts";
 import { startNative, tapRoute } from "@jetlag/client";
 import type { InstantString, JetlagBridge } from "@jetlag/bridge";
+import { runCourierCheck } from "./courier-check.ts";
 import { runMediaCheck } from "./media-check.ts";
+import { runPackCheck } from "./pack-check.ts";
 
 declare const __JETLAG_BOOT__: {
   manifestUrl: string;
@@ -12,15 +15,27 @@ declare const __JETLAG_BOOT__: {
   failBoot: boolean;
   pushDemoSeconds: number;
   mediaCheck: string | null;
+  packCheck: string | null;
+  courierCheck: string | null;
 };
 
 const config = __JETLAG_BOOT__;
 const log = document.getElementById("log")!;
 document.getElementById("variant")!.textContent = config.variant;
 
+// The iOS web view's console can't be read from tools: the pack and courier
+// checks also send their lines to the stand-in server, which prints them.
+const logOrigin = [config.packCheck, config.courierCheck].filter(Boolean).map((
+  url,
+) => new URL(url!).origin)[0];
+
 function say(line: string): void {
   const text = `[jetlag ${config.variant}] ${line}`;
   console.log(text);
+  if (logOrigin) {
+    fetch(`${logOrigin}/__log`, { method: "POST", mode: "no-cors", body: text })
+      .catch(() => {});
+  }
   log.textContent += `${text}\n`;
   globalThis.scrollTo(0, document.body.scrollHeight);
 }
@@ -100,6 +115,22 @@ if (result.bridge && config.mediaCheck) {
   } catch (error) {
     say(
       `media check failed: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}
+if (result.bridge && config.packCheck) {
+  try {
+    await runPackCheck(result.bridge, config.packCheck, say);
+  } catch (error) {
+    say(`pack check failed: ${error instanceof Error ? error.message : error}`);
+  }
+}
+if (result.bridge && config.courierCheck) {
+  try {
+    await runCourierCheck(result.bridge, config.courierCheck, say);
+  } catch (error) {
+    say(
+      `courier check failed: ${error instanceof Error ? error.message : error}`,
     );
   }
 }

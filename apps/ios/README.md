@@ -63,3 +63,26 @@ shared with Android: `NATIVE_BUILD_OFFSET`, optional, added to the workflow run
 number to get the build number. Set it above the highest build already uploaded.
 
 Push (APNs) keys are a separate task and are not used here.
+
+## Offline packs and the deadline courier (05 §4.6.4, §4.6.6)
+
+- **Packs.** `PackDownloader` fetches every file in 8 MiB Range chunks with a
+  background `URLSession` (one task per chunk), checks each chunk and file
+  against the hashes of the pack manifest, and swaps the finished directory
+  into `Application Support/jetlag-packs/<mapVersionId>/`. A file that another
+  complete pack holds under the same name (names are content hashes) is linked
+  in instead of downloaded, which is how a new map version costs only what
+  changed. Interrupted downloads continue from the chunks that are in.
+- **Serving.** WebKit allows one scheme handler per scheme and Capacitor owns
+  `capacitor`, so `PackSchemeHandler` serves
+  `jetlag-pack://localhost/<mapVersionId>/<file>` with Range, `If-Match`,
+  HEAD and CORS (the page is on another origin; preflights are answered).
+  05 §4.6.6 names `capacitor://localhost/_packs/...`: this is the same thing on
+  its own scheme. A page CSP needs `jetlag-pack:` in `connect-src` and
+  `worker-src` if it sets those.
+- **Courier.** `Courier` sends handed-over requests with a background
+  `URLSession` to `https://$(JETLAG_API_HOST)` (Base.xcconfig, Debug.xcconfig
+  points at the local stack), on the two allow-listed paths only, with the
+  allow-listed headers only, and keeps each outcome until the web layer reads
+  it. `JETLAG_API_HOST` is a build setting on purpose: the web layer chooses
+  what to send, not where.

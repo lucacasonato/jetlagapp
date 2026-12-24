@@ -613,16 +613,35 @@ enum class NotifPermissionAuthorization {
 @Serializable
 data class PackManifest(
     val mapVersionId: String,
+    /**
+     * Content-addressed: a file with the same name in another complete pack is reused instead of downloaded.
+     */
     val files: List<PackManifestFilesItem>,
     val expiresAt: InstantString,
 )
 
 @Serializable
 data class PackManifestFilesItem(
+    /**
+     * Object key `maps/pm/{mapVersionId}/{sha256}.{ext}`. The last segment is the file name in the pack and in the served URL.
+     */
     val path: String,
     val url: String,
     val sha256: String,
     val bytes: Long,
+    /**
+     * Files larger than one chunk: one hash per chunk, the last chunk is the short one. The download resumes and verifies per chunk.
+     */
+    val chunk: PackManifestFilesItemChunk? = null,
+)
+
+/**
+ * Files larger than one chunk: one hash per chunk, the last chunk is the short one. The download resumes and verifies per chunk.
+ */
+@Serializable
+data class PackManifestFilesItemChunk(
+    val bytes: Long,
+    val sha256: List<String>,
 )
 
 @Serializable

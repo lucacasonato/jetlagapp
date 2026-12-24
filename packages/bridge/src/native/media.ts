@@ -1,11 +1,7 @@
 // `bridge.media` for the native bridge (05 §3.4): the TypeScript half of the
 // shells' capture and upload code. The shell does the work; this validates
 // what comes back and turns plugin errors into `BridgeError`s.
-import type { z } from "zod";
 import type { BridgeModule } from "../assemble.ts";
-import type { Handle } from "../bridge.ts";
-import { BridgeError } from "../errors.ts";
-import type { BridgeErrorCode } from "../errors.ts";
 import type { Capability } from "../protocol.ts";
 import {
   AudioLevel,
@@ -19,11 +15,11 @@ import type {
   MultipartPlan,
   RecordAudioOptions,
 } from "../schemas.ts";
-
-type MediaEvent = "mediaAudioLevel" | "mediaUploadChanged";
+import { call, callVoid, listen } from "./plugin.ts";
+import type { NativeListenable } from "./plugin.ts";
 
 /** What the shell's plugin offers for media. Absent methods are not compiled in. */
-export interface NativeMediaPlugin {
+export interface NativeMediaPlugin extends NativeListenable {
   capturePhoto?(options: CapturePhotoOptions): Promise<unknown>;
   captureVideo?(options: CaptureVideoOptions): Promise<unknown>;
   recordAudio?(options: RecordAudioOptions): Promise<unknown>;
@@ -34,76 +30,6 @@ export interface NativeMediaPlugin {
   ): Promise<void>;
   mediaUploadStatus?(options: { mediaId: string }): Promise<unknown>;
   discardMedia?(options: { fileId: string }): Promise<void>;
-  addListener?(
-    event: MediaEvent,
-    callback: (payload: unknown) => void,
-  ): Promise<{ remove(): Promise<void> }>;
-}
-
-const CODES: ReadonlySet<string> = new Set<BridgeErrorCode>([
-  "unsupported",
-  "permissionDenied",
-  "cancelled",
-  "notFound",
-  "busy",
-  "failed",
-]);
-
-/** The shell rejects with one of the bridge error codes in `code`. */
-function toBridgeError(error: unknown): BridgeError {
-  if (error instanceof BridgeError) return error;
-  const { code, message } = (error ?? {}) as {
-    code?: unknown;
-    message?: unknown;
-  };
-  return new BridgeError(
-    typeof code === "string" && CODES.has(code)
-      ? (code as BridgeErrorCode)
-      : "failed",
-    typeof message === "string" ? message : "native media call failed",
-    { cause: error },
-  );
-}
-
-async function call<T>(
-  run: () => Promise<unknown>,
-  schema: z.ZodType<T>,
-): Promise<T> {
-  let raw: unknown;
-  try {
-    raw = await run();
-  } catch (error) {
-    throw toBridgeError(error);
-  }
-  return schema.parse(raw);
-}
-
-async function callVoid(run: () => Promise<unknown>): Promise<void> {
-  try {
-    await run();
-  } catch (error) {
-    throw toBridgeError(error);
-  }
-}
-
-/** Subscribes to a plugin event. The handle works before the plugin answers. */
-function listen<T>(
-  plugin: NativeMediaPlugin,
-  event: MediaEvent,
-  schema: z.ZodType<T>,
-  callback: (payload: T) => void,
-): Handle {
-  let removed = false;
-  const pending = plugin.addListener!(event, (raw) => {
-    const parsed = schema.safeParse(raw);
-    if (!removed && parsed.success) callback(parsed.data);
-  });
-  return {
-    remove() {
-      removed = true;
-      void pending.then((h) => h.remove(), () => {});
-    },
-  };
 }
 
 /**

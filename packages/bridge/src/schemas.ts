@@ -243,6 +243,14 @@ export const CourierRequest = named(
 );
 export type CourierRequest = z.infer<typeof CourierRequest>;
 
+/**
+ * `problemCode` of a failed courier request that the server never judged: the
+ * courier stopped trying (past `notAfter`, too many failures, a request it
+ * would not send). The web layer sends the intent itself. Any other code is
+ * the server's own refusal.
+ */
+export const COURIER_UNDELIVERED = "courier.undelivered";
+
 export const CourierStatus = named(
   "CourierStatus",
   z.discriminatedUnion("state", [
@@ -519,11 +527,25 @@ export const PackManifest = named(
   z.object({
     mapVersionId: z.string(),
     files: z.array(z.object({
-      path: z.string(),
+      path: z.string().meta({
+        description:
+          "Object key `maps/pm/{mapVersionId}/{sha256}.{ext}`. The last segment is the file name in the pack and in the served URL.",
+      }),
       url: presignedUrl,
       sha256: z.string().regex(/^[0-9a-f]{64}$/),
       bytes: nonNegInt,
-    })),
+      chunk: z.object({
+        bytes: z.number().int().positive(),
+        sha256: z.array(z.string().regex(/^[0-9a-f]{64}$/)),
+      }).optional().meta({
+        description:
+          "Files larger than one chunk: one hash per chunk, the last chunk is the short one. The download resumes and verifies per chunk.",
+      }),
+    })).meta({
+      description:
+        "Content-addressed: a file with the same name in another complete pack is reused instead of downloaded.",
+    }),
+    /** When the presigned URLs stop working. */
     expiresAt: InstantString,
   }),
 );
