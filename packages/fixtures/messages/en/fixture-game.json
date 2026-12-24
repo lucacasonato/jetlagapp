@@ -1,0 +1,16 @@
+{
+  "fixture.game.labelAnswer": "Answer due",
+  "fixture.game.labelHiding": "Hiding period",
+  "fixture.game.labelCurse": "Curse ends",
+  "fixture.game.labelCooldown": "Cooldown",
+  "fixture.game.labelMove": "Move window",
+  "fixture.game.labelLong": "Antwortfrist für die Verwaltungsbezirksgrenze",
+  "fixture.game.duration": "{$value :jl:duration style=long}",
+  "fixture.game.valueLong": "Hochgeschwindigkeitsstrecke",
+  "fixture.game.scrubBack": "Back {$step :jl:duration style=narrow}",
+  "fixture.game.scrubForward": "Forward {$step :jl:duration style=narrow}",
+  "fixture.game.notOffered": "Not offered for this map.",
+  "fixture.game.goOffline": "Go offline",
+  "fixture.game.goOfflineUrgent": "Go offline with an answer waiting",
+  "fixture.game.goOnline": "Go online"
+}

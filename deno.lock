@@ -2172,7 +2172,8 @@
             "npm:storybook@11.1.0",
             "npm:svelte-check@4.8.2",
             "npm:svelte@5.63.0",
-            "npm:typescript@7.1.2"
+            "npm:typescript@7.1.2",
+            "npm:uqr@0.1.3"
           ]
         }
       },
