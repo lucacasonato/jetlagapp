@@ -1,0 +1,63 @@
+// The offline-first layer (CLI-02b): durable store, intent outbox, per-game
+// local copy with reconciliation, connectivity and low-bandwidth mode.
+export { memoryDurable } from "./durable.ts";
+export type { Durable, DurableEntry, DurableOp, JsonValue } from "./durable.ts";
+export { idbDurable, idbEnvFromGlobal } from "./durable-idb.ts";
+export type { IdbEnv, IdbFactory } from "./durable-idb.ts";
+export { openDurable } from "./durable-open.ts";
+export { sqlDurable } from "./durable-sql.ts";
+export type { SqlStore } from "./durable-sql.ts";
+export {
+  classifierFromRules,
+  DEFAULT_REASONS,
+  offlineMessageKey,
+  OfflineRefusal,
+  onlineOnlyClassifier,
+} from "./intent-class.ts";
+export type {
+  IntentClass,
+  IntentClassifier,
+  IntentInfo,
+  OnlineOnlyReason,
+  RulesClass,
+} from "./intent-class.ts";
+export { Connectivity, OFFLINE_AFTER } from "./connectivity.ts";
+export type { ConnectivityOptions, SyncState } from "./connectivity.ts";
+export {
+  ENTER_AFTER,
+  LEAVE_AFTER,
+  LocationThinner,
+  LowBandwidth,
+  policyFor,
+  SLOW_BITS_PER_SECOND,
+  SLOW_ROUND_TRIP,
+} from "./low-bandwidth.ts";
+export type {
+  LowBandwidthOptions,
+  LowBandwidthPolicy,
+  LowBandwidthSetting,
+} from "./low-bandwidth.ts";
+export {
+  classifyFailure,
+  IntentRejectedError,
+  isPending,
+  Outbox,
+} from "./outbox.ts";
+export type {
+  DeadlineRisk,
+  DeliveryState,
+  IntentInput,
+  OutboxEvent,
+  OutboxOptions,
+  OutboxRecord,
+  OutboxSummary,
+  ProblemInfo,
+  RecordStatus,
+  Send,
+  SendContext,
+  SendResult,
+} from "./outbox.ts";
+export { GameSync } from "./game-sync.ts";
+export type { GameFold, GameSyncOptions } from "./game-sync.ts";
+export { LocalStore } from "./local-store.ts";
+export type { Durability, LocalStoreOptions } from "./local-store.ts";

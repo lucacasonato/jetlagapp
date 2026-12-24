@@ -7,5 +7,8 @@
   "error.auth.passkey_invalid": "The passkey could not be checked. Try again or use an email code.",
   "error.auth.refresh_invalid": "You were signed out. Sign in again.",
   "error.device.not_found": "This device is no longer signed in to your account.",
+  "error.offline.curse_conditions": "Needs a connection. The server checks a curse against everyone's current position.",
+  "error.offline.needs_connection": "Needs a connection. Try again when you are back online.",
+  "error.offline.server_draw": "Needs a connection. The server draws the cards.",
   "error.push.invalid_registration": "Notifications could not be set up on this device."
 }

@@ -3,7 +3,8 @@ export * from "./live-update/index.ts";
 export { startNative } from "./native.ts";
 export type { NativeStart, NativeStartOptions } from "./native.ts";
 // @jetlag/client: the HTTP and WebSocket clients and the server clock (CLI-02a).
-// No UI here (V2-17). The local store, outbox and reconciliation are CLI-02b.
+// No UI here (V2-17). The offline layer (store, outbox, reconciliation) is in
+// `offline/` (CLI-02b).
 export { AuthSession } from "./auth.ts";
 export type {
   AuthOptions,
@@ -50,3 +51,4 @@ export { remaining, SAMPLE_WINDOW, ServerClock } from "./server-clock.ts";
 export type { ClockStatus } from "./server-clock.ts";
 export { memoryTokenStore } from "./tokens.ts";
 export type { StoredSession, TokenStore } from "./tokens.ts";
+export * from "./offline/index.ts";
