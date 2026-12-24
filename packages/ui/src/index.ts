@@ -475,3 +475,76 @@ export {
 } from "./feed/recorder.ts";
 export { QUICK_REACTIONS } from "./feed/emoji.ts";
 export { blocksText, plainBlocks, safeHref } from "./feed/rich.ts";
+// Cards, curses, dice and pauses (DS-09)
+export { default as HiderCard } from "./cards/HiderCard.svelte";
+export { default as DrawKeepPicker } from "./cards/DrawKeepPicker.svelte";
+export { default as HandTray } from "./cards/HandTray.svelte";
+export { default as DeckCounter } from "./cards/DeckCounter.svelte";
+export { default as DiscardPile } from "./cards/DiscardPile.svelte";
+export { default as CardSelectGrid } from "./cards/CardSelectGrid.svelte";
+export {
+  bonusIn,
+  bonusTotal,
+  type CardAction,
+  type CardDensity,
+  type CardPlayability,
+  type CardState,
+  type CardView,
+  type ConstraintStatus,
+  constraintStatus,
+  type DiscardConstraint,
+  type HandLimit,
+  overflowOf,
+  PLAYABLE,
+} from "./cards/cards.ts";
+export { default as CurseCard } from "./curses/CurseCard.svelte";
+export { default as CurseCastFlow } from "./curses/CurseCastFlow.svelte";
+export { default as PowerupPlayFlow } from "./curses/PowerupPlayFlow.svelte";
+export { default as EvidenceCapture } from "./curses/EvidenceCapture.svelte";
+export {
+  type CastCost,
+  type CastOption,
+  type CostVerdict,
+  costVerdict,
+} from "./curses/cast.ts";
+export {
+  type CostRecord,
+  CURSE_STATES,
+  CURSE_VARIANTS,
+  type CurseCondition,
+  type CurseCounter,
+  type CursePenalty,
+  type CurseState,
+  type CurseTimer,
+  type CurseVariant,
+  type EvidenceView,
+  isEnded,
+} from "./curses/curses.ts";
+export {
+  type EvidenceItem,
+  type EvidenceSource,
+  type EvidenceState,
+  evidenceState,
+  type EvidenceUploadState,
+} from "./curses/evidence.ts";
+export {
+  type MoveWindowView,
+  needsChoice,
+  POWERUP_EFFECTS,
+  type PowerupChoice,
+  type PowerupEffect,
+} from "./curses/powerup.ts";
+export { default as DiceRoller } from "./dice/DiceRoller.svelte";
+export { default as CoinFlip } from "./dice/CoinFlip.svelte";
+export { COIN_SIDES, type CoinSide, type RollSource } from "./dice/dice.ts";
+export { default as PauseOverlay } from "./pause/PauseOverlay.svelte";
+export { default as RestPeriodScreen } from "./pause/RestPeriodScreen.svelte";
+export { default as GameDayTimer } from "./pause/GameDayTimer.svelte";
+export {
+  type DayStartLine,
+  type FrozenClock,
+  GAME_PAUSE_REASONS,
+  type GamePauseReason,
+  type PositionCheck,
+  type ResumeRequirement,
+} from "./pause/pause.ts";
