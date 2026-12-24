@@ -196,7 +196,7 @@ export const DivisionEntry = z.object({
   applicable: z.boolean(),
   /** Author's name for the level ("canton"), as string-table index. */
   name: OptionalStringRef,
-  /** Share of the border area covered by this level, 0..100. */
+  /** Share of the land inside the border covered by this level, 0..100. Sea does not count. */
   coveragePct: z.number().min(0).max(100),
 });
 

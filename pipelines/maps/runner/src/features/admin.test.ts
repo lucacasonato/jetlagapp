@@ -1,10 +1,9 @@
-import { assertAlmostEquals, assertEquals } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import type { AdminLevelRule, BBoxDeg } from "@jetlag/maps-protocol";
 import {
   type AdminPolygon,
   COUNTRY_DEFAULTS,
   countryOf,
-  coveragePct,
   defaultsFor,
   evaluateRules,
 } from "./admin.ts";
@@ -166,18 +165,4 @@ Deno.test("defaults follow the spec table; other countries get the generic list"
     Object.keys(COUNTRY_DEFAULTS).sort(),
     ["CH", "DE", "FR", "GB", "JP", "US"],
   );
-});
-
-Deno.test("coverage is the share of the border the polygons cover", () => {
-  const pick = (ids: number[]) =>
-    evaluateRules(rules({ kind: "osmRelations", ids }), POLYGONS, []).divisions;
-  // Sampled on a grid and weighted by latitude: close, not exact.
-  const near = (got: number, want: number) => assertAlmostEquals(got, want, 1);
-  near(coveragePct(BBOX, pick([1])), 100);
-  near(coveragePct(BBOX, pick([10])), 50);
-  near(coveragePct(BBOX, pick([20])), 25);
-  near(coveragePct(BBOX, pick([20, 21])), 50);
-  assertEquals(coveragePct(BBOX, pick([])), 0);
-  // A city inside a state: the union does not count twice.
-  near(coveragePct(BBOX, pick([10, 22])), 50);
 });

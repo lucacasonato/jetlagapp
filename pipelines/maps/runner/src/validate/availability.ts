@@ -27,7 +27,11 @@ const disabled = (
 
 const RANK = { available: 0, alwaysNull: 1, disabled: 2 } as const;
 
-/** Game division levels with less coverage of the border than this are `disabled`. */
+/**
+ * Game division levels that cover less of the land inside the border than
+ * this are `disabled`. Sea does not count and foreign land inside the border
+ * does, so a coastal map is not penalised for its water.
+ */
 export const MIN_DIVISION_COVERAGE_PCT = 50;
 
 const POINT_LAYERS: ReadonlySet<string> = new Set(POINT_CATEGORY_KEYS);

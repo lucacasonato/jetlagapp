@@ -29,7 +29,7 @@ export type RealMapName = "monaco";
 
 /** SHA-256 of each real map's manifest file. Changing the map changes this. */
 export const REAL_MAP_PINS: Readonly<Record<RealMapName, string>> = {
-  monaco: "b5c871c2ad60fa6d917415d51243d3d02920111759c0659e88a39250d87e399b",
+  monaco: "f95ad07d072c2949f5cb97a7ee2a04d75fe92112f8aae0b38adb212a2da086b8",
 };
 
 /** Reads one file of the map directory by name (`{sha256}.manifest.json`). */

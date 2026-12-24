@@ -63,6 +63,12 @@ export interface PhysicalResult {
   featureCounts: Partial<Record<CategoryKey, number>>;
   /** What the author has to decide (02 §1.10): goes into the candidates file. */
   review: PhysicalReview;
+  /**
+   * Share of the land inside the border that the divisions of each game
+   * level cover, 0 to 100 with one decimal (02 §1.11). Levels without
+   * `adminCoverageSources` have no entry.
+   */
+  adminCoverage: Partial<Record<1 | 2 | 3 | 4, number>>;
   /** False when the DEM is flat sea level because no source tile covers the map. */
   demHasSource: boolean;
 }
@@ -133,6 +139,11 @@ export interface PhysicalContext {
    * (GeoJSON sequence), for the division borders. Missing: no such level.
    */
   adminBorderSources?: Partial<Record<1 | 2, string>>;
+  /**
+   * Division polygons of each game level (GeoJSON sequence), for the land
+   * coverage. Missing: the level has no coverage.
+   */
+  adminCoverageSources?: Partial<Record<1 | 2 | 3 | 4, string>>;
   /** Reports progress as a code and a count. */
   progress: (code: string, count?: number) => void;
 }
@@ -403,6 +414,12 @@ export async function buildPhysicalLayers(
       ...await describe(path),
     });
   }
+  const adminCoverage = await readAdminCoverage(
+    tools,
+    database,
+    params,
+    ctx.adminCoverageSources ?? {},
+  );
   const review = await readReview(tools, database);
   progress("layers.review.coastline", review.coastline.length);
   progress("layers.review.body_of_water", review.bodyOfWater.length);
@@ -434,6 +451,7 @@ export async function buildPhysicalLayers(
     absent,
     featureCounts,
     review,
+    adminCoverage,
     demHasSource: dem.hasSource,
   };
 }
@@ -444,6 +462,45 @@ const COAST_WIDTH_RANGE_M: [number, number] = [
 ];
 
 /** Reads the review tables the layer scripts left in the database. */
+/** `covered` over `total`, as a percentage with one decimal. No land: 0. */
+export function coveragePctOf(covered: number, total: number): number {
+  if (!(total > 0) || !(covered > 0)) return 0;
+  return Math.min(100, Math.round(1000 * covered / total) / 10);
+}
+
+/** Measures the land coverage of the division polygons, in the layers' database. */
+async function readAdminCoverage(
+  tools: Tools,
+  database: string,
+  params: sql.SqlParams,
+  sources: Partial<Record<1 | 2 | 3 | 4, string>>,
+): Promise<PhysicalResult["adminCoverage"]> {
+  const files: Record<number, string> = {};
+  for (const level of [1, 2, 3, 4] as const) {
+    const file = sources[level];
+    if (file !== undefined) files[level] = file;
+  }
+  const levels = Object.keys(files).map(Number);
+  if (levels.length === 0) return {};
+  await tools.duckdb({
+    database,
+    script: sql.adminCoverageSql(params, files),
+  });
+  const out = (await tools.duckdb({
+    database,
+    script: `LOAD spatial;\n${sql.adminCoverageQuery(levels)}`,
+    json: true,
+  })).trim();
+  const rows = out === "" ? [] : JSON.parse(out) as {
+    level: 1 | 2 | 3 | 4;
+    covered: number;
+    total: number;
+  }[];
+  const coverage: PhysicalResult["adminCoverage"] = {};
+  for (const r of rows) coverage[r.level] = coveragePctOf(r.covered, r.total);
+  return coverage;
+}
+
 async function readReview(
   tools: Tools,
   database: string,

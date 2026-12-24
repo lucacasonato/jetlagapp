@@ -11,6 +11,7 @@ import {
 } from "../testing.ts";
 import {
   buildPhysicalLayers,
+  coveragePctOf,
   osmRefOfAreaId,
   type PhysicalContext,
 } from "./mod.ts";
@@ -32,6 +33,10 @@ async function context(
     now: deps.now,
     fetchFn: deps.fetchFn,
     adminBorderSources: { 1: `${deps.config.workDir}/admin1.geojsonseq` },
+    adminCoverageSources: {
+      1: `${deps.config.workDir}/cover1.geojsonseq`,
+      3: `${deps.config.workDir}/cover3.geojsonseq`,
+    },
     progress: (code, count) => progress.push([code, count]),
   };
 }
@@ -122,6 +127,53 @@ Deno.test("builds the layer files and the DEM, in dependency order", async () =>
   } finally {
     await deps.cleanup();
   }
+});
+
+Deno.test("division coverage is measured over land inside the border", async () => {
+  const deps = await makeDeps();
+  try {
+    deps.tools.landCoverage = { 1: 0.4, 3: 1 };
+    const result = await buildPhysicalLayers(await context(deps));
+    // Levels with polygons get a coverage, the others none.
+    assertEquals(result.adminCoverage, { 1: 40, 3: 100 });
+    const [script, query] = deps.tools.scripts.filter((s) =>
+      s.includes("admin_cover_")
+    );
+    // Divisions, land and border meet; the total is the land inside the border, not the border.
+    assert(script!.includes("ST_Intersection(l.g, r.border)"));
+    assert(query!.includes("ST_Area(w.g)"));
+    assert(script!.includes("cover1.geojsonseq"));
+    assert(script!.includes("cover3.geojsonseq"));
+    assert(!script!.includes("cover2.geojsonseq"));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("no division polygons: no coverage query", async () => {
+  const deps = await makeDeps();
+  try {
+    const ctx = await context(deps);
+    const result = await buildPhysicalLayers({
+      ...ctx,
+      adminCoverageSources: {},
+    });
+    assertEquals(result.adminCoverage, {});
+    assert(!deps.tools.scripts.some((s) => s.includes("admin_cover_")));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("coverage is a percentage with one decimal, 0 without land", () => {
+  assertEquals(coveragePctOf(1, 3), 33.3);
+  assertEquals(coveragePctOf(2, 3), 66.7);
+  assertEquals(coveragePctOf(5, 5), 100);
+  // Rounding noise above the total does not give more than 100.
+  assertEquals(coveragePctOf(5.000001, 5), 100);
+  assertEquals(coveragePctOf(0, 5), 0);
+  assertEquals(coveragePctOf(3, 0), 0);
+  assertEquals(coveragePctOf(Number.NaN, 5), 0);
 });
 
 Deno.test("a layer without features is absent, with the reason, and not exported", async () => {

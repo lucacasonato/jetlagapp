@@ -18,7 +18,7 @@ const UNMERGED_M = 300;
 /** Opening hours matter for these categories (Curious Explorer, Post Office). */
 const HOURS_CATEGORIES = ["museum", "post_office"] as const;
 const STALE_FEED_DAYS = 90;
-/** A game level that covers less of the border has gaps (02 §1.11). */
+/** A game level that covers less of the land inside the border has gaps (02 §1.11). */
 const MIN_COVERAGE_PCT = 90;
 
 const stationsOf = (b: BundleBody) => {
