@@ -11,6 +11,7 @@ import {
   commitSeed,
   createPlayMachine,
   type GameConfig,
+  type GeoFix,
   type GeoPoint,
   type Id,
   initialGameState,
@@ -20,6 +21,7 @@ import {
   type PlayIntent,
   type PlayMachine,
   type PlayState,
+  QUESTIONS,
   type RosterMember,
   type RunSettings,
   seedFromHex,
@@ -29,6 +31,7 @@ import {
   type TeamId,
 } from "@jetlag/rules";
 import { FakeClock, minutes } from "@jetlag/time";
+import { fixtureGeoPort } from "./question-geo.ts";
 import { makeRoom } from "./rooms.ts";
 import type { RoomFixture } from "./model.ts";
 import { FixtureRng } from "./seed.ts";
@@ -459,6 +462,8 @@ export type GameStateSpec = {
   readonly description: string;
   readonly room: () => RoomFixture;
   readonly script: readonly GameStep[];
+  /** The play machine to run the script on. Default: the run machine alone. */
+  readonly machine?: () => PlayMachine;
 };
 
 const rooms = {
@@ -665,13 +670,101 @@ export const GAME_STATES = {
 
 export type GameStateName = keyof typeof GAME_STATES;
 
-// TODO(RULES-06): question states (asked, answer pending, overdue, answered,
-// vetoed, ...). Add specs here whose script asks and answers through the real
-// question machine, and pass the composed machine to `makeGame`.
-export const QUESTION_STATES = {} as const satisfies Record<
-  string,
-  GameStateSpec
->;
+// Question states (RULES-06). The scripts ask and answer through the real
+// question machine, with a small geo port over straight-line distances.
+const questionMachine = (): PlayMachine =>
+  createPlayMachine(stationPort(FIXTURE_STATIONS), {
+    questions: { geo: fixtureGeoPort() },
+  });
+
+/** A fix `northMetres` north of the hider's station, taken now. */
+function fixAt(d: GameDriver, northMetres: number, accuracyM = 10): GeoFix {
+  const run = d.state.runs.at(-1)!;
+  const station = d.stations[run.station!]!;
+  return {
+    lat: station.lat + northMetres / 111_000,
+    lon: station.lon,
+    accuracyM,
+    fixAt: d.now,
+  };
+}
+
+/** The radar question of the room's size with the smallest printed distance. */
+export function firstRadarId(size: "S" | "M" | "L"): string {
+  return QUESTIONS.find((q) =>
+    q.category === "radar" && q.id !== "radar.choose" && q.sizes.includes(size)
+  )!.id;
+}
+
+/** The seekers ask a radar question from 440 m away. `hiderFix: false` leaves the hider with no fix. */
+export function askRadar(options: { hiderFix?: boolean } = {}): GameStep {
+  return (d) => {
+    d.submit("AskQuestion", {
+      catalogId: firstRadarId(d.state.settings.size),
+      askFix: fixAt(d, 440),
+      manualPin: false,
+      hiderFix: options.hiderFix === false ? null : fixAt(d, 0),
+    }, d.seekers()[0]!);
+  };
+}
+
+/** The hider sends the computed answer from a fresh fix. */
+export const sendComputedAnswer: GameStep = (d) => {
+  const question = d.state.runs.at(-1)!.questions.at(-1)!;
+  d.submit("SendAnswer", {
+    questionId: question.id,
+    how: "computed",
+    answerFix: fixAt(d, 0),
+  }, d.hiders()[0]!);
+};
+
+/** The hider asserts an answer because no usable location exists. */
+export const sendAssertedAnswer: GameStep = (d) => {
+  const question = d.state.runs.at(-1)!.questions.at(-1)!;
+  d.submit("SendAnswer", {
+    questionId: question.id,
+    how: "asserted",
+    answer: { kind: "no" },
+    serverAnchorFix: null,
+  }, d.hiders()[0]!);
+};
+
+export const QUESTION_STATES = {
+  questionPending: {
+    description: "A radar question is waiting for the hider's answer.",
+    room: rooms.open,
+    script: [...seekingScript, askRadar()],
+    machine: questionMachine,
+  },
+  questionAnswered: {
+    description: "The hider answered the radar question from a fresh fix.",
+    room: rooms.open,
+    script: [
+      ...seekingScript,
+      askRadar(),
+      roam(minutes(1)),
+      sendComputedAnswer,
+    ],
+    machine: questionMachine,
+  },
+  questionAsserted: {
+    description: "The hider had no location and asserted the answer.",
+    room: rooms.open,
+    script: [
+      ...seekingScript,
+      askRadar({ hiderFix: false }),
+      roam(minutes(1)),
+      sendAssertedAnswer,
+    ],
+    machine: questionMachine,
+  },
+  questionOverdue: {
+    description: "The answer deadline passed with the question unanswered.",
+    room: rooms.open,
+    script: [...seekingScript, askRadar(), roam(minutes(8))],
+    machine: questionMachine,
+  },
+} as const satisfies Record<string, GameStateSpec>;
 
 // TODO(RULES-09): curse states (cast, active with counters and timers,
 // cleared, ...), built the same way on the curse machine.
@@ -692,7 +785,12 @@ export type AnyGameStateName = keyof typeof ALL_GAME_STATES;
 /** Builds one registered state. The result is the same on every call. */
 export function gameState(name: AnyGameStateName): GameFixture {
   const spec: GameStateSpec = ALL_GAME_STATES[name];
-  return makeGame({ name, room: spec.room(), script: spec.script });
+  return makeGame({
+    name,
+    room: spec.room(),
+    script: spec.script,
+    ...(spec.machine === undefined ? {} : { machine: spec.machine() }),
+  });
 }
 
 /** Every registered state, built. Used by tests and the gallery index. */

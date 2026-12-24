@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "tokens": "pnpm --filter @jetlag/tokens run build",
-    "messages": "deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --out=apps/gallery/src/generated/messages && deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --dir=packages/fixtures/messages/en --out=apps/gallery/src/generated/fixture-messages",
+    "messages": "deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --out=apps/gallery/src/generated/messages && deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --dir=packages/fixtures/messages/en --out=apps/gallery/src/generated/fixture-messages && deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --dir=content/en --out=apps/gallery/src/generated/content-messages",
     "dev": "pnpm run tokens && pnpm run messages && storybook dev -p 6006",
     "build": "pnpm run tokens && pnpm run messages && storybook build -o storybook-static",
     "test:a11y": "playwright test a11y.spec --project=chromium",

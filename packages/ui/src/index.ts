@@ -363,3 +363,49 @@ export {
   type WindowClass,
   windowClassFor,
 } from "./nav/types.ts";
+// Questions and computed answers (DS-08)
+export { default as QuestionCategoryIcon } from "./questions/QuestionCategoryIcon.svelte";
+export { default as QuestionCategoryTile } from "./questions/QuestionCategoryTile.svelte";
+export { default as QuestionCatalog } from "./questions/QuestionCatalog.svelte";
+export { default as QuestionComposer } from "./questions/QuestionComposer.svelte";
+export { default as QuestionCard } from "./questions/QuestionCard.svelte";
+export { default as QuestionHistory } from "./questions/QuestionHistory.svelte";
+export { default as AnswerControls } from "./questions/AnswerControls.svelte";
+export { default as ComputedAnswerPanel } from "./questions/ComputedAnswerPanel.svelte";
+export { default as AnswerProvenance } from "./questions/AnswerProvenance.svelte";
+export { default as AnswerSummary } from "./questions/AnswerSummary.svelte";
+export { default as StaleLocationFlag } from "./questions/StaleLocationFlag.svelte";
+export { default as TricksterOverride } from "./questions/TricksterOverride.svelte";
+export { default as ActiveStrip } from "./questions/ActiveStrip.svelte";
+export { default as MapRulesView } from "./questions/MapRulesView.svelte";
+export { default as CategoryDefinitionCard } from "./questions/CategoryDefinitionCard.svelte";
+export { default as CategoryFeatureList } from "./questions/CategoryFeatureList.svelte";
+export {
+  type ActiveItem,
+  type ActiveTimer,
+  type AnswerKind,
+  type AnswerPhoto,
+  type AnswerView,
+  type AssertedReason,
+  type AuditMark,
+  type CardCost,
+  type CatalogCategory,
+  type CategoryDefinitionView,
+  type ComputedProposal,
+  type DeadlineView,
+  type FeatureView,
+  type FixView,
+  type HiderPrivate,
+  type HiderQuestion,
+  type LocationState,
+  type PinView,
+  type PublicProvenanceView,
+  QUESTION_CATEGORIES,
+  QUESTION_STATES,
+  type QuestionPublic,
+  type QuestionRef,
+  type QuestionState,
+  type QuestionView,
+  type SeekerQuestion,
+  type SendFlags,
+} from "./questions/questions.ts";

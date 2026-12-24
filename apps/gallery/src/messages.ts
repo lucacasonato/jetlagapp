@@ -15,12 +15,18 @@ const fixtureModules = import.meta.glob<CatalogModule>(
   "./generated/fixture-messages/*/*.ts",
   { eager: true },
 );
+// Game content (question and card texts) from `content/en`.
+const contentModules = import.meta.glob<CatalogModule>(
+  "./generated/content-messages/*/*.ts",
+  { eager: true },
+);
 
 // Keys come from the source catalogs. A compiled module has no key list.
 const sources = import.meta.glob<Record<string, unknown>>(
   [
     "../../../messages/en/*.json",
     "../../../packages/fixtures/messages/en/*.json",
+    "../../../content/en/*.json",
     "!**/_*.json",
   ],
   { eager: true, import: "default" },
@@ -51,6 +57,7 @@ export function catalogFor(locale: GalleryLocale): Catalog {
       [
         ...modulesOf(messageModules, source),
         ...modulesOf(fixtureModules, source),
+        ...modulesOf(contentModules, source),
       ],
       KEYS,
     );
