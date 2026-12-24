@@ -100,7 +100,7 @@ export function startServer(
     drivers: config.drivers,
     otelEnabled: config.otelEnabled,
   });
-  const drivers = createDrivers(config, clock);
+  const drivers = createDrivers(config, clock, logger);
   const pipelineBuilds = config.mapPipeline
     ? new MapBuilds({ client: new PipelineClient(config.mapPipeline), logger })
     : undefined;

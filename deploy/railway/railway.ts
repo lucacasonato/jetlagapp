@@ -14,6 +14,9 @@
 //   DEPLOY_TOKEN on `api`: the bearer token of the deploy gate's admin routes
 //   (05 §10.4). Set it by hand as a sealed variable, and as the GitHub secret
 //   STAGING_DEPLOY_TOKEN. Also set the GitHub variable STAGING_API_URL.
+//   Mail: `MAIL=postmark` in both environments. POSTMARK_SERVER_TOKEN (sealed)
+//   and MAIL_FROM are set by hand per environment, and `api` refuses to start
+//   without them. Steps: `deploy/railway/mail.md`.
 //   Custom domains: no domain is bought yet. Staging uses its Railway domain.
 import {
   bucket,
@@ -102,17 +105,20 @@ export default defineRailway((ctx) => {
       OTEL_DENO_CONSOLE: "ignore",
       // Drivers. Staging runs the local drivers that SRV-01 accepts outside
       // production, because the real drivers don't exist yet. Production sets
-      // none: it refuses to start until they do.
+      // none of those: it refuses to start until they do.
       // TODO(SRV-*): switch to real drivers as they land.
       ...(staging
         ? {
           IDP: "dev",
           PUSH: "local",
-          MAIL: "memory",
           CLOCK: "system",
           BLOB: "fs",
         }
         : {}),
+      // Mail goes through Postmark in both environments (deploy/railway/mail.md).
+      // POSTMARK_SERVER_TOKEN and MAIL_FROM are set by hand, not here.
+      MAIL: "postmark",
+      POSTMARK_MESSAGE_STREAM: "outbound",
     },
   });
 

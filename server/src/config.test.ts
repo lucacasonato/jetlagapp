@@ -5,8 +5,10 @@ const productionEnv = {
   APP_ENV: "production",
   IDP: "real",
   PUSH: "real",
-  MAIL: "provider",
+  MAIL: "postmark",
   BLOB: "s3",
+  POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+  MAIL_FROM: "JetLag <noreply@mail.jetlag.example>",
 };
 
 Deno.test("local env falls back to local drivers", () => {
@@ -379,4 +381,54 @@ Deno.test("unlock peppers: refuses bad lists without repeating the key", () => {
     assertEquals(error.issues[0]?.variable, "UNLOCK_PEPPERS");
     assertEquals(error.message.includes(KEY_A), false);
   }
+});
+
+Deno.test("MAIL=postmark reads the token, stream and sender", () => {
+  const config = parseConfig(productionEnv);
+  assertEquals(config.postmark, {
+    serverToken: "00000000-0000-4000-8000-000000000000",
+    messageStream: "outbound",
+    from: "JetLag <noreply@mail.jetlag.example>",
+  });
+  assertEquals(
+    parseConfig({ ...productionEnv, POSTMARK_MESSAGE_STREAM: "jetlag-auth" })
+      .postmark?.messageStream,
+    "jetlag-auth",
+  );
+});
+
+Deno.test("MAIL=postmark refuses to start without token or sender", () => {
+  for (const appEnv of ["staging", "production"]) {
+    const { POSTMARK_SERVER_TOKEN: _t, MAIL_FROM: _f, ...rest } = productionEnv;
+    const error = assertThrows(
+      () => parseConfig({ ...rest, APP_ENV: appEnv }),
+      ConfigError,
+    );
+    assertEquals(error.issues.map((i) => i.variable), [
+      "POSTMARK_SERVER_TOKEN",
+      "MAIL_FROM",
+    ]);
+  }
+});
+
+Deno.test("MAIL=postmark checks the sender and the stream", () => {
+  for (const from of ["a@b.c, d@e.f", "Evil\r\nBcc: x@y.z <a@b.c>", "nope"]) {
+    const error = assertThrows(
+      () => parseConfig({ ...productionEnv, MAIL_FROM: from }),
+      ConfigError,
+    );
+    assertEquals(error.issues.map((i) => i.variable), ["MAIL_FROM"]);
+  }
+  assertEquals(
+    parseConfig({ ...productionEnv, MAIL_FROM: "noreply@jetlag.example" })
+      .postmark?.from,
+    "noreply@jetlag.example",
+  );
+  const error = assertThrows(
+    () => parseConfig({ ...productionEnv, POSTMARK_MESSAGE_STREAM: "a b" }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), [
+    "POSTMARK_MESSAGE_STREAM",
+  ]);
 });

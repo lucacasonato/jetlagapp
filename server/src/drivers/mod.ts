@@ -8,7 +8,10 @@ import {
   GOOGLE_ISSUER,
   JoseIdentityProvider,
 } from "./identity-jose.ts";
+import { KeyedHasher } from "../auth/keyed.ts";
+import type { Logger } from "../log.ts";
 import { type Mailer, MemoryMailer, SmtpMailer } from "./mailer.ts";
+import { PostmarkMailer } from "./mailer-postmark.ts";
 import { type PushProvider, RecordingPushProvider } from "./push.ts";
 import { ApnsPushProvider } from "./push-apns.ts";
 import { FcmPushProvider } from "./push-fcm.ts";
@@ -21,6 +24,7 @@ export * from "./identity.ts";
 export * from "./identity-dev.ts";
 export * from "./identity-jose.ts";
 export * from "./mailer.ts";
+export * from "./mailer-postmark.ts";
 export * from "./push.ts";
 export * from "./push-apns.ts";
 export * from "./push-fcm.ts";
@@ -55,7 +59,11 @@ export function createClock(config: Config): Clock {
  * Builds the drivers the config names. Production drivers are later tasks and
  * throw `DriverNotImplementedError` until then.
  */
-export function createDrivers(config: Config, clock: Clock): Drivers {
+export function createDrivers(
+  config: Config,
+  clock: Clock,
+  logger?: Logger,
+): Drivers {
   const now = () => clock.now();
   const { drivers } = config;
   return {
@@ -66,7 +74,13 @@ export function createDrivers(config: Config, clock: Clock): Drivers {
     }),
     mailer: pick<Mailer>("MAIL", drivers.mail, {
       memory: () => new MemoryMailer(now),
-      mailpit: () => new SmtpMailer({ ...config.smtp, now }),
+      mailpit: () =>
+        new SmtpMailer({
+          ...config.smtp,
+          now,
+          ...(config.mailFrom !== undefined && { from: config.mailFrom }),
+        }),
+      postmark: () => createPostmarkMailer(config, logger),
     }),
     push: pick("PUSH", drivers.push, {
       // Tests must not start `xcrun` or `adb`.
@@ -155,5 +169,31 @@ export function createPushProvider(
     }),
     ...(fcm && { android: new FcmPushProvider({ config: fcm, now }) }),
     ...(vapid && { web: new WebPushProvider({ config: vapid, now }) }),
+  });
+}
+
+/**
+ * `MAIL=postmark`. Logged recipients are keyed hashes: with the sign-in key
+ * when the server has one, else a key that lives as long as the process.
+ */
+export function createPostmarkMailer(
+  config: Config,
+  logger?: Logger,
+): PostmarkMailer {
+  if (config.postmark === undefined) {
+    throw new ConfigError([{
+      code: "config.invalid",
+      variable: "POSTMARK_SERVER_TOKEN",
+      message: "required when MAIL=postmark",
+    }]);
+  }
+  const hasher = new KeyedHasher(
+    config.auth?.secret ?? crypto.randomUUID() + crypto.randomUUID(),
+  );
+  return new PostmarkMailer({
+    config: config.postmark,
+    ...(logger && { logger }),
+    hashAddress: async (address) =>
+      (await hasher.hex("mail.addr", address.toLowerCase())).slice(0, 16),
   });
 }
