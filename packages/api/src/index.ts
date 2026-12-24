@@ -1,4 +1,5 @@
 export * from "./account.ts";
+export * from "./admin-games.ts";
 export * from "./auth.ts";
 export * from "./contract.ts";
 export * from "./media.ts";

@@ -65,6 +65,8 @@ async function main(): Promise<void> {
     }),
   });
   const boot = await games.start();
+  // TODO(SRV-13): pass `api.adminGames` (`AdminGames` over `games.loaded`, the
+  // geo engine and the seed decryption) so the admin CLI can replay games.
 
   const streams = new StreamStore(storage.main);
   const directory = runtimeDirectory(games, (state) => state);

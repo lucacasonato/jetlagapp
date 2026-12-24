@@ -35,6 +35,7 @@ import {
   type IdentityProviderName,
   IdentityUnavailableError,
 } from "../drivers/identity.ts";
+import { AdminGameError, type AdminGamesService } from "../game/admin.ts";
 import { PushRegistrationError } from "../push/registry.ts";
 import type { ApiContext, UserPrincipal } from "./context.ts";
 import { implementApi, UUID_V7 } from "./implement.ts";
@@ -63,6 +64,27 @@ function adminOf(context: ApiContext): { unlock: UnlockService; id: string } {
   const id = unlock.adminId(userOf(context).userId);
   if (id === null) throw problem("auth.forbidden");
   return { unlock, id };
+}
+
+/** The admin behind a game replay route, with the service. */
+function gamesAdminOf(
+  context: ApiContext,
+): { games: AdminGamesService; id: string } {
+  const games = context.services.adminGames;
+  if (games === undefined) throw problem("server.unavailable");
+  const id = games.adminId(userOf(context).userId);
+  if (id === null) throw problem("auth.forbidden");
+  return { games, id };
+}
+
+/** Turns the refusals of the game replay service into problems. */
+async function gameRefusals<T>(run: () => T | Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AdminGameError) throw problem(error.code);
+    throw error;
+  }
 }
 
 /** Turns the refusals of the unlock service into problems. */
@@ -342,6 +364,33 @@ export const router = os.router({
             limit: input.limit,
           })
         );
+      }),
+    },
+    games: {
+      get: os.admin.games.get.handler(({ context, input }) => {
+        const { games, id } = gamesAdminOf(context);
+        return gameRefusals(() => games.game(id, input.gameId));
+      }),
+      events: os.admin.games.events.handler(({ context, input }) => {
+        const { games, id } = gamesAdminOf(context);
+        return gameRefusals(() =>
+          games.events(id, input.gameId, {
+            cursor: input.cursor,
+            limit: input.limit,
+          })
+        );
+      }),
+      state: os.admin.games.state.handler(({ context, input }) => {
+        const { games, id } = gamesAdminOf(context);
+        return gameRefusals(() => games.state(id, input.gameId));
+      }),
+      seed: os.admin.games.seed.handler(({ context, input }) => {
+        const { games, id } = gamesAdminOf(context);
+        return gameRefusals(() => games.seed(id, input.gameId));
+      }),
+      geo: os.admin.games.geo.handler(({ context, input }) => {
+        const { games, id } = gamesAdminOf(context);
+        return gameRefusals(() => games.geo(id, input.gameId));
       }),
     },
   },

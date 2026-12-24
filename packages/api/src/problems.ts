@@ -57,6 +57,11 @@ export const PROBLEMS = {
   "unlock.edition_conflict": { status: 409, type: "unlock" },
   "unlock.entry_not_found": { status: 404, type: "not-found" },
   "unlock.coverage_too_low": { status: 409, type: "unlock" },
+  "admin.game_not_found": { status: 404, type: "not-found" },
+  // The RNG seed stays secret until the game has ended (01 §8.4).
+  "admin.game_not_ended": { status: 409, type: "admin" },
+  "admin.seed_unavailable": { status: 409, type: "admin" },
+  "admin.geo_unavailable": { status: 503, type: "server" },
   "server.internal": { status: 500, type: "server" },
   "server.unavailable": { status: 503, type: "server" },
   // A deploy is draining the server (05 §10.4). Sent with `Retry-After`.
