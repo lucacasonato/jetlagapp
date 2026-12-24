@@ -1,0 +1,192 @@
+<!--
+  The frame around every screen (04 §3.5, §5.3): the navigation for the
+  window size, the content, and the slots for game chrome. The navigation is
+  data (`nav`, `value`, `onChange`), so the same shell serves every look.
+
+  Window classes, from the shell's own width (not the screen's): compact is
+  under 600 px, medium 600 to 839, expanded 840 and up. `windowClass` sets one
+  for tests and the gallery.
+  - compact: a bottom bar. `TabBar` (iOS and web looks) or `NavigationBar`
+    (Android look).
+  - medium: a navigation rail.
+  - expanded: the `Sidebar` (web and iOS looks) or the rail (Android look),
+    and the `secondary` pane next to the content, if there is one.
+  `chrome="native"` is the iOS shell with a native tab bar: the bottom bar is
+  then a placeholder that reserves the room the native bar covers, at every
+  size (see `TabBar`).
+
+  Landmarks: the navigation is a `nav`, the content a `main`. Game status
+  lives in the content area, never in bars: `activeStripSlot` sits above the
+  content and `returnToGameSlot` above the bottom bar. Both are hidden when
+  not given. `variant` is `app` (root tabs) or `game` (in-game tabs) and only
+  marks the shell: the caller passes the tab set that goes with it.
+-->
+<script lang="ts">
+  import { onMount, type Snippet } from "svelte";
+  import { getThemeContext } from "../context/theme.ts";
+  import type { TextContent } from "../msg.ts";
+  import NavigationBar from "./NavigationBar.svelte";
+  import Sidebar from "./Sidebar.svelte";
+  import TabBar from "./TabBar.svelte";
+  import {
+    type NavChrome,
+    type NavItem,
+    type WindowClass,
+    windowClassFor,
+  } from "./types.ts";
+
+  interface Props {
+    nav: readonly NavItem[];
+    value?: string | undefined;
+    content: Snippet;
+    /** Shown next to the content in expanded windows. */
+    secondary?: Snippet | undefined;
+    variant?: "app" | "game";
+    chrome?: NavChrome;
+    windowClass?: WindowClass | undefined;
+    navLabel?: TextContent | undefined;
+    activeStripSlot?: Snippet | undefined;
+    returnToGameSlot?: Snippet | undefined;
+    /** Shown above the items of the sidebar and the rail. */
+    brand?: Snippet | undefined;
+    onChange?: ((id: string) => void) | undefined;
+    onReselect?: ((id: string) => void) | undefined;
+  }
+
+  const {
+    nav,
+    value,
+    content,
+    secondary,
+    variant = "app",
+    chrome = "web",
+    windowClass,
+    navLabel,
+    activeStripSlot,
+    returnToGameSlot,
+    brand,
+    onChange,
+    onReselect,
+  }: Props = $props();
+
+  const theme = getThemeContext();
+
+  let root = $state<HTMLElement>();
+  let measured = $state<WindowClass>("compact");
+
+  onMount(() => {
+    if (root === undefined) return;
+    const el = root;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const update = (): void => {
+      measured = windowClassFor(el.clientWidth / rem);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+
+  const size = $derived(windowClass ?? measured);
+  const native = $derived(chrome === "native");
+  const sideNav = $derived(!native && size !== "compact");
+  const rail = $derived(size === "medium" || theme.look === "android");
+  const bottomBar = $derived(native || size === "compact");
+</script>
+
+<div
+  class="shell"
+  bind:this={root}
+  data-look={theme.look}
+  data-window={size}
+  data-variant={variant}
+  data-chrome={chrome}
+>
+  {#if sideNav}
+    <Sidebar
+      items={nav}
+      {value}
+      variant={rail ? "rail" : "full"}
+      label={navLabel}
+      header={brand}
+      {onChange}
+      {onReselect}
+    />
+  {/if}
+
+  <div class="column">
+    {#if activeStripSlot !== undefined}
+      <div class="strip">{@render activeStripSlot()}</div>
+    {/if}
+
+    <div class="panes">
+      <main class="main">{@render content()}</main>
+      {#if secondary !== undefined && size === "expanded"}
+        <div class="secondary" data-pane="secondary">{@render secondary()}</div>
+      {/if}
+    </div>
+
+    {#if returnToGameSlot !== undefined}
+      <div class="return">{@render returnToGameSlot()}</div>
+    {/if}
+
+    {#if bottomBar}
+      {#if theme.look === "android" && !native}
+        <NavigationBar items={nav} {value} label={navLabel} {onChange} {onReselect} />
+      {:else}
+        <TabBar items={nav} {value} {chrome} label={navLabel} {onChange} {onReselect} />
+      {/if}
+    {/if}
+  </div>
+</div>
+
+<style>
+  .shell {
+    display: flex;
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 0;
+    overflow: hidden;
+    background: var(--wp-sys-surface-base);
+    color: var(--wp-sys-text-primary);
+  }
+
+  .column {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .panes {
+    display: flex;
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  .main {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .secondary {
+    position: relative;
+    display: flex;
+    flex: 0 0 min(24rem, 40%);
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+    border-inline-start: 1px solid var(--wp-sys-border-subtle);
+  }
+
+  .strip,
+  .return {
+    flex: none;
+  }
+</style>

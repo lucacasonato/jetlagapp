@@ -33,6 +33,10 @@ export const UI_MESSAGE_KEYS = {
   collapseSheet: "a11y.sheet.collapse",
   breadcrumbs: "a11y.breadcrumbs.label",
   notifications: "a11y.toast.region",
+  /** Navigation host components (DS-05). */
+  back: "common.action.back",
+  mainNavigation: "a11y.nav.main",
+  newActivity: "a11y.nav.badgeDot",
   /** Announced for an element that is busy. */
   loading: "common.state.loading",
 } as const;
