@@ -635,7 +635,7 @@ Checks per question family:
 | Family | `alwaysNull` when | `disabled` when |
 |---|---|---|
 | Matching / measuring / tentacle POI categories | 0 features in the curated set | category disabled by author |
-| Matching admin division N | — | level N mapped to `none` / not applicable; coverage < 50% of the border area |
+| Matching admin division N | — | level N mapped to `none` / not applicable; coverage < 50% of the land inside the border (divisions ∩ land ∩ border over land ∩ border; sea doesn't count, foreign land does — product owner decision) |
 | Measuring division border 1/2, international border, coastline, high-speed line | no segment inside the border | — |
 | Matching landmass | — | (never; one landmass gives "always yes", reported as info) |
 | Matching street/path | — | street layer empty |
