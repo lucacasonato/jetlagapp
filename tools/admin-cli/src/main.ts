@@ -1,5 +1,5 @@
 // Entry point of `deno task admin`.
-import { run } from "./unlock/cli.ts";
+import { run } from "./cli.ts";
 
 if (import.meta.main) {
   const code = await run(Deno.args, {

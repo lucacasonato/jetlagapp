@@ -3,6 +3,7 @@ import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
 import type { MediaService } from "../media/service.ts";
 import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
 import type { AccountData, Auth } from "../auth/mod.ts";
+import type { AdminGamesService } from "../game/admin.ts";
 import type { IdempotencyStore } from "./idempotency.ts";
 
 /** A signed-in person, identified by the session behind the access token. */
@@ -108,6 +109,8 @@ export interface ApiServices {
   catchup?: StreamCatchupService;
   /** Position uploads. Without it the route answers 503. */
   locations?: LocationUplinkService;
+  /** Game replay reads for the admin CLI. Without it the routes answer 503. */
+  adminGames?: AdminGamesService;
   /**
    * How many proxies in front of the server append to `X-Forwarded-For`
    * (05 §10.1). The client address is that many entries from the right. 0

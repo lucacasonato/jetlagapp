@@ -515,10 +515,18 @@ function toNew<S, I extends Intent, E extends DomainEvent>(
 }
 
 function toDomain<S, I extends Intent, E extends DomainEvent>(
-  deps: ActorDeps<S, I, E>,
+  deps: Pick<ActorDeps<S, I, E>, "definition">,
   stored: StoredEvent,
 ): E {
-  if (stored.schemaVersion !== deps.definition.eventSchemaVersion) {
+  return eventOf(deps.definition, stored);
+}
+
+/** A stored event as the machine sees it. Throws on an unknown payload version. */
+export function eventOf<S, I extends Intent, E extends DomainEvent>(
+  definition: Pick<GameDefinition<S, I, E>, "eventSchemaVersion">,
+  stored: StoredEvent,
+): E {
+  if (stored.schemaVersion !== definition.eventSchemaVersion) {
     throw new GameActorError(
       "game.unsupported_event_version",
       `Event ${stored.gameId}#${stored.seq} has schema version ${stored.schemaVersion}`,

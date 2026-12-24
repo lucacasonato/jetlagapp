@@ -19,6 +19,11 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
   const doc = await generateOpenApi(contract, OPENAPI_INFO) as Json;
   expect(doc["openapi"]).toMatch(/^3\.1\./);
   expect(Object.keys(doc["paths"]).sort()).toEqual([
+    "/admin/games/{gameId}",
+    "/admin/games/{gameId}/events",
+    "/admin/games/{gameId}/geo-check",
+    "/admin/games/{gameId}/seed",
+    "/admin/games/{gameId}/state",
     "/admin/unlock/editions/{editionId}/entries",
     "/admin/unlock/editions/{editionId}/entries/activate",
     "/admin/unlock/editions/{editionId}/entries/retire",

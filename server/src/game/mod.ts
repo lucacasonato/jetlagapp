@@ -1,4 +1,4 @@
-export { GameActor, GameActorError, streamKey } from "./actor.ts";
+export { eventOf, GameActor, GameActorError, streamKey } from "./actor.ts";
 export type {
   ActorDeps,
   Commit,
@@ -23,3 +23,9 @@ export {
   SimTime,
 } from "./time-source.ts";
 export type { TimeSource } from "./time-source.ts";
+export { AdminGameError, AdminGames } from "./admin.ts";
+export type {
+  AdminGamesOptions,
+  AdminGamesService,
+  LiveGame,
+} from "./admin.ts";

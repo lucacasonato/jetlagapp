@@ -15,6 +15,7 @@ import {
   zSocialSession,
   zSocialSignIn,
 } from "./account.ts";
+import { adminGameRoutes } from "./admin-games.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
@@ -47,7 +48,7 @@ export const contract = defineContract({
   },
   media: mediaRoutes,
   unlock: unlockRoutes,
-  admin: { unlock: adminUnlockRoutes },
+  admin: { unlock: adminUnlockRoutes, games: adminGameRoutes },
   auth: {
     email: emailRoutes,
     passkey: passkeyRoutes,

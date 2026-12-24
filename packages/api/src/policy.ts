@@ -12,7 +12,12 @@ export type RateLimitKey = (typeof RATE_LIMIT_KEYS)[number];
 export const ENTITLEMENTS = ["base", "exp1"] as const;
 export type Entitlement = (typeof ENTITLEMENTS)[number];
 
-export const ADMIN_SCOPES = ["unlock", "entitlements", "deploy"] as const;
+export const ADMIN_SCOPES = [
+  "unlock",
+  "entitlements",
+  "deploy",
+  "games",
+] as const;
 export type AdminScope = (typeof ADMIN_SCOPES)[number];
 
 export type Policy =

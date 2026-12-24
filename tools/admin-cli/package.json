@@ -5,6 +5,8 @@
   "type": "module",
   "dependencies": {
     "@jetlag/api": "workspace:*",
+    "@jetlag/rules": "workspace:*",
+    "@jetlag/time": "workspace:*",
     "zod": "4.6.7"
   }
 }

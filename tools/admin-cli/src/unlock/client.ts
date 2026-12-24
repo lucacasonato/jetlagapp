@@ -1,7 +1,12 @@
 // The admin API as seen by the CLI. Rows go over TLS to the server, which
 // normalises and hashes them. The CLI never holds the pepper (05 §6.4).
 import type {
+  AdminEventPageWire,
+  AdminGameWire,
+  AdminSeedWire,
+  AdminStateWire,
   Edition,
+  GeoReportWire,
   ImportReport,
   ImportRow,
   Position,
@@ -55,6 +60,26 @@ export function uuidV7(now: Temporal.Instant): string {
   }-${hex.slice(20)}`;
 }
 
+/** The body of an answer, or the problem it carries. */
+async function answer<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    let code = "server.unexpected";
+    let params: ProblemParams = {};
+    try {
+      const problem = await response.json() as {
+        code?: string;
+        params?: ProblemParams;
+      };
+      if (typeof problem.code === "string") code = problem.code;
+      if (problem.params !== undefined) params = problem.params;
+    } catch {
+      // Not a problem body. The status says enough.
+    }
+    throw new AdminApiError(code, response.status, params);
+  }
+  return await response.json() as T;
+}
+
 export class AdminClient {
   readonly #base: URL;
   readonly #token: string;
@@ -76,22 +101,22 @@ export class AdminClient {
       },
       body: JSON.stringify(body),
     });
-    if (!response.ok) {
-      let code = "server.unexpected";
-      let params: ProblemParams = {};
-      try {
-        const problem = await response.json() as {
-          code?: string;
-          params?: ProblemParams;
-        };
-        if (typeof problem.code === "string") code = problem.code;
-        if (problem.params !== undefined) params = problem.params;
-      } catch {
-        // Not a problem body. The status says enough.
-      }
-      throw new AdminApiError(code, response.status, params);
+    return await answer<T>(response);
+  }
+
+  async #get<T>(
+    path: string,
+    query: Record<string, string | number | undefined> = {},
+  ): Promise<T> {
+    const url = new URL(path, this.#base);
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined) url.searchParams.set(key, String(value));
     }
-    return await response.json() as T;
+    const response = await this.#fetch(url, {
+      method: "GET",
+      headers: { authorization: `Bearer ${this.#token}` },
+    });
+    return await answer<T>(response);
   }
 
   /** Previews (`dryRun`) or applies the bank of one edition. */
@@ -134,5 +159,35 @@ export class AdminClient {
       `/admin/unlock/editions/${encodeURIComponent(editionId)}/state`,
       { active },
     );
+  }
+
+  // -- games (read only) -----------------------------------------------------
+
+  #game(gameId: string, tail = ""): string {
+    return `/admin/games/${encodeURIComponent(gameId)}${tail}`;
+  }
+
+  game(gameId: string): Promise<AdminGameWire> {
+    return this.#get(this.#game(gameId));
+  }
+
+  eventsPage(
+    gameId: string,
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<AdminEventPageWire> {
+    return this.#get(this.#game(gameId, "/events"), { cursor, limit });
+  }
+
+  gameState(gameId: string): Promise<AdminStateWire> {
+    return this.#get(this.#game(gameId, "/state"));
+  }
+
+  gameSeed(gameId: string): Promise<AdminSeedWire> {
+    return this.#get(this.#game(gameId, "/seed"));
+  }
+
+  geoCheck(gameId: string): Promise<GeoReportWire> {
+    return this.#get(this.#game(gameId, "/geo-check"));
   }
 }

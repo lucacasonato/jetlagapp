@@ -10,7 +10,7 @@
 // flow of the admin task exists.
 import { parseArgs } from "node:util";
 import type { ImportReport, Position } from "@jetlag/api";
-import { AdminApiError, AdminClient, assertSecureUrl } from "./client.ts";
+import { type CliDeps, clientFor, reportFailure } from "../common.ts";
 import { checkLocally, describeBankIssue, type LocalCheck } from "./check.ts";
 import {
   type BankFormat,
@@ -19,13 +19,7 @@ import {
   parsePositions,
 } from "./files.ts";
 
-export interface CliDeps {
-  env(name: string): string | undefined;
-  readFile(path: string): Promise<Uint8Array>;
-  fetch?: typeof fetch;
-  out(line: string): void;
-  err(line: string): void;
-}
+export type { CliDeps };
 
 const USAGE =
   `usage: deno task admin unlock <command> --edition <id> [options] [file]
@@ -91,19 +85,6 @@ function printReport(
   for (const issue of report.issues) {
     deps.out(describeBankIssue(file, issue, fileLines));
   }
-}
-
-function serverUrl(
-  deps: CliDeps,
-  values: { env?: string | undefined; url?: string | undefined },
-): string | null {
-  if (values.url !== undefined) return values.url;
-  const env = values.env ?? "local";
-  if (env === "local") return "https://localhost:8443";
-  return deps.env(
-    `JETLAG_ADMIN_URL_${env.toUpperCase().replace(/\W/g, "_")}`,
-  ) ??
-    null;
 }
 
 async function readText(deps: CliDeps, path: string): Promise<string> {
@@ -232,30 +213,8 @@ export async function run(args: string[], deps: CliDeps): Promise<number> {
     }
     return 0;
   } catch (error) {
-    if (error instanceof AdminApiError) {
-      const params = Object.entries(error.params).map(([k, v]) => `${k}=${v}`)
-        .join(" ");
-      deps.err(
-        `error: ${error.code} (HTTP ${error.status})${
-          params === "" ? "" : ` ${params}`
-        }`,
-      );
-      return 1;
-    }
-    if (error instanceof Error && error.message === "url.insecure") {
-      deps.err("error: the server URL must be https");
-      return 1;
-    }
-    if (error instanceof Deno.errors.NotFound) {
-      deps.err("error: file not found");
-      return 1;
-    }
-    if (error instanceof TypeError) {
-      // Invalid UTF-8 and failed connections both land here. The message of a
-      // fetch failure can hold the URL, which is fine, but never the body.
-      deps.err(`error: ${error.message}`);
-      return 1;
-    }
+    const code = reportFailure(deps, error);
+    if (code !== undefined) return code;
     throw error;
   }
 }
@@ -276,31 +235,5 @@ async function checkFiles(
     bankPath: input.bankPath,
     bankText: await readText(deps, input.bankPath),
     format: input.format,
-  });
-}
-
-function clientFor(
-  deps: CliDeps,
-  values: { env?: string | undefined; url?: string | undefined },
-): AdminClient | null {
-  const token = deps.env("JETLAG_ADMIN_TOKEN");
-  if (token === undefined || token === "") {
-    deps.err("error: set JETLAG_ADMIN_TOKEN");
-    return null;
-  }
-  const url = serverUrl(deps, values);
-  if (url === null) {
-    deps.err(
-      `error: no server URL. Pass --url, or set JETLAG_ADMIN_URL_${
-        (values.env ?? "").toUpperCase()
-      }`,
-    );
-    return null;
-  }
-  assertSecureUrl(url);
-  return new AdminClient({
-    baseUrl: url,
-    token,
-    ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   });
 }
