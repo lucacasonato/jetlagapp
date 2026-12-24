@@ -22,6 +22,10 @@ const MAIN_TABLES = [
   "intent_results",
   "invites",
   "jobs",
+  "map_builds",
+  "map_draft_ops",
+  "map_drafts",
+  "map_sandboxes",
   "media_objects",
   "oauth_identities",
   "passkey_challenges",
@@ -112,6 +116,23 @@ Deno.test("main.db upgrades from a seeded older version and keeps its data", () 
     db.prepare("SELECT definition_json FROM player_map_versions").get(),
     { definition_json: '{"a":1}' },
   );
+  // The map keeps its row and gains the new visibility and columns.
+  assertEquals(
+    db.prepare(
+      "SELECT title, visibility, updated_at, deleted_at FROM player_maps",
+    ).get(),
+    {
+      title: "Old map",
+      visibility: "private",
+      updated_at: T0,
+      deleted_at: null,
+    },
+  );
+  assertEquals(
+    db.prepare("SELECT lifecycle, changelog FROM player_map_versions").get(),
+    { lifecycle: "current", changelog: "" },
+  );
+  db.prepare("UPDATE player_maps SET visibility = 'public'").run();
   // The new tables work against the old rows.
   db.prepare(
     `INSERT INTO rooms (id, owner_user_id, map_version_id, time_zone, settings_json, status, created_at)

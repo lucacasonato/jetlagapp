@@ -84,6 +84,29 @@ export const PROBLEMS = {
   "room.shuffle_needs_teams": { status: 409, type: "room" },
   "invite.invalid": { status: 404, type: "not-found" },
   "invite.limit": { status: 409, type: "room" },
+  "map.not_found": { status: 404, type: "not-found" },
+  "map.version_not_found": { status: 404, type: "not-found" },
+  "map.build_not_found": { status: 404, type: "not-found" },
+  // The draft changed since the request's `baseRevision`. `params.revision` is the current one.
+  "map.draft_conflict": { status: 409, type: "map" },
+  // Another session holds the edit lock.
+  "map.draft_locked": { status: 409, type: "map" },
+  "map.patch_invalid": { status: 422, type: "validation" },
+  "map.draft_invalid": { status: 422, type: "validation" },
+  "map.draft_incomplete": { status: 422, type: "validation" },
+  "map.nothing_to_undo": { status: 409, type: "map" },
+  "map.nothing_to_redo": { status: 409, type: "map" },
+  "map.build_not_ready": { status: 409, type: "map" },
+  // The draft or the published version changed after the build started.
+  "map.build_stale": { status: 409, type: "map" },
+  "map.validation_blocked": { status: 422, type: "map" },
+  "map.warnings_unacknowledged": { status: 422, type: "map" },
+  // The same content is already published, in this map or another.
+  "map.version_exists": { status: 409, type: "map" },
+  // A version cannot be used for this (a preview in a real room, a private map).
+  "map.version_unusable": { status: 409, type: "map" },
+  // The author marked this version wrong. Pinning it needs a confirmation.
+  "map.version_deprecated": { status: 409, type: "map" },
   "server.internal": { status: 500, type: "server" },
   "server.unavailable": { status: 503, type: "server" },
   // A deploy is draining the server (05 §10.4). Sent with `Retry-After`.

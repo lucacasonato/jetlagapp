@@ -40,6 +40,7 @@ import { AdminGameError, type AdminGamesService } from "../game/admin.ts";
 import { PushRegistrationError } from "../push/registry.ts";
 import type { ApiContext, UserPrincipal } from "./context.ts";
 import { implementApi, UUID_V7 } from "./implement.ts";
+import { mapsRouter } from "./maps.ts";
 import { mediaRouter } from "./media.ts";
 import { problem } from "./problems.ts";
 import { invitesRouter, roomsRouter } from "./rooms.ts";
@@ -325,6 +326,7 @@ export const router = os.router({
   media: mediaRouter,
   rooms: roomsRouter,
   invites: invitesRouter,
+  ...mapsRouter,
   unlock: {
     editions: os.unlock.editions.handler(({ context }) => {
       const unlock = unlockOf(context);

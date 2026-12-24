@@ -17,6 +17,7 @@ import {
 } from "./account.ts";
 import { adminGameRoutes } from "./admin-games.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
+import { mapRoutes, mapVersionRoutes } from "./maps.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
@@ -58,6 +59,8 @@ export const contract = defineContract({
   media: mediaRoutes,
   rooms: roomRoutes,
   invites: inviteRoutes,
+  maps: mapRoutes,
+  mapVersions: mapVersionRoutes,
   unlock: unlockRoutes,
   admin: {
     unlock: adminUnlockRoutes,

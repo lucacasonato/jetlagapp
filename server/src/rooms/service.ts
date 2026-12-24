@@ -106,6 +106,29 @@ const DEFAULT_INVITE_USES = 50;
 const MAX_ACTIVE_INVITES = 10;
 const DEFAULT_MAX_PLAYERS = 12;
 
+/**
+ * What the room service asks of the map library (MAP-06a): whether a user may
+ * pin a version, and which version a map starts with. `checkPin` throws a
+ * `MapError`.
+ */
+export interface MapPins {
+  checkPin(
+    userId: string,
+    versionId: string,
+    options?: { sandbox?: boolean; confirmDeprecated?: boolean },
+  ): unknown;
+  defaultVersion(userId: string, mapId: string): string | null;
+  isSandbox(roomId: string): boolean;
+}
+
+/** Extra facts of a create or update that are not room settings. */
+export interface PinOptions {
+  /** The host accepted a version its author marked as wrong. */
+  confirmDeprecated?: boolean | undefined;
+  /** A sandbox room (02 §1.12): it may pin a preview. */
+  sandbox?: boolean | undefined;
+}
+
 export interface RoomServiceOptions {
   db: DatabaseSync;
   clock: Clock;
@@ -156,6 +179,7 @@ export class RoomService {
   readonly #windows: RateWindows;
   readonly #maxPlayers: number;
   readonly #limits: JoinLimits;
+  #maps: MapPins | undefined;
 
   constructor(options: RoomServiceOptions) {
     this.#o = options;
@@ -164,6 +188,16 @@ export class RoomService {
     this.#windows = new RateWindows(options.db, options.clock);
     this.#maxPlayers = options.maxPlayers ?? DEFAULT_MAX_PLAYERS;
     this.#limits = options.joinLimits ?? DEFAULT_JOIN_LIMITS;
+  }
+
+  /** Wires the map library in. Without it a version is usable by its owner or when unlisted. */
+  attachMaps(maps: MapPins): void {
+    this.#maps = maps;
+  }
+
+  /** The version a new room on this map starts with, if the user may use the map. */
+  defaultVersion(userId: string, mapId: string): string | null {
+    return this.#maps?.defaultVersion(userId, mapId) ?? null;
   }
 
   get maxPlayers(): number {
@@ -228,8 +262,12 @@ export class RoomService {
 
   // -- rooms -----------------------------------------------------------------
 
-  create(userId: string, settings: RoomSettings): RoomView {
-    this.#checkSettings(userId, settings);
+  create(
+    userId: string,
+    settings: RoomSettings,
+    options: PinOptions = {},
+  ): RoomView {
+    this.#checkSettings(userId, settings, undefined, options);
     if (settings.expansion && !canEnableExpansion([this.#products(userId)])) {
       throw new RoomError("room.expansion_locked");
     }
@@ -257,11 +295,19 @@ export class RoomService {
     return this.view(id, userId);
   }
 
-  update(userId: string, roomId: string, patch: RoomSettingsPatch): RoomView {
+  update(
+    userId: string,
+    roomId: string,
+    patch: RoomSettingsPatch,
+    options: PinOptions = {},
+  ): RoomView {
     const room = this.#lobby(roomId);
     const before = decodeSettings(room.settings_json);
     const after = applyPatch(before, patch);
-    this.#checkSettings(userId, after, before.mapVersionId);
+    this.#checkSettings(userId, after, before.mapVersionId, {
+      ...options,
+      sandbox: options.sandbox ?? this.#maps?.isSandbox(roomId) ?? false,
+    });
     if (after.expansion && !before.expansion) {
       const owned = this.#store.activeMembers(roomId).map((m) =>
         this.#products(m.user_id)
@@ -896,6 +942,7 @@ export class RoomService {
     userId: string,
     settings: RoomSettings,
     current?: string,
+    options: PinOptions = {},
   ): void {
     const issues: FieldError[] = settingsIssues(settings);
     if (issues.length > 0) {
@@ -903,7 +950,31 @@ export class RoomService {
     }
     if (settings.mapVersionId === current) return;
     const map = this.#store.mapVersion(settings.mapVersionId);
-    if (!mapUsable(map, userId)) throw new RoomError("room.map_unavailable");
+    if (this.#maps === undefined) {
+      if (!mapUsable(map, userId)) throw new RoomError("room.map_unavailable");
+      return;
+    }
+    if (map === undefined || map.status !== "ready") {
+      throw new RoomError("room.map_unavailable");
+    }
+    try {
+      this.#maps.checkPin(userId, settings.mapVersionId, {
+        sandbox: options.sandbox === true,
+        confirmDeprecated: options.confirmDeprecated === true,
+      });
+    } catch (error) {
+      // A `MapError`: its code is the problem the host sees.
+      const code = (error as { code?: string }).code;
+      if (
+        code === "map.version_deprecated" || code === "map.version_unusable"
+      ) {
+        throw new RoomError(code);
+      }
+      if (code === "map.version_not_found") {
+        throw new RoomError("room.map_unavailable");
+      }
+      throw error;
+    }
   }
 
   #readiness(

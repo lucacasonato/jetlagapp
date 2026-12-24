@@ -1,0 +1,70 @@
+// The map authoring services (02 §1.12): maps and versions, drafts, builds and
+// publishing, sandbox rooms.
+import type { DatabaseSync } from "node:sqlite";
+import type { Clock } from "@jetlag/time";
+import type { BlobStore } from "../drivers/blob.ts";
+import type { Logger } from "../log.ts";
+import { MapAuthoring, type SandboxRooms } from "./authoring.ts";
+import type { MapBuilds } from "./builds.ts";
+import { DraftStore } from "./drafts.ts";
+import { MapLibrary } from "./library.ts";
+
+export * from "./authoring.ts";
+export * from "./builds.ts";
+export * from "./draft-doc.ts";
+export * from "./drafts.ts";
+export * from "./errors.ts";
+export * from "./facts.ts";
+export * from "./library.ts";
+export * from "./patch.ts";
+
+export interface Maps {
+  library: MapLibrary;
+  drafts: DraftStore;
+  /** Needs the map pipeline and the maps bucket. Without them the build, publish and sandbox routes answer 503. */
+  authoring?: MapAuthoring;
+  /** Deletes expired sandbox rooms and previews, and collects old versions. */
+  sweep(): { sandboxes: number; versions: number };
+}
+
+export function createMaps(options: {
+  db: DatabaseSync;
+  clock: Clock;
+  logger?: Logger;
+  builds?: MapBuilds;
+  store?: BlobStore;
+  /** Creates sandbox rooms. Needed with `builds` and `store`. */
+  rooms?: SandboxRooms;
+  newId?: () => string;
+}): Maps {
+  const { db, clock } = options;
+  const drafts = new DraftStore({ db, clock });
+  const library = new MapLibrary({
+    db,
+    clock,
+    drafts,
+    ...(options.newId === undefined ? {} : { newId: options.newId }),
+  });
+  const authoring = options.builds !== undefined &&
+      options.store !== undefined && options.rooms !== undefined
+    ? new MapAuthoring({
+      db,
+      clock,
+      library,
+      drafts,
+      builds: options.builds,
+      store: options.store,
+      rooms: options.rooms,
+      ...(options.logger === undefined ? {} : { logger: options.logger }),
+    })
+    : undefined;
+  return {
+    library,
+    drafts,
+    ...(authoring === undefined ? {} : { authoring }),
+    sweep: () =>
+      authoring === undefined
+        ? { sandboxes: 0, versions: library.collect().length }
+        : authoring.sweep(),
+  };
+}
