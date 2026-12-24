@@ -1,7 +1,8 @@
-# Lobby: LobbyTeamBoard, InviteQR, ShareLink, UnlockChallenge, UnlockBadge
+# Lobby: LobbyTeamBoard, InviteQR, ShareLink, UnlockChallenge, UnlockBadge, RoomSettingsSummary, HidingOrderList, RoomCard
 
 04 §5.4. Status: `beta`. Message keys: `lobby.board.*`, `lobby.invite.*`,
-`lobby.share.*`, `unlock.challenge.*`, `unlock.badge.*` (all `draft`).
+`lobby.share.*`, `lobby.room.*`, `lobby.roomCard.*`, `lobby.hidingOrder.*`,
+`unlock.challenge.*`, `unlock.badge.*` (all `draft`).
 
 ## LobbyTeamBoard
 
@@ -45,6 +46,43 @@ AUTH-04's (`unlock.intro.*`, `unlock.answer.*`, `unlock.skip.*`,
 `unlock.success.*`); only the attempts, lockout and cooldown lines are new.
 `UnlockBadge` (`products`) is the check tags.
 
+## RoomSettingsSummary
+
+`room` (`RoomSettingsView`), `viewerTimeZone`. Read only: size (a `SizePill`),
+units, time zone, the pinned map with its version, rotations, the expansion flag
+when given, the game days and the hard out. A description list. Game days and
+the hard out are `ZonedTime`s in the room's zone with the viewer's time as a
+second line, so it needs a `ClockProvider`. When `map.latestVersion` is newer
+than the pinned `map.version`, a tag says so; the pin does not move. No game
+days reads "No game days. One session."
+
+The views in `room.ts` follow `Room` and `RoomSettings` of the game model (01
+§1.2). A controller maps the server's room (SRV-06) and the map version
+(MAP-06a) to them; neither was merged when this was written, so the field names
+are the model's and not yet checked against the API's.
+
+## HidingOrderList
+
+`runs` (`HidingRunView[]`: `team`, `status`, `score`), `compact`. One row per
+run, in play order, so a team repeats with more than one rotation. Status is
+`done`, `current`, `next` or `upcoming`, always a word and an icon.
+`runStatus(index, current)` gives the status of a run; before the game starts
+`current` is -1. A row is read as one sentence ("Run 3 of 6, Foxes, next", with
+the hiding time when the run is done). `compact` drops the team mark. No runs
+shows "The order is drawn when the game starts."
+
+## RoomCard
+
+`variant` (`live`, `upcoming`, `past`), `room` (`RoomCardView`), `role`,
+`paused`, `runClock`, `badges`, `winner`, `viewerTimeZone`, `onPress`. The whole
+card is one button; its name is its own content in reading order (a label of our
+own would fail "label in name", because the visible words must be in the name).
+Live shows the run clock for the role (the hider's own time, a seeker's elapsed
+time, nothing for a spectator; the hider's bonuses never reach another role) and
+a Paused tag with `paused`. Upcoming shows the start, past the end and the
+winner. `badges` are a waiting question and the curses the viewer may see; the
+controller decides what that is. Needs a `ClockProvider`.
+
 ## What remains for `stable`
 
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
@@ -58,3 +96,10 @@ checks, design sign-off, `reviewed` copy. Specific:
 - UnlockChallenge: the "grab your rulebook" illustration and the line-counting
   illustration (03); the expansion question (`unlock.expansion.question`) is the
   screen's, not this component's.
+- RoomSettingsSummary: field names against SRV-06's room API and MAP-06a's
+  version info; the rule switches (curse lock, dice mode and so on) are not
+  shown; the copy for units and rotations.
+- HidingOrderList: the lobby reveal's animation is the screen's (SCR-06); the
+  hiding time of a done run against DS-12's scores.
+- RoomCard: team colour tokens; the card's look in a long Games list on a
+  device; what a spectator may see of curses and questions (privacy review).

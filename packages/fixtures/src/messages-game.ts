@@ -24,6 +24,7 @@ export const gameMessages = {
     goOffline: ref("fixture.game.goOffline"),
     goOfflineUrgent: ref("fixture.game.goOfflineUrgent"),
     goOnline: ref("fixture.game.goOnline"),
+    nextRun: ref("fixture.game.nextRun"),
   },
   reason: {
     notOffered: ref("fixture.game.notOffered"),

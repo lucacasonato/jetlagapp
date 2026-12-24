@@ -12,5 +12,6 @@
   "fixture.game.notOffered": "Not offered for this map.",
   "fixture.game.goOffline": "Go offline",
   "fixture.game.goOfflineUrgent": "Go offline with an answer waiting",
-  "fixture.game.goOnline": "Go online"
+  "fixture.game.goOnline": "Go online",
+  "fixture.game.nextRun": "Start next run"
 }

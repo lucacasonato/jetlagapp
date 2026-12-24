@@ -5,11 +5,16 @@
   light, dark or neutral. Apple's and Google's button rules override the brand
   look here, so the radius and the type stay the same in every look.
 
-  The provider logos are not drawn yet: they are the providers' artwork and
-  have to be added from their kits (SCR-01). States: default, `loading` (busy,
-  presses ignored) and `error` (the message under the button).
+  The provider's mark is the provider's artwork, so it is not drawn here: the
+  caller passes it in as the `mark` snippet (an `<img>` or inline SVG of the
+  official file, unmodified). Without `mark` the button is text only. The
+  files to download and where they go are listed in `onboarding.spec.md`. The
+  mark is decoration; the button is named by its text. States: default,
+  `loading` (busy, presses ignored) and `error` (the message under the
+  button).
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Spinner from "../display/Spinner.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
@@ -21,10 +26,12 @@
     variant?: Variant;
     loading?: boolean;
     error?: boolean;
+    /** The provider's official mark for this `variant`. Shown before the label. */
+    mark?: Snippet | undefined;
     onPress: () => void;
   }
 
-  const { provider, variant, loading = false, error = false, onPress }: Props = $props();
+  const { provider, variant, loading = false, error = false, mark, onPress }: Props = $props();
 
   const label = $derived({
     key: provider === "apple" ? "onboarding.social.apple" : "onboarding.social.google",
@@ -36,7 +43,11 @@
   <span class="button" data-variant={style} data-provider={provider}>
     <Pressable {onPress} label={label} busy={loading} disabled={loading} radius="inherit">
       <span class="face">
-        {#if loading}<Spinner size="sm" />{/if}
+        {#if loading}
+          <Spinner size="sm" />
+        {:else if mark !== undefined}
+          <span class="mark" aria-hidden="true">{@render mark()}</span>
+        {/if}
         <Text msg={label} role="button" tone="inherit" />
       </span>
     </Pressable>
@@ -85,6 +96,19 @@
   .button[data-variant="dark"] {
     background: var(--wp-sys-surface-inverse);
     color: var(--wp-sys-text-inverse);
+  }
+
+  .mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    block-size: var(--wp-size-icon-lg);
+  }
+
+  .mark > :global(img),
+  .mark > :global(svg) {
+    block-size: 100%;
+    inline-size: auto;
   }
 
   .face {

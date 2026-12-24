@@ -40,15 +40,49 @@ unsupported leaves only the email route.
 ## SocialSignInButton
 
 `provider` (`apple`, `google`), `variant` (provider styles), `loading`, `error`,
-`onPress`. Labels from the catalog. Provider rules override the brand look.
+`mark`, `onPress`. Labels from the catalog. Provider rules override the brand
+look.
+
+The provider's mark is not in the repository. `mark` is a snippet the caller
+passes in: an `<img>` or inline SVG of the official file, unmodified, which the
+button draws before the label at the height of a large icon. Without `mark` the
+button is text only, as it is today. The mark is hidden from assistive
+technology: the button is named by its text. While `loading` the spinner takes
+the mark's place.
+
+### Assets the product owner adds
+
+Download the files from the providers' own kits, do not redraw or recolour them,
+and add them to `packages/ui/src/onboarding/marks/` as SVG with exactly these
+names. Each one is the mark for the button `variant` in its name.
+
+| File                 | Variant   | Source and what to take                                                                                                                              |
+| -------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apple-black.svg`    | `black`   | Apple, "Sign in with Apple" in the Human Interface Guidelines and the Apple logo from Apple's design resources: the logo for a black button (light). |
+| `apple-white.svg`    | `white`   | Same kit: the logo for a white button (dark).                                                                                                        |
+| `apple-outline.svg`  | `outline` | Same kit: the logo for a white button with an outline (dark).                                                                                        |
+| `google-light.svg`   | `light`   | Google, "Sign in with Google" branding guidelines: the "G" logo for the light theme.                                                                 |
+| `google-dark.svg`    | `dark`    | Same kit: the "G" logo for the dark theme.                                                                                                           |
+| `google-neutral.svg` | `neutral` | Same kit: the "G" logo for the neutral theme.                                                                                                        |
+
+Check each file against the guidelines of the day (minimum size, clear space,
+corner radius, the wording next to the mark) and note the date and the kit
+version in the commit that adds them. Both providers' rules say the button text
+and the mark must not be altered. The native shells use the platform sign-in
+buttons (NAT), so these files are for the web only.
+
+Wiring is one place: the sign-in screen (SCR-01) imports the six files as URLs
+and passes `mark` for the provider and variant it shows. Nothing else changes in
+the component when the files arrive.
 
 ## What remains for `stable`
 
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
-- SocialSignInButton: the provider logos (their kits and rules) are not drawn.
-  Each provider's exact size, colour and spacing rules need a person to check.
+- SocialSignInButton: the six official files above are added and wired in
+  SCR-01. Each provider's exact size, colour and spacing rules need a person to
+  check against the files.
 - PermissionPrimer: illustrations per platform; the copy needs a person's review
   against the real system prompts on iOS and Android; the browser help per
   browser.
