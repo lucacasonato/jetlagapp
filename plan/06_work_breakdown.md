@@ -148,7 +148,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 |---|---|---|---|
 | **Platform** | 17 | 5 / 12 / 0 | 1–8 |
 | **Rules** | 22 | 6 / 12 / 4 | 2–9 |
-| **Server** | 19 | 2 / 15 / 2 | 2–9 |
+| **Server** | 20 | 3 / 15 / 2 | 2–9 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 14 | 3 / 7 / 4 | 2–9 |
 | **Design system** | 14 | 1 / 7 / 6 | 2–7 |
@@ -158,7 +158,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 146 tasks (32 S, 89 M, 25 L) in 11 waves.
+Total: 147 tasks (33 S, 89 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -268,6 +268,7 @@ Total: 146 tasks (32 S, 89 M, 25 L) in 11 waves.
 | `SRV-10` | Server geo integration | Geo and map rendering | M | 05 §2.5; 01 §4.7 | Per-version in-memory indexes load on demand, the rules `GeoPort` is implemented with the geo engine, and computed answers and conditions are logged with inputs for replay. | `SRV-04`, `GEO-04`, `GEO-05`, `RULES-06` | 6 |
 | `SRV-11` | Feed and chat backend | Server | M | 03 §6; 05 §4.2 | Channels, text with the markdown subset, media, voice and location messages, reactions, edits and deletes, read and played markers and the Zipped Lip soft block work through the API and realtime. | `SRV-05`, `SRV-07a` | 6 |
 | `SRV-12` | Admin CLI | Server | S | 05 §6.6 | Unlock bank import (validate, dry run, diff), game replay and seed verification work against staging. | `AUTH-04`, `SRV-04` | 6 |
+| `SRV-14` | Postmark mailer driver | Server | S | 05 §5.3; product owner decision (Postmark) | A `MAIL=postmark` Mailer driver sends sign-in codes, magic links and account emails through Postmark's API with a server token from a sealed Railway variable, message streams for transactional mail, bounce and error handling, and no addresses or codes in logs; staging and production use it, and the deploy docs list the domain verification steps for the product owner. | `AUTH-02`, `AUTH-05` | 6 |
 | `SRV-13` | Game runtime integration | Server | L | 05 §2.5, §4.2–4.4, §8, §10.4; 01 §8 | The server runs games on the full play machine: a GameDefinition with the cards, questions, curses and time-trap ports (geo adapters from SRV-10/RULES-11c), outage grace, correction refold with RescoreRuns, and a stateSchemaVersion bump; the realtime gateway uses the real session verifier and room membership; location ingest, the feed, push (with the foreground check) and the media worker's ready hook are constructed in main.ts; `GET /v1/games/{id}/view` serves the per-viewer state for resync; and the PLAT-06 deploy drill passes on staging with a running game. | `SRV-06`, `SRV-07b`, `SRV-09`, `SRV-11`, `RULES-13`, `RULES-11c`, `PLAT-06`, `AUTH-02` | 9 |
 
 ### AUTH — Accounts, auth and unlock
@@ -417,7 +418,7 @@ flowchart LR
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
 | 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
-| 6 | 26 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
+| 6 | 27 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `SRV-14`, `TEST-02` |
 | 7 | 20 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
 | 8 | 12 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
 | 9 | 14 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SRV-13` |
@@ -649,6 +650,7 @@ flowchart LR
   classDef ext stroke-dasharray: 5 5
   AUTH_02["AUTH-02"]:::ext
   AUTH_04["AUTH-04"]:::ext
+  AUTH_05["AUTH-05"]:::ext
   GEO_04["GEO-04"]:::ext
   GEO_05["GEO-05"]:::ext
   I18N_01["I18N-01"]:::ext
@@ -675,6 +677,7 @@ flowchart LR
   SRV_07b["SRV-07b<br/>Media worker"]
   SRV_12["SRV-12<br/>Admin CLI"]
   SRV_13["SRV-13<br/>Game runtime integration"]
+  SRV_14["SRV-14<br/>Postmark mailer driver"]
   PLAT_01 --> SRV_01
   SRV_01 --> SRV_02
   SRV_01 --> SRV_03
@@ -709,6 +712,8 @@ flowchart LR
   RULES_11c --> SRV_13
   PLAT_06 --> SRV_13
   AUTH_02 --> SRV_13
+  AUTH_02 --> SRV_14
+  AUTH_05 --> SRV_14
 ```
 
 ### AUTH
@@ -1119,7 +1124,7 @@ flowchart LR
   AUTH -- 1 --> MAP
   AUTH -- 2 --> NAT
   AUTH -- 3 --> SCR
-  AUTH -- 3 --> SRV
+  AUTH -- 5 --> SRV
   AUTH -- 1 --> TEST
   CLI -- 2 --> NAT
   CLI -- 11 --> SCR

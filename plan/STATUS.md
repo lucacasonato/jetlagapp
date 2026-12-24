@@ -9,11 +9,11 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 91 / 146 tasks (plus CI and fix PRs)
-- Merging (PR open or queued): 7
+- Done: 94 / 146 tasks (plus CI and fix PRs)
+- Merging (PR open or queued): 6
 - In review: 2
-- In progress: 2
-- Waiting (dependencies or devices): 6
+- In progress: 6
+- Waiting (dependencies or devices): 4
 - Blocked: none
 
 Merging is done by a dedicated merge worker. Every push is verified in a fresh clone
@@ -71,10 +71,10 @@ the current main (no extra CI run); merges happen one at a time.
 | `AUTH-03` | Server | done | #93 | Apple and Google sign-in with jose, single-use nonces, no auto-linking (409), dev OIDC issuer; verified end to end locally. A missing name is stored as none (app prompts). Later: staging needs `IDP=real` plus client id env vars for social sign-in. |
 | `AUTH-04` | Server | done | #94 | Unlock banks, keyed hashing with rotatable peppers, issuance with cooldown and lockout, entitlements, `deno task admin unlock` CLI. Product owner provides editions.json and per-edition bank files (format in the AUTH-04 PR); ops sets `UNLOCK_PEPPERS` and `UNLOCK_PEPPER_CURRENT` as sealed variables. |
 | `AUTH-05` | Server | done | #95 | Deletion from a per-column data inventory (test fails on unclassified columns; canary scan), job runner, export archive. Open decision: deleted accounts survive up to 89 days in monthly backups, and re-applying deletions after a restore needs a ledger kept outside the DB. Export lacks games-as-seen until SRV-06. |
-| `AUTH-06` | Server | in progress | | Admin scopes from admin_users, recent-sign-in step-up for sensitive actions, CLI device-code sign-in. |
+| `AUTH-06` | Server | in progress |  | Admin scopes from admin_users, recent-sign-in step-up for sensitive actions, CLI device-code sign-in. |
 | `SRV-09` | Server | done | #86 | Location ingest, audience per 01 §9 (incl. reversed tracker, checked against the spec), silent in pauses/rest/Move, retention purge, stale-tracker push; sentinel privacy test. Later: wiring into `start.ts`/`main.ts` (with SRV-06); scoped location token (NAT-04a); `location.stale` stream event. |
 | `SRV-11` | Server | merging | #104 | Feed and chat with markdown subset, media/voice/location, reactions, edits, markers, Zipped Lip; media access now follows event visibility (fixes TEST-02 finding). For SRV-06: wire the play machine and room members (feed answers 503 until then) and bump `stateSchemaVersion` for `PlayState.feed`. |
-| `SRV-13` | Server | waiting |  | New: wire the play machine and all finished server services into the running server (collects the TODO(SRV-06) notes beyond rooms). Waits for SRV-06, SRV-07b, SRV-09, SRV-11, RULES-13, RULES-11c, PLAT-06, AUTH-02. Also: AUTH-05 export's per-viewer streams from room roles (`TODO(SRV-06)` in `export.ts`). Also: wire the maps bucket (MAP-06a passes `drivers.blob`) and realtime map build progress. Also: the `/v1/games/{id}/intents` route and scoped courier tokens for NAT-07b. |
+| `SRV-13` | Server | waiting |  | New: wire the play machine and all finished server services into the running server (collects the TODO(SRV-06) notes beyond rooms). Waits for SRV-06, SRV-07b, SRV-09, SRV-11, RULES-13, RULES-11c, PLAT-06, AUTH-02. Also: AUTH-05 export's per-viewer streams from room roles (`TODO(SRV-06)` in `export.ts`). Also: wire the maps bucket (MAP-06a passes `drivers.blob`) and realtime map build progress. Also: the `/v1/games/{id}/intents` route and scoped courier tokens for NAT-07b. Also: room API fields the DS-06b views need (map `latestVersion`, member avatars in `RoomSummary`, `endedAt`) and live game state for room cards and the hiding order (viewer's run role, run clock, badges, winner, per-run status and score). |
 | `TEST-02` | Platform | done | #98 | Scripted two-run canary game plus a per-event field-mutation suite; no leaks found. Found: media readable by any game member regardless of purpose (passed to SRV-11). Soothsayer, Gilded, Long Shot, chat and /view not covered until they exist. |
 | `CLI-02a` | Client | done | #97 | Typed HTTP client with safe retries and refresh, WebSocket client with resume and backoff, clock offset; integration tests against the real server. Later: web cookie refresh once AUTH-02 lands; `/v1/games/{id}/view` for resync (SRV-06). |
 | `CLI-02b` | Client | done | #117 | Durable store, outbox with classes, reconciliation, viewer-scoped caches, low-bandwidth mode; 15 offline browser scenarios pass. Later: intent route and view resync (SRV-13), courier handoff (NAT-07b), offline summary card (screens). |
@@ -87,13 +87,17 @@ the current main (no extra CI run); merges happen one at a time.
 | `RULES-14` | Rules | done | #123 | Base edge cases mapped to tests (7 new), seeded simulator: 1,000 games clean in 26 s, 150 in pnpm check; determinism checked. Expansion edge cases and expansion deck in the simulator are RULES-15. |
 | `RULES-15` | Rules | in progress |  | Expansion edge cases as scenario tests; expansion deck and privacy/scoring invariants in the simulator. |
 | `DS-05` | Design system | review | #124 | Navigation hosts at beta. Fixing a real CI failure: swipe-back doesn't settle in WebKit on Linux. |
-| `DS-06` | Design system | merging | #127 | ~30 game, time, lobby, onboarding, auth and sync components at beta; timers render from deadline state on a server-corrected clock in m:ss. Room summary components and provider logos moved to DS-06b. |
-| `DS-06b` | Design system | in progress | | RoomSettingsSummary, HidingOrderList, RoomCard; provider marks injected (product owner supplies official assets). |
+| `DS-06` | Design system | done | #127 | ~30 game, time, lobby, onboarding, auth and sync components at beta; timers render from deadline state on a server-corrected clock in m:ss. Room summary components and provider logos moved to DS-06b. |
+| `DS-06b` | Design system | merging (partial) | #132 | Room summary components at beta; sign-in buttons take the official marks once the product owner adds six SVGs to `packages/ui/src/onboarding/marks/` (list in onboarding.spec.md). |
 | `CLI-04` | Client | done | #120 | Client rules fold and previews, elimination worker host (Deno and Chromium), hider's offline answer identical to the server (geo port moved into @jetlag/geo). |
-| `NAT-07b` | Native A | merging | | Background pack downloads with resume, Range handler (iOS own `jetlag-pack:` scheme, plan updated), file-level deltas, deadline courier with idempotent hand-back; verified on simulator and emulator. Web OPFS packs moved to CLI-05. App CSP must allow `jetlag-pack:` (CLI-01). |
+| `NAT-07b` | Native A | done | #131 | Background pack downloads with resume, Range handler (iOS own `jetlag-pack:` scheme, plan updated), file-level deltas, deadline courier with idempotent hand-back; verified on simulator and emulator. Web OPFS packs moved to CLI-05. App CSP must allow `jetlag-pack:` (CLI-01). |
 | `SRV-06` | Server | merging | #128 | Rooms, teams, hashed invite links and codes, readiness and entitlement checks, game start with a sealed seed; realtime membership lookup. Invite path `/join/` and preview fields follow 03 (05 updated). For SRV-13: play-machine definition, RunSettings and deck from room settings, seed reveal at GameEnded, room archiving, `/view` route. |
 | `MAP-06a` | Maps | review |  | Drafts with undo/redo and edit lock, publish with validation gate and changelog, versions, sandbox, sharing, forking, pinning API. Integrating with SRV-06's RoomService and the deletion inventory after #128 merges. For SRV-13: maps bucket wiring, realtime build progress. |
-| `SRV-12` | Server | merging (partial) | #126 | Admin CLI game replay, seed and geo verification with audited read-only admin routes; tested against the local stack. Staging blocked: admin scopes are hardcoded empty (new task AUTH-06) and staging runs no games until SRV-13. |
+| `SRV-12` | Server | done | #126 | Admin CLI game replay, seed and geo verification with audited read-only admin routes; tested against the local stack. Staging blocked: admin scopes are hardcoded empty (new task AUTH-06) and staging runs no games until SRV-13. |
+| `DS-07` | Design system | in progress |  | Feed components on SRV-11's API and CLI-02b's outbox states. |
+| `DS-08` | Design system | in progress |  | Question and computed-answer components; seeker props can't carry hider-only fields. |
+| `DS-09` | Design system | in progress |  | Card, curse, dice and pause components; seeker deck views get counts only. |
+| `DS-12` | Design system | in progress |  | Scoring and results; breakdown uses the rules' own term list. |
 
 | `RULES-03b` | Rules | done | #20 | 80 expansion cards and presets. Balanced preset adjusted in RULES-03c (R13). |
 | `RULES-05` | Rules | done | #22 | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |

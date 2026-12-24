@@ -1965,6 +1965,7 @@ thing.
 - **Same code, different drivers.** Every external dependency sits behind an
   interface with a production driver and a local driver: `BlobStore`,
   `Mailer`, `PushProvider`, `IdentityProvider`, `Clock`, `MetricsExporter`.
+  Email in staging and production goes through Postmark (product owner decision, `MAIL=postmark`).
   The local stack changes configuration, not code paths. The game server,
   rules engine, geo engine, media worker, web bundle and native shells are the
   real artifacts.
