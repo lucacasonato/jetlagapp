@@ -22,6 +22,32 @@ export const PHYSICAL_INPUTS: BuildInputs = {
   basemapBuild: "20261222",
   basemapMaxZoom: 6,
   transit: TransitInputs.parse({}),
+  // Level 4 is the sea south of the coast (y < -2000 m): over land it covers
+  // only the island there, though it is a third of the border's area.
+  adminLevels: {
+    "4": {
+      rules: [{
+        kind: "custom",
+        features: {
+          type: "FeatureCollection",
+          features: [{
+            type: "Feature",
+            properties: { name: "Sea" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [[
+                [7.3, 43.65],
+                [7.6, 43.65],
+                [7.6, 43.732],
+                [7.3, 43.732],
+                [7.3, 43.65],
+              ]],
+            },
+          }],
+        },
+      }],
+    },
+  },
 };
 
 const PROJ =
@@ -259,6 +285,17 @@ ${sql}`,
         `elevation over ${radius} m: ${min} to ${max} m`,
       );
     });
+
+    // Division coverage is measured over land (02 §1.11): the states cover it
+    // all, the sea polygon only the island, not the third of the border it spans.
+    const coverage = (level: number) =>
+      bundle.divisions.find((d) => d.level === level)!.coveragePct;
+    assert(coverage(1) >= 99.5, `level 1 covers ${coverage(1)}% of the land`);
+    assert(
+      coverage(4) > 1 && coverage(4) < 2.5,
+      `level 4 covers ${coverage(4)}% of the land`,
+    );
+    assert(coverage(2) === 0, "level 2 has no divisions");
 
     // DEM: sea level at sea, 5 m per 100 m inland (see the fixture).
     const dem = await PmtilesReader.open(

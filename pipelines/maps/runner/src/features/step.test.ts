@@ -16,7 +16,7 @@ import {
 import { boundary, line, node, osmSeq, square } from "./fixtures.ts";
 import { type candidatesFile, queueSize } from "./output.ts";
 import { readSeq } from "./seq.ts";
-import { runFeatureStep } from "./step.ts";
+import { runFeatureStep, withLandCoverage } from "./step.ts";
 
 const POI = [
   node(1, { tourism: "museum", name: "Musée A" }, 7.42, 43.73),
@@ -196,8 +196,17 @@ Deno.test("author rules replace the defaults, custom polygons are clipped like t
     );
     assertEquals(custom.rows[0]!.properties.id, "custom:2:0:0");
     assertEquals(custom.rows[0]!.properties.name, "Mine");
-    // Level 2 was given but its polygon covers a part: coverage is reported.
-    assert(result.divisions[1]!.coveragePct > 15);
+    // The coverage is measured over land by the physical step: levels with
+    // divisions hand it their polygons, and the step itself reports 0.
+    assertEquals(Object.keys(result.adminCoverageSources), ["1", "2", "3"]);
+    assertEquals(result.divisions.map((d) => d.coveragePct), [0, 0, 0, 0]);
+    const covered = withLandCoverage(result, { 1: 100, 2: 40.5 });
+    assertEquals(covered.divisions.map((d) => d.coveragePct), [
+      100,
+      40.5,
+      0,
+      0,
+    ]);
   } finally {
     await Deno.remove(work, { recursive: true });
   }
@@ -254,6 +263,8 @@ Deno.test("a build with features publishes layer files, a bundle with features a
   try {
     deps.tools.features.poi = osmSeq(POI);
     deps.tools.features.admin = osmSeq(ADMIN);
+    // The divisions of level 1 cover 40% of the land, those of level 3 all of it.
+    deps.tools.landCoverage = { 1: 0.4 };
     const events: BuildEventBody[] = [];
     const summary = await runBuild(
       await testRequest(),
@@ -311,7 +322,7 @@ Deno.test("a build with features publishes layer files, a bundle with features a
       bundle.divisions.map((d) => [d.level, d.applicable]),
       [[1, true], [2, false], [3, true], [4, false]],
     );
-    assert(bundle.divisions[0]!.coveragePct > 0);
+    assertEquals(bundle.divisions.map((d) => d.coveragePct), [40, 0, 100, 0]);
 
     // The candidates file sits next to the manifest, not in it.
     const key = [...deps.store.objects.keys()].find((k) =>

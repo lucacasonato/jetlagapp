@@ -33,7 +33,7 @@ import {
   encodeCandidates,
   queueSize,
 } from "./features/output.ts";
-import { runFeatureStep } from "./features/step.ts";
+import { runFeatureStep, withLandCoverage } from "./features/step.ts";
 import type { Logger } from "./log.ts";
 import {
   basemapSource,
@@ -521,6 +521,7 @@ export async function runBuild(
           now,
           fetchFn: deps.fetchFn,
           adminBorderSources: result.adminBorderSources,
+          adminCoverageSources: result.adminCoverageSources,
           progress: (code, count) =>
             progress(
               "layers",
@@ -550,7 +551,14 @@ export async function runBuild(
             ),
         });
         return {
-          value: { layer, features: result, physical, stationIndex, metro },
+          value: {
+            layer,
+            // The division coverage is measured over land, so it waits for the land polygons.
+            features: withLandCoverage(result, physical.adminCoverage),
+            physical,
+            stationIndex,
+            metro,
+          },
         };
       },
     );

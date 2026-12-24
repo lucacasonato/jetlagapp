@@ -441,6 +441,46 @@ ORDER BY id;
 `;
 }
 
+/**
+ * Land coverage of the divisions of game levels (02 §1.11): the area of
+ * divisions ∩ land ∩ border over the area of land ∩ border. Sea does not
+ * count; foreign land inside the border does. `files` maps a game level to a
+ * file of its division polygons. Needs `land` and `region`. Tables:
+ * `admin_cover_land` and `admin_cover_{level}`. Read them with
+ * `adminCoverageQuery`.
+ */
+export function adminCoverageSql(
+  p: SqlParams,
+  files: Readonly<Record<number, string>>,
+): string {
+  const tables = Object.keys(files).map(Number).sort((a, b) => a - b).map((
+    level,
+  ) =>
+    `CREATE OR REPLACE TABLE admin_cover_${level} AS
+SELECT ST_MakeValid(ST_Union_Agg(ST_MakeValid(to_m(geom)))) AS g FROM ST_Read(${
+      sqlString(files[level]!)
+    });`
+  );
+  return `${preamble(p)}
+CREATE OR REPLACE TABLE admin_cover_land AS
+SELECT ST_MakeValid(ST_Intersection(l.g, r.border)) AS g FROM land l, region r;
+${tables.join("\n")}
+`;
+}
+
+/**
+ * One row per level: `level`, `covered` and `total` in square metres. `total`
+ * is the land inside the border and is 0 when there is none.
+ */
+export function adminCoverageQuery(levels: readonly number[]): string {
+  return [...levels].sort((a, b) => a - b).map((level) =>
+    `SELECT ${level} AS level,
+  COALESCE(ST_Area(ST_Intersection(d.g, w.g)), 0)::DOUBLE AS covered,
+  ST_Area(w.g)::DOUBLE AS total
+FROM admin_cover_${level} d, admin_cover_land w`
+  ).join("\nUNION ALL\n") + "\nORDER BY level;\n";
+}
+
 /** Writes a result table as a FlatGeobuf layer file with a spatial index. */
 export function exportSql(
   p: SqlParams,

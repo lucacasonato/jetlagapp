@@ -105,6 +105,8 @@ export class FakeTools implements Tools {
   /** Rows of the review queries (`coast_review`, `water_review`). */
   coastReviewRows: unknown[] = [];
   waterReviewRows: unknown[] = [];
+  /** Land share (0 to 1) the divisions of a game level cover; default 1. */
+  landCoverage: Record<number, number> = {};
   /** What `readLayer` returns for a file, by file name; others read as empty. */
   layerRows: Record<string, LayerRow[]> = {};
   /** The transit objects `exportTransit` writes (OPL text); the fixture's by default. */
@@ -192,6 +194,14 @@ export class FakeTools implements Tools {
     if (!run.json) return "";
     if (run.script.includes("FROM coast_review")) {
       return JSON.stringify(this.coastReviewRows);
+    }
+    if (run.script.includes("admin_cover_")) {
+      const levels = [...run.script.matchAll(/SELECT (\d) AS level/g)];
+      return JSON.stringify(levels.map((m) => ({
+        level: Number(m[1]),
+        covered: 1000 * (this.landCoverage[Number(m[1])] ?? 1),
+        total: 1000,
+      })));
     }
     if (run.script.includes("FROM water_review")) {
       return JSON.stringify(this.waterReviewRows);

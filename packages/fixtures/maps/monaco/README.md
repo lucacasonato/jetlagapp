@@ -65,10 +65,12 @@ No errors. Warnings that remain:
 - `CATEGORY_EMPTY`: commercial airport, aquarium, golf course, high speed line,
   metro line. Monaco has none, so those questions answer null.
 - `STATION_NO_PATTERN` (9): stops that only OSM knows, with no route.
-- `ADMIN_LEVEL_GAPS`: coverage is 61% (country), 31% (commune, quartier). The
-  border is the bounding box, which includes sea and French land, so the land
-  divisions cannot reach 50%. `matching.admin_2` and `admin_3` are therefore
-  disabled.
+- `ADMIN_LEVEL_GAPS` (3): the divisions of levels 1 to 3 cover 42% of the land
+  inside the border. Coverage is measured over land, so the sea does not count,
+  but the French land inside the box does, and the Monaco extract has no
+  divisions for it. That is under 50%, so `matching.admin_1`, `admin_2` and
+  `admin_3` are disabled. A wider extract with the French boundaries would make
+  them available.
 
 ## Rebuild
 

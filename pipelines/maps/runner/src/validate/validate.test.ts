@@ -162,7 +162,8 @@ Deno.test("availability: division levels", () => {
   assertEquals(a["matching.admin_3"], { state: "available" });
   assertEquals(a["matching.admin_4"]!.reason, "level_not_applicable");
   const report = codes(b);
-  // 49.6% and 50% both have gaps (under 90%); level 4 has none to report.
+  // Both coverages are over land. 49.6% and 50% have gaps (under 90%); level 4
+  // has none to report.
   assertEquals(
     report.filter((v) => v.code === "ADMIN_LEVEL_GAPS").map((v) =>
       v.params.level

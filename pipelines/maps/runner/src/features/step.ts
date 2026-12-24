@@ -9,7 +9,6 @@ import type { BBoxDeg, BuildInputs } from "@jetlag/maps-protocol";
 import {
   type AdminPolygon,
   countryOf,
-  coveragePct,
   defaultsFor,
   type Division,
   evaluateRules,
@@ -49,6 +48,11 @@ export interface DivisionReport {
   applicable: boolean;
   /** The author's name for the level, when set. */
   name?: string;
+  /**
+   * Share of the land inside the border that the divisions cover, 0 to 100
+   * (02 §1.11): sea does not count, foreign land inside the border does. The
+   * physical step measures it (`withLandCoverage`); until then it is 0.
+   */
   coveragePct: number;
   /** Polygons in the layer. */
   count: number;
@@ -77,6 +81,26 @@ export interface FeatureStepResult {
    * without divisions has no entry.
    */
   adminBorderSources: Partial<Record<1 | 2, string>>;
+  /**
+   * The divisions of each applicable game level with divisions (GeoJSON
+   * sequence of polygons), for the land coverage measure. Other levels have
+   * no entry and no coverage.
+   */
+  adminCoverageSources: Partial<Record<GameLevel, string>>;
+}
+
+/** Sets the land coverage of each level, as the physical step measured it. */
+export function withLandCoverage(
+  result: FeatureStepResult,
+  coverage: Partial<Record<GameLevel, number>>,
+): FeatureStepResult {
+  return {
+    ...result,
+    divisions: result.divisions.map((d) => ({
+      ...d,
+      coveragePct: coverage[d.level] ?? 0,
+    })),
+  };
 }
 
 export interface FeatureStepArgs {
@@ -292,6 +316,7 @@ export async function runFeatureStep(
   const defaults = defaultsFor(country);
   const divisions: DivisionReport[] = [];
   const adminBorderSources: FeatureStepResult["adminBorderSources"] = {};
+  const adminCoverageSources: FeatureStepResult["adminCoverageSources"] = {};
   let usedDefaults = false;
   for (const level of GAME_LEVELS) {
     const config = inputs.adminLevels?.[String(level) as "1"];
@@ -309,7 +334,7 @@ export async function runFeatureStep(
       level,
       applicable,
       ...(config?.name === undefined ? {} : { name: config.name }),
-      coveragePct: applicable ? coveragePct(bbox, found) : 0,
+      coveragePct: 0,
       count: applicable ? found.length : 0,
       fromDefault: config === undefined,
     });
@@ -332,6 +357,16 @@ export async function runFeatureStep(
       if (n > 0) adminBorderSources[level] = path;
     }
     if (applicable && found.length > 0) {
+      const path = `${work}/admin_cover_${level}.polygons.geojsonseq`;
+      const n = await writeSeq(
+        path,
+        found.flatMap((d) =>
+          d.geometry.type === "Polygon" || d.geometry.type === "MultiPolygon"
+            ? [{ geometry: d.geometry, properties: { id: d.id } }]
+            : []
+        ),
+      );
+      if (n > 0) adminCoverageSources[level] = path;
       const layer = `admin_division_${level}` as LayerFileKey;
       const written = await writeDivisionLayer(
         tools,
@@ -351,6 +386,7 @@ export async function runFeatureStep(
     genericAdminDefaults: usedDefaults && !defaults.known,
     layers,
     adminBorderSources,
+    adminCoverageSources,
   };
 }
 

@@ -1,10 +1,10 @@
 // Administrative divisions for game levels 1 to 4 (02 §1.8): per-level rule
-// lists over OSM boundary polygons, the country defaults, and the coverage of
-// the border by each level. Polygons arrive already clipped to the border.
+// lists over OSM boundary polygons and the country defaults. Polygons arrive
+// already clipped to the border. The coverage of the land by each level is
+// measured by the physical step, which has the land polygons.
 import type { AdminLevelRule, BBoxDeg } from "@jetlag/maps-protocol";
 import {
   areaIcon,
-  bboxOfGeometry,
   type Geometry,
   pointInGeometry,
   type Position,
@@ -168,38 +168,4 @@ export function evaluateRules(
     divisions,
     notApplicable: rules.length === 0 || rules[0]!.kind === "none",
   };
-}
-
-/**
- * Share of the border covered by `divisions`, 0 to 100 with one decimal. The
- * border is sampled on a grid weighted by latitude; the result is within
- * about 0.5 points of the exact figure.
- */
-export function coveragePct(
-  bbox: BBoxDeg,
-  divisions: readonly Division[],
-  samples = 120,
-): number {
-  if (divisions.length === 0) return 0;
-  const boxes = divisions.map((d) => bboxOfGeometry(d.geometry));
-  let covered = 0;
-  let total = 0;
-  for (let i = 0; i < samples; i++) {
-    const lat = bbox[1] + (bbox[3] - bbox[1]) * (i + 0.5) / samples;
-    const weight = Math.cos(lat * Math.PI / 180);
-    for (let j = 0; j < samples; j++) {
-      const lon = bbox[0] + (bbox[2] - bbox[0]) * (j + 0.5) / samples;
-      total += weight;
-      if (
-        divisions.some((d, k) => {
-          const b = boxes[k]!;
-          return lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3] &&
-            pointInGeometry([lon, lat], d.geometry);
-        })
-      ) {
-        covered += weight;
-      }
-    }
-  }
-  return Math.round(1000 * covered / total) / 10;
 }
