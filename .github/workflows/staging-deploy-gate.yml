@@ -1,0 +1,58 @@
+name: Staging deploy gate
+
+# Railway holds the staging deploy of a commit until every GitHub Actions
+# workflow on it has finished (`checkSuites` on the api source in
+# deploy/railway/railway.ts). This one finishes when no game on staging has a
+# critical window in the next 3 minutes, or after 30 minutes, whichever comes
+# first (05 §10.4). It also announces the deploy to clients.
+#
+# Needs the repository variable STAGING_API_URL and the secret
+# STAGING_DEPLOY_TOKEN (the api's DEPLOY_TOKEN). Without the variable the job
+# does nothing. Emergency fixes: run it with `skip` from workflow_dispatch, or
+# redeploy from Railway directly.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      skip:
+        description: Do not wait for a quiet window
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-deploy-gate
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: wait for a quiet window
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DEPLOY_URL: ${{ vars.STAGING_API_URL }}
+      DEPLOY_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+    steps:
+      - name: no staging url configured
+        if: ${{ env.DEPLOY_URL == '' }}
+        run: echo "::notice::STAGING_API_URL is not set, the gate does nothing"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ env.DEPLOY_URL != '' }}
+        timeout-minutes: 3
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        if: ${{ env.DEPLOY_URL != '' }}
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm deno
+      - run: pnpm install --frozen-lockfile
+        if: ${{ env.DEPLOY_URL != '' }}
+        timeout-minutes: 5
+      - name: wait for a quiet window
+        if: ${{ env.DEPLOY_URL != '' }}
+        timeout-minutes: 35
+        run: >-
+          deno task deploy-gate gate --url "$DEPLOY_URL" --timeout 30m
+          ${{ inputs.skip && '--skip' || '' }}

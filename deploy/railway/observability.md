@@ -27,6 +27,16 @@ If the metric is unknown after a few minutes, Railway is not ingesting custom
 metrics. Set `OTEL_METRICS_EXPORTER=none` on `api` to stop export errors in the
 logs and tell the plan owner.
 
+## Deploy outage (PLAT-06)
+
+On boot the api records the outage from the old process's last heartbeat to its
+own ready: the log line `deploy.outage{outage, boot, from, readyAt}`, the
+histogram `jetlag.deploy.outage` (seconds), and `lastOutage` in
+`GET /admin/deploy-readiness`. Target 30 s, budget 120 s (05 §10.4). Add a panel
+for `jetlag.deploy.outage` once custom metrics resolve (above). Until then read
+the log line with `logs{service=api event=deploy.outage}`.
+`deno task deploy-gate probe` measures the same thing from outside.
+
 ## Dashboard panels (staging, created with `update-observability-dashboard`)
 
 Memory vs limit, volume free, CPU, server errors by event, server span p95 by

@@ -106,6 +106,7 @@ Deno.test("startServer listens, serves health, and drains on shutdown", async ()
       "server.starting",
       "server.listening",
       "server.draining",
+      "server.drained",
       "server.stopped",
     ],
   );

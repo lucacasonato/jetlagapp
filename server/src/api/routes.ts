@@ -232,10 +232,14 @@ async function socialSignIn(
 export const router = os.router({
   media: mediaRouter,
   server: {
-    status: os.server.status.handler(({ context }) => ({
-      version: context.services.version,
-      serverTime: context.services.clock.now(),
-    })),
+    status: os.server.status.handler(({ context }) => {
+      const deployPending = context.services.deployPending?.();
+      return {
+        version: context.services.version,
+        serverTime: context.services.clock.now(),
+        ...(deployPending && { deployPending }),
+      };
+    }),
   },
   auth: {
     email: {

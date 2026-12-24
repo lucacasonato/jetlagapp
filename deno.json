@@ -23,6 +23,7 @@
     "e2e:android": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/e2e/src/run/cli.ts android",
     "e2e:mixed": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/e2e/src/run/cli.ts mixed",
     "backup": "deno run -A tools/backup/src/main.ts",
+    "deploy-gate": "deno run --allow-net --allow-env=DEPLOY_TOKEN,DEPLOY_URL,GITHUB_STEP_SUMMARY --allow-write tools/deploy-gate/src/main.ts",
     "backup:e2e": "deno run -A tools/backup/src/e2e.ts",
     "i18n": "deno run --allow-read --allow-write tools/i18n/src/main.ts",
     "i18n:check": "deno task i18n check --dir=messages/en --dir=content/en --dir=packages/fixtures/messages/en",

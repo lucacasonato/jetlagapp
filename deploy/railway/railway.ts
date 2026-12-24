@@ -11,6 +11,9 @@
 //   TODO(PLAN Q21): the off-Railway backup target (OFFSITE_* on `backup`).
 //   Monitors, webhooks and dashboard panels (PLAT-08) are not in the IaC
 //   schema. `deploy/railway/observability.md` lists them and how they were made.
+//   DEPLOY_TOKEN on `api`: the bearer token of the deploy gate's admin routes
+//   (05 §10.4). Set it by hand as a sealed variable, and as the GitHub secret
+//   STAGING_DEPLOY_TOKEN. Also set the GitHub variable STAGING_API_URL.
 //   Custom domains: no domain is bought yet. Staging uses its Railway domain.
 import {
   bucket,
@@ -53,7 +56,13 @@ export default defineRailway((ctx) => {
   const api = service("api", {
     // Only staging builds from GitHub. Production deploys come later, from the
     // `server-v*` tag flow with manual approval (05 §10.6), so it has no source.
-    ...(staging ? { source: github(REPO, { branch: "main" }) } : {}),
+    ...(staging
+      ? {
+        // `checkSuites` makes Railway wait for every GitHub Actions workflow
+        // of the commit, including `staging-deploy-gate` (05 §10.4).
+        source: github(REPO, { branch: "main", checkSuites: true }),
+      }
+      : {}),
     build: {
       builder: "DOCKERFILE",
       dockerfilePath: "deploy/railway/api.Dockerfile",

@@ -11,8 +11,13 @@ import { activeTraceId } from "./otel.ts";
 export const LOG_EVENTS = {
   "server.starting": ["appEnv", "drivers", "otelEnabled"],
   "server.listening": ["host", "port"],
-  "server.draining": [],
+  "server.draining": ["expectedDowntime", "reconnectAfter", "sockets"],
+  "server.drained": ["duration", "timedOut"],
+  "server.drain_timeout": [],
   "server.stopped": [],
+  "deploy.outage": ["outage", "boot", "from", "readyAt"],
+  "deploy.announced": ["expectedAt", "expectedDowntime"],
+  "deploy.checkpoint": ["database", "busy", "errorName"],
   "http.request": [
     "method",
     "route",

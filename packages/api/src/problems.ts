@@ -44,6 +44,8 @@ export const PROBLEMS = {
   "media.unavailable": { status: 503, type: "server" },
   "server.internal": { status: 500, type: "server" },
   "server.unavailable": { status: 503, type: "server" },
+  // A deploy is draining the server (05 §10.4). Sent with `Retry-After`.
+  "server.restarting": { status: 503, type: "server" },
 } as const satisfies Record<string, { status: number; type: string }>;
 
 export type ProblemCode = keyof typeof PROBLEMS;

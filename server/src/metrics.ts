@@ -55,6 +55,13 @@ meter.createObservableGauge("jetlag.process.rss", {
   unit: "By",
 }).addCallback((result) => result.observe(Deno.memoryUsage().rss));
 
+/** Last heartbeat of the old process to ready of the new one (§10.4: target 30 s, budget 120 s). */
+const deployOutage = meter.createHistogram("jetlag.deploy.outage", {
+  description: "Measured outage of a deploy or restart.",
+  unit: "s",
+  advice: { explicitBucketBoundaries: [5, 10, 15, 30, 45, 60, 90, 120, 180] },
+});
+
 // TODO(SRV-*): actor mailbox lag, WS sockets and reconnects, location ingest
 // lag, push sent/failed, email sends and the other §9.2 series, as the code
 // that produces them lands.
@@ -82,6 +89,10 @@ export function recordLocationFixes(
   if (accepted > 0) locationFixes.add(accepted, { outcome: "accepted" });
   if (dropped > 0) locationFixes.add(dropped, { outcome: "dropped" });
   if (lagSeconds !== undefined) locationLag.record(Math.max(0, lagSeconds));
+}
+
+export function recordDeployOutage(seconds: number): void {
+  deployOutage.record(seconds);
 }
 
 export function recordTimerLateness(kind: string, seconds: number): void {

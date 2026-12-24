@@ -112,6 +112,10 @@ export interface ApiServices {
    * means no trusted proxy: the header is ignored. Default 0.
    */
   trustedProxyHops?: number;
+  /** The deploy the gate announced, if any (05 §10.4). */
+  deployPending?: () =>
+    | { expectedAt: Temporal.Instant; expectedDowntime: Temporal.Duration }
+    | undefined;
   /** Base URL of the problem `type` URIs. */
   problemTypeBase: string;
 }
