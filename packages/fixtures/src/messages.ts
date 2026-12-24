@@ -99,6 +99,12 @@ export { displayMessages } from "./messages-display.ts";
 export { flowMessages, rulesRadius } from "./messages-flow.ts";
 // Fixtures for the feed components (DS-07).
 export { feedMessages, feedReadout } from "./messages-feed.ts";
+// Fixtures for the card, curse, dice and pause components (DS-09).
+export {
+  cardMessages,
+  clearRequirementKey,
+  costConditionKey,
+} from "./messages-cards.ts";
 // Fixtures for the game, time, lobby and onboarding components (DS-06).
 export {
   durationText,

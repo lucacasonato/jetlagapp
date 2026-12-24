@@ -4,6 +4,8 @@ export const iconNames = [
   "auth.key",
   "auth.mail",
   "card.curse",
+  "card.deck",
+  "card.discard",
   "card.powerup",
   "card.timeBonus",
   "category.matching",
@@ -12,6 +14,10 @@ export const iconNames = [
   "category.radar",
   "category.tentacle",
   "category.thermometer",
+  "dice.coin",
+  "dice.die",
+  "evidence.note",
+  "evidence.video",
   "feed.arrowDown",
   "feed.attach",
   "feed.edit",
@@ -44,6 +50,7 @@ export const iconNames = [
   "permission.install",
   "permission.location",
   "permission.motion",
+  "rest.moon",
   "sync.cloud",
   "sync.cloudOff",
   "sync.syncing",
@@ -76,6 +83,8 @@ export const iconGroups = {
   ],
   "card": [
     "card.curse",
+    "card.deck",
+    "card.discard",
     "card.powerup",
     "card.timeBonus"
   ],
@@ -86,6 +95,14 @@ export const iconGroups = {
     "category.radar",
     "category.tentacle",
     "category.thermometer"
+  ],
+  "dice": [
+    "dice.coin",
+    "dice.die"
+  ],
+  "evidence": [
+    "evidence.note",
+    "evidence.video"
   ],
   "feed": [
     "feed.arrowDown",
@@ -126,6 +143,9 @@ export const iconGroups = {
     "permission.install",
     "permission.location",
     "permission.motion"
+  ],
+  "rest": [
+    "rest.moon"
   ],
   "sync": [
     "sync.cloud",
