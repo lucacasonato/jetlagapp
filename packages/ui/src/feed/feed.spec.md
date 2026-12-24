@@ -1,0 +1,110 @@
+# Feed: FeedList, messages, voice, Composer, DeliveryStatus, OutboxSheet
+
+04 §5.6, §5.9.12. Status: `beta`. Message keys: `feed.*` (all `draft`). Views
+only (V2-17): every component renders from props and reports presses through
+callbacks. Components that show a delivery state, a countdown or a time need a
+`ClockProvider`.
+
+## How the props line up with the backend
+
+Shapes are in `feed.ts`. `@jetlag/ui` imports neither the API nor the client, so
+the screen (SCR-09) maps one to the other.
+
+| This package                  | SRV-11 (`packages/api/src/feed.ts`) and CLI-02b                                                                                                                                                                 |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RichBlock`, `RichInline`     | `zBlock`, `zInline`: the markdown tree the server makes. Rendered by `RichText` with elements of its own. No raw text, no `{@html}`. A link that is not http, https or mailto is drawn as plain text.           |
+| `MessageItem.content`         | `MessageBody`: `text`, `media`, `voice`, `location`. `deleted` stands for `body: null`.                                                                                                                         |
+| `MediaThumb`, `VoicePlayback` | `zMessageMedia`, a voice message's `ready` and `waveform` (about 100 peaks, 0 to 255, SRV-07b). `waveform: null` draws flat bars.                                                                               |
+| `Reaction`                    | `reactions[].by` turned into a count and `own`.                                                                                                                                                                 |
+| `playedBy`                    | `playedBy`, which only the sender gets.                                                                                                                                                                         |
+| `SoftBlock`                   | `Channel.softBlock` (`rule`, `until`). The screen words the reason. "Send anyway" sends with `overrideSoftBlock`.                                                                                               |
+| `DeliveryInfo`                | CLI-02b `DeliveryState`: `courier` is `sending`, `rejected` is `failed` with `problem` set to the catalog key and params of the server's error (V2-6). `queuedAt`, `deadline`, `attempts` come from the record. |
+| `PendingIntent`               | An `OutboxRecord` with its summary worded. `discardable` follows the intent class.                                                                                                                              |
+
+## Components
+
+- `FeedList`: virtualised (`virtual.ts`, unit tested). Heights are measured and
+  guessed until then. Stays at the latest while the viewer is there; scrolled
+  up, new items raise a pill with a count, and the viewer's own message always
+  scrolls into view. Earlier items load near the top and keep the place on
+  screen. An `unread` item is the "new messages" line and the list opens on it.
+  `onViewedLatest(id)` is for the read marker. `role="feed"` with
+  `role="article"` items; `scrollToItem(id)` is exported for the catch-up jump
+  links. Rich card payloads come in as the `card` snippet.
+- `MessageBubble`: the frame every message shares. Own and other, grouped,
+  edited, deleted, reply preview, reactions, delivery. Queued bubbles have a
+  dashed outline and `DeliveryStatus` says why. One "More actions" menu holds
+  react, reply, copy, edit and delete, whichever callbacks are given; the
+  context menu event opens it too.
+- `MediaMessage`: a grid of up to four with "+N", caption, per-file upload
+  state. A file that is not ready cannot be opened. Opening hands the index to
+  the screen, which shows `MediaViewer`.
+- `VoiceMessage`: play or pause, waveform, a slider laid over it (name, value
+  text, arrow keys, drag), 1×, 1.5× and 2×, unplayed dot, "played by" for the
+  sender. Playback state is the caller's, so it can continue while the feed
+  scrolls.
+- `VoiceRecorder`: hold to record, slide to the start side to cancel, slide up
+  to lock, or tap (and the keyboard) for a hands-free recording with Discard and
+  Send. A press under 400 ms is a tap, a recording under a second is dropped
+  silently (`onDiscard("tooShort")`), the limit (five minutes by default) stops
+  and hands the recording over. It is a view over a `RecorderSource`
+  (`recorder.ts`): native through the bridge (NAT-07a), the web through
+  `MediaRecorder`, injected as a prop. The source reports the elapsed time and
+  the level, so nothing measures time here. The gesture rules are in
+  `recorderStep` (pure, unit tested). Haptics go out through `onHaptic`.
+- `LocationPinMessage`: static map picture, label and accuracy, "Show on map"
+  and "Directions". Never writes coordinates as text.
+- `SystemEventMessage`: `default`, `reconciled` and `catchUp` (a collapsible
+  summary with jump links).
+- `RichCardMessage`: the shell. Kind label, title, one accessible summary on the
+  group, the header as the way to the detail page, delivery as a block. The card
+  itself (P4, P5) is passed as children.
+- `ReactionBar`, `ReactionPicker`: the six quick reactions and a field for any
+  one emoji (checked as one grapheme with a pictograph; the server checks too).
+- `Composer`, `AttachmentTray`, `UploadProgress`: text, attach menu (camera,
+  library, location), reply, soft block, offline, voice. The field grows with
+  its text. Enter sends with a fine pointer, Shift+Enter makes a line, on touch
+  Enter makes a line. `value` is bindable. Files start uploading when they are
+  attached; the screen owns that and passes `upload`.
+- `DeliveryStatus` (`inline`, `badge`, `block`) and `OutboxSheet`: the ladder of
+  04 §5.9.12, in `deliveryView` (pure, unit tested). Sheet order is deadline
+  items first, then oldest first (`orderOutbox`).
+
+## Decisions the plan left open
+
+- Locked recording has Discard and Send. There is no separate Stop that would
+  keep the recording for review.
+- "Edit window" and "who may delete" are the screen's: `FeedActions.canEdit` and
+  `canDelete` take the message.
+- Day dividers are not drawn. They need the room's zone and a rule for when a
+  day changes, which the screen knows.
+- `:jl:duration` with `style=digital largestUnit=minute` writes `00:42`. A voice
+  message and the recorder timer use it.
+- Reconciliation and catch-up lines come in as `SystemItem`s the sync layer
+  makes (`variant`, `detail`, `counts`). Nothing here decides when.
+- `FormattingToolbar` and `TypingIndicator` (04 §5.6) are not built. The task
+  list for DS-07 does not name them, and open question 10 (toolbar or
+  markdown-lite) is not settled.
+
+## What remains for `stable`
+
+All: 310% font scale, screen reader passes (VoiceOver and TalkBack on the feed,
+the slider over the waveform, the recorder gestures and the lock alternative),
+greyscale and CVD review, device checks, design sign-off, `reviewed` copy, and
+the 04 §6.7 manual checks. Specific:
+
+- Press-and-hold and slide on real touch devices and with a screen reader's
+  double tap and hold, and the haptics (NAT-07a, NAT-04b).
+- The recorder source for the web (`MediaRecorder`, format fallbacks) and for
+  the shells. The fake source in `testing.ts` is the only one here.
+- Virtualisation under long real feeds (hundreds of items, tall media, font
+  scaling): measured on devices. Safari has no scroll anchoring, so the list
+  compensates itself; check it there.
+- Playback while scrolling and in the background, which belongs to the audio
+  engine of the screen (SCR-09, NAT).
+- `MediaViewer` wiring for media messages and the "Directions" hand-off.
+- Visual baselines (none are committed for these stories).
+- The connectivity toolbar and scenario player (04 §6.5) still drive
+  `DeliveryStatus` with the gallery's own buttons.
+- Copy review of every `feed.*` message against `messages/VOICE.md`.
+- `FormattingToolbar` and `TypingIndicator` once the feed screen needs them.

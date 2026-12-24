@@ -97,6 +97,8 @@ export { displayMessages } from "./messages-display.ts";
 
 // Fixtures for the flow, reference, media and session components (DS-04c).
 export { flowMessages, rulesRadius } from "./messages-flow.ts";
+// Fixtures for the feed components (DS-07).
+export { feedMessages, feedReadout } from "./messages-feed.ts";
 // Fixtures for the game, time, lobby and onboarding components (DS-06).
 export {
   durationText,
