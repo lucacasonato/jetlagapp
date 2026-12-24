@@ -403,9 +403,18 @@ export type CurseIntent =
   }>
   | Intent<"ConfirmCurseClear", { curseId: CurseId }>
   | Intent<"DisputeCurseClear", { curseId: CurseId }>
+  /** Sniper: the hider's verdict on the seekers' photo. */
+  | Intent<"ConfirmSniperPhoto", { curseId: CurseId }>
+  | Intent<"RejectSniperPhoto", { curseId: CurseId }>
   /** Soothsayer: the question the hider expects next (secret, `catalogId`). */
   | Intent<"PredictQuestion", { curseId: CurseId; catalogId: string }>
   // Seekers.
+  /** Sniper: the photo of the hider, taken at `capturedAt`. */
+  | Intent<"SubmitSniperPhoto", {
+    curseId: CurseId;
+    capturedAt: Temporal.Instant;
+    evidence: readonly CurseEvidence[];
+  }>
   /** Long Shot: the station the seekers name. */
   | Intent<"GuessLongShotStation", { curseId: CurseId; stationId: string }>
   | Intent<"StartCurseDwell", { curseId: CurseId }>
@@ -450,6 +459,9 @@ export const CURSE_INTENT_TYPES: ReadonlySet<string> = new Set<
   "DisputeCurseClear",
   "PredictQuestion",
   "GuessLongShotStation",
+  "SubmitSniperPhoto",
+  "ConfirmSniperPhoto",
+  "RejectSniperPhoto",
   "StartCurseDwell",
   "ClaimCurseClear",
   "SatisfyCurseConstraint",

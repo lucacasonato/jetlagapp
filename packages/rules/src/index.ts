@@ -316,6 +316,8 @@ export type {
   Obligation,
   OfferId,
   PendingDraw,
+  PendingReorder,
+  PendingSearch,
   RewardModifierChange,
   RewardModifiers,
   RewardSkipReason,
@@ -430,6 +432,8 @@ export type {
   CurseSpecial,
   LongShotOutcome,
   PredictionRecord,
+  SniperOutcome,
+  SniperPhoto,
   SpecialEvent,
 } from "./curses/special.ts";
 export type {

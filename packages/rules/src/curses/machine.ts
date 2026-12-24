@@ -76,6 +76,14 @@ import {
 } from "./expansion.ts";
 import { CONSTRAINT_EVIDENCE } from "./hooks.ts";
 import {
+  judgeSniperPhoto,
+  sniperAutoConfirm,
+  sniperDeadlines,
+  sniperGrace,
+  sniperTimeout,
+  submitSniperPhoto,
+} from "./sniper.ts";
+import {
   chaliceCharges,
   checkMapping,
   planSpottyRoll,
@@ -206,6 +214,16 @@ class Acc implements Emit {
       runId: this.run.id,
       payload,
       visibility: runVis.visibilityOf("ZoneChanged", payload),
+    } as unknown as Draft);
+  }
+
+  /** A run event other than a zone change, folded by the play machine. */
+  runEvent(type: string, payload: unknown): void {
+    this.drafts.push({
+      type,
+      runId: this.run.id,
+      payload,
+      visibility: runVis.visibilityOf(type as never, payload as never),
     } as unknown as Draft);
   }
 
@@ -360,8 +378,8 @@ function initialParts(
         };
         break;
       default:
-        // The expansion curses' effects are in `expansion.ts`; deck changes
-        // and the Sniper wait for the deck and run machines.
+        // The expansion curses' effects are in `expansion.ts`, the deck
+        // changes in the deck machine and the Sniper in `sniper.ts`.
         break;
     }
   }
@@ -654,6 +672,26 @@ export function decideCurse(
       return bad === null ? finish(acc) : no(bad.code, bad.params);
     }
 
+    case "SubmitSniperPhoto": {
+      const denied = seekerOnly();
+      if (denied !== null) return denied;
+      const bad = submitSniperPhoto(acc, who.id, intent.payload);
+      return bad === null ? finish(acc) : no(bad.code, bad.params);
+    }
+
+    case "ConfirmSniperPhoto":
+    case "RejectSniperPhoto": {
+      const denied = hiderOnly();
+      if (denied !== null) return denied;
+      const bad = judgeSniperPhoto(
+        acc,
+        who.id,
+        intent.payload.curseId,
+        intent.type === "ConfirmSniperPhoto",
+      );
+      return bad === null ? finish(acc) : no(bad.code, bad.params);
+    }
+
     case "StartCurseDwell":
     case "ClaimCurseClear": {
       const denied = seekerOnly();
@@ -921,7 +959,9 @@ interface DueDeadline extends Deadline {
     | "curse_claim_auto_confirm"
     | "curse_auto_clear"
     | "curse_hangman_final_wait"
-    | "long_shot_guess_expiry";
+    | "long_shot_guess_expiry"
+    | "sniper_photo_expiry"
+    | "sniper_verdict_expiry";
 }
 
 function deadlinesOf(state: PlayState): DueDeadline[] {
@@ -956,7 +996,7 @@ function deadlinesOf(state: PlayState): DueDeadline[] {
       );
     }
   }
-  out.push(...specialDeadlines(state));
+  out.push(...specialDeadlines(state), ...sniperDeadlines(state));
   return out;
 }
 
@@ -997,6 +1037,12 @@ export function tickCurses(
       case "long_shot_guess_expiry":
         longShotTimeout(acc, c);
         break;
+      case "sniper_photo_expiry":
+        sniperTimeout(acc, c);
+        break;
+      case "sniper_verdict_expiry":
+        sniperAutoConfirm(acc, c);
+        break;
     }
   }
   return acc.drafts.map(bySystem);
@@ -1017,6 +1063,15 @@ export function curseOutageGrace(
   for (const g of longShotGrace(state, outage)) {
     out.push(bySystem(cdraft(run.id, "LongShotDeadlineExtended", {
       curseId: g.curseId,
+      from: outage.from,
+      to: outage.to,
+      extendBy: g.extendBy,
+    })));
+  }
+  for (const g of sniperGrace(state, outage)) {
+    out.push(bySystem(cdraft(run.id, "SniperDeadlineExtended", {
+      curseId: g.curseId,
+      target: g.target,
       from: outage.from,
       to: outage.to,
       extendBy: g.extendBy,

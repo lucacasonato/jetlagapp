@@ -84,6 +84,73 @@ export function evolveDeck(state: DeckState, event: DeckEvent): DeckState {
         reshuffles: state.reshuffles + 1,
       };
 
+    case "DrawPileReshuffled":
+      return {
+        ...state,
+        drawPile: [...event.payload.order],
+        reshuffles: state.reshuffles + 1,
+      };
+
+    case "CardsRemovedFromRun": {
+      const ids = new Set(event.payload.cardIds);
+      const gone = [...state.drawPile, ...state.discardPile].filter((c) =>
+        ids.has(c.id)
+      );
+      return {
+        ...state,
+        drawPile: without(state.drawPile, ids),
+        discardPile: without(state.discardPile, ids),
+        removedFromRun: [...state.removedFromRun, ...gone],
+      };
+    }
+
+    case "DeckReorderOpened":
+      return {
+        ...state,
+        reorder: {
+          curseId: event.payload.curseId,
+          count: event.payload.cards.length,
+        },
+      };
+
+    case "DeckReordered": {
+      const order = event.payload.order;
+      const top = state.drawPile.slice(0, order.length);
+      const byId = new Map(top.map((c) => [c.id, c]));
+      // A fold without the draw pile (a client's) only closes the obligation.
+      const reordered = top.length === order.length &&
+          order.every((id) => byId.has(id))
+        ? order.map((id) => byId.get(id)!)
+        : top;
+      return {
+        ...state,
+        drawPile: [...reordered, ...state.drawPile.slice(order.length)],
+        reorder: null,
+      };
+    }
+
+    case "DeckSearchOpened":
+      return {
+        ...state,
+        search: {
+          curseId: event.payload.curseId,
+          picks: event.payload.picks,
+        },
+      };
+
+    case "DeckSearched": {
+      const ids = new Set(event.payload.picked);
+      return {
+        ...state,
+        search: null,
+        drawPile: without(state.drawPile, ids),
+        hand: [
+          ...state.hand,
+          ...state.drawPile.filter((c) => ids.has(c.id)),
+        ],
+      };
+    }
+
     case "RewardPlanned":
       return {
         ...state,
@@ -189,8 +256,10 @@ export function evolveDeck(state: DeckState, event: DeckEvent): DeckState {
       const p = event.payload;
       switch (p.modifier) {
         case "no_more_draws":
+          // The rest of a multi-step reward draws nothing (E-21).
           return {
             ...state,
+            queue: [],
             modifiers: { ...state.modifiers, noMoreDraws: true },
           };
         case "divine_blessing":
@@ -272,12 +341,26 @@ function reveal(acc: Acc, n: number): readonly CardInstance[] {
   return acc.state.drawPile.slice(0, n);
 }
 
+/** Shuffles the draw pile again, on the run's reshuffle stream. */
+function reshuffleDrawPile(acc: Acc, cause: string): void {
+  const s = acc.state;
+  const stream = acc.env.rng.stream(`reshuffle/${acc.env.runId}`, s.reshuffles);
+  acc.push("DrawPileReshuffled", { order: stream.shuffle(s.drawPile), cause });
+}
+
+/** The numeric part of a card id: set before any shuffle. */
+const cardNumber = (card: CardInstance): number =>
+  Number(card.id.slice(card.id.lastIndexOf("-") + 1));
+
 /** Opens the next draw while nothing blocks it (§6.2, §6.3). */
 function advance(acc: Acc): void {
   for (;;) {
     const s = acc.state;
     const next: PendingDraw | undefined = s.queue[0];
-    if (next === undefined || s.offer !== null || handOverflow(s) > 0) return;
+    if (
+      next === undefined || s.offer !== null || s.reorder !== null ||
+      handOverflow(s) > 0
+    ) return;
     const cards = reveal(acc, next.draw);
     const keep = next.keep === "all"
       ? cards.length
@@ -407,6 +490,102 @@ export function decideDeck(
           extendBy: from.until(to),
         });
       }
+      break;
+    }
+
+    case "RemoveFromDeck": {
+      const defs = new Set<string>(intent.payload.defIds);
+      const gone = [...state.drawPile, ...state.discardPile].filter((c) =>
+        defs.has(c.defId)
+      );
+      if (gone.length > 0) {
+        acc.push("CardsRemovedFromRun", {
+          cardIds: gone.map((c) => c.id),
+          cause: intent.payload.cause,
+          count: gone.length,
+        });
+      }
+      reshuffleDrawPile(acc, intent.payload.cause);
+      break;
+    }
+
+    case "OpenReorder": {
+      if (state.reorder !== null) return no("error.reorder_open");
+      const cards = state.drawPile.slice(0, intent.payload.count);
+      if (cards.length > 0) {
+        acc.push("DeckReorderOpened", {
+          curseId: intent.payload.curseId,
+          cards,
+        });
+      }
+      break;
+    }
+
+    case "OpenSearch": {
+      if (state.search !== null) return no("error.search_open");
+      const cards = state.drawPile.filter((c) => !isCastNow(c))
+        .sort((a, b) => cardNumber(a) - cardNumber(b));
+      const picks = Math.min(intent.payload.picks, cards.length);
+      if (picks > 0) {
+        acc.push("DeckSearchOpened", {
+          curseId: intent.payload.curseId,
+          picks,
+          cards,
+        });
+      }
+      break;
+    }
+
+    case "LapseSearch": {
+      const search = state.search;
+      if (search === null) break;
+      acc.push("DeckSearched", {
+        curseId: search.curseId,
+        picked: [],
+        lapsed: true,
+        handSize: state.hand.length,
+      });
+      reshuffleDrawPile(acc, "empty_mind");
+      break;
+    }
+
+    case "ReorderTop": {
+      const open = state.reorder;
+      if (open === null) return no("error.no_reorder_open");
+      const order = intent.payload.order;
+      const top = new Set(state.drawPile.slice(0, open.count).map((c) => c.id));
+      if (
+        order.length !== open.count || new Set(order).size !== order.length ||
+        !order.every((id) => top.has(id))
+      ) {
+        return no("error.reorder_invalid");
+      }
+      acc.push("DeckReordered", { curseId: open.curseId, order });
+      advance(acc);
+      break;
+    }
+
+    case "SearchPick": {
+      const open = state.search;
+      if (open === null) return no("error.no_search_open");
+      const ids = intent.payload.cardIds;
+      if (ids.length !== open.picks || new Set(ids).size !== ids.length) {
+        return no("error.search_count", { expected: open.picks });
+      }
+      const eligible = new Set(
+        state.drawPile.filter((c) => !isCastNow(c)).map((c) => c.id),
+      );
+      if (!ids.every((id) => eligible.has(id))) {
+        return no("error.search_invalid_card");
+      }
+      acc.push("DeckSearched", {
+        curseId: open.curseId,
+        picked: ids,
+        lapsed: false,
+        handSize: state.hand.length + ids.length,
+      });
+      reshuffleDrawPile(acc, "empty_mind");
+      advance(acc);
       break;
     }
 

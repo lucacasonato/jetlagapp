@@ -12,7 +12,13 @@ import type { MembershipId } from "../game/state.ts";
 import type { DomainEvent } from "../harness.ts";
 import type { GeoPoint, PlayState } from "../run/state.ts";
 import { defineVisibility } from "../visibility.ts";
-import type { CurseId, CurseInstance, CurseState, GateState } from "./state.ts";
+import type {
+  CurseEvidence,
+  CurseId,
+  CurseInstance,
+  CurseState,
+  GateState,
+} from "./state.ts";
 
 /** One prediction of Curse of the Soothsayer, judged when the question is asked. */
 export interface PredictionRecord {
@@ -24,6 +30,21 @@ export interface PredictionRecord {
 }
 
 export type LongShotOutcome = "correct" | "wrong" | "timeout";
+
+/** How a Sniper ended: the hider confirmed the photo, rejected it, or no photo came. */
+export type SniperOutcome = "caught" | "rejected" | "timeout";
+
+/** The photo the seekers took of the hider, waiting for the hider's verdict. */
+export interface SniperPhoto {
+  by: MembershipId;
+  /** When it was taken: the hider clock stops here if it is confirmed. */
+  capturedAt: Temporal.Instant;
+  /** When the server got it. The 60 s window is judged against this. */
+  receivedAt: Temporal.Instant;
+  evidence: readonly CurseEvidence[];
+  /** Outage grace (PLAN R15) for the hider's verdict. */
+  graceExtension: Temporal.Duration;
+}
 
 export type CurseSpecial =
   /** Trickster: the next `window` questions are in the window (§4.8). */
@@ -69,6 +90,15 @@ export type CurseSpecial =
     /** Outage grace (PLAN R15): the guess is made in the app. */
     extension: Temporal.Duration;
     outcome: LongShotOutcome | null;
+  }
+  /** Sniper: the photo window, the photo and the verdict (01 §5.5.2). */
+  | {
+    kind: "sniper";
+    window: ClockTimer;
+    /** Outage grace (PLAN R15): the photo is uploaded in the app. */
+    extension: Temporal.Duration;
+    photo: SniperPhoto | null;
+    outcome: SniperOutcome | null;
   }
   /** Post Office: the address went to the seekers in its own event. */
   | { kind: "post_office" }
@@ -140,6 +170,30 @@ export type SpecialEvent =
     to: Temporal.Instant;
     extendBy: Temporal.Duration;
   }>
+  /** A seeker uploaded the photo of the hider inside the window. */
+  | SEv<"SniperPhotoSubmitted", {
+    curseId: CurseId;
+    by: MembershipId;
+    capturedAt: Temporal.Instant;
+    evidence: readonly CurseEvidence[];
+  }>
+  /**
+   * The verdict. `caught` ends the run in its own event; the other outcomes
+   * give the hider five cards and an unlimited hand.
+   */
+  | SEv<"SniperResolved", {
+    curseId: CurseId;
+    outcome: SniperOutcome;
+    by: MembershipId | null;
+  }>
+  | SEv<"SniperDeadlineExtended", {
+    curseId: CurseId;
+    /** `photo`: the 60 s window. `verdict`: the hider's time to answer. */
+    target: "photo" | "verdict";
+    from: Temporal.Instant;
+    to: Temporal.Instant;
+    extendBy: Temporal.Duration;
+  }>
   /** Plagued Word: the question made a zone, centered on where it was asked. */
   | SEv<"CurseAreaBanned", {
     curseId: CurseId;
@@ -186,6 +240,10 @@ export const specialVisibility = defineVisibility<SpecialEvent>({
     ],
   },
   LongShotDeadlineExtended: PUBLIC,
+  // The photo, the verdict and the end of the run are in front of everyone.
+  SniperPhotoSubmitted: PUBLIC,
+  SniperResolved: PUBLIC,
+  SniperDeadlineExtended: PUBLIC,
   // The zones are public: the seekers must know where they cannot ask.
   CurseAreaBanned: PUBLIC,
   // Never revealed: the address is the hider's, kept from the hider's own
@@ -352,6 +410,55 @@ export function evolveSpecial(
               ? { ...s, extension: s.extension.add(event.payload.extendBy) }
               : s,
         ));
+
+    case "SniperPhotoSubmitted": {
+      const p = event.payload;
+      return update(
+        state,
+        run,
+        p.curseId,
+        (c) =>
+          withSpecial(c, (s) =>
+            s.kind === "sniper"
+              ? {
+                ...s,
+                photo: {
+                  by: p.by,
+                  capturedAt: p.capturedAt,
+                  receivedAt: event.at,
+                  evidence: p.evidence,
+                  graceExtension: Temporal.Duration.from("PT0S"),
+                },
+              }
+              : s),
+      );
+    }
+
+    case "SniperResolved":
+      return update(state, run, event.payload.curseId, (c) =>
+        withSpecial(
+          c,
+          (s) =>
+            s.kind === "sniper" ? { ...s, outcome: event.payload.outcome } : s,
+        ));
+
+    case "SniperDeadlineExtended": {
+      const p = event.payload;
+      return update(state, run, p.curseId, (c) =>
+        withSpecial(c, (s) => {
+          if (s.kind !== "sniper") return s;
+          if (p.target === "photo") {
+            return { ...s, extension: s.extension.add(p.extendBy) };
+          }
+          return s.photo === null ? s : {
+            ...s,
+            photo: {
+              ...s.photo,
+              graceExtension: s.photo.graceExtension.add(p.extendBy),
+            },
+          };
+        }));
+    }
 
     case "CurseAreaBanned": {
       const { curseId, questionId, center } = event.payload;

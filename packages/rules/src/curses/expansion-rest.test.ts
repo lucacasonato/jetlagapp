@@ -212,18 +212,6 @@ const CURSES = ALL_CARDS.filter((c) =>
   c.set === "expansion1" && c.kind === "curse"
 );
 
-/**
- * Deck-modifying curses and the Sniper need deck or run machinery that is not
- * built yet. They cast and pay their costs (RULES-09) but their effect does
- * nothing. TODO(RULES-11b follow-up).
- */
-const NOT_YET: ReadonlySet<string> = new Set([
-  "x_curse_five_minute_king",
-  "x_curse_prophet",
-  "x_curse_empty_mind",
-  "x_curse_sniper",
-]);
-
 /** A cast payload that pays for `def` from the standard hand. */
 function payment(t: T, def: CardDef): Record<string, unknown> {
   const cardIds: string[] = [];
@@ -296,12 +284,15 @@ const physicalEvidence = (kinds: readonly string[]) => [
 ];
 
 describe("every expansion curse", () => {
-  test("the catalog has fifty, and four wait for deck and run machinery", () => {
+  test("the catalog has fifty", () => {
     expect(CURSES).toHaveLength(50);
-    for (const id of NOT_YET) expect(CURSES.map((c) => c.id)).toContain(id);
   });
 
-  for (const def of CURSES.filter((c) => !NOT_YET.has(c.id))) {
+  // Empty Mind is cast the moment it is kept, from `castNow`, not the hand.
+  const cardOf = (t: T, defId: string) =>
+    deck(t).castNow.find((c) => c.defId === defId)?.id ?? card(t, defId);
+
+  for (const def of CURSES) {
     test(`${def.id} casts and is public`, () => {
       const t = play({
         [def.id]: 1,
@@ -319,10 +310,10 @@ describe("every expansion curse", () => {
         (c.timer !== undefined || c.mustCastImmediately === true)
       );
       if (timed) {
-        ok(t, intent("StartCurseCost", { cardId: card(t, def.id) } as never));
+        ok(t, intent("StartCurseCost", { cardId: cardOf(t, def.id) } as never));
         pay["castId"] = run(t).curses.casting!.castId;
       }
-      const events = ok(t, cast(card(t, def.id), pay));
+      const events = ok(t, cast(cardOf(t, def.id), pay));
       expect(events).toContain("CurseCast");
       const c = curses(t).at(-1)!;
       expect(c.defId).toBe(def.id);

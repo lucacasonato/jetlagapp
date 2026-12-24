@@ -173,6 +173,7 @@ export const notificationPolicy: NotificationPolicy = {
   HiderFoundDisputed: both(() => push("found_disputed", "found")),
   ClaimDeadlineExtended: quiet,
   RunHardOutSettled: inApp,
+  RunSniped: inApp,
   // Hider-team only until the run is revealed (RULES-07), and a hider-only
   // event may not carry text on a lock screen: in-app for the hider team, and
   // seekers see the score at RunRevealed.
@@ -187,6 +188,13 @@ export const notificationPolicy: NotificationPolicy = {
   // a card name on a lock screen would leak what the hider holds.
   DeckShuffled: quiet,
   DiscardPileReshuffled: quiet,
+  DrawPileReshuffled: quiet,
+  CardsRemovedFromRun: quiet,
+  // The hider is asked to act: in-app for the hider team, nothing for seekers.
+  DeckReorderOpened: { hider_team: () => "inApp", seeker_side: () => null },
+  DeckReordered: quiet,
+  DeckSearchOpened: { hider_team: () => "inApp", seeker_side: () => null },
+  DeckSearched: quiet,
   RewardPlanned: quiet,
   DrawQueued: quiet,
   DrawOfferCreated: { hider_team: () => "inApp", seeker_side: () => null },
@@ -292,6 +300,11 @@ export const notificationPolicy: NotificationPolicy = {
   // Seekers get the verdict from a redacted or revealed view: no push.
   LongShotResolved: { hider_team: () => "inApp", seeker_side: () => null },
   LongShotDeadlineExtended: quiet,
+  // Sniper (RULES-11c). TODO(notifications): the photo is time-critical for
+  // the hider and wants a push once `push.sniper_*` messages exist.
+  SniperPhotoSubmitted: inApp,
+  SniperResolved: inApp,
+  SniperDeadlineExtended: quiet,
   CurseAreaBanned: inApp,
   CurseHomeAddressShared: { seeker_side: () => "inApp" },
 
