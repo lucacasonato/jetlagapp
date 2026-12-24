@@ -13,6 +13,7 @@ import {
   LocalPushProvider,
   MemoryBlobStore,
   MemoryMailer,
+  PostmarkMailer,
   RecordingPushProvider,
   RoutingPushProvider,
   SmtpMailer,
@@ -188,12 +189,30 @@ Deno.test("MAIL=mailpit builds the SMTP mailer", () => {
   assertEquals(drivers.mailer instanceof SmtpMailer, true);
 });
 
+Deno.test("MAIL=postmark builds the Postmark mailer", () => {
+  const config = parseConfig({
+    APP_ENV: "staging",
+    IDP: "real",
+    PUSH: "sandbox",
+    MAIL: "postmark",
+    BLOB: "fs",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL_FROM: "noreply@mail.jetlag.example",
+  });
+  assertEquals(
+    createDrivers(config, systemClock).mailer instanceof PostmarkMailer,
+    true,
+  );
+});
+
 Deno.test("createDrivers fails clearly for drivers that don't exist yet", () => {
   const config = parseConfig({
     APP_ENV: "production",
     IDP: "real",
     PUSH: "real",
-    MAIL: "provider",
+    MAIL: "postmark",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
   });
   const error = assertThrows(
@@ -216,7 +235,9 @@ Deno.test("PUSH=sandbox routes to the providers it has credentials for", async (
     APP_ENV: "staging",
     IDP: "real",
     PUSH: "sandbox",
-    MAIL: "provider",
+    MAIL: "postmark",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
     VAPID_PUBLIC_KEY: "pub",
     VAPID_PRIVATE_KEY: "priv",
@@ -240,7 +261,9 @@ Deno.test("PUSH=real needs credentials for all three platforms", () => {
     APP_ENV: "production",
     IDP: "real",
     PUSH: "real",
-    MAIL: "provider",
+    MAIL: "postmark",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
   });
   const error = assertThrows(

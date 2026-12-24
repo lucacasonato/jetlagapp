@@ -127,10 +127,10 @@ game with another machine adds its name to `src/game/machines.ts`.
 
 ## First admin on staging (product owner)
 
-Staging has no mail delivery (`MAIL=memory`) and no app or web client exists
-yet, so nobody can sign in or approve a code there. The operator shell does
-both. You need a shell on the `api` service of the staging environment (Railway
-dashboard, or `railway ssh` after
+Staging sends mail through Postmark (`MAIL=postmark`), but no app or web client
+exists yet, so nobody can sign in or approve a code there. The operator shell
+does both. You need a shell on the `api` service of the staging environment
+(Railway dashboard, or `railway ssh` after
 `railway link --project jetlagapp --environment staging`) and a checkout of this
 repo.
 

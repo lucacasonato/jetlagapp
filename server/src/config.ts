@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Platform } from "@jetlag/api";
+import type { PostmarkConfig } from "./drivers/mailer-postmark.ts";
 import type { ApnsConfig } from "./drivers/push-apns.ts";
 import type { FcmConfig } from "./drivers/push-fcm.ts";
 import type { VapidConfig } from "./drivers/push-web.ts";
@@ -14,7 +15,7 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 const DRIVERS = {
   IDP: ["dev", "real"],
   PUSH: ["local", "sandbox", "real"],
-  MAIL: ["memory", "mailpit", "provider"],
+  MAIL: ["memory", "mailpit", "postmark"],
   CLOCK: ["system", "sim"],
   BLOB: ["memory", "fs", "s3"],
 } as const;
@@ -82,6 +83,10 @@ export interface Config {
   trustedProxyHops: number;
   /** SMTP sink for `MAIL=mailpit`. */
   smtp: { host: string; port: number };
+  /** Header sender of outgoing mail. Unset: the driver's own default. */
+  mailFrom?: string;
+  /** Postmark settings for `MAIL=postmark`. The token is a sealed variable. */
+  postmark?: PostmarkConfig;
   /**
    * The media bucket (05 §3.4). Unset: the media routes answer 503. Clients
    * use the same endpoint, so it must be reachable from the app.
@@ -274,6 +279,13 @@ const envSchema = z.object({
   SMTP_HOST: z.string().min(1).default("localhost"),
   SMTP_PORT: z.string().regex(/^\d+$/, "must be an integer").transform(Number)
     .pipe(z.number().int().min(1).max(65535)).default(1025),
+  MAIL_FROM: z.string().min(1).optional(),
+  POSTMARK_SERVER_TOKEN: z.string().min(16, "needs at least 16 characters")
+    .optional(),
+  POSTMARK_MESSAGE_STREAM: z.string().regex(
+    /^[A-Za-z0-9_-]{1,64}$/,
+    "must be a message stream id",
+  ).default("outbound"),
   S3_ENDPOINT: z.url().optional(),
   S3_BUCKET: z.string().min(1).default("media"),
   S3_REGION: z.string().min(1).default("us-east-1"),
@@ -353,6 +365,10 @@ function credentialGroup<T>(
   }
   return built;
 }
+
+/** `addr@host` or `Name <addr@host>`: one mailbox, no line breaks. */
+const SENDER =
+  /^(?:[^<>@,;:"\\\r\n]*<[^\s<>@,;:"()\\]+@[^\s<>@,;:"()\\]+>|[^\s<>@,;:"()\\]+@[^\s<>@,;:"()\\]+)$/;
 
 const listOf = (text: string | undefined) =>
   (text ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "");
@@ -497,6 +513,34 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       message: "MEDIA_WORKER_URL and MEDIA_WORKER_TOKEN must be set together",
     });
   }
+  let postmark: PostmarkConfig | undefined;
+  if (drivers.MAIL === "postmark") {
+    for (const variable of ["POSTMARK_SERVER_TOKEN", "MAIL_FROM"] as const) {
+      if (parsed[variable] === undefined) {
+        issues.push({
+          code: "config.invalid",
+          variable,
+          message: "required when MAIL=postmark",
+        });
+      }
+    }
+    if (parsed.MAIL_FROM !== undefined && !SENDER.test(parsed.MAIL_FROM)) {
+      issues.push({
+        code: "config.invalid",
+        variable: "MAIL_FROM",
+        message: "must be an address or Name <address>",
+      });
+    } else if (
+      parsed.POSTMARK_SERVER_TOKEN !== undefined &&
+      parsed.MAIL_FROM !== undefined
+    ) {
+      postmark = {
+        serverToken: parsed.POSTMARK_SERVER_TOKEN,
+        messageStream: parsed.POSTMARK_MESSAGE_STREAM,
+        from: parsed.MAIL_FROM,
+      };
+    }
+  }
   const s3 = credentialGroup(
     ["S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"],
     parsed,
@@ -616,6 +660,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     trustedProxyHops: parsed.TRUSTED_PROXY_HOPS ??
       (parsed.APP_ENV === "local" || parsed.APP_ENV === "test" ? 0 : 1),
     smtp: { host: parsed.SMTP_HOST, port: parsed.SMTP_PORT },
+    ...(parsed.MAIL_FROM !== undefined && { mailFrom: parsed.MAIL_FROM }),
+    ...(postmark && { postmark }),
     mapPipeline: parsed.MAP_PIPELINE_URL !== undefined &&
         parsed.MAP_PIPELINE_TOKEN !== undefined
       ? {

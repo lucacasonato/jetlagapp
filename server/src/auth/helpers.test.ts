@@ -148,7 +148,9 @@ Deno.test("config: staging and production need all sign-in settings or none", ()
     APP_ENV: "staging",
     IDP: "real",
     PUSH: "real",
-    MAIL: "provider",
+    MAIL: "postmark",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
   };
   assertEquals(parseConfig(deployed).auth, undefined);
@@ -225,7 +227,9 @@ Deno.test("config: trusted proxy hops default to 1 when deployed and 0 locally",
     APP_ENV: "production",
     IDP: "real",
     PUSH: "real",
-    MAIL: "provider",
+    MAIL: "postmark",
+    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
   };
   assertEquals(parseConfig(deployed).trustedProxyHops, 1);

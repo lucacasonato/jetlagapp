@@ -91,6 +91,10 @@ export const LOG_EVENTS = {
   "location.stale_push": ["gameId", "side"],
   "auth.code_sent": ["challengeId"],
   "auth.mail_failed": ["errorName"],
+  // `addr` is a keyed hash of the recipient, never the address.
+  "mail.recipient_rejected": ["addr", "status", "errorCode"],
+  "mail.retry": ["reason", "status", "errorCode", "attempt"],
+  "mail.failed": ["errorName", "reason", "status", "errorCode", "attempts"],
   "auth.rate_limited": ["scope"],
   "auth.sign_in": ["userId", "method", "isNewUser"],
   "auth.passkey_registered": ["userId"],
