@@ -9,9 +9,9 @@
   import { getThemeContext } from "../context/theme.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
-  import type { ActionSpec } from "../internal/actions.ts";
-  import GlyphButton from "../internal/GlyphButton.svelte";
+  import Button from "../actions/Button.svelte";
+  import IconButton from "../actions/IconButton.svelte";
+  import { type ActionSpec, noop } from "../internal/actions.ts";
   import type { TextContent } from "../msg.ts";
   import { type FeedbackTone, toneIcon } from "./tone.ts";
 
@@ -48,16 +48,16 @@
   <span class="text"><Text msg={msg} role="callout" tone="inherit" /></span>
   {#if action !== undefined}
     <span class="action">
-      <ActionButton
+      <Button
         label={action.label}
-        variant="text"
+        variant="tertiary"
         disabled={action.disabled ?? false}
-        onPress={action.onPress}
+        onPress={action.onPress ?? noop}
       />
     </span>
   {/if}
   {#if onDismiss !== undefined}
-    <GlyphButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss} />
+    <IconButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss} />
   {/if}
 </div>
 
@@ -76,8 +76,13 @@
     color: var(--wp-sys-text-inverse);
     box-shadow: var(--wp-elevation-3-shadow);
     pointer-events: auto;
-    --wp-action-fg: currentColor;
     --wp-pressable-fg: currentColor;
+  }
+
+  /* The tone sets the text colour: quiet actions and the dismiss button follow it. */
+  .toast :global(.wp-button[data-variant="tertiary"]),
+  .toast :global(.wp-icon-button) {
+    --wp-button-fg: currentColor;
   }
 
   .toast[data-tone="info"] {

@@ -203,3 +203,36 @@ export type { CodeCharset } from "./inputs/code.ts";
 export type { DurationField } from "./inputs/duration.ts";
 export type { ChecklistStatus, ChoiceOption } from "./inputs/types.ts";
 export { useLook } from "./context/look.ts";
+
+// Flow, reference, media and session components (DS-04c)
+export { default as FlowStepper } from "./flow/FlowStepper.svelte";
+export { default as FullScreenTakeover } from "./flow/FullScreenTakeover.svelte";
+export { default as CoachMark } from "./flow/CoachMark.svelte";
+export {
+  type FlowMarkerState,
+  type FlowStep,
+  type FlowStepStatus,
+  TAKEOVER_KINDS,
+  type TakeoverKind,
+} from "./flow/flow.ts";
+export { default as RulesSnippet } from "./reference/RulesSnippet.svelte";
+export type { RulesBlock } from "./reference/rules.ts";
+export { default as MediaViewer } from "./media/MediaViewer.svelte";
+export type { MediaItem, MediaKind } from "./media/media.ts";
+export { default as QrScanner } from "./media/QrScanner.svelte";
+export {
+  createNativeQrSource,
+  createWebQrSource,
+  QrError,
+  type QrFailure,
+  type QrScanOptions,
+  type QrSource,
+} from "./media/qr.ts";
+export { default as ReturnToGameBar } from "./session/ReturnToGameBar.svelte";
+export { default as LocationSharingPill } from "./session/LocationSharingPill.svelte";
+export {
+  RETURN_STATES,
+  type ReturnState,
+  SHARING_STATES,
+  type SharingState,
+} from "./session/session.ts";

@@ -16,9 +16,9 @@
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
-  import type { ActionSpec } from "../internal/actions.ts";
-  import GlyphButton from "../internal/GlyphButton.svelte";
+  import Button from "../actions/Button.svelte";
+  import { type ActionSpec, buttonVariant } from "../internal/actions.ts";
+  import IconButton from "../actions/IconButton.svelte";
   import { pixels } from "../overlays/anchored.ts";
   import Menu from "../overlays/Menu.svelte";
   import type { TextContent } from "../msg.ts";
@@ -141,9 +141,9 @@
   {#if actions.length > 0}
     <div class="swipe" bind:this={panel} inert={!swiped}>
       {#each actions as action, index (index)}
-        <ActionButton
+        <Button
           label={action.label}
-          variant={action.variant ?? "secondary"}
+          variant={buttonVariant(action.variant, "secondary")}
           disabled={action.disabled ?? false}
           onPress={() => press(action)}
         />
@@ -177,11 +177,10 @@
     {/if}
     {#if actions.length > 0}
       <span class={["more", touch && "quiet"]}>
-        <GlyphButton
+        <IconButton
           bind:element={menuButton}
           icon="ui.more"
           label={messages.ui.moreActions}
-          pressed={menuOpen}
           onPress={() => (menuOpen = !menuOpen)}
         />
       </span>

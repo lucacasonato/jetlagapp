@@ -62,7 +62,6 @@ The common list (see `overlays.spec.md`), and:
   on the danger tone (no haptics service yet).
 - Banner: screen reader check that an inserted banner is announced once.
 - EmptyState: illustration slot is untested with real art.
-- ErrorState: the busy retry shows no spinner yet. It uses the stand-in action
-  button; `Button` (DS-04a) replaces it and adds one.
-- The action button in these components is an internal stand-in for `Button`
-  (DS-04a). Swapping it changes `internal/ActionButton.svelte` only.
+- Actions in Banner, Toast, EmptyState and ErrorState are `Button` (DS-04a), and
+  the dismiss control is `IconButton`. The quiet variant takes the colour of the
+  tone surface. Contrast of both on every tone is part of the manual checks.

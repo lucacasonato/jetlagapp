@@ -28,6 +28,8 @@
     title: TextContent;
     children: Snippet;
     onDismiss?: (() => void) | undefined;
+    /** Width below which it becomes a sheet. 0 keeps it anchored on any width. */
+    compactBelow?: number;
   }
 
   let {
@@ -37,13 +39,12 @@
     title,
     children,
     onDismiss,
+    compactBelow = 600,
   }: Props = $props();
 
   const theme = getThemeContext();
   const messages = getMessagesContext();
 
-  /** Below this width (CSS pixels) the popover is a sheet. */
-  const COMPACT_WIDTH = 600;
   const DISTANCE = 8;
   const CLEARANCE = 8;
   let compact = $state(false);
@@ -53,7 +54,7 @@
   // Decide once per opening, from the width of the app root.
   $effect(() => {
     if (!open || !anchor) return;
-    compact = findHost(anchor).clientWidth < COMPACT_WIDTH;
+    compact = findHost(anchor).clientWidth < compactBelow;
   });
 
   $effect(() => {

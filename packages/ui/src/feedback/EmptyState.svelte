@@ -11,8 +11,8 @@
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
-  import type { ActionSpec } from "../internal/actions.ts";
+  import Button from "../actions/Button.svelte";
+  import { type ActionSpec, buttonVariant, noop } from "../internal/actions.ts";
   import type { TextContent } from "../msg.ts";
 
   interface Props {
@@ -59,15 +59,15 @@
   {#if action !== undefined || (variant === "locked" && onWhy !== undefined)}
     <div class="actions">
       {#if action !== undefined}
-        <ActionButton
+        <Button
           label={action.label}
-          variant={action.variant ?? "primary"}
+          variant={buttonVariant(action.variant, "primary")}
           disabled={action.disabled ?? false}
-          onPress={action.onPress}
+          onPress={action.onPress ?? noop}
         />
       {/if}
       {#if variant === "locked" && onWhy !== undefined}
-        <ActionButton label={messages.ui.why} variant="text" onPress={onWhy} />
+        <Button label={messages.ui.why} variant="tertiary" onPress={onWhy} />
       {/if}
     </div>
   {/if}

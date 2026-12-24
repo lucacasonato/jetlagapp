@@ -8,7 +8,7 @@
   import Disclosure from "../containers/Disclosure.svelte";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
+  import Button from "../actions/Button.svelte";
   import type { TextContent } from "../msg.ts";
 
   interface Props {
@@ -38,10 +38,10 @@
     {/if}
   </div>
   {#if onRetry !== undefined}
-    <ActionButton
+    <Button
       label={retryLabel ?? messages.ui.retry}
       variant="primary"
-      {busy}
+      loading={busy}
       onPress={onRetry}
     />
   {/if}

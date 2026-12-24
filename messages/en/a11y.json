@@ -6,5 +6,12 @@
   "a11y.avatar.online": "{$name}, online",
   "a11y.avatar.away": "{$name}, away",
   "a11y.avatar.offline": "{$name}, offline",
-  "a11y.chip.remove": "Remove {$name}"
+  "a11y.chip.remove": "Remove {$name}",
+  "a11y.flow.step": "Step {$current :integer} of {$total :integer}",
+  "a11y.flow.steps": "Steps",
+  "a11y.flow.stepLabel": ".input {$state :string} .match $state done {{{$title}, done}} current {{{$title}, current step}} error {{{$title}, needs attention}} * {{{$title}}}",
+  "a11y.coach.step": "{$current :integer} of {$total :integer}",
+  "a11y.media.position": "{$index :integer} of {$total :integer}",
+  "a11y.media.viewer": "Media viewer",
+  "a11y.scan.viewfinder": "Camera view for scanning a code"
 }

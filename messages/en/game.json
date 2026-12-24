@@ -1,0 +1,8 @@
+{
+  "game.returnBar.open": "Return to game",
+  "game.returnBar.live": "Live",
+  "game.returnBar.paused": "Paused",
+  "game.returnBar.resting": "Resting",
+  "game.returnBar.pendingQuestion": "Question waiting",
+  "game.returnBar.notDelivered": "Not delivered"
+}

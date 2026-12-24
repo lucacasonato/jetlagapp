@@ -6,7 +6,7 @@
   import { displayMessages, value } from "@jetlag/fixtures/messages";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
+  import Button from "../actions/Button.svelte";
   import Menu from "./Menu.svelte";
   import type { MenuEntry } from "./menu.ts";
   import Popover from "./Popover.svelte";
@@ -52,7 +52,7 @@
     </Tooltip>
   {:else}
     <span bind:this={anchor} class="anchor">
-      <ActionButton label={displayMessages.action.open} onPress={() => (open = !open)} />
+      <Button label={displayMessages.action.open} onPress={() => (open = !open)} />
     </span>
     <span data-testid="chosen"><Text msg={value(chosen)} /></span>
   {/if}
@@ -63,7 +63,7 @@
     <Stack gap="200">
       <Text msg={displayMessages.popover.title} role="bodyStrong" as="p" />
       <Text msg={displayMessages.popover.body} role="callout" tone="secondary" as="p" />
-      <ActionButton label={displayMessages.action.cancel} variant="text" onPress={() => (open = false)} />
+      <Button label={displayMessages.action.cancel} variant="tertiary" onPress={() => (open = false)} />
     </Stack>
   </Popover>
 {:else if kind === "menu"}

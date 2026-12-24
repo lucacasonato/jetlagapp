@@ -15,11 +15,16 @@ export const iconNames = [
   "ui.chevronRight",
   "ui.close",
   "ui.error",
+  "ui.eyeOff",
   "ui.info",
+  "ui.locationPin",
   "ui.lock",
   "ui.more",
   "ui.success",
-  "ui.warning"
+  "ui.torch",
+  "ui.warning",
+  "ui.zoomIn",
+  "ui.zoomOut"
 ] as const;
 export type IconName = (typeof iconNames)[number];
 
@@ -44,11 +49,16 @@ export const iconGroups = {
     "ui.chevronRight",
     "ui.close",
     "ui.error",
+    "ui.eyeOff",
     "ui.info",
+    "ui.locationPin",
     "ui.lock",
     "ui.more",
     "ui.success",
-    "ui.warning"
+    "ui.torch",
+    "ui.warning",
+    "ui.zoomIn",
+    "ui.zoomOut"
   ]
 } as const;
 export type IconGroup = keyof typeof iconGroups;

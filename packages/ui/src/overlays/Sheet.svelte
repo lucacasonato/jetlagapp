@@ -27,8 +27,8 @@
   import { getThemeContext } from "../context/theme.ts";
   import Text from "../foundations/Text.svelte";
   import Pressable from "../foundations/Pressable.svelte";
-  import ActionButton from "../internal/ActionButton.svelte";
-  import GlyphButton from "../internal/GlyphButton.svelte";
+  import Button from "../actions/Button.svelte";
+  import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import type { TextContent } from "../msg.ts";
   import {
@@ -333,14 +333,14 @@
         <Text msg={title} role="title3" as="h2" id={titleId} />
         <span class="header-actions">
           {#if blocking}
-            <ActionButton
-              variant="text"
+            <Button
+              variant="tertiary"
               label={peeked ? messages.ui.unpeek : messages.ui.peek}
               onPress={togglePeek}
             />
           {/if}
           {#if canDismiss}
-            <GlyphButton icon="ui.close" label={messages.ui.close} onPress={dismiss} />
+            <IconButton icon="ui.close" label={messages.ui.close} onPress={dismiss} />
           {/if}
         </span>
       </div>

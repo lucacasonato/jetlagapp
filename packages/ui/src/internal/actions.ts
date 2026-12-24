@@ -1,3 +1,4 @@
+import type { ButtonVariant } from "../actions/button.ts";
 import type { TextContent } from "../msg.ts";
 
 /**
@@ -20,3 +21,21 @@ export function leastDestructiveIndex(
   const safe = actions.findIndex((action) => action.variant !== "destructive");
   return safe >= 0 ? safe : 0;
 }
+
+/** The `Button` variant that draws an action of the given variant. */
+export function buttonVariant(
+  variant: ActionSpec["variant"] | undefined,
+  fallback: ButtonVariant,
+): ButtonVariant {
+  switch (variant) {
+    case undefined:
+      return fallback;
+    case "text":
+      return "tertiary";
+    default:
+      return variant;
+  }
+}
+
+/** For actions that were given no handler. */
+export function noop(): void {}
