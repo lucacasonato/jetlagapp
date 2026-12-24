@@ -1,0 +1,50 @@
+<script module lang="ts">
+  import { defineMeta } from "@storybook/svelte-vite";
+  import Sheet from "./Sheet.svelte";
+  import SheetDemo from "./SheetDemo.svelte";
+
+  const { Story } = defineMeta({
+    title: "Overlays/Sheet",
+    component: Sheet,
+    parameters: { status: "beta" },
+    args: { size: "medium" },
+    argTypes: {
+      size: { control: "radio", options: ["fit", "medium", "large", "full"] },
+    },
+  });
+</script>
+
+<!-- Closed, with the button that opens it. The interaction tests start here. -->
+<Story name="Trigger">
+  {#snippet template(args)}
+    <SheetDemo {...args} />
+  {/snippet}
+</Story>
+
+<!-- Open at the medium detent, with the large detent above it. The visual baseline. -->
+<Story name="Open">
+  {#snippet template(args)}
+    <SheetDemo initiallyOpen {...args} />
+  {/snippet}
+</Story>
+
+<!-- Fits its content. -->
+<Story name="Fit">
+  {#snippet template()}
+    <SheetDemo initiallyOpen size="fit" paragraphs={1} />
+  {/snippet}
+</Story>
+
+<!-- Blocking: it cannot be dismissed. "Peek" lowers it to the header. -->
+<Story name="Blocking">
+  {#snippet template()}
+    <SheetDemo initiallyOpen blocking />
+  {/snippet}
+</Story>
+
+<!-- Persistent: not modal, no scrim, three detents. The page behind stays usable. -->
+<Story name="Persistent">
+  {#snippet template()}
+    <SheetDemo initiallyOpen persistent />
+  {/snippet}
+</Story>

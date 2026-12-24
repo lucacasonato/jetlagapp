@@ -45,9 +45,8 @@ describe("icon pipeline", () => {
 
   test("sprite has one symbol per icon", () => {
     const sprite = built.files.get("icons/sprite.svg")!;
-    expect(sprite.match(/<symbol /g)).toHaveLength(
-      CATEGORIES.length + CARDS.length,
-    );
+    // One file per icon, plus the sprite itself.
+    expect(sprite.match(/<symbol /g)).toHaveLength(built.files.size - 1);
     expect(sprite).toContain('id="wp-icon-category-matching"');
   });
 

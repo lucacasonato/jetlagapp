@@ -43,13 +43,15 @@ test("every built-in default text is resolved from its key", () => {
 });
 
 test("every built-in default text key is in the source catalog", () => {
-  const common: Record<string, string> = JSON.parse(
-    readFileSync(
-      new URL("../../../../messages/en/common.json", import.meta.url),
-      "utf8",
-    ),
-  );
+  const read = (file: string): Record<string, string> =>
+    JSON.parse(
+      readFileSync(
+        new URL(`../../../../messages/en/${file}`, import.meta.url),
+        "utf8",
+      ),
+    );
+  const catalog = { ...read("common.json"), ...read("a11y.json") };
   for (const key of Object.values(UI_MESSAGE_KEYS)) {
-    expect(common[key], key).toBeTypeOf("string");
+    expect(catalog[key], key).toBeTypeOf("string");
   }
 });

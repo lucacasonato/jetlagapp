@@ -43,7 +43,7 @@
 
 {@render children()}
 
-<div class="regions">
+<div class="regions" data-wp-live>
   <LiveRegion politeness="polite">
     {#each polite as item (item.id)}
       <span>{item.text}</span>

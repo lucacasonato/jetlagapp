@@ -19,6 +19,20 @@ export interface MessageCatalog {
  * Add an entry here when a component needs a default label.
  */
 export const UI_MESSAGE_KEYS = {
+  /** Display, feedback and containers (DS-04b). */
+  close: "common.action.close",
+  dismiss: "common.action.dismiss",
+  remove: "common.action.remove",
+  retry: "common.action.retry",
+  details: "common.action.details",
+  why: "common.action.why",
+  moreActions: "common.action.moreActions",
+  peek: "common.sheet.peek",
+  unpeek: "common.sheet.unpeek",
+  expandSheet: "a11y.sheet.expand",
+  collapseSheet: "a11y.sheet.collapse",
+  breadcrumbs: "a11y.breadcrumbs.label",
+  notifications: "a11y.toast.region",
   /** Announced for an element that is busy. */
   loading: "common.state.loading",
 } as const;

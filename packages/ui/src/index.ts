@@ -108,6 +108,54 @@ export {
 } from "./format/formatters.ts";
 export { type Formatters, getFormatters } from "./format/context.ts";
 
+// Display, feedback, containers and overlays (DS-04b)
+export { default as Avatar } from "./display/Avatar.svelte";
+export { default as Badge } from "./display/Badge.svelte";
+export { default as Chip } from "./display/Chip.svelte";
+export { default as Tag } from "./display/Tag.svelte";
+export { default as Spinner } from "./display/Spinner.svelte";
+export { default as Skeleton } from "./display/Skeleton.svelte";
+export { default as ProgressBar } from "./display/ProgressBar.svelte";
+export { default as ProgressRing } from "./display/ProgressRing.svelte";
+export { default as KeyValue } from "./display/KeyValue.svelte";
+export { default as Banner } from "./feedback/Banner.svelte";
+export { default as Toast } from "./feedback/Toast.svelte";
+export { default as ToastHost } from "./feedback/ToastHost.svelte";
+export { default as EmptyState } from "./feedback/EmptyState.svelte";
+export { default as ErrorState } from "./feedback/ErrorState.svelte";
+export {
+  createToasts,
+  getToasts,
+  type ToastInput,
+  type ToastItem,
+  type Toasts,
+} from "./feedback/toasts.ts";
+export { FEEDBACK_TONES, type FeedbackTone } from "./feedback/tone.ts";
+export { default as Card } from "./containers/Card.svelte";
+export { default as List } from "./containers/List.svelte";
+export { default as ListSection } from "./containers/ListSection.svelte";
+export { default as ListItem } from "./containers/ListItem.svelte";
+export { default as Divider } from "./containers/Divider.svelte";
+export { default as Disclosure } from "./containers/Disclosure.svelte";
+export { default as Accordion } from "./containers/Accordion.svelte";
+export { default as Tabs } from "./containers/Tabs.svelte";
+export { default as Breadcrumbs } from "./containers/Breadcrumbs.svelte";
+export { default as Dialog } from "./overlays/Dialog.svelte";
+export type { DialogAction } from "./overlays/dialog.ts";
+export { default as Sheet } from "./overlays/Sheet.svelte";
+export { default as Popover } from "./overlays/Popover.svelte";
+export { default as Menu } from "./overlays/Menu.svelte";
+export type { MenuEntry, MenuItem } from "./overlays/menu.ts";
+export { default as Tooltip } from "./overlays/Tooltip.svelte";
+export {
+  type Detent,
+  DETENTS,
+  SHEET_SIZES,
+  type SheetSize,
+} from "./overlays/detents.ts";
+export { dismissTopLayer } from "./overlays/layers.ts";
+export type { ActionSpec } from "./internal/actions.ts";
+
 // Gallery status
 export {
   COMPONENT_STATUSES,

@@ -1,0 +1,179 @@
+<!--
+  Contextual content anchored to an element (04 §5.3). It is not modal:
+  focus moves in when it opens, Escape or a press outside closes it, tabbing
+  out of it closes it too, and focus goes back to the anchor.
+
+  In a window narrower than 600 px it becomes a sheet, which is easier to
+  reach and read on a phone. The title names the popover for assistive
+  technology and is the sheet's heading.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { getThemeContext } from "../context/theme.ts";
+  import type { TextContent } from "../msg.ts";
+  import { pixels, trackPosition } from "./anchored.ts";
+  import { focusables } from "./focus.ts";
+  import { findHost } from "./layers.ts";
+  import Overlay from "./Overlay.svelte";
+  import { parsePlacement, type Side } from "./position.ts";
+  import Sheet from "./Sheet.svelte";
+  import { getMessagesContext } from "../context/messages.ts";
+
+  interface Props {
+    open?: boolean;
+    /** The element it points at. Usually the button that opened it. */
+    anchor: HTMLElement | undefined;
+    /** `bottom-start`, `top`, `end` and the like. Start and end follow the text direction. */
+    placement?: string;
+    title: TextContent;
+    children: Snippet;
+    onDismiss?: (() => void) | undefined;
+  }
+
+  let {
+    open = $bindable(false),
+    anchor,
+    placement = "bottom-start",
+    title,
+    children,
+    onDismiss,
+  }: Props = $props();
+
+  const theme = getThemeContext();
+  const messages = getMessagesContext();
+
+  /** Below this width (CSS pixels) the popover is a sheet. */
+  const COMPACT_WIDTH = 600;
+  const DISTANCE = 8;
+  const CLEARANCE = 8;
+  let compact = $state(false);
+  let panel = $state<HTMLElement>();
+  let position = $state<{ x: number; y: number; side: Side }>();
+
+  // Decide once per opening, from the width of the app root.
+  $effect(() => {
+    if (!open || !anchor) return;
+    compact = findHost(anchor).clientWidth < COMPACT_WIDTH;
+  });
+
+  $effect(() => {
+    if (!open || compact || !panel || !anchor) return;
+    return trackPosition({
+      anchor,
+      floating: panel,
+      placement: parsePlacement(placement),
+      rtl: theme.dir === "rtl",
+      distance: DISTANCE,
+      clearance: CLEARANCE,
+      onPosition: (result) => (position = result),
+    });
+  });
+
+  function dismiss(): void {
+    open = false;
+    onDismiss?.();
+  }
+
+  function focusout(event: FocusEvent): void {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node)) return;
+    if (panel?.contains(next) || anchor?.contains(next)) return;
+    dismiss();
+  }
+
+  // Tab past either end closes it and focus goes back to the anchor, so the
+  // next Tab carries on from the trigger.
+  function keydown(event: KeyboardEvent): void {
+    if (event.key !== "Tab" || !panel) return;
+    const items = focusables(panel);
+    const edge = event.shiftKey ? items[0] : items[items.length - 1];
+    if (items.length === 0 || document.activeElement === edge) {
+      event.preventDefault();
+      dismiss();
+    }
+  }
+</script>
+
+{#if compact}
+  <Sheet bind:open {title} size="fit" {onDismiss}>{@render children()}</Sheet>
+{:else}
+  <Overlay
+    {open}
+    tier="popup"
+    onEscape={dismiss}
+    onOutsidePress={dismiss}
+    inside={() => [anchor]}
+  >
+    {#snippet content(state)}
+      <!-- Focus leaving the popover closes it. The anchor keeps focus control. -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div
+        class="popover"
+        bind:this={panel}
+        role="dialog"
+        aria-label={messages.resolve(title)}
+        data-overlay-panel
+        data-look={theme.look}
+        data-state={state.closing ? "closing" : "open"}
+        data-side={position?.side}
+        data-placed={position !== undefined}
+        tabindex="-1"
+        style:--wp-float-x={position === undefined ? undefined : pixels(position.x)}
+        style:--wp-float-y={position === undefined ? undefined : pixels(position.y)}
+        onfocusout={focusout}
+        onkeydown={keydown}
+      >
+        {@render children()}
+      </div>
+    {/snippet}
+  </Overlay>
+{/if}
+
+<style>
+  .popover {
+    position: absolute;
+    inset-block-start: 0;
+    left: 0;
+    translate: var(--wp-float-x, 0) var(--wp-float-y, 0);
+    box-sizing: border-box;
+    max-inline-size: min(22rem, 100%);
+    padding: var(--wp-space-400);
+    border-radius: var(--wp-radius-lg);
+    background: var(--wp-sys-surface-raised);
+    color: var(--wp-sys-text-primary);
+    box-shadow: var(--wp-elevation-3-shadow);
+    outline: none;
+    pointer-events: auto;
+    animation: popover-in var(--wp-motion-duration-fast) var(--wp-motion-easing-out) both;
+  }
+
+  .popover[data-placed="false"] {
+    /* Not visibility: hidden, which would stop it taking focus on open. */
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .popover[data-state="closing"] {
+    animation: popover-out var(--wp-motion-duration-fast) var(--wp-motion-easing-exit) both;
+  }
+
+  :global([data-theme="sunlight"]) .popover {
+    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-strong);
+  }
+
+  .popover[data-look="ios"] {
+    border-radius: var(--wp-radius-xl);
+  }
+
+  @keyframes popover-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes popover-out {
+    to {
+      opacity: 0;
+    }
+  }
+</style>

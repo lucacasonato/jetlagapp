@@ -9,7 +9,17 @@ export const iconNames = [
   "category.photo",
   "category.radar",
   "category.tentacle",
-  "category.thermometer"
+  "category.thermometer",
+  "ui.check",
+  "ui.chevronDown",
+  "ui.chevronRight",
+  "ui.close",
+  "ui.error",
+  "ui.info",
+  "ui.lock",
+  "ui.more",
+  "ui.success",
+  "ui.warning"
 ] as const;
 export type IconName = (typeof iconNames)[number];
 
@@ -27,6 +37,18 @@ export const iconGroups = {
     "category.radar",
     "category.tentacle",
     "category.thermometer"
+  ],
+  "ui": [
+    "ui.check",
+    "ui.chevronDown",
+    "ui.chevronRight",
+    "ui.close",
+    "ui.error",
+    "ui.info",
+    "ui.lock",
+    "ui.more",
+    "ui.success",
+    "ui.warning"
   ]
 } as const;
 export type IconGroup = keyof typeof iconGroups;

@@ -91,3 +91,6 @@ export const deadlineAnnouncement = (
 /** The pending-questions line of the demo screen. */
 export const pendingQuestions = (count: number): FixtureRef =>
   ref("fixture.screen.pending", { count });
+
+// Fixtures for the display, feedback and container components (DS-04b).
+export { displayMessages } from "./messages-display.ts";

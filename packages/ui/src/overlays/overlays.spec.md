@@ -1,0 +1,138 @@
+# Overlays: Dialog, Sheet, Popover, Menu, Tooltip
+
+04 §5.3. Status: `beta`. Everything here is a layer over the app (except the
+persistent Sheet and the Tooltip description). Layers are not rendered in place:
+`Overlay` (internal) moves them into the app root (the outermost `.wp-root`),
+which is `position: relative`, so they stay inside a gallery device frame and
+inside the real app window alike.
+
+## Shared behaviour (`Overlay`, `layers.ts`, `focus.ts`)
+
+- **Inert background.** A modal layer sets `inert` on everything else in the app
+  root, so the focus order and the accessibility tree hold only the layer. Live
+  regions (`data-wp-live`: the Announcer and the toasts) stay active, so
+  announcements still arrive.
+- **Focus in.** Focus moves to the element marked `data-initial-focus`, else the
+  first focusable element, else the panel.
+- **Focus trap.** Tab from the last control goes to the first, Shift+Tab the
+  other way. Between the ends the browser moves focus as usual.
+- **Focus out.** On close, focus returns to what had it when the layer opened,
+  if that is still in the page.
+- **Escape and back.** Escape goes to the top layer only. `dismissTopLayer()`
+  does the same for the Android back button and the iOS dismiss gesture (the
+  navigation task wires it).
+- **Stacking.** `popup` layers (Popover, Menu, Tooltip) sit above `overlay`
+  layers (Dialog, Sheet), and toasts above both.
+- **Motion.** A layer stays mounted until its exit animation has finished. All
+  durations are motion tokens, which are `0ms` with reduced motion, so a layer
+  then closes at once.
+- **Looks.** Each component reads the look from the theme context and sets
+  `data-look` on its own root, so the nearest `LookProvider` wins.
+
+## Dialog
+
+`open` (bindable), `title`, `body`, `children` (extra content), `actions`
+(`{ label, onPress, variant, cancel, keepOpen, disabled }`), `destructive`,
+`dismissible`, `onDismiss`.
+
+- States: opening, open, closing.
+- Focus starts on the least destructive action: the one marked `cancel`, else
+  the first that is not `destructive`.
+- `destructive` makes it an `alertdialog` and adds a warning icon.
+- An action closes the dialog after its `onPress`, unless `keepOpen`.
+- Escape and a press on the scrim dismiss it unless `dismissible` is off.
+- iOS: a narrow alert, centred text, stacked full-width actions. Android and
+  web: a card with the actions at the end.
+
+## Sheet
+
+`open`, `title`, `size` (`fit`, `medium`, `large`, `full`), `detents`, `detent`
+(bindable), `dismissible`, `blocking`, `persistent`, `header`, `children`,
+`onDismiss`.
+
+- **Detents** are the heights it rests at: `peek` (the header), `fit` (the
+  content, at most the large height), `medium` (50%), `large` (85%), `full`.
+  `size` picks the default set: fit gives `fit`; medium gives `medium` and
+  `large`; large and full give themselves. A persistent sheet adds `peek`.
+- **Drag** on the header or the grabber moves the sheet and settles on the
+  nearest detent; a flick carries it to the next. A drag below the lowest detent
+  dismisses it when it can be dismissed (`detents.ts`, unit tested).
+- **Without a drag.** The grabber is a button ("Expand sheet", "Collapse
+  sheet"): Enter and Space step up, and back to the lowest from the top; the
+  arrow keys step either way. The close button is there whenever the sheet can
+  be dismissed. Escape closes.
+- **Kinds.** Modal (default): scrim, inert background, trap. `blocking`: modal
+  and not dismissible, with "Peek" lowering it to the header and "Show"
+  restoring it; while peeked it is not modal and the page behind works.
+  `persistent`: not a layer, drawn over its positioned parent, no scrim, Escape
+  lowers it (or closes it when `dismissible`).
+- **Wide windows** (52 rem and up): a side panel at the end edge, no detents, no
+  grabber.
+- A body that scrolls is focusable, so the keyboard can scroll it. A peeked
+  sheet's body is inert.
+
+## Popover
+
+`open`, `anchor`, `placement` (`bottom-start`, `top`, `end`, ...), `title`
+(names it), `children`, `onDismiss`.
+
+- Not modal. Focus moves in; Escape, a press outside, or Tab past either end
+  closes it and focus goes back to the anchor.
+- Placed with `position.ts` (flips to the other side when it does not fit and
+  stays inside the app root; start and end follow the text direction).
+- Below 600 px it renders as a `fit` Sheet.
+
+## Menu
+
+`open`, `anchor`, `label`, `items` (items, `group`s with a label, `divider`s),
+`placement`, `onSelect(id)`, `onDismiss`. An item has `label`, `icon`,
+`destructive`, `disabled` and `checked` (makes it a checkbox).
+
+- ARIA menu pattern: focus on the first item; ArrowUp/Down (wrapping), Home,
+  End; typing letters jumps to the next item that starts with them
+  (`typeahead.ts`, unit tested); Enter and Space choose; Escape and Tab close.
+- A disabled item stays reachable (`aria-disabled`) and does nothing.
+- Destructive items use the danger tone and keep their text label.
+- The data form of `items` is what the native menu on iOS and Android takes
+  through the bridge (03 §3.5).
+
+## Tooltip
+
+`content`, `placement`, `children({ describedby })`.
+
+- The text is the control's description at all times (a visually hidden element
+  referenced by `aria-describedby`), so the bubble is hidden from assistive
+  technology.
+- The bubble shows on keyboard focus (not on a click), on hover after 400 ms,
+  and on a long press (500 ms). Escape hides it. It stays while the pointer is
+  on it (WCAG 1.4.13).
+
+## Haptics
+
+None yet: the haptics service is not built (TODO when it lands). Candidates:
+detent snap, destructive confirm.
+
+## Message keys
+
+`common.action.close`, `common.sheet.peek`, `common.sheet.unpeek`,
+`a11y.sheet.expand`, `a11y.sheet.collapse`. Dialog, Popover, Menu and Tooltip
+text comes from props.
+
+## Remaining for `stable`
+
+Common to all: 310% font scale check; VoiceOver and TalkBack passes with the
+transcript recorded; greyscale and CVD review; on-device check in the iOS and
+Android Capacitor shells; design review and do/don't docs; copy review of the
+message keys (all `draft`); performance budget; visual baselines (generated in
+CI, not committed from here).
+
+Specific:
+
+- Dialog: on-device check of the iOS alert and Android dialog looks; hold-to-
+  confirm alternative flow with `HoldToConfirm` (DS-04a) once it exists.
+- Sheet: on-device drag feel and detent heights against UIKit and Material
+  sheets; safe-area inset below the sheet (needs the shell values); the
+  side-panel threshold on real tablets; haptics on detent snap.
+- Popover: on-device check of the sheet fallback; positioning near the keyboard.
+- Menu: bridge-presented native menus (03 §3.5) are not built here.
+- Tooltip: long press on a real touch screen.
