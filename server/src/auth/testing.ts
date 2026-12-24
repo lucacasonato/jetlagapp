@@ -8,6 +8,7 @@ import type { IdentityProvider } from "../drivers/identity.ts";
 import { MemoryMailer } from "../drivers/mailer.ts";
 import { Logger } from "../log.ts";
 import { type Auth, createAuth, type SignInOptions } from "./mod.ts";
+import type { StepUpMethod } from "@jetlag/api";
 import type { DeviceInfo, IssuedSession } from "./sessions.ts";
 
 /** Two keys, so tests can rotate. Not secret. */
@@ -65,7 +66,11 @@ export function createTestAuth(
   return { storage, clock, auth, logger, logs, mailer };
 }
 
-/** Creates a user and signs them in on a new device. */
+/**
+ * Creates a user and signs them in on a new device. Like the email and
+ * passkey sign-ins, the session counts as freshly authenticated unless
+ * `strongAuth` is `null` (social sign-in).
+ */
 export async function signIn(
   test: Pick<TestAuth, "auth">,
   options: {
@@ -73,6 +78,7 @@ export async function signIn(
     displayName?: string;
     verified?: boolean;
     device?: Partial<DeviceInfo>;
+    strongAuth?: StepUpMethod | null;
   } = {},
 ): Promise<IssuedSession> {
   const userId = options.userId ?? test.auth.accounts.createUser({
@@ -80,8 +86,10 @@ export async function signIn(
     locale: "en",
     verified: options.verified ?? true,
   });
-  return await test.auth.sessions.createSession(userId, {
-    platform: "ios",
-    ...options.device,
-  });
+  return await test.auth.sessions.createSession(
+    userId,
+    { platform: "ios", ...options.device },
+    {},
+    options.strongAuth === null ? undefined : options.strongAuth ?? "email",
+  );
 }

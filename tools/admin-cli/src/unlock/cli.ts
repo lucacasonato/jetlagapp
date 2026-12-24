@@ -6,8 +6,8 @@
 //   retire    takes entries out of use. With --whole, switches the edition off.
 //   activate  puts retired entries back. With --whole, switches the edition on.
 //
-// Admin auth is a bearer token in JETLAG_ADMIN_TOKEN until the device-code
-// flow of the admin task exists.
+// Sign in first with `deno task admin login` (device code, approved by an
+// admin in the app or web).
 import { parseArgs } from "node:util";
 import type { ImportReport, Position } from "@jetlag/api";
 import { type CliDeps, clientFor, reportFailure } from "../common.ts";
@@ -40,7 +40,7 @@ options
   --reason <text>   reason for retire
   --whole           retire and activate act on the edition, not on entries
 
-The admin token is read from JETLAG_ADMIN_TOKEN.`;
+Sign in first: deno task admin login --env <name>`;
 
 const MAX_LISTED = 50;
 
@@ -160,7 +160,7 @@ export async function run(args: string[], deps: CliDeps): Promise<number> {
       if (check.errors > 0 || check.edition === null) return 1;
       if (command === "validate") return 0;
 
-      const client = clientFor(deps, values);
+      const client = await clientFor(deps, values);
       if (client === null) return 2;
       const preview = await client.importBank(check.edition, check.rows, true);
       printReport(deps, preview, file!, check.fileLines);
@@ -178,7 +178,7 @@ export async function run(args: string[], deps: CliDeps): Promise<number> {
     }
 
     // retire, activate
-    const client = clientFor(deps, values);
+    const client = await clientFor(deps, values);
     if (client === null) return 2;
     const active = command === "activate";
     if (values.whole) {

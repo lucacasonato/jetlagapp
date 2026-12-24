@@ -13,6 +13,8 @@ export type AuditKind =
   | "passkey.registered"
   | "passkey.signed_in"
   | "passkey.failed"
+  | "passkey.step_up"
+  | "email.step_up"
   | "rate_limit.hit";
 
 export function writeAudit(

@@ -1,7 +1,15 @@
 // Policy enforcement (05 §4.5). The policy of a route is data in the contract.
 // `enforcePolicy` runs for every request before the route's own code, from the
 // root middleware in `implement.ts`.
-import type { AdminScope, Policy, PolicyKind, RouteInfo } from "@jetlag/api";
+import {
+  type AdminScope,
+  type Policy,
+  type PolicyKind,
+  type RouteInfo,
+  STEP_UP_MAX_AGE,
+  STEP_UP_METHODS,
+} from "@jetlag/api";
+import { STEP_UP_WINDOW } from "../auth/sessions.ts";
 import type {
   ApiContext,
   ApiServices,
@@ -41,14 +49,41 @@ export function assertPoliciesEnforceable(
   if (bad.length > 0) throw new PolicyConfigError(bad);
 }
 
-function requireUser(principal: Principal | null): UserPrincipal {
+function requireUser(
+  principal: Principal | null,
+  allowAdminSession = false,
+): UserPrincipal {
   if (principal === null) throw problem("auth.unauthenticated");
   if (principal.kind !== "user") throw problem("auth.forbidden");
+  // The admin CLI session reaches admin routes and nothing else.
+  if (!allowAdminSession && principal.sessionScope === "admin") {
+    throw problem("auth.forbidden");
+  }
   return principal;
 }
 
-function requireVerifiedUser(principal: Principal | null): UserPrincipal {
-  const user = requireUser(principal);
+/**
+ * Needs a passkey or email-code sign-in from the last `STEP_UP_MAX_AGE`. The
+ * policy runs before the idempotency check, so the client can sign in again
+ * and retry the request with the same key.
+ */
+function requireStepUp(user: UserPrincipal, now: Temporal.Instant): void {
+  if (
+    user.strongAuthAt !== null &&
+    Temporal.Instant.compare(user.strongAuthAt.add(STEP_UP_WINDOW), now) > 0
+  ) {
+    return;
+  }
+  throw problem("auth.step_up_required", {
+    params: { maxAge: STEP_UP_MAX_AGE, methods: STEP_UP_METHODS.join(",") },
+  });
+}
+
+function requireVerifiedUser(
+  principal: Principal | null,
+  allowAdminSession = false,
+): UserPrincipal {
+  const user = requireUser(principal, allowAdminSession);
   if (!user.emailVerified) throw problem("auth.email_unverified");
   return user;
 }
@@ -83,8 +118,18 @@ async function checkRate(
   }
 }
 
-function requireAdminScope(user: UserPrincipal, scope: AdminScope): void {
-  if (!user.adminScopes.includes(scope)) throw problem("auth.forbidden");
+function requireAdminScope(
+  user: UserPrincipal,
+  scope: AdminScope | "any",
+  now: Temporal.Instant,
+): void {
+  const has = scope === "any"
+    ? user.adminScopes.length > 0
+    : user.adminScopes.includes(scope);
+  if (!has) throw problem("auth.forbidden");
+  // The CLI session was minted by an approval that was a step-up, and it
+  // ends after a few hours.
+  if (user.sessionScope === "user") requireStepUp(user, now);
 }
 
 /** Throws a problem unless the viewer may call a route with this policy. */
@@ -103,6 +148,9 @@ export async function enforcePolicy(
     case "user": {
       const user = requireVerifiedUser(principal);
       requireEntitlement(user, policy.entitlement);
+      if (policy.stepUp === true) {
+        requireStepUp(user, services.clock.now());
+      }
       return;
     }
     case "unverifiedUser":
@@ -139,7 +187,11 @@ export async function enforcePolicy(
       return;
     }
     case "admin": {
-      requireAdminScope(requireVerifiedUser(principal), policy.scope);
+      requireAdminScope(
+        requireVerifiedUser(principal, true),
+        policy.scope,
+        services.clock.now(),
+      );
       return;
     }
     case "scopedToken": {

@@ -1,6 +1,7 @@
 // Fake words only. Real bank content never goes into the repo.
 import { assert, assertEquals, assertFalse, assertMatch } from "@std/assert";
 import { assertSecureUrl, uuidV7 } from "./client.ts";
+import type { StoredLogin, TokenStore } from "../auth/store.ts";
 import { type CliDeps, run } from "./cli.ts";
 import { parseBank, parseCsv, parsePositions } from "./files.ts";
 
@@ -30,9 +31,27 @@ interface Call {
   body: Record<string, unknown>;
 }
 
-function setup(files: Record<string, string>, env: Record<string, string> = {
-  JETLAG_ADMIN_TOKEN: "tok_test",
-}) {
+const NOW = Temporal.Instant.from("2026-12-23T10:00:00Z");
+const SESSION: StoredLogin = {
+  accessToken: "tok_test",
+  accessExpiresAt: "2026-12-23T14:00:00Z",
+  scopes: ["unlock"],
+};
+
+/** Keeps the same login for every server, or none. */
+function memoryStore(login: StoredLogin | null): TokenStore {
+  return {
+    get: () => Promise.resolve(login),
+    set: () => Promise.resolve("file"),
+    delete: () => Promise.resolve(),
+  };
+}
+
+function setup(
+  files: Record<string, string>,
+  env: Record<string, string> = {},
+  session: StoredLogin | null = SESSION,
+) {
   const out: string[] = [];
   const err: string[] = [];
   const calls: Call[] = [];
@@ -44,6 +63,9 @@ function setup(files: Record<string, string>, env: Record<string, string> = {
         ? Promise.reject(new Deno.errors.NotFound())
         : Promise.resolve(new TextEncoder().encode(text));
     },
+    tokens: memoryStore(session),
+    now: () => NOW,
+    sleep: () => Promise.resolve(),
     fetch: (input, init) => {
       const headers = new Headers(init?.headers);
       const body = JSON.parse(String(init?.body));
@@ -300,15 +322,30 @@ Deno.test("import shows the diff and needs --yes to apply", async () => {
   );
 });
 
-Deno.test("the token, the URL and https are required", async () => {
-  const noToken = setup(files, {});
+Deno.test("a session, the URL and https are required", async () => {
+  const noSession = setup(files, {}, null);
   assertEquals(
     await run(
       [...base, "diff", "--edition", "test-en-1", "bank.csv"],
-      noToken.deps,
+      noSession.deps,
     ),
     2,
   );
+  assertMatch(noSession.err.join("\n"), /not signed in.*admin login/);
+  assertEquals(noSession.calls, []);
+  const ended = setup(files, {}, {
+    ...SESSION,
+    accessExpiresAt: "2026-12-23T09:59:59Z",
+  });
+  assertEquals(
+    await run(
+      [...base, "diff", "--edition", "test-en-1", "bank.csv"],
+      ended.deps,
+    ),
+    2,
+  );
+  assertMatch(ended.err.join("\n"), /session has ended/);
+  assertEquals(ended.calls, []);
   const noUrl = setup(files);
   assertEquals(
     await run(
@@ -328,7 +365,6 @@ Deno.test("the token, the URL and https are required", async () => {
   assertMatch(noUrl.err.join("\n"), /JETLAG_ADMIN_URL_STAGING/);
 
   const plain = setup(files, {
-    JETLAG_ADMIN_TOKEN: "tok",
     JETLAG_ADMIN_URL_STAGING: "http://staging.example",
   });
   assertEquals(
@@ -349,7 +385,6 @@ Deno.test("the token, the URL and https are required", async () => {
   assertEquals(plain.calls, []);
 
   const staging = setup(files, {
-    JETLAG_ADMIN_TOKEN: "tok",
     JETLAG_ADMIN_URL_STAGING: "https://staging.example",
   });
   await run(

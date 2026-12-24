@@ -17,7 +17,12 @@ export interface UserPrincipal {
   deviceId: string | null;
   emailVerified: boolean;
   entitlements: readonly Entitlement[];
+  /** Active `admin_users` scopes, read on every request. */
   adminScopes: readonly AdminScope[];
+  /** `admin` is the session of the admin CLI: admin routes only. */
+  sessionScope: "user" | "admin";
+  /** The last passkey or email-code sign-in of the session (05 §5.4). */
+  strongAuthAt: Temporal.Instant | null;
 }
 
 /** A token that only reaches one game's upload routes (location, courier). */

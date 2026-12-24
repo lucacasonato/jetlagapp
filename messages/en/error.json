@@ -6,6 +6,7 @@
   "error.auth.link_invalid": "This link has expired or was already used. Ask for a new code.",
   "error.auth.passkey_invalid": "The passkey could not be checked. Try again or use an email code.",
   "error.auth.refresh_invalid": "You were signed out. Sign in again.",
+  "error.auth.step_up_required": "For your security, confirm it is you first. Use your passkey or an email code, then try again.",
   "error.device.not_found": "This device is no longer signed in to your account.",
   "error.invite.invalid": "This invite does not work. It may have expired or been reset. Ask for a new one.",
   "error.invite.limit": "This room has too many active invites. Revoke one first.",

@@ -127,3 +127,51 @@ export const passkeyRoutes = {
     errors: problemErrors("auth.passkey_invalid"),
   }),
 };
+
+/** Output of the step-up routes: until when the session counts as fresh. */
+const zStepUp = z.object({ validUntil: zInstant });
+
+/**
+ * Re-authentication of a signed-in user (05 §5.4). The ceremonies are the
+ * sign-in ones: ask for an email code with `/auth/email/start` or passkey
+ * options with `/auth/passkey/authenticate/options`, then send the answer
+ * here. The session stays the same. Social sign-in is not a method.
+ */
+export const stepUpRoutes = {
+  email: route({
+    method: "POST",
+    path: "/v1/auth/step-up/email",
+    summary: "Prove a fresh sign-in with the emailed code or link token",
+    tags: ["auth"],
+    policy: { kind: "user", verified: true, rateLimit: "user.default" },
+    // A replayed answer would not renew anything.
+    noIdempotency: true,
+    input: z.object({
+      challengeId: z.string().max(64),
+      code: zEmailCode.optional(),
+      linkToken: z.string().max(200).optional(),
+    }).refine((v) => (v.code === undefined) !== (v.linkToken === undefined), {
+      message: "send either code or linkToken",
+    }),
+    output: zStepUp,
+    errors: problemErrors(
+      "auth.code_invalid",
+      "auth.code_expired",
+      "rate_limit.exceeded",
+    ),
+  }),
+  passkey: route({
+    method: "POST",
+    path: "/v1/auth/step-up/passkey",
+    summary: "Prove a fresh sign-in with a passkey of the signed-in account",
+    tags: ["auth"],
+    policy: { kind: "user", verified: true, rateLimit: "user.default" },
+    noIdempotency: true,
+    input: z.object({
+      challengeId: z.string().max(64),
+      response: zWebAuthnJson,
+    }),
+    output: zStepUp,
+    errors: problemErrors("auth.passkey_invalid"),
+  }),
+};

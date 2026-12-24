@@ -6,7 +6,7 @@
 //                revealed seed.
 //   verify-geo   asks the server to recompute its logged geo answers.
 //
-// All three only read. The admin token is read from JETLAG_ADMIN_TOKEN.
+// All three only read. Sign in first with `deno task admin login`.
 import { parseArgs } from "node:util";
 import type { Json } from "./codec.ts";
 import { AdminApiError } from "../unlock/client.ts";
@@ -29,7 +29,7 @@ options
   --seed-file <path>  verify-seed: a file with the seed in hex, instead of
                       asking the server (never pass a seed on the command line)
 
-The admin token is read from JETLAG_ADMIN_TOKEN.`;
+Sign in first: deno task admin login --env <name>`;
 
 export interface GameCliDeps extends CliDeps {
   /** Machines to refold with. Defaults to the rules package's. */
@@ -70,7 +70,7 @@ export async function runGame(
   }
   const { values } = parsed;
   try {
-    const client = clientFor(deps, values);
+    const client = await clientFor(deps, values);
     if (client === null) return 2;
     const game = await client.game(gameId);
 

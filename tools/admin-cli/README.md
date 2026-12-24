@@ -1,22 +1,81 @@
 # Admin CLI
 
-`deno task admin <group> <command>`. Two groups: `unlock` (05 §6.6) and `game`
-(replay and verification). Both talk to the admin API of one server. Validation
-of bank files runs on this machine; everything else is a request.
+`deno task admin <login|logout|unlock|game>`. Two command groups: `unlock` (05
+§6.6) and `game` (replay and verification). Both talk to the admin API of one
+server. Validation of bank files runs on this machine; everything else is a
+request.
 
-## Setup
+```
+deno task admin login  --env staging
+deno task admin unlock diff --edition base-en-1 bank.csv --env staging
+deno task admin logout --env staging
+```
 
-| Variable                 | Meaning                                                               |
-| ------------------------ | --------------------------------------------------------------------- |
-| `JETLAG_ADMIN_TOKEN`     | Access token of an admin user. Sent as a bearer token. Never printed. |
-| `JETLAG_ADMIN_URL_<ENV>` | Base URL for `--env <env>`, for example `JETLAG_ADMIN_URL_STAGING`.   |
-| `--url <url>`            | Overrides the above. https only, http only for localhost.             |
+## Server and sign-in
 
-`--env local` (the default) is `https://localhost:8443`.
+`--env <env>` picks the server from `JETLAG_ADMIN_URL_<ENV>`, for example
+`JETLAG_ADMIN_URL_STAGING`. `--url <url>` overrides it. https only, http only
+for localhost. `--env local` (the default) is `https://localhost:8443`.
 
-The token is a normal access token. It lasts 15 minutes and the CLI does not
-refresh it. Set it in the shell for one session and do not put it on a command
-line or in a file in the repository.
+There is no token to paste. `login` uses a device code, like a TV app (RFC
+8628):
+
+1. The CLI asks the server for a code and shows it, such as `BCDF-GHJK`.
+2. An admin approves the code in the app or on the web. They must be signed in
+   with a passkey or an email code from the last 5 minutes (step-up).
+3. The CLI gets an admin session. It lasts 4 hours, reaches admin routes only,
+   and cannot be refreshed. Run `login` again when it ends.
+
+The session is kept in the OS keychain (macOS Keychain, or libsecret through
+`secret-tool` on Linux). Without one it goes to
+`~/.config/jetlag-admin/credentials.json`, mode 0600 in a 0700 directory. The
+token never goes to the screen, the environment or a command line.
+`deno task admin logout` ends the session on the server and removes it from the
+keychain and the file.
+
+A code lasts 10 minutes. Only 20 can wait at the same time.
+
+## Admin roles
+
+Roles live in the `admin_users` table: one row per admin with the scopes it may
+use (`unlock`, `entitlements`, `deploy`, `games`). Only active rows count, and
+they are read on every request, so switching an admin off works at once and also
+ends its CLI sessions. Grants, changes and sign-ins are written to
+`admin_audit`.
+
+Roles are made by the operator on the server, never over the API:
+
+```
+jetlag-server admin grant   --email <address> --scopes unlock,games [--create]
+jetlag-server admin approve --email <address> --code BCDF-GHJK
+jetlag-server admin disable --email <address>
+jetlag-server admin list
+```
+
+Locally: `deno run -A server/src/main.ts admin ... --data-dir .local/data`.
+
+`grant` needs an account with that verified address. `--create` makes the
+account when the address has never signed in: you vouch for the address. When it
+signs in by email code later, it is the same account. `approve` approves a CLI
+code as that admin, from the server shell. It is audited as `by: operator`.
+
+## Step-up for sensitive actions
+
+Account deletion, every admin route and approving a CLI code need a passkey
+assertion or an email code from the last 5 minutes. Signing in with email or a
+passkey counts. Signing in with Apple or Google does not. Without it the route
+answers `403 auth.step_up_required` with
+`params: {maxAge: "PT5M", methods: "passkey,email"}`. The client signs in again
+with the ceremonies it already has, and retries with the same idempotency key
+(the refusal is not stored):
+
+- email: `POST /v1/auth/email/start`, then `POST /v1/auth/step-up/email`
+  `{challengeId, code}`
+- passkey: `POST /v1/auth/passkey/authenticate/options`, then
+  `POST /v1/auth/step-up/passkey` `{challengeId, response}`
+
+The session stays the same. Only its `strong_auth_at` moves. The CLI session is
+not asked again: its approval was a step-up and it ends after 4 hours.
 
 ## Unlock banks
 
@@ -66,48 +125,77 @@ The CLI folds with the machine the server names in `GET /admin/games/{id}`
 (`game` for the lifecycle, `play` for the play machine). A server that hosts a
 game with another machine adds its name to `src/game/machines.ts`.
 
-## Against staging
+## First admin on staging (product owner)
 
-Staging cannot run these commands yet. What is missing, in order:
+Staging has no mail delivery (`MAIL=memory`) and no app or web client exists
+yet, so nobody can sign in or approve a code there. The operator shell does
+both. You need a shell on the `api` service of the staging environment (Railway
+dashboard, or `railway ssh` after
+`railway link --project jetlagapp --environment staging`) and a checkout of this
+repo.
 
-1. **Games on staging.** The server starts no games until SRV-13 wires the play
-   machine and the room config into `server/src/main.ts`. The same task passes
-   `adminGames` (see `AdminGames` in `server/src/game/admin.ts`) to the app,
-   with the geo engine as `geo` and the seed decryption as `openSeed`. Until
-   then the game routes answer 503 and the unlock routes work.
-2. **Admin scopes.** The authenticator grants no admin scope to anyone
-   (`TODO(ADM)` in `server/src/auth/mod.ts`), so every admin route answers 403
-   on a real server. The admin task (AUTH-05, role and passkey step-up) grants
-   the scopes `unlock` and `games` to users with an active `admin_users` row.
-3. **An admin user.** The product owner signs in on staging with their own
-   account and inserts the row on the `api` service (Railway shell, volume
-   `/data`):
+1. Check that staging has `UNLOCK_PEPPERS` and `UNLOCK_PEPPER_CURRENT` set. The
+   unlock routes answer 503 without them. Signing in the CLI does not need them.
+2. In the `api` shell, make your account an admin:
 
    ```
-   sqlite3 /data/main.db "INSERT INTO admin_users (id, user_id, created_at)
-     VALUES ('adm_' || lower(hex(randomblob(8))), '<their user id>', strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+   /app/jetlag-server admin grant --data-dir /data \
+     --email you@example.com --scopes unlock,games --create
    ```
 
-   The user id is `GET /v1/me` of their session. Do this once per admin. Whether
-   the api image ships the `sqlite3` binary is not checked; if it does not, the
-   insert needs a one-off script run against the volume.
-4. **A token.** After sign-in, the `accessToken` of the session response is the
-   value for `JETLAG_ADMIN_TOKEN`. It expires after 15 minutes: sign in again
-   for the next session.
+   It prints your admin id and user id. `admin list` shows the admins.
 
-Then:
+3. On your machine:
 
-```
-export JETLAG_ADMIN_URL_STAGING=https://<staging api host>
-export JETLAG_ADMIN_TOKEN=<access token>   # type it in, do not echo it
-deno task admin unlock diff --env staging --edition base-en-1 bank.csv
-deno task admin game replay gam_123 --env staging
-```
+   ```
+   export JETLAG_ADMIN_URL_STAGING=https://<staging api host>
+   deno task admin login --env staging
+   ```
+
+   It prints a code such as `BCDF-GHJK` and waits.
+
+4. Within 10 minutes, in the `api` shell:
+
+   ```
+   /app/jetlag-server admin approve --data-dir /data \
+     --email you@example.com --code BCDF-GHJK
+   ```
+
+5. The CLI prints `signed in with scopes unlock, games` and where it kept the
+   session. Now the unlock routes work:
+
+   ```
+   deno task admin unlock diff --env staging --edition base-en-1 bank.csv
+   ```
+
+6. When done: `deno task admin logout --env staging`. To remove the admin, run
+   `jetlag-server admin disable --email you@example.com` in the shell.
+
+Once a client can sign in and show a code field, step 4 becomes "approve the
+code in the app" (`POST /v1/auth/admin/device/approve {userCode}`), with no
+shell.
+
+The `game` commands are not usable on staging yet. The server starts no games
+until SRV-13 wires the play machine and the room config into
+`server/src/main.ts`. The same task passes `adminGames` (see `AdminGames` in
+`server/src/game/admin.ts`) to the app, with the geo engine as `geo` and the
+seed decryption as `openSeed`. Until then the game routes answer 503.
 
 Do not run these against production without the product owner.
 
+## Not covered here
+
+- The `deploy` scope exists in `admin_users`, but the deploy gate
+  (`/admin/deploy-readiness`, `/admin/deploy-pending`) still uses its shared
+  `DEPLOY_TOKEN`.
+- Adding or removing sign-in methods and changing the email need a step-up too
+  (05 §5.4). Those routes do not exist yet. Declare `stepUp: true` in their
+  policy when they do.
+
 ## Tests
 
-`server/src/game/admin.test.ts` runs the CLI against the real HTTP app with a
-real game actor. `src/game/*.test.ts` cover the fold, the codec and the seed
-check, including the play machine on a game with a correction.
+`server/src/auth/admin.test.ts` runs roles, step-up and the device-code sign-in
+against the real HTTP app. `server/src/game/admin.test.ts` runs the CLI against
+the real HTTP app with a real game actor. `src/auth/*.test.ts` cover the session
+store and the login loop. `src/game/*.test.ts` cover the fold, the codec and the
+seed check, including the play machine on a game with a correction.

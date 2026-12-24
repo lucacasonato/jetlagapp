@@ -170,6 +170,8 @@ export function locationApp(h: LocationHarness): App {
         emailVerified: true,
         entitlements: [],
         adminScopes: [],
+        sessionScope: "user",
+        strongAuthAt: null,
       };
     },
   };

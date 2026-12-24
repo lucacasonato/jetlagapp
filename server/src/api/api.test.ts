@@ -207,7 +207,10 @@ Deno.test("admin routes need the scope", async () => {
   const h = createHarness();
   const call = (adminScopes: ("unlock" | "deploy")[], n: number) =>
     h.call("POST", "/v1/test/admin/unlock", {
-      principal: verifiedUser("a", { adminScopes }),
+      principal: verifiedUser("a", {
+        adminScopes,
+        strongAuthAt: h.clock.now(),
+      }),
       key: key(n),
     });
   assertEquals((await problemOf(await call([], 40))).code, "auth.forbidden");
@@ -216,6 +219,71 @@ Deno.test("admin routes need the scope", async () => {
     "auth.forbidden",
   );
   assertEquals((await call(["unlock"], 42)).status, 200);
+});
+
+Deno.test("a step-up policy needs a passkey or email sign-in from the last 5 minutes", async () => {
+  const h = createHarness();
+  const call = (strongAuthAt: Temporal.Instant | null, n: number) =>
+    h.call("POST", "/v1/test/sensitive", {
+      principal: verifiedUser("a", { strongAuthAt }),
+      key: key(n),
+    });
+  const now = h.clock.now();
+  const minutes = (n: number) => Temporal.Duration.from({ minutes: n });
+
+  const never = await problemOf(await call(null, 60));
+  assertEquals(never.code, "auth.step_up_required");
+  assertEquals(never.params, { maxAge: "PT5M", methods: "passkey,email" });
+  assertEquals((await call(now, 61)).status, 200);
+  assertEquals(
+    (await call(now.subtract(minutes(4)), 62)).status,
+    200,
+  );
+  // Exactly 5 minutes old is no longer fresh.
+  assertEquals(
+    (await problemOf(await call(now.subtract(minutes(5)), 63))).code,
+    "auth.step_up_required",
+  );
+  // The refusal is not stored: the same key works after signing in again.
+  const retry = await h.call("POST", "/v1/test/sensitive", {
+    principal: verifiedUser("a", { strongAuthAt: now }),
+    key: key(60),
+  });
+  assertEquals(retry.status, 200);
+});
+
+Deno.test("an admin CLI session reaches admin routes only, without a step-up", async () => {
+  const h = createHarness();
+  const session = verifiedUser("a", {
+    adminScopes: ["unlock"],
+    sessionScope: "admin",
+  });
+  assertEquals(
+    (await h.call("POST", "/v1/test/admin/unlock", {
+      principal: session,
+      key: key(70),
+    })).status,
+    200,
+  );
+  // Not for the user routes, whatever they need.
+  for (const path of ["/v1/test/sensitive", "/v1/test/reject"]) {
+    const res = await h.call("POST", path, {
+      principal: session,
+      key: key(71),
+    });
+    assertEquals((await problemOf(res)).code, "auth.forbidden", path);
+  }
+  // A user session needs the step-up for admin routes.
+  const user = verifiedUser("a", { adminScopes: ["unlock"] });
+  assertEquals(
+    (await problemOf(
+      await h.call("POST", "/v1/test/admin/unlock", {
+        principal: user,
+        key: key(72),
+      }),
+    )).code,
+    "auth.step_up_required",
+  );
 });
 
 Deno.test("rate limits apply per policy key and subject", async () => {

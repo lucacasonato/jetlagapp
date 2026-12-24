@@ -168,6 +168,8 @@ export async function roomHarness(
         emailVerified: true,
         entitlements: entitlements.products(id),
         adminScopes: [],
+        sessionScope: "user",
+        strongAuthAt: null,
       });
     },
   };

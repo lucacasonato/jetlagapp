@@ -7,6 +7,7 @@ import type { IdentityProvider } from "../drivers/identity.ts";
 import type { Mailer } from "../drivers/mailer.ts";
 import type { Logger } from "../log.ts";
 import { AccountService } from "./accounts.ts";
+import { AdminService } from "./admin.ts";
 import { EmailSignIn } from "./email.ts";
 import { EntitlementService } from "./entitlements.ts";
 import { KeyedHasher } from "./keyed.ts";
@@ -30,6 +31,13 @@ export {
   normalizeDisplayName,
 } from "./accounts.ts";
 export type { NewUser } from "./accounts.ts";
+export {
+  AdminError,
+  AdminService,
+  DEVICE_CODE_TTL,
+  DEVICE_POLL_INTERVAL,
+} from "./admin.ts";
+export type { AdminSummary, AdminToken, DeviceStart } from "./admin.ts";
 export { normalizeEmail } from "./email.ts";
 export { NONCE_TTL, SocialError, SocialService } from "./social.ts";
 export type { SocialSignInResult } from "./social.ts";
@@ -50,10 +58,12 @@ export {
 export type { StartCheck } from "./entitlements.ts";
 export {
   ACCESS_TTL,
+  ADMIN_SESSION_TTL,
   REFRESH_TTL,
   SESSION_MAX_AGE,
   SessionError,
   SessionService,
+  STEP_UP_WINDOW,
 } from "./sessions.ts";
 export type {
   AccessGrant,
@@ -73,6 +83,8 @@ export interface Auth {
   accounts: AccountService;
   sessions: SessionService;
   entitlements: EntitlementService;
+  /** Admin roles and the device-code sign-in of the admin CLI. */
+  admin: AdminService;
   /** Apple and Google sign-in. Absent without an identity provider. */
   social?: SocialService;
   /** Without peppers the unlock routes answer 503. */
@@ -109,6 +121,7 @@ export function createAuth(
   const accounts = new AccountService(options);
   const sessions = new SessionService(options);
   const entitlements = new EntitlementService(options);
+  const admin = new AdminService({ ...options, sessions, accounts });
   const unlock = options.unlock === undefined ? undefined : new UnlockService({
     ...options,
     peppers: options.unlock,
@@ -127,8 +140,10 @@ export function createAuth(
         deviceId: grant.deviceId,
         emailVerified: grant.emailVerified,
         entitlements: entitlements.products(grant.userId),
-        // TODO(ADM): admin scopes.
-        adminScopes: [],
+        // Read on every request, so disabling an admin works at once.
+        adminScopes: admin.scopesOf(grant.userId),
+        sessionScope: grant.scope,
+        strongAuthAt: grant.strongAuthAt,
       };
     },
   };
@@ -136,6 +151,7 @@ export function createAuth(
     accounts,
     sessions,
     entitlements,
+    admin,
     authenticator,
     webOrigins: options.signIn?.config.webOrigins ?? [],
     ...(unlock && { unlock }),

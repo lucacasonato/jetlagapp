@@ -55,6 +55,7 @@ interface Fixture {
     method: string,
     path: string,
     token?: string,
+    key?: string,
   ): Promise<Response>;
   close(): Promise<void>;
 }
@@ -104,10 +105,12 @@ async function fixture(
     jobs,
     data,
     tempDir,
-    async call(method, path, token) {
+    async call(method, path, token, key) {
       const headers = new Headers();
       if (token !== undefined) headers.set("authorization", `Bearer ${token}`);
-      if (method !== "GET") headers.set("idempotency-key", idempotencyKey());
+      if (method !== "GET") {
+        headers.set("idempotency-key", key ?? idempotencyKey());
+      }
       return await app.handler(
         new Request(`http://localhost${path}`, { method, headers }),
       );
@@ -146,6 +149,7 @@ async function seedPerson(f: Fixture): Promise<Person> {
     userId,
     { platform: "ios", nativeBuild: "1.0", locale: "en" },
     { ipPrefix: IP, userAgentSummary: AGENT },
+    "email",
   );
   f.t.auth.sessions.registerPush(userId, session.deviceId, {
     provider: "apns",
@@ -321,10 +325,12 @@ async function seedPerson(f: Fixture): Promise<Person> {
 
 /** A new access token, for after the clock moved past the old one. */
 async function signInAgain(f: Fixture, person: Person): Promise<string> {
-  const session = await f.t.auth.sessions.createSession(person.userId, {
-    platform: "ios",
-    deviceId: person.deviceId,
-  });
+  const session = await f.t.auth.sessions.createSession(
+    person.userId,
+    { platform: "ios", deviceId: person.deviceId },
+    {},
+    "email",
+  );
   return session.accessToken;
 }
 
@@ -582,6 +588,52 @@ Deno.test("deletion: an export archive goes with the account", async () => {
   }
 });
 
+Deno.test("deletion: needs a passkey or email sign-in from the last 5 minutes", async () => {
+  const f = await fixture();
+  try {
+    // Signed in with Apple or Google: no strong authentication yet.
+    const s = await signIn(f.t, { strongAuth: null });
+    const key = idempotencyKey();
+    const refused = await f.call("DELETE", "/v1/me", s.accessToken, key);
+    assertEquals(refused.status, 403);
+    const problem = await refused.json() as Problem;
+    assertEquals(problem.code, "auth.step_up_required");
+    assertEquals(problem.params, { maxAge: "PT5M", methods: "passkey,email" });
+    assertEquals(
+      count(
+        f.t.storage.main,
+        "SELECT count(*) AS n FROM users WHERE deleted_at IS NOT NULL",
+      ),
+      0,
+    );
+
+    // The user proves it again. The same request, with the same key, works.
+    assertNotEquals(
+      f.t.auth.sessions.recordStrongAuth(s.sessionId, s.userId, "email"),
+      null,
+    );
+    const done = await f.call("DELETE", "/v1/me", s.accessToken, key);
+    assertEquals(done.status, 200, await done.clone().text());
+  } finally {
+    await f.close();
+  }
+});
+
+Deno.test("deletion: a sign-in older than 5 minutes is not fresh", async () => {
+  const f = await fixture();
+  try {
+    const s = await signIn(f.t);
+    f.t.clock.advance(Temporal.Duration.from({ minutes: 5 }));
+    const refused = await f.call("DELETE", "/v1/me", s.accessToken);
+    assertEquals(
+      (await refused.json() as Problem).code,
+      "auth.step_up_required",
+    );
+  } finally {
+    await f.close();
+  }
+});
+
 Deno.test("deletion: an account that does not exist or is deleted answers null", async () => {
   const f = await fixture();
   try {
@@ -596,7 +648,11 @@ Deno.test("deletion: an account that does not exist or is deleted answers null",
 
 Deno.test("deletion: the routes answer 503 without the service", async () => {
   const t = createTestAuth();
-  const app = createApp({ logger: t.logger, auth: t.auth });
+  const app = createApp({
+    logger: t.logger,
+    auth: t.auth,
+    api: { clock: t.clock },
+  });
   const s = await signIn(t);
   const response = await app.handler(
     new Request("http://localhost/v1/me", {

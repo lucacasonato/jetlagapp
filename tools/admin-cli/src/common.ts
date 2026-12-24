@@ -1,5 +1,6 @@
 // What every admin command shares: the process dependencies, the server URL
 // and token, and the mapping of failures to exit codes.
+import type { TokenStore } from "./auth/store.ts";
 import {
   AdminApiError,
   AdminClient,
@@ -10,6 +11,10 @@ export interface CliDeps {
   env(name: string): string | undefined;
   readFile(path: string): Promise<Uint8Array>;
   fetch?: typeof fetch;
+  /** Where the admin session is kept (keychain or a private file). */
+  tokens: TokenStore;
+  now(): Temporal.Instant;
+  sleep(ms: number): Promise<void>;
   out(line: string): void;
   err(line: string): void;
 }
@@ -32,16 +37,8 @@ export function serverUrl(
     null;
 }
 
-/** A client for the chosen server, or `null` after printing what is missing. */
-export function clientFor(
-  deps: CliDeps,
-  values: ServerOptions,
-): AdminClient | null {
-  const token = deps.env("JETLAG_ADMIN_TOKEN");
-  if (token === undefined || token === "") {
-    deps.err("error: set JETLAG_ADMIN_TOKEN");
-    return null;
-  }
+/** The server of `--url` or `--env`, or `null` after an error message. */
+export function serverOf(deps: CliDeps, values: ServerOptions): string | null {
   const url = serverUrl(deps, values);
   if (url === null) {
     deps.err(
@@ -52,9 +49,37 @@ export function clientFor(
     return null;
   }
   assertSecureUrl(url);
+  return url;
+}
+
+/**
+ * A client for the chosen server with the stored admin session, or `null`
+ * after printing what is missing.
+ */
+export async function clientFor(
+  deps: CliDeps,
+  values: ServerOptions,
+): Promise<AdminClient | null> {
+  const url = serverOf(deps, values);
+  if (url === null) return null;
+  const stored = await deps.tokens.get(url);
+  const hint = `run: deno task admin login --env ${values.env ?? "local"}`;
+  if (stored === null) {
+    deps.err(`error: not signed in. ${hint}`);
+    return null;
+  }
+  if (
+    Temporal.Instant.compare(
+      Temporal.Instant.from(stored.accessExpiresAt),
+      deps.now(),
+    ) <= 0
+  ) {
+    deps.err(`error: the session has ended. ${hint}`);
+    return null;
+  }
   return new AdminClient({
     baseUrl: url,
-    token,
+    token: stored.accessToken,
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   });
 }
@@ -75,6 +100,9 @@ export function reportFailure(
         params === "" ? "" : ` ${params}`
       }`,
     );
+    if (error.code === "auth.unauthenticated") {
+      deps.err("the session has ended. Sign in again: deno task admin login");
+    }
     return 1;
   }
   if (error instanceof Error && error.message === "url.insecure") {

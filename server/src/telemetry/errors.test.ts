@@ -136,6 +136,8 @@ Deno.test("no session is needed, and a user id is only added when there is one",
         emailVerified: true,
         entitlements: [],
         adminScopes: [],
+        sessionScope: "user",
+        strongAuthAt: null,
       }),
   };
   const anonymous = setup();
@@ -524,6 +526,8 @@ const admin = (scopes: string[]): Authenticator => ({
       emailVerified: true,
       entitlements: [],
       adminScopes: scopes as never,
+      sessionScope: "admin",
+      strongAuthAt: null,
     }),
 });
 

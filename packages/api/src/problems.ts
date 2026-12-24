@@ -27,6 +27,15 @@ export const PROBLEMS = {
   "auth.passkey_invalid": { status: 422, type: "auth" },
   "auth.identity_invalid": { status: 401, type: "auth" },
   "auth.email_in_use": { status: 409, type: "auth" },
+  // The action needs a passkey or email-code sign-in from the last 5 minutes.
+  // Params: `maxAge` (a duration) and `methods`. Re-authenticate, then retry
+  // with the same idempotency key.
+  "auth.step_up_required": { status: 403, type: "auth" },
+  // Device-code sign-in of the admin CLI (RFC 8628 style).
+  "auth.device_pending": { status: 400, type: "auth" },
+  "auth.device_slow_down": { status: 429, type: "rate-limit" },
+  "auth.device_expired": { status: 410, type: "gone" },
+  "auth.device_code_invalid": { status: 404, type: "not-found" },
   "device.not_found": { status: 404, type: "not-found" },
   "push.invalid_registration": { status: 422, type: "validation" },
   "stream.resync_required": { status: 410, type: "gone" },

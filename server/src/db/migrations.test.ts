@@ -7,6 +7,7 @@ import { seedGame, seedUser, T0, tableNames } from "./testing.ts";
 
 const MAIN_TABLES = [
   "admin_audit",
+  "admin_device_codes",
   "admin_users",
   "bundle_channels",
   "data_exports",
