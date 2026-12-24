@@ -148,17 +148,17 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 |---|---|---|---|
 | **Platform** | 17 | 5 / 12 / 0 | 1–8 |
 | **Rules** | 22 | 6 / 12 / 4 | 2–9 |
-| **Server** | 18 | 2 / 14 / 2 | 2–9 |
+| **Server** | 19 | 2 / 15 / 2 | 2–9 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 14 | 3 / 7 / 4 | 2–9 |
-| **Design system** | 13 | 0 / 7 / 6 | 2–7 |
+| **Design system** | 14 | 1 / 7 / 6 | 2–7 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 10 | 2 / 7 / 1 | 2–8 |
 | **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
+Total: 146 tasks (32 S, 89 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -279,6 +279,7 @@ Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
 | `AUTH-03` | Apple and Google sign-in | Server | M | 05 §5.3, §17.4 | Apple and Google ID tokens are verified with `jose`, accounts are created without automatic linking, and the dev OIDC issuer works locally. | `AUTH-01` | 5 |
 | `AUTH-04` | Unlock and entitlements | Server | M | 05 §6 | Bank import format and validation, keyed hashing, challenge issuance, attempts and lockout, and base/expansion entitlements in the policy layer. | `AUTH-01` | 5 |
 | `AUTH-05` | Account deletion and export | Server | S | 05 §5.6 | Deletion removes or anonymises all personal data and media. Export returns a complete archive. Tested end to end. | `AUTH-01`, `SRV-07a` | 5 |
+| `AUTH-06` | Admin roles and step-up auth | Server | M | 05 §5.4, §6.6 | Admin scopes come from `admin_users` instead of the hardcoded empty list; sensitive actions (account deletion, admin routes) require a recent sign-in (passkey or email code within 5 minutes); and the admin CLI signs in with a device-code flow instead of a pasted token. The AUTH-04 unlock routes and SRV-12 game routes work on staging with a real admin. | `AUTH-02`, `AUTH-04`, `AUTH-05` | 6 |
 
 ### I18N — Strings and content
 
@@ -306,6 +307,7 @@ Total: 144 tasks (31 S, 88 M, 25 L) in 11 waves.
 | `DS-06` | Game atoms, time, lobby and onboarding components | Design system | L | 04 §5.4–5.5 | SizePill, DynamicUnit, ZonedTime, Countdown and TimerChip (clock basis), RunClock, team and player components, LobbyTeamBoard, InviteQR, UnlockChallenge, PermissionPrimer, auth components and sync/connection indicators reach `stable`. | `DS-04a`, `DS-04b`, `TEST-01a` | 6 |
 | `DS-10b` | Map overlays | Geo and map rendering | M | 04 §5.7; 02 §4.5, §4.8 | Question geometry overlays, EliminationMask and AnswerExplanationVisual reach `stable` with fixture geometry. | `DS-10a` | 6 |
 | `DS-11` | Map authoring components | Design system | L | 04 §5.7; 02 §1 | Border and exclusion editors, StationCurator, curation queue items, provenance, bulk actions, category definition editor, publish dialog, sandbox controls, version diff and build progress reach `stable`. | `DS-10a`, `DS-04a` | 6 |
+| `DS-06b` | Room summary components | Design system | S | 04 §5.4 | RoomSettingsSummary, HidingOrderList and RoomCard reach beta with stories, interaction tests and axe coverage, and the Apple and Google sign-in buttons use the providers' official marks once those assets are added. | `DS-06` | 7 |
 | `DS-07` | Feed components | Design system | L | 04 §5.6 | Feed list, message bubbles, media and voice messages, VoiceRecorder, location pins, system events, rich-card shell, reactions, Composer, attachments, DeliveryStatus, OutboxSheet and upload progress reach `stable`. | `DS-06` | 7 |
 | `DS-08` | Question and computed-answer components | Design system | L | 04 §5.6, §5.9 | Question tiles, catalog, composer with the "uses" block, QuestionCard in every state, AnswerControls modes, ComputedAnswerPanel, provenance, Trickster and stale flags, history, ActiveStrip and MapRulesView reach `stable`. | `DS-06`, `TEST-01b` | 7 |
 | `DS-09` | Card, curse, dice and pause components | Design system | L | 04 §5.6, §5.9 | HiderCard, DrawKeepPicker, HandTray, deck and discard, CurseCard, CurseCastFlow, PowerupPlayFlow, EvidenceCapture, DiceRoller, CoinFlip, PauseOverlay, RestPeriodScreen and GameDayTimer reach `stable`. | `DS-06`, `TEST-01b` | 7 |
@@ -415,8 +417,8 @@ flowchart LR
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
 | 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
-| 6 | 25 | `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
-| 7 | 19 | `CLI-01`, `CLI-02b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
+| 6 | 26 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `TEST-02` |
+| 7 | 20 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
 | 8 | 12 | `CLI-04`, `CLI-05`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
 | 9 | 14 | `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SRV-13` |
 | 10 | 2 | `SCR-13`, `SCR-15` |
@@ -723,6 +725,7 @@ flowchart LR
   AUTH_03["AUTH-03<br/>Apple and Google sign-in"]
   AUTH_04["AUTH-04<br/>Unlock and entitlements"]
   AUTH_05["AUTH-05<br/>Account deletion and export"]
+  AUTH_06["AUTH-06<br/>Admin roles and step-up auth"]
   SRV_02 --> AUTH_01
   SRV_03 --> AUTH_01
   AUTH_01 --> AUTH_02
@@ -731,6 +734,9 @@ flowchart LR
   AUTH_01 --> AUTH_04
   AUTH_01 --> AUTH_05
   SRV_07a --> AUTH_05
+  AUTH_02 --> AUTH_06
+  AUTH_04 --> AUTH_06
+  AUTH_05 --> AUTH_06
 ```
 
 ### I18N
@@ -779,6 +785,7 @@ flowchart LR
   DS_04a["DS-04a<br/>Primitives: actions and inputs"]
   DS_04c["DS-04c<br/>Remaining 04 §5.3 components"]
   DS_06["DS-06<br/>Game atoms, time, lobby and onboarding components"]
+  DS_06b["DS-06b<br/>Room summary components"]
   DS_07["DS-07<br/>Feed components"]
   DS_08["DS-08<br/>Question and computed-answer components"]
   DS_09["DS-09<br/>Card, curse, dice and pause components"]
@@ -798,6 +805,7 @@ flowchart LR
   DS_04a --> DS_06
   DS_04b --> DS_06
   TEST_01a --> DS_06
+  DS_06 --> DS_06b
   DS_06 --> DS_07
   DS_06 --> DS_08
   TEST_01b --> DS_08

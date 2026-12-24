@@ -388,6 +388,10 @@ TASKS = [
      "05 §5.6",
      "Deletion removes or anonymises all personal data and media. Export returns a complete archive. Tested end to end.",
      ["AUTH-01", "SRV-07a"]),
+    ("AUTH-06", "server", "M", "Admin roles and step-up auth",
+     "05 §5.4, §6.6",
+     "Admin scopes come from `admin_users` instead of the hardcoded empty list; sensitive actions (account deletion, admin routes) require a recent sign-in (passkey or email code within 5 minutes); and the admin CLI signs in with a device-code flow instead of a pasted token. The AUTH-04 unlock routes and SRV-12 game routes work on staging with a real admin.",
+     ["AUTH-02", "AUTH-04", "AUTH-05"]),
 
     # ---------------- DS ----------------
     ("DS-01", "ds", "M", "Tokens, themes, fonts and icons",
@@ -422,6 +426,10 @@ TASKS = [
      "04 §5.4–5.5",
      "SizePill, DynamicUnit, ZonedTime, Countdown and TimerChip (clock basis), RunClock, team and player components, LobbyTeamBoard, InviteQR, UnlockChallenge, PermissionPrimer, auth components and sync/connection indicators reach `stable`.",
      ["DS-04a", "DS-04b", "TEST-01a"]),
+    ("DS-06b", "ds", "S", "Room summary components",
+     "04 §5.4",
+     "RoomSettingsSummary, HidingOrderList and RoomCard reach beta with stories, interaction tests and axe coverage, and the Apple and Google sign-in buttons use the providers' official marks once those assets are added.",
+     ["DS-06"]),
     ("DS-07", "ds", "L", "Feed components",
      "04 §5.6",
      "Feed list, message bubbles, media and voice messages, VoiceRecorder, location pins, system events, rich-card shell, reactions, Composer, attachments, DeliveryStatus, OutboxSheet and upload progress reach `stable`.",
