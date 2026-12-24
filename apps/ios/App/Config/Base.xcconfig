@@ -7,6 +7,10 @@ PRODUCT_BUNDLE_IDENTIFIER = dev.lcas.jetlagapp
 // Used in App/App.entitlements. The AASA file is served by `apps/apex` (later).
 JETLAG_LINK_DOMAIN = jetlag.example
 
+// TODO(product-owner): placeholder host of the API. The deadline courier sends
+// to https://<host>; Debug.xcconfig points it at the local stack.
+JETLAG_API_HOST = api.jetlag.example
+
 // The iOS 18.0 deployment target stays in App.xcodeproj: `cap sync` reads it
 // from there to write CapApp-SPM/Package.swift (05 §8.1).
 SWIFT_VERSION = 6.0

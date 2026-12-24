@@ -522,18 +522,43 @@ export class Outbox {
     await this.#settle(record, outcome);
   }
 
-  /** Marks records as with the courier. TODO(NAT-07b): the app hands them over. */
+  /**
+   * Marks records as with the courier (05 §4.6.4), once native has them. A
+   * record that is mid-send counts too: its answer may be lost with the page,
+   * and the courier sends the same key. The outbox sends nothing in this state.
+   */
   async markCourier(requestIds: readonly string[]): Promise<void> {
     const ops: DurableOp[] = [];
     for (const id of requestIds) {
       const record = this.#records.get(id);
-      if (record?.status !== "queued") continue;
+      if (record?.status !== "queued" && record?.status !== "sending") continue;
       record.status = "courier";
       ops.push(put(record));
     }
     if (ops.length === 0) return;
     await this.#o.durable.commit(ops);
     this.#changed();
+  }
+
+  /**
+   * The courier gave up on records (or lost them). They are queued again and
+   * sent by the outbox with the same key, which is safe if the courier does
+   * deliver after all.
+   */
+  async takeBackFromCourier(requestIds: readonly string[]): Promise<void> {
+    const ops: DurableOp[] = [];
+    const lanes = new Set<string>();
+    for (const id of requestIds) {
+      const record = this.#records.get(id);
+      if (record?.status !== "courier") continue;
+      record.status = "queued";
+      ops.push(put(record));
+      lanes.add(laneOf(record));
+    }
+    if (ops.length === 0) return;
+    await this.#o.durable.commit(ops);
+    this.#changed();
+    for (const lane of lanes) this.#kick(lane, true);
   }
 
   /** Stops sending and timers. Records stay in the store. */

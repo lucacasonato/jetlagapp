@@ -100,3 +100,25 @@ _Draft for the product owner. Check it before it goes into the Play Console form
 > minutes late defeats its purpose and costs the player game time. The alarms
 > only notify the user. They do not run background work or wake the app for any
 > other purpose.
+
+## Offline packs and the deadline courier (05 §4.6.4, §4.6.6)
+
+- **Packs.** `PackWorker` (WorkManager, network constraint) fetches every file
+  in 8 MiB Range chunks, checks each chunk and file against the hashes of the
+  pack manifest, and swaps the finished directory into
+  `files/jetlag-packs/<mapVersionId>/`. Names are content hashes, so a file
+  another complete pack holds is linked in instead of downloaded. A stop by
+  the system loses at most the chunk in flight.
+- **Serving.** `PackWebViewClient` (set in `MainActivity` after
+  `super.onCreate`) answers `https://localhost/_packs/<mapVersionId>/<file>`
+  with Range support. The WebView applies a request's Range start to the
+  response stream itself, so the stream of a range begins at byte 0 and ends
+  after the range, `skip()` is a seek, `available()` is what is left, and
+  Content-Length is not set (SPK-S2 finding 1). Header names are looked up
+  without regard to case. The WebView fails the fetch for a 416 answer (the
+  answer itself is correct, and GL JS never asks for an unsatisfiable range).
+- **Courier.** `CourierWorker` sends handed-over requests to
+  `https://${BuildConfig.JETLAG_API_HOST}` (`jetlagApiHost` in
+  `gradle.properties`, `jetlagApiHostDebug` for debug builds), on the two
+  allow-listed paths only, with the allow-listed headers only, and
+  `CourierStore` keeps each outcome until the web layer reads it.

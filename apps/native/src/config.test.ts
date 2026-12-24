@@ -28,6 +28,15 @@ describe("native shell identity", () => {
     );
   });
 
+  it("sends the deadline courier to the same API host on both platforms", () => {
+    expect(setting(xcconfig, "JETLAG_API_HOST")).toBe(
+      setting(gradleProperties, "jetlagApiHost"),
+    );
+    expect(setting(read("ios/App/Config/Debug.xcconfig"), "JETLAG_API_HOST"))
+      .toBe(setting(gradleProperties, "jetlagApiHostDebug"));
+    expect(read("ios/App/App/Info.plist")).toContain("$(JETLAG_API_HOST)");
+  });
+
   it("targets iOS 18", () => {
     const pbxproj = read("ios/App/App.xcodeproj/project.pbxproj");
     const targets = pbxproj.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g);

@@ -10,14 +10,14 @@ private struct SendableCall: @unchecked Sendable {
 
 extension CAPPluginCall {
     /// The call's options as a generated bridge type.
-    fileprivate func mediaDecode<T: Decodable>(_ type: T.Type, key: String? = nil) throws -> T {
+    func mediaDecode<T: Decodable>(_ type: T.Type, key: String? = nil) throws -> T {
         let object: Any = key.map { options[$0] as Any } ?? options as Any
         guard JSONSerialization.isValidJSONObject(object) else { throw MediaError.failed("bad options") }
         let data = try JSONSerialization.data(withJSONObject: object)
         return try JSONDecoder().decode(type, from: data)
     }
 
-    fileprivate func reject(_ error: Error) {
+    func reject(_ error: Error) {
         if let media = error as? MediaError {
             reject(media.message, media.code, error)
         } else if error is DecodingError {
@@ -30,7 +30,7 @@ extension CAPPluginCall {
 
 /// Carries a non-Sendable value into a task. The value is only used where
 /// Capacitor allows it: calls are resolved from any thread.
-private struct Box<T>: @unchecked Sendable {
+struct Box<T>: @unchecked Sendable {
     let value: T
 }
 

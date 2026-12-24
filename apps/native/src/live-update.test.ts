@@ -48,6 +48,9 @@ const SHELL_CAPABILITIES = [
   "media.audioLevel.v1",
   "media.upload.v1",
   "media.uploadEvents.v1",
+  "packs.v1",
+  "courier.v1",
+  "app.stateChange.v1",
 ];
 
 describe("the bridge plugin", () => {

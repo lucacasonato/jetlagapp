@@ -7,6 +7,8 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         // Reattaches the background upload session, so uploads that finished
         // while the app was not running are delivered.
         MediaUploader.shared.start()
+        PackDownloader.shared.start()
+        Courier.shared.start()
         return true
     }
 
@@ -23,10 +25,14 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         handleEventsForBackgroundURLSession identifier: String,
         completionHandler: @escaping () -> Void
     ) {
-        guard identifier == MediaUploader.sessionIdentifier else { return completionHandler() }
         // UIKit calls this on the main thread and wants the handler called there.
         nonisolated(unsafe) let handler = completionHandler
-        MediaUploader.shared.setBackgroundCompletion { handler() }
+        switch identifier {
+        case MediaUploader.sessionIdentifier: MediaUploader.shared.setBackgroundCompletion { handler() }
+        case PackDownloader.sessionIdentifier: PackDownloader.shared.setBackgroundCompletion { handler() }
+        case Courier.sessionIdentifier: Courier.shared.setBackgroundCompletion { handler() }
+        default: handler()
+        }
     }
 
     func application(

@@ -8,5 +8,8 @@
 // Release builds never get it.
 JETLAG_DEBUG_LOCAL_NETWORKING = YES
 
+// The local stack's api (05 §17.3).
+JETLAG_API_HOST = localhost:8443
+
 // APNs environment of the app's entitlement (05 §7.1).
 JETLAG_APS_ENVIRONMENT = development

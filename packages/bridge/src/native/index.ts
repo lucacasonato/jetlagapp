@@ -6,14 +6,22 @@ import { assembleBridge } from "../assemble.ts";
 import type { BridgeModule } from "../assemble.ts";
 import type { JetlagBridge } from "../bridge.ts";
 import { BridgeHello } from "../schemas.ts";
+import { webEnvFromGlobal } from "../web/env.ts";
+import type { WebEnv } from "../web/env.ts";
+import { createNativeAppStateModule } from "./app-state.ts";
+import { createNativeCourierModule } from "./courier.ts";
+import type { NativeCourierPlugin } from "./courier.ts";
 import { createNativeMediaModule } from "./media.ts";
 import type { NativeMediaPlugin } from "./media.ts";
+import { createNativePacksModule } from "./packs.ts";
+import type { NativePacksPlugin } from "./packs.ts";
 
 /** Name the shells register the plugin under (`jsName` / `@CapacitorPlugin`). */
 export const NATIVE_PLUGIN_NAME = "JetlagBridge";
 
 /** What the shell's plugin exposes to JavaScript. */
-export interface NativeBridgePlugin extends NativeMediaPlugin {
+export interface NativeBridgePlugin
+  extends NativeMediaPlugin, NativePacksPlugin, NativeCourierPlugin {
   hello(): Promise<unknown>;
 }
 
@@ -21,6 +29,8 @@ export interface NativeBridgeOptions {
   plugin: NativeBridgePlugin;
   /** TypeScript-side implementations, such as the live-update module. */
   modules?: BridgeModule[];
+  /** The page's browser APIs, for `app.stateChange`. Defaults to the globals. */
+  env?: Pick<WebEnv, "document">;
 }
 
 /**
@@ -32,12 +42,20 @@ export async function createNativeBridge(
   options: NativeBridgeOptions,
 ): Promise<JetlagBridge> {
   const hello = BridgeHello.parse(await options.plugin.hello());
+  const advertised = new Set(hello.capabilities);
   return assembleBridge(hello, [
-    createNativeMediaModule(options.plugin, new Set(hello.capabilities)),
+    createNativeMediaModule(options.plugin, advertised),
+    createNativePacksModule(options.plugin, advertised),
+    createNativeCourierModule(options.plugin, advertised),
+    createNativeAppStateModule(options.env ?? webEnvFromGlobal(), advertised),
     ...(options.modules ?? []),
   ]);
 }
 
 export { createNativeMediaModule } from "./media.ts";
 export type { NativeMediaPlugin } from "./media.ts";
+export { createNativePacksModule } from "./packs.ts";
+export type { NativePacksPlugin } from "./packs.ts";
+export { createNativeCourierModule } from "./courier.ts";
+export type { NativeCourierPlugin } from "./courier.ts";
 export type { BridgeModule } from "../assemble.ts";

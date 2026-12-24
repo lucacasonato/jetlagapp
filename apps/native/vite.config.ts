@@ -13,6 +13,10 @@ import { defineConfig } from "vite";
 //                        a deadline <s> seconds after launch (NAT-05 checks)
 //   JETLAG_MEDIA_CHECK   base URL of a media plan service; runs the capture and
 //                        upload check on start (see placeholder/media-check.ts)
+//   JETLAG_PACK_CHECK    pack manifest URL of the check server; runs the offline
+//                        pack check on start (placeholder/pack-check.ts)
+//   JETLAG_COURIER_CHECK base URL of the check server; runs the deadline courier
+//                        check on start (placeholder/courier-check.ts)
 export default defineConfig({
   root: fileURLToPath(new URL("./placeholder", import.meta.url)),
   base: "./",
@@ -25,6 +29,8 @@ export default defineConfig({
       failBoot: process.env["JETLAG_FAIL_BOOT"] === "1",
       pushDemoSeconds: Number(process.env["JETLAG_PUSH_DEMO"] ?? 0),
       mediaCheck: process.env["JETLAG_MEDIA_CHECK"] ?? null,
+      packCheck: process.env["JETLAG_PACK_CHECK"] ?? null,
+      courierCheck: process.env["JETLAG_COURIER_CHECK"] ?? null,
     }),
   },
   build: {

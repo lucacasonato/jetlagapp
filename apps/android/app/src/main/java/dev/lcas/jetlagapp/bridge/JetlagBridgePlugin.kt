@@ -14,6 +14,9 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import dev.lcas.jetlagapp.bridge.courier.Courier
+import dev.lcas.jetlagapp.bridge.courier.CourierStatuses
+import dev.lcas.jetlagapp.bridge.courier.CourierStore
 import dev.lcas.jetlagapp.bridge.media.AudioCapture
 import dev.lcas.jetlagapp.bridge.media.CaptureActivity
 import dev.lcas.jetlagapp.bridge.media.MediaException
@@ -24,6 +27,9 @@ import dev.lcas.jetlagapp.bridge.media.UploadStore
 import dev.lcas.jetlagapp.bridge.media.isoDuration
 import dev.lcas.jetlagapp.bridge.media.parseIsoSeconds
 import dev.lcas.jetlagapp.bridge.media.sha256
+import dev.lcas.jetlagapp.bridge.packs.PackDownloads
+import dev.lcas.jetlagapp.bridge.packs.PackStore
+import dev.lcas.jetlagapp.bridge.packs.PackWebViewClient
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -54,6 +60,8 @@ class JetlagBridgePlugin : Plugin() {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var library: MediaLibrary
     private lateinit var uploads: MediaUploads
+    private lateinit var packs: PackDownloads
+    private lateinit var courier: Courier
     private var audio: AudioCapture? = null
 
     override fun load() {
@@ -61,6 +69,15 @@ class JetlagBridgePlugin : Plugin() {
         uploads = MediaUploads(context)
         UploadStore.onChange = { status ->
             notifyListeners("mediaUploadChanged", JSObject(bridgeJson.encodeToString(status)))
+        }
+        packs = PackDownloads(context)
+        packs.resumeAll()
+        courier = Courier(context)
+        CourierStore.onDelivered = { id, receivedAt ->
+            notifyListeners("courierDelivered", JSObject().put("id", id).put("receivedAt", receivedAt))
+        }
+        CourierStore.onFailed = { id, problemCode ->
+            notifyListeners("courierFailed", JSObject().put("id", id).put("problemCode", problemCode))
         }
     }
 
@@ -297,6 +314,73 @@ class JetlagBridgePlugin : Plugin() {
         uploads.discard(fileId)
         call.resolve()
     }
+
+    // --- Offline packs (05 §4.6.6) -------------------------------------------
+
+    @PluginMethod
+    fun downloadPack(call: PluginCall) {
+        try {
+            val manifest = input.decodeFromString<PackManifest>(call.getObject("manifest").toString())
+            worker.execute {
+                try {
+                    packs.download(manifest)
+                    call.resolve()
+                } catch (e: Exception) {
+                    call.reject(e)
+                }
+            }
+        } catch (e: Exception) {
+            call.reject(e)
+        }
+    }
+
+    @PluginMethod
+    fun packStatus(call: PluginCall) {
+        val id = call.getString("mapVersionId")?.takeIf { PackStore.isSafeName(it) }
+            ?: return call.reject("bad map version id", "notFound")
+        call.resolve(JSObject(bridgeJson.encodeToString(packs.status(id))))
+    }
+
+    @PluginMethod
+    fun removePack(call: PluginCall) {
+        val id = call.getString("mapVersionId")?.takeIf { PackStore.isSafeName(it) }
+            ?: return call.reject("bad map version id", "notFound")
+        worker.execute {
+            packs.remove(id)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun packBaseUrl(call: PluginCall) {
+        val id = call.getString("mapVersionId")?.takeIf { PackStore.isSafeName(it) }
+            ?: return call.reject("bad map version id", "notFound")
+        call.resolve(JSObject().put("url", PackWebViewClient.baseUrl(bridge.scheme, bridge.host, id)))
+    }
+
+    @PluginMethod
+    fun packStorage(call: PluginCall) {
+        worker.execute { call.resolve(JSObject(bridgeJson.encodeToString(packs.storage()))) }
+    }
+
+    // --- Deadline courier (05 §4.6.4) ----------------------------------------
+
+    @PluginMethod
+    fun courierEnqueue(call: PluginCall) {
+        try {
+            val request = input.decodeFromString<CourierRequest>(call.getObject("request").toString())
+            courier.enqueue(request)
+            call.resolve()
+        } catch (e: Exception) {
+            call.reject(e)
+        }
+    }
+
+    @PluginMethod
+    fun courierStatus(call: PluginCall) {
+        val ids = call.getArray("ids")?.toList<String>() ?: return call.reject("ids missing", "failed")
+        call.resolve(JSObject(bridgeJson.encodeToString(CourierStatuses(courier.statuses(ids)))))
+    }
 }
 
 /** Rejects a call with the bridge error code carried by a `MediaException`. */
@@ -325,6 +409,11 @@ object NativeCapabilities {
         "media.audioLevel.v1",
         "media.upload.v1",
         "media.uploadEvents.v1",
+        // Offline map packs (05 §4.6.6) and the deadline courier (05 §4.6.4).
+        "packs.v1",
+        "courier.v1",
+        // Implemented in TypeScript from page visibility.
+        "app.stateChange.v1",
     )
 }
 

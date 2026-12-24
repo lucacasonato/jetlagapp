@@ -57,6 +57,14 @@ export type {
   SendContext,
   SendResult,
 } from "./outbox.ts";
+export { COURIER_UNDELIVERED, CourierHandoff } from "./courier.ts";
+export type {
+  CourierBody,
+  CourierHandoffOptions,
+  CourierPort,
+} from "./courier.ts";
+export { packSource } from "./packs.ts";
+export type { PackSource } from "./packs.ts";
 export { GameSync } from "./game-sync.ts";
 export type { GameFold, GameSyncOptions } from "./game-sync.ts";
 export { LocalStore } from "./local-store.ts";

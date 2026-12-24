@@ -11,6 +11,7 @@ fi
 
 cd "$(dirname "$0")/.."
 pnpm exec vite build
+scripts/pack-check-vendor.sh
 pnpm exec cap sync android
 
 [ "$#" -gt 0 ] || set -- assembleDebug assembleRelease
