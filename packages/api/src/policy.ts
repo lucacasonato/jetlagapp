@@ -17,6 +17,7 @@ export const ADMIN_SCOPES = [
   "entitlements",
   "deploy",
   "games",
+  "errors",
 ] as const;
 export type AdminScope = (typeof ADMIN_SCOPES)[number];
 

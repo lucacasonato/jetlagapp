@@ -29,6 +29,7 @@ export type RouteMeta = {
    * uploads that are idempotent by content, such as position fixes.
    */
   noIdempotency?: boolean;
+  maxBodyBytes?: number;
 };
 
 /** Marks the schema a wire output was built from (see `wireOutput`). */
@@ -101,6 +102,8 @@ export interface RouteDef<
   secretOutput?: boolean;
   /** See `RouteMeta.noIdempotency`. */
   noIdempotency?: boolean;
+  /** Requests with a bigger body get `request.too_large`. Unlimited if unset. */
+  maxBodyBytes?: number;
 }
 
 type InputSchema<I> = I extends z.ZodType ? I : Schema<unknown, unknown>;
@@ -135,6 +138,9 @@ export function route<
     policy: def.policy,
     ...(def.secretOutput === true ? { secretOutput: true } : {}),
     ...(def.noIdempotency === true ? { noIdempotency: true } : {}),
+    ...(def.maxBodyBytes === undefined
+      ? {}
+      : { maxBodyBytes: def.maxBodyBytes }),
   }).errors(def.errors ?? {});
   if (def.input !== undefined) {
     builder = builder.input(
@@ -181,6 +187,7 @@ export interface RouteInfo {
   method: string;
   httpPath: string;
   policy: Policy | undefined;
+  maxBodyBytes: number | undefined;
   procedure: AnyContractProcedure;
 }
 
@@ -195,6 +202,7 @@ export function listRoutes(contract: unknown): RouteInfo[] {
         method: def.route.method ?? "POST",
         httpPath: def.route.path ?? `/${path.join("/")}`,
         policy: (def.meta as RouteMeta).policy,
+        maxBodyBytes: (def.meta as RouteMeta).maxBodyBytes,
         procedure: node,
       });
     } else if (typeof node === "object" && node !== null) {

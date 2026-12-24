@@ -567,6 +567,23 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "ephemeral",
+    table: "client_errors",
+    rows: "retain",
+    reason:
+      "One row per error fingerprint, scrubbed of user data before it is stored, with no user id. Purged 30 days after the last report.",
+    columns: {
+      ...keep(
+        "fingerprint, kind, name, message, first_seen, last_seen, count, releases_json, symbolication",
+        "Describes the error, not the person. The message and the stack are scrubbed at ingest.",
+      ),
+      ...keep(
+        "sample_report_json, resolved_stack_json",
+        "A scrubbed sample report and its resolved stack.",
+      ),
+    },
+  },
+  {
+    database: "ephemeral",
     table: "heartbeat",
     rows: "retain",
     reason: "One row for the server.",

@@ -10,6 +10,7 @@
     "@jetlag/maps-protocol": "workspace:*",
     "@jetlag/rules": "workspace:*",
     "@jetlag/time": "workspace:*",
+    "@jridgewell/trace-mapping": "0.3.31",
     "@opentelemetry/api": "1.10.0",
     "@orpc/openapi": "1.17.4",
     "@orpc/server": "1.17.4",

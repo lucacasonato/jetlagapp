@@ -5,6 +5,7 @@ import type { RoomService } from "../rooms/service.ts";
 import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
 import type { AccountData, Auth } from "../auth/mod.ts";
 import type { AdminGamesService } from "../game/admin.ts";
+import type { ErrorTelemetry } from "../telemetry/errors.ts";
 import type { IdempotencyStore } from "./idempotency.ts";
 
 /** A signed-in person, identified by the session behind the access token. */
@@ -124,6 +125,8 @@ export interface ApiServices {
   deployPending?: () =>
     | { expectedAt: Temporal.Instant; expectedDowntime: Temporal.Duration }
     | undefined;
+  /** Client error reports and the admin views of them (05 §9.4). */
+  errors: ErrorTelemetry;
   /** Base URL of the problem `type` URIs. */
   problemTypeBase: string;
 }

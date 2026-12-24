@@ -13,6 +13,7 @@ import {
 } from "./api/mod.ts";
 import { inflateRequest } from "./api/gzip.ts";
 import type { Auth } from "./auth/mod.ts";
+import type { BlobStore } from "./drivers/blob.ts";
 import type { Logger } from "./log.ts";
 import {
   isUpgrade,
@@ -20,6 +21,12 @@ import {
   type StreamCatchup,
   upgradeToGateway,
 } from "./realtime/mod.ts";
+import {
+  type ClientErrorStore,
+  ErrorTelemetry,
+  JsSymbolicator,
+  MemoryClientErrorStore,
+} from "./telemetry/mod.ts";
 import { recordHttpDuration } from "./metrics.ts";
 import {
   type DeadlineSource,
@@ -60,6 +67,13 @@ export interface AppOptions {
   realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
   /** Local stack and E2E routes under `/internal/dev/` (`dev.ts`). Never set in production. */
   dev?: DevRoutes | undefined;
+  /** Where client error fingerprints go. Defaults to memory. */
+  errorStore?: ClientErrorStore;
+  /**
+   * The private `symbols` bucket, for resolving JS stacks on the admin errors
+   * page. Without it stacks stay unresolved.
+   */
+  symbols?: BlobStore;
   /** Overrides for the API layer. The defaults suit tests and the local stack. */
   api?: Partial<ApiServices>;
   /**
@@ -122,11 +136,12 @@ const json = (body: unknown, status = 200): Response =>
 export function createApp(options: AppOptions): App {
   const { logger } = options;
   const checks = options.readiness ?? [];
+  const clock = options.api?.clock ?? systemClock;
   const api = createApiHandler({
     contract,
     router,
     services: {
-      clock: systemClock,
+      clock,
       version: "0.0.0-dev",
       authenticator: options.auth?.authenticator ?? anonymousAuthenticator,
       ...(options.auth === undefined ? {} : { auth: options.auth }),
@@ -149,11 +164,22 @@ export function createApp(options: AppOptions): App {
       rateLimiter: options.auth?.rateLimiter ?? unlimitedRateLimiter,
       // TODO(SRV-02): the SQLite store.
       idempotency: new MemoryIdempotencyStore(),
+      // TODO(PLAT-11): run `symbolicatePending()` and `purge()` on a schedule
+      // (the media-worker job in 05 §9.4), and feed new-fingerprint rates per
+      // bundle to the rollout freeze. Until then stacks resolve when an admin
+      // opens a fingerprint.
+      errors: new ErrorTelemetry({
+        clock,
+        logger,
+        store: options.errorStore ?? new MemoryClientErrorStore(),
+        ...(options.symbols === undefined
+          ? {}
+          : { symbolicator: new JsSymbolicator(options.symbols) }),
+      }),
       problemTypeBase: "/problems",
       ...options.api,
     },
   });
-  const clock = options.api?.clock ?? systemClock;
   let draining = false;
 
   async function readyz(): Promise<Response> {

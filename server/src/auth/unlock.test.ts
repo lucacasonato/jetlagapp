@@ -10,7 +10,11 @@ import {
 import { run as runCli } from "../../../tools/admin-cli/src/unlock/cli.ts";
 import type { Authenticator } from "../api/context.ts";
 import { createApiHandler, MemoryIdempotencyStore } from "../api/mod.ts";
-import { createTestRouter, testContract } from "../api/testing.ts";
+import {
+  createTestRouter,
+  memoryErrorTelemetry,
+  testContract,
+} from "../api/testing.ts";
 import { createApp } from "../server.ts";
 import { canEnableExpansion, checkRoomStart, createAuth } from "./mod.ts";
 import { createTestAuth, TEST_PEPPERS } from "./testing.ts";
@@ -1093,6 +1097,7 @@ Deno.test("the policy layer checks the entitlement of the session's user", async
       },
       rateLimiter: { allow: () => Promise.resolve(true) },
       idempotency: new MemoryIdempotencyStore(),
+      errors: memoryErrorTelemetry(t.clock),
       problemTypeBase: "https://example.test/problems",
     },
   });

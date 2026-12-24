@@ -17,7 +17,6 @@ import {
 } from "./account.ts";
 import { adminGameRoutes } from "./admin-games.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
-import { zPage, zPageQuery } from "./pagination.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
@@ -27,6 +26,14 @@ import {
   entitlementRoutes,
   unlockRoutes,
 } from "./unlock.ts";
+import { zPage, zPageQuery } from "./pagination.ts";
+import { REPORT_LIMITS } from "./scrub.ts";
+import {
+  zErrorBatch,
+  zErrorBatchResult,
+  zErrorDetail,
+  zErrorSummary,
+} from "./telemetry.ts";
 
 export const contract = defineContract({
   server: {
@@ -51,7 +58,31 @@ export const contract = defineContract({
   rooms: roomRoutes,
   invites: inviteRoutes,
   unlock: unlockRoutes,
-  admin: { unlock: adminUnlockRoutes, games: adminGameRoutes },
+  admin: {
+    unlock: adminUnlockRoutes,
+    games: adminGameRoutes,
+    errors: {
+      list: route({
+        method: "GET",
+        path: "/admin/errors",
+        summary: "Client error fingerprints, newest first",
+        tags: ["admin"],
+        policy: { kind: "admin", scope: "errors" },
+        input: zPageQuery,
+        output: zPage(zErrorSummary),
+      }),
+      get: route({
+        method: "GET",
+        path: "/admin/errors/{fingerprint}",
+        summary: "One fingerprint with its resolved sample stack",
+        tags: ["admin"],
+        policy: { kind: "admin", scope: "errors" },
+        input: z.object({ fingerprint: z.string().regex(/^[0-9a-f]{16}$/) }),
+        output: zErrorDetail,
+        errors: problemErrors("route.not_found"),
+      }),
+    },
+  },
   auth: {
     email: emailRoutes,
     passkey: passkeyRoutes,
@@ -148,6 +179,24 @@ export const contract = defineContract({
       input: zLocUpload,
       output: zLocAck,
       errors: problemErrors("auth.forbidden"),
+    }),
+  },
+  telemetry: {
+    /**
+     * Client error reports (05 §9.4). Public, because errors happen before
+     * sign-in. The device and /24 limits live in the handler.
+     */
+    errors: route({
+      method: "POST",
+      path: "/v1/telemetry/errors",
+      summary: "Report client errors",
+      tags: ["telemetry"],
+      policy: { kind: "public", rateLimit: "public.default" },
+      input: zErrorBatch,
+      output: zErrorBatchResult,
+      successStatus: 202,
+      maxBodyBytes: REPORT_LIMITS.bodyBytes,
+      errors: problemErrors("request.too_large", "rate_limit.exceeded"),
     }),
   },
   me: {

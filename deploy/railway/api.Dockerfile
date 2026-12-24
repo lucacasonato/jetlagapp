@@ -31,7 +31,12 @@ COPY --from=deno /deno /usr/local/bin/deno
 RUN corepack enable
 WORKDIR /src
 COPY . .
-RUN pnpm install --frozen-lockfile --filter "@jetlag/server..." --filter "@jetlag/backup..."
+RUN pnpm install --frozen-lockfile --filter "@jetlag/server..." --filter "@jetlag/backup..." --filter "@jetlag/otlp-scrub..."
+# The OTLP scrubbing relay (PLAT-09) must not trace itself, so it is compiled
+# before OTEL_DENO is set.
+RUN deno compile \
+  --allow-net=127.0.0.1,0.0.0.0 --allow-env \
+  --output /out/jetlag-otlp-scrub tools/otlp-scrub/src/main.ts
 # `deno compile` bakes in the OTel switch from the build environment. Setting
 # OTEL_DENO only at runtime leaves a compiled binary without any export.
 ENV OTEL_DENO=true
@@ -49,6 +54,7 @@ RUN apt-get update \
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
 COPY --from=build /out/jetlag-server /app/jetlag-server
 COPY --from=build /out/jetlag-backup /app/jetlag-backup
+COPY --from=build /out/jetlag-otlp-scrub /app/jetlag-otlp-scrub
 COPY deploy/railway/litestream.yml /etc/litestream.yml
 COPY deploy/railway/start-api.sh /app/start-api.sh
 # Railway mounts the volume at /data, at container start.

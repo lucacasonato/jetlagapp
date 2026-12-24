@@ -15,7 +15,11 @@ import {
   type Principal,
   unlimitedRateLimiter,
 } from "../api/mod.ts";
-import { headerAuthenticator, verifiedUser } from "../api/testing.ts";
+import {
+  headerAuthenticator,
+  memoryErrorTelemetry,
+  verifiedUser,
+} from "../api/testing.ts";
 import { openStorage, type Storage } from "../db/mod.ts";
 import { seedGame, seedUser } from "../db/testing.ts";
 import { type S3Config, S3ObjectStorage } from "../drivers/s3.ts";
@@ -161,6 +165,9 @@ export function createFixture(
     rateLimiter: unlimitedRateLimiter,
     idempotency: new MemoryIdempotencyStore(),
     problemTypeBase: "https://example.test/problems",
+    errors: memoryErrorTelemetry(
+      fakeClock ?? new FakeClock(Temporal.Instant.from("2026-12-23T10:00:00Z")),
+    ),
     ...(options.withMedia === false ? {} : { media: service }),
   };
   const api = createApiHandler({ contract, router, services });

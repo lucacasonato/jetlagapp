@@ -581,6 +581,9 @@ importers:
       '@jetlag/time':
         specifier: workspace:*
         version: link:../packages/time
+      '@jridgewell/trace-mapping':
+        specifier: 0.3.31
+        version: 0.3.31
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
@@ -684,6 +687,18 @@ importers:
       typescript-eslint:
         specifier: 8.77.0
         version: 8.77.0(eslint@10.17.0)(typescript@6.0.3)
+
+  tools/otlp-scrub:
+    dependencies:
+      '@jetlag/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+
+  tools/symbolicate:
+    dependencies:
+      aws4fetch:
+        specifier: 1.0.20
+        version: 1.0.20
 
   workers/media:
     dependencies:

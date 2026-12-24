@@ -110,6 +110,19 @@ export const LOG_EVENTS = {
   "account.mail_failed": ["template", "errorName"],
   "job.failed": ["kind", "attempt", "errorName"],
   "job.runner_failed": ["errorName"],
+  "client_error": [
+    "fingerprint",
+    "release",
+    "nativeBuild",
+    "kind",
+    "platform",
+    "errorName",
+    "route",
+    "count",
+    "isNew",
+    "userId",
+  ],
+  "client_error.resolved": ["fingerprint", "release"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

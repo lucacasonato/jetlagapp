@@ -10128,6 +10128,555 @@
         ]
       }
     },
+    "/admin/errors": {
+      "get": {
+        "operationId": "admin.errors.list",
+        "summary": "Client error fingerprints, newest first",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fingerprint": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "js_error",
+                              "unhandled_rejection",
+                              "webview_crash",
+                              "native_crash",
+                              "hang",
+                              "anr"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "firstSeen": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastSeen": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "releases": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "symbolicated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "fingerprint",
+                          "kind",
+                          "name",
+                          "message",
+                          "firstSeen",
+                          "lastSeen",
+                          "count",
+                          "releases",
+                          "symbolicated"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "admin",
+          "scope": "errors"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/admin/errors/{fingerprint}": {
+      "get": {
+        "operationId": "admin.errors.get",
+        "summary": "One fingerprint with its resolved sample stack",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "fingerprint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "js_error",
+                        "unhandled_rejection",
+                        "webview_crash",
+                        "native_crash",
+                        "hang",
+                        "anr"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "firstSeen": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastSeen": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "releases": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "symbolicated": {
+                      "type": "boolean"
+                    },
+                    "sample": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "js_error",
+                            "unhandled_rejection",
+                            "webview_crash",
+                            "native_crash",
+                            "hang",
+                            "anr"
+                          ]
+                        },
+                        "platform": {
+                          "type": "string",
+                          "enum": [
+                            "web",
+                            "ios",
+                            "android"
+                          ]
+                        },
+                        "release": {
+                          "type": "object",
+                          "properties": {
+                            "bundleId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "nativeBuild": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "bridge": {
+                              "type": "object",
+                              "properties": {
+                                "major": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "minor": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "major",
+                                "minor"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "bundleId",
+                            "nativeBuild",
+                            "bridge"
+                          ]
+                        },
+                        "os": {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "device": {
+                          "type": "object",
+                          "properties": {
+                            "modelClass": {
+                              "type": "string",
+                              "maxLength": 32
+                            }
+                          },
+                          "required": [
+                            "modelClass"
+                          ]
+                        },
+                        "occurredAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "message": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "frames": {
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "file": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  "line": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 10000000
+                                  },
+                                  "col": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 10000000
+                                  },
+                                  "fn": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "file",
+                                  "line",
+                                  "col"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "image": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "uuid": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "offset": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "image",
+                                  "uuid",
+                                  "offset"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "route": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "breadcrumbs": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "platform",
+                        "release",
+                        "os",
+                        "device",
+                        "occurredAt",
+                        "name",
+                        "message",
+                        "frames",
+                        "breadcrumbs",
+                        "count"
+                      ]
+                    },
+                    "symbolication": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "resolved",
+                            "partial",
+                            "missing_maps",
+                            "unsupported"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "stack": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "col": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "fn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "generated": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "file",
+                              "line",
+                              "col",
+                              "fn",
+                              "generated"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "fingerprint",
+                    "kind",
+                    "name",
+                    "message",
+                    "firstSeen",
+                    "lastSeen",
+                    "count",
+                    "releases",
+                    "symbolicated",
+                    "sample",
+                    "symbolication",
+                    "stack"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "admin",
+          "scope": "errors"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/auth/email/start": {
       "post": {
         "operationId": "auth.email.start",
@@ -12008,6 +12557,299 @@
         ]
       }
     },
+    "/v1/telemetry/errors": {
+      "post": {
+        "operationId": "telemetry.errors",
+        "summary": "Report client errors",
+        "tags": [
+          "telemetry"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deviceId": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "reports": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "js_error",
+                            "unhandled_rejection",
+                            "webview_crash",
+                            "native_crash",
+                            "hang",
+                            "anr"
+                          ]
+                        },
+                        "platform": {
+                          "type": "string",
+                          "enum": [
+                            "web",
+                            "ios",
+                            "android"
+                          ]
+                        },
+                        "release": {
+                          "type": "object",
+                          "properties": {
+                            "bundleId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "nativeBuild": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "bridge": {
+                              "type": "object",
+                              "properties": {
+                                "major": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "minor": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "major",
+                                "minor"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "bundleId",
+                            "nativeBuild",
+                            "bridge"
+                          ]
+                        },
+                        "os": {
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "device": {
+                          "type": "object",
+                          "properties": {
+                            "modelClass": {
+                              "type": "string",
+                              "maxLength": 32
+                            }
+                          },
+                          "required": [
+                            "modelClass"
+                          ]
+                        },
+                        "occurredAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "message": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "frames": {
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "file": {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  "line": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 10000000
+                                  },
+                                  "col": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 10000000
+                                  },
+                                  "fn": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "file",
+                                  "line",
+                                  "col"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "image": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "uuid": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "offset": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                },
+                                "required": [
+                                  "image",
+                                  "uuid",
+                                  "offset"
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "route": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "breadcrumbs": {
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100000
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "platform",
+                        "release",
+                        "os",
+                        "device",
+                        "occurredAt",
+                        "name",
+                        "message",
+                        "frames",
+                        "breadcrumbs",
+                        "count"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "deviceId",
+                  "reports"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "accepted"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "413",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "public",
+          "rateLimit": "public.default"
+        },
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
+      }
+    },
     "/v1/me/entitlements": {
       "get": {
         "operationId": "me.entitlements.list",
@@ -13285,6 +14127,7 @@
             "enum": [
               "request.malformed",
               "request.invalid",
+              "request.too_large",
               "idempotency.key_missing",
               "idempotency.key_invalid",
               "idempotency.key_reused",
@@ -13404,6 +14247,7 @@
                     "time.invalid_time_zone",
                     "request.malformed",
                     "request.invalid",
+                    "request.too_large",
                     "idempotency.key_missing",
                     "idempotency.key_invalid",
                     "idempotency.key_reused",

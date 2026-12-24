@@ -10,5 +10,7 @@ export * from "./problems.ts";
 export * from "./rooms.ts";
 export * from "./unlock-bank.ts";
 export * from "./unlock.ts";
+export * from "./scrub.ts";
+export * from "./telemetry.ts";
 export { contract, OPENAPI_INFO } from "./v1.ts";
 export type { Contract } from "./v1.ts";

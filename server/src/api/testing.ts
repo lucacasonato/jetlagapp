@@ -19,6 +19,17 @@ import { type ApiHandler, createApiHandler } from "./handler.ts";
 import { implementApi } from "./implement.ts";
 import { MemoryIdempotencyStore } from "./idempotency.ts";
 import { problem } from "./problems.ts";
+import { Logger } from "../log.ts";
+import { ErrorTelemetry, MemoryClientErrorStore } from "../telemetry/mod.ts";
+
+/** Error telemetry over memory, with its log lines dropped. */
+export function memoryErrorTelemetry(clock: FakeClock): ErrorTelemetry {
+  return new ErrorTelemetry({
+    clock,
+    logger: new Logger({ clock, sink: () => {} }),
+    store: new MemoryClientErrorStore(),
+  });
+}
 
 export const testContract = defineContract({
   ping: route({
@@ -288,6 +299,7 @@ export function createHarness(options: {
         },
       },
       idempotency: store,
+      errors: memoryErrorTelemetry(clock),
       problemTypeBase: "https://example.test/problems",
       ...(options.trustedProxyHops === undefined
         ? {}
