@@ -5,7 +5,13 @@
 // Temporal must exist before a fixture function runs: `await loadTemporal()`
 // from @jetlag/time first.
 export { FixtureRng } from "./seed.ts";
-export { type FixturePictures, fixturePictures } from "./media.ts";
+export {
+  type FixturePictures,
+  fixturePictures,
+  fixtureStaticMap,
+  type FixtureThumb,
+  fixtureThumbs,
+} from "./media.ts";
 export {
   dstTransitionDays,
   FIXTURE_TIME_ZONE,

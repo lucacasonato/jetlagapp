@@ -409,3 +409,69 @@ export {
   type SeekerQuestion,
   type SendFlags,
 } from "./questions/questions.ts";
+// Feed components (DS-07)
+export { default as FeedList } from "./feed/FeedList.svelte";
+export { default as MessageBubble } from "./feed/MessageBubble.svelte";
+export { default as RichText } from "./feed/RichText.svelte";
+export { default as MediaMessage } from "./feed/MediaMessage.svelte";
+export { default as VoiceMessage } from "./feed/VoiceMessage.svelte";
+export { default as VoiceRecorder } from "./feed/VoiceRecorder.svelte";
+export { default as LocationPinMessage } from "./feed/LocationPinMessage.svelte";
+export { default as SystemEventMessage } from "./feed/SystemEventMessage.svelte";
+export { default as RichCardMessage } from "./feed/RichCardMessage.svelte";
+export { default as ReactionBar } from "./feed/ReactionBar.svelte";
+export { default as ReactionPicker } from "./feed/ReactionPicker.svelte";
+export { default as Composer } from "./feed/Composer.svelte";
+export { default as AttachmentTray } from "./feed/AttachmentTray.svelte";
+export { default as UploadProgress } from "./feed/UploadProgress.svelte";
+export { default as DeliveryStatus } from "./feed/DeliveryStatus.svelte";
+export { default as OutboxSheet } from "./feed/OutboxSheet.svelte";
+export type {
+  AttachmentItem,
+  CatchUpCount,
+  ComposerVoice,
+  DeliveryInfo,
+  DeliveryState,
+  FeedActions,
+  FeedAuthor,
+  FeedItem,
+  MediaThumb,
+  MessageItem,
+  Reaction,
+  ReplyPreview,
+  RichBlock,
+  RichCardItem,
+  RichCardKind,
+  RichInline,
+  SoftBlock,
+  SystemEventKind,
+  SystemItem,
+  UnreadItem,
+  UploadInfo,
+  UploadState,
+  VoicePlayback,
+} from "./feed/feed.ts";
+export {
+  DELIVERY_STATES,
+  RICH_CARD_KINDS,
+  SYSTEM_EVENT_KINDS,
+  UPLOAD_STATES,
+} from "./feed/feed.ts";
+export type { MessageFrameProps } from "./feed/frame.ts";
+export { type DeliveryView, deliveryView } from "./feed/delivery.ts";
+export {
+  orderOutbox,
+  outboxState,
+  PENDING_KINDS,
+  type PendingIntent,
+  type PendingKind,
+} from "./feed/outbox.ts";
+export {
+  type MicPermission,
+  MIN_DURATION as VOICE_MIN_DURATION,
+  type RecordedVoice,
+  type RecorderListener,
+  type RecorderSource,
+} from "./feed/recorder.ts";
+export { QUICK_REACTIONS } from "./feed/emoji.ts";
+export { blocksText, plainBlocks, safeHref } from "./feed/rich.ts";

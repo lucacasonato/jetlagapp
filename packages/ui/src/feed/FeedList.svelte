@@ -1,0 +1,369 @@
+<!--
+  The feed of a channel (04 §5.6, 03 §6): messages, system lines and rich
+  cards in order, oldest first, with the newest at the bottom. It fills the
+  height its parent gives it and scrolls inside.
+
+  - Virtualised: only the items near the viewport are drawn. Heights are
+    measured as items appear and guessed until then, so the list can be long.
+  - It stays at the latest while the viewer is there. When the viewer has
+    scrolled up, new items do not move the page; a pill says how many came and
+    jumps down. The viewer's own message always scrolls into view.
+  - Earlier items load when the top is near (`onLoadOlder`) and keep the place
+    on screen. `loadingOlder` shows a spinner at the top.
+  - An `unread` item is the "new messages" line. The list opens on it when
+    there is one, otherwise at the latest.
+  - `onViewedLatest` tells the screen the id of the last item once the viewer
+    has seen it, for the read marker.
+  Items are `role="article"` in a `role="feed"`, so a screen reader can move
+  by message. Call `scrollToItem(id)` to jump to an item.
+-->
+<script lang="ts">
+  import { tick } from "svelte";
+  import Pressable from "../foundations/Pressable.svelte";
+  import Icon from "../foundations/Icon.svelte";
+  import Text from "../foundations/Text.svelte";
+  import { getAnnouncer } from "../a11y/announcer.ts";
+  import { getMessagesContext } from "../context/messages.ts";
+  import Spinner from "../display/Spinner.svelte";
+  import EmptyState from "../feedback/EmptyState.svelte";
+  import type { Snippet } from "svelte";
+  import type { Attachment } from "svelte/attachments";
+  import type { FeedActions, FeedItem, RichCardItem } from "./feed.ts";
+  import FeedItemView from "./FeedItemView.svelte";
+  import { continuesGroup } from "./grouping.ts";
+  import { atBottom, heightOf, prependedCount, visibleWindow } from "./virtual.ts";
+
+  interface Props {
+    items: readonly FeedItem[];
+    actions?: FeedActions;
+    /** More items exist before the first. */
+    hasOlder?: boolean;
+    loadingOlder?: boolean;
+    onLoadOlder?: (() => void) | undefined;
+    /** The viewer reached the latest item. */
+    onViewedLatest?: ((id: string) => void) | undefined;
+    /** The card's own view, for the rich cards. */
+    card?: Snippet<[RichCardItem]> | undefined;
+    /** Names the feed: the channel. */
+    label?: string | undefined;
+    /** A fixed server time for delivery statuses, for pictures and tests. */
+    now?: Temporal.Instant | undefined;
+  }
+
+  const {
+    items,
+    actions = {},
+    hasOlder = false,
+    loadingOlder = false,
+    onLoadOlder,
+    onViewedLatest,
+    card,
+    label,
+    now,
+  }: Props = $props();
+
+  const messages = getMessagesContext();
+  const announcer = getAnnouncer();
+
+  const ESTIMATE = 72;
+  const OVERSCAN = 600;
+  /** Within this many pixels of the top, earlier items load. */
+  const LOAD_DISTANCE = 240;
+
+  let scroller = $state<HTMLElement>();
+  let scrollTop = $state(0);
+  let viewport = $state(0);
+  let version = $state(0);
+  let stuck = $state(true);
+  let arrived = $state(0);
+
+  const heights = new Map<string, number>();
+  const nodes = new Map<Element, string>();
+  let previous: readonly string[] = [];
+  let started = false;
+
+  const keys = $derived(items.map((item) => item.id));
+  const view = $derived.by(() => {
+    void version;
+    return visibleWindow({ keys, heights, estimate: ESTIMATE, scrollTop, viewport, overscan: OVERSCAN });
+  });
+  const shown = $derived(items.slice(view.start, view.end));
+  const showPill = $derived(!stuck && items.length > 0);
+
+  const observer = typeof ResizeObserver === "undefined"
+    ? undefined
+    : new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const key = nodes.get(entry.target);
+        if (key === undefined) continue;
+        const height = entry.borderBoxSize[0]?.blockSize ?? entry.contentRect.height;
+        const old = heights.get(key);
+        if (old !== undefined && Math.abs(old - height) < 0.5) continue;
+        heights.set(key, height);
+        changed = true;
+        // An item above the viewport that changed size would push the page.
+        if (old !== undefined && scroller !== undefined && !stuck) {
+          const at = keys.indexOf(key);
+          const top = heightOf(keys, at, heights, ESTIMATE);
+          if (top + old <= scroller.scrollTop) scroller.scrollTop += height - old;
+        }
+      }
+      if (changed) {
+        version += 1;
+        if (stuck) void tick().then(scrollToLatest);
+      }
+    });
+
+  $effect(() => () => observer?.disconnect());
+
+  const measure = (key: string): Attachment<HTMLElement> => (node) => {
+    nodes.set(node, key);
+    observer?.observe(node);
+    return () => {
+      observer?.unobserve(node);
+      nodes.delete(node);
+    };
+  };
+
+  function scrollToLatest(): void {
+    if (scroller === undefined) return;
+    scroller.scrollTop = scroller.scrollHeight;
+  }
+
+  /** Scrolls the item to the top of the list. */
+  export function scrollToItem(id: string): void {
+    const at = keys.indexOf(id);
+    if (at < 0 || scroller === undefined) return;
+    scroller.scrollTop = heightOf(keys, at, heights, ESTIMATE);
+    stuck = false;
+  }
+
+  function jumpToLatest(): void {
+    arrived = 0;
+    stuck = true;
+    scrollToLatest();
+  }
+
+  // One request at a time: it is open until the items arrive or the loading ends.
+  let requested = false;
+  let wasLoading = false;
+  function requestOlder(): void {
+    if (requested || !hasOlder || loadingOlder) return;
+    requested = true;
+    onLoadOlder?.();
+  }
+
+  function onScroll(): void {
+    const el = scroller;
+    if (el === undefined) return;
+    scrollTop = el.scrollTop;
+    viewport = el.clientHeight;
+    stuck = atBottom(el.scrollTop, el.clientHeight, el.scrollHeight);
+    if (stuck) arrived = 0;
+    if (el.scrollTop < LOAD_DISTANCE) requestOlder();
+  }
+
+  // Start at the unread line, or at the latest.
+  $effect(() => {
+    const el = scroller;
+    if (el === undefined || started || items.length === 0) return;
+    started = true;
+    viewport = el.clientHeight;
+    const unread = items.find((item) => item.type === "unread");
+    void tick().then(() => {
+      if (unread === undefined) {
+        scrollToLatest();
+        stuck = true;
+      } else {
+        scrollToItem(unread.id);
+      }
+      scrollTop = el.scrollTop;
+      if (el.scrollTop < LOAD_DISTANCE) requestOlder();
+    });
+  });
+
+  $effect(() => {
+    if (wasLoading && !loadingOlder) requested = false;
+    wasLoading = loadingOlder;
+  });
+
+  // New items at the end or the front.
+  $effect(() => {
+    const next = keys;
+    const before = previous;
+    previous = next;
+    const el = scroller;
+    if (!started || el === undefined || before.length === 0) return;
+    const front = prependedCount(before, next);
+    if (front > 0) {
+      el.scrollTop += heightOf(next, front, heights, ESTIMATE);
+      requested = false;
+      if (el.scrollTop < LOAD_DISTANCE) requestOlder();
+      return;
+    }
+    if (front < 0) {
+      // A different list: start again.
+      heights.clear();
+      started = false;
+      stuck = true;
+      return;
+    }
+    const added = next.length - before.length;
+    if (added <= 0) return;
+    const last = items.at(-1);
+    const own = last?.type === "message" && last.own;
+    if (stuck || own) {
+      void tick().then(scrollToLatest);
+    } else {
+      arrived += added;
+      announcer?.announce({ key: "feed.list.newMessages", params: { count: arrived } });
+    }
+  });
+
+  // The latest item was seen.
+  $effect(() => {
+    const last = items.at(-1);
+    if (stuck && last !== undefined && last.type !== "unread") onViewedLatest?.(last.id);
+  });
+</script>
+
+<div class="feed" data-stuck={stuck || undefined}>
+  <!-- A scrolling region takes focus, so the keys can scroll it. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div
+    bind:this={scroller}
+    class="scroller"
+    role={items.length > 0 ? "feed" : undefined}
+    tabindex={items.length > 0 ? 0 : undefined}
+    aria-label={items.length > 0 ? (label ?? messages.resolve({ key: "feed.list.label" })) : undefined}
+    aria-busy={loadingOlder || undefined}
+    onscroll={onScroll}
+  >
+    {#if items.length === 0}
+      <EmptyState title={{ key: "feed.list.empty" }} />
+    {:else}
+      {#if loadingOlder}
+        <div class="older" role="status">
+          <Spinner size="sm" />
+          <Text msg={{ key: "feed.list.loadingOlder" }} role="footnote" tone="secondary" />
+        </div>
+      {/if}
+      <div class="space" style:--space={view.before} aria-hidden="true"></div>
+      {#each shown as item, i (item.id)}
+        <div
+          class="item"
+          role="article"
+          aria-posinset={view.start + i + 1}
+          aria-setsize={hasOlder ? -1 : items.length}
+          data-id={item.id}
+          data-type={item.type}
+          {@attach measure(item.id)}
+        >
+          <FeedItemView {item} grouped={continuesGroup(items[view.start + i - 1], item)} {actions} {card} {now} />
+        </div>
+      {/each}
+      <div class="space" style:--space={view.after} aria-hidden="true"></div>
+    {/if}
+  </div>
+
+  {#if showPill}
+    <div class="pill">
+      <Pressable
+        onPress={jumpToLatest}
+        label={arrived > 0 ? { key: "feed.list.newMessages", params: { count: arrived } } : { key: "feed.list.jumpToLatest" }}
+        radius="pill"
+      >
+        <span class="pill-face" data-new={arrived > 0 || undefined}>
+          <Icon name="feed.arrowDown" size="sm" />
+          <Text
+            msg={arrived > 0 ? { key: "feed.list.newMessages", params: { count: arrived } } : { key: "feed.list.jumpToLatest" }}
+            role="label"
+            tone="inherit"
+          />
+        </span>
+      </Pressable>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .feed {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  .scroller {
+    flex: 1;
+    box-sizing: border-box;
+    min-block-size: 0;
+    padding-inline: var(--wp-space-300);
+    overflow-y: auto;
+    overflow-anchor: none;
+    overscroll-behavior: contain;
+    background: var(--wp-sys-surface-base);
+  }
+
+  .scroller:focus-visible {
+    outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
+    outline-offset: calc(var(--wp-focus-width) * -1);
+  }
+
+  .space {
+    block-size: calc(var(--space) * 1px);
+  }
+
+  .item {
+    padding-block: var(--wp-space-050);
+    min-inline-size: 0;
+  }
+
+  .item[data-type="system"],
+  .item[data-type="unread"] {
+    padding-block: var(--wp-space-200);
+  }
+
+  .item[data-type="card"] {
+    padding-block: var(--wp-space-200);
+  }
+
+  .older {
+    display: flex;
+    gap: var(--wp-space-200);
+    align-items: center;
+    justify-content: center;
+    padding: var(--wp-space-300);
+  }
+
+  .pill {
+    position: absolute;
+    inset-block-end: var(--wp-space-300);
+    inset-inline: 0;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .pill :global(.pressable) {
+    pointer-events: auto;
+  }
+
+  .pill-face {
+    display: inline-flex;
+    gap: var(--wp-space-100);
+    align-items: center;
+    padding: var(--wp-space-200) var(--wp-space-400);
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-surface-inverse);
+    color: var(--wp-sys-text-inverse);
+    box-shadow: var(--wp-elevation-2-shadow);
+  }
+
+  .pill-face[data-new] {
+    background: var(--wp-accent-solid);
+    color: var(--wp-on-accent-solid);
+  }
+</style>
