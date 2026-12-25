@@ -150,7 +150,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Rules** | 22 | 6 / 12 / 4 | 2–9 |
 | **Server** | 25 | 7 / 16 / 2 | 2–10 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
-| **Maps and map authoring** | 14 | 3 / 7 / 4 | 2–9 |
+| **Maps and map authoring** | 15 | 4 / 7 / 4 | 2–9 |
 | **Design system** | 21 | 1 / 14 / 6 | 2–9 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
@@ -158,7 +158,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Native B (Android-leaning)** | 10 | 5 / 5 / 0 | 3–9 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 163 tasks (41 S, 97 M, 25 L) in 11 waves.
+Total: 164 tasks (42 S, 97 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -250,6 +250,7 @@ Total: 163 tasks (41 S, 97 M, 25 L) in 11 waves.
 | `MAP-04d` | Metro line layer and layer validation | Maps and map authoring | S | 02 §2.3–§2.6, §1.11 | The metro_line layer files and `metro_line:<id>` nearest entries in the feature index are built; MAP-05's `buildFacts` reports empty layers separately from layers not built (its `TODO(MAP-04c)`); coastline and body-of-water review counts appear as validation warnings. | `MAP-04c`, `MAP-05` | 7 |
 | `MAP-06b` | Curation API | Maps and map authoring | M | 02 §1.9–1.10 | Review queues, accept/reject in bulk, add/rename/merge/split features, category definitions and per-feature provenance work through the API and survive a rebuild. | `MAP-06a`, `MAP-03`, `MAP-04a` | 7 |
 | `MAP-08` | Real fixture map | Maps and map authoring | S | 05 §17.2 | One small real city map is built end to end, curated and published to `@jetlag/fixtures` for local and CI use. | `MAP-05` | 7 |
+| `MAP-06c` | Curation API follow-ups | Maps and map authoring | S | 02 §1.9–1.10; MAP-06b gaps | Coastline and body-of-water review decisions are applied by the physical pipeline, the "new since vN" queue exists, station bulk tools (remove by route, by border distance, by departures per day) work through the API, and decisions with an unknown category are rejected instead of ignored. | `MAP-06b` | 8 |
 
 ### SRV — Server runtime and API
 
@@ -428,7 +429,7 @@ flowchart LR
 | 5 | 27 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SEC-05`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
 | 6 | 28 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SEC-03`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `SRV-14`, `TEST-02` |
 | 7 | 22 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `SEC-07`, `SRV-14b`, `TEST-03`, `TEST-05` |
-| 8 | 18 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `DS-14`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `SEC-02`, `SEC-04`, `TEST-04` |
+| 8 | 19 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `DS-14`, `MAP-06c`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `SEC-02`, `SEC-04`, `TEST-04` |
 | 9 | 18 | `DS-13d`, `DS-13e`, `DS-13f`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SEC-08`, `SRV-13` |
 | 10 | 3 | `SCR-13`, `SCR-15`, `SEC-01` |
 | 11 | 2 | `SCR-17`, `TEST-06` |
@@ -626,6 +627,7 @@ flowchart LR
   MAP_04d["MAP-04d<br/>Metro line layer and layer validation"]
   MAP_06a["MAP-06a<br/>Drafts, publish, versions and sharing API"]
   MAP_06b["MAP-06b<br/>Curation API"]
+  MAP_06c["MAP-06c<br/>Curation API follow-ups"]
   MAP_07["MAP-07<br/>Offline map packs"]
   MAP_08["MAP-08<br/>Real fixture map"]
   PLAT_01 --> MAP_01
@@ -647,6 +649,7 @@ flowchart LR
   MAP_06a --> MAP_06b
   MAP_03 --> MAP_06b
   MAP_04a --> MAP_06b
+  MAP_06b --> MAP_06c
   MAP_02 --> MAP_07
   MAP_05 --> MAP_08
 ```

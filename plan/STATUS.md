@@ -9,7 +9,7 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 106 / 163 tasks (plus CI and fix PRs)
+- Done: 106 / 164 tasks (plus CI and fix PRs)
 - Merging (PR open or queued): 3
 - In review: 0
 - In progress: 12
@@ -111,12 +111,13 @@ the current main (no extra CI run); merges happen one at a time.
 | `DS-13f` | Design system | waiting |  | Storybook review: navigation, lists and game components. Waits for DS-13b. |
 | `DS-14` | Design system | in progress | | Card styling from the physical game's layout cues (own icons), phone carousels for the hand and draw/keep picker, card flip on draw. |
 | `DS-13e` | Design system | waiting |  | Storybook review: feedback, display and overlays. Waits for DS-13b. |
-| `DS-13d` | Design system | waiting |  | Storybook review: selection controls. Waits for DS-13b's state layer. |
+| `DS-13d` | Design system | waiting |  | Storybook review: selection controls. Waits for DS-13b's state layer.  Also: SegmentedControl's overflow-wrap anywhere (left by DS-13a). |
 | `DS-13c` | Design system | in progress |  | Storybook review: fields per platform, Android notched outline, per-platform search, pickers. |
 | `DS-13b` | Design system | in progress |  | Storybook review: Pressable per platform, state-layer primitive, buttons, HoldToConfirm swipe on mobile. |
-| `DS-13a` | Design system | in progress |  | Storybook review: content bugs, text wrapping, keyboard-only focus ring. |
+| `DS-13a` | Design system | merging | | Content bugs, no hyphenation, keyboard-only focus (focus-modality.ts). Needs the six official sign-in SVGs from the product owner (placeholders until then). |
 | `CLI-01` | Client | in progress |  | Web app skeleton, route tree and deep links, app shell, error boundaries, CSP, preview build. |
-| `MAP-06b` | Maps | in progress |  | Curation API: review queues, bulk decisions, feature edits, category definitions, provenance; decisions survive rebuilds. |
+| `MAP-06b` | Maps | merging | | Curation API; decisions re-applied every build. Gaps moved to MAP-06c. |
+| `MAP-06c` | Maps | waiting | | Curation follow-ups: coastline/water decisions, new-since queue, station bulk tools. Waits for MAP-06b. |
 | `PLAT-11` | Platform | in progress |  | Live-update release pipeline: signed bundles per channel and rollout, compat filtering, rollback, error-spike freeze. |
 | `NAT-03` | Native A | in progress |  | Native tab bar driven by the router, Android predictive back, native alerts, menus, share, pickers. |
 | `NAT-08` | Native B | in progress |  | MetricKit and ApplicationExitInfo crash reports, symbol upload and resolution. |
