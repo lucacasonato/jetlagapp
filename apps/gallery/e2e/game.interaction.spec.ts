@@ -478,3 +478,28 @@ test.describe("ConnectionStatusBanner", () => {
       .toBeVisible();
   });
 });
+
+test.describe("PlayerRow at phone width", () => {
+  test("names stay whole: the tags move to their own line", async ({ page }) => {
+    for (const look of ["ios", "android"] as const) {
+      await openStory(
+        page,
+        { id: "game-playerrow--matrix", title: "PlayerRow", name: "Matrix" },
+        { name: "phone", globals: { look }, viewport: [390, 844] },
+      );
+      const names = await page.locator(".item .content > .text > :first-child")
+        .evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            const line = parseFloat(getComputedStyle(el).lineHeight);
+            return { lines: Math.round(r.height / line), width: r.width };
+          })
+        );
+      expect(names.length).toBeGreaterThan(0);
+      for (const { lines, width } of names) {
+        expect(lines).toBeLessThanOrEqual(2);
+        expect(width).toBeGreaterThan(100);
+      }
+    }
+  });
+});
