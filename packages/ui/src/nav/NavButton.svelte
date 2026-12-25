@@ -94,7 +94,7 @@
   }
 
   .content :global(.text) {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .glyph {

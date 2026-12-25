@@ -44,6 +44,12 @@
     /** Clamp to this many lines. The full text stays in the page. */
     maxLines?: number | undefined;
     balance?: boolean;
+    /**
+     * For a value with no spaces that must not push the layout wider: an
+     * email address, a link, a code. It breaks at any character, without
+     * inserting a hyphen. Ordinary text never needs it.
+     */
+    breakAnywhere?: boolean;
     /** Defaults to the role's own setting. Skipped for scripts without case. */
     uppercase?: boolean | undefined;
     as?: Element;
@@ -57,6 +63,7 @@
     numeric = false,
     maxLines,
     balance = false,
+    breakAnywhere = false,
     uppercase,
     as = "span",
     id,
@@ -95,6 +102,7 @@
     "text",
     numeric && "numeric",
     balance && "balance",
+    breakAnywhere && "anywhere",
     upper && "upper",
     maxLines !== undefined && "clamp",
     user && "user",
@@ -115,7 +123,6 @@
   .text {
     margin: 0;
     color: var(--wp-sys-text-primary);
-    hyphens: auto;
     overflow-wrap: break-word;
   }
 
@@ -175,6 +182,10 @@
     font-feature-settings: var(--wp-font-numeric-features);
     unicode-bidi: isolate;
     text-align: match-parent;
+  }
+
+  .anywhere {
+    overflow-wrap: anywhere;
   }
 
   .balance {

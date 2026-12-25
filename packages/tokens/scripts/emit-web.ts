@@ -39,6 +39,52 @@ const block = (selector: string, lines: string[], indent = ""): string =>
       lines.map((l) => indent + l).join("\n")
     }\n${indent}}\n`;
 
+// Rules for every screen, kept next to the tokens so one stylesheet carries
+// them: how text wraps and when the focus ring shows (04 §2.11).
+const BASE_CSS =
+  `/* Text is never hyphenated. A soft hyphen in a message still works. Words wrap
+   at spaces; a component opts in to breaking anywhere for emails, links and
+   codes with .wp-break-anywhere. */
+:root {
+  -webkit-hyphens: manual;
+  hyphens: manual;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.wp-break-anywhere {
+  overflow-wrap: anywhere;
+}
+
+/* The focus ring is for keyboard focus. The script in @jetlag/ui
+   (a11y/focus-modality.ts) writes data-input="pointer" after a click or tap
+   and "keyboard" after a navigation key; while it is "pointer" the ring
+   colours are transparent, so a click, an overlay opening and focus moved by
+   the app show no ring. Without the script the attribute is absent and the
+   ring always shows. */
+:root[data-input="pointer"],
+:root[data-input="pointer"] * {
+  --wp-sys-focus-ring: transparent;
+  --wp-sys-focus-halo: transparent;
+}
+
+:root[data-input="pointer"] :focus-visible {
+  outline-color: transparent;
+}
+
+/* What the app focuses itself is not a control: a heading, a takeover title,
+   a dialog's own box. It never shows a ring, even after a key press. Real
+   controls with tabindex="-1" (roving tabs, menu items) carry a role or are
+   buttons, links or fields, and keep theirs. */
+:where(h1, h2, h3, h4, h5, h6, div, section, article, aside, header, footer, main, nav, form, p, span)[tabindex="-1"]:not([role]):focus-visible,
+[role="dialog"][tabindex="-1"]:focus-visible,
+[role="alertdialog"][tabindex="-1"]:focus-visible,
+[role="region"][tabindex="-1"]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+`;
+
 export function emitCss(r: Resolved): string {
   const parts: string[] = [`/* ${HEADER} */\n`];
   parts.push(block(":root", cssLines(r.css.get(baseKey)!)));
@@ -106,6 +152,7 @@ export function emitCss(r: Resolved): string {
     "/* Values that change in place (timers, scores) use tabular lining figures. */\n" +
       ".wp-tnum {\n  font-variant-numeric: var(--wp-font-numeric-tabular);\n  font-feature-settings: var(--wp-font-numeric-features);\n}\n",
   );
+  parts.push(BASE_CSS);
   return parts.join("\n");
 }
 

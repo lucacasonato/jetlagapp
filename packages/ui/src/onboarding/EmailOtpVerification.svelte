@@ -14,6 +14,7 @@
   import { getAnnouncer } from "../a11y/announcer.ts";
   import Button from "../actions/Button.svelte";
   import { requireClockContext } from "../context/clock.ts";
+  import { useLook } from "../context/look.ts";
   import { getMessagesContext } from "../context/messages.ts";
   import Banner from "../feedback/Banner.svelte";
   import Heading from "../foundations/Heading.svelte";
@@ -33,7 +34,7 @@
     onSubmit: (code: string) => void;
     onResend: () => void;
     onChangeAddress: () => void;
-    /** Without it there is no "Open mail app" (the web). */
+    /** Without it, or on the web look, there is no "Open mail app". */
     onOpenMail?: (() => void) | undefined;
     /** A fixed server time instead of the clock, for pictures and tests. */
     now?: Temporal.Instant | undefined;
@@ -54,6 +55,7 @@
 
   const messages = getMessagesContext();
   const clock = requireClockContext();
+  const look = useLook();
   const announcer = getAnnouncer();
 
   const uid = $props.id();
@@ -97,6 +99,7 @@
         msg={{ key: "onboarding.otp.instruction", params: { length, email: messages.resolve(email) } }}
         role="body"
         as="p"
+        breakAnywhere
       />
       <CodeInput
         label={{ key: "onboarding.otp.label" }}
@@ -118,11 +121,11 @@
           onPress={onResend}
         />
         {#if waiting}
-          <TimerChip kind="cooldown" label={{ key: "onboarding.otp.resendIn" }} deadline={resendAvailableAt} now={fixedNow} />
+          <TimerChip kind="cooldown" label={{ key: "onboarding.otp.resendIn" }} deadline={resendAvailableAt} now={fixedNow} calm />
         {/if}
       </span>
       <span class="row">
-        {#if onOpenMail !== undefined}
+        {#if onOpenMail !== undefined && look.value !== "web"}
           <Button label={{ key: "onboarding.otp.openMail" }} variant="tertiary" onPress={onOpenMail} />
         {/if}
         <Button label={{ key: "onboarding.otp.changeAddress" }} variant="tertiary" onPress={onChangeAddress} />

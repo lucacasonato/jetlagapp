@@ -64,6 +64,11 @@
     now?: Temporal.Instant | undefined;
     /** Hide the words under the digits (they stay in the accessible name). */
     compact?: boolean;
+    /**
+     * For a wait nobody is racing, like a resend cooldown: the digits stay in
+     * the normal state and nothing is announced on the way down.
+     */
+    calm?: boolean;
   }
 
   const {
@@ -85,6 +90,7 @@
     extendedBy,
     now: fixedNow,
     compact = false,
+    calm = false,
   }: Props = $props();
 
   const messages = getMessagesContext();
@@ -109,10 +115,17 @@
     }),
   );
 
-  const digits = $derived(
-    formatCountdown(messages.locale, view.shown, view.state === "overdue" ? "floor" : "ceil"),
+  // A calm timer never leaves normal for a warning state.
+  const state = $derived<CountdownState>(
+    calm && (view.state === "attention" || view.state === "urgent" || view.state === "critical")
+      ? "normal"
+      : view.state,
   );
-  const prefix = $derived(view.state === "overdue" && counting === "countUp" ? "+" : "");
+
+  const digits = $derived(
+    formatCountdown(messages.locale, view.shown, state === "overdue" ? "floor" : "ceil"),
+  );
+  const prefix = $derived(state === "overdue" && counting === "countUp" ? "+" : "");
   const digitsRef = $derived({
     key: "game.countdown.digits",
     params: { digits: `${prefix}${digits}` },
@@ -120,7 +133,7 @@
 
   const accessibleName = $derived.by(() => {
     const labelText = messages.resolve(label);
-    switch (view.state) {
+    switch (state) {
       case "paused":
         return { key: "game.countdown.labelPaused", params: { label: labelText, remaining: view.shown } };
       case "scheduled":
@@ -139,7 +152,9 @@
   const numeralRole = $derived<TextRole>(
     size === "xl" ? "timerXl" : size === "l" ? "timerL" : size === "m" ? "timerM" : "timerS",
   );
-  const stateWord = $derived(view.state === "normal" ? undefined : { key: STATE_KEYS[view.state] });
+  const stateWord = $derived(state === "normal" ? undefined : { key: STATE_KEYS[state] });
+  // "Starts in" is read before the time it leads to.
+  const leadWord = $derived(state === "scheduled" && size !== "chip" && !compact);
   const ring = $derived(showRing && (size === "l" || size === "xl") && view.progress !== undefined);
 
   // Announcements. The first run only records what has already passed.
@@ -151,10 +166,10 @@
     const labelText = messages.resolve(label);
     const ready = lastState !== undefined;
     const left = view.shown;
-    const running = view.state === "normal" || view.state === "attention" ||
-      view.state === "urgent" || view.state === "critical";
+    const running = state === "normal" || state === "attention" ||
+      state === "urgent" || state === "critical";
     const list = announceAt ?? [marks.attention, marks.urgent, marks.critical];
-    for (const mark of list) {
+    for (const mark of calm ? [] : list) {
       const id = mark.toString();
       const passed = running && Temporal.Duration.compare(left, mark) <= 0;
       if (!passed) {
@@ -170,10 +185,10 @@
         });
       }
     }
-    if (ready && view.state !== lastState) {
-      if (view.state === "overdue") {
+    if (ready && state !== lastState) {
+      if (state === "overdue") {
         announcer.announce({ key: "game.countdown.announce.overdue", params: { label: labelText } });
-      } else if (view.state === "paused") {
+      } else if (state === "paused") {
         announcer.announce({ key: "game.countdown.announce.paused", params: { label: labelText } });
       }
     }
@@ -183,7 +198,7 @@
         params: { label: labelText, by: extendedBy },
       });
     }
-    lastState = view.state;
+    lastState = state;
     lastDeadline = deadline;
   });
 </script>
@@ -192,12 +207,18 @@
   class="countdown"
   role="timer"
   aria-label={messages.resolve(accessibleName)}
-  data-state={view.state}
+  data-state={state}
   data-size={size}
   data-basis={effectiveBasis}
   data-ring={ring || undefined}
   data-pending={deliveryPending || undefined}
 >
+  {#if leadWord && stateWord !== undefined}
+    <span class="word lead">
+      <Icon name={stateIcon(state)} size="sm" />
+      <Text msg={stateWord} role="label" tone="inherit" />
+    </span>
+  {/if}
   <span class="numerals">
     {#if ring}
       <svg class="ring" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style:--wp-progress={view.progress}>
@@ -206,21 +227,21 @@
       </svg>
     {/if}
     {#if size === "chip" || compact}
-      <Icon name={stateIcon(view.state)} size="sm" />
+      <Icon name={stateIcon(state)} size="sm" />
     {/if}
-    <span class="digits" data-frozen={view.state === "paused" || undefined}>
+    <span class="digits" data-frozen={state === "paused" || undefined}>
       <Text msg={digitsRef} role={numeralRole} tone="inherit" numeric />
     </span>
   </span>
   {#if size !== "chip" && !compact}
     <span class="meta">
-      {#if stateWord !== undefined}
+      {#if stateWord !== undefined && !leadWord}
         <span class="word">
-          <Icon name={stateIcon(view.state)} size="sm" />
+          <Icon name={stateIcon(state)} size="sm" />
           <Text msg={stateWord} role="label" tone="inherit" />
         </span>
       {/if}
-      {#if view.state === "paused" && pausedReason !== undefined}
+      {#if state === "paused" && pausedReason !== undefined}
         <Text msg={{ key: PAUSE_REASON_KEYS[pausedReason] }} role="caption" tone="inherit" />
       {/if}
       <Text msg={{ key: BASIS_KEYS[effectiveBasis] }} role="caption" tone="inherit" />
@@ -279,7 +300,7 @@
   .meta {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     justify-content: center;
     gap: var(--wp-space-100) var(--wp-space-300);
   }

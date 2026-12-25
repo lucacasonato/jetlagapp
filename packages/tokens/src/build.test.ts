@@ -51,6 +51,20 @@ describe("token build", () => {
     expect(css).toContain(".wp-tnum");
   });
 
+  test("CSS never hyphenates and shows the focus ring for keyboard focus only", () => {
+    const css = outputs.get("dist/tokens.css")!;
+    expect(css).toMatch(
+      /:root \{[^}]*hyphens: manual;[^}]*word-break: normal;/,
+    );
+    expect(css).not.toContain("hyphens: auto");
+    expect(css).toContain(".wp-break-anywhere");
+    const hidden =
+      /:root\[data-input="pointer"\],\s*:root\[data-input="pointer"\] \* \{([^}]*)\}/
+        .exec(css)![1]!;
+    expect(hidden).toContain("--wp-sys-focus-ring: transparent;");
+    expect(hidden).toContain("--wp-sys-focus-halo: transparent;");
+  });
+
   test("Swift and Kotlin outputs carry the same names", () => {
     expect(outputs.get("dist/swift/WaypointTokens.swift")).toContain(
       "public enum Hider {",

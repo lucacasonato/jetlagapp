@@ -170,7 +170,7 @@
   }
 
   .inline :global(.text) {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   /* The large title sits under the bar and folds away as it collapses. */

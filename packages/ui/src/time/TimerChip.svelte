@@ -22,6 +22,8 @@
     thresholds?: Thresholds | undefined;
     overdueBehaviour?: "countUp" | "stop" | undefined;
     now?: Temporal.Instant | undefined;
+    /** A wait nobody is racing: no warning colours, no announcements. */
+    calm?: boolean;
   }
 
   const props: Props = $props();

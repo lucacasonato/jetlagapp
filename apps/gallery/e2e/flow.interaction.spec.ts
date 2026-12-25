@@ -147,6 +147,12 @@ test.describe("CoachMark", () => {
     await expect(text(page, "others")).toHaveText(/1/);
   });
 
+  test("the element it points at still does its own action", async ({ page }) => {
+    await open(page, "flow-coachmark--trigger");
+    await page.getByRole("button", { name: "Open status" }).click();
+    await expect(text(page, "status")).toHaveText(/1/);
+  });
+
   test("Got it dismisses it once and Escape returns focus to the opener", async ({ page }) => {
     await open(page, "flow-coachmark--trigger");
     const trigger = page.getByRole("button", { name: "Open", exact: true });

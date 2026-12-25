@@ -334,6 +334,16 @@ test.describe("UnlockChallenge", () => {
     await expect(page.getByRole("textbox")).toHaveCount(0);
   });
 
+  test("the prompt names the component, not an object", async ({ page }) => {
+    await open(page, "lobby-unlockchallenge--interactive");
+    await expect(
+      page.getByText(
+        /^Open the [\u2066-\u2069]*(rulebook|investigation book)[\u2066-\u2069]* to page/,
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("[object Object]")).toHaveCount(0);
+  });
+
   test("the right word verifies", async ({ page }) => {
     await open(page, "lobby-unlockchallenge--interactive");
     await page.getByRole("textbox", { name: "Word" }).fill("radar");
@@ -354,6 +364,19 @@ test.describe("UnlockChallenge", () => {
 });
 
 test.describe("EmailOtpVerification", () => {
+  test("Open mail app is on the phones and not on the web", async ({ page }) => {
+    await open(page, "onboarding-emailotpverification--states", {
+      look: "web",
+    });
+    await expect(page.getByRole("button", { name: "Open mail app" }))
+      .toHaveCount(0);
+    await open(page, "onboarding-emailotpverification--states", {
+      look: "ios",
+    });
+    await expect(page.getByRole("button", { name: "Open mail app" }))
+      .toHaveCount(1);
+  });
+
   test("a wrong code shows the tries left, the right one verifies", async ({ page }) => {
     await open(page, "onboarding-emailotpverification--interactive");
     const code = page.getByLabel("Code from the email");
@@ -453,5 +476,30 @@ test.describe("ConnectionStatusBanner", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: /^3 waiting/ }))
       .toBeVisible();
+  });
+});
+
+test.describe("PlayerRow at phone width", () => {
+  test("names stay whole: the tags move to their own line", async ({ page }) => {
+    for (const look of ["ios", "android"] as const) {
+      await openStory(
+        page,
+        { id: "game-playerrow--matrix", title: "PlayerRow", name: "Matrix" },
+        { name: "phone", globals: { look }, viewport: [390, 844] },
+      );
+      const names = await page.locator(".item .content > .text > :first-child")
+        .evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            const line = parseFloat(getComputedStyle(el).lineHeight);
+            return { lines: Math.round(r.height / line), width: r.width };
+          })
+        );
+      expect(names.length).toBeGreaterThan(0);
+      for (const { lines, width } of names) {
+        expect(lines).toBeLessThanOrEqual(2);
+        expect(width).toBeGreaterThan(100);
+      }
+    }
   });
 });

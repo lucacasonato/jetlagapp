@@ -62,18 +62,44 @@ export class Catalog {
   text(ref: MsgRef, c: FormatContext): Msg {
     const fn = this.#text.get(ref.key);
     if (fn === undefined) return this.#missing(ref.key, c);
-    return fn((ref.params ?? {}) as never, c) as Msg;
+    return fn(this.#params(ref, c) as never, c) as Msg;
   }
 
   /** The parts of a message (text and markup). */
   parts(ref: MsgRef, c: FormatContext): MsgParts {
     const fn = this.#parts.get(ref.key);
-    if (fn !== undefined) return fn((ref.params ?? {}) as never, c) as MsgParts;
+    if (fn !== undefined) {
+      return fn(this.#params(ref, c) as never, c) as MsgParts;
+    }
     return [{ type: "text", value: this.text(ref, c) }];
+  }
+
+  /**
+   * The params of a reference. A param that is itself a message reference
+   * (`{ key: "unlock.component.rulebook" }`) is looked up and replaced by its
+   * text, at any depth, so a message can name another message's text.
+   */
+  #params(ref: MsgRef, c: FormatContext): Readonly<Record<string, unknown>> {
+    const params = ref.params ?? {};
+    let out: Record<string, unknown> | undefined;
+    for (const [name, value] of Object.entries(params)) {
+      if (!isRef(value)) continue;
+      out ??= { ...params };
+      out[name] = this.text(value, c);
+    }
+    return out ?? params;
   }
 
   #missing(key: string, c: FormatContext): Msg {
     c.onError?.(new Error(`Missing message ${key}`));
     return `{${key}}` as Msg;
   }
+}
+
+function isRef(value: unknown): value is MsgRef {
+  if (typeof value !== "object" || value === null) return false;
+  if (Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return typeof (value as { key?: unknown }).key === "string" &&
+    keys.every((k) => k === "key" || k === "params");
 }

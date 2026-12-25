@@ -5,6 +5,7 @@
   import Stack from "../foundations/Stack.svelte";
   import Counted from "../harness/Counted.svelte";
   import SocialSignInButton from "./SocialSignInButton.svelte";
+  import SocialSignInList from "./SocialSignInList.svelte";
 
   const { Story } = defineMeta({
     title: "Onboarding/SocialSignInButton",
@@ -15,7 +16,7 @@
   const none = () => {};
 </script>
 
-<!-- Each provider's styles, loading and error, text only. The visual baseline. -->
+<!-- Each provider's styles, loading and error. A dashed box marks a mark file that is not in the repository yet. The visual baseline. -->
 <Story name="Matrix">
   {#snippet template()}
     <Stack gap="300" align="start">
@@ -41,7 +42,7 @@
   <Icon name="game.user" size="lg" />
 {/snippet}
 
-<!-- The `mark` slot, with a plain icon standing in for the provider's file. Press counts. The official files are not in the repository: onboarding.spec.md says which to add. -->
+<!-- The `mark` slot, with a plain icon standing in for the provider's file. Press counts.  -->
 <Story name="WithMark">
   {#snippet template()}
     <Counted>
@@ -52,5 +53,12 @@
         </Stack>
       {/snippet}
     </Counted>
+  {/snippet}
+</Story>
+
+<!-- The list for each look: Google first on Android, Apple first elsewhere. -->
+<Story name="Order">
+  {#snippet template()}
+    <SocialSignInList onPress={none} />
   {/snippet}
 </Story>

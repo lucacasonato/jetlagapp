@@ -22,6 +22,45 @@ async function open(
 
 const count = (page: Page) => page.getByTestId("count");
 
+test.describe("Focus ring policy", () => {
+  // Whether the element draws an outline a person can see.
+  const ringShown = (el: Element) => {
+    const style = getComputedStyle(el);
+    return style.outlineStyle !== "none" &&
+      style.outlineColor !== "rgba(0, 0, 0, 0)";
+  };
+
+  test("a click shows no ring and the first key press brings it back", async ({ page }) => {
+    await open(page, "foundations-pressable--default");
+    const button = page.getByRole("button", { name: "Ask a question" });
+    await button.click();
+    await expect(button).toBeFocused();
+    expect(await button.evaluate(ringShown)).toBe(false);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(button).toBeFocused();
+    expect(await button.evaluate(ringShown)).toBe(true);
+  });
+
+  test("a heading the app focuses shows no ring, even after a key press", async ({ page }) => {
+    await open(page, "flow-fullscreentakeover--paused");
+    await page.keyboard.press("Tab");
+    const title = page.locator(".title[data-initial-focus]");
+    const outline = await title.evaluate((el) =>
+      getComputedStyle(el).outlineStyle
+    );
+    expect(outline).toBe("none");
+  });
+
+  test("a text field that was clicked shows no ring", async ({ page }) => {
+    await open(page, "primitives-textfield--matrix");
+    const field = page.getByRole("textbox").first();
+    await field.click();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate(ringShown)).toBe(false);
+  });
+});
+
 test.describe("Pressable", () => {
   test("a click and the keyboard press it", async ({ page }) => {
     await open(page, "foundations-pressable--default");

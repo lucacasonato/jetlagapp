@@ -34,6 +34,29 @@ test("resolves text with parameters", () => {
   );
 });
 
+test("a param that is a message reference is looked up, at any depth", () => {
+  const plain = catalog.text({ key: "test.plain" }, ctx);
+  const ref: MsgRef = {
+    key: "test.answer",
+    params: { answer: { key: "test.plain" } },
+  };
+  expect(catalog.text(ref, ctx)).toBe(
+    compiled.test_answer({ answer: plain }, ctx),
+  );
+  expect(catalog.text(ref, ctx)).not.toContain("[object Object]");
+  const nested: MsgRef = {
+    key: "test.answer",
+    params: {
+      answer: { key: "test.answer", params: { answer: { key: "test.plain" } } },
+    },
+  };
+  expect(catalog.text(nested, ctx)).toBe(
+    compiled.test_answer({
+      answer: compiled.test_answer({ answer: plain }, ctx),
+    }, ctx),
+  );
+});
+
 test("resolves parts for messages with markup", () => {
   const parts = catalog.parts(
     { key: "test.summary", params: { answer: "yes" } },

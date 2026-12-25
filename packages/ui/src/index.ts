@@ -344,6 +344,11 @@ export { default as PermissionPrimer } from "./onboarding/PermissionPrimer.svelt
 export { default as EmailOtpVerification } from "./onboarding/EmailOtpVerification.svelte";
 export { default as PasskeyPrompt } from "./onboarding/PasskeyPrompt.svelte";
 export { default as SocialSignInButton } from "./onboarding/SocialSignInButton.svelte";
+export { default as SocialSignInList } from "./onboarding/SocialSignInList.svelte";
+export {
+  type SocialProvider,
+  socialProviderOrder,
+} from "./onboarding/social.ts";
 export {
   PRIMER_KINDS,
   PRIMER_PLATFORMS,

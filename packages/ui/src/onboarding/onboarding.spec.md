@@ -32,10 +32,10 @@ Errors go through the field's live region, success is announced. Needs a
 
 ## PasskeyPrompt
 
-`mode` (`create`, `signIn`, `upgrade`), `platform`, `state` (`idle`, `waiting`,
-`success`, `cancelled`, `unsupported`, `error`), `onContinue`, `onUseEmail`,
-`onSkip`. "Use email code instead" is always there; cancelled is a neutral note;
-unsupported leaves only the email route.
+`mode` (`create`, `signIn`, `upgrade`), `state` (`idle`, `waiting`, `success`,
+`cancelled`, `unsupported`, `error`), `onContinue`, `onUseEmail`, `onSkip`. "Use
+email code instead" is always there; cancelled is a neutral note; unsupported
+leaves only the email route. The copy never names a password manager.
 
 ## SocialSignInButton
 
@@ -43,12 +43,14 @@ unsupported leaves only the email route.
 `mark`, `onPress`. Labels from the catalog. Provider rules override the brand
 look.
 
-The provider's mark is not in the repository. `mark` is a snippet the caller
-passes in: an `<img>` or inline SVG of the official file, unmodified, which the
-button draws before the label at the height of a large icon. Without `mark` the
-button is text only, as it is today. The mark is hidden from assistive
+The provider's mark is the official file for the provider and `variant`, loaded
+from `marks/` (below) and drawn before the label at the height of a large icon.
+Until a file is added the button shows an empty dashed placeholder
+(`data-placeholder`) in its place; the component never draws a logo itself.
+`mark` is a snippet that replaces the file. The mark is hidden from assistive
 technology: the button is named by its text. While `loading` the spinner takes
-the mark's place.
+the mark's place. `SocialSignInList` lists the buttons for the current look:
+Google first on Android, Apple first on iOS and web.
 
 ### Assets the product owner adds
 
@@ -71,18 +73,16 @@ version in the commit that adds them. Both providers' rules say the button text
 and the mark must not be altered. The native shells use the platform sign-in
 buttons (NAT), so these files are for the web only.
 
-Wiring is one place: the sign-in screen (SCR-01) imports the six files as URLs
-and passes `mark` for the provider and variant it shows. Nothing else changes in
-the component when the files arrive.
+Nothing else needs wiring: the button picks up `marks/<provider>-<variant>.svg`
+by name as soon as the file exists.
 
 ## What remains for `stable`
 
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
-- SocialSignInButton: the six official files above are added and wired in
-  SCR-01. Each provider's exact size, colour and spacing rules need a person to
-  check against the files.
+- SocialSignInButton: the six official files above are added. Each provider's
+  exact size, colour and spacing rules need a person to check against the files.
 - PermissionPrimer: illustrations per platform; the copy needs a person's review
   against the real system prompts on iOS and Android; the browser help per
   browser.

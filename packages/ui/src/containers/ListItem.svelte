@@ -248,11 +248,15 @@
     text-align: start;
   }
 
+  /* When the trailing content and the title do not fit side by side, the
+     trailing content moves to a line of its own (end-aligned) instead of
+     squeezing the title to one letter per line. */
   .content {
     display: flex;
     flex: 1;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--wp-space-300);
+    gap: var(--wp-space-200) var(--wp-space-300);
     box-sizing: border-box;
     min-block-size: var(--wp-size-target-min);
     padding-block: var(--wp-space-200);
@@ -276,14 +280,22 @@
     align-items: center;
   }
 
+  .trailing {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+  }
+
   .trailing,
   .chevron {
     color: var(--wp-sys-text-secondary);
   }
 
+  /* The title keeps room for a name (9rem) before anything wraps. */
   .text {
     display: flex;
-    flex: 1;
+    flex: 1 1 9rem;
     flex-direction: column;
     min-inline-size: 0;
   }

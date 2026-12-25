@@ -3,8 +3,8 @@
 ## Text
 
 - Props: `msg` (`Msg`, `MsgRef` or `UserText`; a raw string does not compile),
-  `role` (22 type roles), `tone`, `numeric`, `maxLines`, `balance`, `uppercase`,
-  `as`, `id`.
+  `role` (22 type roles), `tone`, `numeric`, `maxLines`, `balance`,
+  `breakAnywhere`, `uppercase`, `as`, `id`.
 - Role styles come from the `--wp-type-*` tokens, so each look has its own
   family, size and line height.
 - `MsgRef` is resolved by the messages provider and follows the locale. Markup
@@ -16,8 +16,13 @@
 - `uppercase` defaults to the role (display, card title, banner, diagram roles).
   It is skipped for scripts without case (`:lang(ar)`, `ja`, `zh`, `ko`, `he`,
   `hi`, `th`, `fa`, `ur`).
-- Wraps with `hyphens: auto` and `overflow-wrap: break-word`. `maxLines` clamps
-  and keeps the full text in the page.
+- Text is never hyphenated: `tokens.css` sets `hyphens: manual` and
+  `word-break: normal` on the root, and a message can still hold a soft hyphen
+  where a translator wants one. Words wrap at spaces and
+  `overflow-wrap:
+  break-word` is the last resort. `breakAnywhere`
+  (`overflow-wrap: anywhere`) is for emails, links and codes only. `maxLines`
+  clamps and keeps the full text in the page.
 - Tones other than `inherit` use text and status tokens that pass contrast in
   all three themes. There is no disabled tone: a disabled control colours its
   own text.
