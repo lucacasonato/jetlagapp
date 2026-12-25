@@ -82,6 +82,29 @@ commits it and merges it. Follow these rules strictly.
      one and why, and report "Done when: no" — not "yes with a caveat".
   Don't claim something works unless you ran it after your final change.
 
+## UI work: look at what you built
+
+Passing a11y, interaction and type checks says nothing about whether a
+component looks right. If your task changes anything visible (`packages/ui`,
+`apps/gallery`, `apps/web` screens):
+
+1. Build the gallery and screenshot every story you added or changed with
+   Playwright: iOS, Android and web looks; a phone width (390px) and a desktop
+   width; light and dark; and German at phone width. Save them under
+   `/tmp/<your-task-id>-shots/`.
+2. Open the screenshots (the Read tool shows images) and look at each one as
+   a designer would: spacing on the token scale and consistent between
+   siblings, clear hierarchy, nothing cramped or clipped, text readable,
+   alignment, platform conventions (Apple HIG for iOS, Material 3 for
+   Android), and motion that looks physical where it should (dice, coins,
+   cards). Compare against how a polished native app does the same thing.
+3. Fix what looks wrong and screenshot again. Repeat until you would show it
+   to the product owner.
+4. In your report, list the screenshot folder and what you changed after
+   looking.
+
+An Opus design reviewer then reviews the same stories before anything merges.
+
 ## Report (your final message, at most 30 lines)
 
 - Task ID and whether "Done when" is fully met (yes/no; if no, what's missing).
