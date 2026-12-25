@@ -15,6 +15,7 @@ export interface NativeNavPlugin extends NativeListenable {
   navSelect?(options: { id: string }): Promise<void>;
   navSetTabBarHidden?(options: { hidden: boolean }): Promise<void>;
   navExitApp?(): Promise<void>;
+  navSetBackHandled?(options: { handled: boolean }): Promise<void>;
 }
 
 const Empty = z.object({});
@@ -58,6 +59,12 @@ export function createNativeNavModule(
     typeof plugin.navExitApp === "function"
   ) {
     group.exitApp = () => fireAndForget(() => plugin.navExitApp!());
+    // A shell from before this call keeps its callback on while the page
+    // listens, which is what the page would ask for anyway.
+    group.setBackHandled = (handled) =>
+      fireAndForget(() =>
+        plugin.navSetBackHandled?.({ handled }) ?? Promise.resolve()
+      );
     forward("nav.back", "navBack", Empty);
     forward("nav.backProgress", "navBackProgress", BackProgress);
     forward("nav.backCommit", "navBackCommit", Empty);

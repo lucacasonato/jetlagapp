@@ -2,7 +2,13 @@
 // the back chain. `ui` does not depend on the bridge package: these functions
 // take the parts of `JetlagBridge` they use, and the real bridge fits.
 
-import { backCancel, backCommit, backProgress, handleBack } from "./back.ts";
+import {
+  backCancel,
+  backCommit,
+  backProgress,
+  handleBack,
+  subscribeBackWanted,
+} from "./back.ts";
 import type { BackEdge } from "./back.ts";
 import { toNativeTabs } from "./native-tabs.ts";
 import type { NativeTabModel } from "./native-tabs.ts";
@@ -31,6 +37,7 @@ export interface NativeBackPort {
   readonly capabilities: ReadonlySet<string>;
   readonly nav: {
     exitApp(): void;
+    setBackHandled(handled: boolean): void;
     addListener(
       event: "back" | "backCommit" | "backCancel",
       callback: () => void,
@@ -93,7 +100,10 @@ export function connectNativeTabs(
 
 /**
  * Forwards the shell's back events to the back chain (`handleBack` and the
- * predictive back functions). What nobody handled leaves the app. Returns
+ * predictive back functions). What nobody handled leaves the app. It also
+ * tells the shell whether the chain would take a back request
+ * (`wantsBack()`): the shell sends events only then, and otherwise leaves back
+ * to the system, so the back-to-home animation plays at the root. Returns
  * `null` where the shell has no back events (iOS, web), else the function
  * that unsubscribes.
  */
@@ -112,7 +122,13 @@ export function connectNativeBack(port: NativeBackPort): (() => void) | null {
     nav.addListener("backCommit", () => leaveUnlessHandled(backCommit())),
     nav.addListener("backCancel", () => backCancel()),
   ];
+  const stopWanted = subscribeBackWanted((wanted) =>
+    nav.setBackHandled(wanted)
+  );
   return () => {
+    stopWanted();
     for (const subscription of subscriptions) subscription.remove();
+    // The shell goes back to the system's back handling.
+    nav.setBackHandled(false);
   };
 }

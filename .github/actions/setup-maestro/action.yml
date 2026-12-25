@@ -1,0 +1,43 @@
+name: Set up Maestro
+description: >-
+  Installs a pinned Maestro CLI (https://maestro.mobile.dev) and puts it on
+  PATH. The release zip is checked against a pinned SHA-256 and cached.
+  Needs Java 17 or later on PATH (mise.toml has 21). Composite steps have no
+  timeout of their own: set `timeout-minutes` on the step that uses this action.
+
+runs:
+  using: composite
+  steps:
+    # Keep the version and the checksum together. The checksum is of
+    # maestro.zip from the release page.
+    - name: Maestro version
+      shell: bash
+      run: |
+        {
+          echo "MAESTRO_VERSION=2.13.0"
+          echo "MAESTRO_SHA256=ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+        } >> "$GITHUB_ENV"
+    # The zip is 350 MB; the unpacked copy is what is cached.
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/maestro-dist
+        key: maestro-${{ runner.os }}-${{ env.MAESTRO_VERSION }}-${{ env.MAESTRO_SHA256 }}
+    - name: Download and unpack
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+          "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+        echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+        mkdir -p "$HOME/maestro-dist"
+        unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME/maestro-dist"
+        rm "$RUNNER_TEMP/maestro.zip"
+    - name: Add to PATH
+      shell: bash
+      run: echo "$HOME/maestro-dist/maestro/bin" >> "$GITHUB_PATH"
+    - name: Check
+      shell: bash
+      run: |
+        export MAESTRO_CLI_NO_ANALYTICS=1
+        "$HOME/maestro-dist/maestro/bin/maestro" --version

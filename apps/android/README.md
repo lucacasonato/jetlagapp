@@ -131,7 +131,10 @@ manifest sets `enableOnBackInvokedCallback`) that sends `navBack` (three-button
 back), and `navBackProgress`, `navBackCommit` and `navBackCancel` (predictive
 gesture, API 33+) to the page while it listens. The router answers by popping,
 or by calling `bridge.nav.exitApp()` (`moveTaskToBack`) when nothing took it.
-Without a listener the system handles back as before.
+The callback is disabled until the page calls `bridge.nav.setBackHandled(true)`,
+which it does while an overlay or a handler would take back
+(`connectNativeBack`). While it is disabled the system handles back, and plays
+its back-to-home animation at the root.
 
 Dialogs, the popup menu, date and time pickers, the share sheet and the
 settings screens are `bridge/ui/NativeDialogs.kt` (AppCompat dialogs; the app

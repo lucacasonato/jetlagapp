@@ -1,5 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { registerBackHandler, registerPredictiveTarget } from "./back.ts";
+import {
+  refreshBackWanted,
+  registerBackHandler,
+  registerPredictiveTarget,
+} from "./back.ts";
 import { connectNativeBack, connectNativeTabs } from "./native-chrome.ts";
 import type { NativeBackPort, NativeTabsPort } from "./native-chrome.ts";
 import type { NavItem } from "./types.ts";
@@ -94,16 +98,18 @@ test("tabs go to the shell and taps come back to the router", () => {
 function backPort(capabilities: string[]) {
   const bus = listeners();
   const exit = vi.fn();
+  const handled: boolean[] = [];
   const port: NativeBackPort = {
     capabilities: new Set(capabilities),
     nav: {
       exitApp: exit,
+      setBackHandled: (value) => void handled.push(value),
       addListener:
         ((event: string, callback: Listener) =>
           bus.add(event, callback)) as NativeBackPort["nav"]["addListener"],
     },
   };
-  return { port, bus, exit };
+  return { port, bus, exit, handled };
 }
 
 test("there are no back events without the capability", () => {
@@ -157,4 +163,36 @@ test("unsubscribing stops the events", () => {
   const { port, bus } = backPort(["nav.back.v1"]);
   connectNativeBack(port)!();
   expect(bus.map.size).toBe(0);
+});
+
+test("the shell is told whether the back chain would take back", () => {
+  const { port, handled } = backPort(["nav.back.v1"]);
+  const stop = connectNativeBack(port)!;
+  expect(handled).toEqual([false]);
+
+  const removeHandler = registerBackHandler(() => "handled");
+  expect(handled).toEqual([false, true]);
+  // A second handler changes nothing for the shell.
+  const removeSecond = registerBackHandler(() => "default");
+  removeSecond();
+  expect(handled).toEqual([false, true]);
+  removeHandler();
+  expect(handled).toEqual([false, true, false]);
+
+  stop();
+  expect(handled.at(-1)).toBe(false);
+});
+
+test("a handler that does not want back does not enable it", () => {
+  const { port, handled } = backPort(["nav.back.v1"]);
+  cleanups.push(connectNativeBack(port)!);
+  let wants = false;
+  cleanups.push(registerBackHandler(() => "handled", () => wants));
+  expect(handled).toEqual([false]);
+  wants = true;
+  refreshBackWanted();
+  expect(handled).toEqual([false, true]);
+  wants = false;
+  refreshBackWanted();
+  expect(handled).toEqual([false, true, false]);
 });

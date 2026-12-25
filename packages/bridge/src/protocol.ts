@@ -248,6 +248,12 @@ export const BRIDGE_METHODS = {
     result: none,
     sync: true,
   },
+  "nav.setBackHandled": {
+    capability: "nav.back.v1",
+    params: [z.boolean()],
+    result: none,
+    sync: true,
+  },
 
   "ui.alert": {
     capability: "ui.native.v1",

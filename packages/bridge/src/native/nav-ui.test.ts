@@ -99,7 +99,13 @@ describe("native nav", () => {
 
   it("forwards back events and exits the app", async () => {
     const navExitApp = vi.fn(() => Promise.resolve());
-    const { plugin: p, emit } = plugin(["nav.back.v1"], { navExitApp });
+    const navSetBackHandled = vi.fn((_: { handled: boolean }) =>
+      Promise.resolve()
+    );
+    const { plugin: p, emit } = plugin(["nav.back.v1"], {
+      navExitApp,
+      navSetBackHandled,
+    });
     const bridge = await createNativeBridge({ plugin: p });
     expect(bridge.capabilities.has("nav.back.v1")).toBe(true);
     expect(bridge.capabilities.has("nav.v1")).toBe(false);
@@ -119,7 +125,17 @@ describe("native nav", () => {
     expect(seen).toEqual(["back", "progress 0.4 left", "commit", "cancel"]);
     bridge.nav.exitApp();
     expect(navExitApp).toHaveBeenCalled();
+    bridge.nav.setBackHandled(true);
+    expect(navSetBackHandled).toHaveBeenCalledWith({ handled: true });
     expect(() => bridge.nav.setTabs(tabs)).toThrow(/not supported/);
+  });
+
+  it("accepts setBackHandled from a shell that does not have it", async () => {
+    const { plugin: p } = plugin(["nav.back.v1"], {
+      navExitApp: () => Promise.resolve(),
+    });
+    const bridge = await createNativeBridge({ plugin: p });
+    expect(() => bridge.nav.setBackHandled(true)).not.toThrow();
   });
 
   it("reports nav as unsupported when the shell lists nothing", async () => {

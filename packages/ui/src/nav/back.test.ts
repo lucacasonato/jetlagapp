@@ -3,6 +3,12 @@ import { afterEach, expect, test, vi } from "vitest";
 // The layer stack needs a DOM, so the tests stand in for it.
 const layer = vi.hoisted(() => ({
   onEscape: undefined as (() => void) | undefined,
+  listeners: new Set<() => void>(),
+  /** Opens or closes a layer, like `pushLayer` and its remover. */
+  set(onEscape: (() => void) | undefined) {
+    layer.onEscape = onEscape;
+    for (const listener of layer.listeners) listener();
+  },
 }));
 vi.mock("../overlays/layers.ts", () => ({
   dismissTopLayer: () => {
@@ -11,6 +17,10 @@ vi.mock("../overlays/layers.ts", () => ({
     return true;
   },
   hasDismissibleLayer: () => layer.onEscape !== undefined,
+  onLayersChange: (listener: () => void) => {
+    layer.listeners.add(listener);
+    return () => layer.listeners.delete(listener);
+  },
 }));
 
 import {
@@ -18,9 +28,12 @@ import {
   backCommit,
   backProgress,
   handleBack,
+  refreshBackWanted,
   registerBackHandler,
   registerPredictiveTarget,
   runBackHandlers,
+  subscribeBackWanted,
+  wantsBack,
 } from "./back.ts";
 
 const cleanups: (() => void)[] = [];
@@ -104,4 +117,28 @@ test("predictive back goes to the top target, and a layer wins", () => {
   backProgress(0.5, "right");
   expect(backCommit()).toBe("handled");
   expect(events).toEqual(["cancel", "layer"]);
+});
+
+test("wantsBack follows handlers, their wants and open layers", () => {
+  const seen: boolean[] = [];
+  cleanups.push(subscribeBackWanted((wanted) => seen.push(wanted)));
+  expect(wantsBack()).toBe(false);
+  expect(seen).toEqual([false]);
+
+  let wants = false;
+  cleanups.push(registerBackHandler(() => "handled", () => wants));
+  expect(seen).toEqual([false]);
+  wants = true;
+  refreshBackWanted();
+  expect(seen).toEqual([false, true]);
+  wants = false;
+  refreshBackWanted();
+  expect(seen).toEqual([false, true, false]);
+
+  layer.set(() => {});
+  expect(wantsBack()).toBe(true);
+  expect(seen).toEqual([false, true, false, true]);
+  layer.set(undefined);
+  expect(seen).toEqual([false, true, false, true, false]);
+  expect(layer.listeners.size).toBe(1);
 });

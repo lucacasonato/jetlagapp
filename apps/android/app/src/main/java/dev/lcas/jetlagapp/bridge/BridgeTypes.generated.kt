@@ -1039,6 +1039,7 @@ object BridgeProtocol {
         "nav.select" to BridgeMethodInfo("nav.v1", true),
         "nav.setTabBarHidden" to BridgeMethodInfo("nav.v1", true),
         "nav.exitApp" to BridgeMethodInfo("nav.back.v1", true),
+        "nav.setBackHandled" to BridgeMethodInfo("nav.back.v1", true),
         "ui.alert" to BridgeMethodInfo("ui.native.v1", false),
         "ui.actionSheet" to BridgeMethodInfo("ui.native.v1", false),
         "ui.menu" to BridgeMethodInfo("ui.native.v1", false),

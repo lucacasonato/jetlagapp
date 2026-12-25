@@ -100,7 +100,12 @@ layer (`dismissTopLayer`), then asks handlers, most recent first. Returns
 - `backProgress`, `backCommit`, `backCancel`: predictive back
   (`nav.backProgress`, `nav.backCommit`, `nav.backCancel`).
 - `connectNativeBack(bridge)` wires all four events to these functions; what
-  nobody handled calls `nav.exitApp()`. Call it once at app start.
+  nobody handled calls `nav.exitApp()`. Call it once at app start. It also sends
+  `nav.setBackHandled(wantsBack())` at start and each time the answer changes:
+  `wantsBack()` is true while an overlay layer is open or a handler that wants
+  back is registered (`registerBackHandler(handler, wants)`; a `BackHandler`
+  with `enabled={false}` does not). Android's shell takes back only while this
+  is true, so at the root the system's back-to-home animation plays.
 
 ## AppShell
 

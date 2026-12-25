@@ -200,11 +200,17 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "emulator" "system-images;android-36;google_apis;x86_64"
-      # TODO(NAT-03): install a pinned Maestro and set E2E_REQUIRE_MAESTRO=1
-      # when the first Maestro flows land. Until then the smoke flow reads
-      # the shell's state from the api (tools/e2e/src/run/native.ts).
+      # The Maestro flows in tools/e2e/maestro run after the shell's own
+      # check of the api (tools/e2e/src/run/native.ts). The navigation flow
+      # needs another build and runs in native-nav.yml.
+      - name: Set up Maestro
+        uses: ./.github/actions/setup-maestro
+        timeout-minutes: 7
       - name: e2e:android
         timeout-minutes: 30
+        env:
+          E2E_REQUIRE_MAESTRO: "1"
+          MAESTRO_CLI_NO_ANALYTICS: "1"
         run: pnpm e2e:android --headless
       - name: Upload artifacts
         if: failure()

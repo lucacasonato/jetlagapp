@@ -14,6 +14,7 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import dev.lcas.jetlagapp.MainActivity
 import dev.lcas.jetlagapp.bridge.courier.Courier
 import dev.lcas.jetlagapp.bridge.courier.CourierStatuses
 import dev.lcas.jetlagapp.bridge.courier.CourierStore
@@ -398,6 +399,16 @@ class JetlagBridgePlugin : Plugin() {
     fun emitBackCommit() = notifyListeners("navBackCommit", JSObject())
 
     fun emitBackCancel() = notifyListeners("navBackCancel", JSObject())
+
+    @PluginMethod
+    fun navSetBackHandled(call: PluginCall) {
+        val handled = call.getBoolean("handled")
+        if (handled == null) return call.reject("missing handled", "failed")
+        onUi(call) {
+            (activity as? MainActivity)?.setWebBackHandled(handled)
+            call.resolve()
+        }
+    }
 
     @PluginMethod
     fun navExitApp(call: PluginCall) {

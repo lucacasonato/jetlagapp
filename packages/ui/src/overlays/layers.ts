@@ -25,6 +25,19 @@ const stack: Layer[] = [];
 /** Elements this module made inert, so it never clears an `inert` it did not set. */
 const inerted = new Set<Element>();
 let listening = false;
+const changeListeners = new Set<() => void>();
+
+/** Calls `listener` when a layer is added or removed. Returns the remover. */
+export function onLayersChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+function layersChanged(): void {
+  for (const listener of [...changeListeners]) listener();
+}
 
 /** Marks live regions (announcer, toasts): they stay active under a modal layer. */
 const LIVE = "data-wp-live";
@@ -117,11 +130,13 @@ export function pushLayer(layer: Layer): () => void {
   stack.push(layer);
   listen();
   applyInert();
+  layersChanged();
   return () => {
     const index = stack.indexOf(layer);
     if (index >= 0) stack.splice(index, 1);
     applyInert();
     unlisten();
+    layersChanged();
   };
 }
 

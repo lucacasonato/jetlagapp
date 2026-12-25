@@ -1547,6 +1547,7 @@ public enum BridgeProtocol {
         "nav.select": BridgeMethodInfo(capability: "nav.v1", fireAndForget: true),
         "nav.setTabBarHidden": BridgeMethodInfo(capability: "nav.v1", fireAndForget: true),
         "nav.exitApp": BridgeMethodInfo(capability: "nav.back.v1", fireAndForget: true),
+        "nav.setBackHandled": BridgeMethodInfo(capability: "nav.back.v1", fireAndForget: true),
         "ui.alert": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
         "ui.actionSheet": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
         "ui.menu": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
