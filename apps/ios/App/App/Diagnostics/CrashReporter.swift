@@ -83,6 +83,8 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber, @unchecked Senda
     /// Spools the reports of one payload, unless this payload was seen before:
     /// `pastDiagnosticPayloads` can hand over the same ones again.
     func collect(_ payload: Data) {
+        // A crash that the mark missed, or a watchdog kill, changes how the session ended.
+        SessionTracker.shared.recorder.refine(withPayload: payload)
         let digest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
         var seen = defaults.stringArray(forKey: Self.seenKey) ?? []
         if seen.contains(digest) { return }

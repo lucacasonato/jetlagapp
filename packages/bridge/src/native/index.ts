@@ -11,6 +11,8 @@ import type { WebEnv } from "../web/env.ts";
 import { createNativeAppStateModule } from "./app-state.ts";
 import { createNativeCourierModule } from "./courier.ts";
 import type { NativeCourierPlugin } from "./courier.ts";
+import { createNativeDiagnosticsModule } from "./diagnostics.ts";
+import type { NativeDiagnosticsPlugin } from "./diagnostics.ts";
 import { createNativeMediaModule } from "./media.ts";
 import type { NativeMediaPlugin } from "./media.ts";
 import { createNativeNavModule } from "./nav.ts";
@@ -30,7 +32,8 @@ export interface NativeBridgePlugin
     NativePacksPlugin,
     NativeCourierPlugin,
     NativeNavPlugin,
-    NativeUiPlugin {
+    NativeUiPlugin,
+    NativeDiagnosticsPlugin {
   hello(): Promise<unknown>;
 }
 
@@ -58,6 +61,7 @@ export async function createNativeBridge(
     createNativeCourierModule(options.plugin, advertised),
     createNativeNavModule(options.plugin, advertised),
     createNativeUiModule(options.plugin, advertised),
+    createNativeDiagnosticsModule(options.plugin, advertised),
     createNativeAppStateModule(options.env ?? webEnvFromGlobal(), advertised),
     ...(options.modules ?? []),
   ]);
@@ -72,5 +76,7 @@ export type { NativeCourierPlugin } from "./courier.ts";
 export type { BridgeModule } from "../assemble.ts";
 export { createNativeNavModule } from "./nav.ts";
 export type { NativeNavPlugin } from "./nav.ts";
+export { createNativeDiagnosticsModule } from "./diagnostics.ts";
+export type { NativeDiagnosticsPlugin } from "./diagnostics.ts";
 export { createNativeUiModule } from "./ui.ts";
 export type { NativeUiPlugin } from "./ui.ts";

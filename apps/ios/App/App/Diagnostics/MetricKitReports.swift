@@ -151,7 +151,12 @@ enum MetricKitReports {
     static func instant(_ text: String?) -> String {
         let output = ISO8601DateFormatter()
         output.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let text else { return output.string(from: Date()) }
+        return output.string(from: date(text) ?? Date())
+    }
+
+    /// The time MetricKit or ISO 8601 wrote, or nil if it is neither.
+    static func date(_ text: String?) -> Date? {
+        guard let text else { return nil }
         let metricKit = DateFormatter()
         metricKit.locale = Locale(identifier: "en_US_POSIX")
         metricKit.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
@@ -159,8 +164,7 @@ enum MetricKitReports {
         iso.formatOptions = [.withInternetDateTime]
         let plain = ISO8601DateFormatter()
         plain.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let date = metricKit.date(from: text) ?? iso.date(from: text) ?? plain.date(from: text) ?? Date()
-        return output.string(from: date)
+        return metricKit.date(from: text) ?? iso.date(from: text) ?? plain.date(from: text)
     }
 
     /// `iPhone OS 18.2 (22C152)` gives `iOS 18.2`.

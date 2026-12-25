@@ -6,6 +6,7 @@ import type { BridgeHello } from "../schemas.ts";
 import { BRIDGE_VERSION } from "../version.ts";
 import {
   createAppModule,
+  createDiagnosticsModule,
   createHapticsModule,
   createShareModule,
 } from "./device.ts";
@@ -44,6 +45,7 @@ export function createWebBridge(options: WebBridgeOptions = {}): JetlagBridge {
     createShareModule(env, options.formatMessage),
     createHapticsModule(env),
     createAppModule(env),
+    createDiagnosticsModule(),
   ];
 
   const capabilities = new Set(modules.flatMap((m) => m.capabilities));

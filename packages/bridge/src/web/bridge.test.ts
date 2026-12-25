@@ -160,7 +160,11 @@ test("every unsupported method rejects with its capability, sync ones throw", as
   >;
   let checked = 0;
   for (const [name, def] of Object.entries(BRIDGE_METHODS)) {
-    if (name === "hello" || name.startsWith("haptics.")) continue;
+    // Haptics and diagnostics are always callable on the web.
+    if (
+      name === "hello" || name.startsWith("haptics.") ||
+      name.startsWith("diagnostics.")
+    ) continue;
     const [group, method] = name.split(".") as [string, string];
     const call = () => bridge[group]![method]!();
     if ("sync" in def) {

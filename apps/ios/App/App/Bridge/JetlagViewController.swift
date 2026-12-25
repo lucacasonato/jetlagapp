@@ -8,6 +8,8 @@ class JetlagViewController: CAPBridgeViewController {
     /// The container that owns the tab bar. Set before the view loads.
     nonisolated(unsafe) weak var chrome: NavChromeViewController?
     let insetStore = NavInsetStore()
+    /// Records lost web content processes (05 §9.4). The web view holds its delegate weakly.
+    private var contentObserver: WebContentObserver?
 
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let configuration = super.webViewConfiguration(for: instanceConfiguration)
@@ -23,5 +25,10 @@ class JetlagViewController: CAPBridgeViewController {
         // The plugin finds `chrome` through the bridge's view controller.
         bridge?.registerPluginInstance(JetlagBridgePlugin())
         bridge?.registerPluginInstance(JetlagPushPlugin())
+        if let webView, let handler = webView.navigationDelegate {
+            let observer = WebContentObserver(wrapping: handler, startURL: { [weak self] in self?.bridge?.config.serverURL })
+            contentObserver = observer
+            webView.navigationDelegate = observer
+        }
     }
 }

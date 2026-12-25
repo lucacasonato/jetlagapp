@@ -155,3 +155,23 @@ sends the spool to `POST /v1/telemetry/errors`. Debug builds force failures:
 --es kind jvm|anr`, and `adb shell kill -SEGV <pid>` for a native crash. Stacks
 are resolved offline with the release build's `mapping.txt`:
 `deno task symbols:resolve --report <report.json> --mapping <mapping.txt>`.
+
+## Session end and lost web view processes (NAT-08b, 05 §9.4)
+
+`bridge.diagnostics.lastSessionEnd()` is `diagnostics/SessionEnds.kt`: the
+newest `ApplicationExitInfo` of the app's main process (API 30+), mapped to
+`clean` (`EXIT_SELF`), `crash`, `anr`, `userForceQuit` (`USER_REQUESTED`) or
+`killedBySystem` (low memory, signals, resource limits, package updates and
+the like). Before API 30 only the JVM crash handler's mark says `crash`;
+anything else is `unknown`. Exit descriptions never leave the class.
+`webViewCrashes()` is `diagnostics/WebViewCrashLog.kt`, kept in shared
+preferences. `PackWebViewClient.onRenderProcessGone` records the loss, and
+`WebViewRecovery` recreates the activity, reopens the route the page was on and
+records when the page loaded again. A fourth loss within a minute stops the
+recovery, and Android ends the app instead of looping.
+
+By hand: build with `JETLAG_DIAGNOSTICS_CHECK=1 pnpm native:build:android
+assembleDebug`; the values are in logcat (`adb logcat -d | grep
+"diagnostics lastSessionEnd"`). `--es kind exit` of the debug crash broadcast
+is a clean exit. Kill a renderer with `adb root` and `kill -9` of the
+`sandboxed_process` pid.
