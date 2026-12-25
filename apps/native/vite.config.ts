@@ -1,8 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
-// Builds the placeholder web layer into `dist/`, which is Capacitor's webDir.
-// TODO(CLI-01): the SvelteKit build replaces this.
+// Builds the check pages (`placeholder/`) into `dist/`. They are Capacitor's
+// webDir only with JETLAG_NATIVE_WEB=check (`scripts/build-web.sh`); the shells
+// otherwise embed the web app (CLI-01).
 //
 // Live-update test builds set these:
 //   JETLAG_MANIFEST_URL  manifest endpoint, default the local api

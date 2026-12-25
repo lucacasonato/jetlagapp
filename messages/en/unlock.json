@@ -20,5 +20,7 @@
   "unlock.state.locked": "Not unlocked",
   "unlock.challenge.attempts": ".input {$count :integer} .match $count 0 {{No tries left}} one {{{$count} try left}} * {{{$count} tries left}}",
   "unlock.challenge.lockedOut": "Too many wrong words. You can try again when the timer ends.",
-  "unlock.challenge.cooldown": "Try again in"
+  "unlock.challenge.cooldown": "Try again in",
+  "unlock.flow.title": "Unlock",
+  "unlock.expansion.title": "Unlock the expansion"
 }

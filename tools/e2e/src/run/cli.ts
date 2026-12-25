@@ -11,6 +11,7 @@ import {
   runMaestro,
 } from "./native.ts";
 import { startStack } from "./stack.ts";
+import { startWebApp, type WebApp } from "./web.ts";
 
 const USAGE = `usage: deno task e2e:<suite> [--headless] [-- <playwright args>]
 
@@ -101,6 +102,7 @@ async function main(): Promise<void> {
     artifactsDir,
   });
   const drivers: NativeDriver[] = [];
+  let web: WebApp | undefined;
   let failed = false;
   try {
     const probes = new ProbeClient(stack.apiUrl, stack.fetch);
@@ -122,8 +124,14 @@ async function main(): Promise<void> {
     }
 
     if (playwright !== null) {
+      web = await startWebApp({
+        offset,
+        apiUrl: stack.apiUrl,
+        fetch: stack.fetch,
+      });
       await runPlaywright(playwright, {
         E2E_API_URL: stack.apiUrl,
+        E2E_WEB_URL: web.url,
         E2E_MAILPIT_URL: stack.mailpitUrl,
         E2E_ARTIFACTS_DIR: artifactsDir,
         E2E_NATIVE: platforms.join(","),
@@ -146,6 +154,7 @@ async function main(): Promise<void> {
       console.error(`[e2e] collecting artifacts failed: ${String(e)}`)
     );
   } finally {
+    await web?.stop();
     for (const driver of drivers) {
       await driver.stopRecording(artifactsDir, failed).catch((e) =>
         console.error(String(e))

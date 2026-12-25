@@ -7,7 +7,7 @@ import { e2eEnv } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 import { ProbeClient } from "../src/probe.ts";
 import { VirtualAuthenticator } from "../src/webauthn.ts";
-import { FixtureServer, probeHtml, WEBAUTHN_HTML } from "./fixtures.ts";
+import { FixtureServer, WEBAUTHN_HTML } from "./fixtures.ts";
 
 const env = e2eEnv();
 const clock = new SimClockClient(env.apiUrl);
@@ -72,13 +72,14 @@ test.describe("mail", () => {
   });
 });
 
-test.describe("page", () => {
-  test("a page reports that the api is reachable", async ({ page }) => {
+test.describe("web app", () => {
+  test("the app starts, reaches the api and reports it", async ({ page }) => {
     await probes.clear();
-    const url = fixtures.add("/probe", probeHtml(env.apiUrl));
-    await page.goto(url);
-    await expect(page.locator("#api")).toHaveText("api: api reachable");
-    // The api saw the report too, which is how the native shells are read.
+    await page.goto(env.webUrl);
+    // Nobody is signed in: the home screen sends the visitor to Welcome.
+    await expect(page).toHaveURL(`${env.webUrl}/welcome`);
+    await expect(page.getByTestId("screen-frame")).toBeVisible();
+    // The api saw the page's own report too, which is how the shells are read.
     const probe = await probes.waitFor("web", "api reachable");
     expect(probe.seq).toBeGreaterThan(0);
   });
@@ -125,8 +126,8 @@ test.describe("passkeys", () => {
   });
 });
 
-// TODO(CLI-01, AUTH-02): the full sign-in and game smoke. It needs the web app
-// (CLI-01) and email-code and passkey sign-in (AUTH-02, AUTH-03). Steps, with
+// TODO(SCR-01, AUTH-02): the full sign-in and game smoke. It needs the sign-in
+// screens (SCR-01) on top of the web app (`app.spec.ts`). Steps, with
 // the harness pieces each one uses:
 //   1. `page.goto(<web app url>)` in a fresh context. Attach a
 //      `VirtualAuthenticator` to the page.

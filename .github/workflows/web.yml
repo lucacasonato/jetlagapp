@@ -1,0 +1,65 @@
+name: Web
+
+# Builds the web app (apps/web) and keeps the static output as an artifact. The
+# same files go to the Railway Website and into the native shells (05 §1.5,
+# §1.8). The Playwright suite for the app runs in e2e.yml.
+on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/ui/**"
+      - "packages/client/**"
+      - "packages/bridge/**"
+      - "packages/i18n/**"
+      - "packages/tokens/**"
+      - "packages/api/**"
+      - "messages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/ui/**"
+      - "packages/client/**"
+      - "packages/bridge/**"
+      - "packages/i18n/**"
+      - "packages/tokens/**"
+      - "packages/api/**"
+      - "messages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm deno
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+      # The bundle id names the source maps of this build (05 §9.4).
+      - run: pnpm --filter @jetlag/web run build
+        timeout-minutes: 5
+        env:
+          JETLAG_BUNDLE_ID: ${{ github.sha }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 3
+        with:
+          name: web-build
+          path: apps/web/build
+          if-no-files-found: error
+          retention-days: 14

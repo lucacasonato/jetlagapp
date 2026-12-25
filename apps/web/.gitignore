@@ -1,0 +1,6 @@
+# The adapter's output (`pnpm build`).
+/build/
+# The build scripts live in src/build: the repository ignores `build/` everywhere else.
+!src/build/
+# Compiled message catalogs (`pnpm messages`).
+src/generated/

@@ -1,6 +1,7 @@
-// TODO(CLI-01): replaced by the SvelteKit app, which calls `startNative` the
-// same way. This page only shows what the shell and the live-update boot did,
-// so the shells can be checked before the app exists.
+// The check harness for the shells, built with JETLAG_NATIVE_WEB=check
+// (scripts/build-web.sh). The web app (apps/web) is what the shells embed by
+// default; it calls `startNative` the same way. This page only shows what the
+// shell and the live-update boot did, and runs the manual NAT-* checks.
 import "./temporal.ts";
 import { startNative, tapRoute } from "@jetlag/client";
 import type { InstantString, JetlagBridge } from "@jetlag/bridge";

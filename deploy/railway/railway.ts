@@ -7,7 +7,8 @@
 //
 // Deferred (not in this file yet):
 //   media-worker, map-pipeline, catalog-sync, transit-router: no code yet.
-//   web, apex, gallery Websites: wait for CLI-01 and the web app.
+//   web, apex, gallery Websites: not in this file yet. The web app is built
+//   (apps/web); apps/web/README.md has the steps to create its Website.
 //   TODO(PLAN Q21): the off-Railway backup target (OFFSITE_* on `backup`).
 //   Monitors, webhooks and dashboard panels (PLAT-08) are not in the IaC
 //   schema. `deploy/railway/observability.md` lists them and how they were made.

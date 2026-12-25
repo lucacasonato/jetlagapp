@@ -39,7 +39,7 @@ test("all clients share one sim clock", async ({ request }) => {
   );
 });
 
-// TODO(CLI-01, AUTH-02, SRV-06, NAT-03, simbot): one game across platforms.
+// TODO(SCR-01, AUTH-02, SRV-06, NAT-03, simbot): one game across platforms.
 //   1. Three accounts sign in with email codes read from Mailpit: the hider on
 //      the iOS simulator (Maestro, code passed with `-e CODE=...`), one seeker
 //      on the Android emulator (Maestro), one seeker in this browser.

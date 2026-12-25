@@ -18,9 +18,9 @@
 // predictive target (the top `StackScreen`) draws the preview.
 //
 // `connectNativeBack` (native-chrome.ts) wires the bridge's back events to
-// these functions.
-// TODO(CLI-01): on the web, call `handleBack` from the router's `popstate`
-// listener, and push the history entry back when it returns `handled`.
+// these functions. On the web, `apps/web` calls `handleBack` from the router's
+// `popstate` (`beforeNavigate`) and cancels the navigation when it returns
+// `handled`.
 
 import { dismissTopLayer, hasDismissibleLayer } from "../overlays/layers.ts";
 

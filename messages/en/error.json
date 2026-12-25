@@ -84,5 +84,12 @@
   "error.feed.media_unavailable": "One of the files cannot be sent. Upload it again.",
   "error.feed.voice_duration": "A voice message is at most {$max :jl:duration style=long}.",
   "error.feed.location_invalid": "That is not a place on Earth.",
-  "error.feed.location_label_invalid": "That place name is not allowed."
+  "error.feed.location_label_invalid": "That place name is not allowed.",
+  "error.web.boot.title": "The app did not start",
+  "error.web.boot.body": "Reload the page to try again.",
+  "error.web.notFound.title": "Nothing here",
+  "error.web.notFound.body": "This link does not lead to a screen.",
+  "error.web.screen.title": "This screen failed",
+  "error.web.screen.body": "It was reported. Go back, or try again.",
+  "error.web.unknown.body": "Something went wrong. Try again."
 }

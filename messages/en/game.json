@@ -98,5 +98,17 @@
   "game.roleBanner.labelRun": "{$role}. {$phase}. Run {$index :integer} of {$count :integer}.",
   "game.dynamicUnit.value": "{$value}",
   "game.dynamicUnit.both": "{$value} ({$other})",
-  "game.dynamicUnit.bothSpoken": "{$value}, or {$other}"
+  "game.dynamicUnit.bothSpoken": "{$value}, or {$other}",
+  "game.map.title": "Map",
+  "game.feed.title": "Feed",
+  "game.questions.title": "Questions",
+  "game.nextRun.title": "Next run",
+  "game.score.title": "Game",
+  "game.question.title": "Question",
+  "game.curse.title": "Curse",
+  "game.run.title": "Run summary",
+  "game.mapRules.title": "Map rules",
+  "game.outbox.title": "Outbox",
+  "game.shell.exit": "Exit game view",
+  "game.drawPicker.title": "Draw and keep"
 }

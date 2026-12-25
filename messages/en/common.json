@@ -37,7 +37,6 @@
   "common.sheet.unpeek": "Show",
   "common.badge.count": "{$count :integer}",
   "common.badge.overflow": "{$max :integer}+",
-  "common.action.back": "Back",
   "common.action.gotIt": "Got it",
   "common.action.next": "Next",
   "common.action.share": "Share",
@@ -63,5 +62,11 @@
   "common.sharing.notSharing": "Not sharing",
   "common.sharing.private": "Private",
   "common.sharing.paused": "Paused",
-  "common.sharing.buffered": "Buffering offline"
+  "common.sharing.buffered": "Buffering offline",
+  "common.app.name": "Jet Lag",
+  "common.title.page": "{$title} · {$app}",
+  "common.placeholder.body": "This screen is not built yet.",
+  "common.placeholder.param": "{$name}: {$value}",
+  "common.action.reload": "Reload",
+  "common.action.goToGames": "Go to Games"
 }

@@ -1,0 +1,40 @@
+{
+  "name": "@jetlag/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  },
+  "scripts": {
+    "tokens": "pnpm --filter @jetlag/tokens run build",
+    "messages": "deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --locales=en --out=apps/web/src/generated/messages",
+    "dev": "pnpm run tokens && pnpm run messages && vite dev",
+    "build": "pnpm run tokens && pnpm run messages && vite build && node scripts/finish-build.ts",
+    "preview": "node scripts/serve.ts",
+    "typecheck": "pnpm run messages && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "build:release": "pnpm run build && deno task --cwd ../.. symbols:upload-js --dir apps/web/build --bundle-id \"$JETLAG_BUNDLE_ID\" && node scripts/finish-build.ts --release"
+  },
+  "dependencies": {
+    "@jetlag/api": "workspace:*",
+    "@jetlag/bridge": "workspace:*",
+    "@jetlag/client": "workspace:*",
+    "@jetlag/i18n": "workspace:*",
+    "@jetlag/rules": "workspace:*",
+    "@jetlag/time": "workspace:*",
+    "@jetlag/tokens": "workspace:*",
+    "@jetlag/ui": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "4.0.2",
+    "@sveltejs/kit": "3.7.0",
+    "@sveltejs/ts-content-mapper": "0.2.2",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@types/node": "26.6.12",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

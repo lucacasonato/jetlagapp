@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build:web": "vite build",
-    "sync": "vite build && cap sync",
+    "sync": "scripts/build-web.sh && cap sync",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

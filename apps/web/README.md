@@ -1,0 +1,107 @@
+# Web app
+
+The Jet Lag web app: a SvelteKit 3 single-page app (05 §1.8) that is also what
+the iOS and Android shells embed. Views are `@jetlag/ui`; this app holds the
+controllers (V2-17): the HTTP and WebSocket clients, the offline store, the
+error reporter, the router.
+
+## Layout
+
+| Path                      | What                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| `src/routes/`             | One folder per route of 03 §1.4. Pages only render `<Screen id=…>`                     |
+| `src/lib/screens.ts`      | The route table: titles, sign-in need, parent screen, tab. Tested against the folders  |
+| `src/lib/controllers/`    | App boot, clients, router back, error capture, return-to, dev probe                    |
+| `src/lib/Screen.svelte`   | The stack screen frame of every route (controller)                                     |
+| `src/views/`              | Views of this app: props in, callbacks out                                             |
+| `src/build/`              | CSP, `_headers` and `config.json` content, shared by the build and the tests           |
+| `scripts/finish-build.ts` | After `vite build`: writes `_headers` and `config.json`, checks the policy is in place |
+| `scripts/serve.ts`        | Serves `build/` like the Website and forwards the api paths to the local api           |
+
+Route groups: `(app)` is the app context with four tabs, `(plain)` has no shell
+(Welcome and the sign-in link), `games/[gameId]` is the game shell with its own
+four tabs. Each group has its own `+error.svelte` and a `<svelte:boundary>`, so
+a failing screen keeps the tabs around it. Screens are placeholders (a title and
+a catalog message) until their SCR-* task.
+
+The copy is in `messages/en` (draft, `messages/VOICE.md`). `pnpm messages`
+compiles it into `src/generated/` (not committed).
+
+## Run it
+
+With the local stack (`pnpm dev:setup` once, then `pnpm dev:stack`):
+
+```sh
+pnpm --filter @jetlag/web dev       # Vite, https://localhost:5173
+pnpm --filter @jetlag/web build && pnpm --filter @jetlag/web preview
+                                    # the built files, https://localhost:4173
+```
+
+Both forward `/v1`, `/healthz`, `/readyz` and `/internal/dev` to the api at
+`https://localhost:8443` (`JETLAG_API_URL`, moved by `JETLAG_PORT_OFFSET`). The
+page and the api then share an origin: the api has no CORS for browsers yet, and
+the refresh cookie is `SameSite=Strict`. They use the stack's certificate from
+`.local/tls` when it exists. `5173` and `4173` are in the api's `WEB_ORIGINS`.
+
+`pnpm e2e:web` builds the app, serves the build with `scripts/serve.ts` on its
+own port set and runs `tools/e2e/web/app.spec.ts` against it.
+
+## Build
+
+```sh
+pnpm --filter @jetlag/web build     # build/: static files, SPA fallback in index.html
+```
+
+Settings are environment variables at build time, and end up in
+`build/config.json` and in the policy:
+
+| Variable                | Meaning                                                                 |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `JETLAG_PUBLIC_API_URL` | Origin of the api. Unset: the page's own origin (dev and preview proxy) |
+| `JETLAG_BUCKET_ORIGINS` | Comma separated bucket origins that clients upload to and read from     |
+| `JETLAG_BUNDLE_ID`      | Names the build: source maps and error reports use it                   |
+| `JETLAG_CHANNEL`        | Live-update channel, default `internal`                                 |
+
+`build/_headers` is the Website's header file. The page policy is a `<meta>` tag
+in `index.html` (SvelteKit hashes its one inline script), so it also applies in
+the shells. It allows `jetlag-pack:` in `connect-src` and `worker-src` (NAT-07b)
+and, besides our own files, only the api, its socket and the bucket origins. The
+one inline allowance is `style-src-attr 'unsafe-inline'`: the components set
+custom properties through `style` attributes. Scripts and stylesheets get none.
+Zod's code generation is turned off (`src/lib/zod.ts`) because it needs `eval`.
+
+Source maps are written hidden. A release uploads them and removes them from the
+output, then checks that none is left:
+
+```sh
+JETLAG_BUNDLE_ID=2026.12.25-1 JETLAG_PUBLIC_API_URL=https://api.<domain> \
+JETLAG_BUCKET_ORIGINS=https://<bucket endpoint> \
+SYMBOLS_ENDPOINT=… SYMBOLS_BUCKET=… SYMBOLS_ACCESS_KEY_ID=… SYMBOLS_SECRET_ACCESS_KEY=… \
+  pnpm --filter @jetlag/web run build:release
+```
+
+## Deploy the preview (Railway Website, PLAT-05)
+
+Not done by this task: nothing in Railway was changed. To create the `web`
+Website service in the `staging` environment (05 §10.2):
+
+1. Source: the GitHub repository, branch `main`, with PR previews on.
+2. Build command:
+   `pnpm install --frozen-lockfile && pnpm --filter @jetlag/web run build`. The
+   build needs Node 24, pnpm and Deno (versions in `mise.toml`): `pnpm messages`
+   runs the i18n compiler with Deno.
+3. Publish directory: `apps/web/build`. SPA fallback on. Railway reads
+   `_headers` from the published directory.
+4. Variables at build time: `JETLAG_PUBLIC_API_URL` (the staging api's public
+   URL), `JETLAG_BUCKET_ORIGINS`, `JETLAG_BUNDLE_ID` (the commit).
+5. Add the Website's origin to `WEB_ORIGINS` of the `api` service (it is also
+   the origin of magic links), and to the bucket CORS rules.
+
+Before a deployed preview can sign in or load anything, two things are needed
+that this app does not provide:
+
+- **Credentialed CORS on the api** (`server/src/server.ts` has the TODO: the
+  allow-list, preflight and `Access-Control-Allow-Credentials` for the refresh
+  cookie). A static Website is another origin than the api.
+- The SPA fallback must also serve paths with a dot in the last segment, such as
+  `/auth/link/vch_abc.def`. `scripts/serve.ts` does. Check the Website does too.

@@ -34,8 +34,9 @@ Each run starts `tools/dev-stack` with `CLOCK=sim` and its own data directory
   can't run on a simulator against `localhost` (05 §17.3).
 - **Reading a shell.** The iOS web view console can't be read from tools. The
   placeholder page reports its state to `/internal/dev/probe`, and
-  `src/probe.ts` waits for it. The same route serves the web fixture pages.
-  TODO(CLI-01): the web app reports its own state the same way.
+  `src/probe.ts` waits for it. The same route serves the web fixture pages. The
+  web app (`apps/web`) reports its own state the same way
+  (`lib/controllers/probe.ts`).
 - **Maestro** flows are in `maestro/`. Maestro is a system tool, not an npm
   package (https://maestro.mobile.dev). Without it the native suites run the
   probe smoke only; `E2E_REQUIRE_MAESTRO=1` makes a missing Maestro an error.
@@ -46,6 +47,6 @@ database files in `data/`, `event-log.json` (the `game_events` table), and for
 web the Playwright report, traces and videos, for native a screenshot, the
 device log and a screen recording. CI uploads that directory.
 
-The full sign-in and game flows are marked `TODO(CLI-01, AUTH-02)` in
+The full sign-in and game flows are marked `TODO(SCR-01, AUTH-02)` in
 `web/smoke.spec.ts`, `mixed/mixed.spec.ts` and `maestro/smoke.yaml`, with the
 steps each one will take.

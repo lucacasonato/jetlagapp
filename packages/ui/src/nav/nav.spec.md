@@ -95,8 +95,8 @@ lifetime. `back.ts` is the single entry: `handleBack()` closes the top overlay
 layer (`dismissTopLayer`), then asks handlers, most recent first. Returns
 `default` when nobody took it. Shells and router call:
 
-- `handleBack()`: Android back button (`nav.back`), browser back. TODO(CLI-01):
-  `popstate`.
+- `handleBack()`: Android back button (`nav.back`), browser back. Web:
+  `popstate` (`apps/web/src/lib/controllers/router-back.ts`).
 - `backProgress`, `backCommit`, `backCancel`: predictive back
   (`nav.backProgress`, `nav.backCommit`, `nav.backCancel`).
 - `connectNativeBack(bridge)` wires all four events to these functions; what
@@ -153,9 +153,10 @@ Android checks, design review sign-off), copy review of the message keys (all
   spring, the 20 px strip taking a tap at the edge); the predictive preview
   against Android's own; `modal`/`sheet` presentations have an entrance but no
   drag-to-dismiss; haptics.
-- **BackHandler, back chain:** the router's `popstate` (CLI-01). Android's
-  system back-to-home preview is not shown while the page listens for back
-  events; the page could tell the shell when no handler is registered.
+- **BackHandler, back chain:** wired in the shells (NAT-03) and in the web
+  router (CLI-01). Android's system back-to-home preview is not shown while the
+  page listens for back events; the page could tell the shell when no handler is
+  registered.
 - **AppShell:** the window classes on real tablets and foldables; the split of
   the second pane is a fixed share.
 

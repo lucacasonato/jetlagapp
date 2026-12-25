@@ -6,8 +6,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-pnpm exec vite build
-scripts/pack-check-vendor.sh
+scripts/build-web.sh
 pnpm exec cap sync ios
 
 [ "$#" -gt 0 ] || set -- Debug Release

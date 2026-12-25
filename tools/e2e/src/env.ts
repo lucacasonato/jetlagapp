@@ -7,6 +7,8 @@ export interface E2eEnv {
   /** Base URL of the api, with its mkcert certificate. */
   apiUrl: string;
   mailpitUrl: string;
+  /** The web app (`apps/web`) the runner serves from its build. */
+  webUrl: string;
   /** Where a suite leaves files worth keeping (screenshots, videos, dumps). */
   artifactsDir: string;
 }
@@ -15,6 +17,7 @@ export function e2eEnv(): E2eEnv {
   return {
     apiUrl: process.env["E2E_API_URL"] ?? "https://localhost:8443",
     mailpitUrl: process.env["E2E_MAILPIT_URL"] ?? "http://localhost:8025",
+    webUrl: process.env["E2E_WEB_URL"] ?? "https://localhost:4173",
     artifactsDir: process.env["E2E_ARTIFACTS_DIR"] ?? ".local/e2e-artifacts",
   };
 }
