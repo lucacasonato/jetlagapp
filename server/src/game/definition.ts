@@ -45,6 +45,26 @@ export interface GameDefinition<
    * such deadline.
    */
   outageGraceIntent?(window: OutageWindow): I;
+  /**
+   * Corrections (01 §8.3). After a step that emits an event `triggers` accepts,
+   * the actor replaces the state with `refold` of the whole log, sends
+   * `rescore()` as the system, and writes both steps in one transaction. A
+   * load does the same when the events it replays hold such an event.
+   */
+  corrections?: {
+    triggers(event: E): boolean;
+    /** The state for a whole log, oldest first, with its corrections applied. */
+    refold(initial: S, events: readonly E[]): S;
+    rescore(): I;
+  };
+  /**
+   * A system intent the server owes now, if any (the play machine's
+   * `ScoreRun` once settlement is done). The actor tries it after every
+   * commit, as a dry run: an intent the machine refuses writes nothing.
+   */
+  followUp?(state: S): I | undefined;
+  /** Called when the runtime stops (releases the game's map version). */
+  close?(): void;
 }
 
 export type GameLifecycleDefinition = GameDefinition<

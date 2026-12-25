@@ -91,6 +91,8 @@ export interface AccessGrant {
   scope: "user" | "admin";
   /** The last passkey or email-code sign-in of this session. */
   strongAuthAt: Temporal.Instant | null;
+  /** When this access token stops being valid. */
+  accessExpiresAt: Temporal.Instant;
 }
 
 /** An admin CLI session. It has an access token and no refresh token. */
@@ -353,7 +355,27 @@ export class SessionService {
       strongAuthAt: row.strong_auth_at === null
         ? null
         : instantFromDb(row.strong_auth_at),
+      accessExpiresAt: earlier(
+        instantFromDb(row.access_expires_at),
+        instantFromDb(row.expires_at),
+      ),
     };
+  }
+
+  /** Whether the session still exists: not revoked, not expired, its account not deleted. */
+  isActive(sessionId: string): boolean {
+    const row = this.#db.prepare(SESSION_SELECT).get(sessionId) as
+      | SessionRow
+      | undefined;
+    if (
+      row === undefined || row.revoked_at !== null || row.deleted_at !== null
+    ) {
+      return false;
+    }
+    return Temporal.Instant.compare(
+      instantFromDb(row.expires_at),
+      this.#clock.now(),
+    ) > 0;
   }
 
   /**

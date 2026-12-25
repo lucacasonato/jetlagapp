@@ -240,7 +240,23 @@ Deno.test("the media bucket is optional and its credentials come together", () =
     region: "us-east-1",
     accessKeyId: "id",
     secretAccessKey: "secret",
+    addressing: "path",
     caFile: ".local/tls/rootCA.pem",
+  });
+  const maps = parseConfig({
+    APP_ENV: "local",
+    MAPS_S3_ENDPOINT: "https://storage.example/",
+    MAPS_S3_ACCESS_KEY_ID: "id",
+    MAPS_S3_SECRET_ACCESS_KEY: "secret",
+    MAPS_S3_ADDRESSING: "virtual",
+  });
+  assertEquals(maps.mapsS3, {
+    endpoint: "https://storage.example",
+    bucket: "maps",
+    region: "us-east-1",
+    accessKeyId: "id",
+    secretAccessKey: "secret",
+    addressing: "virtual",
   });
   const error = assertThrows(
     () => parseConfig({ APP_ENV: "local", S3_ENDPOINT: "https://x.test" }),

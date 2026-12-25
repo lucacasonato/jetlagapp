@@ -55,7 +55,7 @@ export const roomsRouter = {
   }),
   get: os.rooms.get.handler(({ context, input }) => {
     const { userId, rooms } = parts(context);
-    return refusals(() => rooms.view(input.roomId, userId));
+    return refusals(() => rooms.viewRevealing(input.roomId, userId));
   }),
   update: os.rooms.update.handler(({ context, input }) => {
     const { userId, rooms } = parts(context);

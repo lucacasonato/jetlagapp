@@ -77,6 +77,8 @@ export interface RoomListRow {
   created_at: string;
   member_count: number;
   map_title: string | null;
+  /** When the game ended, or `null`. */
+  ended_at: string | null;
 }
 
 const MEMBER_COLUMNS = `m.room_id, m.user_id, m.team_id, m.role, m.joined_at,
@@ -164,9 +166,13 @@ export class RoomStore {
            WHERE c.room_id = r.id AND c.left_at IS NULL) AS member_count,
          (SELECT p.title FROM player_map_versions v
             JOIN player_maps p ON p.id = v.map_id
-           WHERE v.id = r.map_version_id) AS map_title
+           WHERE v.id = r.map_version_id) AS map_title,
+         (SELECT g.ended_at FROM games g WHERE g.id = r.id) AS ended_at
        FROM room_members m JOIN rooms r ON r.id = m.room_id
-       WHERE m.user_id = ? AND m.left_at IS NULL AND r.status != 'archived'
+       WHERE m.user_id = ? AND m.left_at IS NULL
+         -- A room that is archived without a game was abandoned. One whose game
+         -- ended stays in the list as a past game.
+         AND (r.status != 'archived' OR EXISTS (SELECT 1 FROM games g WHERE g.id = r.id))
          AND (? IS NULL OR r.created_at < ? OR (r.created_at = ? AND r.id < ?))
        ORDER BY r.created_at DESC, r.id DESC LIMIT ?`,
     ).all(
@@ -333,6 +339,43 @@ export class RoomStore {
       `UPDATE room_members SET left_at = ?, team_id = NULL, ready_at = NULL
        WHERE room_id = ? AND user_id = ?`,
     ).run(instantToDb(at), roomId, userId);
+  }
+
+  /** Up to `limit` active members of a room, in the order they joined. */
+  firstMembers(roomId: string, limit: number): MemberRow[] {
+    return this.#db.prepare(
+      `SELECT ${MEMBER_COLUMNS}
+       FROM room_members m JOIN users u ON u.id = m.user_id
+       WHERE m.room_id = ? AND m.left_at IS NULL
+       ORDER BY m.joined_at, m.user_id LIMIT ?`,
+    ).all(roomId, limit) as unknown as MemberRow[];
+  }
+
+  /** The account behind a membership of a room, if it has not left. */
+  userOfMembership(roomId: string, membershipId: string): string | undefined {
+    const row = this.#db.prepare(
+      `SELECT user_id FROM room_members
+       WHERE room_id = ? AND membership_id = ? AND left_at IS NULL`,
+    ).get(roomId, membershipId) as { user_id: string } | undefined;
+    return row?.user_id;
+  }
+
+  /** The newest ready version number of a map, if it is newer than `than`. */
+  newerVersion(mapId: string, than: number): number | null {
+    const row = this.#db.prepare(
+      `SELECT MAX(version) AS version FROM player_map_versions
+       WHERE map_id = ? AND status = 'ready'
+         AND lifecycle IN ('current', 'superseded') AND version > ?`,
+    ).get(mapId, than) as { version: number | null };
+    return row.version;
+  }
+
+  /** The time a game ended, or `null`. */
+  endedAt(gameId: string): string | null {
+    const row = this.#db.prepare(
+      "SELECT ended_at FROM games WHERE id = ?",
+    ).get(gameId) as { ended_at: string | null } | undefined;
+    return row?.ended_at ?? null;
   }
 
   /** Lobby rooms a user is in. */

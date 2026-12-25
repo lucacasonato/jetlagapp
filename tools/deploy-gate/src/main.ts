@@ -6,8 +6,8 @@
 // The token is read from DEPLOY_TOKEN (the same value as the api's sealed
 // `DEPLOY_TOKEN` variable), never from an argument.
 //
-// Staging drill, with a running game (needs SRV-06 and AUTH-01 on staging, so
-// that a game can be created and a client can sign in):
+// Staging drill, with a running game. The exact setup is in
+// `deploy/railway/staging-drill.md`.
 //
 //   1. Start a game on staging with a scripted client subscribed to its
 //      seeker stream, and ask a question so an answer deadline is pending.
@@ -20,9 +20,10 @@
 //   5. `probe` prints the outage. `GET /admin/deploy-readiness` shows the
 //      server's own `lastOutage`, and the log line `deploy.outage` has it too.
 //   6. The answer deadline is later by the outage, and the client sees the
-//      `OutageGrace` event.
+//      `QuestionDeadlinesExtended` event.
 //
-// The same sequence runs in one process in `server/src/deploy/drill.test.ts`.
+// The same sequence runs in one process on the real play machine in
+// `server/src/deploy/drill-play.test.ts`.
 import {
   GateError,
   probeOutage,

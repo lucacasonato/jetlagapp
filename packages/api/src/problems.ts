@@ -109,6 +109,9 @@ export const PROBLEMS = {
   "map.version_unusable": { status: 409, type: "map" },
   // The author marked this version wrong. Pinning it needs a confirmation.
   "map.version_deprecated": { status: 409, type: "map" },
+  // The rules refused a game action. `params.rule` is the rules code, such as
+  // `error.not_hider_team`; the client renders it from the game catalog.
+  "game.rule_violation": { status: 409, type: "rule-violation" },
   "feed.not_a_member": { status: 403, type: "auth" },
   "feed.read_only": { status: 403, type: "auth" },
   "feed.unavailable": { status: 409, type: "rule-violation" },

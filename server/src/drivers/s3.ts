@@ -16,6 +16,12 @@ export interface S3Config {
   region: string;
   accessKeyId: string;
   secretAccessKey: string;
+  /**
+   * `path` puts the bucket in the path (`host/bucket/key`, the local stack).
+   * `virtual` puts it in the host name (`bucket.host/key`, Railway Buckets).
+   * Default `path`.
+   */
+  addressing?: "path" | "virtual";
   /** PEM of the CA that signed the endpoint's certificate (local stack only). */
   caCert?: string;
 }
@@ -72,10 +78,22 @@ export interface ObjectStorage {
   /** Reads the object as a stream and hashes it. `null` if it doesn't exist. */
   sha256(key: string): Promise<{ size: number; sha256: string } | null>;
   delete(key: string): Promise<void>;
-  /** The object as a stream. `null` if it doesn't exist. */
+  /**
+   * The object as a stream. `null` if it doesn't exist. With `range`, only
+   * those bytes (`size` is then the length of the part).
+   */
   get(
     key: string,
-  ): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null>;
+    range?: { offset: number; length: number },
+  ): Promise<
+    {
+      size: number;
+      body: ReadableStream<Uint8Array>;
+      contentType: string | null;
+    } | null
+  >;
+  /** The keys that start with `prefix`, in key order, with their sizes. */
+  list(prefix: string): Promise<{ key: string; size: number }[]>;
   /**
    * Writes one object from memory. The request carries the hash of the bytes,
    * so the bucket refuses a body that was damaged on the way.
@@ -164,9 +182,19 @@ export class S3ObjectStorage implements ObjectStorage {
   }
 
   #url(key: string, query: Record<string, string> = {}): URL {
-    const path = [this.#config.bucket, ...key.split("/")]
-      .map(encodeURIComponent).join("/");
-    const url = new URL(`${this.#config.endpoint}/${path}`);
+    const parts = key.split("/").map(encodeURIComponent);
+    let url: URL;
+    if (this.#config.addressing === "virtual") {
+      const base = new URL(this.#config.endpoint);
+      base.hostname = `${this.#config.bucket}.${base.hostname}`;
+      url = new URL(`${base.origin}/${parts.join("/")}`);
+    } else {
+      url = new URL(
+        `${this.#config.endpoint}/${
+          [encodeURIComponent(this.#config.bucket), ...parts].join("/")
+        }`,
+      );
+    }
     for (const [name, value] of Object.entries(query)) {
       url.searchParams.set(name, value);
     }
@@ -248,12 +276,13 @@ export class S3ObjectStorage implements ObjectStorage {
     key: string,
     query: Record<string, string> = {},
     body?: string,
+    headers: Record<string, string> = {},
   ): Promise<Response> {
     const request = await this.#aws.sign(this.#url(key, query), {
       method,
-      ...(body === undefined ? {} : {
+      ...(body === undefined ? { headers } : {
         body,
-        headers: { "content-type": "application/xml" },
+        headers: { "content-type": "application/xml", ...headers },
       }),
       aws: { datetime: amzDate(this.#now()) },
     });
@@ -399,8 +428,24 @@ export class S3ObjectStorage implements ObjectStorage {
 
   async get(
     key: string,
-  ): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null> {
-    const response = await this.#signed("GetObject", "GET", key);
+    range?: { offset: number; length: number },
+  ): Promise<
+    {
+      size: number;
+      body: ReadableStream<Uint8Array>;
+      contentType: string | null;
+    } | null
+  > {
+    const response = await this.#signed(
+      "GetObject",
+      "GET",
+      key,
+      {},
+      undefined,
+      range === undefined ? {} : {
+        range: `bytes=${range.offset}-${range.offset + range.length - 1}`,
+      },
+    );
     if (response.status === 404) {
       await response.body?.cancel();
       return null;
@@ -409,7 +454,32 @@ export class S3ObjectStorage implements ObjectStorage {
     return {
       size: Number(response.headers.get("content-length")),
       body: response.body ?? new Blob([]).stream(),
+      contentType: response.headers.get("content-type"),
     };
+  }
+
+  async list(prefix: string): Promise<{ key: string; size: number }[]> {
+    const out: { key: string; size: number }[] = [];
+    let token: string | undefined;
+    do {
+      const response = await this.#signed("ListObjectsV2", "GET", "", {
+        "list-type": "2",
+        prefix,
+        ...(token === undefined ? {} : { "continuation-token": token }),
+      });
+      if (!response.ok) return await this.#fail("ListObjectsV2", response);
+      const xml = await response.text();
+      for (const match of xml.matchAll(/<Contents>(.*?)<\/Contents>/gs)) {
+        const key = tag(match[1]!, "Key");
+        if (key !== undefined) {
+          out.push({ key, size: Number(tag(match[1]!, "Size") ?? 0) });
+        }
+      }
+      token = tag(xml, "IsTruncated") === "true"
+        ? tag(xml, "NextContinuationToken")
+        : undefined;
+    } while (token !== undefined);
+    return out;
   }
 
   async put(
