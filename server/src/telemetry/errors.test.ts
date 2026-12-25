@@ -659,6 +659,25 @@ Deno.test("missing maps are reported and retried, native reports are left to too
     nativeDetail.sample.frames[0].uuid,
     "A1B2C3D4-E5F6-4789-8ABC-DEF012345678",
   );
+
+  // Android JVM frames look like JS frames, but R8 names are not in a source map.
+  await t.post({
+    deviceId: "device-0001",
+    reports: [report({
+      kind: "native_crash",
+      platform: "android",
+      release: {
+        bundleId: "native",
+        nativeBuild: 42,
+        bridge: { major: 1, minor: 0 },
+      },
+      frames: [{ file: "SourceFile", line: 12, col: 0, fn: "a.b.c" }],
+    })],
+  });
+  const jvm = t.store.list(10).find((r) => r.sample.platform === "android")!;
+  const jvmDetail = await (await t.get(`/admin/errors/${jvm.fingerprint}`))
+    .json();
+  assertEquals(jvmDetail.symbolication, "unsupported");
 });
 
 Deno.test("an unknown fingerprint is a 404, a malformed one a 422", async () => {

@@ -141,3 +141,14 @@ Checking by hand with the emulator: build with `JETLAG_NAV_CHECK=1
 pnpm native:build:android`, then read the page with `adb shell uiautomator dump`
 and drive it with `adb shell input tap`, `input keyevent KEYCODE_BACK` and
 `input swipe 0 1200 700 1200 1500` (the edge gesture).
+
+## Crash capture (05 §9.4)
+
+`JetlagApplication` installs `diagnostics/CrashReporter`: an uncaught exception
+handler spools JVM crashes with their stack, and a WorkManager job reads
+`ApplicationExitInfo` (native crash tombstones and ANR traces, API 30+) and
+sends the spool to `POST /v1/telemetry/errors`. Debug builds force failures:
+`adb shell am broadcast -a app.jetlag.debug.DEV_CRASH -p dev.lcas.jetlagapp
+--es kind jvm|anr`, and `adb shell kill -SEGV <pid>` for a native crash. Stacks
+are resolved offline with the release build's `mapping.txt`:
+`deno task symbols:resolve --report <report.json> --mapping <mapping.txt>`.

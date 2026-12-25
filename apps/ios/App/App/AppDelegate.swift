@@ -3,6 +3,8 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // MetricKit reports of the last run, sent before the web view loads (05 §9.4).
+        CrashReporter.shared.start()
         MainActor.assumeIsolated { PushCenter.shared.start() }
         // Reattaches the background upload session, so uploads that finished
         // while the app was not running are delivered.

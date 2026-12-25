@@ -101,7 +101,10 @@ export class JsSymbolicator implements Symbolicator {
   }
 
   async resolve(report: ErrorReport): Promise<Symbolicated> {
+    // Android JVM frames also have a file and a line, but their names are
+    // R8's: they need the mapping file, which `tools/symbolicate` applies.
     if (
+      report.platform !== "web" ||
       report.frames.some((f) => !isJsFrame(f)) || report.frames.length === 0
     ) {
       return { stack: null, state: "unsupported" };
