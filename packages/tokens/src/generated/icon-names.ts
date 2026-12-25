@@ -35,9 +35,11 @@ export const iconNames = [
   "game.chevronUp",
   "game.copy",
   "game.eye",
+  "game.flag",
   "game.grip",
   "game.host",
   "game.share",
+  "game.trophy",
   "game.user",
   "nav.back",
   "nav.backArrow",
@@ -124,9 +126,11 @@ export const iconGroups = {
     "game.chevronUp",
     "game.copy",
     "game.eye",
+    "game.flag",
     "game.grip",
     "game.host",
     "game.share",
+    "game.trophy",
     "game.user"
   ],
   "nav": [

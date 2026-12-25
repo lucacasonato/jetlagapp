@@ -1,0 +1,12 @@
+{
+  "fixture.results.cardTimeBonus": "Time Bonus",
+  "fixture.results.cardPercent": "Time Bonus 10%",
+  "fixture.results.cardDuplicate": "Duplicate Another Card",
+  "fixture.results.awardEgg": "Curse of the Egg Partner",
+  "fixture.results.replay": "Play again",
+  "fixture.results.correct": "Show the corrected score",
+  "fixture.results.original": "Show the first score",
+  "fixture.results.hider": "Show as the hider",
+  "fixture.results.seeker": "Show as a seeker",
+  "fixture.results.reveal": "Reveal the run"
+}

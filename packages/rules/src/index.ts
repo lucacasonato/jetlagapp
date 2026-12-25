@@ -327,6 +327,7 @@ export {
   otherAwardsTotal,
   publicRunScore,
   resolveDuplicates,
+  SCORE_TERMS,
   seventhSealTotal,
 } from "./score/score.ts";
 export type {
@@ -336,6 +337,7 @@ export type {
   DuplicateAssignment,
   RunScore,
   ScoreInput,
+  ScoreTerm,
 } from "./score/score.ts";
 export {
   emptyScoring,

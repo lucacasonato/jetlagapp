@@ -591,3 +591,35 @@ export {
   type PositionCheck,
   type ResumeRequirement,
 } from "./pause/pause.ts";
+// Scoring and results (DS-12)
+export { default as ScoreBoard } from "./results/ScoreBoard.svelte";
+export { default as ScoreBreakdown } from "./results/ScoreBreakdown.svelte";
+export { default as RunSummary } from "./results/RunSummary.svelte";
+export { default as RunTimeline } from "./results/RunTimeline.svelte";
+export { default as RunEndCard } from "./results/RunEndCard.svelte";
+export { default as CountUp } from "./results/CountUp.svelte";
+export {
+  type AwardLine,
+  type BreakdownRow,
+  breakdownRows,
+  type HandLine,
+  type InProgressRun,
+  mayShow,
+  type PublicScore,
+  RUN_ENDINGS,
+  type RunEnding,
+  type ScoreBoardModel,
+  scoreBoardModel,
+  type ScoreBoardRow,
+  type ScoreBoardTeam,
+  type ScoreView,
+  timelineEntries,
+  type TimelineEntry,
+  type TimelineKind,
+  type TimePrecision,
+  visibleScore,
+} from "./results/results.ts";
+export {
+  type CelebrationPlan,
+  celebrationPlan,
+} from "./results/celebration.ts";

@@ -13,6 +13,7 @@ import {
   computeRunScore,
   publicRunScore,
   resolveDuplicates,
+  SCORE_TERMS,
   type ScoreInput,
 } from "./score.ts";
 import { rankTeams, showSeconds } from "./standings.ts";
@@ -423,5 +424,43 @@ describe("winner and ties (01 §7.3)", () => {
       run(B, hours(2).add(minutes(1))),
     ]);
     expect(showSeconds(far)).toBe(false);
+  });
+});
+
+describe("the term list", () => {
+  const score = computeRunScore(input());
+
+  test("every term is a field of the score, in the order of the formula", () => {
+    const fields = Object.keys(score);
+    const terms = SCORE_TERMS.map((t) => t.term);
+    for (const term of terms) expect(fields).toContain(term);
+    expect(terms).toEqual([
+      "hiderClock",
+      "seventhSeal",
+      "base",
+      "handFixed",
+      "handPct",
+      "duplicate",
+      "tinyMultiplier",
+      "handBonus",
+      "awards",
+      "total",
+    ]);
+    // The score fields that are not terms.
+    expect(fields.filter((f) => !terms.includes(f as never)).sort()).toEqual([
+      "computedAt",
+      "duplicateAssignments",
+      "finalizedAt",
+    ]);
+  });
+
+  test("the total is the last term and the symbols are H, S, B, A", () => {
+    expect(SCORE_TERMS.at(-1)?.term).toBe("total");
+    expect(SCORE_TERMS.flatMap((t) => t.symbol ?? [])).toEqual([
+      "H",
+      "S",
+      "B",
+      "A",
+    ]);
   });
 });
