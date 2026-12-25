@@ -61,7 +61,7 @@
 <Story name="Matrix">
   {#snippet template()}
     <ClockStage start={storyQuestionClock()} scrub={false}>
-      <Grid columns={2} gap="400">
+      <Grid columns={2} gap="400" minColumn="card">
         <AnswerControls mode="computed" question={storyRef("radar")} proposal={storyProposal({ kind: "yes" })} mapVersion="12" hand={{ veto: true, randomize: true }} {explanation} onSend={noop} onVeto={noop} onRandomize={noop} onWhatCounts={noop} />
         <AnswerControls mode="computed" question={storyRef("matching")} proposal={storyProposal({ kind: "yes" }, { borderline: true })} mapVersion="12" preview onRefreshLocation={noop} onSend={noop} />
         <AnswerControls mode="computed" question={storyRef("radar")} status="computing" mapVersion="12" onSend={noop} />

@@ -90,6 +90,7 @@
     color: var(--wp-sys-text-primary);
     min-inline-size: 0;
     overflow: hidden;
+    container-type: inline-size;
   }
 
   .tile[data-selected] {
@@ -118,5 +119,13 @@
     padding: var(--wp-space-300);
     text-align: start;
     overflow-wrap: break-word;
+  }
+
+  /* A long category name in a narrow tile shrinks to fit on one line
+     instead of running past the edge. */
+  .inner :global([data-type="cardTitle"]) {
+    max-inline-size: 100%;
+    font-size: min(var(--wp-type-card-title-size), 11.5cqi);
+    overflow-wrap: normal;
   }
 </style>

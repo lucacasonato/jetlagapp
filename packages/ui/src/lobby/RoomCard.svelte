@@ -142,8 +142,10 @@
 </span>
 
 <style>
+  /* Cards in a list are all one width, whatever their content. */
   .card {
     display: block;
+    inline-size: 100%;
     max-inline-size: 28rem;
   }
 

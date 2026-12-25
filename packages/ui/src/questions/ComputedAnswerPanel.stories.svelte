@@ -22,7 +22,7 @@
 <!-- Fresh, stale and missing location; computing; a borderline result; and the null answer, which nothing overrides. -->
 <Story name="LocationStates">
   {#snippet template()}
-    <Grid columns={2} gap="400">
+    <Grid columns={2} gap="400" minColumn="card">
       <ComputedAnswerPanel question={storyRef("radar")} proposal={storyProposal({ kind: "yes" })} mapVersion="12" reason={questionMessages.explain.inside} {explanation} confirm="none" onSend={noop} />
       <ComputedAnswerPanel question={storyRef("radar")} proposal={storyProposal({ kind: "no" }, { borderline: true })} mapVersion="12" onRefreshLocation={noop} confirm="none" onSend={noop} />
       <ComputedAnswerPanel question={storyRef("radar")} proposal={storyProposal({ kind: "yes" })} locationState="stale" fixAge={Temporal.Duration.from({ minutes: 6 })} mapVersion="12" onRefreshLocation={noop} onSend={noop} />

@@ -121,7 +121,7 @@
         <ul class="lines">
           {#each lines as line (line.id)}
             <li class="line" data-done={line.confirmedBy !== undefined || undefined}>
-              <Icon name={line.confirmedBy !== undefined ? "ui.success" : "time.hourglass"} size="md" />
+              <span class="mark"><Icon name={line.confirmedBy !== undefined ? "ui.success" : "time.hourglass"} size="md" /></span>
               <span class="what">
                 <Text msg={line.team} role="body" />
                 <Text
@@ -133,7 +133,7 @@
                 />
               </span>
               {#if line.confirmedBy === undefined && line.onNudge !== undefined}
-                <Button label={{ key: "game.rest.nudge" }} variant="tertiary" onPress={line.onNudge} />
+                <Button label={{ key: "game.rest.nudge" }} variant="secondary" onPress={line.onNudge} />
               {/if}
             </li>
           {/each}
@@ -219,27 +219,40 @@
     list-style: none;
   }
 
-  .line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wp-space-200) var(--wp-space-300);
-    padding: var(--wp-space-200) var(--wp-space-300);
-    border: var(--wp-border-frame-chip) dashed var(--wp-sys-border-strong);
-    border-radius: var(--wp-radius-md);
+  /* One grouped list: a row per team, the nudge at the end. */
+  .lines {
+    gap: 0;
+    overflow: hidden;
+    border-radius: var(--wp-radius-lg);
+    background: var(--wp-sys-surface-raised);
   }
 
-  .line[data-done] {
-    border-style: solid;
-    border-color: var(--wp-sys-status-success-fg);
-    background: var(--wp-sys-status-success-container);
+  .line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--wp-space-300);
+    min-block-size: var(--wp-size-target-min);
+    padding: var(--wp-space-300) var(--wp-space-400);
+  }
+
+  .line + .line {
+    border-block-start: 1px solid var(--wp-sys-border-subtle);
+  }
+
+  .mark {
+    display: inline-flex;
+    color: var(--wp-sys-text-secondary);
+  }
+
+  .line[data-done] .mark {
+    color: var(--wp-sys-status-success-fg);
   }
 
   .what {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    min-inline-size: 8rem;
+    min-inline-size: 0;
   }
 
   .actions {

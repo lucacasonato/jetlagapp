@@ -477,9 +477,10 @@ test.describe("DiceRoller", () => {
     ).toBeVisible();
     await expect(page.getByRole("img", { name: named("Door roll: rolling") }))
       .toHaveCount(1);
-    await expect(page.locator(".die[data-state='rolling'] .pip")).toHaveCount(
-      0,
-    );
+    // The die is drawn in 3D with pips, but no number is said or written
+    // until there is a result.
+    await expect(page.locator(".dice[data-state='rolling'] .result"))
+      .not.toContainText(/\d/);
   });
 });
 

@@ -501,6 +501,7 @@ export const themes = {
         "inverse": "#202F40"
       },
       "text": {
+        "onOverlay": "#FFFFFF",
         "primary": "#202F40",
         "secondary": "#3C4A5C",
         "tertiary": "#5B6878",
@@ -604,6 +605,20 @@ export const themes = {
           "solid": "#E0A100",
           "onSolid": "#202F40",
           "container": "#FBEFC7"
+        }
+      },
+      "dice": {
+        "body": "#FFFFFF",
+        "edge": "#E2E5EA",
+        "pip": "#202F40",
+        "shade": "#141D28",
+        "tray": "#202F40",
+        "trayLight": "#3C4A5C",
+        "coin": {
+          "face": "#FFD066",
+          "rim": "#E0A020",
+          "edge": "#8A6100",
+          "ink": "#402C00"
         }
       },
       "role": {
@@ -1470,6 +1485,7 @@ export const themes = {
         "inverse": "#F0F0F0"
       },
       "text": {
+        "onOverlay": "#FFFFFF",
         "primary": "#F0F0F0",
         "secondary": "#AEB8C4",
         "tertiary": "#8A96A6",
@@ -1573,6 +1589,20 @@ export const themes = {
           "solid": "#F5C040",
           "onSolid": "#202F40",
           "container": "#3F2F00"
+        }
+      },
+      "dice": {
+        "body": "#FFFFFF",
+        "edge": "#E2E5EA",
+        "pip": "#202F40",
+        "shade": "#141D28",
+        "tray": "#202F40",
+        "trayLight": "#3C4A5C",
+        "coin": {
+          "face": "#FFD066",
+          "rim": "#E0A020",
+          "edge": "#8A6100",
+          "ink": "#402C00"
         }
       },
       "role": {
@@ -2439,6 +2469,7 @@ export const themes = {
         "inverse": "#000000"
       },
       "text": {
+        "onOverlay": "#FFFFFF",
         "primary": "#000000",
         "secondary": "#202F40",
         "tertiary": "#3C4A5C",
@@ -2542,6 +2573,20 @@ export const themes = {
           "solid": "#E0A100",
           "onSolid": "#202F40",
           "container": "#FBEFC7"
+        }
+      },
+      "dice": {
+        "body": "#FFFFFF",
+        "edge": "#E2E5EA",
+        "pip": "#202F40",
+        "shade": "#141D28",
+        "tray": "#202F40",
+        "trayLight": "#3C4A5C",
+        "coin": {
+          "face": "#FFD066",
+          "rim": "#E0A020",
+          "edge": "#8A6100",
+          "ink": "#402C00"
         }
       },
       "role": {

@@ -132,12 +132,23 @@
     min-inline-size: 0;
   }
 
+  .system time {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .system[data-variant="reconciled"] {
+    align-items: flex-start;
+  }
+
+  /* A quiet card in the feed, not an alert: it summarises, it does not warn. */
   .catchup {
     box-sizing: border-box;
-    padding-inline: var(--wp-space-300);
-    border-radius: var(--wp-radius-md);
-    background: var(--wp-sys-status-info-container);
-    color: var(--wp-sys-status-info-fg);
+    padding-inline: var(--wp-space-400);
+    border: 1px solid var(--wp-sys-border-default);
+    border-radius: var(--wp-radius-lg);
+    background: var(--wp-sys-surface-raised);
+    color: var(--wp-sys-text-primary);
   }
 
   .body {

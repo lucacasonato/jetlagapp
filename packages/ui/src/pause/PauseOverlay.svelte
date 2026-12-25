@@ -87,17 +87,23 @@
         <ul class="list">
           {#each requirements as requirement (requirement.id)}
             <li class="line" data-done={requirement.done || undefined}>
-              <Icon name={requirement.done ? "ui.success" : "time.hourglass"} size="md" />
+              <span class="mark"><Icon name={requirement.done ? "ui.success" : "time.hourglass"} size="md" /></span>
               <span class="what">
                 <Text msg={requirement.label} role="body" />
                 {#if requirement.detail !== undefined}
-                  <Text msg={requirement.detail} role="caption" tone="secondary" />
+                  <Text msg={requirement.detail} role="footnote" tone="secondary" />
+                {/if}
+                {#if !requirement.done && requirement.onNudge !== undefined}
+                  <Text msg={{ key: "game.pause.waiting" }} role="footnote" tone="secondary" />
                 {/if}
               </span>
-              <Text msg={{ key: requirement.done ? "game.pause.done" : "game.pause.waiting" }} role="label" tone="secondary" />
-              {#if !requirement.done && requirement.onNudge !== undefined}
-                <Button label={{ key: "game.pause.nudge" }} variant="tertiary" onPress={requirement.onNudge} />
-              {/if}
+              <span class="end">
+                {#if !requirement.done && requirement.onNudge !== undefined}
+                  <Button label={{ key: "game.pause.nudge" }} variant="secondary" onPress={requirement.onNudge} />
+                {:else}
+                  <Text msg={{ key: requirement.done ? "game.pause.done" : "game.pause.waiting" }} role="label" tone={requirement.done ? "success" : "secondary"} />
+                {/if}
+              </span>
             </li>
           {/each}
         </ul>
@@ -168,36 +174,49 @@
     gap: var(--wp-space-200);
   }
 
+  /* One grouped list: a row per team or player, the status at the end. */
   .list {
     display: flex;
     flex-direction: column;
-    gap: var(--wp-space-200);
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    border-radius: var(--wp-radius-lg);
+    background: var(--wp-sys-surface-raised);
     list-style: none;
   }
 
   .line {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--wp-space-200) var(--wp-space-300);
-    padding: var(--wp-space-200) var(--wp-space-300);
-    border: var(--wp-border-frame-chip) dashed var(--wp-sys-border-strong);
-    border-radius: var(--wp-radius-md);
+    gap: var(--wp-space-300);
+    min-block-size: var(--wp-size-target-min);
+    padding: var(--wp-space-300) var(--wp-space-400);
   }
 
-  .line[data-done] {
-    border-style: solid;
-    border-color: var(--wp-sys-status-success-fg);
-    background: var(--wp-sys-status-success-container);
+  .line + .line {
+    border-block-start: 1px solid var(--wp-sys-border-subtle);
+  }
+
+  .mark {
+    display: inline-flex;
+    color: var(--wp-sys-text-secondary);
+  }
+
+  .line[data-done] .mark {
+    color: var(--wp-sys-status-success-fg);
   }
 
   .what {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    min-inline-size: 8rem;
+    min-inline-size: 0;
+  }
+
+  .end {
+    display: inline-flex;
+    justify-content: flex-end;
   }
 
   .actions {

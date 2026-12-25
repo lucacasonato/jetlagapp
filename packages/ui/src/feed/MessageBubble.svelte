@@ -42,6 +42,8 @@
     children?: Snippet | undefined;
     /** Draws no padding around the content, for media. */
     flush?: boolean;
+    /** Lays the time over the bottom of the content, for media alone. */
+    overlayMeta?: boolean;
   }
 
   const {
@@ -57,6 +59,7 @@
     delivery,
     children,
     flush = false,
+    overlayMeta = false,
     onReact,
     onReply,
     onCopy,
@@ -177,7 +180,7 @@
             <RichText {blocks} />
           {/if}
         </div>
-        <div class="meta" data-flush={flush || undefined}>
+        <div class="meta" data-flush={flush || undefined} data-overlay={(flush && overlayMeta) || undefined}>
           {#if edited && !deleted}
             <Text msg={{ key: "feed.message.edited" }} role="caption" tone="inherit" />
           {/if}
@@ -208,6 +211,7 @@
         nextRetryAt={delivery.nextRetryAt}
         problem={delivery.problem}
         variant="inline"
+        align={own ? "end" : "start"}
         {onRetry}
         onDetails={onFailureDetails}
         {now}
@@ -254,7 +258,6 @@
     --bubble-bg: var(--wp-accent-container);
     --bubble-fg: var(--wp-on-accent-container);
   }
-
   .avatar {
     display: inline-flex;
     flex: none;
@@ -297,9 +300,14 @@
     flex-direction: row-reverse;
   }
 
+  /* Text and time share the last line when they fit, and the time wraps
+     under the text when they don't. */
   .bubble {
-    display: grid;
-    gap: var(--wp-space-100);
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--wp-space-050) var(--wp-space-200);
     box-sizing: border-box;
     min-inline-size: 0;
     overflow: hidden;
@@ -311,6 +319,8 @@
   }
 
   .bubble[data-flush] {
+    display: grid;
+    gap: 0;
     padding: 0;
   }
 
@@ -336,6 +346,7 @@
   }
 
   .quote {
+    flex: 1 0 100%;
     border-inline-start: var(--wp-space-050) solid var(--wp-accent);
     border-radius: var(--wp-radius-xs);
     background: color-mix(in srgb, currentColor 8%, transparent);
@@ -348,7 +359,9 @@
   }
 
   .content {
+    flex: 0 1 auto;
     min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .deleted {
@@ -361,13 +374,30 @@
 
   .meta {
     display: flex;
+    flex: none;
     gap: var(--wp-space-100);
     justify-content: flex-end;
-    opacity: 0.8;
+    margin-inline-start: auto;
+    padding-block-start: var(--wp-space-050);
+    opacity: 0.75;
+    white-space: nowrap;
   }
 
   .meta[data-flush] {
-    padding: 0 var(--wp-space-300) var(--wp-space-200);
+    padding: var(--wp-space-100) var(--wp-space-300) var(--wp-space-200);
+  }
+
+  /* Media alone: the time sits on a scrim in the corner of the picture. */
+  .meta[data-overlay] {
+    position: absolute;
+    inset-block-end: var(--wp-space-200);
+    inset-inline-end: var(--wp-space-200);
+    padding: var(--wp-space-050) var(--wp-space-200);
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-surface-overlay);
+    color: var(--wp-sys-text-on-overlay);
+    opacity: 1;
+    pointer-events: none;
   }
 
   .actions {

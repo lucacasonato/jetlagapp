@@ -39,7 +39,7 @@
 <!-- The definition card in its three variants, and the read-only feature list. -->
 <Story name="Parts">
   {#snippet template()}
-    <Grid columns={2} gap="400">
+    <Grid columns={2} gap="400" minColumn="card">
       <CategoryDefinitionCard definition={storyDefinition("matching")} variant="row" onPress={noop} />
       <CategoryDefinitionCard definition={storyDefinition("matching")} variant="compact" />
       <CategoryDefinitionCard definition={storyDefinition("matching")} variant="full" onShowOnMap={noop} />

@@ -33,7 +33,7 @@
 <Story name="SeekerStates">
   {#snippet template()}
     <ClockStage start={storyQuestionClock()} scrub={false}>
-      <Grid columns={2} gap="400">
+      <Grid columns={2} gap="400" minColumn="card">
         {#each STORY_STATES as state (state)}
           <QuestionCard
             question={storyStateCard(state)}
@@ -59,7 +59,7 @@
 <Story name="HiderStates">
   {#snippet template()}
     <ClockStage start={storyQuestionClock()} scrub={false}>
-      <Grid columns={2} gap="400">
+      <Grid columns={2} gap="400" minColumn="card">
         <QuestionCard question={hiderQuestion("pending", "radar")} now={storyQuestionClock()} onAnswer={noop} />
         <QuestionCard question={hiderQuestion("pending", "radar", { paused: true })} now={storyQuestionClock()} onAnswer={noop} />
         <QuestionCard question={hiderQuestion("overdue", "measuring")} now={storyQuestionClock()} onAnswer={noop} />
@@ -114,7 +114,7 @@
 <Story name="FromGame">
   {#snippet template()}
     <ClockStage start={storyQuestionClock()} scrub={false}>
-      <Grid columns={2} gap="400">
+      <Grid columns={2} gap="400" minColumn="card">
         {#each ["questionPending", "questionAnswered", "questionAsserted", "questionOverdue"] as const as name (name)}
           <QuestionCard question={fromGame(name, "seeker")} variant="compact" now={fromGame(name, "seeker").askedAt!.add({ minutes: 2 })} />
           <QuestionCard question={fromGame(name, "hider")} variant="full" now={fromGame(name, "seeker").askedAt!.add({ minutes: 2 })} onAnswer={noop} />

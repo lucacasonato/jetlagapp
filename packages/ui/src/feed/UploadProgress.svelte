@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import Button from "../actions/Button.svelte";
+  import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import ProgressBar from "../display/ProgressBar.svelte";
   import ProgressRing from "../display/ProgressRing.svelte";
@@ -51,19 +52,25 @@
 {#if upload.state !== "ready"}
   <div class="upload" data-variant={variant} data-state={upload.state}>
     {#if variant === "ring"}
-      <span class="ring">
-        {#if upload.state === "uploading" || upload.state === "paused"}
-          <ProgressRing {value} size="lg" tone="accent" label={stateText} {valueText}>
-            {#if upload.state === "paused" && icon !== undefined}<Icon name={icon} size="sm" />{/if}
-          </ProgressRing>
-        {:else if upload.state === "processing"}
-          <Spinner size="md" label={stateText} />
-        {:else if icon !== undefined}
-          <Icon name={icon} size="lg" label={stateText} />
-        {/if}
-      </span>
       {#if upload.state === "failed" && onRetry !== undefined}
-        <Button label={{ key: "common.action.retry" }} variant="secondary" onPress={onRetry} />
+        <span class="retry">
+          <IconButton icon="feed.retry" variant="filled" label={{ key: "common.action.retry" }} onPress={onRetry} />
+          {#if icon !== undefined}
+            <span class="failed"><Icon name={icon} size="sm" label={stateText} /></span>
+          {/if}
+        </span>
+      {:else}
+        <span class="ring">
+          {#if upload.state === "uploading" || upload.state === "paused"}
+            <ProgressRing {value} size="lg" tone="accent" label={stateText} {valueText}>
+              {#if upload.state === "paused" && icon !== undefined}<Icon name={icon} size="sm" />{/if}
+            </ProgressRing>
+          {:else if upload.state === "processing"}
+            <Spinner size="md" label={stateText} />
+          {:else if icon !== undefined}
+            <Icon name={icon} size="md" label={stateText} />
+          {/if}
+        </span>
       {/if}
     {:else}
       <div class="line">
@@ -77,7 +84,7 @@
           <Text msg={valueText!} role="footnote" tone="inherit" numeric />
         {/if}
         {#if upload.state === "failed" && onRetry !== undefined}
-          <Button label={{ key: "common.action.retry" }} variant="secondary" onPress={onRetry} />
+          <Button label={{ key: "common.action.retry" }} variant="ghost" icon="feed.retry" onPress={onRetry} />
         {/if}
       </div>
       {#if upload.state === "uploading" || upload.state === "paused"}
@@ -102,16 +109,44 @@
     color: var(--wp-sys-status-danger-fg);
   }
 
+  /* Over a picture: a dark disc with a light ring, as photo apps draw an
+     upload. */
   .upload[data-variant="ring"] {
-    justify-items: center;
-    padding: var(--wp-space-200);
-    border-radius: var(--wp-radius-lg);
-    background: var(--wp-sys-surface-overlay);
-    color: var(--wp-sys-text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: var(--wp-sys-text-inverse);
   }
 
   .ring {
+    --wp-accent: var(--wp-sys-text-on-overlay);
+    --wp-sys-surface-sunken: color-mix(in srgb, var(--wp-sys-text-on-overlay) 30%, transparent);
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--wp-size-target-min);
+    block-size: var(--wp-size-target-min);
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-surface-overlay);
+    color: var(--wp-sys-text-on-overlay);
+  }
+
+  .retry {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* The failure stays visible and named next to the retry button. */
+  .failed {
+    position: absolute;
+    inset-block-start: calc(var(--wp-space-050) * -1);
+    inset-inline-end: calc(var(--wp-space-050) * -1);
+    display: inline-flex;
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-surface-raised);
+    color: var(--wp-sys-status-danger-fg);
+    pointer-events: none;
   }
 
   .line {

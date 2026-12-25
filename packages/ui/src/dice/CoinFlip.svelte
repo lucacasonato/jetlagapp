@@ -4,16 +4,26 @@
   side a player saw on a physical coin and typed in. `called` is the side the
   seekers predicted: when both are known, the card says whether the call was
   right, in words as well as by mark. Heads and tails are told apart by the
-  word and a mark of a different shape, never by colour.
+  word and a struck emblem of a different shape (sun, moon), never by colour.
+
+  While it waits, the coin is tossed and spins end over end (`CoinMotion`).
+  When the result arrives it falls, slows onto that side, lands, bounces and
+  wobbles flat; only then do the side and the announcement appear. With
+  reduced motion it does not move: the result side fades in.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import Button from "../actions/Button.svelte";
   import Tag from "../display/Tag.svelte";
   import { getMessagesContext } from "../context/messages.ts";
-  import Icon from "../foundations/Icon.svelte";
+  import { getThemeContext } from "../context/theme.ts";
   import Text from "../foundations/Text.svelte";
+  import { reducedMotion } from "../internal/motion.ts";
   import type { TextContent } from "../msg.ts";
+  import Coin3D from "./Coin3D.svelte";
   import { COIN_SIDES, type CoinSide, type RollSource } from "./dice.ts";
+  import { runFrames } from "./frames.ts";
+  import { CoinMotion, type CoinPose, sideAngle } from "./motion.ts";
 
   interface Props {
     label: TextContent;
@@ -42,77 +52,158 @@
   }: Props = $props();
 
   const messages = getMessagesContext();
+  const theme = getThemeContext();
+  const still = reducedMotion(theme.motion);
   const SIDE_KEYS = { heads: "game.coin.heads", tails: "game.coin.tails" } as const;
-  const phase = $derived(result !== null ? "result" : flipping ? "flipping" : "idle");
-  const correct = $derived(result !== null && called !== undefined ? result === called : undefined);
-  const name = $derived(
-    messages.resolve(
-      result === null
-        ? { key: flipping ? "game.coin.labelFlipping" : "game.coin.labelIdle", params: { label: messages.resolve(label) } }
-        : { key: "game.coin.labelResult", params: { label: messages.resolve(label), side: messages.resolve({ key: SIDE_KEYS[result] }) } },
-    ),
-  );
   let entering = $state(false);
   const ids = $props.id();
+
+  const initial = untrack(() => result);
+  const restPose = (side: CoinSide | null): CoinPose => ({
+    flip: sideAngle(side ?? "heads"),
+    tilt: 0,
+    lift: 0,
+    spin: 0,
+    legible: 1,
+  });
+  let motion = new CoinMotion(initial ?? "heads");
+  let pose = $state<CoinPose>(restPose(initial));
+  let shown = $state<CoinSide | null>(initial);
+  let target: CoinSide | null = initial;
+  let tossed = false;
+  let clock = 0;
+  let stop: (() => void) | undefined;
+
+  function loop(): void {
+    if (stop !== undefined) return;
+    const base = clock;
+    stop = runFrames((t) => {
+      clock = base + t;
+      pose = motion.at(clock);
+      if (!motion.done) return true;
+      shown = target;
+      tossed = false;
+      stop = undefined;
+      return false;
+    });
+  }
+
+  function rest(side: CoinSide | null): void {
+    stop?.();
+    stop = undefined;
+    motion = new CoinMotion(side ?? "heads");
+    pose = restPose(side);
+    target = side;
+    shown = side;
+    tossed = false;
+  }
+
+  $effect(() => {
+    const side = result;
+    const waiting = flipping;
+    untrack(() => {
+      if (still) {
+        rest(side);
+        return;
+      }
+      if (side === null) {
+        if (!waiting) {
+          if (target !== null || tossed) rest(null);
+          return;
+        }
+        if (tossed) return;
+        if (target !== null) rest(null);
+        tossed = true;
+        motion.toss();
+        loop();
+        return;
+      }
+      if (side === target) return;
+      target = side;
+      shown = null;
+      motion.settle(side);
+      loop();
+    });
+  });
+
+  $effect(() => () => stop?.());
+
+  const moving = $derived(shown === null && (flipping || result !== null));
+  const phase = $derived(shown !== null ? "result" : moving ? "flipping" : "idle");
+  const correct = $derived(shown !== null && called !== undefined ? shown === called : undefined);
+  const name = $derived(
+    messages.resolve(
+      shown === null
+        ? { key: moving ? "game.coin.labelFlipping" : "game.coin.labelIdle", params: { label: messages.resolve(label) } }
+        : { key: "game.coin.labelResult", params: { label: messages.resolve(label), side: messages.resolve({ key: SIDE_KEYS[shown] }) } },
+    ),
+  );
 </script>
 
 <section class="coin" aria-labelledby={`${ids}-name`} data-state={phase}>
   <Text msg={label} role="callout" tone="secondary" id={`${ids}-name`} />
 
-  <div class="stage">
-    <span class="disc" role="img" aria-label={name} aria-busy={flipping} data-state={phase} data-side={result ?? undefined}>
-      <span class="inner" aria-hidden="true">
-        {#if result === null}
-          <Icon name="dice.coin" size="xl" />
-        {:else}
-          <Icon name={result === "heads" ? "dice.coin" : "card.curse"} size="lg" />
-          <Text msg={{ key: SIDE_KEYS[result] }} role="label" tone="inherit" />
-        {/if}
-      </span>
+  <div class="tray">
+    <span class="disc" role="img" aria-label={name} aria-busy={moving} data-state={phase} data-side={shown ?? undefined} data-still={still || undefined}>
+      {#key shown}
+        <span class="pose">
+          <Coin3D {pose} />
+        </span>
+      {/key}
     </span>
+  </div>
 
-    <div class="result" role="status">
-      {#if result !== null}
-        <Text msg={{ key: SIDE_KEYS[result] }} role="title2" />
+  <div class="result" role="status">
+    {#if shown !== null}
+      <span class="line">
+        <Text msg={{ key: SIDE_KEYS[shown] }} role="title1" />
         {#if source !== undefined}
           <Tag tone="neutral" icon={source === "server" ? "card.deck" : "dice.coin"} label={{ key: source === "server" ? "game.coin.source.server" : "game.coin.source.physical" }} />
         {/if}
-        {#if called !== undefined}
+      </span>
+      {#if called !== undefined}
+        <span class="line">
           <Text msg={{ key: "game.coin.called", params: { side: messages.resolve({ key: SIDE_KEYS[called] }) } }} role="callout" tone="secondary" />
-        {/if}
-        {#if correct === true}
-          <Tag tone="success" icon="ui.check" label={{ key: "game.coin.correct" }} />
-        {:else if correct === false}
-          <Tag tone="danger" icon="ui.close" label={{ key: "game.coin.wrong" }} />
-        {/if}
-      {:else if flipping}
-        <Text msg={{ key: "game.coin.flipping" }} role="bodyStrong" />
+          {#if correct === true}
+            <Tag tone="success" icon="ui.check" label={{ key: "game.coin.correct" }} />
+          {:else if correct === false}
+            <Tag tone="danger" icon="ui.close" label={{ key: "game.coin.wrong" }} />
+          {/if}
+        </span>
       {/if}
-    </div>
+    {:else if moving}
+      <Text msg={{ key: "game.coin.flipping" }} role="callout" tone="secondary" />
+    {/if}
   </div>
 
   {#if result === null && !flipping}
-    <div class="actions">
-      {#if onFlip !== undefined}
-        <Button label={{ key: "game.coin.flip" }} size="lg" {disabled} {disabledReason} onPress={onFlip} />
-      {/if}
-      {#if onEnter !== undefined && !entering}
-        <Button label={{ key: "game.coin.enter" }} variant="secondary" size="lg" {disabled} {disabledReason} onPress={() => (entering = true)} />
-      {/if}
-    </div>
-    {#if entering && onEnter !== undefined}
-      <div class="actions" role="group" aria-label={messages.resolve({ key: "game.coin.entryLegend" })}>
-        {#each COIN_SIDES as side (side)}
-          <Button
-            label={{ key: SIDE_KEYS[side] }}
-            variant="secondary"
-            size="lg"
-            onPress={() => {
-              onEnter(side);
-              entering = false;
-            }}
-          />
-        {/each}
+    {#if !entering}
+      <div class="actions">
+        {#if onFlip !== undefined}
+          <Button label={{ key: "game.coin.flip" }} size="lg" fullWidth {disabled} {disabledReason} onPress={onFlip} />
+        {/if}
+        {#if onEnter !== undefined}
+          <Button label={{ key: "game.coin.enter" }} variant="secondary" size="lg" fullWidth {disabled} {disabledReason} onPress={() => (entering = true)} />
+        {/if}
+      </div>
+    {:else if onEnter !== undefined}
+      <div class="entry" role="group" aria-labelledby={`${ids}-entry`}>
+        <Text msg={{ key: "game.coin.entryLegend" }} role="bodyStrong" id={`${ids}-entry`} />
+        <div class="actions sides">
+          {#each COIN_SIDES as side (side)}
+            <Button
+              label={{ key: SIDE_KEYS[side] }}
+              icon={side === "heads" ? "dice.heads" : "dice.tails"}
+              variant="secondary"
+              size="lg"
+              fullWidth
+              onPress={() => {
+                onEnter(side);
+                entering = false;
+              }}
+            />
+          {/each}
+        </div>
       </div>
     {/if}
   {/if}
@@ -125,66 +216,80 @@
     gap: var(--wp-space-300);
     box-sizing: border-box;
     inline-size: 100%;
+    container-type: inline-size;
   }
 
-  .stage {
+  .tray {
+    --coin: 6rem;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wp-space-400);
-  }
-
-  .disc {
-    display: inline-flex;
-    flex: none;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    inline-size: 5rem;
-    block-size: 5rem;
-    border: var(--wp-border-frame-card) solid var(--wp-sys-card-frame);
-    border-radius: var(--wp-radius-pill);
-    background: var(--wp-sys-card-time-bonus-field);
-    color: var(--wp-sys-card-time-bonus-ink);
+    block-size: calc(var(--coin) * 2);
+    border-radius: var(--wp-radius-lg);
+    background: radial-gradient(
+      ellipse 75% 95% at 50% 35%,
+      var(--wp-sys-dice-tray-light),
+      var(--wp-sys-dice-tray)
+    );
+    box-shadow: inset 0 2px 6px color-mix(in srgb, var(--wp-sys-dice-shade) 55%, transparent);
   }
 
-  .disc[data-side="tails"] {
-    background: var(--wp-sys-card-curse-field);
-    color: var(--wp-sys-card-curse-ink);
+  .disc {
+    display: block;
   }
 
-  .disc[data-state="flipping"] {
-    border-style: dashed;
-    animation: flip var(--wp-motion-duration-deliberate) linear infinite;
+  .disc[data-still] .pose {
+    animation: appear var(--wp-motion-duration-base) var(--wp-motion-easing-standard);
   }
 
-  @keyframes flip {
+  @keyframes appear {
     from {
-      transform: rotateY(0deg);
-    }
-
-    to {
-      transform: rotateY(360deg);
+      opacity: 0;
     }
   }
 
-  .inner {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
+  .coin[data-state="idle"] .result {
+    display: none;
   }
 
   .result {
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wp-space-200);
+    min-block-size: var(--wp-size-target-min);
+    text-align: center;
+  }
+
+  .line {
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: var(--wp-space-200) var(--wp-space-300);
-    min-inline-size: 0;
   }
 
   .actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr;
     gap: var(--wp-space-200);
+  }
+
+  .actions.sides {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @container (min-width: 30rem) {
+    .actions {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .entry {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-300);
   }
 </style>

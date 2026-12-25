@@ -96,6 +96,7 @@
 <MessageBubble {...frame}>
   <div class="voice" data-state={playback.state} data-played={played || undefined}>
     <div class="line">
+      <span class="play">
       <IconButton
         icon={playing ? "time.pause" : "feed.play"}
         variant="filled"
@@ -106,6 +107,7 @@
         disabled={blocked || (playing ? onPause === undefined : onPlay === undefined)}
         onPress={() => (playing ? onPause?.() : onPlay?.())}
       />
+      </span>
       <div class="wave" dir="ltr">
         <span class="bars" aria-hidden="true">
           {#each bars as height, i (i)}
@@ -132,6 +134,9 @@
       </div>
       <div class="side">
         <Text msg={clock} role="caption" tone="inherit" numeric />
+        {#if !played && frame.own !== true && ready}
+          <span class="dot" role="img" aria-label={messages.resolve({ key: "feed.voice.unplayed" })}></span>
+        {/if}
         {#if onRate !== undefined && ready}
           <Pressable
             label={{ key: "feed.voice.rate", params: { rate: rateText } }}
@@ -140,9 +145,6 @@
           >
             <span class="rate"><Text msg={{ key: "feed.voice.rateShort", params: { rate: rateText } }} role="label" tone="inherit" numeric /></span>
           </Pressable>
-        {/if}
-        {#if !played && frame.own !== true && ready}
-          <span class="dot" role="img" aria-label={messages.resolve({ key: "feed.voice.unplayed" })}></span>
         {/if}
       </div>
     </div>
@@ -166,17 +168,24 @@
     opacity: 0.85;
   }
 
+  /* Play on the left; the waveform with the time and speed under it. */
   .line {
-    display: flex;
-    gap: var(--wp-space-200);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--wp-space-200);
     align-items: center;
+  }
+
+  .play {
+    display: inline-flex;
+    grid-row: 1 / span 2;
   }
 
   .wave {
     position: relative;
-    flex: 1;
+    grid-column: 2;
     min-inline-size: 0;
-    block-size: var(--wp-size-target-min);
+    block-size: var(--wp-size-icon-lg);
   }
 
   .bars {
@@ -231,9 +240,15 @@
   }
 
   .side {
-    display: grid;
-    gap: var(--wp-space-050);
-    justify-items: end;
+    display: flex;
+    grid-column: 2;
+    gap: var(--wp-space-100);
+    align-items: center;
+    min-block-size: var(--wp-size-icon-md);
+  }
+
+  .side > :global(.pressable) {
+    margin-inline-start: auto;
   }
 
   .rate {
@@ -246,6 +261,7 @@
   .dot {
     inline-size: var(--wp-space-200);
     block-size: var(--wp-space-200);
+    flex: none;
     border-radius: var(--wp-radius-pill);
     background: var(--wp-accent);
   }

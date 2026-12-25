@@ -46,7 +46,7 @@
   );
 </script>
 
-<MessageBubble {...frame} flush>
+<MessageBubble {...frame} flush overlayMeta={caption === undefined || caption.length === 0}>
   <div class="media">
     <ul class="grid" data-count={shown.length} style:--ratio={ratio}>
       {#each shown as thumb, i (thumb.id)}

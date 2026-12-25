@@ -56,10 +56,10 @@
     {#if onOpen !== undefined || onDirections !== undefined}
       <div class="actions">
         {#if onOpen !== undefined}
-          <Button label={{ key: "feed.location.open" }} variant="secondary" icon="ui.locationPin" onPress={onOpen} />
+          <Button label={{ key: "feed.location.open" }} variant="secondary" icon="ui.locationPin" fullWidth onPress={onOpen} />
         {/if}
         {#if onDirections !== undefined}
-          <Button label={{ key: "feed.location.directions" }} variant="ghost" icon="feed.navigate" onPress={onDirections} />
+          <Button label={{ key: "feed.location.directions" }} variant="secondary" icon="feed.navigate" fullWidth onPress={onDirections} />
         {/if}
       </div>
     {/if}
@@ -104,9 +104,14 @@
     gap: var(--wp-space-050);
   }
 
+  /* Equal buttons in a row; one under the other when they don't fit. */
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wp-space-100);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: var(--wp-space-200);
+  }
+
+  .actions:empty {
+    display: none;
   }
 </style>
