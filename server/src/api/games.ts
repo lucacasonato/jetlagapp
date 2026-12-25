@@ -39,6 +39,9 @@ export const gamesRouter = {
       keyOf(context),
       body,
       receivedAt,
+      () => {
+        context.state.replayed = true;
+      },
     );
   }),
   courierToken: os.games.courierToken.handler(async ({ context, input }) => {
@@ -64,6 +67,9 @@ export const gamesRouter = {
       keyOf(context),
       body,
       receivedAt,
+      () => {
+        context.state.replayed = true;
+      },
     );
   }),
 };

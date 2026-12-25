@@ -27,7 +27,7 @@ const READ_ONLY = new Set(["GET", "HEAD", "OPTIONS"]);
 export const UUID_V7: RegExp =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** How long results are kept (05 §4.3). Game intents are kept for good. */
+/** How long results are kept (05 §4.3). */
 const RESULT_TTL = Temporal.Duration.from({ hours: 24 });
 /** A first request that never finished blocks retries for this long. */
 const PENDING_TTL = Temporal.Duration.from({ minutes: 2 });
@@ -117,8 +117,9 @@ const idempotencyMiddleware = base.middleware(
     const key = http.idempotencyKey;
     if (key === null) throw problem("idempotency.key_missing");
     if (!UUID_V7.test(key)) throw problem("idempotency.key_invalid");
+    // The handler keeps the answer itself (game intents: `intent_results`).
+    if (meta.ownIdempotency === true) return await next();
 
-    const policy = (procedure["~orpc"].meta as RouteMeta).policy;
     const now = services.clock.now();
     const scope = userIdOf(principal) ??
       (principal?.kind === "ci" ? `ci:${principal.tokenId}` : "anonymous");
@@ -127,7 +128,9 @@ const idempotencyMiddleware = base.middleware(
       key,
       fingerprint: http.fingerprint,
       now,
-      expiresAt: policy?.kind === "game" ? null : now.add(RESULT_TTL),
+      // TODO(SEC-01c): the feed's routes on a game are kept with no expiry
+      // and nothing sweeps them. Their intents are answered by `intent_results`.
+      expiresAt: meta.policy?.kind === "game" ? null : now.add(RESULT_TTL),
       pendingUntil: now.add(PENDING_TTL),
     });
 

@@ -120,6 +120,30 @@ Deno.test("a repeated intent id returns the first result and writes nothing", as
   storage.close();
 });
 
+Deno.test("a replay carries the first receipt time", async () => {
+  const { storage, runtime, actor, sim } = await setup();
+  const pause = intent("Pause", { reason: "safety" });
+  const request = { intent: pause, userId: "usr_host", actor: HOST } as const;
+  const first = await actor.submit(request);
+  await sim.advance(minutes(5));
+  const again = await actor.submit(request);
+  assertEquals(first.receivedAt.toString(), "2026-12-23T10:00:00Z");
+  assertEquals(again.replayed, true);
+  assertEquals(again.receivedAt.toString(), "2026-12-23T10:00:00Z");
+
+  // Also for a refusal, and when the first clock reading had finer digits.
+  const bad = intent("ForceResume", { confirmed: false });
+  const fine = at("2026-12-23T10:06:00.123456789Z");
+  const r1 = await actor.submit({ ...request, intent: bad, receivedAt: fine });
+  const r2 = await actor.submit({ ...request, intent: bad });
+  assertEquals(r1.ok, false);
+  assertEquals(r2.replayed, true);
+  assertEquals(r1.receivedAt.toString(), "2026-12-23T10:06:00.123Z");
+  assertEquals(r2.receivedAt.toString(), "2026-12-23T10:06:00.123Z");
+  await runtime.stop();
+  storage.close();
+});
+
 Deno.test("projected events go to per-viewer streams with dense sequences", async () => {
   const { storage, runtime, actor, commits } = await setup();
   await actor.submit({

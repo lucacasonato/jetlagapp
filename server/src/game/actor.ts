@@ -26,10 +26,11 @@ import type {
   NewEvent,
   StoredEvent,
 } from "../db/event-store.ts";
-import { durationToDb, instantToDb } from "../db/time.ts";
+import { durationToDb, instantFromDb, instantToDb } from "../db/time.ts";
 import { transaction } from "../db/transaction.ts";
 import type { Logger } from "../log.ts";
 import { recordTimerLateness } from "../metrics.ts";
+import { GAME_MEDIA_RETENTION, MediaStore } from "../media/store.ts";
 import { decodeJson, encodeJson } from "./codec.ts";
 import type { GameDefinition } from "./definition.ts";
 import type { OutageWindow } from "./heartbeat.ts";
@@ -45,9 +46,23 @@ export interface IntentRequest<I> {
   receivedAt?: Temporal.Instant;
 }
 
+/**
+ * `receivedAt` is the receipt time the intent was judged at, to the
+ * millisecond. A replay carries the first one, not the retry's.
+ */
 export type SubmitResult =
-  | { ok: true; seqs: number[]; replayed: boolean }
-  | { ok: false; error: Rejection; replayed: boolean };
+  | {
+    ok: true;
+    seqs: number[];
+    replayed: boolean;
+    receivedAt: Temporal.Instant;
+  }
+  | {
+    ok: false;
+    error: Rejection;
+    replayed: boolean;
+    receivedAt: Temporal.Instant;
+  };
 
 /** One projected event written to one viewer stream. */
 export interface StreamEntry {
@@ -279,15 +294,20 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
     const id = request.intent.intentId;
 
     const prior = db.prepare(
-      `SELECT result_json FROM intent_results
+      `SELECT result_json, received_at FROM intent_results
        WHERE game_id = ? AND user_id = ? AND request_id = ?`,
-    ).get(this.gameId, user, id) as { result_json: string } | undefined;
+    ).get(this.gameId, user, id) as
+      | { result_json: string; received_at: string }
+      | undefined;
     if (prior !== undefined) {
       return {
         ...(JSON.parse(prior.result_json) as SubmitResult),
         replayed: true,
+        receivedAt: instantFromDb(prior.received_at),
       };
     }
+    // As stored, so a replay returns the same value.
+    const at = instantFromDb(instantToDb(receivedAt));
 
     const result = step(
       definition.machine,
@@ -311,12 +331,17 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
 
     if (!result.ok) {
       record({ ok: false, error: encodeJson(result.error) });
-      return { ok: false, error: result.error, replayed: false };
+      return {
+        ok: false,
+        error: result.error,
+        replayed: false,
+        receivedAt: at,
+      };
     }
     const seqs = result.events.map((e) => e.seq);
     if (result.events.length === 0) {
       record({ ok: true, seqs });
-      return { ok: true, seqs, replayed: false };
+      return { ok: true, seqs, replayed: false, receivedAt: at };
     }
     const settled = this.#settle(result.events, result.state, receivedAt);
     this.#commit(settled.events, settled.state, {
@@ -324,7 +349,7 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
       userId: request.userId,
     }, () => record({ ok: true, seqs }));
     this.#arm();
-    return { ok: true, seqs, replayed: false };
+    return { ok: true, seqs, replayed: false, receivedAt: at };
   }
 
   /**
@@ -413,9 +438,15 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
       this.#writeStreams(events, next, pendingStreamSeq, streams);
       inTransaction?.();
       if (!wasFinished && isFinished) {
+        const endedAt = events.at(-1)!.at;
         db.prepare(
           "UPDATE games SET ended_at = ? WHERE id = ? AND ended_at IS NULL",
-        ).run(instantToDb(events.at(-1)!.at), this.gameId);
+        ).run(instantToDb(endedAt), this.gameId);
+        // The game's files are deleted 30 days after it ended (05 §13).
+        new MediaStore(db).setDeleteAfterForGame(
+          this.gameId,
+          endedAt.add(GAME_MEDIA_RETENTION),
+        );
         // The game is the room (same id): a finished game archives it.
         db.prepare(
           "UPDATE rooms SET status = 'archived' WHERE id = ? AND status = 'started'",

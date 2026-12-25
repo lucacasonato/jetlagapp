@@ -20,6 +20,7 @@ import { openStorage } from "../db/mod.ts";
 import { instantToDb } from "../db/time.ts";
 import { Logger } from "../log.ts";
 import { FakeSocket, settle } from "../realtime/testing.ts";
+import { MemoryIdempotencyStore } from "../api/idempotency.ts";
 import { createApp } from "../server.ts";
 import { buildStack } from "../stack.ts";
 import { SimTime } from "./time-source.ts";
@@ -77,11 +78,20 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
     reads: new FeedReads(main),
     clock: sim.clock,
   });
+  // Remembers which keys went through the shared store: game intents must not.
+  const sharedKeys: string[] = [];
+  const idempotency = new class extends MemoryIdempotencyStore {
+    override begin(input: Parameters<MemoryIdempotencyStore["begin"]>[0]) {
+      sharedKeys.push(input.key);
+      return super.begin(input);
+    }
+  }();
   const app = createApp({
     logger,
     auth: stack.auth,
     realtime: stack.server.realtime,
     api: {
+      idempotency,
       clock: sim.clock,
       rooms: stack.rooms!,
       games: stack.server.games,
@@ -230,7 +240,46 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   assertEquals(play().game.status, "in_progress");
   await upload(hider1, HIDER_1);
   await must(hider1, "StartHidingPeriod");
-  await must(hider1, "DeclareStation", { stationId: station1 });
+  // One action sent three times under one key, on both routes, a minute
+  // apart: the game's own record answers, with the first receipt.
+  const declare = { type: "DeclareStation", payload: { stationId: station1 } };
+  const declareKey = { "idempotency-key": nextKey() };
+  const declared = await call(
+    hider1,
+    "POST",
+    `/v1/games/${gameId}/intents`,
+    declare,
+    declareKey,
+  );
+  assertEquals(declared.status, 200, declared.text);
+  await settle();
+  const firstReceipt = declared.body.receivedAt;
+  await advance(seconds(60));
+  const declaredAgain = await call(
+    hider1,
+    "POST",
+    `/v1/games/${gameId}/intents`,
+    declare,
+    declareKey,
+  );
+  assertEquals(declaredAgain.status, 200, declaredAgain.text);
+  assertEquals(declaredAgain.body, declared.body);
+  const hiderCourier = await ok(
+    call(hider1, "POST", `/v1/games/${gameId}/courier-token`, {}),
+  );
+  const declaredCourier = await call(
+    null,
+    "POST",
+    `/v1/games/${gameId}/courier/intents`,
+    declare,
+    { authorization: `Bearer ${hiderCourier.body.token}`, ...declareKey },
+  );
+  assertEquals(declaredCourier.status, 200, declaredCourier.text);
+  assertEquals(declaredCourier.body, declared.body);
+  assertEquals(declaredCourier.body.receivedAt, firstReceipt);
+  // The shared store never held it.
+  assert(sharedKeys.length > 0);
+  assert(!sharedKeys.includes(declareKey["idempotency-key"]));
   await upload(hider1, HIDER_1);
   await advance(minutes(31));
   assertEquals(run().phase, "seeking");

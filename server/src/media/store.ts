@@ -109,6 +109,11 @@ function fromRow(row: Row): MediaRecord {
   };
 }
 
+/** Game files are deleted this long after the game ended (05 §13). */
+export const GAME_MEDIA_RETENTION: Temporal.Duration = Temporal.Duration.from({
+  hours: 30 * 24,
+});
+
 export class MediaStore {
   readonly #db: DatabaseSync;
 
@@ -117,11 +122,19 @@ export class MediaStore {
   }
 
   insert(media: NewMedia): void {
+    // A file added after the game ended gets the same deadline as the rest.
+    const ended = media.gameId === null ? undefined : this.#db.prepare(
+      "SELECT ended_at FROM games WHERE id = ?",
+    ).get(media.gameId) as { ended_at: string | null } | undefined;
+    const endedAt = ended?.ended_at ?? null;
+    const deleteAfter = endedAt === null ? null : instantToDb(
+      instantFromDb(endedAt).add(GAME_MEDIA_RETENTION),
+    );
     this.#db.prepare(
       `INSERT INTO media_objects (id, owner_user_id, game_id, purpose, status,
          declared_sha256, declared_thumb_sha256, mime, bytes, bucket_key,
-         multipart_upload_id, part_size, created_at)
-       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`,
+         multipart_upload_id, part_size, created_at, delete_after)
+       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       media.id,
       media.ownerUserId,
@@ -135,6 +148,7 @@ export class MediaStore {
       media.multipartUploadId,
       media.partSize,
       instantToDb(media.createdAt),
+      deleteAfter,
     );
   }
 
