@@ -146,19 +146,19 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 
 | Lane | Tasks | S / M / L | Waves active |
 |---|---|---|---|
-| **Platform** | 17 | 5 / 12 / 0 | 1–8 |
+| **Platform** | 20 | 8 / 12 / 0 | 1–8 |
 | **Rules** | 22 | 6 / 12 / 4 | 2–9 |
-| **Server** | 20 | 3 / 15 / 2 | 2–9 |
+| **Server** | 25 | 7 / 16 / 2 | 2–10 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 14 | 3 / 7 / 4 | 2–9 |
-| **Design system** | 20 | 1 / 13 / 6 | 2–9 |
+| **Design system** | 21 | 1 / 14 / 6 | 2–9 |
 | **Client** | 17 | 4 / 11 / 2 | 3–9 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 10 | 2 / 7 / 1 | 2–8 |
-| **Native B (Android-leaning)** | 9 | 4 / 5 / 0 | 3–7 |
+| **Native B (Android-leaning)** | 10 | 5 / 5 / 0 | 3–9 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 153 tasks (33 S, 95 M, 25 L) in 11 waves.
+Total: 163 tasks (41 S, 97 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -269,6 +269,7 @@ Total: 153 tasks (33 S, 95 M, 25 L) in 11 waves.
 | `SRV-11` | Feed and chat backend | Server | M | 03 §6; 05 §4.2 | Channels, text with the markdown subset, media, voice and location messages, reactions, edits and deletes, read and played markers and the Zipped Lip soft block work through the API and realtime. | `SRV-05`, `SRV-07a` | 6 |
 | `SRV-12` | Admin CLI | Server | S | 05 §6.6 | Unlock bank import (validate, dry run, diff), game replay and seed verification work against staging. | `AUTH-04`, `SRV-04` | 6 |
 | `SRV-14` | Postmark mailer driver | Server | S | 05 §5.3; product owner decision (Postmark) | A `MAIL=postmark` Mailer driver sends sign-in codes, magic links and account emails through Postmark's API with a server token from a sealed Railway variable, message streams for transactional mail, bounce and error handling, and no addresses or codes in logs; staging and production use it, and the deploy docs list the domain verification steps for the product owner. | `AUTH-02`, `AUTH-05` | 6 |
+| `SRV-14b` | Brevo mailer driver | Server | S | 05 §13 P3; product owner decision (Brevo replaces Postmark) | A `MAIL=brevo` driver replaces the Postmark driver: sign-in codes, magic links and account emails go through Brevo's transactional API (EU) with the same guarantees as SRV-14 (no tracking, retries, permanent failures logged with a keyed hash only, config validation); railway.ts and deploy/railway/mail.md switch to Brevo, and the Postmark driver is removed. | `SRV-14` | 7 |
 | `SRV-13` | Game runtime integration | Server | L | 05 §2.5, §4.2–4.4, §8, §10.4; 01 §8 | The server runs games on the full play machine: a GameDefinition with the cards, questions, curses and time-trap ports (geo adapters from SRV-10/RULES-11c), outage grace, correction refold with RescoreRuns, and a stateSchemaVersion bump; the realtime gateway uses the real session verifier and room membership; location ingest, the feed, push (with the foreground check) and the media worker's ready hook are constructed in main.ts; `GET /v1/games/{id}/view` serves the per-viewer state for resync; and the PLAT-06 deploy drill passes on staging with a running game. | `SRV-06`, `SRV-07b`, `SRV-09`, `SRV-11`, `RULES-13`, `RULES-11c`, `PLAT-06`, `AUTH-02` | 9 |
 
 ### AUTH — Accounts, auth and unlock
@@ -316,6 +317,7 @@ Total: 153 tasks (33 S, 95 M, 25 L) in 11 waves.
 | `DS-13a` | Content bugs, text wrapping and keyboard-only focus | Design system | M | plan/reviews/2026-12-24-storybook.md (Content bugs, Shared causes 2 and 5) | Every content bug in the review is fixed (UnlockChallenge param, generic passkey wording, official sign-in logos and Google-first order on Android, calm resend countdown, no mail-app button on web, Countdown copy order, working CoachMark action); UI text is never hyphenated and emails, URLs and codes wrap without inserted hyphens; narrow layouts reflow instead of breaking words; the focus ring shows only for keyboard focus, never on click, tap, overlay open or programmatic heading focus. | `DS-09`, `DS-12` | 8 |
 | `DS-13b` | Pressable and buttons per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Shared cause 1 (Pressable), Buttons) | Pressable gives iOS a soft dim with no corner change and Android a spring-animated corner morph that fires on every tap from the real pill radius, with ripple and hover layers that fill every shape; it exposes a state-layer primitive other components can use; every item under Buttons is fixed, including HoldToConfirm as a hold on desktop and a swipe-to-confirm slider on iOS and Android, the two-step destructive button, button groups per platform, the toggle IconButton and no FAB on iOS. | `DS-09`, `DS-12` | 8 |
 | `DS-13c` | Fields per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Shared causes 3 and 4 for fields, Fields) | Every item under Fields is fixed: hover states, no outline through the Android floating label, stable heights, per-platform search (iOS grey fill with Cancel; Android filled bar with back arrow, clear and placeholder), Select dropdown anchored to the field, DateTimePicker and DurationInput usable at phone width with native pickers on iOS. | `DS-09`, `DS-12` | 8 |
+| `DS-14` | Card styling, mobile carousels and draw animation | Design system | M | Product owner feedback 2026-12-25; reference https://www.lifack.ch/cards/ (layout cues only, no assets) | Cards follow the physical game's layout cues (5:7 portrait, white face, heavy all-caps title, icon area, body text, S/M/L chips for size-dependent values, casting cost at the foot) with our own icons; the hand and the draw/keep picker use a swipeable carousel with readable full-size cards on phones instead of a 2×2 grid; drawing from the deck plays a card flip; reduced motion and screen readers get equivalents. | `DS-09` | 8 |
 | `DS-13d` | Selection controls per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Selection controls) | Every item under Selection controls is fixed using DS-13b’s state layer: Switch, Checkbox and Radio match each platform with hover and press feedback, RadioGroup, SegmentedControl, Slider (with discrete ticks), Stepper, chips, SizePill, ChecklistItem and the location-sharing checkboxes lay out correctly at phone width and don’t shift on selection. | `DS-13b` | 9 |
 | `DS-13e` | Feedback, display and overlays per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Feedback and display, Overlays, Shared cause 6) | Every item under Feedback and display and Overlays is fixed: per-platform Progress, Spinner, Toast, Dialog actions and destructive confirmations; Banner, Countdown, TimerChip, Divider, KeyValue, PlayerAvatarStack and ErrorState spacing and contrast; Popover, CoachMark (arrow and spotlight), MediaViewer and FullScreenTakeover respect safe areas and render in the three-platform view; tooltips never show on touch and are never clipped. The spinner-vs-bar rule is documented. | `DS-13b` | 9 |
 | `DS-13f` | Navigation, lists and game components per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Navigation and lists, Game and lobby components) | Every item under Navigation and lists and Game and lobby components is fixed: Tabs with a sliding indicator and no shifting, consistent list corners, iOS row highlight and aligned separators, Menu and Accordion press feedback, a per-platform back control, FlowStepper with tappable earlier steps, readable PlayerRow and RoleBanner at phone width, a calmer LobbyTeamBoard, and aligned status banners and chips. | `DS-13b` | 9 |
@@ -422,13 +424,13 @@ flowchart LR
 | 1 | 1 | `PLAT-01` |
 | 2 | 7 | `CLI-03`, `DS-01`, `MAP-01`, `NAT-01`, `PLAT-02`, `RULES-01`, `SRV-01` |
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
-| 4 | 17 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
-| 5 | 26 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
-| 6 | 27 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `SRV-14`, `TEST-02` |
-| 7 | 20 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `TEST-03`, `TEST-05` |
-| 8 | 15 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `TEST-04` |
-| 9 | 17 | `DS-13d`, `DS-13e`, `DS-13f`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SRV-13` |
-| 10 | 2 | `SCR-13`, `SCR-15` |
+| 4 | 18 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SEC-06`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
+| 5 | 27 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SEC-05`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
+| 6 | 28 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SEC-03`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `SRV-14`, `TEST-02` |
+| 7 | 22 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `SEC-07`, `SRV-14b`, `TEST-03`, `TEST-05` |
+| 8 | 18 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `DS-14`, `NAT-07b`, `NAT-09`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `SEC-02`, `SEC-04`, `TEST-04` |
+| 9 | 18 | `DS-13d`, `DS-13e`, `DS-13f`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SEC-08`, `SRV-13` |
+| 10 | 3 | `SCR-13`, `SCR-15`, `SEC-01` |
 | 11 | 2 | `SCR-17`, `TEST-06` |
 
 ## 8. Dependency graphs
@@ -681,9 +683,10 @@ flowchart LR
   SRV_10["SRV-10<br/>Server geo integration"]
   SRV_11["SRV-11<br/>Feed and chat backend"]
   SRV_07b["SRV-07b<br/>Media worker"]
-  SRV_12["SRV-12<br/>Admin CLI"]
   SRV_13["SRV-13<br/>Game runtime integration"]
+  SRV_12["SRV-12<br/>Admin CLI"]
   SRV_14["SRV-14<br/>Postmark mailer driver"]
+  SRV_14b["SRV-14b<br/>Brevo mailer driver"]
   PLAT_01 --> SRV_01
   SRV_01 --> SRV_02
   SRV_01 --> SRV_03
@@ -708,8 +711,6 @@ flowchart LR
   SRV_05 --> SRV_11
   SRV_07a --> SRV_11
   SRV_07a --> SRV_07b
-  AUTH_04 --> SRV_12
-  SRV_04 --> SRV_12
   SRV_06 --> SRV_13
   SRV_07b --> SRV_13
   SRV_09 --> SRV_13
@@ -718,8 +719,11 @@ flowchart LR
   RULES_11c --> SRV_13
   PLAT_06 --> SRV_13
   AUTH_02 --> SRV_13
+  AUTH_04 --> SRV_12
+  SRV_04 --> SRV_12
   AUTH_02 --> SRV_14
   AUTH_05 --> SRV_14
+  SRV_14 --> SRV_14b
 ```
 
 ### AUTH
@@ -810,6 +814,7 @@ flowchart LR
   DS_13d["DS-13d<br/>Selection controls per platform"]
   DS_13e["DS-13e<br/>Feedback, display and overlays per platform"]
   DS_13f["DS-13f<br/>Navigation, lists and game components per platform"]
+  DS_14["DS-14<br/>Card styling, mobile carousels and draw animation"]
   PLAT_01 --> DS_01
   DS_01 --> DS_02
   DS_02 --> DS_03
@@ -844,6 +849,7 @@ flowchart LR
   DS_13b --> DS_13d
   DS_13b --> DS_13e
   DS_13b --> DS_13f
+  DS_09 --> DS_14
 ```
 
 ### CLI
@@ -1145,10 +1151,12 @@ flowchart LR
   AUTH -- 1 --> MAP
   AUTH -- 2 --> NAT
   AUTH -- 3 --> SCR
+  AUTH -- 3 --> SEC
   AUTH -- 5 --> SRV
   AUTH -- 1 --> TEST
   CLI -- 2 --> NAT
   CLI -- 11 --> SCR
+  CLI -- 2 --> SEC
   CLI -- 1 --> TEST
   DS -- 1 --> CLI
   DS -- 1 --> NAT
@@ -1171,6 +1179,7 @@ flowchart LR
   NAT -- 1 --> I18N
   NAT -- 3 --> PLAT
   NAT -- 1 --> SCR
+  NAT -- 3 --> SEC
   NAT -- 7 --> SPK
   NAT -- 1 --> TEST
   PLAT -- 1 --> CLI
@@ -1178,6 +1187,7 @@ flowchart LR
   PLAT -- 2 --> MAP
   PLAT -- 3 --> NAT
   PLAT -- 1 --> RULES
+  PLAT -- 5 --> SEC
   PLAT -- 3 --> SRV
   RULES -- 1 --> CLI
   RULES -- 1 --> GEO
@@ -1194,6 +1204,7 @@ flowchart LR
   SRV -- 6 --> PLAT
   SRV -- 2 --> RULES
   SRV -- 9 --> SCR
+  SRV -- 1 --> SEC
   SRV -- 5 --> TEST
   TEST -- 4 --> DS
   TEST -- 1 --> NAT
