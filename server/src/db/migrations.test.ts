@@ -9,6 +9,7 @@ const MAIN_TABLES = [
   "admin_audit",
   "admin_device_codes",
   "admin_users",
+  "app_bundles",
   "bundle_channels",
   "data_exports",
   "devices",

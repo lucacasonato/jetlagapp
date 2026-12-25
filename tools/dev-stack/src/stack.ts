@@ -3,6 +3,7 @@ import {
   COMPOSE_ENV,
   COMPOSE_FILE,
   CORS_BUCKETS,
+  DEV_DEPLOY_TOKEN,
   EXTERNAL,
   managedServices,
   PIPELINE_TOKEN,
@@ -19,6 +20,23 @@ import { assertPortsFree } from "./ports.ts";
 import { seed } from "./seed.ts";
 import { ensureBucket, S3 } from "./s3.ts";
 import { createDevices, type DeviceSelection } from "./native.ts";
+
+/** The key the shells built on this machine verify bundles with. */
+async function liveUpdatePublicKey(): Promise<string> {
+  for (
+    const path of [
+      `${ROOT}.local/live-update/public.pem`,
+      `${ROOT}apps/native/live-update/public.pem`,
+    ]
+  ) {
+    try {
+      return await Deno.readTextFile(path);
+    } catch (error) {
+      if (!(error instanceof Deno.errors.NotFound)) throw error;
+    }
+  }
+  throw new Error("no live-update public key");
+}
 
 export interface StackOptions {
   /** Fixture set to load, or `null` to skip seeding. */
@@ -294,6 +312,14 @@ export async function stack(options: StackOptions): Promise<void> {
         S3_ACCESS_KEY_ID: S3_CREDENTIALS.accessKeyId,
         S3_SECRET_ACCESS_KEY: S3_CREDENTIALS.secretAccessKey,
         S3_CA_FILE: TLS.ca,
+        // Live updates: bundles in `app-bundles`, signed for the key the
+        // shells carry (the dev key if there is one, as in capacitor.config.ts).
+        BUNDLES_S3_ENDPOINT: URLS.s3,
+        BUNDLES_S3_BUCKET: "app-bundles",
+        BUNDLES_S3_ACCESS_KEY_ID: S3_CREDENTIALS.accessKeyId,
+        BUNDLES_S3_SECRET_ACCESS_KEY: S3_CREDENTIALS.secretAccessKey,
+        LIVE_UPDATE_PUBLIC_KEY: await liveUpdatePublicKey(),
+        DEPLOY_TOKEN: DEV_DEPLOY_TOKEN,
         ...(options.pipeline
           ? {
             MAP_PIPELINE_URL: URLS.pipeline,

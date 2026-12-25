@@ -120,6 +120,18 @@ export interface Config {
     secretAccessKey: string;
     addressing: "path" | "virtual";
   };
+  /**
+   * The `app-bundles` bucket (05 §1.5) that holds the signed web bundles.
+   * Unset: the manifest answers 503 and the admin release routes do not exist.
+   */
+  bundles?: {
+    s3: NonNullable<Config["s3"]>;
+    /**
+     * PEM public key the bundles are signed for. When set, a release is only
+     * accepted if its signature verifies against it.
+     */
+    publicKey?: string;
+  };
   /** The map-pipeline service (05 §10.6.1). Unset: map builds are off. */
   mapPipeline?: { url: string; token: string };
   /**
@@ -323,6 +335,13 @@ const envSchema = z.object({
   MAPS_S3_ADDRESSING: z.enum(["path", "virtual"]).default("path"),
   MAPS_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
   MAPS_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  BUNDLES_S3_ENDPOINT: z.url().optional(),
+  BUNDLES_S3_BUCKET: z.string().min(1).default("app-bundles"),
+  /** Railway Buckets are addressed by host name (`virtual`). */
+  BUNDLES_S3_ADDRESSING: z.enum(["path", "virtual"]).default("path"),
+  BUNDLES_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  BUNDLES_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  LIVE_UPDATE_PUBLIC_KEY: z.string().min(1).optional(),
   MAP_PIPELINE_URL: z.url().optional(),
   MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
@@ -599,6 +618,31 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       addressing: parsed.MAPS_S3_ADDRESSING,
     }),
   );
+  const bundlesS3 = credentialGroup(
+    [
+      "BUNDLES_S3_ENDPOINT",
+      "BUNDLES_S3_ACCESS_KEY_ID",
+      "BUNDLES_S3_SECRET_ACCESS_KEY",
+    ],
+    parsed,
+    issues,
+    (v): NonNullable<Config["s3"]> => ({
+      endpoint: v.BUNDLES_S3_ENDPOINT!.replace(/\/+$/, ""),
+      bucket: parsed.BUNDLES_S3_BUCKET,
+      region: parsed.S3_REGION,
+      addressing: parsed.BUNDLES_S3_ADDRESSING,
+      accessKeyId: v.BUNDLES_S3_ACCESS_KEY_ID!,
+      secretAccessKey: v.BUNDLES_S3_SECRET_ACCESS_KEY!,
+      ...(parsed.S3_CA_FILE === undefined ? {} : { caFile: parsed.S3_CA_FILE }),
+    }),
+  );
+  if (parsed.LIVE_UPDATE_PUBLIC_KEY !== undefined && bundlesS3 === undefined) {
+    issues.push({
+      code: "config.invalid",
+      variable: "LIVE_UPDATE_PUBLIC_KEY",
+      message: "needs the BUNDLES_S3_* variables",
+    });
+  }
   const push: Config["push"] = {};
   const apns = credentialGroup(
     ["APNS_KEY", "APNS_KEY_ID", "APNS_TEAM_ID"],
@@ -734,6 +778,14 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       : undefined,
     ...(s3 && { s3 }),
     ...(mapsS3 && { mapsS3 }),
+    ...(bundlesS3 && {
+      bundles: {
+        s3: bundlesS3,
+        ...(parsed.LIVE_UPDATE_PUBLIC_KEY !== undefined && {
+          publicKey: unescapeNewlines(parsed.LIVE_UPDATE_PUBLIC_KEY),
+        }),
+      },
+    }),
     ...(parsed.DEPLOY_TOKEN !== undefined && {
       deployToken: parsed.DEPLOY_TOKEN,
     }),

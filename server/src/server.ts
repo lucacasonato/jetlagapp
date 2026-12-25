@@ -14,6 +14,7 @@ import {
 import { inflateRequest } from "./api/gzip.ts";
 import { type CorsOptions, withCors } from "./cors.ts";
 import type { Auth } from "./auth/mod.ts";
+import { handleBundleAdmin } from "./bundles/admin.ts";
 import type { BlobStore } from "./drivers/blob.ts";
 import type { Logger } from "./log.ts";
 import {
@@ -168,13 +169,28 @@ export function createApp(options: AppOptions): App {
       // TODO(SRV-02): the SQLite store.
       idempotency: new MemoryIdempotencyStore(),
       // TODO(PLAT-11): run `symbolicatePending()` and `purge()` on a schedule
-      // (the media-worker job in 05 §9.4), and feed new-fingerprint rates per
-      // bundle to the rollout freeze. Until then stacks resolve when an admin
-      // opens a fingerprint.
+      // (the media-worker job in 05 §9.4). Until then stacks resolve when an
+      // admin opens a fingerprint.
       errors: new ErrorTelemetry({
         clock,
         logger,
         store: options.errorStore ?? new MemoryClientErrorStore(),
+        // New fingerprints per bundle can freeze a live-update rollout.
+        onRecorded: (recorded) => {
+          try {
+            options.api?.bundles?.observeError({
+              fingerprint: recorded.fingerprint,
+              bundleId: recorded.report.release.bundleId,
+              count: recorded.count,
+              isNew: recorded.isNew,
+              now: recorded.now,
+            });
+          } catch (error) {
+            logger.error("bundle.observe_failed", {
+              errorName: error instanceof Error ? error.name : "unknown",
+            });
+          }
+        },
         ...(options.symbols === undefined
           ? {}
           : { symbolicator: new JsSymbolicator(options.symbols) }),
@@ -263,6 +279,13 @@ export function createApp(options: AppOptions): App {
         };
       }
     }
+    const bundleReply = await handleBundleAdmin(
+      request,
+      pathname,
+      options.api?.bundles,
+      () => api.problem(request, "request.invalid"),
+    );
+    if (bundleReply !== null) return bundleReply;
     return {
       route: "admin.unmatched",
       response: api.problem(request, "route.method_not_allowed"),
@@ -319,12 +342,14 @@ export function createApp(options: AppOptions): App {
       const response = await options.dev.handle(request);
       if (response) return { route: "dev", response };
     }
-    // Only the gate's own paths. Every other `/admin/` path belongs to the
-    // admin API (roles, step-up, audit), which must stay reachable.
+    // The token routes: the deploy gate and the live-update release. The
+    // other `/admin/` paths are the admin API with its own sign-in.
     if (
       options.deploy?.token &&
       (pathname === "/admin/deploy-readiness" ||
-        pathname === "/admin/deploy-pending")
+        pathname === "/admin/deploy-pending" ||
+        pathname === "/admin/app/bundles" ||
+        pathname.startsWith("/admin/app/channels/"))
     ) {
       return await admin(request, pathname);
     }
@@ -400,7 +425,13 @@ export function createApp(options: AppOptions): App {
       };
     }
     // Unmatched paths are labelled "unmatched" so tokens in URLs never reach logs.
-    return await api.handle(plain, peer);
+    const result = await api.handle(plain, peer);
+    // The manifest is public and carries no credentials. The web view of a
+    // shell loads from another origin (`capacitor://localhost`, 05 §1.5).
+    if (result.route === "app.bundle") {
+      result.response.headers.set("access-control-allow-origin", "*");
+    }
+    return result;
   }
 
   async function handler(

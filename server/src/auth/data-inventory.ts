@@ -604,11 +604,21 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "main",
+    table: "app_bundles",
+    rows: "retain",
+    reason: "Release rows of the live-update bundles.",
+    columns: keep(
+      "bundle_id, sha256, signature, bridge_major, min_bridge_minor, min_build, min_server_api, tag, commit_sha, created_at",
+      "Not about a person.",
+    ),
+  },
+  {
+    database: "main",
     table: "bundle_channels",
     rows: "retain",
     reason: "App update channels.",
     columns: keep(
-      "channel, platform, bundle_id, requires_native, rollout_percent, updated_at",
+      "channel, bundle_id, rollout_percent, added_at, frozen_at, frozen_reason",
       "Not about a person.",
     ),
   },

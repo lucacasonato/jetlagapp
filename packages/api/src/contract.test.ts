@@ -94,7 +94,10 @@ test("public routes are on the reviewed allow-list", () => {
 // hand out a nonce. The device-code routes of the admin CLI prove themselves
 // with a secret device code that only the CLI holds, and only hand out a
 // session after an admin with a fresh step-up approved the user code.
+// `GET /v1/app/bundle` is the live-update manifest: a shell asks it before
+// anyone signs in, and it answers with the same public bundle to everyone.
 const PUBLIC_ROUTES = [
+  "GET /v1/app/bundle",
   "GET /v1/auth/email/link/{token}",
   "GET /v1/server/status",
   "POST /v1/auth/admin/device",

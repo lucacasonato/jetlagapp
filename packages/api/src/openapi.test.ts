@@ -32,6 +32,7 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
     "/admin/unlock/editions/{editionId}/entries/retire",
     "/admin/unlock/editions/{editionId}/state",
     "/admin/unlock/imports",
+    "/v1/app/bundle",
     "/v1/auth/admin/device",
     "/v1/auth/admin/device/approve",
     "/v1/auth/admin/device/token",

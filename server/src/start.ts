@@ -7,6 +7,7 @@ import {
   type DrainOptions,
   drainServer,
 } from "./deploy/mod.ts";
+import { BundleService, BundleStore } from "./bundles/mod.ts";
 import type { Config } from "./config.ts";
 import type { GameApi } from "./game/api.ts";
 import { exportViewerStreams } from "./game/export-streams.ts";
@@ -165,6 +166,20 @@ export function startServer(
       ...(caCert === undefined ? {} : { caCert }),
     }, clock)
     : undefined;
+  // Signed web bundles for live updates (05 §1.5), in their own bucket.
+  const bundleStorage = config.bundles !== undefined && options.storage
+    ? new S3ObjectStorage({
+      ...config.bundles.s3,
+      ...(caCert === undefined ? {} : { caCert }),
+    }, clock)
+    : undefined;
+  const bundles = options.storage && new BundleService({
+    store: new BundleStore(options.storage.main),
+    storage: bundleStorage,
+    clock,
+    logger,
+    publicKey: config.bundles?.publicKey,
+  });
   const mediaStore = options.storage && new MediaStore(options.storage.main);
   const media = s3 && mediaStore
     ? new MediaService({
@@ -279,6 +294,7 @@ export function startServer(
       clock,
       trustedProxyHops: config.trustedProxyHops,
       ...(media && { media }),
+      ...(bundles && { bundles }),
       ...(accountData && { accountData }),
       ...(options.rooms && { rooms: options.rooms }),
       ...(maps && { maps }),
@@ -333,6 +349,7 @@ export function startServer(
         options: options.deploy?.drain,
       });
       s3?.close();
+      bundleStorage?.close();
       bucketHttp?.close();
       logger.info("server.stopped");
     },

@@ -9,7 +9,7 @@ import {
 } from "@orpc/openapi";
 import { zZoned } from "@jetlag/time";
 import { z } from "zod";
-import { listRoutes, zodSchemaOf } from "./contract.ts";
+import { listRoutes, type RouteMeta, zodSchemaOf } from "./contract.ts";
 import { zProblem } from "./problems.ts";
 
 /** Path of the `Idempotency-Key` header parameter in `components.parameters`. */
@@ -113,6 +113,11 @@ export async function generateOpenApi(
           op.responses["401"] ??= problemResponse("Not authenticated");
           op.responses["403"] ??= problemResponse("Not allowed");
         }
+      }
+
+      const meta = route?.procedure["~orpc"].meta as RouteMeta | undefined;
+      if (meta?.nullAs204 === true) {
+        op.responses["204"] ??= { description: "Nothing to offer" };
       }
 
       if (!READ_ONLY.has(method.toUpperCase())) {

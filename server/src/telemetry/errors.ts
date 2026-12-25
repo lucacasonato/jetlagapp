@@ -51,6 +51,22 @@ export interface ErrorTelemetryOptions {
    * map data of its own, so this is empty unless a caller supplies it.
    */
   sensitiveTerms?: () => readonly string[];
+  /**
+   * Called for every report that was stored, after the store has it. The
+   * release health of live-update bundles counts new fingerprints from it.
+   */
+  onRecorded?: (recorded: RecordedReport) => void;
+}
+
+/** A report that was stored, as the observer sees it. */
+export interface RecordedReport {
+  fingerprint: string;
+  report: ErrorReport;
+  /** Reports it stands for, after sampling. */
+  count: number;
+  /** The fingerprint was new. */
+  isNew: boolean;
+  now: Temporal.Instant;
 }
 
 const BUNDLE_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -87,6 +103,7 @@ export class ErrorTelemetry {
   readonly #store: ClientErrorStore;
   readonly #symbolicator: Symbolicator | undefined;
   readonly #terms: () => readonly string[];
+  readonly #onRecorded: ((recorded: RecordedReport) => void) | undefined;
   readonly #devices: WindowCounter;
   readonly #networks: WindowCounter;
   readonly #fingerprints: WindowCounter;
@@ -98,6 +115,7 @@ export class ErrorTelemetry {
     this.#store = options.store;
     this.#symbolicator = options.symbolicator;
     this.#terms = options.sensitiveTerms ?? (() => []);
+    this.#onRecorded = options.onRecorded;
     this.#devices = new WindowCounter(options.clock);
     this.#networks = new WindowCounter(options.clock);
     this.#fingerprints = new WindowCounter(options.clock);
@@ -212,6 +230,7 @@ export class ErrorTelemetry {
       const isNew = this.#store.record({ fingerprint, report, now, count });
       stored++;
       this.#log(fingerprint, report, isNew, from.userId);
+      this.#onRecorded?.({ fingerprint, report, count, isNew, now });
     }
     return stored;
   }
