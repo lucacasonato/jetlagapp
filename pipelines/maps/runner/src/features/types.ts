@@ -1,4 +1,5 @@
 import type { CategoryKey } from "@jetlag/geo/format";
+import type { CurationDecision } from "@jetlag/maps-protocol";
 import type { Geometry } from "./geometry.ts";
 
 export type Confidence = "high" | "medium" | "low";
@@ -131,7 +132,7 @@ export type Signals = {
 };
 
 export type SourceRef = {
-  kind: "osm" | "wikidata" | "overture" | "ourairports";
+  kind: "osm" | "wikidata" | "overture" | "ourairports" | "manual";
   ref: string;
 };
 
@@ -140,6 +141,8 @@ export type CandidateStatus =
   | "included"
   | "queue"
   | "suggestion"
+  /** The author excluded it. */
+  | "rejected"
   | "outside_border";
 
 export type Candidate = {
@@ -161,4 +164,12 @@ export type Candidate = {
   wikidataSitelinks?: number;
   /** What the object is, as the first matching OSM `key=value`. */
   osmTag?: string;
+  /** Stations within the impact radius (queue and suggestions only). */
+  impact?: number;
+  /** Why an included feature is in the game (02 §1.10). */
+  selectedBy?: { ruleId: string } | { decisionId: string };
+  /** Author decisions applied to it, oldest first. */
+  decisions?: CurationDecision[];
+  /** Candidates an author merge absorbed. */
+  mergedFrom?: string[];
 };

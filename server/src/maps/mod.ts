@@ -6,11 +6,13 @@ import type { BlobStore } from "../drivers/blob.ts";
 import type { Logger } from "../log.ts";
 import { MapAuthoring, type SandboxRooms } from "./authoring.ts";
 import type { MapBuilds } from "./builds.ts";
+import { MapCuration } from "./curation.ts";
 import { DraftStore } from "./drafts.ts";
 import { MapLibrary } from "./library.ts";
 
 export * from "./authoring.ts";
 export * from "./builds.ts";
+export * from "./curation.ts";
 export * from "./draft-doc.ts";
 export * from "./drafts.ts";
 export * from "./errors.ts";
@@ -21,6 +23,8 @@ export * from "./patch.ts";
 export interface Maps {
   library: MapLibrary;
   drafts: DraftStore;
+  /** Review queues, decisions and category definitions. The queues need the maps bucket. */
+  curation: MapCuration;
   /** Needs the map pipeline and the maps bucket. Without them the build, publish and sandbox routes answer 503. */
   authoring?: MapAuthoring;
   /** Deletes expired sandbox rooms and previews, and collects old versions. */
@@ -58,9 +62,17 @@ export function createMaps(options: {
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     })
     : undefined;
+  const curation = new MapCuration({
+    db,
+    clock,
+    library,
+    drafts,
+    ...(options.store === undefined ? {} : { store: options.store }),
+  });
   return {
     library,
     drafts,
+    curation,
     ...(authoring === undefined ? {} : { authoring }),
     sweep: () =>
       authoring === undefined

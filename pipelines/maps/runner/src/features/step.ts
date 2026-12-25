@@ -2,10 +2,14 @@
 // point and line categories (02 §1.9, §1.10). It reads the unclipped OSM
 // extract, because boundaries and large parks must be whole to assemble.
 //
-// TODO(MAP-06b): re-apply curation decisions here. Today every candidate is
-// rated by the rules alone and the review queue is only flagged.
+// The author's decisions (`inputs.curation`) are applied after the rules, on
+// every build.
 import type { LayerFileKey } from "@jetlag/geo/format";
-import type { BBoxDeg, BuildInputs } from "@jetlag/maps-protocol";
+import type {
+  BBoxDeg,
+  BuildInputs,
+  OrphanedDecision,
+} from "@jetlag/maps-protocol";
 import {
   type AdminPolygon,
   countryOf,
@@ -15,7 +19,7 @@ import {
   GAME_LEVELS,
   type GameLevel,
 } from "./admin.ts";
-import { buildCandidates, type CategoryResult } from "./candidates.ts";
+import { buildCurated, type CategoryResult } from "./candidates.ts";
 import { FEATURE_CATEGORY_KEYS, osmFilters } from "./categories.ts";
 import type { Geometry } from "./geometry.ts";
 import {
@@ -69,6 +73,8 @@ export interface LayerOutput {
 
 export interface FeatureStepResult {
   categories: CategoryResult[];
+  /** Feature decisions of the author that matched nothing in this build. */
+  orphans: OrphanedDecision[];
   divisions: DivisionReport[];
   /** ISO 3166-1 alpha-2 of the country the border centre lies in. */
   country?: string;
@@ -195,13 +201,17 @@ export async function runFeatureStep(
   const osm = poiSeq ? await readOsmFeatures(poiSeq) : [];
   progress("features.objects", osm.length);
 
-  const built = buildCandidates({
+  const { categories: built, orphans } = buildCurated({
     features: osm,
     bbox,
     config: inputs.categories,
     signals,
+    ...(inputs.curation === undefined
+      ? {}
+      : { decisions: inputs.curation.decisions }),
   });
   const categories = FEATURE_CATEGORY_KEYS.map((key) => built.get(key)!);
+  progress("features.orphaned_decisions", orphans.length);
   for (const c of categories) {
     progress(
       `features.category.${c.key}`,
@@ -381,6 +391,7 @@ export async function runFeatureStep(
 
   return {
     categories,
+    orphans,
     divisions,
     ...(country === undefined ? {} : { country }),
     genericAdminDefaults: usedDefaults && !defaults.known,

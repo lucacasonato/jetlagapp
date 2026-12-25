@@ -4,6 +4,7 @@
 // input hash and are re-applied on every rebuild.
 import { z } from "zod";
 import { Sha256Hex, TRANSIT_MODES } from "@jetlag/geo/format";
+import { DecisionStamp } from "./stamp.ts";
 
 const lon = z.number().min(-180).max(180);
 const lat = z.number().min(-90).max(90);
@@ -30,6 +31,7 @@ export const ManualStation = z.object({
   lon,
   lat,
   modes: z.array(z.enum(TRANSIT_MODES)).min(1),
+  decision: DecisionStamp.optional(),
 });
 export type ManualStation = z.infer<typeof ManualStation>;
 
@@ -49,17 +51,27 @@ export const TransitOverrides = z.object({
     move: z.object({ lon, lat }).optional(),
     /** Takes the station out of the valid set. `reason` is a code, not prose. */
     remove: z.object({ reason: z.string().min(1).max(40) }).optional(),
+    /** Who decided, and when (02 §1.10). Not read by the build. */
+    decision: DecisionStamp.optional(),
   })).default([]),
   /** Forces these stops, or the stations containing them, into one station. */
-  merges: z.array(z.object({ refs: z.array(SourceRef).min(2) })).default([]),
+  merges: z.array(z.object({
+    refs: z.array(SourceRef).min(2),
+    decision: DecisionStamp.optional(),
+  })).default([]),
   /** Detaches one stop from the station it would be merged into. */
-  splits: z.array(z.object({ ref: SourceRef })).default([]),
+  splits: z.array(z.object({
+    ref: SourceRef,
+    decision: DecisionStamp.optional(),
+  })).default([]),
   /**
    * Answers to the review queue: the author says two stops are not one
    * station. (The other answer is a `merges` entry.)
    */
-  keepSeparate: z.array(z.object({ refs: z.tuple([SourceRef, SourceRef]) }))
-    .default([]),
+  keepSeparate: z.array(z.object({
+    refs: z.tuple([SourceRef, SourceRef]),
+    decision: DecisionStamp.optional(),
+  })).default([]),
   added: z.array(ManualStation).default([]),
   /** Per-line edits. `ref` is the line's route ref (see `SourceRef`). */
   lines: z.array(z.object({
@@ -68,6 +80,7 @@ export const TransitOverrides = z.object({
     /** 0xRRGGBB. */
     color: z.int().min(0).max(0xffffff).optional(),
     remove: z.boolean().optional(),
+    decision: DecisionStamp.optional(),
   })).default([]),
 });
 export type TransitOverrides = z.infer<typeof TransitOverrides>;

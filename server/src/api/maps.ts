@@ -368,6 +368,113 @@ export const mapsRouter = {
         )
       ),
     },
+    curation: {
+      summary: os.maps.curation.summary.handler(({ context, input }) =>
+        mapped(() =>
+          mapsOf(context).curation.summary(
+            userOf(context).userId,
+            input.mapId,
+            input.buildId,
+          )
+        )
+      ),
+      features: os.maps.curation.features.handler(({ context, input }) =>
+        mapped(() => {
+          const { mapId, ...query } = input;
+          return mapsOf(context).curation.features(
+            userOf(context).userId,
+            mapId,
+            query,
+          );
+        })
+      ),
+      provenance: os.maps.curation.provenance.handler(({ context, input }) =>
+        mapped(() =>
+          mapsOf(context).curation.provenance(
+            userOf(context).userId,
+            input.mapId,
+            input.category,
+            input.ref,
+            input.buildId,
+          )
+        )
+      ),
+      stations: os.maps.curation.stations.handler(({ context, input }) =>
+        mapped(() => {
+          const { mapId, ...query } = input;
+          return mapsOf(context).curation.stations(
+            userOf(context).userId,
+            mapId,
+            query,
+          );
+        })
+      ),
+      stationProvenance: os.maps.curation.stationProvenance.handler((
+        { context, input },
+      ) =>
+        mapped(() =>
+          mapsOf(context).curation.stationProvenance(
+            userOf(context).userId,
+            input.mapId,
+            input.id,
+            input.buildId,
+          )
+        )
+      ),
+      areas: os.maps.curation.areas.handler(({ context, input }) =>
+        mapped(() => {
+          const { mapId, ...query } = input;
+          return mapsOf(context).curation.areas(
+            userOf(context).userId,
+            mapId,
+            query,
+          );
+        })
+      ),
+      orphans: os.maps.curation.orphans.handler(({ context, input }) =>
+        mapped(() =>
+          mapsOf(context).curation.orphans(
+            userOf(context).userId,
+            input.mapId,
+            input.buildId,
+          )
+        )
+      ),
+      decide: os.maps.curation.decide.handler(({ context, input }) =>
+        mapped(() => {
+          const { mapId, ...request } = input;
+          return mapsOf(context).curation.decide(
+            editorOf(context),
+            mapId,
+            request,
+          );
+        })
+      ),
+      categories: {
+        list: os.maps.curation.categories.list.handler(({ context, input }) =>
+          mapped(() =>
+            mapsOf(context).curation.categories(
+              userOf(context).userId,
+              input.mapId,
+              input.buildId,
+            )
+          )
+        ),
+        update: os.maps.curation.categories.update.handler((
+          { context, input },
+        ) =>
+          mapped(() => {
+            const { mapId, key, ...update } = input;
+            return mapsOf(context).curation.updateCategory(
+              editorOf(context),
+              mapId,
+              key,
+              update,
+            );
+          })
+        ),
+      },
+    },
     sandbox: {
       create: os.maps.sandbox.create.handler(({ context, input }) =>
         mapped(async () =>

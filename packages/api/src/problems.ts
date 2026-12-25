@@ -87,6 +87,8 @@ export const PROBLEMS = {
   "map.not_found": { status: 404, type: "not-found" },
   "map.version_not_found": { status: 404, type: "not-found" },
   "map.build_not_found": { status: 404, type: "not-found" },
+  // A curation action names a feature, station or category that the build does not have. Param: `ref`.
+  "map.feature_not_found": { status: 404, type: "not-found" },
   // The draft changed since the request's `baseRevision`. `params.revision` is the current one.
   "map.draft_conflict": { status: 409, type: "map" },
   // Another session holds the edit lock.

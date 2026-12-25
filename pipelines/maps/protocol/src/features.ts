@@ -79,6 +79,8 @@ export const CategoryConfigInput = z.object({
    */
   reviewPolicy: z.enum(["strict", "balanced", "inclusive"]).optional(),
   options: z.record(z.string(), z.union([z.boolean(), z.number()])).optional(),
+  /** The author's sentences after the default definition (user content, 02 §1.9). */
+  authorDefinition: z.string().max(1000).optional(),
 });
 export type CategoryConfigInput = z.infer<typeof CategoryConfigInput>;
 

@@ -18,7 +18,10 @@ import {
   sha256Hex,
 } from "@jetlag/geo/format";
 import { AdminLevels, CategoryConfigs, SignalSources } from "./features.ts";
+import { CurationInputs } from "./curation.ts";
 
+export * from "./candidates.ts";
+export * from "./curation.ts";
 export * from "./features.ts";
 import { TransitInputs } from "./transit.ts";
 
@@ -72,6 +75,8 @@ export const BuildInputs = z.object({
   categories: CategoryConfigs.optional(),
   /** MAP-04a: pinned Wikidata, Overture and OurAirports inputs (02 §2.2). */
   signals: SignalSources.optional(),
+  /** MAP-06b: the author's decisions on features (02 §1.10), applied again on every build. */
+  curation: CurationInputs.optional(),
   /** MAP-05: questions the author disabled, by question id, with their reason (02 §1.11). */
   questionOverrides: z.record(
     z.string().min(1),
@@ -165,6 +170,8 @@ export const BuildSummary = z.object({
     gameDataBytes: z.int().min(0),
     totalBytes: z.int().min(0),
   }).optional(),
+  /** The candidates file for the curation tools (not in the manifest). */
+  candidates: PackFileRef.optional(),
   /** Delta from the previous version's pack, when one was requested and found. */
   delta: PackFileRef.extend({
     from: MapVersionId,

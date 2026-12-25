@@ -17,6 +17,7 @@ import {
 } from "./account.ts";
 import { adminGameRoutes } from "./admin-games.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
+import { curationRoutes } from "./curation.ts";
 import { mapRoutes, mapVersionRoutes } from "./maps.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
 import { feedRoutes } from "./feed.ts";
@@ -60,7 +61,7 @@ export const contract = defineContract({
   media: mediaRoutes,
   rooms: roomRoutes,
   invites: inviteRoutes,
-  maps: mapRoutes,
+  maps: { ...mapRoutes, curation: curationRoutes },
   mapVersions: mapVersionRoutes,
   unlock: unlockRoutes,
   admin: {

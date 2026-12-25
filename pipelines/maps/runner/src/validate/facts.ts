@@ -19,6 +19,8 @@ export interface BuildFacts {
   dem: "present" | "missing" | "not_built";
   /** Items of the feature review queue that nobody decided. */
   featureQueue: number;
+  /** Feature decisions of the author that matched nothing in this build. */
+  orphanedFeatureDecisions: number;
   /** Stretches of coast the author has not decided (02 §2.3 step 5). */
   coastlineReview: number;
   /** Bodies of water the rules leave to the author (02 §1.9). */
@@ -36,6 +38,7 @@ export const NO_FACTS: BuildFacts = {
   layers: {},
   dem: "not_built",
   featureQueue: 0,
+  orphanedFeatureDecisions: 0,
   coastlineReview: 0,
   waterReview: 0,
   questionOverrides: {},
@@ -82,6 +85,7 @@ export function buildFacts(
     layers,
     dem: physical.demHasSource ? "present" : "missing",
     featureQueue,
+    orphanedFeatureDecisions: features.orphans.length,
     coastlineReview: physical.review.coastline.length,
     waterReview: physical.review.bodyOfWater.length,
     ...(features.country === undefined ? {} : { country: features.country }),

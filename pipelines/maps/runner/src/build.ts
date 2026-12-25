@@ -125,10 +125,17 @@ export async function findFinishedBuild(
   store: ObjectStore,
   mapVersionId: MapVersionId,
 ): Promise<
-  { path: string; sha256: string; bytes: number; manifest: MapManifest } | null
+  {
+    path: string;
+    sha256: string;
+    bytes: number;
+    manifest: MapManifest;
+    candidates?: { path: string; sha256: string };
+  } | null
 > {
   const prefix = `pm/${mapVersionId}/`;
-  for (const object of await store.list(prefix)) {
+  const objects = await store.list(prefix);
+  for (const object of objects) {
     if (!object.key.endsWith(".manifest.json")) continue;
     const path = `maps/${object.key}`;
     const parsed = parseArtifactKey(path);
@@ -145,7 +152,12 @@ export async function findFinishedBuild(
       if (!await store.head(objectKey(file.path))) complete = false;
     }
     if (complete) {
+      const found = objects.find((o) => o.key.endsWith(".candidates.json.gz"));
+      const key = found && parseArtifactKey("maps/" + found.key);
       return {
+        ...(found === undefined || !key ? {} : {
+          candidates: { path: "maps/" + found.key, sha256: key.sha256 },
+        }),
         path,
         sha256: parsed.sha256,
         bytes: bytes.byteLength,
@@ -188,6 +200,7 @@ function summaryOf(
   manifest: MapManifest,
   cached: boolean,
   packed: Pick<BuildSummary, "pack" | "delta">,
+  candidates?: { path: string; sha256: string },
 ): BuildSummary {
   const basemap = manifest.files.find((f) => f.role === "basemap");
   return {
@@ -198,6 +211,7 @@ function summaryOf(
     stationCount: manifest.stats.stationCount,
     gameDataBytes: manifest.sizes.gameDataBytes,
     basemapBytes: basemap?.status === "present" ? basemap.bytes : 0,
+    ...(candidates === undefined ? {} : { candidates }),
     ...packed,
   };
 }
@@ -432,6 +446,7 @@ export async function runBuild(
         finished.manifest,
         true,
         packSummary(packed),
+        finished.candidates,
       );
     }
 
@@ -597,9 +612,15 @@ export async function runBuild(
     // For the curation tools. Not in the manifest: players never load it.
     const candidates = await encodeCandidates(
       candidatesFile(features, mapVersionId, {
-        transit: layer.reviewQueue,
-        coastline: physical.review.coastline,
-        bodyOfWater: physical.review.bodyOfWater,
+        review: {
+          transit: layer.reviewQueue,
+          coastline: physical.review.coastline,
+          bodyOfWater: physical.review.bodyOfWater,
+        },
+        stations: layer.stations,
+        transitOrphans: layer.orphans,
+        snapshot,
+        signals: inputs.signals,
       }),
       gzip,
     );
@@ -707,6 +728,7 @@ export async function runBuild(
       published.manifest,
       false,
       packSummary(packed),
+      { path: candidates.path, sha256: candidates.sha256 },
     );
   } finally {
     await Deno.remove(work, { recursive: true }).catch(() => {});
