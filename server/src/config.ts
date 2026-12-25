@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Platform } from "@jetlag/api";
-import type { PostmarkConfig } from "./drivers/mailer-postmark.ts";
+import { type BrevoConfig, parseSender } from "./drivers/mailer-brevo.ts";
 import type { ApnsConfig } from "./drivers/push-apns.ts";
 import type { FcmConfig } from "./drivers/push-fcm.ts";
 import type { VapidConfig } from "./drivers/push-web.ts";
@@ -15,7 +15,7 @@ export type LogLevel = (typeof LOG_LEVELS)[number];
 const DRIVERS = {
   IDP: ["dev", "real"],
   PUSH: ["local", "sandbox", "real"],
-  MAIL: ["memory", "mailpit", "postmark"],
+  MAIL: ["memory", "mailpit", "brevo"],
   CLOCK: ["system", "sim"],
   BLOB: ["memory", "fs", "s3"],
 } as const;
@@ -91,8 +91,8 @@ export interface Config {
   smtp: { host: string; port: number };
   /** Header sender of outgoing mail. Unset: the driver's own default. */
   mailFrom?: string;
-  /** Postmark settings for `MAIL=postmark`. The token is a sealed variable. */
-  postmark?: PostmarkConfig;
+  /** Brevo settings for `MAIL=brevo`. The API key is a sealed variable. */
+  brevo?: BrevoConfig;
   /**
    * The media bucket (05 §3.4). Unset: the media routes answer 503. Clients
    * use the same endpoint, so it must be reachable from the app.
@@ -315,12 +315,9 @@ const envSchema = z.object({
   SMTP_PORT: z.string().regex(/^\d+$/, "must be an integer").transform(Number)
     .pipe(z.number().int().min(1).max(65535)).default(1025),
   MAIL_FROM: z.string().min(1).optional(),
-  POSTMARK_SERVER_TOKEN: z.string().min(16, "needs at least 16 characters")
+  BREVO_API_KEY: z.string().min(16, "needs at least 16 characters")
+    .regex(/^[\x21-\x7e]+$/, "must be printable ASCII without spaces")
     .optional(),
-  POSTMARK_MESSAGE_STREAM: z.string().regex(
-    /^[A-Za-z0-9_-]{1,64}$/,
-    "must be a message stream id",
-  ).default("outbound"),
   S3_ENDPOINT: z.url().optional(),
   S3_BUCKET: z.string().min(1).default("media"),
   S3_REGION: z.string().min(1).default("us-east-1"),
@@ -563,30 +560,34 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       message: "MEDIA_WORKER_URL and MEDIA_WORKER_TOKEN must be set together",
     });
   }
-  let postmark: PostmarkConfig | undefined;
-  if (drivers.MAIL === "postmark") {
-    for (const variable of ["POSTMARK_SERVER_TOKEN", "MAIL_FROM"] as const) {
+  let brevo: BrevoConfig | undefined;
+  if (drivers.MAIL === "brevo") {
+    for (const variable of ["BREVO_API_KEY", "MAIL_FROM"] as const) {
       if (parsed[variable] === undefined) {
         issues.push({
           code: "config.invalid",
           variable,
-          message: "required when MAIL=postmark",
+          message: "required when MAIL=brevo",
         });
       }
     }
-    if (parsed.MAIL_FROM !== undefined && !SENDER.test(parsed.MAIL_FROM)) {
+    if (
+      parsed.MAIL_FROM !== undefined &&
+      (!SENDER.test(parsed.MAIL_FROM) ||
+        parseSender(parsed.MAIL_FROM) === undefined)
+    ) {
       issues.push({
         code: "config.invalid",
         variable: "MAIL_FROM",
-        message: "must be an address or Name <address>",
+        message:
+          "must be an address or Name <address>, name up to 70 characters",
       });
     } else if (
-      parsed.POSTMARK_SERVER_TOKEN !== undefined &&
+      parsed.BREVO_API_KEY !== undefined &&
       parsed.MAIL_FROM !== undefined
     ) {
-      postmark = {
-        serverToken: parsed.POSTMARK_SERVER_TOKEN,
-        messageStream: parsed.POSTMARK_MESSAGE_STREAM,
+      brevo = {
+        apiKey: parsed.BREVO_API_KEY,
         from: parsed.MAIL_FROM,
       };
     }
@@ -761,7 +762,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       (parsed.APP_ENV === "local" || parsed.APP_ENV === "test" ? 0 : 1),
     smtp: { host: parsed.SMTP_HOST, port: parsed.SMTP_PORT },
     ...(parsed.MAIL_FROM !== undefined && { mailFrom: parsed.MAIL_FROM }),
-    ...(postmark && { postmark }),
+    ...(brevo && { brevo }),
     mapPipeline: parsed.MAP_PIPELINE_URL !== undefined &&
         parsed.MAP_PIPELINE_TOKEN !== undefined
       ? {
