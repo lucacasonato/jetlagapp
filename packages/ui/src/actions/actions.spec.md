@@ -28,17 +28,29 @@ confirming.
 | ghost       | neutral text              | neutral text             | neutral text        |
 
 The shape comes from `--wp-radius-button` (capsule on iOS and Android, 10 px on
-web) and morphs to `--wp-radius-button-pressed` while pressed. Destructive uses
-the urgent red pair (`status.pendingUrgent.solid` and `on-solid`): the tokens
-have no `danger.on-solid`, and this pair is the red that passes 4.5:1 with white
-in all themes. Disabled filled buttons become a sunken grey with disabled text.
+web). On Android it morphs from its real radius to `--wp-radius-button-pressed`
+on every press, on a spring (see `foundations/pressable.spec.md`); iOS dims
+softly and does not change shape; the web darkens a filled button on hover and
+press. A busy or disabled button has none of it. Destructive uses the urgent red
+pair (`status.pendingUrgent.solid` and `on-solid`): the tokens have no
+`danger.on-solid`, and this pair is the red that passes 4.5:1 with white in all
+themes. Labels are one line, as on M3 and HIG: the layout gives a button the
+room it needs (a long label gets a full-width button), and only if that still
+runs out does the label end in an ellipsis; the full text stays the accessible
+name. `loading` keeps the button's own colours. Disabled filled buttons become a
+faint wash of the text colour (10%) with disabled text, so they read as quiet on
+any surface and never outweigh an enabled tonal button. The state layer sits
+between the fill and the label (`--wp-state-layer-z: -1`), so hover, press and
+the ripple never dim the label.
 
 - `loading` keeps the label, shows a spinner in place of the icon, sets
   `aria-busy`, adds the default "Loading" text for assistive technology and
   ignores presses. The spinner stops turning with reduced motion.
-- `twoStep`: the first press shows Cancel and Confirm (ConfirmPair), focus goes
+- `twoStep`: the first press shows Confirm and Cancel (ConfirmPair), focus goes
   to Confirm, Escape cancels, the group is named "{label}: confirm or cancel".
-  `onPress` runs only on Confirm.
+  `onPress` runs only on Confirm. Confirm takes the place of the pressed button
+  (same start edge, same size) and Cancel opens beside it at the end side, so
+  nothing jumps sideways and Cancel is never under the finger.
 - `hold`: renders HoldToConfirm with the same props.
 
 ## IconButton
@@ -47,46 +59,81 @@ Props: `icon`, `label` (required, the accessible name), `onPress`, `variant`
 (standard, filled, tonal, outlined), `size` (md 48, lg 56), `selected` (toggle,
 `aria-pressed`), `disabled`, `disabledReason`, `loading`.
 
-A toggle that is on gets the tonal container, so the state is not colour only
-for `standard` (the container) and `filled`/`tonal` (state layer plus
-`aria-pressed`). The label is also a tooltip on hover and keyboard focus
-(`hover: hover` devices); Escape hides it (WCAG 1.4.13). Long press on touch
-shows no tooltip yet (see remaining).
+A toggle is clearly different on, off and hovered, in every variant: on is the
+solid accent container with the on-colour icon, off is quiet (a plain secondary
+icon for `standard`, the variant's own container for `tonal`, the edge for
+`outlined`, a neutral sunken container for `filled`). Hover is a faint overlay
+on either and never changes the container, so it cannot be mistaken for on.
+`aria-pressed` carries the state for assistive technology. The label is also a
+tooltip on hover and keyboard focus (`hover: hover` devices); Escape hides it
+(WCAG 1.4.13). Long press on touch shows no tooltip yet (see remaining).
 
 ## ButtonGroup
 
 Props: `label` (group name, `role="group"`), `orientation`, `connected`, `fill`.
-Spaced: each button keeps its shape (iOS capsules). Connected: 2 px gaps and
-only the outer corners keep the button radius (Android connected group). Wraps
-at large font scale. Each button is its own tab stop.
+Spaced: each button keeps its shape. Connected is the look's own grouping:
+Android has 2 px gaps, small inner corners (`radius.sm`, as M3's connected
+group) and round outer corners (half the button's height, not the 9999px token;
+the pressed button does not morph); the web joins the group, outlined buttons
+share one border where they meet and the outer corners are round; iOS has no
+joined group, so `connected` draws separate capsules. Only horizontal groups
+join: a vertical group is a stack of actions (primary first), the buttons share
+one width and are spaced on every look. A `fill` group shares the width by
+content. Button labels are one line (an ellipsis only as a last resort), so
+every group, connected too, wraps when it runs out of room. Each button is its
+own tab stop.
 
 ## FAB
 
 Props: `icon`, `label`, `onPress`, `extended`, `size` (md 56, lg 72),
 `disabled`, `disabledReason`, `loading`. Collapsed: icon, named by `label`.
 Extended: the label shows. Elevation level 3 through Surface. Android draws a
-rounded square (`radius-lg`), iOS and web a capsule. It does not position
-itself.
+rounded square (`radius-lg`), the web a capsule. It does not position itself.
+
+iOS has no floating action button (it is a Material pattern). There the FAB is a
+regular action: a filled Button with the icon and label when extended, a filled
+IconButton when collapsed, no elevation. The screen places it where the platform
+places such an action (the top bar or the content).
 
 ## HoldToConfirm
 
 Props: `label`, `onConfirm`, `onCancel`, `durationMs` (600), `mode` (hold,
-twoStep), `variant`, `size`, `icon`, `disabled`, `disabledReason`, `fullWidth`,
-`hint`, `showHint`.
+twoStep), `gesture` (auto, hold, slide), `variant`, `size`, `icon`, `disabled`,
+`disabledReason`, `fullWidth`, `hint`, `showHint`.
 
-States (`data-state` on the button): idle, holding (the ring fills over
-`durationMs`), confirmed, cancelled. The gesture is `hold.ts`: pointer down
-starts, pointer up or cancel before the end cancels, a full hold calls
-`onConfirm` once (the release after it does nothing). The browser context menu
-is suppressed so a touch long press does not open it. Pointer capture keeps the
-hold when the finger moves a little.
+The gesture follows the look (`gesture="auto"`): a **hold** on the web, a
+**swipe-to-confirm slider** on iOS and Android.
 
-Accessible alternative: Enter, Space and a screen reader's activation (a click
-with no pointer press before it) show Cancel and Confirm. `mode="twoStep"` (the
-user's confirm preference) does that for pointers too. A "Hold to confirm" hint
-sits under the button and is its description.
+Hold (web): `data-state` on the button is idle, holding, confirmed or cancelled.
+The button fills from its start edge over `durationMs` (a transform in the
+button's feedback layer, in the button's shape; there is no ring). The gesture
+is `hold.ts`: pointer down starts, pointer up or cancel before the end cancels
+(the fill goes back), a full hold calls `onConfirm` once (the release after it
+does nothing). The context menu is suppressed and pointer capture keeps the hold
+when the pointer moves a little. Reduced motion: the fill advances in four
+steps.
 
-Reduced motion: the ring advances in four steps instead of smoothly.
+Swipe (iOS, Android; SwipeToConfirm.svelte): a tinted track with the label and a
+thumb. The thumb is at least `size.target.min` (48), so the track is
+`size.target.primary` (56) for `md` and `lg` and `size.target.hero` for `hero`;
+the pair that replaces it for the keyboard matches that height. Behind the thumb
+is a trail, a pill with the thumb's round end that is hidden under the thumb at
+rest. The label (`type.label`) fades as the thumb covers it, and at the end the
+thumb shows a check. Dragging the thumb past 90% of the way confirms once (the
+thumb stays at the end for a moment, then returns); letting go earlier springs
+it back (the spring tokens). A press without a drag nudges the thumb. The label
+wraps and is centred in the room the thumb leaves, with
+`overflow-wrap: anywhere` as a last resort, so a long German word is never cut
+off. The thumb is a real button (named by the label, described by "Swipe to
+confirm"); drag uses pointer events with capture and `touch-action: none`.
+Reduced motion: no spring, no nudge; the thumb still follows the finger.
+
+Accessible alternative, in both: Enter, Space and a screen reader's activation
+(a click with no pointer press before it) show Confirm and Cancel (ConfirmPair),
+with focus on Confirm. `mode="twoStep"` (the user's confirm preference) does
+that for pointers too. The hint ("Hold to confirm" or "Swipe to confirm") sits
+under the control and is its description. Its space is kept while the pair
+shows, and the pair takes the control's place, so nothing moves when it opens.
 
 ## MediaPicker
 
@@ -105,8 +152,9 @@ service yet): TODO on hold start, confirm and cancel.
 ## Message keys
 
 `common.action.cancel`, `common.action.confirm`, `common.hint.holdToConfirm`,
-`a11y.confirm.prompt`, `common.state.loading` (through Pressable). Reachable
-through `controlRef()` in `context/control-messages.ts`.
+`common.hint.swipeToConfirm`, `a11y.confirm.prompt`, `common.state.loading`
+(through Pressable). Reachable through `controlRef()` in
+`context/control-messages.ts`.
 
 ## Remaining for `stable` (04 §6.7)
 

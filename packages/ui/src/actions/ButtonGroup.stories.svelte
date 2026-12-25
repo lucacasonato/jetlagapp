@@ -33,15 +33,29 @@
   {/snippet}
 </Story>
 
+<!-- Spaced, connected, a stack of actions (primary first) and a row that shares the width. -->
 <Story name="Matrix">
   {#snippet template()}
-    <Stack gap="500" align="start">
-      <ButtonGroup label={controlMessages.label.groupActions}>{@render three("secondary")}</ButtonGroup>
-      <ButtonGroup label={controlMessages.label.groupActions} connected>{@render three("secondary")}</ButtonGroup>
-      <ButtonGroup label={controlMessages.label.groupActions} connected orientation="vertical">
-        {@render three("primary")}
-      </ButtonGroup>
-      <ButtonGroup label={controlMessages.label.groupActions} fill>{@render three("tertiary")}</ButtonGroup>
-    </Stack>
+    <div class="column">
+      <Stack gap="600" align="stretch">
+        <ButtonGroup label={controlMessages.label.groupActions}>{@render three("secondary")}</ButtonGroup>
+        <ButtonGroup label={controlMessages.label.groupActions} connected>{@render three("secondary")}</ButtonGroup>
+        <ButtonGroup label={controlMessages.label.groupActions} orientation="vertical" fill>
+          <Button variant="primary" label={controlMessages.action.send} onPress={() => {}} />
+          <Button variant="secondary" label={controlMessages.action.skip} onPress={() => {}} />
+          <Button variant="tertiary" label={controlMessages.action.discard} onPress={() => {}} />
+        </ButtonGroup>
+        <ButtonGroup label={controlMessages.label.groupActions} fill>
+          <Button variant="secondary" label={controlMessages.action.skip} onPress={() => {}} />
+          <Button variant="primary" label={controlMessages.action.send} onPress={() => {}} />
+        </ButtonGroup>
+      </Stack>
+    </div>
   {/snippet}
 </Story>
+
+<style>
+  .column {
+    max-inline-size: 24rem;
+  }
+</style>

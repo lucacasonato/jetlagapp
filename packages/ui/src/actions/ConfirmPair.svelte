@@ -1,14 +1,17 @@
 <!--
-  The second step of a guarded action (04 §5.2): Cancel and Confirm side by
+  The second step of a guarded action (04 §5.2): Confirm and Cancel side by
   side, with focus on Confirm and the choice announced. It is what a keyboard
   or screen reader user gets in place of a hold, and what `twoStep` shows.
   Escape cancels. A Dialog can replace it once one exists (DS-04b); the
   behaviour and the messages stay the same.
+
+  Confirm takes the place of the button that was pressed, at its start edge,
+  and Cancel opens beside it. So nothing moves sideways under the finger and
+  Cancel is never where the finger was.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
   import { controlRef } from "../context/control-messages.ts";
-  import Inline from "../foundations/Inline.svelte";
   import Text from "../foundations/Text.svelte";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import type { TextContent } from "../msg.ts";
@@ -51,14 +54,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <!-- The group's name is announced when focus moves to Confirm. -->
-<Inline gap="200" align="center" role="group" labelledby={promptId}>
-  <ButtonFace
-    label={controlRef("cancel")}
-    variant="secondary"
-    {size}
-    {fullWidth}
-    onPress={onCancel}
-  />
+<span class="pair" role="group" aria-labelledby={promptId} data-full={fullWidth || undefined}>
   <ButtonFace
     bind:element={confirmButton}
     label={confirmLabel ?? label}
@@ -67,7 +63,30 @@
     {fullWidth}
     onPress={onConfirm}
   />
-</Inline>
+  <ButtonFace
+    label={controlRef("cancel")}
+    variant="secondary"
+    {size}
+    onPress={onCancel}
+  />
+</span>
 <VisuallyHidden id={promptId}>
   <Text msg={controlRef("confirmPrompt", { label: messages.resolve(label) })} />
 </VisuallyHidden>
+
+<style>
+  .pair {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wp-space-200);
+    max-inline-size: 100%;
+  }
+
+  .pair[data-full] {
+    display: flex;
+  }
+
+  .pair[data-full] > :global(.wp-button:first-child) {
+    flex: 1;
+  }
+</style>

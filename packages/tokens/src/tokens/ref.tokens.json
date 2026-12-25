@@ -54,6 +54,11 @@
           "$type": "color",
           "$value": "#3C4A5C"
         },
+        "750": {
+          "$type": "color",
+          "$value": "#2A3A4D",
+          "$description": "Dark theme neutral container: clearly off the base, secondary text 5.7:1"
+        },
         "800": {
           "$type": "color",
           "$value": "#202F40",

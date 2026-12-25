@@ -10,6 +10,7 @@ export const CONTROL_KEYS = {
   cancel: "common.action.cancel",
   confirm: "common.action.confirm",
   holdToConfirm: "common.hint.holdToConfirm",
+  swipeToConfirm: "common.hint.swipeToConfirm",
   required: "common.field.required",
   counter: "common.field.counter",
   verifying: "common.state.verifying",

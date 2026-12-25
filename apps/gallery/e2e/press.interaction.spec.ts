@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import type { GalleryGlobals } from "../src/globals.ts";
 import { openStory } from "./stories.ts";
 
@@ -151,4 +151,106 @@ test("nested looks: the nearest look wins", async ({ page }) => {
     expect(await radius(0)).toBe("9999px");
     expect(await radius(2)).toBe("10px");
   }
+});
+
+// The shape of a pressed button and the state layer (DS-13b).
+const shape = (button: Locator) =>
+  button.evaluate((el) =>
+    getComputedStyle(el.closest(".wp-button")!).borderTopLeftRadius
+  );
+const overlay = (button: Locator) =>
+  button.evaluate((el) =>
+    Number(
+      getComputedStyle(el.querySelector(".wp-state-overlay")!).opacity,
+    )
+  );
+
+test.describe("pressed corners", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  });
+
+  test("Android morphs from the real pill radius on every tap and back", async ({ page }) => {
+    await open(page, "primitives-button--default", { look: "android" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    for (const _tap of [1, 2, 3]) {
+      await page.mouse.down();
+      // From half the height (24), never from 9999, down to the pressed radius.
+      await expect.poll(async () => parseFloat(await shape(button)))
+        .toBeLessThan(
+          13,
+        );
+      await page.mouse.up();
+      await expect.poll(async () => await shape(button)).toBe("9999px");
+    }
+  });
+
+  test("the morph starts at the measured radius", async ({ page }) => {
+    await open(page, "primitives-button--default", { look: "android" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await page.mouse.down();
+    // The first value seen after the press is already at most 24, not 9999.
+    const first = await button.evaluate((el) => {
+      const w = el.closest(".wp-button")!;
+      return new Promise<number>((resolve) =>
+        requestAnimationFrame(() =>
+          resolve(parseFloat(getComputedStyle(w).borderTopLeftRadius))
+        )
+      );
+    });
+    expect(first).toBeLessThanOrEqual(24);
+    await page.mouse.up();
+  });
+
+  test("iOS dims softly and keeps its shape", async ({ page }) => {
+    await open(page, "primitives-button--default", { look: "ios" });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    const opacity = async () =>
+      Number(await button.evaluate((el) => getComputedStyle(el).opacity));
+    await expect.poll(opacity).toBeLessThan(0.95);
+    expect(await opacity()).toBeGreaterThan(0.6);
+    expect(await shape(button)).toBe("9999px");
+    await page.mouse.up();
+  });
+});
+
+test.describe("web hover", () => {
+  test("a filled button darkens visibly; a busy one ignores hover", async ({ page }) => {
+    await open(page, "primitives-button--matrix", { look: "web" });
+    const filled = page.getByRole("button", { name: "Ask a question" }).first();
+    const box = (await filled.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 20);
+    await expect.poll(() => overlay(filled)).toBeGreaterThanOrEqual(0.14);
+    const color = await filled.evaluate((el) =>
+      getComputedStyle(el.querySelector(".wp-state-overlay")!)
+        .backgroundColor
+    );
+    expect(color).toBe("rgb(0, 0, 0)");
+
+    const busy = page.locator("button[aria-busy=true]").first();
+    await busy.scrollIntoViewIfNeeded();
+    const b = (await busy.boundingBox())!;
+    await page.mouse.move(b.x + 30, b.y + 20);
+    await page.mouse.down();
+    expect(await overlay(busy)).toBe(0);
+    await page.mouse.up();
+  });
+});
+
+test("the state layer fills the drawn shape of a host", async ({ page }) => {
+  await open(page, "foundations-statelayer--shapes", { look: "web" });
+  const host = page.locator("label.host[data-shape=pill]").first();
+  const [h, layer] = await host.evaluate((el) => {
+    const l = el.querySelector(".wp-state-layer")!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return [[r.width, r.height], [l.width, l.height]];
+  });
+  expect(layer).toEqual(h);
 });

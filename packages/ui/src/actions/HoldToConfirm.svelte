@@ -1,24 +1,30 @@
 <!--
-  A gate for an irreversible action (04 §5.2): press and hold until the ring
-  fills, then `onConfirm` runs once. Letting go early cancels.
+  A gate for an irreversible action (04 §5.2). On the web it is a hold: press
+  and hold until the button has filled, then `onConfirm` runs once, and letting
+  go early cancels. On iOS and Android it is a swipe-to-confirm slider
+  (SwipeToConfirm), which is what a phone user expects and does not fight the
+  system's long-press menu. `gesture` overrides the look's choice.
 
   It is a normal button to assistive technology and the keyboard. Activating
   it without a pointer (Enter, Space, a screen reader's double tap) shows the
-  two-step pair instead: Cancel and Confirm, with focus on Confirm. `mode`
-  `twoStep` (the user's preference) does the same for a pointer too.
+  two-step pair instead: Confirm and Cancel, with focus on Confirm. `mode`
+  `twoStep` (the user's preference) does the same for a pointer too. The
+  pair takes the place of the gesture, so nothing around it moves.
 
-  The ring is progress, not decoration: with reduced motion it advances in
-  four steps instead of smoothly.
+  The hold's progress is the button filling from the start edge. With reduced
+  motion it advances in four steps instead of smoothly.
 -->
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
   import { controlRef } from "../context/control-messages.ts";
+  import { useLook } from "../context/look.ts";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
   import { type ButtonSize, type ButtonVariant, DEFAULT_HOLD_MS } from "./button.ts";
   import ButtonFace from "./ButtonFace.svelte";
   import ConfirmPair from "./ConfirmPair.svelte";
   import { createHold, type HoldState } from "./hold.ts";
+  import SwipeToConfirm from "./SwipeToConfirm.svelte";
 
   interface Props {
     label: TextContent;
@@ -26,15 +32,17 @@
     onCancel?: (() => void) | undefined;
     /** How long to hold, in milliseconds. */
     durationMs?: number;
-    /** `twoStep` skips the hold. It follows the user's confirm preference. */
+    /** `twoStep` skips the gesture. It follows the user's confirm preference. */
     mode?: "hold" | "twoStep";
+    /** `auto`: a hold on the web, a swipe on iOS and Android. */
+    gesture?: "auto" | "hold" | "slide";
     variant?: ButtonVariant;
     size?: ButtonSize;
     icon?: IconName | undefined;
     disabled?: boolean;
     disabledReason?: TextContent | undefined;
     fullWidth?: boolean;
-    /** Text under the button. Defaults to "Hold to confirm". */
+    /** Text under the control. Defaults to "Hold to confirm" or "Swipe to confirm". */
     hint?: TextContent | undefined;
     showHint?: boolean;
   }
@@ -45,6 +53,7 @@
     onCancel,
     durationMs = DEFAULT_HOLD_MS,
     mode = "hold",
+    gesture = "auto",
     variant = "primary",
     size = "md",
     icon,
@@ -54,6 +63,12 @@
     hint,
     showHint = true,
   }: Props = $props();
+
+  const look = useLook();
+  const slide = $derived(
+    gesture === "auto" ? look.value !== "web" : gesture === "slide",
+  );
+  const guarded = $derived(mode === "hold");
 
   const hintId = $props.id();
   let element = $state<HTMLButtonElement>();
@@ -73,7 +88,7 @@
 
   $effect(() => {
     const target = element;
-    if (target === undefined || disabled || mode === "twoStep") return;
+    if (target === undefined || disabled || !guarded || slide) return;
     const down = (event: PointerEvent): void => {
       if (event.button !== 0) return;
       pointerSeen = true;
@@ -95,6 +110,46 @@
     };
   });
 
+  // The progress: a fill that moves in from the start edge, behind the
+  // label, in the button's shape. Transform only.
+  let bar = $state<HTMLSpanElement>();
+  let barAnimation: Animation | undefined;
+
+  function reducedMotion(target: Element): boolean {
+    const motion = target.closest("[data-motion]")?.getAttribute("data-motion");
+    return motion === "reduced" ||
+      (motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  $effect(() => {
+    const state = holdState;
+    const node = bar;
+    if (node === undefined) return;
+    const rtl = getComputedStyle(node).direction === "rtl";
+    const away = rtl ? "translateX(100%)" : "translateX(-100%)";
+    if (state === "holding") {
+      barAnimation?.cancel();
+      barAnimation = node.animate({ transform: [away, "translateX(0)"] }, {
+        duration: durationMs,
+        easing: reducedMotion(node) ? "steps(4, end)" : "linear",
+        fill: "forwards",
+      });
+    } else if (state === "cancelled") {
+      const progress = Number(
+        barAnimation?.effect?.getComputedTiming().progress ?? 0,
+      );
+      barAnimation?.cancel();
+      const from = (rtl ? 1 - progress : progress - 1) * 100;
+      barAnimation = node.animate({ transform: [`translateX(${from}%)`, away] }, {
+        duration: 150,
+        easing: "ease-out",
+      });
+    } else if (state === "idle") {
+      barAnimation?.cancel();
+      barAnimation = undefined;
+    }
+  });
+
   function activate(): void {
     if (pointerSeen) {
       pointerSeen = false;
@@ -112,18 +167,39 @@
     confirming = false;
     onCancel?.();
   }
+
+  const hintMsg = $derived(
+    hint ?? controlRef(slide ? "swipeToConfirm" : "holdToConfirm"),
+  );
 </script>
 
-{#snippet ring()}
-  <svg class="ring" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <circle class="track" cx="12" cy="12" r="9" pathLength="1" />
-    <circle class="progress" cx="12" cy="12" r="9" pathLength="1" />
-  </svg>
+{#snippet fill()}
+  <span class="bar" bind:this={bar}></span>
 {/snippet}
 
-<div class="hold" data-full={fullWidth || undefined} style:--wp-hold-ms={durationMs}>
+<div class="hold" data-full={fullWidth || undefined}>
   {#if confirming}
-    <ConfirmPair {label} {variant} {size} {fullWidth} onConfirm={confirmed} onCancel={cancelled} />
+    <!-- The slider is the primary target height: the pair matches it. -->
+    <ConfirmPair
+      {label}
+      {variant}
+      size={slide && guarded && size === "md" ? "lg" : size}
+      {fullWidth}
+      onConfirm={confirmed}
+      onCancel={cancelled}
+    />
+  {:else if slide && guarded}
+    <SwipeToConfirm
+      {label}
+      {variant}
+      {size}
+      {disabled}
+      {disabledReason}
+      {fullWidth}
+      describedby={showHint ? hintId : undefined}
+      onSlide={() => onConfirm()}
+      onActivate={activate}
+    />
   {:else}
     <ButtonFace
       bind:element
@@ -134,19 +210,17 @@
       {disabled}
       {disabledReason}
       {fullWidth}
-      lead={mode === "hold" ? ring : undefined}
+      progress={guarded ? fill : undefined}
       state={holdState}
-      describedby={showHint && mode === "hold" ? hintId : undefined}
+      describedby={showHint && guarded ? hintId : undefined}
       onPress={activate}
     />
-    {#if showHint && mode === "hold"}
-      <Text
-        id={hintId}
-        msg={hint ?? controlRef("holdToConfirm")}
-        role="caption"
-        tone="secondary"
-      />
-    {/if}
+  {/if}
+  {#if showHint && guarded}
+    <!-- Kept in place while the pair shows, so nothing moves. -->
+    <span class="hint" data-hidden={confirming || undefined}>
+      <Text id={hintId} msg={hintMsg} role="caption" tone="secondary" />
+    </span>
   {/if}
 </div>
 
@@ -168,51 +242,24 @@
     user-select: none;
   }
 
-  .ring {
-    flex: none;
-    inline-size: var(--wp-size-icon-md);
-    block-size: var(--wp-size-icon-md);
-    transform: rotate(-90deg);
+  .bar {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, currentColor 30%, transparent);
+    transform: translateX(-100%);
+    will-change: transform;
   }
 
-  .ring circle {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 3;
-    stroke-linecap: round;
+  .bar:dir(rtl) {
+    transform: translateX(100%);
   }
 
-  .track {
-    opacity: 0.35;
+  .hint {
+    display: block;
+    text-align: start;
   }
 
-  .progress {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-  }
-
-  :global([data-state="holding"]) .progress {
-    animation: fill calc(var(--wp-hold-ms) * 1ms) linear forwards;
-  }
-
-  :global([data-state="confirmed"]) .progress {
-    stroke-dashoffset: 0;
-  }
-
-  @keyframes fill {
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-
-  /* Reduced motion: the ring advances in four steps. */
-  :global([data-motion="reduced"]) :global([data-state="holding"]) .progress {
-    animation-timing-function: steps(4, end);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :global([data-motion="system"]) :global([data-state="holding"]) .progress {
-      animation-timing-function: steps(4, end);
-    }
+  .hint[data-hidden] {
+    visibility: hidden;
   }
 </style>

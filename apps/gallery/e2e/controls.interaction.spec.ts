@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import type { GalleryGlobals } from "../src/globals.ts";
 import { openStory } from "./stories.ts";
 
@@ -122,7 +122,270 @@ test.describe("HoldToConfirm", () => {
   });
 });
 
+test.describe("two-step destructive button", () => {
+  test("Confirm stays where the button was and Cancel opens beside it", async ({ page }) => {
+    await open(page, "primitives-button--two-step");
+    const button = page.getByRole("button", { name: "Discard hand" });
+    const before = (await button.boundingBox())!;
+    await button.click();
+    const confirm = page.getByRole("button", { name: "Discard hand" });
+    const after = (await confirm.boundingBox())!;
+    // No sideways jump: the same place under the finger.
+    expect(Math.abs(after.x - before.x)).toBeLessThan(1);
+    expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+    const cancel = (await page.getByRole("button", { name: "Cancel" })
+      .boundingBox())!;
+    expect(cancel.x).toBeGreaterThan(after.x + after.width - 1);
+    // The finger is on Confirm's centre, not on Cancel.
+    const x = before.x + before.width / 2;
+    expect(x < cancel.x || x > cancel.x + cancel.width).toBe(true);
+  });
+});
+
+test.describe("HoldToConfirm per platform", () => {
+  test("the web holds, with no ring; Enter does not move anything", async ({ page }) => {
+    await open(page, "primitives-holdtoconfirm--default");
+    const button = page.getByRole("button", { name: "End game" });
+    await expect(page.locator(".wp-ring, svg.ring")).toHaveCount(0);
+    const hold = page.locator(".hold");
+    const before = (await hold.boundingBox())!;
+    const buttonBefore = (await button.boundingBox())!;
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    const after = (await hold.boundingBox())!;
+    const buttonAfter = (await page.getByRole("button", { name: "End game" })
+      .boundingBox())!;
+    expect(after.height).toBeCloseTo(before.height, 0);
+    expect(buttonAfter.x).toBeCloseTo(buttonBefore.x, 0);
+    expect(buttonAfter.y).toBeCloseTo(buttonBefore.y, 0);
+  });
+
+  for (const look of ["ios", "android"] as const) {
+    test(`${look}: a swipe confirms once, a short swipe springs back`, async ({ page }) => {
+      await open(page, "primitives-holdtoconfirm--swipe", { look });
+      const thumb = page.getByRole("button", { name: "End game" });
+      await expect(page.locator(".slide")).toBeVisible();
+      const slide = (await page.locator(".slide .track").boundingBox())!;
+      const box = (await thumb.boundingBox())!;
+      // The thumb is the target: at least the minimum target size.
+      expect(box.height).toBeGreaterThanOrEqual(48);
+      const y = box.y + box.height / 2;
+      const startX = box.x + box.width / 2;
+
+      // Halfway and let go: nothing happens.
+      await page.mouse.move(startX, y);
+      await page.mouse.down();
+      await page.mouse.move(startX + (slide.width - box.width) / 2, y, {
+        steps: 5,
+      });
+      await page.mouse.up();
+      await expect(count(page)).toHaveText("Waiting for 0 players");
+      await expect(page.locator(".slide")).toHaveAttribute(
+        "data-state",
+        "idle",
+      );
+
+      // All the way: confirmed once.
+      const again = (await thumb.boundingBox())!;
+      await page.mouse.move(again.x + again.width / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(slide.x + slide.width, y, { steps: 8 });
+      await page.mouse.up();
+      await expect(count(page)).toHaveText("Waiting for 1 player");
+    });
+
+    test(`${look}: the keyboard gets Confirm and Cancel instead`, async ({ page }) => {
+      await open(page, "primitives-holdtoconfirm--swipe", { look });
+      await page.getByRole("button", { name: "End game" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+      await expect(count(page)).toHaveText("Waiting for 0 players");
+      await page.getByRole("button", { name: "End game" }).last().click();
+      await expect(count(page)).toHaveText("Waiting for 1 player");
+    });
+  }
+
+  for (const story of ["holdtoconfirm--long-label-at-phone-width"]) {
+    for (const look of ["ios", "android", "web"] as const) {
+      test(`${look}: the long German label fits at phone width`, async ({ page }) => {
+        await openStory(
+          page,
+          { id: `primitives-${story}`, title: story, name: story },
+          {
+            name: story,
+            globals: { look },
+            viewport: [390, 844],
+          },
+        );
+        const overflow = await page.evaluate(() => {
+          const out: string[] = [];
+          for (const el of document.querySelectorAll(".hold *")) {
+            const e = el as HTMLElement;
+            if (e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0) {
+              const style = getComputedStyle(e);
+              // A button label is one line and may end in an ellipsis as a
+              // last resort; anything else that clips is a bug.
+              if (
+                style.overflowX !== "visible" &&
+                style.textOverflow !== "ellipsis"
+              ) {
+                out.push(e.className);
+              }
+            }
+          }
+          const hold = document.querySelector(".hold")!.getBoundingClientRect();
+          const label = [...document.querySelectorAll(".hold span")].filter(
+            (s) => s.textContent?.includes("Hochgeschwindigkeit"),
+          );
+          for (const l of label) {
+            if (getComputedStyle(l).textOverflow === "ellipsis") continue;
+            const r = l.getBoundingClientRect();
+            if (r.right > hold.right + 1 || r.left < hold.left - 1) {
+              out.push("outside " + l.className);
+            }
+          }
+          return out;
+        });
+        expect(overflow).toEqual([]);
+        expect(
+          await page.evaluate(() =>
+            document.documentElement.scrollWidth <= self.innerWidth
+          ),
+        ).toBe(true);
+        // Even when the label ends in an ellipsis, the full label is the name.
+        await expect(
+          page.getByRole("button", {
+            name: /Hochgeschwindigkeitsstrecke stellen/,
+          })
+            .first(),
+        ).toBeAttached();
+      });
+    }
+  }
+});
+
+test.describe("Button busy state", () => {
+  test("busy keeps the idle size and the label as its name", async ({ page }) => {
+    for (const look of ["ios", "android", "web"] as const) {
+      await open(page, "primitives-button--matrix", { look });
+      // Each variant's row: idle (0), with icon (1), busy (2), with the same label.
+      const rows = await page.locator(".wp-button").evaluateAll((els) => {
+        const out: { idle: number[]; busy: number[] }[] = [];
+        for (let i = 0; i + 2 < els.length; i += 6) {
+          const box = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return [r.width, r.height];
+          };
+          out.push({ idle: box(els[i]!), busy: box(els[i + 2]!) });
+        }
+        return out.slice(0, 5);
+      });
+      for (const { idle, busy } of rows) {
+        expect(busy[0]).toBeCloseTo(idle[0]!, 0);
+        expect(busy[1]).toBeCloseTo(idle[1]!, 0);
+      }
+      await expect(
+        page.locator('button[aria-busy="true"]').first(),
+      ).toHaveAccessibleName(/Ask a question/);
+    }
+  });
+});
+
+test.describe("ButtonGroup per platform", () => {
+  test("connected: web shares one border, Android has small inner corners, iOS is not joined", async ({ page }) => {
+    // The second group of the matrix is the connected one.
+    const radii = () =>
+      page.locator('[role="group"]').nth(1)
+        .locator(".wp-button").evaluateAll((els) =>
+          els.map((el) => {
+            const s = getComputedStyle(el);
+            return [
+              parseFloat(s.borderTopLeftRadius),
+              parseFloat(s.borderTopRightRadius),
+              s.marginInlineStart,
+            ];
+          })
+        );
+    await open(page, "primitives-buttongroup--matrix", { look: "ios" });
+    const ios = await radii();
+    // iOS: three separate capsules.
+    for (const [start, end] of ios) {
+      expect(start).toBeGreaterThan(20);
+      expect(end).toBeGreaterThan(20);
+    }
+    await open(page, "primitives-buttongroup--matrix", { look: "android" });
+    const android = await radii();
+    expect(android[0]![0]).toBeGreaterThan(20);
+    // Inner corners are radius.sm (8 px), as M3's connected group.
+    expect(android[0]![1]).toBeLessThanOrEqual(8);
+    expect(android[1]![0]).toBeLessThanOrEqual(8);
+    await open(page, "primitives-buttongroup--matrix", { look: "web" });
+    const web = await radii();
+    // The second outlined button overlaps the first's edge.
+    expect(parseFloat(web[1]![2] as string)).toBeLessThan(0);
+    expect(web[1]![0]).toBe(0);
+  });
+
+  test("a vertical group is a spaced stack of equal width, never joined", async ({ page }) => {
+    for (const look of ["ios", "android", "web"] as const) {
+      await open(page, "primitives-buttongroup--matrix", { look });
+      const group = page.locator('[role="group"][data-orientation="vertical"]')
+        .first();
+      await expect(group).not.toHaveAttribute("data-connected");
+      const boxes = await group.evaluate((el) =>
+        [...el.querySelectorAll(".wp-button")].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, width: r.width };
+        })
+      );
+      for (let i = 1; i < boxes.length; i++) {
+        expect(boxes[i]!.width).toBeCloseTo(boxes[0]!.width, 0);
+        expect(boxes[i]!.top - boxes[i - 1]!.bottom).toBeGreaterThanOrEqual(8);
+      }
+    }
+  });
+});
+
+test.describe("FAB", () => {
+  test("iOS has no floating action button: it is a regular button", async ({ page }) => {
+    await open(page, "primitives-fab--matrix", { look: "ios" });
+    await expect(page.locator(".fab")).toHaveCount(0);
+    await expect(page.getByRole("button").first()).toBeVisible();
+    await open(page, "primitives-fab--matrix", { look: "android" });
+    await expect(page.locator(".fab").first()).toBeVisible();
+  });
+});
+
 test.describe("IconButton", () => {
+  test("a toggle is clearly different on, off and hovered", async ({ page }) => {
+    await open(page, "primitives-iconbutton--toggle-states");
+    const bg = (b: Locator) =>
+      b.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const buttons = page.getByRole("button", { name: "Powerup card" });
+    const off = buttons.nth(0);
+    const on = buttons.nth(1);
+    const offBg = await bg(off);
+    const onBg = await bg(on);
+    expect(onBg).not.toBe(offBg);
+    // Hovering the off button adds only a faint overlay, never the on look.
+    const box = (await off.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const overlay = () =>
+      off.evaluate((el) =>
+        Number(
+          getComputedStyle(el.querySelector(".wp-state-overlay")!).opacity,
+        )
+      );
+    await expect.poll(overlay).toBeGreaterThan(0);
+    expect(await overlay()).toBeLessThan(0.2);
+    expect(await bg(off)).toBe(offBg);
+    // The on button is the solid accent.
+    expect(onBg).not.toBe("rgba(0, 0, 0, 0)");
+  });
+});
+
+test.describe("IconButton basics", () => {
   test("is named by its label, is 48 px, and toggles", async ({ page }) => {
     await open(page, "primitives-iconbutton--toggle");
     const button = page.getByRole("button", { name: "Powerup card" });

@@ -63,6 +63,23 @@ export { default as Spacer } from "./foundations/Spacer.svelte";
 export { default as SafeArea } from "./foundations/SafeArea.svelte";
 export { default as Surface } from "./foundations/Surface.svelte";
 export { default as Pressable } from "./foundations/Pressable.svelte";
+export { default as StateLayer } from "./foundations/StateLayer.svelte";
+export {
+  createStateLayer,
+  type RippleHandle,
+  type StateLayerController,
+  type StateLayerHooks,
+  type StateLayerLook,
+  type StateLayerOptions,
+  type StateLayerView,
+} from "./foundations/state-layer.ts";
+export {
+  readSpring,
+  sampleSpring,
+  type Spring,
+  type SpringParams,
+  springPosition,
+} from "./foundations/spring.ts";
 export { type Space, SPACES } from "./foundations/space.ts";
 export type {
   Align,

@@ -65,7 +65,7 @@
     {@render face()}
   </span>
 {:else}
-  <Pressable {onPress} {disabled} {disabledReason} pressed={selected} radius="pill">
+  <Pressable {onPress} {disabled} {disabledReason} pressed={selected} radius="pill" hitSlop="outset">
     {@render face()}
   </Pressable>
 {/if}
