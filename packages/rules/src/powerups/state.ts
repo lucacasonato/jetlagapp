@@ -219,6 +219,11 @@ export interface DuplicateArgs {
   discardIds?: readonly CardId[];
   /** Time Trap: the station to trap. */
   stationId?: StationId;
+  /**
+   * A curse: the arguments of the cast (the payment, evidence, parameters),
+   * as in `CastCurse` without `cardId` and `copyOf`.
+   */
+  cast?: Readonly<Record<string, unknown>>;
 }
 
 export type PowerupIntent =

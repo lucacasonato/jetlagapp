@@ -379,10 +379,16 @@ export type DiscardPayment =
 
 export type CurseIntent =
   // Hider.
-  | Intent<"StartCurseCost", { cardId: CardId }>
+  /** With `copyOf`, `cardId` is a Duplicate and `copyOf` the curse it copies. */
+  | Intent<"StartCurseCost", { cardId: CardId; copyOf?: CardId }>
   | Intent<"AbandonCurseCost", { castId: CastId }>
   | Intent<"CastCurse", {
     cardId: CardId;
+    /**
+     * A Duplicate casts a copy of this curse of the hand: `cardId` is the
+     * Duplicate, which is spent. The original stays in the hand (E-35).
+     */
+    copyOf?: CardId;
     /** The started cost this cast completes. */
     castId?: CastId;
     discard?: DiscardPayment;

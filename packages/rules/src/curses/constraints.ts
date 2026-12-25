@@ -5,10 +5,11 @@
 // The distances come from the `CurseConditionPort`; this module only decides
 // which constraint needs which input and what the answer means.
 import { cardDef } from "../catalog/all-cards.ts";
+import type { CardDef } from "../catalog/card-schema.ts";
 import { CATEGORIES } from "../catalog/questions.ts";
 import type { Rejection } from "../harness.ts";
 import type { AskGateInput } from "../questions/ports.ts";
-import { activeRun, type GeoPoint } from "../run/state.ts";
+import { activeRun, type GeoPoint, type PlayState } from "../run/state.ts";
 import type { CursePorts } from "./ports.ts";
 import { liveCurses } from "./rules.ts";
 import type { ConstraintState } from "./state.ts";
@@ -40,6 +41,34 @@ export const JUDGED_CONSTRAINTS: ReadonlySet<string> = new Set([
   FREEWHEELER,
   QUILL,
 ]);
+
+const isFreewheeler = (def: CardDef): boolean =>
+  def.effects.some((e) =>
+    e.type === "next_question_constraint" && e.constraint === FREEWHEELER
+  );
+
+const isUrbanExplorer = (def: CardDef): boolean =>
+  def.effects.some((e) =>
+    e.type === "persistent_restriction" &&
+    e.ruleId === "urban_explorer_no_transit_asking"
+  );
+
+/** An Urban Explorer is live: no asking on transit (restrictions). */
+const explorerLive = (state: PlayState): boolean =>
+  liveCurses(state).some((c) => c.rest?.kind === "no_ask_on_transit");
+
+/**
+ * Freewheeler (ask on moving transit) and Urban Explorer (never ask on
+ * transit) contradict each other, so the second one cannot be cast while the
+ * first is live (E-27).
+ */
+export function conflictsWithLive(def: CardDef, state: PlayState): boolean {
+  if (isFreewheeler(def)) return explorerLive(state);
+  if (!isUrbanExplorer(def)) return false;
+  return liveCurses(state).some((c) =>
+    c.constraint?.constraintId === FREEWHEELER && c.constraint.remaining > 0
+  );
+}
 
 const reject = (
   code: string,
@@ -107,6 +136,9 @@ export function constraintGate(
       if (!k.satisfied || k.declared !== input.def.category) return unmet();
       continue;
     }
+    // A Freewheeler that meets an Urban Explorer (a correction can bring them
+    // together) asks the impossible: it stops applying (E-27).
+    if (k.constraintId === FREEWHEELER && explorerLive(input.state)) continue;
     if (input.askFix === null) continue;
     const card = cardDef(c.defId);
     if (card === undefined) continue;

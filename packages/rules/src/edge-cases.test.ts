@@ -1,4 +1,4 @@
-// Base-game edge cases of 01 §10 (RULES-14).
+// Edge cases of 01 §10 (RULES-14 base game, RULES-15 expansion).
 //
 // Every E-number below is a scenario test, either in this file or in the file
 // named in the map. A case that needs an expansion card belongs to RULES-15
@@ -26,6 +26,7 @@
 //   E-33  this file
 //   E-34  run/cards.test.ts : "the hand over the limit blocks scoring until the hider discards"
 //   E-35  powerups/powerups.test.ts : "a copy of Move discards the whole hand ... (E-35)"
+//         and edge-cases-expansion.test.ts : "E-35 Duplicate as a copy of a curse"
 //   E-36  this file
 //   E-37  run/machine.test.ts : "during the hiding period the run did not hide, ..."
 //   E-39  questions/asking.test.ts (E-39)
@@ -47,9 +48,35 @@
 //   E-58  this file
 //   E-60  questions/asking.test.ts (E-60)
 //
-// Expansion (RULES-15): E-10, E-15, E-21 to E-32, E-38, E-40, E-44, E-45,
-// E-51, E-52, E-59. Their cards are expansion cards. Some already have tests
-// from RULES-11a to RULES-11c (E-25, E-28, E-29, E-30, E-40, E-44, E-59).
+// Expansion cases (RULES-15). `X` is edge-cases-expansion.test.ts.
+//   E-10  X : "E-10 Curse of the Rewind keeps the last ask location" (the reference and the
+//         manual flag; the tolerance, max(25 m, accuracy), is server/src/geo/curses.test.ts)
+//   E-15  X : "E-15 a Nothing card cannot pay for a discard cost"
+//   E-21  X : "E-21 Empty Mind in the middle of a reward"
+//   E-22  X : "E-22 Empty Mind through Discard 1 Draw 2"
+//   E-23  X : "E-23 Soothsayer with a repeated question"
+//   E-24  X : "E-24 Empty Mind chosen while the curse lock is held"
+//   E-25  curses/expansion.test.ts : "a replacement that is the secret question triggers it (E-25)"
+//         and questions/resolutions.test.ts (E-25)
+//   E-26  X : "E-26 Gilded Inquiry and Impressionable Consumer together"
+//   E-27  X : "E-27 Freewheeler and Urban Explorer"
+//   E-28  curses/expansion.test.ts : "Tiny Home halves the zone radius from the cast on (E-28 with Prosperous)"
+//   E-29  powerups/powerups.test.ts : "the new zone keeps the radius factor (E-29)"
+//   E-30  powerups/expansion.test.ts : "the hider's own station is allowed (E-30)"
+//   E-31  X : "E-31 Long Shot freeze while the seekers are on a train"
+//   E-32  curses/deck-curses.test.ts : "a confirmed photo ends the run as sniped, with the clock
+//         stopped at the photo" and "the scoring matches a found claim at the same moment"
+//   E-38  X : "E-38 a pause during the Sniper's 60 seconds"
+//         and curses/deck-curses.test.ts : "a pause stops the window"
+//   E-40  curses/expansion.test.ts : "a guess after a Move is judged against the current station (E-40)"
+//   E-44  curses/expansion.test.ts : "reverses the tracker at the cast, even before the end game (E-44)"
+//   E-45  X : "E-45 Seventh Seal duplicated later" (also Tiny Home copied)
+//   E-51  X : "E-51 Trickster and an answer that is null or not within reach"
+//   E-52  X : "E-52 Trickster lie used, then the question is corrected"
+//   E-59  powerups/expansion.test.ts : "time trap trigger and award (01 §3.6, §8.2, E-59)"
+//
+// The simulator (sim/) plays these cards too, in games of the base deck, the
+// full deck and focus decks; see sim/sim.test.ts.
 import { FakeClock, hours, minutes } from "@jetlag/time";
 import { describe, expect, test } from "vitest";
 import {

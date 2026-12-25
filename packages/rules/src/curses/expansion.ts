@@ -28,6 +28,7 @@ import {
 } from "../run/state.ts";
 import { forSize, type Size } from "../units.ts";
 import type { CastPlan } from "./cast.ts";
+import { conflictsWithLive } from "./constraints.ts";
 import type { CursePorts } from "./ports.ts";
 import { hiderClockOf, liveCurses, timerEnd } from "./rules.ts";
 import {
@@ -193,6 +194,7 @@ export function precheckCast(
 ): Rejection | null {
   const def = plan.def;
   const size = state.settings.size;
+  if (conflictsWithLive(def, state)) return no("error.curse_conflict");
   if (def.effects.some((e) => e.type === "role_assignment")) {
     // The hider names one seeker (01 §5.5.2 Passenger Princess).
     const who = payload.params?.["member"];
