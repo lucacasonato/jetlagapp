@@ -231,6 +231,22 @@ describe("on resume", () => {
     expect(r.outbox.get(answer.requestId)?.status).toBe("delivered");
   });
 
+  test("a courier token the server refused leaves the record to the outbox", async () => {
+    const r = await rig();
+    const answer = await offlineAnswer(r);
+    await r.handoff.handOver();
+    r.shell.results.set(answer.requestId, {
+      id: answer.requestId,
+      state: "failed",
+      problemCode: "auth.unauthenticated",
+    });
+    r.connectivity.setNetwork(true);
+    await r.handoff.reconcile();
+    await flush();
+    expect(r.server.attempts).toEqual([answer.requestId]);
+    expect(r.outbox.get(answer.requestId)?.status).toBe("delivered");
+  });
+
   test("a record the shell has forgotten goes back to the outbox", async () => {
     const r = await rig();
     const answer = await offlineAnswer(r);

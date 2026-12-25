@@ -6,6 +6,7 @@ import {
   FakeSocket,
   fixedRandom,
   flush,
+  gameView,
   ManualTime,
   seconds,
   T0,
@@ -41,6 +42,7 @@ async function open(
     send: server.send,
     streamPage: ({ stream }) =>
       Promise.resolve({ stream, items: [], head: 0, nextFrom: null }),
+    loadView: () => Promise.resolve(gameView({})),
     classify,
     local: time,
     timers: time,

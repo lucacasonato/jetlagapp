@@ -18,7 +18,7 @@ import {
 import type { ServerClock } from "../server-clock.ts";
 import { Connectivity, type SyncState } from "./connectivity.ts";
 import { type Durable, type DurableOp, keyOf, TABLE } from "./durable.ts";
-import { type GameFold, GameSync } from "./game-sync.ts";
+import { type GameFold, GameSync, type WireGameView } from "./game-sync.ts";
 import type { IntentClassifier } from "./intent-class.ts";
 import { LowBandwidth, type LowBandwidthSetting } from "./low-bandwidth.ts";
 import { Outbox, type Send } from "./outbox.ts";
@@ -38,6 +38,8 @@ export interface LocalStoreOptions {
     from: number;
     limit: number;
   }) => Promise<StreamPage>;
+  /** `http.api.games.view`, as JSON (see `gameViewLoader`). */
+  loadView: (gameId: string) => Promise<WireGameView>;
   classify?: IntentClassifier;
   lowBandwidth?: LowBandwidthSetting;
   local?: LocalClock;
@@ -197,6 +199,7 @@ export class LocalStore {
       outbox: this.outbox,
       fold,
       streamPage: this.#o.streamPage,
+      loadView: () => this.#o.loadView(id),
       connectivity: this.connectivity,
       lowBandwidth: this.lowBandwidth,
       local: this.#local,

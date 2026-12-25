@@ -84,6 +84,8 @@ export interface OutboxRecord {
   receivedAt?: string;
   /** The stream position the intent's events landed at, when the server says. */
   streamSeq?: number;
+  /** The stream `streamSeq` is a position in. */
+  stream?: string;
   /** An event that carries this intent's id has been applied. */
   confirmed?: boolean;
   problem?: ProblemInfo;
@@ -111,7 +113,13 @@ export class IntentRejectedError extends Error {
 
 /** What the server said to a delivered intent. */
 export type SendResult =
-  | { ok: true; receivedAt: Temporal.Instant; streamSeq?: number }
+  | {
+    ok: true;
+    receivedAt: Temporal.Instant;
+    streamSeq?: number;
+    /** The stream `streamSeq` counts in. Without it, any stream's cursor counts. */
+    stream?: string;
+  }
   /** The server judged the intent and refused it (a 200 with a rejection). */
   | { ok: false; problem: ProblemInfo };
 
@@ -686,6 +694,7 @@ export class Outbox {
       record.status = "delivered";
       record.receivedAt = iso(result.receivedAt);
       if (result.streamSeq !== undefined) record.streamSeq = result.streamSeq;
+      if (result.stream !== undefined) record.stream = result.stream;
       delete record.problem;
       this.#settled.delivered++;
     } else {
@@ -766,7 +775,6 @@ type Failure =
   | { kind: "rejected"; problem: ProblemInfo };
 
 const TRANSIENT_STATUS = new Set([408, 429, 502, 503, 504]);
-
 /** Sorts a thrown error into what the outbox does next. */
 export function classifyFailure(error: unknown): Failure {
   if (error instanceof ApiProblemError) {

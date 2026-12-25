@@ -209,7 +209,11 @@ export class CourierHandoff {
   }
 
   async #failed(id: string, problemCode: string): Promise<void> {
-    if (problemCode === COURIER_UNDELIVERED) {
+    // The courier token ran out or its session ended: the outbox has its own.
+    if (
+      problemCode === COURIER_UNDELIVERED ||
+      problemCode === "auth.unauthenticated"
+    ) {
       await this.#o.outbox.takeBackFromCourier([id]);
     } else {
       await this.#o.outbox.settleFromCourier(id, {

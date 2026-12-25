@@ -10,6 +10,8 @@
 // `evolve`, the same function the server folds with. The pending overlay is
 // the outbox's optimistic intents folded on top of it. It is recomputed from
 // the two, never patched, and the client never merges server state into it.
+import type { zGameView } from "@jetlag/api";
+import type { z } from "zod";
 import type {
   LocItem,
   StreamCursor,
@@ -17,6 +19,7 @@ import type {
   StreamPage,
   View,
 } from "@jetlag/api/realtime";
+import { isApiProblem } from "../problems.ts";
 import type { GameHandler } from "../realtime.ts";
 import type { LocalClock } from "../runtime.ts";
 import type { Connectivity } from "./connectivity.ts";
@@ -52,8 +55,10 @@ export interface GameFold<S, E> {
   predict?(record: OutboxRecord): readonly E[];
   /**
    * The intent id an item came from, so the outbox can tell its intent was
-   * confirmed. Defaults to a string `intentId` field of `data`.
-   * TODO(SRV-13): the server projects `intentId` to the member who sent it.
+   * confirmed. Defaults to a string `intentId` field of `data`. The server
+   * does not put the intent id on projected items, so against it nothing is
+   * confirmed this way: a delivered intent is covered once the `stream` and
+   * `streamSeq` of its receipt have been applied.
    */
   intentOf?(item: StreamItem): string | undefined;
 }
@@ -73,22 +78,25 @@ export interface GameSyncOptions<S, E> {
   connectivity?: Connectivity;
   lowBandwidth?: LowBandwidth;
   local?: LocalClock;
-  /**
-   * The stream's cursor is too old to catch up from. Reload the viewer snapshot
-   * and return the stream's seq as of it.
-   * TODO(SRV-13): `GET /v1/games/{id}/view`. Until it exists the default
-   * loads the stream again from the start, which the server refuses for a
-   * stream that is too long.
-   */
-  resyncFromView?: (
-    info: { stream: string; reason: "cursor_ahead" | "too_far_behind" },
-  ) => Promise<number>;
+  /** `GET /v1/games/{gameId}/view`: the viewer snapshot a resync loads. */
+  loadView: () => Promise<WireGameView>;
 }
+
+/** The view without its streams: what the room card shows, kept for offline use. */
+/** A `/view` answer as JSON: Instants and Durations are strings. */
+export type WireGameView = z.input<typeof zGameView>;
+export type GameSummary = Omit<WireGameView, "streams">;
 
 const PAGE = 1000;
 
 interface StoredView {
   view: View;
+  summary?: GameSummary;
+}
+
+interface ResyncInfo {
+  stream: string;
+  reason: "cursor_ahead" | "too_far_behind";
 }
 
 type Listener = () => void;
@@ -100,6 +108,7 @@ export class GameSync<S, E> implements GameHandler {
   /** Cached events, ordered by (at, stream, seq). */
   #items: { stream: string; item: StreamItem }[] = [];
   #view: View | undefined;
+  #summary: GameSummary | undefined;
   #confirmed: S;
   #dirty = false;
   #rendered: { version: number; state: S } | undefined;
@@ -111,6 +120,8 @@ export class GameSync<S, E> implements GameHandler {
   /** Loading of history after `subscribed`. `apply` waits for it. */
   #loading: Promise<void> = Promise.resolve();
   #failure: unknown;
+  /** One `/view` request serves the resyncs that ask while it is in flight. */
+  #viewLoad: Promise<WireGameView> | undefined;
   #unwatchOutbox: () => void;
 
   private constructor(options: GameSyncOptions<S, E>) {
@@ -138,7 +149,11 @@ export class GameSync<S, E> implements GameHandler {
     }
     sync.#sort();
     const view = await durable.get(TABLE.view, keyOf(game));
-    if (view !== undefined) sync.#view = (view as unknown as StoredView).view;
+    if (view !== undefined) {
+      const stored = view as unknown as StoredView;
+      sync.#view = stored.view;
+      sync.#summary = stored.summary;
+    }
     sync.#refold();
     return sync;
   }
@@ -153,6 +168,14 @@ export class GameSync<S, E> implements GameHandler {
   /** The viewer class the cache belongs to, once the server has said. */
   view(): View | undefined {
     return this.#view;
+  }
+
+  /**
+   * The last `/view` this device loaded, without its streams: status, role,
+   * runs, the live run and the winner. Undefined until the first resync.
+   */
+  summary(): GameSummary | undefined {
+    return this.#summary;
   }
 
   /** The last applied seq across streams, for an intent's `basedOnSeq`. */
@@ -242,23 +265,27 @@ export class GameSync<S, E> implements GameHandler {
     this.#changed();
   }
 
-  async resync(info: {
-    stream: string;
-    reason: "cursor_ahead" | "too_far_behind";
-  }): Promise<number> {
+  async resync(info: ResyncInfo): Promise<number> {
     await this.#ready();
-    if (this.#o.resyncFromView !== undefined) {
-      await this.#dropStream(info.stream);
-      const seq = await this.#o.resyncFromView(info);
-      await this.#setCursor(info.stream, seq);
-      this.#changed();
-      return seq;
-    }
-    // TODO(SRV-13): reload `/v1/games/{id}/view` instead.
-    await this.#dropStream(info.stream);
-    const seq = await this.#loadStream(info.stream, 0);
+    const view = await this.#fetchView();
+    const seq = await this.#applyView(view, info);
     this.#changed();
     return seq;
+  }
+
+  /**
+   * Loads `/view` and merges it into the local copy. The app calls it when it
+   * suspects a gap the sockets did not report, such as after a long sleep. A
+   * stream the snapshot holds more of is extended; one with a hole before the
+   * snapshot's first item is replaced. A stream that is ahead of the snapshot
+   * (a live event came in meanwhile) is left as it is.
+   */
+  async refreshFromView(): Promise<GameSummary> {
+    await this.#ready();
+    const view = await this.#fetchView();
+    await this.#applyView(view, undefined);
+    this.#changed();
+    return this.#summary!;
   }
 
   async rebind(
@@ -312,6 +339,7 @@ export class GameSync<S, E> implements GameHandler {
     this.#heads.clear();
     this.#locations.clear();
     this.#view = undefined;
+    this.#summary = undefined;
     this.#refold();
     this.#changed();
   }
@@ -334,7 +362,15 @@ export class GameSync<S, E> implements GameHandler {
     // head, so the history comes over HTTP.
     for (const { stream, head } of info.streams) {
       if (!this.#cursors.has(stream) && head > 0) {
-        await this.#loadStream(stream, 0);
+        try {
+          await this.#loadStream(stream, 0);
+        } catch (error) {
+          if (!isApiProblem(error, "stream.resync_required")) throw error;
+          // The viewer may only read from a floor (a hider stream, from the
+          // run on): `/view` starts there.
+          const view = await this.#fetchView();
+          await this.#applyView(view, { stream, reason: "too_far_behind" });
+        }
       }
     }
     this.#changed();
@@ -343,6 +379,92 @@ export class GameSync<S, E> implements GameHandler {
   async #ready(): Promise<void> {
     await this.#loading;
     if (this.#failure !== undefined) throw this.#failure;
+  }
+
+  #fetchView(): Promise<WireGameView> {
+    this.#viewLoad ??= this.#o.loadView().finally(() => {
+      this.#viewLoad = undefined;
+    });
+    return this.#viewLoad;
+  }
+
+  /**
+   * Folds a `/view` snapshot into the store. With `only`, that stream is
+   * brought to the snapshot and the others are left alone; without it every
+   * stream is. A snapshot of another viewer class empties the cache first
+   * (privacy) and then takes every stream from it. Returns the head of
+   * `only`'s stream.
+   */
+  async #applyView(
+    view: WireGameView,
+    only: ResyncInfo | undefined,
+  ): Promise<number> {
+    const { streams, ...summary } = view;
+    const classChanged = this.#view !== undefined && this.#view !== view.view;
+    if (classChanged) await this.wipe();
+    await this.#setView(view.view, summary);
+    const all = only === undefined || classChanged;
+    for (const stream of streams) {
+      if (!all && stream.stream !== only!.stream) continue;
+      const cursor = this.#cursors.get(stream.stream);
+      const first = stream.items[0];
+      const requested = only?.stream === stream.stream;
+      const replace = cursor === undefined ||
+        (requested && only.reason === "cursor_ahead") ||
+        // A hole before the snapshot's first item.
+        (first !== undefined && first.seq > cursor + 1) ||
+        (first === undefined && cursor < stream.head) ||
+        // Ahead of the server: it was restored to an earlier state.
+        (requested && cursor > stream.head);
+      if (replace) {
+        await this.#replaceStream(stream.stream, stream.items, stream.head);
+      } else {
+        await this.#store(stream.stream, stream.items);
+      }
+    }
+    if (all) {
+      // A stream the viewer no longer has: nothing of it is kept.
+      const listed = new Set(streams.map((s) => s.stream));
+      for (const stream of new Set(this.#cursors.keys())) {
+        if (!listed.has(stream)) await this.#dropStream(stream);
+      }
+    }
+    this.#o.connectivity?.setCatchingUp(this.catchingUp());
+    return streams.find((s) => s.stream === only?.stream)?.head ?? 0;
+  }
+
+  /** Swaps a stream's cached events for `items` and its cursor for `head`, in one commit. */
+  async #replaceStream(
+    stream: string,
+    items: readonly StreamItem[],
+    head: number,
+  ): Promise<void> {
+    const ops: DurableOp[] = [
+      {
+        op: "delPrefix",
+        table: TABLE.event,
+        prefix: prefixOf(this.game, stream),
+      },
+      ...items.map((item): DurableOp => ({
+        op: "put",
+        table: TABLE.event,
+        key: keyOf(this.game, stream, item.seq),
+        value: { stream, item: copy(item as unknown as JsonValue) },
+      })),
+      cursorOp(this.game, stream, head),
+    ];
+    await this.#o.durable.commit(ops);
+    this.#items = this.#items.filter((e) => e.stream !== stream);
+    for (const item of items) this.#items.push({ stream, item });
+    this.#sort();
+    this.#cursors.set(stream, head);
+    this.#dirty = true;
+    const ids: string[] = [];
+    for (const item of items) {
+      const id = (this.#o.fold.intentOf ?? defaultIntentOf)(item);
+      if (id !== undefined) ids.push(id);
+    }
+    if (ids.length > 0) await this.#o.outbox.confirm(ids);
   }
 
   /** Pages a stream from `from` to its head into the store. Returns the cursor. */
@@ -425,15 +547,23 @@ export class GameSync<S, E> implements GameHandler {
     this.#cursors.set(stream, seq);
   }
 
-  async #setView(view: View): Promise<void> {
-    if (this.#view === view) return;
+  async #setView(view: View, summary?: GameSummary): Promise<void> {
+    if (this.#view === view && summary === undefined) return;
+    const kept = this.#view === view ? this.#summary : undefined;
+    const next = summary ?? kept;
     await this.#o.durable.commit([{
       op: "put",
       table: TABLE.view,
       key: keyOf(this.game),
-      value: { view },
+      value: copy(
+        {
+          view,
+          ...(next === undefined ? {} : { summary: next }),
+        } as unknown as JsonValue,
+      ),
     }]);
     this.#view = view;
+    this.#summary = next;
   }
 
   /** Events are folded in the order of their server time, then stream, then seq. */
@@ -459,7 +589,10 @@ export class GameSync<S, E> implements GameHandler {
     if (record.status !== "delivered") return true;
     if (record.streamSeq !== undefined) {
       // The server said where the events landed: covered once applied.
-      return this.basedOnSeq() < record.streamSeq;
+      const applied = record.stream === undefined
+        ? this.basedOnSeq()
+        : this.#cursors.get(record.stream) ?? 0;
+      return applied < record.streamSeq;
     }
     return false;
   }

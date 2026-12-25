@@ -1,11 +1,13 @@
 import type { StreamItem } from "@jetlag/api/realtime";
 import { describe, expect, test } from "vitest";
+import { ApiProblemError } from "../problems.ts";
 import { RealtimeClient } from "../realtime.ts";
 import {
   FakeHttp,
   FakeSocket,
   fixedRandom,
   flush,
+  gameView,
   item,
   ManualTime,
   seconds,
@@ -13,7 +15,7 @@ import {
   welcome,
 } from "../testing.ts";
 import { TABLE } from "./durable.ts";
-import { type GameFold, GameSync } from "./game-sync.ts";
+import { type GameFold, GameSync, type WireGameView } from "./game-sync.ts";
 import { LowBandwidth } from "./low-bandwidth.ts";
 import type { OutboxRecord } from "./outbox.ts";
 import { type OutboxRig, outboxRig } from "./testing.ts";
@@ -63,6 +65,9 @@ function chat(
 interface Rig extends OutboxRig {
   pages: Map<string, StreamItem[]>;
   pageCalls: { stream: string; from: number }[];
+  /** What `/view` answers; by default the viewer's `pages`. */
+  view?: WireGameView;
+  viewCalls: number;
   open(
     over?: { durable?: OutboxRig["durable"] },
   ): Promise<GameSync<Toy, ToyEvent>>;
@@ -76,6 +81,7 @@ async function rig(): Promise<Rig> {
     ...base,
     pages,
     pageCalls,
+    viewCalls: 0,
     open: () =>
       GameSync.open({
         game: "g1",
@@ -83,6 +89,12 @@ async function rig(): Promise<Rig> {
         outbox: base.outbox,
         fold: toy,
         connectivity: base.connectivity,
+        loadView: () => {
+          r.viewCalls++;
+          return Promise.resolve(
+            r.view ?? gameView(Object.fromEntries(pages)),
+          );
+        },
         streamPage: ({ stream, from, limit }) => {
           pageCalls.push({ stream, from });
           const all = pages.get(stream) ?? [];
@@ -276,6 +288,7 @@ describe("pending overlay and reconciliation", () => {
       outbox,
       fold: toy,
       streamPage: () => Promise.reject(new Error("no http")),
+      loadView: () => Promise.reject(new Error("no view")),
     });
     expect(reloaded.rendered().lines).toEqual(["one", "two", "three"]);
     expect(reloaded.pending()).toHaveLength(4);
@@ -383,6 +396,33 @@ describe("history and resync", () => {
     expect(sync.catchingUp()).toBe(false);
   });
 
+  test("a stream the viewer may only read from a floor is loaded from /view", async () => {
+    const r = await rig();
+    const sync = GameSync.open({
+      game: "g1",
+      durable: r.durable,
+      outbox: r.outbox,
+      fold: toy,
+      streamPage: () =>
+        Promise.reject(
+          new ApiProblemError({
+            type: "about:blank",
+            status: 409,
+            code: "stream.resync_required",
+            params: {},
+            requestId: "r",
+          }),
+        ),
+      loadView: () =>
+        Promise.resolve(gameView({ s: [chat(5, "e"), chat(6, "f")] })),
+    });
+    const s = await sync;
+    s.subscribed({ view: "seeker_side", streams: [{ stream: "s", head: 6 }] });
+    await s.apply({ stream: "s", items: [chat(7, "g")] });
+    expect(s.items().map((i) => i.seq)).toEqual([5, 6, 7]);
+    expect(s.confirmed().lines).toEqual(["e", "f", "g"]);
+  });
+
   test("a stream with a cursor is not loaded again", async () => {
     const r = await rig();
     const sync = await r.open();
@@ -426,6 +466,7 @@ describe("history and resync", () => {
       outbox: r.outbox,
       fold: toy,
       streamPage: () => Promise.reject(new Error("offline")),
+      loadView: () => Promise.reject(new Error("no view")),
     });
     const s = await sync;
     s.subscribed({ view: "seeker_side", streams: [{ stream: "s", head: 3 }] });
@@ -437,7 +478,7 @@ describe("history and resync", () => {
       .toThrow("offline");
   });
 
-  test("cursor_ahead reloads the stream from the start", async () => {
+  test("cursor_ahead replaces the stream with what /view holds", async () => {
     const r = await rig();
     const sync = await r.open();
     await sync.apply({
@@ -451,7 +492,136 @@ describe("history and resync", () => {
     expect(sync.cursors()).toEqual([{ stream: "s", seq: 2 }]);
   });
 
-  test("the view hook is used for resync when the app has one", async () => {
+  test("too_far_behind extends the stream from /view and keeps what it has", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    await sync.apply({ stream: "s", items: [chat(1, "a"), chat(2, "b")] });
+    r.pages.set("s", [chat(1, "a"), chat(2, "b"), chat(3, "c"), chat(4, "d")]);
+    const seq = await sync.resync({ stream: "s", reason: "too_far_behind" });
+    expect(seq).toBe(4);
+    expect(sync.confirmed().lines).toEqual(["a", "b", "c", "d"]);
+    expect(sync.cursors()).toEqual([{ stream: "s", seq: 4 }]);
+    expect(r.pageCalls).toEqual([]);
+    expect(sync.summary()?.status).toBe("in_progress");
+  });
+
+  test("a /view that starts past the cursor replaces the stream", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    await sync.apply({ stream: "s", items: [chat(1, "old"), chat(2, "old")] });
+    // The viewer may read from seq 5 on: what it holds is below the floor.
+    r.view = gameView({ s: [chat(5, "e"), chat(6, "f")] });
+    const seq = await sync.resync({ stream: "s", reason: "too_far_behind" });
+    expect(seq).toBe(6);
+    expect(sync.items().map((i) => i.seq)).toEqual([5, 6]);
+    expect(sync.confirmed().lines).toEqual(["e", "f"]);
+    // It was stored, not only held in memory.
+    const again = await r.open();
+    expect(again.items().map((i) => i.seq)).toEqual([5, 6]);
+    expect(again.cursors()).toEqual([{ stream: "s", seq: 6 }]);
+  });
+
+  test("a stream with nothing readable before its head gets that cursor", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    await sync.apply({ stream: "s", items: [chat(1, "a")] });
+    r.view = gameView({ s: [] });
+    r.view.streams[0]!.head = 9;
+    const seq = await sync.resync({ stream: "s", reason: "too_far_behind" });
+    expect(seq).toBe(9);
+    expect(sync.items()).toEqual([]);
+    expect(sync.cursors()).toEqual([{ stream: "s", seq: 9 }]);
+  });
+
+  test("a resync changes only its stream and the outbox is untouched", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    await sync.apply({ stream: "s", items: [chat(1, "a")] });
+    await sync.apply({ stream: "t", items: [chat(1, "t1"), chat(2, "t2")] });
+    r.connectivity.setNetwork(false);
+    await r.outbox.submit({ game: "g1", type: "Answer", payload: {} });
+    r.view = gameView({
+      s: [chat(1, "a"), chat(2, "b")],
+      t: [chat(1, "t1")],
+    });
+    await sync.resync({ stream: "s", reason: "too_far_behind" });
+    expect(sync.cursors()).toEqual([
+      { stream: "s", seq: 2 },
+      { stream: "t", seq: 2 },
+    ]);
+    expect(r.outbox.records("g1")).toHaveLength(1);
+  });
+
+  test("concurrent resyncs share one /view request", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    r.pages.set("s", [chat(1, "a")]);
+    r.pages.set("t", [chat(1, "b")]);
+    await Promise.all([
+      sync.resync({ stream: "s", reason: "too_far_behind" }),
+      sync.resync({ stream: "t", reason: "too_far_behind" }),
+    ]);
+    expect(r.viewCalls).toBe(1);
+    expect(sync.items().map((i) => i.seq)).toEqual([1, 1]);
+  });
+
+  test("a /view of another viewer class replaces every stream", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    sync.subscribed({
+      view: "hider_team",
+      streams: [{ stream: "hider_team", head: 0 }],
+    });
+    await sync.apply({ stream: "hider_team", items: [chat(1, "secret")] });
+    r.view = gameView(
+      { seeker_side: [chat(1, "public")], user_private: [] },
+      { view: "seeker_side" },
+    );
+    const seq = await sync.resync({
+      stream: "seeker_side",
+      reason: "too_far_behind",
+    });
+    expect(seq).toBe(1);
+    expect(sync.view()).toBe("seeker_side");
+    expect(sync.items("hider_team")).toEqual([]);
+    expect(sync.items("seeker_side")).toHaveLength(1);
+    expect(sync.confirmed().lines).toEqual(["public"]);
+    expect(sync.cursors().map((c) => c.stream).sort()).toEqual([
+      "seeker_side",
+      "user_private",
+    ]);
+  });
+
+  test("refreshFromView merges every stream and leaves one that is ahead", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    await sync.apply({ stream: "s", items: [chat(1, "a")] });
+    await sync.apply({ stream: "t", items: [chat(1, "x"), chat(2, "y")] });
+    r.view = gameView({
+      s: [chat(1, "a"), chat(2, "b")],
+      // The snapshot was taken before t's second event arrived live.
+      t: [chat(1, "x")],
+    });
+    const summary = await sync.refreshFromView();
+    expect(summary.role).toBe("seeker");
+    expect(sync.cursors()).toEqual([
+      { stream: "s", seq: 2 },
+      { stream: "t", seq: 2 },
+    ]);
+    expect(sync.items("t").map((i) => i.seq)).toEqual([1, 2]);
+  });
+
+  test("the summary survives a restart", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    r.view = gameView({}, { status: "completed", role: "spectator" });
+    await sync.refreshFromView();
+    const again = await r.open();
+    expect(again.summary()?.status).toBe("completed");
+    expect(again.summary()?.role).toBe("spectator");
+  });
+
+  test("a failed /view load leaves the cache as it was", async () => {
     const r = await rig();
     const sync = await GameSync.open({
       game: "g1",
@@ -459,13 +629,41 @@ describe("history and resync", () => {
       outbox: r.outbox,
       fold: toy,
       streamPage: () => Promise.reject(new Error("unused")),
-      resyncFromView: () => Promise.resolve(40),
+      loadView: () => Promise.reject(new Error("offline")),
     });
     await sync.apply({ stream: "s", items: [chat(1, "x")] });
-    const seq = await sync.resync({ stream: "s", reason: "too_far_behind" });
-    expect(seq).toBe(40);
-    expect(sync.cursors()).toEqual([{ stream: "s", seq: 40 }]);
-    expect(sync.items()).toEqual([]);
+    await expect(sync.resync({ stream: "s", reason: "too_far_behind" })).rejects
+      .toThrow("offline");
+    expect(sync.items()).toHaveLength(1);
+    expect(sync.cursors()).toEqual([{ stream: "s", seq: 1 }]);
+  });
+
+  test("a delivered intent stays shown until its own stream has applied its seq", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    await sync.apply({
+      stream: "user_private",
+      items: [chat(1, "p"), chat(2, "q"), chat(3, "r"), chat(4, "s")],
+    });
+    r.connectivity.setNetwork(false);
+    const record = await r.outbox.submit({
+      game: "g1",
+      type: "Chat",
+      payload: "mine",
+    });
+    await r.outbox.settleFromCourier(record.requestId, {
+      ok: true,
+      receivedAt: r.clock.now(),
+      streamSeq: 3,
+      stream: "seeker_side",
+    });
+    // Another stream is ahead of seq 3; that does not cover it.
+    expect(sync.rendered().lines).toContain("mine");
+    await sync.apply({
+      stream: "seeker_side",
+      items: [chat(1, "a"), chat(2, "b"), chat(3, "mine")],
+    });
+    expect(sync.rendered().lines.filter((l) => l === "mine")).toHaveLength(1);
   });
 });
 
@@ -504,6 +702,7 @@ describe("locations", () => {
       outbox: r.outbox,
       fold: toy,
       streamPage: () => Promise.reject(new Error("unused")),
+      loadView: () => Promise.reject(new Error("no view")),
       lowBandwidth: low,
       local: r.time,
     });

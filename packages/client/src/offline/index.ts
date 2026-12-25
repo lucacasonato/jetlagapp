@@ -57,6 +57,14 @@ export type {
   SendContext,
   SendResult,
 } from "./outbox.ts";
+export {
+  courierRequest,
+  CourierTokens,
+  gameIntentSender,
+  gameViewLoader,
+  intentPayload,
+} from "./game-api.ts";
+export type { CourierTokensOptions, GameRoutes } from "./game-api.ts";
 export { COURIER_UNDELIVERED, CourierHandoff } from "./courier.ts";
 export type {
   CourierBody,
@@ -66,6 +74,11 @@ export type {
 export { packSource } from "./packs.ts";
 export type { PackSource } from "./packs.ts";
 export { GameSync } from "./game-sync.ts";
-export type { GameFold, GameSyncOptions } from "./game-sync.ts";
+export type {
+  GameFold,
+  GameSummary,
+  GameSyncOptions,
+  WireGameView,
+} from "./game-sync.ts";
 export { LocalStore } from "./local-store.ts";
 export type { Durability, LocalStoreOptions } from "./local-store.ts";

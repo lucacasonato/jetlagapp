@@ -3,6 +3,7 @@
 import type { StreamItem } from "@jetlag/api/realtime";
 import type { AuthState } from "./auth.ts";
 import type { HttpClient } from "./http.ts";
+import type { WireGameView } from "./offline/game-sync.ts";
 import type { LocalClock, Random, Timers } from "./runtime.ts";
 import { ServerClock } from "./server-clock.ts";
 import type { StoredSession } from "./tokens.ts";
@@ -186,4 +187,28 @@ export class FakeHttp {
 export async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve();
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+/** A `/view` answer (wire form) holding `streams`, whose heads are the last item's seq. */
+export function gameView(
+  streams: Record<string, StreamItem[]>,
+  over: Partial<WireGameView> = {},
+): WireGameView {
+  return {
+    gameId: "g1",
+    view: "seeker_side",
+    membershipId: "mem1",
+    asOf: T0.toString({ fractionalSecondDigits: 3 }),
+    status: "in_progress",
+    role: "seeker",
+    runs: [],
+    run: null,
+    winner: null,
+    streams: Object.entries(streams).map(([stream, items]) => ({
+      stream,
+      head: items.at(-1)?.seq ?? 0,
+      items,
+    })),
+    ...over,
+  };
 }
