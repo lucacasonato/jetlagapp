@@ -10,6 +10,7 @@ packages:
   - tools/e2e
   - tools/i18n
   - tools/lint
+  - tools/simbot
   - tools/otlp-scrub
   - tools/symbolicate
   - deploy/railway

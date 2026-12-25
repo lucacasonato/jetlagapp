@@ -694,6 +694,27 @@ importers:
         specifier: workspace:*
         version: link:../../packages/api
 
+  tools/simbot:
+    dependencies:
+      '@jetlag/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@jetlag/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@jetlag/fixtures':
+        specifier: workspace:*
+        version: link:../../packages/fixtures
+      '@jetlag/geo':
+        specifier: workspace:*
+        version: link:../../packages/geo
+      '@jetlag/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      '@jetlag/time':
+        specifier: workspace:*
+        version: link:../../packages/time
+
   tools/symbolicate:
     dependencies:
       aws4fetch:
