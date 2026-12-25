@@ -1,0 +1,11 @@
+{
+  "extends": ["../../tsconfig.base.json", "$app/tsconfig"],
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "ESNext.Temporal"],
+    "types": ["node", "$app/types"],
+    "allowJs": false,
+    "checkJs": false
+  },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
+  "include": ["src", "scripts", "vite.config.ts"]
+}

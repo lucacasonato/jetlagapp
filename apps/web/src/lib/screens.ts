@@ -1,0 +1,431 @@
+// The route tree (03 §1.4) as data. The route files in `src/routes/` hold the
+// pages; this table holds what the shell needs to know about each one: its
+// title key, whether it needs a signed-in user, where "back" goes without
+// history, and which tab it belongs to. `screens.test.ts` checks the table
+// against the route files and the catalog.
+import type { MsgRef } from "@jetlag/i18n";
+
+/** A message reference. The i18n check finds the key by this call. */
+export function ref(key: string, params?: MsgRef["params"]): MsgRef {
+  return params === undefined ? { key } : { key, params };
+}
+
+export type AppTab = "games" | "maps" | "rules" | "profile";
+export type GameTab = "map" | "feed" | "third" | "game";
+export type Context = "plain" | "app" | "game";
+
+export interface Screen {
+  /** Stable name, used by `<Screen id=…>`. */
+  readonly id: string;
+  /** The route as 03 §1.4 writes it, with `:param` and `:param?`. */
+  readonly path: string;
+  /** The SvelteKit route id: the folder under `src/routes`. */
+  readonly route: string;
+  readonly context: Context;
+  /** Needs a signed-in user. Others are open to everyone. */
+  readonly auth: boolean;
+  /** The screen title. */
+  readonly title: MsgRef;
+  /** The tab that stays selected while this screen is open. */
+  readonly tab?: AppTab | GameTab;
+  /** Where back goes when there is no history. Absent: a root screen. */
+  readonly parent?: string;
+}
+
+const g = "/games/:gameId";
+
+export const SCREENS: readonly Screen[] = [
+  // Outside the shells.
+  {
+    id: "welcome",
+    path: "/welcome",
+    route: "/(plain)/welcome",
+    context: "plain",
+    auth: false,
+    title: ref("onboarding.welcome.title"),
+  },
+  {
+    id: "authLink",
+    path: "/auth/link/:token",
+    route: "/(plain)/auth/link/[token]",
+    context: "plain",
+    auth: false,
+    title: ref("onboarding.link.title"),
+  },
+  // App context: four tabs.
+  {
+    id: "games",
+    path: "/",
+    route: "/(app)",
+    context: "app",
+    auth: true,
+    title: ref("games.home.title"),
+    tab: "games",
+  },
+  {
+    id: "joinCode",
+    path: "/join",
+    route: "/(app)/join",
+    context: "app",
+    auth: true,
+    title: ref("games.join.title"),
+    tab: "games",
+    parent: "/",
+  },
+  {
+    id: "joinInvite",
+    path: "/join/:inviteToken",
+    route: "/(app)/join/[inviteToken]",
+    context: "app",
+    auth: true,
+    title: ref("games.join.title"),
+    tab: "games",
+    parent: "/",
+  },
+  {
+    id: "lobby",
+    path: "/rooms/:roomId",
+    route: "/(app)/rooms/[roomId]",
+    context: "app",
+    auth: true,
+    title: ref("lobby.room.title"),
+    tab: "games",
+    parent: "/",
+  },
+  {
+    id: "roomSettings",
+    path: "/rooms/:roomId/settings",
+    route: "/(app)/rooms/[roomId]/settings",
+    context: "app",
+    auth: true,
+    title: ref("lobby.settings.title"),
+    tab: "games",
+    parent: "/rooms/:roomId",
+  },
+  {
+    id: "maps",
+    path: "/maps",
+    route: "/(app)/maps",
+    context: "app",
+    auth: true,
+    title: ref("maps.home.title"),
+    tab: "maps",
+  },
+  {
+    id: "mapDetail",
+    path: "/maps/:mapId",
+    route: "/(app)/maps/[mapId]",
+    context: "app",
+    auth: true,
+    title: ref("maps.detail.title"),
+    tab: "maps",
+    parent: "/maps",
+  },
+  {
+    id: "mapEditor",
+    path: "/maps/:mapId/edit",
+    route: "/(app)/maps/[mapId]/edit",
+    context: "app",
+    auth: true,
+    title: ref("maps.editor.title"),
+    tab: "maps",
+    parent: "/maps/:mapId",
+  },
+  {
+    id: "mapVersionRules",
+    path: "/maps/:mapId/versions/:version/rules",
+    route: "/(app)/maps/[mapId]/versions/[version]/rules",
+    context: "app",
+    auth: true,
+    title: ref("maps.rules.title"),
+    tab: "maps",
+    parent: "/maps/:mapId",
+  },
+  {
+    id: "rules",
+    path: "/rules",
+    route: "/(app)/rules",
+    context: "app",
+    auth: false,
+    title: ref("rules.home.title"),
+    tab: "rules",
+  },
+  {
+    id: "ruleArticle",
+    path: "/rules/:slug",
+    route: "/(app)/rules/[slug]",
+    context: "app",
+    auth: false,
+    title: ref("rules.article.title"),
+    tab: "rules",
+    parent: "/rules",
+  },
+  {
+    id: "profile",
+    path: "/profile",
+    route: "/(app)/profile",
+    context: "app",
+    auth: true,
+    title: ref("profile.home.title"),
+    tab: "profile",
+  },
+  {
+    id: "unlock",
+    path: "/unlock",
+    route: "/(app)/unlock",
+    context: "app",
+    auth: true,
+    title: ref("unlock.flow.title"),
+    tab: "profile",
+    parent: "/profile",
+  },
+  {
+    id: "unlockExpansion",
+    path: "/unlock/expansion",
+    route: "/(app)/unlock/expansion",
+    context: "app",
+    auth: true,
+    title: ref("unlock.expansion.title"),
+    tab: "profile",
+    parent: "/unlock",
+  },
+  // Game shell: four tabs. The third one depends on the role (03 §1.1).
+  {
+    id: "gameMap",
+    path: g,
+    route: "/games/[gameId]",
+    context: "game",
+    auth: true,
+    title: ref("game.map.title"),
+    tab: "map",
+  },
+  {
+    id: "gameFeed",
+    path: `${g}/feed/:channel?`,
+    route: "/games/[gameId]/feed/[[channel]]",
+    context: "game",
+    auth: true,
+    title: ref("game.feed.title"),
+    tab: "feed",
+  },
+  {
+    id: "gameHand",
+    path: `${g}/hand`,
+    route: "/games/[gameId]/hand",
+    context: "game",
+    auth: true,
+    title: ref("game.hand.title"),
+    tab: "third",
+  },
+  {
+    id: "gameQuestions",
+    path: `${g}/questions`,
+    route: "/games/[gameId]/questions",
+    context: "game",
+    auth: true,
+    title: ref("game.questions.title"),
+    tab: "third",
+  },
+  {
+    id: "gameNextRun",
+    path: `${g}/next-run`,
+    route: "/games/[gameId]/next-run",
+    context: "game",
+    auth: true,
+    title: ref("game.nextRun.title"),
+    tab: "third",
+  },
+  {
+    id: "gameScore",
+    path: `${g}/score`,
+    route: "/games/[gameId]/score",
+    context: "game",
+    auth: true,
+    title: ref("game.score.title"),
+    tab: "game",
+  },
+  {
+    id: "gameQuestion",
+    path: `${g}/questions/:questionId`,
+    route: "/games/[gameId]/questions/[questionId]",
+    context: "game",
+    auth: true,
+    title: ref("game.question.title"),
+    tab: "third",
+    parent: `${g}/questions`,
+  },
+  {
+    id: "gameCurse",
+    path: `${g}/curses/:curseId`,
+    route: "/games/[gameId]/curses/[curseId]",
+    context: "game",
+    auth: true,
+    title: ref("game.curse.title"),
+    tab: "map",
+    parent: g,
+  },
+  {
+    id: "gameDraw",
+    path: `${g}/draw/:drawId`,
+    route: "/games/[gameId]/draw/[drawId]",
+    context: "game",
+    auth: true,
+    title: ref("game.drawPicker.title"),
+    tab: "third",
+    parent: `${g}/hand`,
+  },
+  {
+    id: "gameRun",
+    path: `${g}/runs/:runId`,
+    route: "/games/[gameId]/runs/[runId]",
+    context: "game",
+    auth: true,
+    title: ref("game.run.title"),
+    tab: "game",
+    parent: `${g}/score`,
+  },
+  {
+    id: "gameMapRules",
+    path: `${g}/map-rules/:categoryId?`,
+    route: "/games/[gameId]/map-rules/[[categoryId]]",
+    context: "game",
+    auth: true,
+    title: ref("game.mapRules.title"),
+    tab: "game",
+    parent: `${g}/score`,
+  },
+  {
+    id: "gameOutbox",
+    path: `${g}/outbox`,
+    route: "/games/[gameId]/outbox",
+    context: "game",
+    auth: true,
+    title: ref("game.outbox.title"),
+    tab: "game",
+    parent: `${g}/score`,
+  },
+];
+
+const byId = new Map(SCREENS.map((screen) => [screen.id, screen]));
+const byRoute = new Map(SCREENS.map((screen) => [screen.route, screen]));
+
+export function screenById(id: string): Screen {
+  const screen = byId.get(id);
+  if (screen === undefined) throw new Error(`No screen ${id}`);
+  return screen;
+}
+
+/** The screen for a SvelteKit route id, or `undefined` (an unknown route). */
+export function screenForRoute(routeId: string | null): Screen | undefined {
+  return routeId === null ? undefined : byRoute.get(routeId);
+}
+
+export type Params = Readonly<Record<string, string | undefined>>;
+
+/** Fills `:name` and `:name?` in a path. A missing optional part is dropped. */
+export function fill(path: string, params: Params): string {
+  const done = path.replace(
+    /\/:([A-Za-z]+)(\?)?/g,
+    (_, name: string, optional: string | undefined) => {
+      const value = params[name];
+      if (value === undefined || value === "") {
+        if (optional === undefined) {
+          throw new Error(`Missing ${name} for ${path}`);
+        }
+        return "";
+      }
+      return `/${encodeURIComponent(value)}`;
+    },
+  );
+  return done === "" ? "/" : done;
+}
+
+/** Where back goes from a screen without history, or `undefined` for a root. */
+export function parentPath(screen: Screen, params: Params): string | undefined {
+  return screen.parent === undefined ? undefined : fill(screen.parent, params);
+}
+
+/** The route as a pattern for error reports (`/games/:gameId/feed`). */
+export function reportRoute(screen: Screen | undefined): string | undefined {
+  return screen?.path.replaceAll("?", "");
+}
+
+export interface TabSpec<Id extends string> {
+  readonly id: Id;
+  readonly icon:
+    | "nav.map"
+    | "nav.chat"
+    | "nav.cards"
+    | "nav.me"
+    | "ui.locationPin";
+  readonly title: MsgRef;
+  readonly path: string;
+}
+
+// There are no `games` or `rules` icons yet (a design system task). These are
+// the closest existing ones.
+export const APP_TABS: readonly TabSpec<AppTab>[] = [
+  { id: "games", icon: "nav.map", title: ref("games.home.title"), path: "/" },
+  {
+    id: "maps",
+    icon: "ui.locationPin",
+    title: ref("maps.home.title"),
+    path: "/maps",
+  },
+  {
+    id: "rules",
+    icon: "nav.cards",
+    title: ref("rules.home.title"),
+    path: "/rules",
+  },
+  {
+    id: "profile",
+    icon: "nav.me",
+    title: ref("profile.home.title"),
+    path: "/profile",
+  },
+];
+
+/** What the third in-game tab is. It follows the role (03 §1.1). */
+export type ThirdTab = "hand" | "questions" | "nextRun";
+
+const THIRD: Readonly<Record<ThirdTab, { title: MsgRef; path: string }>> = {
+  hand: { title: ref("game.hand.title"), path: `${g}/hand` },
+  questions: { title: ref("game.questions.title"), path: `${g}/questions` },
+  nextRun: { title: ref("game.nextRun.title"), path: `${g}/next-run` },
+};
+
+export function gameTabs(third: ThirdTab): readonly TabSpec<GameTab>[] {
+  return [
+    { id: "map", icon: "nav.map", title: ref("game.map.title"), path: g },
+    {
+      id: "feed",
+      icon: "nav.chat",
+      title: ref("game.feed.title"),
+      path: `${g}/feed`,
+    },
+    { id: "third", icon: "nav.cards", ...THIRD[third] },
+    {
+      id: "game",
+      icon: "nav.me",
+      title: ref("game.score.title"),
+      path: `${g}/score`,
+    },
+  ];
+}
+
+/** The third tab a route stands for, if it is one of its screens. */
+export function thirdTabOf(screen: Screen | undefined): ThirdTab | undefined {
+  switch (screen?.id) {
+    case "gameHand":
+    case "gameDraw":
+      return "hand";
+    case "gameQuestions":
+    case "gameQuestion":
+      return "questions";
+    case "gameNextRun":
+      return "nextRun";
+    default:
+      return undefined;
+  }
+}

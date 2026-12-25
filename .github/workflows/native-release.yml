@@ -96,9 +96,13 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           bundle install
-      # TODO(CLI-01): build the web bundle first, so it is embedded in the binary.
+      # `sync` builds the web app first (apps/native/scripts/build-web.sh), so it
+      # is embedded in the binary. The release build must name the real api.
       - name: Sync Capacitor
         timeout-minutes: 5
+        env:
+          JETLAG_RELEASE: "1"
+          JETLAG_PUBLIC_API_URL: ${{ vars.JETLAG_PUBLIC_API_URL }}
         run: pnpm --filter @jetlag/native run sync ios
       - name: Build, sign and upload
         timeout-minutes: 40
@@ -163,9 +167,13 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
-      # TODO(CLI-01): build the web bundle first, so it is embedded in the binary.
+      # `sync` builds the web app first (apps/native/scripts/build-web.sh), so it
+      # is embedded in the binary. The release build must name the real api.
       - name: Sync Capacitor
         timeout-minutes: 5
+        env:
+          JETLAG_RELEASE: "1"
+          JETLAG_PUBLIC_API_URL: ${{ vars.JETLAG_PUBLIC_API_URL }}
         run: pnpm --filter @jetlag/native run sync android
       - name: Write the upload keystore
         timeout-minutes: 1

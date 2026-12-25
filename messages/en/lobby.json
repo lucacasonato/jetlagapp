@@ -108,5 +108,7 @@
   "lobby.readiness.schedule.title": "Schedule",
   "lobby.readiness.teams.not_enough_teams": "You need at least two teams with a player each.",
   "lobby.readiness.teams.title": "Teams",
-  "lobby.readiness.teams.unassigned": ".input {$unassigned :integer} .match $unassigned one {{{$unassigned} player has no team.}} * {{{$unassigned} players have no team.}}"
+  "lobby.readiness.teams.unassigned": ".input {$unassigned :integer} .match $unassigned one {{{$unassigned} player has no team.}} * {{{$unassigned} players have no team.}}",
+  "lobby.room.title": "Lobby",
+  "lobby.settings.title": "Room settings"
 }

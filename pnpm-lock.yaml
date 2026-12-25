@@ -317,6 +317,64 @@ importers:
         specifier: 8.4.5
         version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)
 
+  apps/web:
+    dependencies:
+      '@jetlag/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@jetlag/bridge':
+        specifier: workspace:*
+        version: link:../../packages/bridge
+      '@jetlag/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@jetlag/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
+      '@jetlag/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
+      '@jetlag/time':
+        specifier: workspace:*
+        version: link:../../packages/time
+      '@jetlag/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
+      '@jetlag/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@sveltejs/adapter-static':
+        specifier: 4.0.2
+        version: 4.0.2(@sveltejs/kit@3.7.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)))
+      '@sveltejs/kit':
+        specifier: 3.7.0
+        version: 3.7.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2))
+      '@sveltejs/ts-content-mapper':
+        specifier: 0.2.2
+        version: 0.2.2(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)
+      '@sveltejs/vite-plugin-svelte':
+        specifier: 7.4.0
+        version: 7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      svelte:
+        specifier: 5.63.0
+        version: 5.63.0(@typescript-eslint/types@8.77.0)
+      svelte-check:
+        specifier: 4.8.2
+        version: 4.8.2(picomatch@4.0.7)(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vite:
+        specifier: 8.4.5
+        version: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)
+
   deploy/railway:
     devDependencies:
       railway:
@@ -1748,6 +1806,27 @@ packages:
     peerDependencies:
       acorn: ^8.9.0
 
+  '@sveltejs/adapter-static@4.0.2':
+    resolution: {integrity: sha512-+kVYuXLFvVLljPrBBT78LTiyV4pYo5Vcv+RsGGb6Mql8zyJ7cW7rnY7t4rl/GjzS/5QnuA7UF+fqD6Gt8Hhpjw==}
+    peerDependencies:
+      '@sveltejs/kit': ^3.0.0-next.0
+
+  '@sveltejs/kit@3.7.0':
+    resolution: {integrity: sha512-b7RdZz/kVnJNUv1RmX1T1hCaiz9nZ0COPhIHmWS7RFTWhRJ0fV9QnqRU3pv+F65bO6fOhE8IRoBE0/8TazMdAg==}
+    engines: {node: '>=22.17'}
+    hasBin: true
+    peerDependencies:
+      '@opentelemetry/api': ^1.0.0
+      '@sveltejs/vite-plugin-svelte': ^7.0.0
+      svelte: ^5.57.1
+      typescript: ^6.0.0 || ^7.1.0
+      vite: ^8.0.12
+    peerDependenciesMeta:
+      '@opentelemetry/api':
+        optional: true
+      typescript:
+        optional: true
+
   '@sveltejs/load-config@0.2.4':
     resolution: {integrity: sha512-7DhNT+Yc8xTaWsMpTRokkpr1WBuI/LGK2EI+s5m2f/5YkfP2IhRP6e6fzf3Q5CeuwFmBD64rNWxPPVdtCpcybQ==}
     engines: {node: '>= 18.0.0'}
@@ -2185,6 +2264,10 @@ packages:
   cookie@1.1.1:
     resolution: {integrity: sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ==}
     engines: {node: '>=18'}
+
+  cookie@2.0.2:
+    resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
+    engines: {node: '>=22'}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -4455,6 +4538,28 @@ snapshots:
     dependencies:
       acorn: 8.19.2
 
+  '@sveltejs/adapter-static@4.0.2(@sveltejs/kit@3.7.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)))':
+    dependencies:
+      '@sveltejs/kit': 3.7.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2))
+
+  '@sveltejs/kit@3.7.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)))(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2))':
+    dependencies:
+      '@jridgewell/trace-mapping': 0.3.31
+      '@rolldown/pluginutils': 1.1.2
+      '@standard-schema/spec': 1.1.0
+      '@sveltejs/vite-plugin-svelte': 7.4.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2))
+      cookie: 2.0.2
+      devalue: 6.0.4
+      esm-env: 1.2.2
+      magic-string: 1.5.2
+      mrmime: 2.0.1
+      sirv: 3.0.2
+      svelte: 5.63.0(@typescript-eslint/types@8.77.0)
+      vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+      typescript: 7.1.2
+
   '@sveltejs/load-config@0.2.4': {}
 
   '@sveltejs/ts-content-mapper@0.2.2(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@7.1.2)':
@@ -4871,6 +4976,8 @@ snapshots:
   convert-source-map@2.0.0: {}
 
   cookie@1.1.1: {}
+
+  cookie@2.0.2: {}
 
   cross-spawn@7.1.2:
     dependencies:

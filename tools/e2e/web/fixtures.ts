@@ -42,7 +42,8 @@ export class FixtureServer {
 /**
  * Stands in for the shell's placeholder page (`apps/native/placeholder`): it
  * checks that the api is reachable and reports that to the api's probe route.
- * TODO(CLI-01): the web app replaces this and reports its own state.
+ * The web specs use the real app now (`app.spec.ts`); the mixed suite still
+ * uses this page for its browser participant until it signs in (SCR-01).
  */
 export function probeHtml(apiUrl: string): string {
   return `<!doctype html>

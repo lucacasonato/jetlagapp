@@ -11,9 +11,9 @@
 // report). `--fetch` reads the build's symbols from the bucket (same
 // variables, read access); `--dsym` and `--mapping` use local files, such as
 // the ones a local build produced. iOS needs Xcode's `atos` and `dwarfdump`.
-// TODO(CLI-01): the web build calls `upload-js` after `vite build`, with
-// `build.sourcemap: "hidden"`, and before it zips the bundle or deploys the
-// Website.
+// The web build calls `upload-js`: `pnpm --filter @jetlag/web run build:release`
+// builds with `build.sourcemap: "hidden"`, runs it, and checks that no map is
+// left, before the bundle is zipped or the Website deployed (apps/web/README.md).
 import { parseArgs } from "node:util";
 import {
   fetchSymbols,

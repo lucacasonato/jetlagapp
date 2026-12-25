@@ -1,0 +1,14 @@
+/* The page fills the window. Everything inside it is laid out by the shells. */
+html,
+body {
+  margin: 0;
+  block-size: 100%;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+}

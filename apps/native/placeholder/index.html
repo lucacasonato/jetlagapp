@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- TODO(CLI-01): replaced by the SvelteKit build output. -->
+<!-- The check harness (JETLAG_NATIVE_WEB=check). The shells embed apps/web by default. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -24,7 +24,7 @@
     <p>Placeholder bundle <b id="variant"></b></p>
     <p id="api">api: checking</p>
     <script>
-    // TODO(CLI-01): dev-stack check (PLAT-04), gone with the placeholder.
+    // Dev-stack check (PLAT-04). The web app does the same (lib/controllers/probe.ts).
     // `no-cors`: only whether TLS to the local api works matters here.
     fetch("https://localhost:8443/readyz", { mode: "no-cors" }).then(
       () => report("api reachable"),

@@ -1,4 +1,4 @@
-// TODO(CLI-01): goes away with the placeholder. A manual check of capture and
+// Check page, built with JETLAG_NATIVE_WEB=check (scripts/build-web.sh). A manual check of capture and
 // background uploads on a simulator or emulator (NAT-07a). It needs a service
 // that mints upload plans from the media API (`POST /v1/media`,
 // `GET /v1/media/{id}/upload`, `POST /v1/media/{id}/complete`) at

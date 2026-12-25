@@ -1,6 +1,6 @@
 // The page the offline scenarios drive (CLI-02b). It is the client's offline
 // layer on a real browser: IndexedDB, the browser's online and offline events,
-// and `fetch`. There is no game screen yet (CLI-01), so the page shows the
+// and `fetch`. There is no game screen yet (SCR-07a), so the page shows the
 // state as text and exposes `window.jl` for the spec.
 //
 // The chat is the optimistic class, an answer the queued class, a curse the

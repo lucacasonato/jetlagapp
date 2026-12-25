@@ -31,9 +31,11 @@ export const oneLinePem = (pem: string): string =>
 const config: CapacitorConfig = {
   appId: "dev.lcas.jetlagapp",
   appName: "Jet Lag",
-  // The placeholder web layer, built by `vite build`.
-  // TODO(CLI-01): switch to the SvelteKit build (`../web/build`).
-  webDir: "dist",
+  // The web app's build (`scripts/build-web.sh`). `JETLAG_NATIVE_WEB=check`
+  // embeds the check pages in `placeholder/` instead (`dist/`).
+  webDir: process.env["JETLAG_NATIVE_WEB"] === "check"
+    ? "dist"
+    : "../web/build",
   ios: {
     path: "../ios",
   },

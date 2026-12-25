@@ -1,4 +1,4 @@
-// TODO(CLI-01): goes away with the placeholder. A manual check of the deadline
+// Check page, built with JETLAG_NATIVE_WEB=check (scripts/build-web.sh). A manual check of the deadline
 // courier (NAT-07b) on a simulator or emulator. It needs the stand-in of
 // `tools/dev-stack/src/native-check-server.ts` at `JETLAG_COURIER_CHECK` (the
 // shells' `JETLAG_API_HOST` has to point at it too: the courier sends to the

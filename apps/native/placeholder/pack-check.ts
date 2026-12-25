@@ -1,4 +1,4 @@
-// TODO(CLI-01): goes away with the placeholder. A manual check of offline packs
+// Check page, built with JETLAG_NATIVE_WEB=check (scripts/build-web.sh). A manual check of offline packs
 // (NAT-07b) on a simulator or emulator. It needs the stand-ins of
 // `tools/dev-stack/src/native-check-server.ts` at the URL in `JETLAG_PACK_CHECK`
 // (a pack manifest URL such as `https://localhost:8453/pack-manifest?pack=a`).

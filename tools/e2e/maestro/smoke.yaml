@@ -5,14 +5,16 @@ appId: dev.lcas.jetlagapp
 ---
 - launchApp:
     stopApp: true
-# The placeholder bundle shows whether the api answered over trusted TLS.
-# TODO(CLI-01, AUTH-02): replace with the sign-in flow once the app exists:
+# The app starts on Welcome when nobody is signed in. It also reports to the
+# api whether the api answered over trusted TLS (lib/controllers/probe.ts), which
+# `pnpm e2e:ios|android` checks before this flow runs.
+# TODO(SCR-01, AUTH-02): replace with the sign-in flow once it exists:
 #   1. Enter a fresh address and tap "Send code".
 #   2. The harness reads the code with `MailpitClient` (tools/e2e/src), passes
 #      it in with `maestro test -e CODE=...`, and the flow `inputText`s it.
 #   3. Skip the passkey prompt (native passkeys can't run on localhost).
 #   4. Expect the home screen.
 - extendedWaitUntil:
-    visible: "api: api reachable"
+    visible: "Welcome"
     timeout: 30000
-- takeScreenshot: shell-api-reachable
+- takeScreenshot: shell-welcome

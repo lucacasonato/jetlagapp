@@ -1,0 +1,88 @@
+// The Content Security Policy of the web app (05 §1.8, §14 "Web app
+// hardening"). SvelteKit adds the hashes of its own inline script and styles
+// and writes the policy into a `<meta>` of the fallback page, so it applies on
+// the Railway Website and inside the native shells alike. `frame-ancestors`
+// does not work in a meta tag, so `headers.ts` sends it as a header.
+//
+// Nothing here is broader than the app needs:
+//   - `connect-src` has the api (and its WebSocket), the bucket endpoints that
+//     clients upload to and download from, and `jetlag-pack:`, the scheme the
+//     shells serve offline map packs on (NAT-07b).
+//   - `worker-src` has `blob:` for the geo and rules workers and `jetlag-pack:`
+//     for workers the packs serve.
+//   - `img-src` has the bucket endpoints for media, plus `blob:` and `data:`.
+
+export interface CspEnv {
+  /** Absolute origin of the api. Unset: the api is the page's own origin. */
+  JETLAG_PUBLIC_API_URL?: string | undefined;
+  /** Comma separated origins of the buckets clients read and write. */
+  JETLAG_BUCKET_ORIGINS?: string | undefined;
+}
+
+export type Directives = Record<string, string[]>;
+
+/** `https://host[:port]`, or `http://localhost[:port]` for local builds. */
+export function parseOrigin(value: string, name: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${name}: "${value}" is not a URL`);
+  }
+  const local = url.protocol === "http:" && url.hostname === "localhost";
+  if (url.protocol !== "https:" && !local) {
+    throw new Error(`${name}: "${value}" must be https`);
+  }
+  if (url.pathname !== "/" || url.search !== "" || url.hash !== "") {
+    throw new Error(`${name}: "${value}" must be an origin without a path`);
+  }
+  return url.origin;
+}
+
+/** The WebSocket origin that goes with an http(s) origin. */
+export function socketOrigin(origin: string): string {
+  return origin.replace(/^http/, "ws");
+}
+
+export function bucketOrigins(env: CspEnv): string[] {
+  return (env.JETLAG_BUCKET_ORIGINS ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item !== "")
+    .map((item) => parseOrigin(item, "JETLAG_BUCKET_ORIGINS"));
+}
+
+export function apiOrigin(env: CspEnv): string | undefined {
+  const value = env.JETLAG_PUBLIC_API_URL;
+  return value === undefined || value === ""
+    ? undefined
+    : parseOrigin(value, "JETLAG_PUBLIC_API_URL");
+}
+
+/** The directives for `kit.csp`. Kit adds the hashes. */
+export function contentSecurityPolicy(env: CspEnv): Directives {
+  const api = apiOrigin(env);
+  const buckets = bucketOrigins(env);
+  return {
+    "default-src": ["self"],
+    "script-src": ["self"],
+    "style-src": ["self"],
+    // The components set CSS custom properties and sizes through `style`
+    // attributes. This allows attributes only: no `<style>` element and no
+    // stylesheet other than our own.
+    "style-src-attr": ["unsafe-inline"],
+    "connect-src": [
+      "self",
+      ...(api === undefined ? [] : [api, socketOrigin(api)]),
+      ...buckets,
+      "jetlag-pack:",
+    ],
+    "img-src": ["self", "blob:", "data:", ...buckets],
+    "font-src": ["self"],
+    "worker-src": ["self", "blob:", "jetlag-pack:"],
+    "manifest-src": ["self"],
+    "object-src": ["none"],
+    "base-uri": ["self"],
+    "form-action": ["self"],
+  };
+}

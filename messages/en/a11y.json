@@ -17,5 +17,6 @@
   "a11y.nav.main": "Main navigation",
   "a11y.nav.backTo": "Back to {$title}",
   "a11y.nav.badgeCount": "{$count :integer} new",
-  "a11y.nav.badgeDot": "New activity"
+  "a11y.nav.badgeDot": "New activity",
+  "a11y.nav.game": "Game navigation"
 }
