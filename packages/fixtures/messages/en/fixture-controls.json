@@ -26,6 +26,8 @@
   "fixture.controls.error.name": "Use 2 to 20 letters.",
   "fixture.controls.error.code": "That code is wrong. Check it and try again.",
   "fixture.controls.error.station": "Choose a station.",
+  "fixture.controls.error.date": "Pick a day before the game ends.",
+  "fixture.controls.error.duration": "That rest is too short.",
   "fixture.controls.placeholder.name": "Team Orange",
   "fixture.controls.placeholder.search": "Zürich, Bern, Basel",
   "fixture.controls.placeholder.station": "No station yet",

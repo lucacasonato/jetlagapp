@@ -7,6 +7,7 @@ import {
   splitSeconds,
   totalSeconds,
   unitLabel,
+  wheelMax,
 } from "./duration.ts";
 
 const d = (text: string) => Temporal.Duration.from(text);
@@ -46,4 +47,12 @@ test("unit names follow the locale", () => {
   expect(unitLabel("en", "h", "long")).toBe("hours");
   expect(unitLabel("en", "m", "narrow")).toBe("m");
   expect(unitLabel("de", "s", "long")).toBe("Sekunden");
+});
+
+test("a wheel goes as far as the bound, or the value", () => {
+  expect(wheelMax("m", ["h", "m"], 0)).toBe(59);
+  expect(wheelMax("h", ["h", "m"], 1, d("PT8H"))).toBe(8);
+  expect(wheelMax("h", ["h", "m"], 1)).toBe(99);
+  expect(wheelMax("h", ["h", "m"], 120)).toBe(120);
+  expect(wheelMax("m", ["m"], 5, d("PT3H"))).toBe(180);
 });

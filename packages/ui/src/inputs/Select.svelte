@@ -11,6 +11,10 @@
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
+  import { getOptionalThemeContext } from "../context/theme.ts";
+  import { pixels, trackPosition } from "../overlays/anchored.ts";
+  import Overlay from "../overlays/Overlay.svelte";
+  import { parsePlacement, type Side } from "../overlays/position.ts";
   import { filterOptions, moveActive, optionId } from "./combobox.ts";
   import ControlGlyph from "./ControlGlyph.svelte";
   import { describedBy, fieldIds } from "./field.ts";
@@ -78,6 +82,34 @@
   const open = $derived(searchable && focused && !dismissed);
   const shownText = $derived(editing ? query : selectedText);
 
+  // The list is a popup layer, placed under the field and as wide as it, so it
+  // is neither clipped by a scrolling parent nor tied to the page's left edge.
+  const theme = getOptionalThemeContext();
+  const GAP = 4;
+  let frame = $state<HTMLElement>();
+  let panel = $state<HTMLElement>();
+  let position = $state<{ x: number; y: number; side: Side }>();
+  let width = $state<number>();
+
+  $effect(() => {
+    if (!open || !panel || !frame) return;
+    const anchor = frame;
+    width = anchor.offsetWidth;
+    const stop = trackPosition({
+      anchor,
+      floating: panel,
+      placement: parsePlacement("bottom-start"),
+      rtl: theme?.dir === "rtl",
+      distance: GAP,
+      clearance: 0,
+      onPosition: (result) => {
+        width = anchor.offsetWidth;
+        position = result;
+      },
+    });
+    return stop;
+  });
+
   function pick(id: string): void {
     choose(id);
     editing = false;
@@ -112,7 +144,7 @@
   }
 </script>
 
-<FieldShell {label} {ids} {supportingText} {error} {required} {disabled} floated>
+<FieldShell bind:frame {label} {ids} {supportingText} {error} {required} {disabled} floated>
   {#if searchable}
     <input
       class="wp-field-input"
@@ -170,20 +202,33 @@
 </FieldShell>
 
 {#if searchable}
-  <div class="anchor">
-    <VisuallyHidden id={labelId}><Text msg={label} /></VisuallyHidden>
-    {#if open}
-      <Listbox
-        id={listId}
-        labelledby={labelId}
-        options={filtered}
-        {active}
-        selectedId={value}
-        onSelect={pick}
-        empty={controlRef("noMatches")}
-      />
-    {/if}
-  </div>
+  <VisuallyHidden id={labelId}><Text msg={label} /></VisuallyHidden>
+  <!-- The input keeps the focus: the layer does not take it or give it back. -->
+  <Overlay {open} tier="popup" moveFocus={false} returnFocus={false}>
+    {#snippet content(state)}
+      <div
+        class="popup"
+        bind:this={panel}
+        data-state={state.closing ? "closing" : "open"}
+        data-side={position?.side}
+        data-placed={position !== undefined}
+        style:--wp-float-x={position === undefined ? undefined : pixels(position.x)}
+        style:--wp-float-y={position === undefined ? undefined : pixels(position.y)}
+        style:--wp-float-width={width === undefined ? undefined : pixels(width)}
+      >
+        <Listbox
+          placed
+          id={listId}
+          labelledby={labelId}
+          options={filtered}
+          {active}
+          selectedId={value}
+          onSelect={pick}
+          empty={controlRef("noMatches")}
+        />
+      </div>
+    {/snippet}
+  </Overlay>
 {/if}
 
 <style>
@@ -192,10 +237,20 @@
     pointer-events: none;
   }
 
-  /* The popup is placed under the field by the anchor, which has no box. */
-  .anchor {
-    position: relative;
-    block-size: 0;
+  .popup {
+    position: absolute;
+    inset-block-start: 0;
+    left: 0;
+    translate: var(--wp-float-x, 0) var(--wp-float-y, 0);
+    box-sizing: border-box;
+    inline-size: var(--wp-float-width, auto);
+    max-inline-size: 100%;
+    pointer-events: auto;
+  }
+
+  .popup[data-placed="false"] {
+    opacity: 0;
+    pointer-events: none;
   }
 
   :global(select.wp-field-input) {

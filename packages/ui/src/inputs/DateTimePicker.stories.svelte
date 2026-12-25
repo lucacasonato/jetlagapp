@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/svelte-vite";
   import { controlMessages } from "@jetlag/fixtures/controls-messages";
   import Grid from "../foundations/Grid.svelte";
+  import Stack from "../foundations/Stack.svelte";
   import Stateful from "../harness/Stateful.svelte";
   import DateTimePicker from "./DateTimePicker.svelte";
 
@@ -35,21 +36,24 @@
 
 <Story name="Matrix">
   {#snippet template()}
-    <Grid columns={2} gap="400">
-      <DateTimePicker mode="date" label={controlMessages.label.dayStart} value={DAY} />
-      <DateTimePicker mode="time" label={controlMessages.label.dayStart} value={TIME} />
+    <Stack gap="400">
+      <!-- A date with a time needs more than half of a phone, so it has a row of its own. -->
       <DateTimePicker mode="datetime" label={controlMessages.label.dayStart} value={START} />
       <DateTimePicker mode="datetime" label={controlMessages.label.dayEnd} timeZone="Asia/Tokyo" value={START} />
+      <Grid columns={2} gap="400">
+      <DateTimePicker mode="date" label={controlMessages.label.dayStart} value={DAY} />
+      <DateTimePicker mode="time" label={controlMessages.label.dayStart} value={TIME} />
       <DateTimePicker mode="date" label={controlMessages.label.dayStart} />
       <DateTimePicker
         mode="date"
         label={controlMessages.label.dayStart}
         value={DAY}
-        error={controlMessages.error.name}
+        error={controlMessages.error.date}
         min={Temporal.PlainDate.from("2026-06-01")}
       />
       <DateTimePicker mode="date" label={controlMessages.label.dayStart} value={DAY} disabled />
       <DateTimePicker mode="time" label={controlMessages.label.dayEnd} supportingText={controlMessages.hint.rest} />
-    </Grid>
+      </Grid>
+    </Stack>
   {/snippet}
 </Story>

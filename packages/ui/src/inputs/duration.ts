@@ -68,6 +68,28 @@ export function fieldMax(
   return field === leading ? undefined : 59;
 }
 
+/** How far a wheel for the leading field goes when there is no `max`. */
+const WHEEL_FALLBACK = { h: 99, m: 999, s: 999 } as const;
+
+/**
+ * The last number on a wheel. Fields after the first stop at 59. The leading
+ * field goes up to `max` in its unit, or a fixed length, and always far enough
+ * to show the current value.
+ */
+export function wheelMax(
+  field: DurationField,
+  fields: readonly DurationField[],
+  current: number,
+  max?: Temporal.Duration,
+): number {
+  const bounded = fieldMax(field, fields);
+  if (bounded !== undefined) return bounded;
+  const cap = max === undefined
+    ? WHEEL_FALLBACK[field]
+    : Math.floor(totalSeconds(max) / SECONDS[field]);
+  return Math.max(cap, current);
+}
+
 /** The name of a unit in the locale, such as "hours" or "h". */
 export function unitLabel(
   locale: string,

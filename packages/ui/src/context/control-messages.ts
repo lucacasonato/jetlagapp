@@ -8,6 +8,7 @@ import type { MsgRef } from "../msg.ts";
 export const CONTROL_KEYS = {
   clear: "common.action.clear",
   cancel: "common.action.cancel",
+  back: "common.action.back",
   confirm: "common.action.confirm",
   holdToConfirm: "common.hint.holdToConfirm",
   swipeToConfirm: "common.hint.swipeToConfirm",
