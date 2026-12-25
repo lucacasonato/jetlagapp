@@ -175,6 +175,10 @@ export const LocationSessionConfig = named(
     uploadToken: z.string(),
     profile: LocationProfile,
     until: InstantString,
+    clockOffset: DurationString.optional().meta({
+      description:
+        "Server time minus device time, as last measured. Added to each fix's capture time.",
+    }),
   }),
 );
 export type LocationSessionConfig = z.infer<typeof LocationSessionConfig>;
@@ -207,10 +211,29 @@ export const Fix = named(
 );
 export type Fix = z.infer<typeof Fix>;
 
+/** Why a session is not running. The web layer decides what to do about it. */
+export const LocationStopReason = named(
+  "LocationStopReason",
+  z.enum([
+    // The user pressed "Stop for now" on the ongoing notification.
+    "user",
+    // `until` passed.
+    "until",
+    // The server answered that nobody should share now (pause, rest).
+    "server",
+    // The server refused the sender, or the permission is gone.
+    "rejected",
+    // The web layer called `stopSession`.
+    "stopped",
+  ]),
+);
+export type LocationStopReason = z.infer<typeof LocationStopReason>;
+
 export const LocationSessionStatus = named(
   "LocationSessionStatus",
   z.object({
     state: z.enum(["idle", "running", "paused", "stopped"]),
+    reason: LocationStopReason.optional(),
     profile: LocationProfile.nullable(),
     lastFixAt: InstantString.nullable(),
     lastUploadAt: InstantString.nullable(),

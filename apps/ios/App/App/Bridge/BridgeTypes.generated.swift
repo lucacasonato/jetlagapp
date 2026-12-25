@@ -554,13 +554,16 @@ public struct LocationSessionConfig: Codable, Sendable, Equatable {
     public var uploadToken: String
     public var profile: LocationProfile
     public var until: InstantString
+    /// Server time minus device time, as last measured. Added to each fix's capture time.
+    public var clockOffset: DurationString?
 
-    public init(gameId: String, uploadUrl: String, uploadToken: String, profile: LocationProfile, until: InstantString) {
+    public init(gameId: String, uploadUrl: String, uploadToken: String, profile: LocationProfile, until: InstantString, clockOffset: DurationString? = nil) {
         self.gameId = gameId
         self.uploadUrl = uploadUrl
         self.uploadToken = uploadToken
         self.profile = profile
         self.until = until
+        self.clockOffset = clockOffset
     }
 }
 
@@ -570,26 +573,31 @@ public struct LocationSessionConfigPatch: Codable, Sendable, Equatable {
     public var uploadToken: String?
     public var profile: LocationProfile?
     public var until: InstantString?
+    /// Server time minus device time, as last measured. Added to each fix's capture time.
+    public var clockOffset: DurationString?
 
-    public init(gameId: String? = nil, uploadUrl: String? = nil, uploadToken: String? = nil, profile: LocationProfile? = nil, until: InstantString? = nil) {
+    public init(gameId: String? = nil, uploadUrl: String? = nil, uploadToken: String? = nil, profile: LocationProfile? = nil, until: InstantString? = nil, clockOffset: DurationString? = nil) {
         self.gameId = gameId
         self.uploadUrl = uploadUrl
         self.uploadToken = uploadToken
         self.profile = profile
         self.until = until
+        self.clockOffset = clockOffset
     }
 }
 
 public struct LocationSessionStatus: Codable, Sendable, Equatable {
     public var state: LocationSessionStatusState
+    public var reason: LocationStopReason?
     public var profile: LocationProfile?
     public var lastFixAt: InstantString?
     public var lastUploadAt: InstantString?
     public var queued: Int
     public var battery: LocationSessionStatusBattery?
 
-    public init(state: LocationSessionStatusState, profile: LocationProfile?, lastFixAt: InstantString?, lastUploadAt: InstantString?, queued: Int, battery: LocationSessionStatusBattery?) {
+    public init(state: LocationSessionStatusState, reason: LocationStopReason? = nil, profile: LocationProfile?, lastFixAt: InstantString?, lastUploadAt: InstantString?, queued: Int, battery: LocationSessionStatusBattery?) {
         self.state = state
+        self.reason = reason
         self.profile = profile
         self.lastFixAt = lastFixAt
         self.lastUploadAt = lastUploadAt
@@ -599,6 +607,7 @@ public struct LocationSessionStatus: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case state = "state"
+        case reason = "reason"
         case profile = "profile"
         case lastFixAt = "lastFixAt"
         case lastUploadAt = "lastUploadAt"
@@ -609,6 +618,7 @@ public struct LocationSessionStatus: Codable, Sendable, Equatable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(state, forKey: .state)
+        try container.encodeIfPresent(reason, forKey: .reason)
         try container.encode(profile, forKey: .profile)
         try container.encode(lastFixAt, forKey: .lastFixAt)
         try container.encode(lastUploadAt, forKey: .lastUploadAt)
@@ -631,6 +641,14 @@ public enum LocationSessionStatusState: String, Codable, Sendable, Equatable, Ca
     case idle = "idle"
     case running = "running"
     case paused = "paused"
+    case stopped = "stopped"
+}
+
+public enum LocationStopReason: String, Codable, Sendable, Equatable, CaseIterable {
+    case user = "user"
+    case until = "until"
+    case server = "server"
+    case rejected = "rejected"
     case stopped = "stopped"
 }
 
@@ -1478,6 +1496,7 @@ public enum BridgeProtocol {
         "location.fix.v1",
         "location.permission.v1",
         "location.session.v1",
+        "location.status.v1",
         "media.audio.v1",
         "media.audioLevel.v1",
         "media.library.v1",
@@ -1568,6 +1587,7 @@ public enum BridgeProtocol {
     /// Event name to capability id.
     public static let events: [String: String] = [
         "location.fix": "location.fix.v1",
+        "location.status": "location.status.v1",
         "courier.delivered": "courier.v1",
         "courier.failed": "courier.v1",
         "push.tap": "push.events.v1",

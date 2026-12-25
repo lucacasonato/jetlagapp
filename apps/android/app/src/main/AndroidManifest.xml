@@ -57,6 +57,13 @@
       </intent-filter>
     </service>
 
+    <!-- Location sharing for the length of a run (05 §8.1): a foreground service of type
+         `location` with an ongoing notification. Not exported: only the app starts it. -->
+    <service
+      android:name=".bridge.location.LocationSessionService"
+      android:exported="false"
+      android:foregroundServiceType="location" />
+
     <!-- Local deadline reminders: the alarm, and restoring alarms after a reboot. -->
     <receiver
       android:name=".push.LocalNotificationReceiver"
@@ -79,6 +86,14 @@
        late when they don't. -->
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- Location while in use only. There is no ACCESS_BACKGROUND_LOCATION (05 §8.1): the
+       foreground service keeps the app "in use" for the length of a run. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-feature android:name="android.hardware.location.gps" android:required="false" />
   <!-- Asked on first use (05 §3.4). Not required: the app also runs on devices without them. -->
   <uses-permission android:name="android.permission.CAMERA" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />

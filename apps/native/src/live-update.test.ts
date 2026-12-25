@@ -48,6 +48,10 @@ const SHELL_CAPABILITIES = [
   "media.audioLevel.v1",
   "media.upload.v1",
   "media.uploadEvents.v1",
+  "location.permission.v1",
+  "location.session.v1",
+  "location.fix.v1",
+  "location.status.v1",
   "packs.v1",
   "courier.v1",
   "ui.native.v1",
@@ -60,6 +64,12 @@ const SHELL_CAPABILITIES = [
 
 /** The tab bar is the iOS shell's; Android has the web layer draw it and sends back events. */
 const PLATFORM_CAPABILITIES = ["nav.v1", "nav.back.v1"];
+
+// TODO(NAT-04a): the iOS shell gets location sharing; then remove this list.
+/** Location sharing is on Android first (NAT-04b). */
+const NOT_YET_ON_IOS = SHELL_CAPABILITIES.filter((id) =>
+  id.startsWith("location.")
+);
 
 describe("the bridge plugin", () => {
   it("is registered by name in both shells", () => {
@@ -77,14 +87,14 @@ describe("the bridge plugin", () => {
 
   it("reports only capabilities the bridge defines, the same in both shells", () => {
     const shells = [
-      { text: read(SWIFT_PLUGIN), own: "nav.v1" },
-      { text: read(KOTLIN_PLUGIN), own: "nav.back.v1" },
+      { text: read(SWIFT_PLUGIN), own: "nav.v1", missing: NOT_YET_ON_IOS },
+      { text: read(KOTLIN_PLUGIN), own: "nav.back.v1", missing: [] },
     ];
-    for (const { text, own } of shells) {
+    for (const { text, own, missing } of shells) {
       const ids = [...text.matchAll(/"([a-zA-Z]+(?:\.[a-zA-Z]+)*\.v\d+)"/g)]
         .map((m) => m[1]!);
       expect(ids.filter((id) => !PLATFORM_CAPABILITIES.includes(id))).toEqual(
-        SHELL_CAPABILITIES,
+        SHELL_CAPABILITIES.filter((id) => !missing.includes(id)),
       );
       expect(ids.filter((id) => PLATFORM_CAPABILITIES.includes(id))).toEqual([
         own,

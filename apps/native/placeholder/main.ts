@@ -7,6 +7,7 @@ import { startNative, tapRoute } from "@jetlag/client";
 import type { InstantString, JetlagBridge } from "@jetlag/bridge";
 import { runCourierCheck } from "./courier-check.ts";
 import { runDiagnosticsCheck } from "./diagnostics-check.ts";
+import { runLocationCheck } from "./location-check.ts";
 import { runMediaCheck } from "./media-check.ts";
 import { runNavCheck } from "./nav-check.ts";
 import { runPackCheck } from "./pack-check.ts";
@@ -20,6 +21,7 @@ declare const __JETLAG_BOOT__: {
   mediaCheck: string | null;
   packCheck: string | null;
   courierCheck: string | null;
+  locationCheck: string | null;
   navCheck: boolean;
   diagnosticsCheck: boolean;
 };
@@ -30,9 +32,10 @@ document.getElementById("variant")!.textContent = config.variant;
 
 // The iOS web view's console can't be read from tools: the pack and courier
 // checks also send their lines to the stand-in server, which prints them.
-const logOrigin = [config.packCheck, config.courierCheck].filter(Boolean).map((
-  url,
-) => new URL(url!).origin)[0];
+const logOrigin = [config.packCheck, config.courierCheck, config.locationCheck]
+  .filter(Boolean).map((
+    url,
+  ) => new URL(url!).origin)[0];
 
 function say(line: string): void {
   const text = `[jetlag ${config.variant}] ${line}`;
@@ -136,6 +139,17 @@ if (result.bridge && config.courierCheck) {
   } catch (error) {
     say(
       `courier check failed: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}
+if (result.bridge && config.locationCheck) {
+  try {
+    await runLocationCheck(result.bridge, config.locationCheck, say);
+  } catch (error) {
+    say(
+      `location check failed: ${
+        error instanceof Error ? error.message : error
+      }`,
     );
   }
 }

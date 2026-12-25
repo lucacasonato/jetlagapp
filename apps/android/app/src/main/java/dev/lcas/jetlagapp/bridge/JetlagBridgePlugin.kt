@@ -18,6 +18,10 @@ import dev.lcas.jetlagapp.MainActivity
 import dev.lcas.jetlagapp.bridge.courier.Courier
 import dev.lcas.jetlagapp.bridge.courier.CourierStatuses
 import dev.lcas.jetlagapp.bridge.courier.CourierStore
+import dev.lcas.jetlagapp.bridge.location.LocationControl
+import dev.lcas.jetlagapp.bridge.location.LocationEvents
+import dev.lcas.jetlagapp.bridge.location.LocationKit
+import dev.lcas.jetlagapp.bridge.location.PermissionMapper
 import dev.lcas.jetlagapp.bridge.media.AudioCapture
 import dev.lcas.jetlagapp.bridge.media.CaptureActivity
 import dev.lcas.jetlagapp.bridge.media.MediaException
@@ -58,6 +62,11 @@ val bridgeJson = Json {
     permissions = [
         Permission(strings = [Manifest.permission.CAMERA], alias = "camera"),
         Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "microphone"),
+        // While in use only (05 §8.1). There is no background location permission.
+        Permission(
+            strings = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION],
+            alias = "location",
+        ),
     ],
 )
 class JetlagBridgePlugin : Plugin() {
@@ -67,6 +76,7 @@ class JetlagBridgePlugin : Plugin() {
     private lateinit var uploads: MediaUploads
     private lateinit var packs: PackDownloads
     private lateinit var courier: Courier
+    private lateinit var locationControl: LocationControl
     private var audio: AudioCapture? = null
 
     override fun load() {
@@ -84,6 +94,9 @@ class JetlagBridgePlugin : Plugin() {
         CourierStore.onFailed = { id, problemCode ->
             notifyListeners("courierFailed", JSObject().put("id", id).put("problemCode", problemCode))
         }
+        locationControl = LocationControl(context)
+        LocationEvents.onFix = { fix -> notifyListeners("locationFix", JSObject(bridgeJson.encodeToString(fix))) }
+        LocationEvents.onStatus = { status -> notifyListeners("locationStatus", JSObject(bridgeJson.encodeToString(status))) }
     }
 
     @PluginMethod
@@ -387,6 +400,75 @@ class JetlagBridgePlugin : Plugin() {
         call.resolve(JSObject(bridgeJson.encodeToString(CourierStatuses(courier.statuses(ids)))))
     }
 
+    // --- Location sharing (05 §8.1) ------------------------------------------
+
+    private fun locationPermission(): LocationPermission {
+        val fine = getPermissionState("location") == PermissionState.GRANTED ||
+            context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val asked = context.getSharedPreferences("jetlag-location-permission", Context.MODE_PRIVATE).getBoolean("asked", false)
+        val canAskAgain = activity != null && androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+            activity,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        )
+        return PermissionMapper.map(fine, coarse, asked, canAskAgain)
+    }
+
+    @PluginMethod
+    fun locationPermissionStatus(call: PluginCall) {
+        call.resolve(JSObject(bridgeJson.encodeToString(locationPermission())))
+    }
+
+    @PluginMethod
+    fun locationRequestPermission(call: PluginCall) {
+        if (locationControl.hasPermission()) return call.resolve(JSObject(bridgeJson.encodeToString(locationPermission())))
+        context.getSharedPreferences("jetlag-location-permission", Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply()
+        requestPermissionForAlias("location", call, "locationPermissionResult")
+    }
+
+    @PermissionCallback
+    private fun locationPermissionResult(call: PluginCall) {
+        call.resolve(JSObject(bridgeJson.encodeToString(locationPermission())))
+    }
+
+    @PluginMethod
+    fun locationStartSession(call: PluginCall) {
+        val config = decode<LocationSessionConfig>(call, "config") ?: return
+        onUi(call) {
+            try {
+                locationControl.start(config)
+                call.resolve()
+            } catch (e: MediaException) {
+                call.reject(e)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun locationUpdateSession(call: PluginCall) {
+        val patch = decode<LocationSessionConfigPatch>(call, "patch") ?: return
+        onUi(call) {
+            try {
+                locationControl.update(patch)
+                call.resolve()
+            } catch (e: MediaException) {
+                call.reject(e)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun locationStopSession(call: PluginCall) {
+        locationControl.stop()
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun locationGetStatus(call: PluginCall) {
+        worker.execute { call.resolve(JSObject(bridgeJson.encodeToString(LocationKit.of(context).status()))) }
+    }
+
     // --- Navigation chrome, dialogs and share (05 §1.4) ----------------------
     // Tabs are drawn by the web layer on Android; the shell sends back events.
 
@@ -546,6 +628,11 @@ object NativeCapabilities {
         "media.audioLevel.v1",
         "media.upload.v1",
         "media.uploadEvents.v1",
+        // Location sharing: a `location` foreground service with a local queue and direct uploads (05 §8.1).
+        "location.permission.v1",
+        "location.session.v1",
+        "location.fix.v1",
+        "location.status.v1",
         // Offline map packs (05 §4.6.6) and the deadline courier (05 §4.6.4).
         "packs.v1",
         "courier.v1",

@@ -18,4 +18,5 @@ ext {
     firebaseBomVersion = '34.19.0'
     cameraxVersion = '1.7.0'
     workVersion = '2.12.0'
+    playServicesLocationVersion = '21.3.0'
 }
