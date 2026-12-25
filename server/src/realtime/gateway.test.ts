@@ -654,6 +654,31 @@ Deno.test("revoking a session or a user closes their sockets with 4403", async (
   await h.stop();
 });
 
+Deno.test("a frame for an account reaches that account's sockets only, whatever game they follow", async () => {
+  const h = await harness();
+  const cy = await subscribed(h, "cy");
+  const cyOther = await h.connect("cy");
+  const di = await subscribed(h, "di");
+  const unauthenticated = h.open();
+  cy.take();
+  cyOther.take();
+  di.take();
+  const frame: ServerFrame = {
+    t: "mapBuild",
+    mapId: "map_1",
+    buildId: "mbd_1",
+    seq: 3,
+    at: "2026-12-22T18:11:00.123Z",
+    event: { type: "step.started", step: "clip", index: 3, count: 8 },
+  };
+  h.gateway.publishToUser("usr_cy", frame);
+  assertEquals(cy.take(), [frame]);
+  assertEquals(cyOther.take(), [frame]);
+  assertEquals(di.take(), []);
+  assertEquals(unauthenticated.take(), []);
+  await h.stop();
+});
+
 // -- drain and backpressure -----------------------------------------------------------
 
 Deno.test("drain tells every socket, including ones that connect later", async () => {

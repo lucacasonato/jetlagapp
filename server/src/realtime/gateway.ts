@@ -245,6 +245,20 @@ export class RealtimeGateway {
     for (const conn of this.#conns) conn.clearLocations(gameId);
   }
 
+  /**
+   * Sends a frame to every socket of one account, whatever game it follows
+   * (the per-user channel, 05 §4.4). The caller says which account is
+   * entitled to the frame; sockets of other accounts get nothing.
+   */
+  publishToUser(userId: string, frame: ServerFrame): void {
+    let text: string | undefined;
+    for (const conn of this.#conns) {
+      if (conn.session?.userId !== userId) continue;
+      text ??= JSON.stringify(frame);
+      conn.sendUserFrame(text);
+    }
+  }
+
   /** Called by connections. */
   index(conn: Connection, session: VerifiedSession): void {
     if (session.deviceId === null) return;
@@ -380,6 +394,12 @@ export class Connection {
 
   #send(frame: ServerFrame): boolean {
     return this.#sendText(JSON.stringify(frame));
+  }
+
+  /** A frame for the account, already encoded. Latest-wins data is dropped under backpressure. */
+  sendUserFrame(text: string): void {
+    if (this.#socket.bufferedAmount > LIMITS.queueBytes / 2) return;
+    this.#sendText(text);
   }
 
   sendDrain(frame: ServerFrame): void {

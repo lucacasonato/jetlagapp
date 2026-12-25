@@ -4,7 +4,11 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Clock } from "@jetlag/time";
 import type { BlobStore } from "../drivers/blob.ts";
 import type { Logger } from "../log.ts";
-import { MapAuthoring, type SandboxRooms } from "./authoring.ts";
+import {
+  type BuildProgress,
+  MapAuthoring,
+  type SandboxRooms,
+} from "./authoring.ts";
 import type { MapBuilds } from "./builds.ts";
 import { MapCuration } from "./curation.ts";
 import { DraftStore } from "./drafts.ts";
@@ -39,6 +43,8 @@ export function createMaps(options: {
   store?: BlobStore;
   /** Creates sandbox rooms. Needed with `builds` and `store`. */
   rooms?: SandboxRooms;
+  /** The relay of `map.build.progress` to the author. */
+  progress?: (userId: string, progress: BuildProgress) => void;
   newId?: () => string;
 }): Maps {
   const { db, clock } = options;
@@ -59,6 +65,7 @@ export function createMaps(options: {
       builds: options.builds,
       store: options.store,
       rooms: options.rooms,
+      ...(options.progress === undefined ? {} : { progress: options.progress }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     })
     : undefined;

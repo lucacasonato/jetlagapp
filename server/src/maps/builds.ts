@@ -20,6 +20,8 @@ export interface BuildRecord {
   result?: BuildSummary;
 }
 
+export type BuildListener = (record: BuildRecord, event: BuildEvent) => void;
+
 export interface MapBuildsOptions {
   client: Pick<PipelineClient, "submit" | "events">;
   logger: Logger;
@@ -31,15 +33,15 @@ export interface MapBuildsOptions {
 
 /**
  * Runs map builds on the pipeline and follows their progress (05 §10.6.1).
- * Records live in memory for now.
- * TODO(MAP-06a): persist to `player_map_versions` and relay the events to the
- * author's editor as `map.build.progress` over the realtime channel.
+ * Records live in memory. `onEvent` hands each event on, for the relay to the
+ * author's editor (`MapAuthoring`).
  */
 export class MapBuilds {
   readonly #options: MapBuildsOptions;
   readonly #records = new Map<string, BuildRecord>();
   readonly #byHash = new Map<string, BuildRecord>();
   readonly #watchers = new Map<string, Promise<void>>();
+  readonly #listeners = new Set<BuildListener>();
 
   constructor(options: MapBuildsOptions) {
     this.#options = options;
@@ -81,6 +83,12 @@ export class MapBuilds {
     return record;
   }
 
+  /** Calls `listener` for every event of every build, after it was recorded. */
+  onEvent(listener: BuildListener): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
   get(buildId: string): BuildRecord | undefined {
     return this.#records.get(buildId);
   }
@@ -102,6 +110,13 @@ export class MapBuilds {
         const last = record.events.at(-1)?.seq ?? 0;
         for await (const event of client.events(record.inputHash, last)) {
           record.events.push(event);
+          for (const listener of this.#listeners) {
+            try {
+              listener(record, event);
+            } catch {
+              // A broken listener must not stop the build's follow-up.
+            }
+          }
           logger.info("map.build.event", {
             buildId: record.buildId,
             seq: event.seq,

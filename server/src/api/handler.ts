@@ -128,6 +128,19 @@ async function readBody(
 }
 
 /** `/v1/rooms/{roomId}` as a matcher for paths. */
+/**
+ * The path a request is fingerprinted under. The two routes that deliver a
+ * game action (`/intents` and the courier's `/courier/intents`) are one
+ * operation and either may arrive first, so one key means one action on both
+ * (05 §4.6.4).
+ */
+export function fingerprintPath(pathname: string): string {
+  return pathname.replace(
+    /^(\/v1\/games\/[^/]+)\/courier\/intents$/,
+    "$1/intents",
+  );
+}
+
 function pathMatcher(httpPath: string): RegExp {
   const source = httpPath.split("/").map((segment) =>
     /^\{\+?[^}]+\}$/.test(segment) ? "[^/]+" : escapeRegExp(segment)
@@ -251,7 +264,7 @@ export function createApiHandler(options: {
         idempotencyKey: request.headers.get("idempotency-key"),
         headers: request.headers,
         fingerprint: body === null ? null : await sha256Hex([
-          `${request.method} ${url.pathname}${url.search}\n`,
+          `${request.method} ${fingerprintPath(url.pathname)}${url.search}\n`,
           body,
         ]),
       },

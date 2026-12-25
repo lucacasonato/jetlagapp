@@ -148,8 +148,10 @@ export async function readyMonacoRoom(
   call: Call,
   people: People,
   mapVersionId: string,
+  settings: Record<string, unknown> = {},
 ): Promise<{ gameId: string; teamA: string; teamB: string }> {
   const created = await ok(call("ada", "POST", "/v1/rooms", {
+    ...settings,
     name: "Monaco",
     mapVersionId,
     size: "S",

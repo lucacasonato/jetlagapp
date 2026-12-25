@@ -6,7 +6,16 @@
 // `main.ts` builds this with the process config. Tests build the same thing
 // with a sim clock and fakes for what is outside (the object stores, the push
 // provider), so what they exercise is what runs.
-import type { PlayEvent, PlayIntent, PlayState } from "@jetlag/rules";
+import { DEFAULT_POSITION_RETENTION_DAYS } from "@jetlag/api";
+import type {
+  GeoFix,
+  Id,
+  MembershipId,
+  PinnedFix,
+  PlayEvent,
+  PlayIntent,
+  PlayState,
+} from "@jetlag/rules";
 import { createAuth, EntitlementService, sessionVerifier } from "./auth/mod.ts";
 import type { Auth } from "./auth/mod.ts";
 import type { Config } from "./config.ts";
@@ -25,6 +34,8 @@ import {
   PlayDefinitions,
 } from "./game/play-games.ts";
 import { playDefinition, revealsOf } from "./game/play.ts";
+import { SystemChecks } from "./game/system-checks.ts";
+import { decodeSettings } from "./rooms/settings.ts";
 import {
   type ExtrasLoader,
   GeoEngine,
@@ -86,6 +97,8 @@ export interface Stack {
   push: PushService;
   mapsStore: BlobStore;
   geo: GeoEngine;
+  /** The end-game and asserted-answer checks that follow a position. */
+  checks: SystemChecks;
   /** What `startServer` takes besides the config and the readiness checks. */
   server: {
     drivers: Drivers;
@@ -100,6 +113,20 @@ export interface Stack {
   };
   /** Stops what `start` started. The runtime is stopped by the drain. */
   stop(): void;
+}
+
+/** How long the room keeps the raw positions after its game ended (05 §8.2). */
+function retentionOf(
+  main: Storage["main"],
+  gameId: string,
+): Temporal.Duration {
+  const row = main.prepare("SELECT settings_json FROM rooms WHERE id = ?").get(
+    gameId,
+  ) as { settings_json: string } | undefined;
+  const days = row === undefined
+    ? DEFAULT_POSITION_RETENTION_DAYS
+    : decodeSettings(row.settings_json).positionRetentionDays;
+  return Temporal.Duration.from({ hours: days * 24 });
 }
 
 export async function buildStack(options: StackOptions): Promise<Stack> {
@@ -147,6 +174,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     rooms?: RoomService | undefined;
     locations?: LocationService;
     gateway?: RealtimeGateway;
+    checks?: SystemChecks;
   } = {};
   const members: MembershipLookup = {
     membershipOf: (gameId, userId) => late.rooms?.membershipOf(gameId, userId),
@@ -197,6 +225,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     },
     notify: (gameId, game, membership, notification) =>
       push.notifyMember(gameId, game, membership, notification),
+    kept: (gameId, membership) => late.checks?.onFix(gameId, membership),
     logger,
   });
   late.locations = locations;
@@ -209,6 +238,8 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     definition: definitions,
     onLoad: (actor) => {
       push.attach(actor, (state) => state.game);
+      // The map version is let go of when the game ends.
+      definitions.attach(actor);
       // Gap detection starts for every game that is loaded: in progress at
       // boot, or loaded later by a request.
       locations.watch(actor.gameId).catch(() => {});
@@ -248,6 +279,20 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
   const catchup = new StreamCatchup({ games: directory, members, streams });
 
   const playGames = runtimePlayGames(games);
+  /** The anchor's newest sample with its accuracy and capture time. */
+  const hiderFix = (gameId: string, state: PlayState): GeoFix | null => {
+    const anchor = state.runs.at(-1)?.anchor;
+    const userId = anchor == null ? undefined : rooms?.userOf(gameId, anchor);
+    const fix = userId === undefined
+      ? undefined
+      : locations.latestFix(gameId, userId);
+    return fix === undefined ? null : {
+      lat: fix.lat,
+      lon: fix.lng,
+      accuracyM: fix.accM,
+      fixAt: fix.at,
+    };
+  };
   const gameApi = new GameApi({
     games: playGames,
     members,
@@ -262,21 +307,38 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
         : locations.usableFix(gameId, userId, at);
       return fix === undefined ? null : { lat: fix.lat, lon: fix.lng };
     },
-    hiderFix: (gameId, state) => {
-      const anchor = state.runs.at(-1)?.anchor;
-      const userId = anchor == null ? undefined : rooms?.userOf(gameId, anchor);
-      const fix = userId === undefined
-        ? undefined
-        : locations.latestFix(gameId, userId);
-      return fix === undefined ? null : {
-        lat: fix.lat,
-        lon: fix.lng,
-        accuracyM: fix.accM,
-        fixAt: fix.at,
-      };
+    hiderFix,
+    resumeFixes: (gameId, state) => {
+      const pinned: PinnedFix[] = [];
+      for (const m of state.game.config.roster.members) {
+        if (m.role !== "player" || state.game.leftMembers.includes(m.id)) {
+          continue;
+        }
+        const userId = rooms?.userOf(gameId, m.id);
+        const fix = userId === undefined
+          ? undefined
+          : locations.latestFix(gameId, userId);
+        // The id names the sample: whose it is and when it was taken.
+        if (fix !== undefined) {
+          pinned.push({
+            membershipId: m.id as MembershipId,
+            fixId: `fix_${m.id}_${fix.at.toString()}` as Id<"Fix">,
+          });
+        }
+      }
+      return pinned;
     },
     onLeft: (gameId, userId) => rooms?.leaveGame(gameId, userId),
   });
+  const checks = new SystemChecks({
+    games: playGames,
+    clock,
+    logger,
+    endGame: (gameId, state, now) =>
+      definitions.endGameReading(gameId, state, now),
+    hiderFix,
+  });
+  late.checks = checks;
 
   const adminGames = new AdminGames({
     db: main,
@@ -313,6 +375,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     clock,
     scheduler,
     logger,
+    retentionOf: (gameId) => retentionOf(main, gameId),
   });
   retention.start();
 
@@ -328,6 +391,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     push,
     mapsStore,
     geo,
+    checks,
     server: {
       drivers,
       auth,

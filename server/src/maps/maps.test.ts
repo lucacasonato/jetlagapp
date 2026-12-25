@@ -11,13 +11,21 @@ import type {
 } from "@jetlag/maps-protocol";
 import type { MapBundle, ValidationEntry } from "@jetlag/geo/format";
 import type { Problem } from "@jetlag/api";
+import { zMapBuildEvent } from "@jetlag/api/realtime";
 import { MemoryBlobStore } from "../drivers/blob.ts";
 import { RoomService } from "../rooms/mod.ts";
 import { createApp } from "../server.ts";
 import { createTestAuth } from "../auth/testing.ts";
 import { buildGoldenMap, publishBundle } from "../geo/testing.ts";
 import { MapBuilds } from "./builds.ts";
-import { applyPatch, createMaps, DraftStore, MAX_UNDO_OPS } from "./mod.ts";
+import {
+  applyPatch,
+  type BuildProgress,
+  createMaps,
+  DraftStore,
+  MAX_UNDO_OPS,
+  progressEventOf,
+} from "./mod.ts";
 
 let counter = 0;
 const key = () =>
@@ -93,7 +101,10 @@ function fakePipeline(
   };
 }
 
-async function setup() {
+async function setup(
+  options: { progress?: (userId: string, progress: BuildProgress) => void } =
+    {},
+) {
   const t = createTestAuth();
   const store = new MemoryBlobStore();
   const golden = await buildGoldenMap();
@@ -135,6 +146,7 @@ async function setup() {
     builds,
     store,
     rooms,
+    ...(options.progress === undefined ? {} : { progress: options.progress }),
   });
   rooms.attachMaps(maps.library);
   const app = createApp({
@@ -734,6 +746,77 @@ Deno.test("publishing needs a succeeded build of the current draft and a changel
   };
   assertEquals([stored.lifecycle, stored.status], ["current", "ready"]);
   assertEquals(JSON.parse(stored.definition_json).region, "europe/monaco");
+});
+
+Deno.test("the author of a build hears its progress, and nobody else does", async () => {
+  const heard: { userId: string; progress: BuildProgress }[] = [];
+  const s = await setup({
+    progress: (userId, progress) => heard.push({ userId, progress }),
+  });
+  const author = s.user("Author");
+  const other = s.user("Other");
+  const map = await s.readyMap(author);
+  const built = await s.build(author, map.id);
+  assertEquals(built["state"], "succeeded");
+  assert(heard.length >= 2, "the queued and the final event arrived");
+  assert(heard.every((h) => h.userId === author));
+  assert(heard.every((h) => h.userId !== other));
+  for (const { progress } of heard) {
+    assertEquals(progress.mapId, map.id);
+    assertEquals(progress.buildId, built["id"]);
+    // The outcome is read from the builds route, not from the relay.
+    assertEquals("result" in progress.event, false);
+  }
+  const seqs = new Set(heard.map((h) => h.progress.seq));
+  assert(seqs.has(1) && seqs.has(2));
+  assertEquals(
+    heard.find((h) => h.progress.seq === 2)!.progress.event,
+    { type: "job.succeeded" },
+  );
+});
+
+Deno.test("every pipeline event has a wire form without job ids", () => {
+  const base = {
+    seq: 4,
+    at: "2026-12-22T18:11:00.000Z",
+    buildId: "mb_1",
+    inputHash: "a".repeat(64),
+    attempt: 1,
+  } as const;
+  const events: BuildEvent[] = [
+    { ...base, type: "job.queued" },
+    { ...base, type: "step.started", step: "clip", index: 3, count: 8 },
+    {
+      ...base,
+      type: "step.progress",
+      step: "layers",
+      code: "layers.reading",
+      bytes: 10,
+      count: 2,
+    },
+    {
+      ...base,
+      type: "step.finished",
+      step: "clip",
+      cached: true,
+      duration: "PT2S",
+    },
+    {
+      ...base,
+      type: "job.failed",
+      step: "bundle",
+      code: "tool.failed",
+      params: { tool: "tippecanoe" },
+      logId: "log_1",
+    },
+  ];
+  for (const event of events) {
+    const wire = progressEventOf(event);
+    assertEquals(zMapBuildEvent.parse(wire), wire);
+    for (const key of ["seq", "buildId", "inputHash", "attempt", "logId"]) {
+      assertEquals(key in wire, false, key);
+    }
+  }
 });
 
 Deno.test("errors in the validation report block publishing", async () => {

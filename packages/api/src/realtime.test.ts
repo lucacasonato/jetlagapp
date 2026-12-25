@@ -120,6 +120,14 @@ test("server frames of the spec parse", () => {
     { t: "drain", expectedDowntime: "PT45S", reconnectAfter: "PT2S" },
     { t: "reauth" },
     { t: "ack", id: 3 },
+    {
+      t: "mapBuild",
+      mapId: "map_1",
+      buildId: "mbd_1",
+      seq: 4,
+      at: "2026-12-22T18:11:00.123Z",
+      event: { type: "step.started", step: "clip", index: 3, count: 8 },
+    },
     { t: "err", id: 3, code: "auth.forbidden" },
   ];
   for (const frame of frames) {

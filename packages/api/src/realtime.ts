@@ -192,6 +192,49 @@ const zFrameError = z.enum([
 ]);
 export type FrameErrorCode = z.infer<typeof zFrameError>;
 
+/**
+ * What the map pipeline reports about one build (`map.build.progress`, 05
+ * §10.6.1), without the job's own ids and without the result: the editor
+ * fetches the outcome from `GET /v1/maps/{mapId}/builds/{buildId}`. `step` is
+ * a pipeline step name and `code` a machine code the editor renders from the
+ * catalog.
+ */
+export const zMapBuildEvent = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("job.queued") }),
+  z.object({
+    type: z.literal("step.started"),
+    step: z.string(),
+    /** 1-based position of the step and the number of steps. */
+    index: z.int().min(1),
+    count: z.int().min(1),
+  }),
+  z.object({
+    type: z.literal("step.progress"),
+    step: z.string(),
+    code: z.string(),
+    bytes: z.int().min(0).optional(),
+    totalBytes: z.int().min(0).optional(),
+    count: z.int().min(0).optional(),
+  }),
+  z.object({
+    type: z.literal("step.finished"),
+    step: z.string(),
+    cached: z.boolean(),
+    duration: zWireDuration,
+  }),
+  z.object({ type: z.literal("job.succeeded") }),
+  z.object({
+    type: z.literal("job.failed"),
+    step: z.string(),
+    code: z.string(),
+    params: z.record(
+      z.string(),
+      z.union([z.string(), z.number(), z.boolean()]),
+    ),
+  }),
+]);
+export type MapBuildEvent = z.infer<typeof zMapBuildEvent>;
+
 export const zServerFrame = z.discriminatedUnion("t", [
   z.object({
     t: z.literal("welcome"),
@@ -277,6 +320,20 @@ export const zServerFrame = z.discriminatedUnion("t", [
   /** The access token is about to expire: refresh over HTTP and send `auth`. */
   z.object({ t: z.literal("reauth") }),
   z.object({ t: z.literal("ack"), id: z.number().int() }),
+  /**
+   * `map.build.progress`: a map build moved on. It goes to the sockets of the
+   * account that started the build, whatever game they follow, and to no one
+   * else. `buildId` is the id the builds routes use.
+   */
+  z.object({
+    t: z.literal("mapBuild"),
+    mapId: zId,
+    buildId: zId,
+    /** The pipeline's event number: dense per job, repeated after a re-attach. */
+    seq: z.number().int().min(1),
+    at: zWireInstant,
+    event: zMapBuildEvent,
+  }),
   z.object({
     t: z.literal("err"),
     id: z.number().int().optional(),

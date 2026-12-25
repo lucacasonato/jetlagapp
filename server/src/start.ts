@@ -24,7 +24,7 @@ import { Logger } from "./log.ts";
 import { MapBuilds } from "./maps/builds.ts";
 import { JobQueue } from "./media/jobs.ts";
 import { MediaProcessor } from "./media/processor.ts";
-import { createMaps } from "./maps/mod.ts";
+import { type BuildProgress, createMaps } from "./maps/mod.ts";
 import { PollLoop } from "./media/loop.ts";
 import { MediaRetention } from "./media/retention.ts";
 import { FeedReads, StreamMediaAudience } from "./feed/read.ts";
@@ -131,8 +131,7 @@ export function startServer(
     ? pipelineBuilds
     : undefined;
   // Maps, drafts and versions. Builds and publishing also need the pipeline.
-  // TODO(SRV-13 follow-up): the realtime relay of `map.build.progress`. The
-  // gateway only has per-game channels, so it needs a per-user channel first.
+  // The author of a build hears its progress on their sockets (`mapBuild`).
   const maps = options.storage && createMaps({
     db: options.storage.main,
     clock,
@@ -142,6 +141,17 @@ export function startServer(
         builds: pipelineBuilds,
         store: options.mapsStore ?? drivers.blob,
         rooms: options.rooms,
+        ...(options.realtime && {
+          progress: (userId: string, progress: BuildProgress) =>
+            options.realtime!.gateway.publishToUser(userId, {
+              t: "mapBuild",
+              mapId: progress.mapId,
+              buildId: progress.buildId,
+              seq: progress.seq,
+              at: progress.at.toString({ fractionalSecondDigits: 3 }),
+              event: progress.event,
+            }),
+        }),
       }),
   });
   // Rooms ask the library whether a version may be pinned.

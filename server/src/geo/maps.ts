@@ -122,6 +122,11 @@ export class GeoMaps {
       .map(([id]) => id);
   }
 
+  /** How many leases hold a loaded version. */
+  holds(mapVersionId: string): number {
+    return this.#entries.get(mapVersionId)?.refs ?? 0;
+  }
+
   /** The version, loaded on demand and held until the lease is released. */
   async acquire(mapVersionId: string): Promise<MapLease> {
     let entry = this.#entries.get(mapVersionId);
