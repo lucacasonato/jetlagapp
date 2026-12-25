@@ -240,6 +240,7 @@ export function startServer(
       token: config.deployToken,
     },
     readiness: options.readiness,
+    cors: { webOrigins: config.auth?.webOrigins ?? [] },
     mapBuilds,
     ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
     dev: localOnly ? new DevRoutes({ clock, sim: options.sim }) : undefined,

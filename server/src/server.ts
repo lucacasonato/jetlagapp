@@ -12,6 +12,7 @@ import {
   unlimitedRateLimiter,
 } from "./api/mod.ts";
 import { inflateRequest } from "./api/gzip.ts";
+import { type CorsOptions, withCors } from "./cors.ts";
 import type { Auth } from "./auth/mod.ts";
 import type { BlobStore } from "./drivers/blob.ts";
 import type { Logger } from "./log.ts";
@@ -65,6 +66,11 @@ export interface AppOptions {
    * Without it `/v1/ws` does not exist and no game route admits anyone.
    */
   realtime?: { gateway: RealtimeGateway; catchup: StreamCatchup };
+  /**
+   * Origins that may call `/v1` from a browser (05 §4.3). Without it no CORS
+   * header is sent, so browsers refuse cross-origin calls.
+   */
+  cors?: CorsOptions;
   /** Local stack and E2E routes under `/internal/dev/` (`dev.ts`). Never set in production. */
   dev?: DevRoutes | undefined;
   /** Where client error fingerprints go. Defaults to memory. */
@@ -130,9 +136,6 @@ const json = (body: unknown, status = 200): Response =>
     headers: { "content-type": "application/json" },
   });
 
-// TODO: credentialed CORS for the web origin (05 §4.3) is not implemented: the
-// allow-list of `WEB_ORIGINS`, preflight answers, and `Access-Control-Allow-
-// Credentials` for the refresh cookie. Web sign-in needs it. No owner yet.
 export function createApp(options: AppOptions): App {
   const { logger } = options;
   const checks = options.readiness ?? [];
@@ -316,7 +319,13 @@ export function createApp(options: AppOptions): App {
       const response = await options.dev.handle(request);
       if (response) return { route: "dev", response };
     }
-    if (pathname.startsWith("/admin/") && options.deploy?.token) {
+    // Only the gate's own paths. Every other `/admin/` path belongs to the
+    // admin API (roles, step-up, audit), which must stay reachable.
+    if (
+      options.deploy?.token &&
+      (pathname === "/admin/deploy-readiness" ||
+        pathname === "/admin/deploy-pending")
+    ) {
       return await admin(request, pathname);
     }
     if (
@@ -444,7 +453,13 @@ export function createApp(options: AppOptions): App {
         ...(userId === undefined ? {} : { userId }),
       });
     }
-    return response;
+    // Nothing here is a page, so a browser must never guess a type.
+    if (response.status !== 101) {
+      response.headers.set("x-content-type-options", "nosniff");
+    }
+    return options.cors === undefined
+      ? response
+      : withCors(request, response, options.cors);
   }
 
   return {

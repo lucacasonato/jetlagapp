@@ -61,6 +61,13 @@ describe("universal and app links", () => {
   });
 });
 
+describe("Android backups", () => {
+  it("keeps app data (tokens, the offline store, positions) out of backups", () => {
+    const manifest = read("android/app/src/main/AndroidManifest.xml");
+    expect(manifest).toContain('android:allowBackup="false"');
+  });
+});
+
 describe("debug-only local TLS trust", () => {
   it("trusts user CAs only in the Android debug source set", () => {
     expect(read("android/app/src/debug/AndroidManifest.xml")).toContain(

@@ -192,6 +192,32 @@ Deno.test("without a token the admin routes do not exist", async () => {
   await res.body?.cancel();
 });
 
+Deno.test("the gate token takes only the gate's two paths, the rest of /admin is the admin API", async () => {
+  const lines: Record<string, unknown>[] = [];
+  const app = createApp({
+    logger: new Logger({
+      clock: new FakeClock(T0),
+      sink: (line) => lines.push(JSON.parse(line)),
+    }),
+    api: { clock: new FakeClock(T0) },
+    deploy: { state: new DeployState(), games: () => [], token: TOKEN },
+  });
+  // Not a gate path: the API answers (no such route), not the gate.
+  const unknown = await app.handler(admin("/admin/nope"));
+  assertEquals(unknown.status, 404);
+  await unknown.body?.cancel();
+  // A real admin API route: the gate token is no admin session, and the
+  // request is judged by the API's policy rather than the gate.
+  const errors = await app.handler(admin("/admin/errors"));
+  assertEquals(errors.status, 401);
+  await errors.body?.cancel();
+  const routes = lines.filter((l) => l.event === "http.request").map((l) =>
+    l.route
+  );
+  assertEquals(routes.includes("admin.denied"), false);
+  assertEquals(routes.includes("admin.unmatched"), false);
+});
+
 Deno.test("announcing a deploy shows in /v1/server/status until cleared", async () => {
   const { app } = gateApp([], TOKEN);
   const status = async () =>
