@@ -526,6 +526,25 @@ export const themes = {
       },
       "card": {
         "frame": "#F0F0F0",
+        "face": {
+          "field": "#FFFFFF",
+          "ink": "#202F40",
+          "accent": "#DB3135"
+        },
+        "size": {
+          "small": {
+            "field": "#FFBF40",
+            "ink": "#202F40"
+          },
+          "medium": {
+            "field": "#F57A3C",
+            "ink": "#202F40"
+          },
+          "large": {
+            "field": "#BD282C",
+            "ink": "#FFFFFF"
+          }
+        },
         "timeBonus": {
           "field": "#FFBF40",
           "ink": "#202F40"
@@ -1476,6 +1495,25 @@ export const themes = {
       },
       "card": {
         "frame": "#F0F0F0",
+        "face": {
+          "field": "#FFFFFF",
+          "ink": "#202F40",
+          "accent": "#DB3135"
+        },
+        "size": {
+          "small": {
+            "field": "#FFBF40",
+            "ink": "#202F40"
+          },
+          "medium": {
+            "field": "#F57A3C",
+            "ink": "#202F40"
+          },
+          "large": {
+            "field": "#BD282C",
+            "ink": "#FFFFFF"
+          }
+        },
         "timeBonus": {
           "field": "#FFBF40",
           "ink": "#202F40"
@@ -2426,6 +2464,25 @@ export const themes = {
       },
       "card": {
         "frame": "#000000",
+        "face": {
+          "field": "#FFFFFF",
+          "ink": "#202F40",
+          "accent": "#DB3135"
+        },
+        "size": {
+          "small": {
+            "field": "#FFBF40",
+            "ink": "#202F40"
+          },
+          "medium": {
+            "field": "#F57A3C",
+            "ink": "#202F40"
+          },
+          "large": {
+            "field": "#BD282C",
+            "ink": "#FFFFFF"
+          }
+        },
         "timeBonus": {
           "field": "#FFBF40",
           "ink": "#202F40"

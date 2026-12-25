@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="2" stroke-linecap="round"
+  stroke-linejoin="round">
+  <!-- Two cards, the front one with a plus -->
+  <path d="M16 4H6.5A2.5 2.5 0 0 0 4 6.5V16" />
+  <rect x="8" y="8" width="12" height="13" rx="2" />
+  <path d="M14 11.5v6M11 14.5h6" />
+</svg>

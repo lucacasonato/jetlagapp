@@ -4,7 +4,8 @@
   import Counted from "../harness/Counted.svelte";
   import Inline from "../foundations/Inline.svelte";
   import Stack from "../foundations/Stack.svelte";
-  import { STORY_CARDS, storyCard } from "../storydata-cards.ts";
+  import PhoneWidth from "../harness/PhoneWidth.svelte";
+  import { STORY_CARDS, storyCard, storyGermanHand } from "../storydata-cards.ts";
   import HiderCard from "./HiderCard.svelte";
 
   const { Story } = defineMeta({
@@ -31,6 +32,29 @@
       {#each KINDS as id (id)}
         <HiderCard card={storyCard(id)} density="full" />
       {/each}
+    </Inline>
+  {/snippet}
+</Story>
+
+<!-- Every powerup has its own line icon in the hexagon; a time bonus has the clock, a percentage bonus the percent sign. -->
+<Story name="Powerups">
+  {#snippet template()}
+    <Inline gap="400" align="start">
+      {#each [STORY_CARDS.veto, STORY_CARDS.randomize, STORY_CARDS.duplicate, STORY_CARDS.move, STORY_CARDS.drawExpand, STORY_CARDS.discardDraw, STORY_CARDS.timeTrap] as id (id)}
+        <HiderCard card={storyCard(id)} density="full" />
+      {/each}
+    </Inline>
+  {/snippet}
+</Story>
+
+<!-- The back of a card, in each density. -->
+<Story name="Back">
+  {#snippet template()}
+    <Inline gap="400" align="start">
+      <HiderCard state="deck" density="full" />
+      <HiderCard state="deck" density="hand" />
+      <HiderCard state="deck" density="thumb" />
+      <HiderCard state="deck" density="listRow" />
     </Inline>
   {/snippet}
 </Story>
@@ -102,5 +126,18 @@
         />
       {/snippet}
     </Counted>
+  {/snippet}
+</Story>
+
+<!-- German text at the width of a small phone: long words wrap inside the card, nothing is hyphenated. -->
+<Story name="Phone, German" globals={{ look: "ios", locale: "de" }}>
+  {#snippet template()}
+    <PhoneWidth>
+      <Stack gap="400" align="center">
+        {#each storyGermanHand() as card (card.id)}
+          <HiderCard {card} size="medium" density="full" />
+        {/each}
+      </Stack>
+    </PhoneWidth>
   {/snippet}
 </Story>

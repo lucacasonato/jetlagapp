@@ -525,17 +525,21 @@ export { default as HandTray } from "./cards/HandTray.svelte";
 export { default as DeckCounter } from "./cards/DeckCounter.svelte";
 export { default as DiscardPile } from "./cards/DiscardPile.svelte";
 export { default as CardSelectGrid } from "./cards/CardSelectGrid.svelte";
+export { default as CardCarousel } from "./cards/CardCarousel.svelte";
+export { default as FlipCard } from "./cards/FlipCard.svelte";
 export {
   bonusIn,
   bonusTotal,
   type CardAction,
   type CardDensity,
+  type CardGlyph,
   type CardPlayability,
   type CardState,
   type CardView,
   type ConstraintStatus,
   constraintStatus,
   type DiscardConstraint,
+  glyphOfDef,
   type HandLimit,
   overflowOf,
   PLAYABLE,

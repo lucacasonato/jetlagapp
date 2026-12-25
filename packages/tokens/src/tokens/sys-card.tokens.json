@@ -13,6 +13,55 @@
             }
           }
         },
+        "face": {
+          "$description": "The printed card face: white in every theme, navy ink, one red accent (TC O7 layout cues).",
+          "field": {
+            "$type": "color",
+            "$value": "{wp.ref.white}"
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.800}"
+          },
+          "accent": {
+            "$type": "color",
+            "$value": "{wp.ref.red.500}",
+            "$description": "Line-icon accent on the face. Graphics only, never text."
+          }
+        },
+        "size": {
+          "$description": "The S, M and L chips: yellow, orange, red. Same in every theme.",
+          "small": {
+            "field": {
+              "$type": "color",
+              "$value": "{wp.ref.amber.400}"
+            },
+            "ink": {
+              "$type": "color",
+              "$value": "{wp.ref.ink.800}"
+            }
+          },
+          "medium": {
+            "field": {
+              "$type": "color",
+              "$value": "{wp.ref.orange.400}"
+            },
+            "ink": {
+              "$type": "color",
+              "$value": "{wp.ref.ink.800}"
+            }
+          },
+          "large": {
+            "field": {
+              "$type": "color",
+              "$value": "{wp.ref.red.600}"
+            },
+            "ink": {
+              "$type": "color",
+              "$value": "{wp.ref.white}"
+            }
+          }
+        },
         "timeBonus": {
           "field": {
             "$type": "color",

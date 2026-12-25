@@ -2,8 +2,9 @@
   import { defineMeta } from "@storybook/svelte-vite";
   import { cardMessages } from "@jetlag/fixtures/messages";
   import Stack from "../foundations/Stack.svelte";
+  import PhoneWidth from "../harness/PhoneWidth.svelte";
   import { PLAYABLE } from "./cards.ts";
-  import { STORY_CARDS, storyCard, storyHand } from "../storydata-cards.ts";
+  import { STORY_CARDS, storyCard, storyGermanHand, storyHand } from "../storydata-cards.ts";
   import HandDemo from "./HandDemo.svelte";
   import HandTray from "./HandTray.svelte";
 
@@ -59,7 +60,41 @@
   {/snippet}
 </Story>
 
-<!-- The grid and list layouts. -->
+<!-- On a phone the hand is a carousel: one full-size card in the middle, the neighbours peeking, actions under the card, dots and a count below. -->
+<Story name="Phone carousel">
+  {#snippet template()}
+    <PhoneWidth>
+      <HandTray
+        viewer="hider"
+        cards={storyHand("M", 5)}
+        limit={6}
+        playability={{ "hand-2": { playable: false, reason: cardMessages.reason.blocking } }}
+        onPlay={() => {}}
+        onDetails={() => {}}
+      />
+    </PhoneWidth>
+  {/snippet}
+</Story>
+
+<!-- German text at phone width: the long names and texts stay inside the cards. -->
+<Story name="Phone, German" globals={{ look: "ios", locale: "de" }}>
+  {#snippet template()}
+    <PhoneWidth>
+      <HandTray viewer="hider" cards={storyGermanHand()} limit={6} onPlay={() => {}} onDetails={() => {}} />
+    </PhoneWidth>
+  {/snippet}
+</Story>
+
+<!-- A hand that is over the limit, on a phone: the banner and Discard on every card. -->
+<Story name="Phone overflow">
+  {#snippet template()}
+    <PhoneWidth>
+      <HandDemo />
+    </PhoneWidth>
+  {/snippet}
+</Story>
+
+<!-- The grid and list layouts. The grid is a wrapping row at any width. -->
 <Story name="Layouts">
   {#snippet template()}
     <Stack gap="800">

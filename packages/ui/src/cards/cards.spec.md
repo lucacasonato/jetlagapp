@@ -28,9 +28,18 @@ The hider's cards are hider-only (01 §9). The prop shapes enforce it:
 `card` (absent: face-down), `size`, `state`, `density`, `showAllSizes`,
 `reason`, `copyOf`, `actions`, `onPress`, `selectable`.
 
-- Kinds (04 §2.2.5): time bonus (amber, the value of the size large, an S/M/L
-  strip), percentage bonus, powerup (blue, hexagon glyph), curse (navy, red
-  band, boxed casting cost), plain card (grey). The back is the navy badge.
+- Face (TC O7 layout cues from the printed game, drawn with our own icons):
+  white, 5:7, in every theme; the title is all caps in the heaviest weight of
+  the display face (900), the body light (300). Powerup and time bonus: a large
+  line icon in a hexagon outline above the title (`card.<glyph>` from
+  `CardView.glyph`, else the icon of the kind), about half the card wide, with
+  the title right under it. Time bonus: three S/M/L tiles at the foot, each a
+  box in its size colour with the letter on a band and the value below (the
+  game's size filled). Curse and plain card: text, title at the top, the casting
+  cost at the foot. A long word sets the title smaller (down to 60%) rather than
+  break. The edge is a hairline and a soft shadow, not a frame. The back is the
+  navy badge: off-white frame with a navy edge outside it, a thin inner frame
+  line and the hexagon emblem.
 - States: `deck`, `drawn`, `selected` (lift, frame and check), `inHand`,
   `playable`, `notPlayable` (dashed, lock, reason as text), `playing`, `played`,
   `discarded` (plain grey face, dotted frame, a word), `duplicatedAs`. None of
@@ -45,24 +54,44 @@ The hider's cards are hider-only (01 §9). The prop shapes enforce it:
 
 `drawn`, `keep`, `mode` (`normal`, `keepAll`, `searchDeck`), `round`, `stage`
 (`dealing`, `choosing`, `confirming`, `overflow`, `done`, `error`), `handCount`,
-`handLimit`, `selected`, `layout`, `pickBy`, `onConfirm`, `onRetry`, `children`
-(the "Hand full" step).
+`handLimit`, `selected`, `layout` (`auto`, `carousel`, `grid`, `list`),
+`pickBy`, `onConfirm`, `onRetry`, `children` (the "Hand full" step).
 
-Cards deal face-down and flip. With one to keep, tapping another card takes its
-place. With more, a full choice takes no more. Confirm stays off until exactly
-the count is chosen and says how many are missing. The counter is a status
-region. The hand count and limit are counts: no ids of the hand.
+Cards are dealt from above and turn from back to face (`FlipCard`: 3D rotate in
+perspective, lifted off the table while it turns (up and slightly larger, then
+down), transform and opacity only, staggered by position; reduced motion
+cross-fades; the side that faces away is `inert` and hidden from assistive
+technology). The draw is announced once ("You drew ..."). On a phone the cards
+are a `CardCarousel` (below), wider they are a wrapping row. With one to keep,
+tapping another card takes its place. With more, a full choice takes no more.
+Confirm stays off until exactly the count is chosen and says how many are
+missing. The counter is a status region. The hand count and limit are counts: no
+ids of the hand.
 
 ## HandTray (hider)
 
-`cards`, `limit`, `layout` (`fan`, `grid`, `list`), `display` (`docked`,
+`cards`, `limit`, `layout` (`carousel`, `grid`, `list`), `display` (`docked`,
 `expanded`), `size`, `playability`, `bonusTotal`, `onPlay`, `onDiscard`,
 `onDetails`, `onExpand`, `onCollapse`.
 
 Slots show "5 / 6". At the limit they turn to warning. Over it a banner says how
-many to discard and each card offers Discard. Docked, it is a strip with the
-count, the time in hand and a thumbnail per card. The region is named "Hand, 5
-of 6 cards. 42 minutes of time bonuses."
+many to discard and each card offers Discard. On a phone the actions (Play or
+Cast, Discard, Details) act on the card in the middle and sit under the pager,
+the primary one at the end, so no button peeks in with a neighbour. Docked, it
+is a strip with the count, the time in hand and a thumbnail per card. The region
+is named "Hand, 5 of 6 cards. 42 minutes of time bonuses."
+
+## CardCarousel
+
+Used by the picker, the hand and `CardSelectGrid`. Narrow (the width of the
+element, under 40 rem): one full-size card in the middle with the neighbours
+peeking, all cards as tall as the tallest, scroll-snap swiping, small filled
+page dots (up to six cards; more and a count shows instead), a `footer` snippet
+for what acts on the card in the middle, ArrowLeft/Right (mirrored in RTL), Home
+and End. Focus moves with the card. A tap on a card at the side brings it to the
+middle; the next tap acts on it, so a card is read before it is kept. Wide: a
+wrapping row of `hand` cards, no pager. A group "carousel", each card a group
+"Card 2 of 5". `--carousel-bleed` lets it run to the screen edges.
 
 ## DeckCounter, DiscardPile, CardSelectGrid
 
@@ -82,8 +111,13 @@ checks, design sign-off, `reviewed` copy. Specific:
 - `CardDetailSheet`: the full text with the clarification and actions. The hand
   and picker offer `onDetails` but the sheet is not built.
 - Reordering the hand (drag with "Move left/right"). Not built.
-- The card-draw animation is a CSS flip: the 55 fps check on a Pixel 6a class
-  device is open.
+- The card-draw animation (`FlipCard`) is transform and opacity only: the 55 fps
+  check on a Pixel 6a class device is open. Playwright's WebKit draws the 3D
+  turn flat, so the faces switch by opacity at the half turn; check on real
+  Safari.
+- Per-size values inside curse and cost text (the S/M/L chips of the printed
+  cards) need the catalog to give the three values as arguments; today the text
+  holds the value of the game's size.
 - Haptics on select, flip and discard (`@jetlag/bridge`). Not wired.
 - A privacy review of the hider and seeker projections once RULES-12 emits the
   hand-count event (what a seeker may see is a room setting).

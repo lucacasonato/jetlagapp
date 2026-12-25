@@ -3,15 +3,31 @@
 import type { IconName } from "@jetlag/tokens";
 import type { MessagesContext } from "../context/messages.ts";
 import type { MsgRef, TextContent } from "../msg.ts";
-import type { CardKind, CardState, CardView } from "./cards.ts";
+import type { CardGlyph, CardKind, CardState, CardView } from "./cards.ts";
 
 export const KIND_ICONS: Readonly<Record<CardKind, IconName>> = {
   time_bonus: "card.timeBonus",
-  time_bonus_pct: "card.timeBonus",
+  time_bonus_pct: "card.percent",
   powerup: "card.powerup",
   curse: "card.curse",
   neutral: "card.deck",
 };
+
+export const GLYPH_ICONS: Readonly<Record<CardGlyph, IconName>> = {
+  veto: "card.veto",
+  randomize: "card.randomize",
+  duplicate: "card.duplicate",
+  move: "card.move",
+  draw: "card.draw",
+  discardDraw: "card.discardDraw",
+};
+
+/** The line icon on the face of a card: its own glyph, or that of its kind. */
+export function iconOf(card: CardView): IconName {
+  return card.glyph === undefined
+    ? KIND_ICONS[card.kind]
+    : GLYPH_ICONS[card.glyph];
+}
 
 /** The word for a kind, as a reference the messages provider resolves. */
 export function kindRef(kind: CardKind): MsgRef {

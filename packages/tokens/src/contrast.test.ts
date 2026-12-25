@@ -75,6 +75,11 @@ for (
 ) {
   add(`card.${card}.ink`, [`card.${card}.field`], TEXT);
 }
+add("card.face.ink", ["card.face.field"], TEXT);
+add("card.face.accent", ["card.face.field"], LARGE, "line icons: graphics");
+for (const size of ["small", "medium", "large"]) {
+  add(`card.size.${size}.ink`, [`card.size.${size}.field`], TEXT);
+}
 add(
   "card.curse.onBand",
   ["card.curse.band"],

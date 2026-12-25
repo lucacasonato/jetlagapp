@@ -11,12 +11,12 @@
 <script lang="ts">
   import Button from "../actions/Button.svelte";
   import { getGameContext } from "../context/game.ts";
-  import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
   import { type SizeName, sizeName } from "../game/game.ts";
   import type { TextContent } from "../msg.ts";
   import { type CardView, constraintStatus, type DiscardConstraint } from "./cards.ts";
+  import CardCarousel from "./CardCarousel.svelte";
   import HiderCard from "./HiderCard.svelte";
 
   interface Props {
@@ -41,7 +41,6 @@
     disabled = false,
   }: Props = $props();
 
-  const messages = getMessagesContext();
   const game = getGameContext();
   const current = $derived<SizeName>(size ?? (game === undefined ? "medium" : sizeName(game.size)));
   const status = $derived(constraintStatus(cards, selected, constraint, current, discardMe));
@@ -65,6 +64,18 @@
   }
 </script>
 
+{#snippet choice(card: CardView, density: "full" | "hand")}
+  <HiderCard
+    {card}
+    size={current}
+    {density}
+    state={ineligible[card.id] !== undefined ? "notPlayable" : constraint.type === "hand" || selected.includes(card.id) ? "selected" : "drawn"}
+    reason={ineligible[card.id]}
+    selectable={ineligible[card.id] === undefined && constraint.type !== "hand"}
+    onPress={disabled || ineligible[card.id] !== undefined || constraint.type === "hand" ? undefined : () => toggle(card.id)}
+  />
+{/snippet}
+
 <div class="grid" data-state={state}>
   <div class="status" role="status" data-state={state}>
     <Icon name={status.satisfied ? "ui.check" : status.invalid ? "ui.warning" : "card.deck"} size="md" />
@@ -83,21 +94,11 @@
     />
   {/if}
 
-  <ul class="cards" aria-label={messages.resolve({ key: "game.cardSelect.label" })}>
-    {#each cards as card (card.id)}
-      <li>
-        <HiderCard
-          {card}
-          size={current}
-          density="hand"
-          state={ineligible[card.id] !== undefined ? "notPlayable" : constraint.type === "hand" || selected.includes(card.id) ? "selected" : "drawn"}
-          reason={ineligible[card.id]}
-          selectable={ineligible[card.id] === undefined && constraint.type !== "hand"}
-          onPress={disabled || ineligible[card.id] !== undefined || constraint.type === "hand" ? undefined : () => toggle(card.id)}
-        />
-      </li>
-    {/each}
-  </ul>
+  <CardCarousel count={cards.length} label={{ key: "game.cardSelect.label" }}>
+    {#snippet slide(index, carousel)}
+      {@render choice(cards[index]!, carousel ? "full" : "hand")}
+    {/snippet}
+  </CardCarousel>
 </div>
 
 <style>
@@ -127,14 +128,5 @@
     border-style: dashed;
     border-color: var(--wp-sys-status-danger-fg);
     background: var(--wp-sys-status-danger-container);
-  }
-
-  .cards {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wp-space-300);
-    margin: 0;
-    padding: var(--wp-space-300) var(--wp-space-200) 0;
-    list-style: none;
   }
 </style>

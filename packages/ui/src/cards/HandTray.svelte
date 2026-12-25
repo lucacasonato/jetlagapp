@@ -15,7 +15,7 @@
     viewer: "hider";
     cards: readonly CardView[];
     limit: HandLimit;
-    layout?: "fan" | "grid" | "list";
+    layout?: "carousel" | "grid" | "list";
     /** A collapsed strip at the bottom of hider screens, or the open hand. */
     display?: "docked" | "expanded";
     size?: SizeName | undefined;
