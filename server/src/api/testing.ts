@@ -58,6 +58,15 @@ export const testContract = defineContract({
     input: z.object({ value: z.string() }),
     output: z.object({ n: z.number().int() }),
   }),
+  own: route({
+    method: "POST",
+    path: "/v1/test/own",
+    summary: "A write that keeps its own answer",
+    tags: ["test"],
+    policy: { kind: "user", verified: true },
+    ownIdempotency: true,
+    output: z.object({ n: z.number().int() }),
+  }),
   things: {
     create: route({
       method: "POST",
@@ -206,6 +215,7 @@ export function createTestRouter(calls: Calls) {
         throw new Error("secret detail");
       }),
     },
+    own: os.own.handler(() => next()),
     verify: os.verify.handler(() => ({ ok: true as const })),
     rooms: {
       post: os.rooms.post.handler(({ input }) => ({ roomId: input.roomId })),

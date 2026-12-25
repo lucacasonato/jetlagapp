@@ -8,6 +8,7 @@ import type {
 import { minutes } from "@jetlag/time";
 import { instantToDb } from "../db/time.ts";
 import { Logger } from "../log.ts";
+import { MediaStore, type NewMedia } from "../media/store.ts";
 import type { GameActorError } from "./actor.ts";
 import { encodeJson } from "./codec.ts";
 import { gameDefinition } from "./definition.ts";
@@ -209,6 +210,54 @@ Deno.test("overdue timers fire on boot with their scheduled time", async () => {
     assertEquals((await third.runtime.start()).games, 0);
     await third.runtime.stop();
     third.storage.close();
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
+
+function newMedia(id: string, gameId: string | null, at: Temporal.Instant) {
+  return {
+    id,
+    ownerUserId: "usr_owner_gam_1",
+    gameId,
+    purpose: "chat",
+    declaredSha256: "a".repeat(64),
+    declaredThumbSha256: null,
+    mime: "image/jpeg",
+    bytes: 100,
+    bucketKey: `quarantine/${id}`,
+    multipartUploadId: null,
+    partSize: null,
+    createdAt: at,
+  } as NewMedia;
+}
+
+Deno.test("when a game ends its media are due 30 days later (F-04)", async () => {
+  const dir = tempDir();
+  try {
+    const { storage, sim, runtime } = boot(dir, T0);
+    const media = new MediaStore(storage.main);
+    await runtime.start();
+    const actor = (await runtime.actor("gam_1"))!;
+    await actor.submit({ intent: start, userId: "usr_host", actor: HOST });
+    media.insert(newMedia("med_game", "gam_1", T0));
+    media.insert(newMedia("med_avatar", null, T0));
+    // While the game runs nothing is due.
+    assertEquals(media.get("med_game")!.deleteAfter, null);
+
+    // The hard-out ends the game at 12:00 on day 2.
+    await sim.advanceTo(at("2026-12-24T12:00:00Z"));
+    const due = at("2026-12-24T12:00:00Z").add({ hours: 30 * 24 });
+    assertEquals(media.get("med_game")!.deleteAfter?.equals(due), true);
+    assertEquals(media.get("med_avatar")!.deleteAfter, null);
+    assertEquals(media.dueForDeletion(due.subtract({ seconds: 1 }), 10), []);
+    assertEquals(media.dueForDeletion(due, 10), ["med_game"]);
+
+    // A file that arrives after the end gets the same deadline.
+    media.insert(newMedia("med_late", "gam_1", sim.clock.now()));
+    assertEquals(media.get("med_late")!.deleteAfter?.equals(due), true);
+    await runtime.stop();
+    storage.close();
   } finally {
     Deno.removeSync(dir, { recursive: true });
   }

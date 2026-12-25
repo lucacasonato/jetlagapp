@@ -360,7 +360,8 @@ export const INVENTORY: readonly TableRule[] = [
     rows: "delete",
     phase: "job",
     where: BY_DEVICE,
-    reason: "Notifications for the user's devices.",
+    reason:
+      "Notifications for the user's devices. Finished rows are pruned a day after their last retry time.",
   },
   {
     database: "ephemeral",
@@ -635,7 +636,7 @@ export const INVENTORY: readonly TableRule[] = [
     database: "main",
     table: "admin_audit",
     rows: "retain",
-    reason: "Audit of admin actions.",
+    reason: "Audit of admin actions, kept two years, then deleted.",
     columns: {
       ...keep("id, at, kind, details_json", "What an admin did."),
       ...keep("admin_user_id", "Points at the disabled admin row."),

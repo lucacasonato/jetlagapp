@@ -98,6 +98,27 @@ export function adminAudit(
   );
 }
 
+/**
+ * Admin audit rows are kept two years: longer than the security audit,
+ * because they answer who changed what in the operator tools. The period is
+ * the coordinator's decision for SEC-01b; 05 §13 does not state one. It is
+ * recorded in the data inventory.
+ */
+export const ADMIN_AUDIT_RETENTION: Temporal.Duration = Temporal.Duration.from({
+  hours: 2 * 365 * 24,
+});
+
+/** Deletes admin audit rows older than the retention. Returns how many. */
+export function purgeAdminAudit(
+  db: DatabaseSync,
+  now: Temporal.Instant,
+): number {
+  const result = db.prepare("DELETE FROM admin_audit WHERE at < ?").run(
+    instantToDb(now.subtract(ADMIN_AUDIT_RETENTION)),
+  );
+  return Number(result.changes);
+}
+
 /** The `admin_users` id of a user, or `null` if they are not an active admin. */
 export function adminIdOf(db: DatabaseSync, userId: string): string | null {
   const row = db.prepare(

@@ -44,21 +44,32 @@ import {
   SqliteClientErrorStore,
 } from "./telemetry/mod.ts";
 import { SqliteIdempotencyStore } from "./api/idempotency-sqlite.ts";
-import { purgeSecurityAudit } from "./auth/audit.ts";
+import { purgeAdminAudit, purgeSecurityAudit } from "./auth/audit.ts";
+import { PushOutbox } from "./push/outbox.ts";
 import { type Scheduler, SystemScheduler } from "./game/scheduler.ts";
 import { type Sweep, Sweeper } from "./jobs/sweeper.ts";
 import type { App, ReadinessCheck } from "./server.ts";
 
 /** The retention sweeps `startServer` runs, by name (05 §13 P1, P4). */
-export type SweepName = "securityAudit" | "clientErrors" | "idempotency";
+export type SweepName =
+  | "securityAudit"
+  | "adminAudit"
+  | "clientErrors"
+  | "idempotency"
+  | "pushOutbox";
+
+/** Finished push rows are kept this long past their `not_after`, then pruned. */
+const PUSH_OUTBOX_GRACE = Temporal.Duration.from({ hours: 24 });
 
 /** How often each sweep runs when `startServer` is not told otherwise. */
 export const DEFAULT_SWEEP_EVERY: Readonly<
   Record<SweepName, Temporal.Duration>
 > = {
   securityAudit: Temporal.Duration.from({ hours: 6 }),
+  adminAudit: Temporal.Duration.from({ hours: 6 }),
   clientErrors: Temporal.Duration.from({ hours: 6 }),
   idempotency: Temporal.Duration.from({ minutes: 15 }),
+  pushOutbox: Temporal.Duration.from({ hours: 1 }),
 };
 
 export interface RunningServer {
@@ -325,11 +336,17 @@ export function startServer(
   const sweeps: Sweep[] = [];
   if (options.storage && idempotency && errors) {
     const main = options.storage.main;
+    const pushOutbox = new PushOutbox(options.storage.ephemeral);
     sweeps.push(
       {
         name: "security_audit",
         every: every.securityAudit,
         run: () => purgeSecurityAudit(main, clock.now()),
+      },
+      {
+        name: "admin_audit",
+        every: every.adminAudit,
+        run: () => purgeAdminAudit(main, clock.now()),
       },
       {
         name: "client_errors",
@@ -340,6 +357,11 @@ export function startServer(
         name: "idempotency_keys",
         every: every.idempotency,
         run: () => idempotency.purge(clock.now()),
+      },
+      {
+        name: "push_outbox",
+        every: every.pushOutbox,
+        run: () => pushOutbox.prune(clock.now().subtract(PUSH_OUTBOX_GRACE)),
       },
     );
   }

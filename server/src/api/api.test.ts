@@ -427,6 +427,34 @@ Deno.test("writes need an Idempotency-Key that is a UUIDv7", async () => {
   assertEquals(h.calls.count, 0);
 });
 
+Deno.test("a route with its own idempotency needs the key but skips the store", async () => {
+  const h = createHarness();
+  const u = verifiedUser("u1");
+  const missing = await h.call("POST", "/v1/test/own", {
+    principal: u,
+    key: null,
+  });
+  assertEquals((await problemOf(missing)).code, "idempotency.key_missing");
+  const invalid = await h.call("POST", "/v1/test/own", {
+    principal: u,
+    key: "abc",
+  });
+  assertEquals((await problemOf(invalid)).code, "idempotency.key_invalid");
+  assertEquals(h.calls.count, 0);
+
+  // The same key runs the handler again: the handler's record replays it.
+  for (const n of [1, 2]) {
+    const res = await h.call("POST", "/v1/test/own", {
+      principal: u,
+      key: key(85),
+    });
+    assertEquals(res.status, 200);
+    assertEquals(res.headers.get("idempotency-replayed"), null);
+    assertEquals(await res.json(), { n });
+  }
+  assertEquals(h.store.size, 0);
+});
+
 Deno.test("public writes need the key too", async () => {
   const h = createHarness();
   const res = await h.call("POST", "/v1/test/public", {

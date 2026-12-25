@@ -29,6 +29,12 @@ export type RouteMeta = {
    * uploads that are idempotent by content, such as position fixes.
    */
   noIdempotency?: boolean;
+  /**
+   * The route needs an `Idempotency-Key` but does not use the shared store:
+   * its handler keeps the durable answer itself and replays it. Game intents,
+   * whose results live in `intent_results`.
+   */
+  ownIdempotency?: boolean;
   maxBodyBytes?: number;
   /** The output may be `null`, which goes out as `204 No Content`. */
   nullAs204?: boolean;
@@ -104,6 +110,8 @@ export interface RouteDef<
   secretOutput?: boolean;
   /** See `RouteMeta.noIdempotency`. */
   noIdempotency?: boolean;
+  /** See `RouteMeta.ownIdempotency`. */
+  ownIdempotency?: boolean;
   /** Requests with a bigger body get `request.too_large`. Unlimited if unset. */
   maxBodyBytes?: number;
   /** The output is nullable and `null` is answered with `204 No Content`. */
@@ -142,6 +150,7 @@ export function route<
     policy: def.policy,
     ...(def.secretOutput === true ? { secretOutput: true } : {}),
     ...(def.noIdempotency === true ? { noIdempotency: true } : {}),
+    ...(def.ownIdempotency === true ? { ownIdempotency: true } : {}),
     ...(def.maxBodyBytes === undefined
       ? {}
       : { maxBodyBytes: def.maxBodyBytes }),

@@ -179,7 +179,9 @@ export class GameApi {
 
   /**
    * Sends one action to the game. `key` is the `Idempotency-Key`. A repeated
-   * key returns the first outcome.
+   * key returns the first outcome, with the first receipt time: the game's
+   * `intent_results` are the durable answer, whichever route the retry
+   * arrives on. `onReplay` is called when the outcome is a repeat.
    */
   async intent(
     userId: string,
@@ -187,6 +189,7 @@ export class GameApi {
     key: string,
     body: Omit<IntentBody, "gameId">,
     receivedAt: Temporal.Instant,
+    onReplay?: () => void,
   ): Promise<IntentReceipt> {
     const { game, membership, binding } = await this.#open(userId, gameId);
     // System intents are the server's. Chat has its own routes, which check
@@ -251,6 +254,7 @@ export class GameApi {
       });
       throw problem("request.invalid");
     }
+    if (result.replayed) onReplay?.();
     if (!result.ok) throw violation(result.error);
 
     if (body.type === "LeaveGame") this.#o.onLeft?.(gameId, userId);
@@ -264,7 +268,7 @@ export class GameApi {
     return {
       requestId: key,
       accepted: true,
-      receivedAt,
+      receivedAt: result.receivedAt,
       streamSeq: seq === null ? null : { stream, seq },
     };
   }
