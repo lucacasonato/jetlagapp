@@ -22,7 +22,7 @@ import {
   type StepResult,
 } from "@jetlag/rules";
 import type { GameFold } from "../offline/game-sync.ts";
-import { playFold } from "./fold.ts";
+import { playFold, type ViewedPlayEvent } from "./fold.ts";
 
 export interface RulesHostOptions {
   /** The official stations of the pinned map version. */
@@ -36,7 +36,7 @@ export interface RulesHost {
   /** The fold for `LocalStore.game`. */
   fold(options: { game: string; initial: () => PlayState }): GameFold<
     PlayState,
-    PlayEvent
+    ViewedPlayEvent
   >;
   /**
    * Every question of the room's size, with its repeat count and, if it cannot

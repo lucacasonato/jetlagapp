@@ -2,8 +2,9 @@
 //
 // A viewer's cached stream items are decoded into rules events and folded with
 // the same `evolve` the server folds with. The state is therefore what the
-// rules say this viewer can know: redacted items fold as redacted, and nothing
-// the viewer was not sent is invented.
+// rules say this viewer can know: full and revealed items go through `evolve`,
+// redacted ones through `evolveRedacted` (which only learns what they state),
+// and nothing the viewer was not sent is invented.
 import type { StreamItem } from "@jetlag/api/realtime";
 import {
   type DomainEvent,
@@ -15,12 +16,16 @@ import {
   type PlayState,
 } from "@jetlag/rules";
 import type { GameFold } from "../offline/game-sync.ts";
+import { evolveHeld, evolveRedacted } from "./redacted.ts";
 import { reviveWire } from "./revive.ts";
 
 /** The event types the play machine folds. Others in a stream (chat, markers) are not state. */
 export const PLAY_EVENT_TYPES: ReadonlySet<string> = new Set(
   Object.keys(gameVisibility.rules),
 );
+
+/** A play event and how this viewer was sent it (`StreamItem.view`). */
+export type ViewedPlayEvent = PlayEvent & { view: StreamItem["view"] };
 
 export interface PlayFoldOptions {
   /** The game's id. */
@@ -35,7 +40,7 @@ export interface PlayFoldOptions {
 export function decodePlayEvent(
   game: string,
   item: StreamItem,
-): PlayEvent | undefined {
+): ViewedPlayEvent | undefined {
   if (!PLAY_EVENT_TYPES.has(item.type)) return undefined;
   const event: DomainEvent = {
     seq: item.seq,
@@ -48,16 +53,20 @@ export function decodePlayEvent(
     visibility: "public",
     ...(item.runId === undefined ? {} : { runId: item.runId as Id<"Run"> }),
   };
-  return event as PlayEvent;
+  return { ...event, view: item.view } as ViewedPlayEvent;
 }
 
 /** The `GameFold` for `GameSync` and `LocalStore.game`. */
 export function playFold(
   options: PlayFoldOptions,
-): GameFold<PlayState, PlayEvent> {
+): GameFold<PlayState, ViewedPlayEvent> {
+  const { evolve } = options.machine;
   return {
     initial: options.initial,
-    evolve: (state, event) => options.machine.evolve(state, event),
+    evolve: (state, event) =>
+      event.view === "redacted"
+        ? evolveRedacted(state, event, evolve)
+        : evolveHeld(state, event, evolve),
     decode: (item) => decodePlayEvent(options.game, item),
   };
 }

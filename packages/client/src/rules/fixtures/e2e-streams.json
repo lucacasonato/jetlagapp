@@ -1,0 +1,2249 @@
+{
+  "initial": {
+    "game": {
+      "config": {
+        "roster": {
+          "teams": ["tem_GCeYuaAJkd-HkOQSUTB4sQ", "tem_SBcPMfwrlR95D3GTy3jwpA"],
+          "members": [
+            {
+              "id": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+              "teamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ",
+              "role": "player",
+              "isHost": false
+            },
+            {
+              "id": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+              "teamId": "tem_SBcPMfwrlR95D3GTy3jwpA",
+              "role": "player",
+              "isHost": false
+            },
+            {
+              "id": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+              "teamId": "tem_SBcPMfwrlR95D3GTy3jwpA",
+              "role": "player",
+              "isHost": false
+            },
+            {
+              "id": "mbr_yWuMcubGQewinbi67E4osA",
+              "teamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ",
+              "role": "player",
+              "isHost": true
+            }
+          ]
+        },
+        "timeZone": "Europe/Monaco",
+        "schedule": [],
+        "hardOutAt": null,
+        "hardOutRunPolicy": "score_as_found"
+      },
+      "status": "lobby",
+      "startedAt": null,
+      "endedAt": null,
+      "endReason": null,
+      "hidingOrder": [],
+      "hiderTeamId": null,
+      "leftMembers": [],
+      "pauses": [],
+      "rests": [],
+      "days": [],
+      "dayStart": null
+    },
+    "settings": {
+      "size": "S",
+      "units": "metric",
+      "rotations": 1,
+      "planningAutoStart": true,
+      "announceEndGameToSeekers": false,
+      "randomizeIncludesCustomRadar": false,
+      "diceMode": "either"
+    },
+    "runs": [],
+    "corrections": {
+      "corrections": [],
+      "disputes": [],
+      "superseded": {},
+      "clockAdjustments": {}
+    },
+    "feed": {
+      "count": 0,
+      "messages": {},
+      "reads": {},
+      "media": {},
+      "ready": []
+    }
+  },
+  "streams": {
+    "hider_team": [
+      {
+        "seq": 1,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "GameStarted",
+        "view": "full",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "hidingOrder": [
+            "tem_SBcPMfwrlR95D3GTy3jwpA",
+            "tem_GCeYuaAJkd-HkOQSUTB4sQ"
+          ],
+          "rngSeedCommitment": "ed4fad3a53f991ef2b504d9a7ac098739fdd3c0fc1672e974d97e6082f381cff",
+          "plannedEndAt": null
+        }
+      },
+      {
+        "seq": 2,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "RunPlanningStarted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "runIndex": 0,
+          "rotation": 0,
+          "hiderTeamId": "tem_SBcPMfwrlR95D3GTy3jwpA",
+          "startLocation": null,
+          "planningLimit": "PT10M"
+        }
+      },
+      {
+        "seq": 3,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "DeckShuffled",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "drawPileSize": 4 }
+      },
+      {
+        "seq": 4,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "HidingPeriodStarted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": { "duration": "PT30M", "trigger": "hider" }
+      },
+      {
+        "seq": 5,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "HiderStationDeclared",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "stationId": "st_91d8c099d397",
+          "declaredBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "farFromAnchor": null,
+          "auditFlagged": null,
+          "anchorDistanceMeters": null
+        }
+      },
+      {
+        "seq": 6,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "LocationAnchorChanged",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": { "membershipId": "mbr_zaSz9AeANN5z2t0hJjD8Fg" }
+      },
+      {
+        "seq": 7,
+        "at": "2026-12-24T10:30:00.000Z",
+        "type": "HidingPeriodEnded",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "timer",
+        "data": {}
+      },
+      {
+        "seq": 8,
+        "at": "2026-12-24T10:30:00.000Z",
+        "type": "ZoneChanged",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "timer",
+        "data": {
+          "validFrom": "2026-12-24T10:30:00.000Z",
+          "stationId": "st_91d8c099d397",
+          "center": { "lat": 43.724849, "lon": 7.409146 },
+          "baseRadius": {
+            "imperial": { "unit": "mi", "value": 0.25 },
+            "metric": { "unit": "m", "value": 500 }
+          },
+          "radiusFactor": 1,
+          "cause": "hiding_period_end"
+        }
+      },
+      {
+        "seq": 9,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAsked",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q1",
+          "catalogId": "radar.r1",
+          "category": "radar",
+          "answerSource": "computed",
+          "askedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "askLocation": {
+            "lat": 43.7396,
+            "lon": 7.4276,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "askLocationManual": false,
+          "customRadius": null,
+          "thermometer": null,
+          "routePattern": null,
+          "transitOverride": false,
+          "seekerSideFacts": { "kind": "radar", "radiusCm": 50000 },
+          "repetition": 1,
+          "replacedQuestionId": null,
+          "tricksterWindow": null,
+          "deadline": "PT5M"
+        }
+      },
+      {
+        "seq": 10,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "AnswerComputed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q1",
+          "computationId": "run-1-q1-c1",
+          "status": "location_stale",
+          "hiderFix": {
+            "lat": 43.7295123,
+            "lon": 7.4165456,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:00:00.000Z"
+          },
+          "answer": null,
+          "borderline": false,
+          "trace": null
+        }
+      },
+      {
+        "seq": 11,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "AnswerComputed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q1",
+          "computationId": "run-1-q1-c2",
+          "status": "ok",
+          "hiderFix": {
+            "lat": 43.7295123,
+            "lon": 7.4165456,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "answer": { "kind": "no" },
+          "borderline": false,
+          "trace": {
+            "explanation": {
+              "kind": "radar",
+              "distanceCm": 143155,
+              "radiusCm": 50000
+            },
+            "marginCm": 93155
+          }
+        }
+      },
+      {
+        "seq": 12,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswered",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q1",
+          "answer": { "kind": "no" },
+          "publicProvenance": "computed",
+          "late": false,
+          "receivedAt": "2026-12-24T10:31:00.000Z",
+          "overdueSince": null
+        }
+      },
+      {
+        "seq": 13,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswerProvenance",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q1",
+          "provenance": "computed",
+          "computationId": "run-1-q1-c2",
+          "answerFix": {
+            "lat": 43.7295123,
+            "lon": 7.4165456,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "clientAnswerDiffered": false,
+          "computedAnswer": null,
+          "tricksterInstance": null,
+          "sentBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "clientCreatedAt": null
+        }
+      },
+      {
+        "seq": 14,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionRewardEarned",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q1",
+          "category": "radar",
+          "repetition": 1,
+          "steps": [{ "draw": 2, "keep": 1 }],
+          "soothsayerFactor": 1,
+          "chaliceBonusDraw": 0
+        }
+      },
+      {
+        "seq": 15,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RewardPlanned",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {
+          "questionId": "run-1-q1",
+          "steps": [
+            {
+              "source": {
+                "kind": "question",
+                "questionId": "run-1-q1",
+                "repetition": 1,
+                "multiplierStep": 1
+              },
+              "draw": 2,
+              "keep": 1,
+              "sequenceIndex": 1,
+              "sequenceLength": 1,
+              "pickWindow": null
+            }
+          ],
+          "skipped": null,
+          "chaliceConsumed": false
+        }
+      },
+      {
+        "seq": 16,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferCreated",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {
+          "offerId": "offer-1",
+          "source": {
+            "kind": "question",
+            "questionId": "run-1-q1",
+            "repetition": 1,
+            "multiplierStep": 1
+          },
+          "revealed": [
+            { "id": "run-1:card-3", "defId": "curse_urban_explorer" },
+            { "id": "run-1:card-4", "defId": "curse_right_turn" }
+          ],
+          "keep": 1,
+          "sequenceIndex": 1,
+          "sequenceLength": 1,
+          "pickBy": null
+        }
+      },
+      {
+        "seq": 17,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferResolved",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "offerId": "offer-1",
+          "kept": ["run-1:card-4"],
+          "discarded": ["run-1:card-3"],
+          "castNow": [],
+          "handSize": 1,
+          "auto": false
+        }
+      },
+      {
+        "seq": 18,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionClosed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": { "questionId": "run-1-q1" }
+      },
+      {
+        "seq": 19,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAsked",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q2",
+          "catalogId": "radar.r2",
+          "category": "radar",
+          "answerSource": "computed",
+          "askedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "askLocation": {
+            "lat": 43.7396,
+            "lon": 7.4276,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "askLocationManual": false,
+          "customRadius": null,
+          "thermometer": null,
+          "routePattern": null,
+          "transitOverride": false,
+          "seekerSideFacts": { "kind": "radar", "radiusCm": 100000 },
+          "repetition": 1,
+          "replacedQuestionId": null,
+          "tricksterWindow": null,
+          "deadline": "PT5M"
+        }
+      },
+      {
+        "seq": 20,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "AnswerComputed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q2",
+          "computationId": "run-1-q2-c1",
+          "status": "location_stale",
+          "hiderFix": {
+            "lat": 43.7295123,
+            "lon": 7.4165456,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:00:00.000Z"
+          },
+          "answer": null,
+          "borderline": false,
+          "trace": null
+        }
+      },
+      {
+        "seq": 21,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "AnswerComputed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q2",
+          "computationId": "run-1-q2-c2",
+          "status": "ok",
+          "hiderFix": {
+            "lat": 43.7295123,
+            "lon": 7.4165456,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "answer": { "kind": "no" },
+          "borderline": false,
+          "trace": {
+            "explanation": {
+              "kind": "radar",
+              "distanceCm": 143155,
+              "radiusCm": 100000
+            },
+            "marginCm": 43155
+          }
+        }
+      },
+      {
+        "seq": 22,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswered",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q2",
+          "answer": { "kind": "no" },
+          "publicProvenance": "computed",
+          "late": false,
+          "receivedAt": "2026-12-24T10:31:00.000Z",
+          "overdueSince": null
+        }
+      },
+      {
+        "seq": 23,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswerProvenance",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q2",
+          "provenance": "computed",
+          "computationId": "run-1-q2-c2",
+          "answerFix": {
+            "lat": 43.7295123,
+            "lon": 7.4165456,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "clientAnswerDiffered": false,
+          "computedAnswer": null,
+          "tricksterInstance": null,
+          "sentBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "clientCreatedAt": null
+        }
+      },
+      {
+        "seq": 24,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionRewardEarned",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q2",
+          "category": "radar",
+          "repetition": 1,
+          "steps": [{ "draw": 2, "keep": 1 }],
+          "soothsayerFactor": 1,
+          "chaliceBonusDraw": 0
+        }
+      },
+      {
+        "seq": 25,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RewardPlanned",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {
+          "questionId": "run-1-q2",
+          "steps": [
+            {
+              "source": {
+                "kind": "question",
+                "questionId": "run-1-q2",
+                "repetition": 1,
+                "multiplierStep": 1
+              },
+              "draw": 2,
+              "keep": 1,
+              "sequenceIndex": 1,
+              "sequenceLength": 1,
+              "pickWindow": null
+            }
+          ],
+          "skipped": null,
+          "chaliceConsumed": false
+        }
+      },
+      {
+        "seq": 26,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferCreated",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {
+          "offerId": "offer-2",
+          "source": {
+            "kind": "question",
+            "questionId": "run-1-q2",
+            "repetition": 1,
+            "multiplierStep": 1
+          },
+          "revealed": [
+            { "id": "run-1:card-1", "defId": "curse_overflowing_chalice" },
+            { "id": "run-1:card-2", "defId": "curse_jammed_door" }
+          ],
+          "keep": 1,
+          "sequenceIndex": 1,
+          "sequenceLength": 1,
+          "pickBy": null
+        }
+      },
+      {
+        "seq": 27,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferResolved",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "offerId": "offer-2",
+          "kept": ["run-1:card-1"],
+          "discarded": ["run-1:card-2"],
+          "castNow": [],
+          "handSize": 2,
+          "auto": false
+        }
+      },
+      {
+        "seq": 28,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionClosed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": { "questionId": "run-1-q2" }
+      },
+      {
+        "seq": 29,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CardsDiscarded",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "cardIds": ["run-1:card-1"],
+          "reason": "cost",
+          "to": "discard",
+          "handSize": 1
+        }
+      },
+      {
+        "seq": 30,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CardsDiscarded",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "cardIds": ["run-1:card-4"],
+          "reason": "curse",
+          "to": "in_play",
+          "handSize": 0
+        }
+      },
+      {
+        "seq": 31,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CurseCast",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "curseId": "run-1-curse-1",
+          "cardId": "run-1:card-4",
+          "defId": "curse_right_turn",
+          "params": {},
+          "cost": {
+            "evidence": [],
+            "record": null,
+            "dice": null,
+            "conditions": [],
+            "costTimer": null
+          },
+          "serverDie": false,
+          "forfeit": false,
+          "gate": null,
+          "timed": {
+            "timer": {
+              "startedAt": "2026-12-24T10:31:00.000Z",
+              "duration": "PT20M"
+            },
+            "ruleId": "right_turn_only",
+            "cooldown": null,
+            "expired": false
+          },
+          "constraint": null,
+          "autoClear": null,
+          "watch": null,
+          "persistent": false,
+          "subgame": null,
+          "special": null
+        }
+      },
+      {
+        "seq": 32,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderFoundClaimed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "claimantId": "mbr_yWuMcubGQewinbi67E4osA",
+          "claimantSide": "seeker_side"
+        }
+      },
+      {
+        "seq": 33,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderFoundConfirmed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "confirmedBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "via": "other_side"
+        }
+      },
+      {
+        "seq": 34,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunScored",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {
+          "score": {
+            "hiderClock": "PT1M",
+            "seventhSeal": "PT0S",
+            "base": "PT1M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT1M",
+            "computedAt": "2026-12-24T10:31:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 1
+        }
+      },
+      {
+        "seq": 35,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunRevealed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {}
+      },
+      {
+        "seq": 36,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderTeamAssigned",
+        "view": "full",
+        "actor": "system",
+        "data": { "teamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ" }
+      },
+      {
+        "seq": 37,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunPlanningStarted",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "system",
+        "data": {
+          "runIndex": 1,
+          "rotation": 0,
+          "hiderTeamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ",
+          "startLocation": null,
+          "planningLimit": "PT10M"
+        }
+      },
+      {
+        "seq": 38,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DeckShuffled",
+        "view": "redacted",
+        "runId": "run-2",
+        "data": { "drawPileSize": 4 }
+      },
+      {
+        "seq": 39,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HidingPeriodStarted",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": { "duration": "PT30M", "trigger": "hider" }
+      },
+      {
+        "seq": 40,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderStationDeclared",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "stationId": "st_eefdfc2b3fde",
+          "declaredBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "farFromAnchor": null,
+          "auditFlagged": null,
+          "anchorDistanceMeters": null
+        }
+      },
+      {
+        "seq": 41,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "LocationAnchorChanged",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": { "membershipId": "mbr_yWuMcubGQewinbi67E4osA" }
+      },
+      {
+        "seq": 42,
+        "at": "2026-12-24T10:36:00.000Z",
+        "type": "RunScoreFinalized",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "timer",
+        "data": { "version": 1 }
+      },
+      {
+        "seq": 43,
+        "at": "2026-12-24T11:01:00.000Z",
+        "type": "HidingPeriodEnded",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "timer",
+        "data": {}
+      },
+      {
+        "seq": 44,
+        "at": "2026-12-24T11:01:00.000Z",
+        "type": "ZoneChanged",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "timer",
+        "data": {
+          "validFrom": "2026-12-24T11:01:00.000Z",
+          "stationId": "st_eefdfc2b3fde",
+          "center": { "lat": 43.726497, "lon": 7.411079 },
+          "baseRadius": {
+            "imperial": { "unit": "mi", "value": 0.25 },
+            "metric": { "unit": "m", "value": 500 }
+          },
+          "radiusFactor": 1,
+          "cause": "hiding_period_end"
+        }
+      },
+      {
+        "seq": 45,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionProposed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "correctionId": "correction-1",
+          "kind": "adjust_clock",
+          "proposedBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "runId": "run-1",
+          "targetSeqs": [],
+          "replacements": [
+            {
+              "type": "ClockAdjusted",
+              "runId": "run-1",
+              "payload": {
+                "correctionId": "correction-1",
+                "runId": "run-1",
+                "delta": "PT5M"
+              },
+              "visibility": "public"
+            }
+          ],
+          "reason": "a pause that arrived late",
+          "approvalPolicy": "both_sides",
+          "scope": "public",
+          "disputeId": null
+        }
+      },
+      {
+        "seq": 46,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 47,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_yWuMcubGQewinbi67E4osA",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 48,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 49,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApplied",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+        "data": {
+          "correctionId": "correction-1",
+          "kind": "adjust_clock",
+          "targetSeqs": [],
+          "via": "approvals",
+          "scope": "public",
+          "disputeId": null
+        }
+      },
+      {
+        "seq": 50,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunScored",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {
+          "score": {
+            "hiderClock": "PT6M",
+            "seventhSeal": "PT0S",
+            "base": "PT6M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT6M",
+            "computedAt": "2026-12-24T11:02:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 2
+        }
+      },
+      {
+        "seq": 51,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "MemberLeft",
+        "view": "full",
+        "actor": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+        "data": { "membershipId": "mbr_mfDbvi4Ng-vsNcx3oxdSQw" }
+      },
+      {
+        "seq": 52,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "HiderFoundClaimed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "claimantId": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "claimantSide": "seeker_side"
+        }
+      },
+      {
+        "seq": 53,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "HiderFoundConfirmed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "confirmedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "via": "other_side"
+        }
+      },
+      {
+        "seq": 54,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunScored",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "system",
+        "data": {
+          "score": {
+            "hiderClock": "PT1M",
+            "seventhSeal": "PT0S",
+            "base": "PT1M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT1M",
+            "computedAt": "2026-12-24T11:02:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 1
+        }
+      },
+      {
+        "seq": 55,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunRevealed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "system",
+        "data": {}
+      },
+      {
+        "seq": 56,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "GameEnded",
+        "view": "full",
+        "actor": "system",
+        "data": { "reason": "all_runs_complete" }
+      }
+    ],
+    "seeker_side": [
+      {
+        "seq": 1,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "GameStarted",
+        "view": "full",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "hidingOrder": [
+            "tem_SBcPMfwrlR95D3GTy3jwpA",
+            "tem_GCeYuaAJkd-HkOQSUTB4sQ"
+          ],
+          "rngSeedCommitment": "ed4fad3a53f991ef2b504d9a7ac098739fdd3c0fc1672e974d97e6082f381cff",
+          "plannedEndAt": null
+        }
+      },
+      {
+        "seq": 2,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "RunPlanningStarted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "runIndex": 0,
+          "rotation": 0,
+          "hiderTeamId": "tem_SBcPMfwrlR95D3GTy3jwpA",
+          "startLocation": null,
+          "planningLimit": "PT10M"
+        }
+      },
+      {
+        "seq": 3,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "DeckShuffled",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "drawPileSize": 4 }
+      },
+      {
+        "seq": 4,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "HidingPeriodStarted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": { "duration": "PT30M", "trigger": "hider" }
+      },
+      {
+        "seq": 5,
+        "at": "2026-12-24T10:30:00.000Z",
+        "type": "HidingPeriodEnded",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "timer",
+        "data": {}
+      },
+      {
+        "seq": 6,
+        "at": "2026-12-24T10:30:00.000Z",
+        "type": "ZoneChanged",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": {
+          "validFrom": "2026-12-24T10:30:00.000Z",
+          "radiusFactor": 1,
+          "cause": "hiding_period_end"
+        }
+      },
+      {
+        "seq": 7,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAsked",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q1",
+          "catalogId": "radar.r1",
+          "category": "radar",
+          "answerSource": "computed",
+          "askedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "askLocation": {
+            "lat": 43.7396,
+            "lon": 7.4276,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "askLocationManual": false,
+          "customRadius": null,
+          "thermometer": null,
+          "routePattern": null,
+          "transitOverride": false,
+          "seekerSideFacts": { "kind": "radar", "radiusCm": 50000 },
+          "repetition": 1,
+          "replacedQuestionId": null,
+          "tricksterWindow": null,
+          "deadline": "PT5M"
+        }
+      },
+      {
+        "seq": 8,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswered",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q1",
+          "answer": { "kind": "no" },
+          "publicProvenance": "computed",
+          "late": false,
+          "receivedAt": "2026-12-24T10:31:00.000Z",
+          "overdueSince": null
+        }
+      },
+      {
+        "seq": 9,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionRewardEarned",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "questionId": "run-1-q1" }
+      },
+      {
+        "seq": 10,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferResolved",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 1 }
+      },
+      {
+        "seq": 11,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionClosed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": { "questionId": "run-1-q1" }
+      },
+      {
+        "seq": 12,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAsked",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q2",
+          "catalogId": "radar.r2",
+          "category": "radar",
+          "answerSource": "computed",
+          "askedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "askLocation": {
+            "lat": 43.7396,
+            "lon": 7.4276,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "askLocationManual": false,
+          "customRadius": null,
+          "thermometer": null,
+          "routePattern": null,
+          "transitOverride": false,
+          "seekerSideFacts": { "kind": "radar", "radiusCm": 100000 },
+          "repetition": 1,
+          "replacedQuestionId": null,
+          "tricksterWindow": null,
+          "deadline": "PT5M"
+        }
+      },
+      {
+        "seq": 13,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswered",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q2",
+          "answer": { "kind": "no" },
+          "publicProvenance": "computed",
+          "late": false,
+          "receivedAt": "2026-12-24T10:31:00.000Z",
+          "overdueSince": null
+        }
+      },
+      {
+        "seq": 14,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionRewardEarned",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "questionId": "run-1-q2" }
+      },
+      {
+        "seq": 15,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferResolved",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 2 }
+      },
+      {
+        "seq": 16,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionClosed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": { "questionId": "run-1-q2" }
+      },
+      {
+        "seq": 17,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CardsDiscarded",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 1 }
+      },
+      {
+        "seq": 18,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CardsDiscarded",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 0 }
+      },
+      {
+        "seq": 19,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CurseCast",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "curseId": "run-1-curse-1",
+          "cardId": "run-1:card-4",
+          "defId": "curse_right_turn",
+          "params": {},
+          "cost": {
+            "evidence": [],
+            "record": null,
+            "dice": null,
+            "conditions": [],
+            "costTimer": null
+          },
+          "serverDie": false,
+          "forfeit": false,
+          "gate": null,
+          "timed": {
+            "timer": {
+              "startedAt": "2026-12-24T10:31:00.000Z",
+              "duration": "PT20M"
+            },
+            "ruleId": "right_turn_only",
+            "cooldown": null,
+            "expired": false
+          },
+          "constraint": null,
+          "autoClear": null,
+          "watch": null,
+          "persistent": false,
+          "subgame": null,
+          "special": null
+        }
+      },
+      {
+        "seq": 20,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderFoundClaimed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "claimantId": "mbr_yWuMcubGQewinbi67E4osA",
+          "claimantSide": "seeker_side"
+        }
+      },
+      {
+        "seq": 21,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderFoundConfirmed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "confirmedBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "via": "other_side"
+        }
+      },
+      {
+        "seq": 22,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunScored",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "score": {
+            "hiderClock": "PT1M",
+            "seventhSeal": "PT0S",
+            "base": "PT1M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT1M",
+            "computedAt": "2026-12-24T10:31:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 1
+        }
+      },
+      {
+        "seq": 23,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunRevealed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {}
+      },
+      {
+        "seq": 24,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderTeamAssigned",
+        "view": "full",
+        "actor": "system",
+        "data": { "teamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ" }
+      },
+      {
+        "seq": 25,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunPlanningStarted",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "system",
+        "data": {
+          "runIndex": 1,
+          "rotation": 0,
+          "hiderTeamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ",
+          "startLocation": null,
+          "planningLimit": "PT10M"
+        }
+      },
+      {
+        "seq": 26,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DeckShuffled",
+        "view": "redacted",
+        "runId": "run-2",
+        "data": { "drawPileSize": 4 }
+      },
+      {
+        "seq": 27,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HidingPeriodStarted",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": { "duration": "PT30M", "trigger": "hider" }
+      },
+      {
+        "seq": 28,
+        "at": "2026-12-24T10:36:00.000Z",
+        "type": "RunScoreFinalized",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "timer",
+        "data": { "version": 1 }
+      },
+      {
+        "seq": 29,
+        "at": "2026-12-24T11:01:00.000Z",
+        "type": "HidingPeriodEnded",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "timer",
+        "data": {}
+      },
+      {
+        "seq": 30,
+        "at": "2026-12-24T11:01:00.000Z",
+        "type": "ZoneChanged",
+        "view": "redacted",
+        "runId": "run-2",
+        "data": {
+          "validFrom": "2026-12-24T11:01:00.000Z",
+          "radiusFactor": 1,
+          "cause": "hiding_period_end"
+        }
+      },
+      {
+        "seq": 31,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionProposed",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "correctionId": "correction-1",
+          "kind": "adjust_clock",
+          "proposedBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "runId": "run-1",
+          "targetSeqs": [],
+          "replacements": [
+            {
+              "type": "ClockAdjusted",
+              "runId": "run-1",
+              "payload": {
+                "correctionId": "correction-1",
+                "runId": "run-1",
+                "delta": "PT5M"
+              },
+              "visibility": "public"
+            }
+          ],
+          "reason": "a pause that arrived late",
+          "approvalPolicy": "both_sides",
+          "scope": "public",
+          "disputeId": null
+        }
+      },
+      {
+        "seq": 32,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 33,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_yWuMcubGQewinbi67E4osA",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 34,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 35,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApplied",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "correctionId": "correction-1",
+          "kind": "adjust_clock",
+          "targetSeqs": [],
+          "via": "approvals",
+          "scope": "public",
+          "disputeId": null
+        }
+      },
+      {
+        "seq": 36,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunScored",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "score": {
+            "hiderClock": "PT6M",
+            "seventhSeal": "PT0S",
+            "base": "PT6M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT6M",
+            "computedAt": "2026-12-24T11:02:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 2
+        }
+      },
+      {
+        "seq": 37,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "MemberLeft",
+        "view": "full",
+        "actor": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+        "data": { "membershipId": "mbr_mfDbvi4Ng-vsNcx3oxdSQw" }
+      },
+      {
+        "seq": 38,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "HiderFoundClaimed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "claimantId": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "claimantSide": "seeker_side"
+        }
+      },
+      {
+        "seq": 39,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "HiderFoundConfirmed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "confirmedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "via": "other_side"
+        }
+      },
+      {
+        "seq": 40,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunScored",
+        "view": "revealed",
+        "runId": "run-2",
+        "revealedBy": "end_of_run",
+        "data": {
+          "score": {
+            "hiderClock": "PT1M",
+            "seventhSeal": "PT0S",
+            "base": "PT1M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT1M",
+            "computedAt": "2026-12-24T11:02:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 1
+        }
+      },
+      {
+        "seq": 41,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunRevealed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "system",
+        "data": {}
+      },
+      {
+        "seq": 42,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "GameEnded",
+        "view": "full",
+        "actor": "system",
+        "data": { "reason": "all_runs_complete" }
+      }
+    ],
+    "spectator": [
+      {
+        "seq": 1,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "GameStarted",
+        "view": "full",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "hidingOrder": [
+            "tem_SBcPMfwrlR95D3GTy3jwpA",
+            "tem_GCeYuaAJkd-HkOQSUTB4sQ"
+          ],
+          "rngSeedCommitment": "ed4fad3a53f991ef2b504d9a7ac098739fdd3c0fc1672e974d97e6082f381cff",
+          "plannedEndAt": null
+        }
+      },
+      {
+        "seq": 2,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "RunPlanningStarted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "runIndex": 0,
+          "rotation": 0,
+          "hiderTeamId": "tem_SBcPMfwrlR95D3GTy3jwpA",
+          "startLocation": null,
+          "planningLimit": "PT10M"
+        }
+      },
+      {
+        "seq": 3,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "DeckShuffled",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "drawPileSize": 4 }
+      },
+      {
+        "seq": 4,
+        "at": "2026-12-24T10:00:00.000Z",
+        "type": "HidingPeriodStarted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": { "duration": "PT30M", "trigger": "hider" }
+      },
+      {
+        "seq": 5,
+        "at": "2026-12-24T10:30:00.000Z",
+        "type": "HidingPeriodEnded",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "timer",
+        "data": {}
+      },
+      {
+        "seq": 6,
+        "at": "2026-12-24T10:30:00.000Z",
+        "type": "ZoneChanged",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": {
+          "validFrom": "2026-12-24T10:30:00.000Z",
+          "radiusFactor": 1,
+          "cause": "hiding_period_end"
+        }
+      },
+      {
+        "seq": 7,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAsked",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q1",
+          "catalogId": "radar.r1",
+          "category": "radar",
+          "answerSource": "computed",
+          "askedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "askLocation": {
+            "lat": 43.7396,
+            "lon": 7.4276,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "askLocationManual": false,
+          "customRadius": null,
+          "thermometer": null,
+          "routePattern": null,
+          "transitOverride": false,
+          "seekerSideFacts": { "kind": "radar", "radiusCm": 50000 },
+          "repetition": 1,
+          "replacedQuestionId": null,
+          "tricksterWindow": null,
+          "deadline": "PT5M"
+        }
+      },
+      {
+        "seq": 8,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswered",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q1",
+          "answer": { "kind": "no" },
+          "publicProvenance": "computed",
+          "late": false,
+          "receivedAt": "2026-12-24T10:31:00.000Z",
+          "overdueSince": null
+        }
+      },
+      {
+        "seq": 9,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionRewardEarned",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "questionId": "run-1-q1" }
+      },
+      {
+        "seq": 10,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferResolved",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 1 }
+      },
+      {
+        "seq": 11,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionClosed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": { "questionId": "run-1-q1" }
+      },
+      {
+        "seq": 12,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAsked",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "questionId": "run-1-q2",
+          "catalogId": "radar.r2",
+          "category": "radar",
+          "answerSource": "computed",
+          "askedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "askLocation": {
+            "lat": 43.7396,
+            "lon": 7.4276,
+            "accuracyM": 5,
+            "fixAt": "2026-12-24T10:31:00.000Z"
+          },
+          "askLocationManual": false,
+          "customRadius": null,
+          "thermometer": null,
+          "routePattern": null,
+          "transitOverride": false,
+          "seekerSideFacts": { "kind": "radar", "radiusCm": 100000 },
+          "repetition": 1,
+          "replacedQuestionId": null,
+          "tricksterWindow": null,
+          "deadline": "PT5M"
+        }
+      },
+      {
+        "seq": 13,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionAnswered",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "questionId": "run-1-q2",
+          "answer": { "kind": "no" },
+          "publicProvenance": "computed",
+          "late": false,
+          "receivedAt": "2026-12-24T10:31:00.000Z",
+          "overdueSince": null
+        }
+      },
+      {
+        "seq": 14,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionRewardEarned",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "questionId": "run-1-q2" }
+      },
+      {
+        "seq": 15,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DrawOfferResolved",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 2 }
+      },
+      {
+        "seq": 16,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "QuestionClosed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": { "questionId": "run-1-q2" }
+      },
+      {
+        "seq": 17,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CardsDiscarded",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 1 }
+      },
+      {
+        "seq": 18,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CardsDiscarded",
+        "view": "redacted",
+        "runId": "run-1",
+        "data": { "handSize": 0 }
+      },
+      {
+        "seq": 19,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "CurseCast",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "curseId": "run-1-curse-1",
+          "cardId": "run-1:card-4",
+          "defId": "curse_right_turn",
+          "params": {},
+          "cost": {
+            "evidence": [],
+            "record": null,
+            "dice": null,
+            "conditions": [],
+            "costTimer": null
+          },
+          "serverDie": false,
+          "forfeit": false,
+          "gate": null,
+          "timed": {
+            "timer": {
+              "startedAt": "2026-12-24T10:31:00.000Z",
+              "duration": "PT20M"
+            },
+            "ruleId": "right_turn_only",
+            "cooldown": null,
+            "expired": false
+          },
+          "constraint": null,
+          "autoClear": null,
+          "watch": null,
+          "persistent": false,
+          "subgame": null,
+          "special": null
+        }
+      },
+      {
+        "seq": 20,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderFoundClaimed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "claimantId": "mbr_yWuMcubGQewinbi67E4osA",
+          "claimantSide": "seeker_side"
+        }
+      },
+      {
+        "seq": 21,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderFoundConfirmed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "confirmedBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "via": "other_side"
+        }
+      },
+      {
+        "seq": 22,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunScored",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "score": {
+            "hiderClock": "PT1M",
+            "seventhSeal": "PT0S",
+            "base": "PT1M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT1M",
+            "computedAt": "2026-12-24T10:31:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 1
+        }
+      },
+      {
+        "seq": 23,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunRevealed",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "system",
+        "data": {}
+      },
+      {
+        "seq": 24,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HiderTeamAssigned",
+        "view": "full",
+        "actor": "system",
+        "data": { "teamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ" }
+      },
+      {
+        "seq": 25,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "RunPlanningStarted",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "system",
+        "data": {
+          "runIndex": 1,
+          "rotation": 0,
+          "hiderTeamId": "tem_GCeYuaAJkd-HkOQSUTB4sQ",
+          "startLocation": null,
+          "planningLimit": "PT10M"
+        }
+      },
+      {
+        "seq": 26,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "DeckShuffled",
+        "view": "redacted",
+        "runId": "run-2",
+        "data": { "drawPileSize": 4 }
+      },
+      {
+        "seq": 27,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "HidingPeriodStarted",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": { "duration": "PT30M", "trigger": "hider" }
+      },
+      {
+        "seq": 28,
+        "at": "2026-12-24T10:36:00.000Z",
+        "type": "RunScoreFinalized",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "timer",
+        "data": { "version": 1 }
+      },
+      {
+        "seq": 29,
+        "at": "2026-12-24T11:01:00.000Z",
+        "type": "HidingPeriodEnded",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "timer",
+        "data": {}
+      },
+      {
+        "seq": 30,
+        "at": "2026-12-24T11:01:00.000Z",
+        "type": "ZoneChanged",
+        "view": "redacted",
+        "runId": "run-2",
+        "data": {
+          "validFrom": "2026-12-24T11:01:00.000Z",
+          "radiusFactor": 1,
+          "cause": "hiding_period_end"
+        }
+      },
+      {
+        "seq": 31,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionProposed",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "correctionId": "correction-1",
+          "kind": "adjust_clock",
+          "proposedBy": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "runId": "run-1",
+          "targetSeqs": [],
+          "replacements": [
+            {
+              "type": "ClockAdjusted",
+              "runId": "run-1",
+              "payload": {
+                "correctionId": "correction-1",
+                "runId": "run-1",
+                "delta": "PT5M"
+              },
+              "visibility": "public"
+            }
+          ],
+          "reason": "a pause that arrived late",
+          "approvalPolicy": "both_sides",
+          "scope": "public",
+          "disputeId": null
+        }
+      },
+      {
+        "seq": 32,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 33,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_yWuMcubGQewinbi67E4osA",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 34,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApproved",
+        "view": "full",
+        "actor": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+        "data": {
+          "correctionId": "correction-1",
+          "by": "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+          "via": "player"
+        }
+      },
+      {
+        "seq": 35,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "CorrectionApplied",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "correctionId": "correction-1",
+          "kind": "adjust_clock",
+          "targetSeqs": [],
+          "via": "approvals",
+          "scope": "public",
+          "disputeId": null
+        }
+      },
+      {
+        "seq": 36,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunScored",
+        "view": "revealed",
+        "runId": "run-1",
+        "revealedBy": "end_of_run",
+        "data": {
+          "score": {
+            "hiderClock": "PT6M",
+            "seventhSeal": "PT0S",
+            "base": "PT6M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT6M",
+            "computedAt": "2026-12-24T11:02:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 2
+        }
+      },
+      {
+        "seq": 37,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "MemberLeft",
+        "view": "full",
+        "actor": "mbr_mfDbvi4Ng-vsNcx3oxdSQw",
+        "data": { "membershipId": "mbr_mfDbvi4Ng-vsNcx3oxdSQw" }
+      },
+      {
+        "seq": 38,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "HiderFoundClaimed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+        "data": {
+          "claimantId": "mbr_zaSz9AeANN5z2t0hJjD8Fg",
+          "claimantSide": "seeker_side"
+        }
+      },
+      {
+        "seq": 39,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "HiderFoundConfirmed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "confirmedBy": "mbr_yWuMcubGQewinbi67E4osA",
+          "via": "other_side"
+        }
+      },
+      {
+        "seq": 40,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunScored",
+        "view": "revealed",
+        "runId": "run-2",
+        "revealedBy": "end_of_run",
+        "data": {
+          "score": {
+            "hiderClock": "PT1M",
+            "seventhSeal": "PT0S",
+            "base": "PT1M",
+            "handFixed": "PT0S",
+            "handPct": "PT0S",
+            "duplicate": "PT0S",
+            "duplicateAssignments": [],
+            "tinyMultiplier": 1,
+            "handBonus": "PT0S",
+            "awards": "PT0S",
+            "total": "PT1M",
+            "computedAt": "2026-12-24T11:02:00.000Z",
+            "finalizedAt": null
+          },
+          "version": 1
+        }
+      },
+      {
+        "seq": 41,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "RunRevealed",
+        "view": "full",
+        "runId": "run-2",
+        "actor": "system",
+        "data": {}
+      },
+      {
+        "seq": 42,
+        "at": "2026-12-24T11:02:00.000Z",
+        "type": "GameEnded",
+        "view": "full",
+        "actor": "system",
+        "data": { "reason": "all_runs_complete" }
+      }
+    ],
+    "user_private:mbr_0fECNV3MMiGx5HfhKOyfHQ": [
+      {
+        "seq": 1,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "MessagePosted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "messageId": "msg_01924f4e-0000-7000-8000-000000000030",
+          "channel": "seekers",
+          "recipients": [
+            "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+            "mbr_yWuMcubGQewinbi67E4osA"
+          ],
+          "author": "mbr_yWuMcubGQewinbi67E4osA",
+          "body": {
+            "kind": "text",
+            "text": "we think it is the harbour",
+            "blocks": [
+              {
+                "t": "p",
+                "c": [{ "t": "text", "v": "we think it is the harbour" }]
+              }
+            ],
+            "mentions": []
+          },
+          "replyTo": null,
+          "softBlockOverridden": null
+        }
+      }
+    ],
+    "user_private:mbr_yWuMcubGQewinbi67E4osA": [
+      {
+        "seq": 1,
+        "at": "2026-12-24T10:31:00.000Z",
+        "type": "MessagePosted",
+        "view": "full",
+        "runId": "run-1",
+        "actor": "mbr_yWuMcubGQewinbi67E4osA",
+        "data": {
+          "messageId": "msg_01924f4e-0000-7000-8000-000000000030",
+          "channel": "seekers",
+          "recipients": [
+            "mbr_0fECNV3MMiGx5HfhKOyfHQ",
+            "mbr_yWuMcubGQewinbi67E4osA"
+          ],
+          "author": "mbr_yWuMcubGQewinbi67E4osA",
+          "body": {
+            "kind": "text",
+            "text": "we think it is the harbour",
+            "blocks": [
+              {
+                "t": "p",
+                "c": [{ "t": "text", "v": "we think it is the harbour" }]
+              }
+            ],
+            "mentions": []
+          },
+          "replyTo": null,
+          "softBlockOverridden": null
+        }
+      }
+    ]
+  }
+}

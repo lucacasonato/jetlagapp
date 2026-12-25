@@ -1,0 +1,190 @@
+import { gameVisibility, type PlayState } from "@jetlag/rules";
+import { describe, expect, test } from "vitest";
+import { playGame } from "../../../rules/src/sim/play.ts";
+import { createWorld } from "../../../rules/src/sim/world.ts";
+import { playFold } from "./fold.ts";
+import {
+  evolveRedacted,
+  HIDDEN_CARD_DEF,
+  REDACTED_EVENT_TYPES,
+} from "./redacted.ts";
+import { streamOf, undefinedPaths, VIEWERS } from "./testing.ts";
+
+const ids = (cards: readonly { id: string }[]) => cards.map((c) => c.id).sort();
+
+// As in `packages/rules/src/sim`: how many games, and the first seed.
+const GAMES = Number(process.env["RULES_SIM_GAMES"] ?? 40);
+const FROM = Number(process.env["RULES_SIM_FROM"] ?? 1);
+
+describe("redacted items", () => {
+  test("every rule that redacts has a fold for it", () => {
+    const redacting = Object.entries(gameVisibility.rules)
+      .filter(([, rule]) => (rule as { redact?: unknown }).redact !== undefined)
+      .map(([type]) => type)
+      .sort();
+    expect(redacting.length).toBeGreaterThan(15);
+    expect([...REDACTED_EVENT_TYPES].sort()).toEqual(redacting);
+  });
+
+  test("the shapes the simulated games do not reach", () => {
+    const world = createWorld(1);
+    const state = playGame(1).state;
+    const run = state.runs[0]!;
+    const at = (type: string, payload: object) =>
+      ({
+        seq: 1,
+        gameId: "game-1",
+        runId: run.id,
+        type,
+        at: Temporal.Instant.from("2026-12-23T12:00:00Z"),
+        actor: "system",
+        payload,
+        visibility: "public",
+        view: "redacted",
+      }) as never;
+    const evolve = world.machine.evolve;
+    const withDiscards = {
+      ...state,
+      runs: state.runs.map((r) =>
+        r.id === run.id
+          ? {
+            ...r,
+            deck: {
+              ...r.deck,
+              discardPile: [{ id: "c1", defId: "x" }, { id: "c2", defId: "y" }],
+            },
+          }
+          : r
+      ),
+    } as PlayState;
+    const before = withDiscards.runs[0]!.deck;
+    const after = evolveRedacted(
+      withDiscards,
+      at("DiscardPileReshuffled", {}),
+      evolve,
+    ).runs[0]!.deck;
+    expect(after.drawPile.length).toBe(before.drawPile.length + 2);
+    expect(after.discardPile).toEqual([]);
+    expect(after.reshuffles).toBe(before.reshuffles + 1);
+
+    // A type nobody wrote a fold for changes nothing.
+    expect(evolveRedacted(state, at("SomethingNew", { a: 1 }), evolve))
+      .toBe(state);
+    // A hider-team correction is a bare notice: no record to make.
+    expect(
+      evolveRedacted(
+        state,
+        at("CorrectionProposed", {
+          correctionId: "correction-9",
+          scope: "hider_team",
+          approvalPolicy: "both_sides",
+          disputeId: null,
+        }),
+        evolve,
+      ).corrections.corrections,
+    ).toEqual(state.corrections.corrections);
+    // The card and the fix of a Randomize are not sent.
+    const rolled = evolveRedacted(
+      state,
+      at("RandomizeRollRequested", { questionId: "q1", pool: ["a", "b"] }),
+      evolve,
+    ).runs[0]!.randomizePending;
+    expect(rolled).toMatchObject({
+      questionId: "q1",
+      stage: "roll",
+      pool: ["a", "b"],
+      hiderFix: null,
+    });
+    expect(undefinedPaths(rolled)).toEqual([]);
+  });
+
+  test("every viewer's stream of a simulated game folds, whole", () => {
+    const seen = new Set<string>();
+    for (let seed = FROM; seed < FROM + GAMES; seed++) {
+      const world = createWorld(seed);
+      const report = playGame(seed);
+      // What a fold of the whole log gives, event by event. A correction with
+      // targets makes the server re-fold its log, which no stream fold does:
+      // such a game's hands and piles are not compared.
+      const refolded = report.events.some((e) =>
+        e.type === "CorrectionApplied" &&
+        e.payload.targetSeqs.length > 0
+      );
+      let full: PlayState = world.initial;
+      for (const event of report.events) {
+        full = world.machine.evolve(full, event);
+      }
+      for (const viewer of VIEWERS) {
+        const where = `seed ${seed} ${viewer.class}`;
+        const fold = playFold({
+          game: "game-1",
+          initial: () => world.initial,
+          machine: world.machine,
+        });
+        let state: PlayState = fold.initial();
+        for (const item of streamOf(report.events, viewer)) {
+          const event = fold.decode(item, viewer.class);
+          if (event === undefined) continue;
+          state = fold.evolve(state, event);
+          if (item.view === "redacted") seen.add(item.type);
+        }
+        // Nothing the viewer was not sent is a hole in the state.
+        expect(undefinedPaths(state).slice(0, 3), where).toEqual([]);
+        expect(state.game.status, where).toBe(full.game.status);
+        expect(state.runs.map((r) => r.phase), where).toEqual(
+          full.runs.map((r) => r.phase),
+        );
+        // The hider team reads its own hand and knows its draw pile's size.
+        if (viewer.class === "hider_team" && !refolded) {
+          for (const [i, run] of state.runs.entries()) {
+            const want = full.runs[i]!.deck;
+            // Cards picked from the pile by a search come in the order the
+            // hider was shown them, not the pile's.
+            expect(ids(run.deck.hand), `${where} run ${i} hand`).toEqual(
+              ids(want.hand),
+            );
+            expect(run.deck.drawPile.length, `${where} run ${i} pile`).toBe(
+              want.drawPile.length,
+            );
+            // What it does know of the pile is in the pile.
+            const pile = new Set(want.drawPile.map((c) => c.id));
+            for (const card of run.deck.drawPile) {
+              if (card.defId !== HIDDEN_CARD_DEF) {
+                expect(pile.has(card.id), `${where} ${card.id}`).toBe(true);
+              }
+            }
+            // Same cards. The pile's order is not known here.
+            expect(ids(run.deck.discardPile), `${where} run ${i} discard`)
+              .toEqual(ids(want.discardPile));
+          }
+        }
+        // A hand a viewer cannot read is still as big as the hand.
+        if (viewer.class !== "hider_team" && !refolded) {
+          for (const [i, run] of state.runs.entries()) {
+            const hand = run.deck.hand;
+            expect(hand.every((c) => c.defId === HIDDEN_CARD_DEF), where).toBe(
+              true,
+            );
+            expect(hand.length, `${where} run ${i} hand`).toBe(
+              full.runs[i]!.deck.hand.length,
+            );
+          }
+        }
+      }
+    }
+    // The games play the deck, the questions, corrections and scoring.
+    for (
+      const type of [
+        "DeckShuffled",
+        "CardsDrawnDirect",
+        "DrawOfferResolved",
+        "CardsDiscarded",
+        "RunScored",
+        "ZoneChanged",
+        "CorrectionApplied",
+      ]
+    ) {
+      expect(seen.has(type), type).toBe(true);
+    }
+  }, 120_000);
+});
