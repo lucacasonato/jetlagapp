@@ -23,6 +23,7 @@ import {
   bucket,
   defineRailway,
   github,
+  preserve,
   project,
   ref,
   service,
@@ -101,6 +102,11 @@ export default defineRailway((ctx) => {
     },
     // Railway injects OTEL_EXPORTER_OTLP_* on the next deploy (05 §9.1).
     tracing: { enabled: true },
+    // The CDN stays off for `api` (05 §10.1, §13 S4): it would cache API
+    // responses at a global edge. `{ enabled: false }` plans the same as
+    // omitting the block, so this is no drift. `iac_test.ts` fails if it
+    // changes.
+    cdn: { enabled: false },
     regions: { "europe-west4-drams3a": 1 },
     volumeMounts: {
       "/data": {
@@ -142,6 +148,14 @@ export default defineRailway((ctx) => {
       // Mail goes through Brevo in both environments (deploy/railway/mail.md).
       // BREVO_API_KEY and MAIL_FROM are set by hand, not here.
       MAIL: "brevo",
+      // Set by hand, never in this file. `preserve()` keeps the live value
+      // and lets `railway config plan` pass; it cannot say "sealed", so the
+      // secrets are sealed in the dashboard (deploy/railway/iac-drift.md).
+      // `iac_test.ts` fails on a secret-like variable that is not
+      // `preserve()`, a reference or sealed.
+      DEPLOY_TOKEN: preserve(),
+      BREVO_API_KEY: preserve(),
+      MAIL_FROM: preserve(),
     },
   });
 

@@ -1,0 +1,89 @@
+name: IaC drift
+
+# Fails when the live Railway environment differs from deploy/railway/railway.ts
+# (05 §13 S3, security review F-14). `railway config plan` only previews: it
+# never applies. A change made in the dashboard, or a change to railway.ts that
+# was merged but not applied, shows up here as a diff.
+#
+# Needs the repository secrets RAILWAY_TOKEN_STAGING and (optional)
+# RAILWAY_TOKEN_PRODUCTION: Railway project tokens, one per environment.
+# Railway has no read-only token, so a project token can also deploy. Setup,
+# scope and what to do on a failure: deploy/railway/iac-drift.md.
+#
+# No pull_request trigger: forks and PRs must never get these secrets.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iac-drift
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [staging, production]
+    steps:
+      # A detector that passes because its token is gone is worse than none, so
+      # staging fails without a token. Production is optional.
+      - name: check the token
+        id: token
+        timeout-minutes: 1
+        env:
+          ENVIRONMENT: ${{ matrix.environment }}
+          RAILWAY_TOKEN: ${{ matrix.environment == 'production' && secrets.RAILWAY_TOKEN_PRODUCTION || secrets.RAILWAY_TOKEN_STAGING }}
+        run: |
+          if [ -n "$RAILWAY_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$ENVIRONMENT" = production ]; then
+            echo "::warning::RAILWAY_TOKEN_PRODUCTION is not set, production is not checked"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::RAILWAY_TOKEN_STAGING is not set, drift is not checked"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.token.outputs.present == 'true' }}
+        timeout-minutes: 3
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        if: ${{ steps.token.outputs.present == 'true' }}
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm
+      # railway.ts imports `railway/iac` from deploy/railway/node_modules.
+      - run: pnpm install --frozen-lockfile --filter @jetlag/deploy-railway
+        if: ${{ steps.token.outputs.present == 'true' }}
+        timeout-minutes: 5
+      - run: npm install --global @railway/cli@5.91.2
+        if: ${{ steps.token.outputs.present == 'true' }}
+        timeout-minutes: 3
+      # Exit 0: no changes. Exit 2: changes pending (drift). Anything else:
+      # the plan itself failed. All of them fail the job. Variable values are
+      # redacted in the output unless --show-values is passed, so never add it.
+      - name: railway config plan
+        if: ${{ steps.token.outputs.present == 'true' }}
+        timeout-minutes: 3
+        env:
+          RAILWAY_TOKEN: ${{ matrix.environment == 'production' && secrets.RAILWAY_TOKEN_PRODUCTION || secrets.RAILWAY_TOKEN_STAGING }}
+          ENVIRONMENT: ${{ matrix.environment }}
+        run: |
+          set +e
+          railway config plan --file deploy/railway/railway.ts --detailed-exit-code
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::error::$ENVIRONMENT drifted from deploy/railway/railway.ts. See deploy/railway/iac-drift.md"
+          elif [ "$code" -ne 0 ]; then
+            echo "::error::railway config plan failed in $ENVIRONMENT (exit $code)"
+          fi
+          exit "$code"
