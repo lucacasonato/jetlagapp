@@ -49,6 +49,13 @@
 		A1B2C3D4E5F6A7B8C9D0F801 /* ReportScrubber.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F811 /* ReportScrubber.swift */; };
 		A1B2C3D4E5F6A7B8C9D0F802 /* MetricKitReports.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F812 /* MetricKitReports.swift */; };
 		A1B2C3D4E5F6A7B8C9D0F803 /* CrashReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F813 /* CrashReporter.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F821 /* SessionEnds.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F831 /* SessionEnds.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F822 /* WebViewCrashLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F832 /* WebViewCrashLog.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F823 /* CrashMarker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F833 /* CrashMarker.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F824 /* SessionTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F834 /* SessionTracker.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F825 /* WebContentObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F835 /* WebContentObserver.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F826 /* JetlagBridgePlugin+Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F836 /* JetlagBridgePlugin+Diagnostics.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F843 /* DiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -101,6 +108,13 @@
 		A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicy.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicyTests.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D720 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F6A7B8C9D0F831 /* SessionEnds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionEnds.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F832 /* WebViewCrashLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebViewCrashLog.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F833 /* CrashMarker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CrashMarker.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F834 /* SessionTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionTracker.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F835 /* WebContentObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebContentObserver.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F836 /* JetlagBridgePlugin+Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Diagnostics.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -278,6 +292,12 @@
 				A1B2C3D4E5F6A7B8C9D0F811 /* ReportScrubber.swift */,
 				A1B2C3D4E5F6A7B8C9D0F812 /* MetricKitReports.swift */,
 				A1B2C3D4E5F6A7B8C9D0F813 /* CrashReporter.swift */,
+				A1B2C3D4E5F6A7B8C9D0F831 /* SessionEnds.swift */,
+				A1B2C3D4E5F6A7B8C9D0F832 /* WebViewCrashLog.swift */,
+				A1B2C3D4E5F6A7B8C9D0F833 /* CrashMarker.swift */,
+				A1B2C3D4E5F6A7B8C9D0F834 /* SessionTracker.swift */,
+				A1B2C3D4E5F6A7B8C9D0F835 /* WebContentObserver.swift */,
+				A1B2C3D4E5F6A7B8C9D0F836 /* JetlagBridgePlugin+Diagnostics.swift */,
 			);
 			path = Diagnostics;
 			sourceTree = "<group>";
@@ -286,6 +306,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */,
+				A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -475,6 +496,12 @@
 				A1B2C3D4E5F6A7B8C9D0F801 /* ReportScrubber.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0F802 /* MetricKitReports.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0F803 /* CrashReporter.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0F821 /* SessionEnds.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0F822 /* WebViewCrashLog.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0F823 /* CrashMarker.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0F824 /* SessionTracker.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0F825 /* WebContentObserver.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0F826 /* JetlagBridgePlugin+Diagnostics.swift in Sources */,
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
@@ -506,6 +533,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0F843 /* DiagnosticsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

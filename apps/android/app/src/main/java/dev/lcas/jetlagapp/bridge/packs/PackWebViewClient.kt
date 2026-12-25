@@ -1,10 +1,12 @@
 package dev.lcas.jetlagapp.bridge.packs
 
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeWebViewClient
+import dev.lcas.jetlagapp.diagnostics.WebViewRecovery
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
@@ -94,9 +96,10 @@ class PrefixStream(file: File, length: Long) : InputStream() {
  * Serves the files of complete packs at `/_packs/<mapVersionId>/<file>` with
  * HTTP Range support (05 §4.6.6), so MapLibre GL JS reads PMTiles and
  * FlatGeobuf files from the device exactly as it would from the network.
- * Everything else goes to Capacitor.
+ * Everything else goes to Capacitor. It also recovers from a lost render
+ * process (05 §9.4).
  */
-class PackWebViewClient(bridge: Bridge, private val store: PackStore) : BridgeWebViewClient(bridge) {
+class PackWebViewClient(private val shell: Bridge, private val store: PackStore) : BridgeWebViewClient(shell) {
     companion object {
         const val PREFIX = "/_packs/"
 
@@ -114,6 +117,17 @@ class PackWebViewClient(bridge: Bridge, private val store: PackStore) : BridgeWe
                 headers + mapOf("Access-Control-Allow-Origin" to "*"),
                 ByteArrayInputStream(ByteArray(0)),
             )
+    }
+
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        // Capacitor tells its listeners; the shell's recovery decides the answer.
+        super.onRenderProcessGone(view, detail)
+        return WebViewRecovery.onRenderProcessGone(shell.activity, view, detail.didCrash())
+    }
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        super.onPageFinished(view, url)
+        WebViewRecovery.onPageFinished(shell.activity)
     }
 
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {

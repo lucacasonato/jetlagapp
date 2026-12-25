@@ -124,3 +124,35 @@ simulator. Debug builds take `-jetlag-debug-payload <file>`, the JSON of an
 `MXDiagnosticPayload`, through the same path, and `-jetlag-debug-crash` crashes
 the app three seconds after launch. Stacks are resolved offline:
 `deno task symbols:resolve --report <report.json> --dsym <App.app.dSYM>`.
+
+## Session end and lost web view processes (NAT-08b, 05 §9.4)
+
+`bridge.diagnostics.lastSessionEnd()` and `webViewCrashes()` are answered by
+`Diagnostics/SessionEnds.swift`, `CrashMarker.swift`, `SessionTracker.swift` and
+`WebViewCrashLog.swift`. iOS never says why a process ended, so the app keeps a
+marker (foreground, background, terminated, a memory warning) and a fatal
+signal handler writes a mark file; the next launch infers the answer. A
+terminated marker is `clean`, a signal mark `crash`, a restart or update
+`killedBySystem`, a death in the foreground `killedBySystem` (memory or
+watchdog), a death in the background `userForceQuit` unless a memory warning
+came first. The last two are guesses. A MetricKit crash payload that covers the
+time the app was last seen upgrades a guess to `crash` or, for a watchdog
+termination, `anr`.
+`WebContentObserver` wraps Capacitor's navigation delegate: it records
+`webViewWebContentProcessDidTerminate`, lets Capacitor reload, and records when
+the page finished loading again.
+
+Unit tests need no host app:
+
+```sh
+cd apps/ios/App && xcodebuild test -project App.xcodeproj -scheme AppTests \
+  -destination 'id=<simulator udid>' -derivedDataPath ../build \
+  CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual
+```
+
+By hand: build with `JETLAG_DIAGNOSTICS_CHECK=1 pnpm native:build:ios Debug`;
+the page shows both values on its first line (screenshot it with
+`xcrun simctl io <udid> screenshot`). Debug builds take `-jetlag-debug-crash`
+and `-jetlag-debug-exit` (posts `willTerminate`, then exits). Kill the
+`WebContentExtension` process of your simulator with `kill -9` for a lost web
+view process.

@@ -163,3 +163,21 @@ export function createAppModule(env: WebEnv): WebModule {
   }
   return module;
 }
+
+/**
+ * A browser can't tell how its page ended and has no web view to lose, so the
+ * answers are fixed: "unknown" and no crashes. Always callable, with no
+ * capability: the native shells know better (05 §9.4).
+ */
+export function createDiagnosticsModule(): WebModule {
+  return {
+    capabilities: [],
+    groups: {
+      diagnostics: {
+        lastSessionEnd: () => Promise.resolve({ kind: "unknown" }),
+        webViewCrashes: () => Promise.resolve(0),
+      },
+    },
+    events: {},
+  };
+}

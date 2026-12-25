@@ -32,6 +32,8 @@ import dev.lcas.jetlagapp.bridge.packs.PackDownloads
 import dev.lcas.jetlagapp.bridge.packs.PackStore
 import dev.lcas.jetlagapp.bridge.packs.PackWebViewClient
 import dev.lcas.jetlagapp.bridge.ui.NativeDialogs
+import dev.lcas.jetlagapp.diagnostics.SessionEnds
+import dev.lcas.jetlagapp.diagnostics.WebViewCrashLog
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -482,6 +484,18 @@ class JetlagBridgePlugin : Plugin() {
         }
     }
 
+    // --- Diagnostics (05 §9.4) ----------------------------------------------
+
+    @PluginMethod
+    fun diagnosticsLastSessionEnd(call: PluginCall) {
+        call.resolve(JSObject(bridgeJson.encodeToString(SessionEnds.last())))
+    }
+
+    @PluginMethod
+    fun diagnosticsWebViewCrashes(call: PluginCall) {
+        worker.execute { call.resolve(JSObject().put("count", WebViewCrashLog.of(context).count())) }
+    }
+
     private inline fun <reified T> decode(call: PluginCall, key: String): T? {
         val value = call.data.opt(key)
         return try {
@@ -544,6 +558,8 @@ object NativeCapabilities {
         "share.v1",
         // Implemented in TypeScript from page visibility.
         "app.stateChange.v1",
+        // How the last session ended and lost web view processes (05 §9.4).
+        "diagnostics.v1",
     )
 }
 

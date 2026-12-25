@@ -6,6 +6,7 @@ import "./temporal.ts";
 import { startNative, tapRoute } from "@jetlag/client";
 import type { InstantString, JetlagBridge } from "@jetlag/bridge";
 import { runCourierCheck } from "./courier-check.ts";
+import { runDiagnosticsCheck } from "./diagnostics-check.ts";
 import { runMediaCheck } from "./media-check.ts";
 import { runNavCheck } from "./nav-check.ts";
 import { runPackCheck } from "./pack-check.ts";
@@ -20,6 +21,7 @@ declare const __JETLAG_BOOT__: {
   packCheck: string | null;
   courierCheck: string | null;
   navCheck: boolean;
+  diagnosticsCheck: boolean;
 };
 
 const config = __JETLAG_BOOT__;
@@ -142,5 +144,16 @@ if (result.bridge && config.navCheck) {
     runNavCheck(result.bridge, say);
   } catch (error) {
     say(`nav check failed: ${error instanceof Error ? error.message : error}`);
+  }
+}
+if (result.bridge && config.diagnosticsCheck) {
+  try {
+    await runDiagnosticsCheck(result.bridge, say);
+  } catch (error) {
+    say(
+      `diagnostics check failed: ${
+        error instanceof Error ? error.message : error
+      }`,
+    );
   }
 }

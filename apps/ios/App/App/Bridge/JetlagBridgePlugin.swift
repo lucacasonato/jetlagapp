@@ -35,6 +35,8 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "uiPickDateTime", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uiOpenSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareShare", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "diagnosticsLastSessionEnd", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "diagnosticsWebViewCrashes", returnType: CAPPluginReturnPromise),
     ]
 
     /// The container that owns the native tab bar.
@@ -112,6 +114,8 @@ enum NativeCapabilities {
         "share.v1",
         // Implemented in TypeScript from page visibility.
         "app.stateChange.v1",
+        // How the last session ended and lost web view processes (05 §9.4).
+        "diagnostics.v1",
     ]
 }
 

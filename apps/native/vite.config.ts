@@ -19,6 +19,10 @@ import { defineConfig } from "vite";
 //   JETLAG_NAV_CHECK=1   shows the navigation chrome check: the iOS tab bar,
 //                        Android back, native alerts, menus, pickers and the
 //                        share sheet (placeholder/nav-check.ts, NAT-03)
+//   JETLAG_DIAGNOSTICS_CHECK=1
+//                        shows how the last session ended and the count of lost
+//                        web view processes (placeholder/diagnostics-check.ts,
+//                        NAT-08b)
 //   JETLAG_COURIER_CHECK base URL of the check server; runs the deadline courier
 //                        check on start (placeholder/courier-check.ts)
 export default defineConfig({
@@ -36,6 +40,7 @@ export default defineConfig({
       packCheck: process.env["JETLAG_PACK_CHECK"] ?? null,
       courierCheck: process.env["JETLAG_COURIER_CHECK"] ?? null,
       navCheck: process.env["JETLAG_NAV_CHECK"] === "1",
+      diagnosticsCheck: process.env["JETLAG_DIAGNOSTICS_CHECK"] === "1",
     }),
   },
   build: {

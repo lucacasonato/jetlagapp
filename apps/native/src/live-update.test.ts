@@ -55,6 +55,7 @@ const SHELL_CAPABILITIES = [
   "ui.openSettings.v1",
   "share.v1",
   "app.stateChange.v1",
+  "diagnostics.v1",
 ];
 
 /** The tab bar is the iOS shell's; Android has the web layer draw it and sends back events. */

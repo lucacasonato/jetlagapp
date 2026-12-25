@@ -3,6 +3,8 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // How the last session ended, before anything can crash (05 §9.4).
+        MainActor.assumeIsolated { SessionTracker.shared.start() }
         // MetricKit reports of the last run, sent before the web view loads (05 §9.4).
         CrashReporter.shared.start()
         MainActor.assumeIsolated { PushCenter.shared.start() }
