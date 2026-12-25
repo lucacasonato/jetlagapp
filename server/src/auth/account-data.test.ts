@@ -637,10 +637,10 @@ Deno.test("deletion: a sign-in older than 5 minutes is not fresh", async () => {
 Deno.test("deletion: an account that does not exist or is deleted answers null", async () => {
   const f = await fixture();
   try {
-    assertEquals(f.data.deleteAccount("usr_nobody"), null);
+    assertEquals(await f.data.deleteAccount("usr_nobody"), null);
     const s = await signIn(f.t);
-    assertNotEquals(f.data.deleteAccount(s.userId), null);
-    assertEquals(f.data.deleteAccount(s.userId), null);
+    assertNotEquals(await f.data.deleteAccount(s.userId), null);
+    assertEquals(await f.data.deleteAccount(s.userId), null);
   } finally {
     await f.close();
   }

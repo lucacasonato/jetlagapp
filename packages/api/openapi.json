@@ -22179,6 +22179,11 @@
                     "minLength": 1,
                     "maxLength": 256
                   },
+                  "authorizationCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
                   "deviceId": {
                     "type": "string",
                     "pattern": "^dev_[A-Za-z0-9_-]{22}$"
@@ -22354,6 +22359,11 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 256
+                  },
+                  "authorizationCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
                   },
                   "deviceId": {
                     "type": "string",

@@ -304,6 +304,30 @@ Deno.test("push credentials are read as secrets in groups", () => {
   assertEquals(config.push.vapid?.subject, "mailto:ops@jetlag.example");
 });
 
+Deno.test("the Apple sign-in key is read as a group", () => {
+  const env = {
+    APP_ENV: "local",
+    APPLE_TEAM_ID: "TEAM1",
+    APPLE_KEY_ID: "KEY1",
+    APPLE_PRIVATE_KEY:
+      "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----",
+  };
+  assertEquals(parseConfig(env).identity.appleSignIn, {
+    teamId: "TEAM1",
+    keyId: "KEY1",
+    privateKey: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----",
+  });
+  assertEquals(
+    parseConfig({ APP_ENV: "local" }).identity.appleSignIn,
+    undefined,
+  );
+  const error = assertThrows(
+    () => parseConfig({ APP_ENV: "local", APPLE_TEAM_ID: "TEAM1" }),
+    ConfigError,
+  );
+  assertEquals(error.issues.map((i) => i.variable), ["APPLE_KEY_ID"]);
+});
+
 Deno.test("a partly set credential group is refused", () => {
   const error = assertThrows(
     () => parseConfig({ APP_ENV: "local", APNS_KEY: "pem" }),

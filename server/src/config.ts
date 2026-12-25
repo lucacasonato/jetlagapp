@@ -69,6 +69,12 @@ export interface Config {
     google: ClientIds;
     /** The dev OIDC issuer. Trusted only with `APP_ENV=local|test` and `IDP=dev`. */
     devIssuerUrl: string;
+    /**
+     * Key of Sign in with Apple, for the refresh token exchange and the
+     * revocation on deletion (05 §5.6). Unset: sign-in works, but no refresh
+     * token is kept and none is revoked. The key is a secret.
+     */
+    appleSignIn?: { teamId: string; keyId: string; privateKey: string };
   };
   blobDir: string;
   /** Directory for `main.db` and `ephemeral.db` (the Railway volume in production). */
@@ -286,6 +292,9 @@ const envSchema = z.object({
   GOOGLE_CLIENT_IDS_WEB: clientIds,
   GOOGLE_CLIENT_IDS_IOS: clientIds,
   GOOGLE_CLIENT_IDS_ANDROID: clientIds,
+  APPLE_TEAM_ID: z.string().min(1).optional(),
+  APPLE_KEY_ID: z.string().min(1).optional(),
+  APPLE_PRIVATE_KEY: z.string().min(1).optional(),
   BLOB_DIR: z.string().min(1).default(".local/blobs"),
   DATA_DIR: z.string().min(1).default(".local/data"),
   TLS_CERT_FILE: z.string().min(1).optional(),
@@ -602,6 +611,16 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     }),
   );
   if (apns) push.apns = apns;
+  const appleSignIn = credentialGroup(
+    ["APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"],
+    parsed,
+    issues,
+    (v): NonNullable<Config["identity"]["appleSignIn"]> => ({
+      teamId: v.APPLE_TEAM_ID!,
+      keyId: v.APPLE_KEY_ID!,
+      privateKey: unescapeNewlines(v.APPLE_PRIVATE_KEY!),
+    }),
+  );
   const fcm = credentialGroup(
     ["FCM_SERVICE_ACCOUNT"],
     parsed,
@@ -687,6 +706,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
         android: parsed.GOOGLE_CLIENT_IDS_ANDROID ?? [],
       },
       devIssuerUrl: parsed.DEV_IDP_URL.replace(/\/+$/, ""),
+      ...(appleSignIn && { appleSignIn }),
     },
     blobDir: parsed.BLOB_DIR,
     dataDir: parsed.DATA_DIR,

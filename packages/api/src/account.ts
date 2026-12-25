@@ -64,12 +64,20 @@ export const zSocialNonce = z.object({
 export type SocialNonce = z.infer<typeof zSocialNonce>;
 
 export const SOCIAL_ID_TOKEN_MAX = 8192;
+export const SOCIAL_AUTH_CODE_MAX = 2048;
 
 /** Body of `POST /v1/auth/apple` and `POST /v1/auth/google`. */
 export const zSocialSignIn = z.object({
   idToken: z.string().min(1).max(SOCIAL_ID_TOKEN_MAX),
   /** The nonce from `POST /v1/auth/social/nonce`, as issued (not hashed). */
   nonce: z.string().min(1).max(256),
+  /**
+   * Apple only: the authorization code that came with the ID token. The server
+   * exchanges it for a refresh token and keeps that to revoke it when the
+   * account is deleted. Without it sign-in works, and deletion has nothing to
+   * revoke. Ignored for Google.
+   */
+  authorizationCode: z.string().min(1).max(SOCIAL_AUTH_CODE_MAX).optional(),
   deviceId: zDeviceId.optional(),
   /** For a new account: Apple only gives the name to the app, not in the token. */
   displayName: zDisplayName.optional(),

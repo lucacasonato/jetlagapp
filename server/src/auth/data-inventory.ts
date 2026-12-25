@@ -143,7 +143,8 @@ export const INVENTORY: readonly TableRule[] = [
     rows: "delete",
     phase: "tx",
     where: USER,
-    reason: "Apple and Google subject ids and the email they gave.",
+    reason:
+      "Apple and Google subject ids, the email they gave and the sealed Apple refresh token (revoked before the row goes).",
   },
   {
     database: "main",

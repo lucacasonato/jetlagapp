@@ -6,6 +6,7 @@
 // Each provider has its own issuer, `<base>/apple` and `<base>/google`, with
 // its own key, so the server's checks are the same as for the real ones.
 import {
+  decodeJwt,
   exportJWK,
   generateKeyPair,
   type JWK,
@@ -14,7 +15,11 @@ import {
 } from "jose";
 import type { Clock } from "@jetlag/time";
 import type { IdentityProviderName } from "./identity.ts";
-import type { IssuerConfig } from "./identity-jose.ts";
+import {
+  APPLE_CLIENT_SECRET_AUDIENCE,
+  type AppleClientConfig,
+  type IssuerConfig,
+} from "./identity-jose.ts";
 
 /** `aud` of the dev tokens. Every platform accepts it. */
 export const DEV_CLIENT_IDS: Record<IdentityProviderName, string> = {
@@ -40,6 +45,33 @@ export function devIssuerConfigs(
     ),
   });
   return { apple: config("apple"), google: config("google") };
+}
+
+/**
+ * How the server calls the dev issuer's Apple endpoints (`/apple/auth/token`
+ * and `/apple/auth/revoke`). The client secret is signed with a key made on
+ * first use: the issuer reads the claims of the secret but not its signature.
+ */
+export function devAppleClient(base: string): AppleClientConfig {
+  const root = base.replace(/\/+$/, "");
+  return {
+    teamId: "DEVTEAM001",
+    keyId: "DEVKEY0001",
+    privateKey: async () =>
+      (await generateKeyPair("ES256", { extractable: true })).privateKey,
+    tokenUri: `${root}/apple/auth/token`,
+    revokeUri: `${root}/apple/auth/revoke`,
+  };
+}
+
+/** A refresh token the issuer has handed out for an authorization code. */
+export interface DevGrant {
+  refreshToken: string;
+  /** The `sub` of the fixture. */
+  subject: string;
+  /** The `client_id` of the exchange. */
+  clientId: string;
+  revoked: boolean;
 }
 
 /** A person the account chooser offers. */
@@ -127,6 +159,10 @@ const json = (body: unknown, status = 200): Response =>
  *   chooser. A choice redirects to `redirect_uri#id_token=…&state=…`.
  * - `POST /<provider>/token {fixture, nonce, audience?}` answers `{id_token}`
  *   without the chooser, for tests and the debug sign-in entry.
+ * - Apple only, with the shapes of Apple's REST API: the redirect and the
+ *   `/token` answer also carry an authorization code, `POST /apple/auth/token`
+ *   trades it for a refresh token, and `POST /apple/auth/revoke` revokes one
+ *   (`grants` and `revokeCalls` say what happened).
  *
  * `nonce` is the exact value the token carries (SHA-256 hex of the server's
  * nonce, 05 §5.3).
@@ -136,6 +172,14 @@ export class DevIssuer {
   readonly #clock: Clock;
   readonly #fixtures: readonly DevFixture[];
   #keys: Record<IdentityProviderName, ProviderKey>;
+  /** Authorization codes not yet exchanged. */
+  readonly #codes = new Map<string, DevFixture>();
+  #counter = 0;
+  #failRevokes = 0;
+  /** Refresh tokens handed out by `/apple/auth/token`, in order. */
+  readonly grants: DevGrant[] = [];
+  /** Claims of the client secret of every `/apple/auth/revoke` call. */
+  readonly revokeCalls: Record<string, unknown>[] = [];
 
   private constructor(
     options: DevIssuerOptions,
@@ -170,6 +214,24 @@ export class DevIssuer {
     const fixture = this.#fixtures.find((f) => f.id === fixtureId);
     if (fixture === undefined) return null;
     return await this.#sign(fixture, nonce, options.audience);
+  }
+
+  /** A one-time authorization code for an Apple fixture, as the app gets it. */
+  issueAuthorizationCode(fixtureId: string): string | null {
+    const fixture = this.#fixtures.find((f) => f.id === fixtureId);
+    if (fixture === undefined || fixture.provider !== "apple") return null;
+    return this.#newCode(fixture);
+  }
+
+  /** The next `count` revoke calls answer 500 (tests of the retry). */
+  failNextRevokes(count: number): void {
+    this.#failRevokes = count;
+  }
+
+  #newCode(fixture: DevFixture): string {
+    const code = `dev-code-${++this.#counter}-${crypto.randomUUID()}`;
+    this.#codes.set(code, fixture);
+    return code;
   }
 
   async #sign(
@@ -244,9 +306,87 @@ export class DevIssuer {
           body.nonce,
           body.audience as string | undefined,
         ),
+        ...(provider === "apple"
+          ? { authorization_code: this.#newCode(fixture) }
+          : {}),
       });
     }
+    if (provider === "apple" && request.method === "POST") {
+      if (rest === "/auth/token") return await this.#exchange(request);
+      if (rest === "/auth/revoke") return await this.#revoke(request);
+    }
     return json({ error: "not_found" }, 404);
+  }
+
+  /** The claims of a client secret, or `null` if it can't be one. */
+  #clientSecretClaims(
+    form: URLSearchParams,
+  ): Record<string, unknown> | null {
+    const clientId = form.get("client_id");
+    const secret = form.get("client_secret");
+    if (clientId === null || secret === null) return null;
+    try {
+      const claims = decodeJwt(secret);
+      const exp = claims.exp;
+      const ok = claims.sub === clientId &&
+        typeof claims.iss === "string" && claims.iss !== "" &&
+        claims.aud === APPLE_CLIENT_SECRET_AUDIENCE &&
+        typeof exp === "number" &&
+        exp * 1000 > this.#clock.now().epochMilliseconds;
+      return ok ? { ...claims } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** `POST /apple/auth/token` with `grant_type=authorization_code`. */
+  async #exchange(request: Request): Promise<Response> {
+    const form = new URLSearchParams(await request.text());
+    if (this.#clientSecretClaims(form) === null) {
+      return json({ error: "invalid_client" }, 400);
+    }
+    const code = form.get("code") ?? "";
+    const fixture = this.#codes.get(code);
+    if (form.get("grant_type") !== "authorization_code" || !fixture) {
+      return json({ error: "invalid_grant" }, 400);
+    }
+    // A code works once.
+    this.#codes.delete(code);
+    const clientId = form.get("client_id")!;
+    const refreshToken = `dev-refresh-${++this
+      .#counter}-${crypto.randomUUID()}`;
+    this.grants.push({
+      refreshToken,
+      subject: fixture.sub,
+      clientId,
+      revoked: false,
+    });
+    return json({
+      access_token: `dev-access-${crypto.randomUUID()}`,
+      token_type: "Bearer",
+      expires_in: 3600,
+      refresh_token: refreshToken,
+      id_token: await this.#sign(fixture, "", clientId),
+    });
+  }
+
+  /** `POST /apple/auth/revoke`. */
+  async #revoke(request: Request): Promise<Response> {
+    const form = new URLSearchParams(await request.text());
+    const claims = this.#clientSecretClaims(form);
+    if (claims === null) return json({ error: "invalid_client" }, 400);
+    this.revokeCalls.push(claims);
+    if (this.#failRevokes > 0) {
+      this.#failRevokes--;
+      return json({ error: "server_error" }, 500);
+    }
+    const grant = this.grants.find((g) =>
+      g.refreshToken === form.get("token") &&
+      g.clientId === form.get("client_id")
+    );
+    if (grant === undefined) return json({ error: "invalid_grant" }, 400);
+    grant.revoked = true;
+    return new Response(null, { status: 200 });
   }
 
   async #chooser(
@@ -289,7 +429,11 @@ export class DevIssuer {
         continue;
       }
       const link = new URL(target);
-      link.hash = new URLSearchParams({ id_token: token, state }).toString();
+      link.hash = new URLSearchParams({
+        id_token: token,
+        state,
+        ...(provider === "apple" ? { code: this.#newCode(fixture) } : {}),
+      }).toString();
       rows.push(
         `<li><a href="${
           escapeHtml(link.toString())
