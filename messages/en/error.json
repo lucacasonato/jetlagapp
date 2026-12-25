@@ -13,6 +13,7 @@
   "error.map.build_not_found": "This build does not exist any more. Start a new one.",
   "error.map.build_not_ready": "The build is not finished, or it failed. Wait for it, or build again.",
   "error.map.build_stale": "The map changed after this build. Build it again first.",
+  "error.map.category_unknown": "That category has no features to decide on, or not that way. Pick another.",
   "error.map.draft_conflict": "This map was changed somewhere else. Reload it to continue.",
   "error.map.draft_incomplete": "The map is missing something a build needs. Check the steps marked as incomplete.",
   "error.map.draft_invalid": "That change would break the map, so it was not saved.",

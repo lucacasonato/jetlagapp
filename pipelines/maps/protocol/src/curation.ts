@@ -4,7 +4,7 @@
 // source refs (`osm:n123`, `wikidata:Q42`), never by positions. A decision
 // whose target is gone is reported (`ORPHANED_DECISIONS`) and has no effect.
 import { z } from "zod";
-import { CATEGORY_KEYS, POINT_CATEGORY_KEYS } from "@jetlag/geo/format";
+import { POINT_CATEGORY_KEYS } from "@jetlag/geo/format";
 import { DecisionId, DecisionStamp } from "./stamp.ts";
 import { SourceRef } from "./transit.ts";
 
@@ -13,7 +13,25 @@ export { DecisionId, DecisionStamp, ReasonCode } from "./stamp.ts";
 const lon = z.number().min(-180).max(180);
 const lat = z.number().min(-90).max(90);
 
-const Category = z.enum(CATEGORY_KEYS);
+/** Categories whose features are candidates: the point categories and the high-speed lines. */
+export const FEATURE_CATEGORY_KEYS = [
+  "high_speed_line",
+  ...POINT_CATEGORY_KEYS,
+] as const;
+/**
+ * Categories whose doubtful items the physical layers hold (coastline
+ * stretches, bodies of water). The author can accept or reject them, and
+ * nothing else.
+ */
+export const AREA_CATEGORY_KEYS = ["coastline", "body_of_water"] as const;
+/** Every category a decision may name. Any other one is refused, not ignored. */
+export const DECISION_CATEGORY_KEYS = [
+  ...FEATURE_CATEGORY_KEYS,
+  ...AREA_CATEGORY_KEYS,
+] as const;
+
+const Category = z.enum(FEATURE_CATEGORY_KEYS);
+const VerdictCategory = z.enum(DECISION_CATEGORY_KEYS);
 const PointCategory = z.enum(POINT_CATEGORY_KEYS);
 
 /** Manual features are `manual:{id}`. */
@@ -29,15 +47,34 @@ const Target = {
 };
 
 /**
+ * Like `Target`, and also for the review items of the physical layers: the
+ * target of a `coastline` decision is the id of the stretch of shore, the
+ * target of a `body_of_water` decision is the OSM ref of the water.
+ */
+const VerdictTarget = { category: VerdictCategory, target: SourceRef };
+
+/**
  * One decision on one feature. Decisions apply in array order, so a later one
  * wins over an earlier one on the same target. History is kept: a decision is
  * never removed, `restore` reverts the verdict of earlier `accept`/`reject`.
  */
 export const CurationDecision = z.discriminatedUnion("action", [
-  z.object({ ...DecisionStamp.shape, action: z.literal("accept"), ...Target }),
-  z.object({ ...DecisionStamp.shape, action: z.literal("reject"), ...Target }),
+  z.object({
+    ...DecisionStamp.shape,
+    action: z.literal("accept"),
+    ...VerdictTarget,
+  }),
+  z.object({
+    ...DecisionStamp.shape,
+    action: z.literal("reject"),
+    ...VerdictTarget,
+  }),
   /** Back to what the rules say. Names and icon moves stay. */
-  z.object({ ...DecisionStamp.shape, action: z.literal("restore"), ...Target }),
+  z.object({
+    ...DecisionStamp.shape,
+    action: z.literal("restore"),
+    ...VerdictTarget,
+  }),
   z.object({
     ...DecisionStamp.shape,
     action: z.literal("rename"),
@@ -107,7 +144,7 @@ export const OrphanedDecision = z.object({
     "merge",
     "split",
   ]),
-  category: Category,
+  category: VerdictCategory,
   target: SourceRef,
   /** For a merge: the members that were not found. */
   missing: z.array(SourceRef).optional(),

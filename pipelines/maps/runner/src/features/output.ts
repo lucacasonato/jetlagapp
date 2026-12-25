@@ -15,6 +15,7 @@ import {
   CANDIDATES_FORMAT,
   CANDIDATES_FORMAT_VERSION,
   type CandidatesFile,
+  type OrphanedDecision,
   type SignalSources,
 } from "@jetlag/maps-protocol";
 import type { BuiltCandidate, CategoryResult } from "./candidates.ts";
@@ -23,6 +24,7 @@ import type { FeatureCategoryKey } from "./categories.ts";
 import type { FeatureStepResult } from "./step.ts";
 import type { CoastReviewSegment, WaterReviewItem } from "../physical/mod.ts";
 import { PointGrid } from "../transit/geo.ts";
+import type { StationService } from "../transit/services.ts";
 import type { Orphan, ReviewItem, StationDraft } from "../transit/stations.ts";
 
 /** Interned strings of the bundle. Index 0 is added by the caller if it wants "". */
@@ -141,7 +143,11 @@ export interface ReviewQueues {
 export interface CandidatesContext {
   review?: ReviewQueues;
   stations?: readonly StationDraft[];
+  /** What serves each of `stations`, in the same order. */
+  services?: readonly StationService[];
   transitOrphans?: readonly Orphan[];
+  /** Decisions on coastline and water items that this build does not have. */
+  physicalOrphans?: readonly OrphanedDecision[];
   snapshot: SourceSnapshot;
   signals?: SignalSources | undefined;
 }
@@ -211,16 +217,23 @@ export function candidatesFile(
         : { ourAirportsDate: context.signals.ourAirportsDate }),
     },
     review,
-    stations: stations.map((s) => ({
-      id: s.id,
-      name: s.name,
-      lonE6: degToE6(s.lon),
-      latE6: degToE6(s.lat),
-      members: s.members,
-      anchor: s.anchor,
-    })),
+    stations: stations.map((s, i) => {
+      const service = context.services?.[i];
+      return {
+        id: s.id,
+        name: s.name,
+        lonE6: degToE6(s.lon),
+        latE6: degToE6(s.lat),
+        members: s.members,
+        anchor: s.anchor,
+        ...(service === undefined ? {} : { lines: service.lines }),
+        ...(service?.departuresPerDay === undefined
+          ? {}
+          : { departuresPerDay: service.departuresPerDay }),
+      };
+    }),
     orphans: {
-      features: result.orphans,
+      features: [...result.orphans, ...(context.physicalOrphans ?? [])],
       transit: [...(context.transitOrphans ?? [])],
     },
     categories: Object.fromEntries(

@@ -86,6 +86,8 @@ export const CoastReviewItem = z.object({
     type: z.literal("LineString"),
     coordinates: z.array(z.tuple([z.number(), z.number()])),
   }),
+  /** The author's accept, reject and restore decisions the build applied, oldest first. */
+  decisions: z.array(CurationDecision).optional(),
 });
 
 export const WaterReviewItem = z.object({
@@ -97,6 +99,8 @@ export const WaterReviewItem = z.object({
   latE6: z.int(),
   confidence: z.literal("medium"),
   signals: z.array(z.string()),
+  /** The author's accept, reject and restore decisions the build applied, oldest first. */
+  decisions: z.array(CurationDecision).optional(),
 });
 
 export const StationRecord = z.object({
@@ -108,6 +112,13 @@ export const StationRecord = z.object({
   members: z.array(z.string()),
   /** The member that names the station in its id. */
   anchor: z.string(),
+  /** Route refs of every line that stops here (`osm:r123`, `gtfs:{feed}:route:{id}`). */
+  lines: z.array(z.string()).optional(),
+  /**
+   * Departures on the busiest weekday, from the feeds' trip counts. Absent
+   * when no feed has a schedule for the station (OSM lines have none).
+   */
+  departuresPerDay: z.number().min(0).optional(),
 });
 export type StationRecord = z.infer<typeof StationRecord>;
 

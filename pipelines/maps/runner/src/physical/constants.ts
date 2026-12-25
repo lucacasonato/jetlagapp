@@ -34,6 +34,13 @@ export const COAST_REVIEW_SHARE = 0.2;
 /** Doubtful shore shorter than this is the rounding of a harbour corner, not a decision. */
 export const COAST_REVIEW_MIN_M = 50;
 
+/**
+ * An author's reject cuts a review stretch out of the coast with this margin
+ * on every side, metres. The stretch and the coast come from two separate
+ * computations, so their lines differ by rounding.
+ */
+export const COAST_DECISION_MARGIN_M = 2;
+
 /** Segments of a circle quadrant in buffers. 16 keeps the error near 1 m at r = 800 m. */
 export const BUFFER_QUAD_SEGMENTS = 16;
 

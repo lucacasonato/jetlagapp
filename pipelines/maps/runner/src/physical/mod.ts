@@ -17,7 +17,11 @@
 // manifest entry is `absent` with the reason.
 import { createHash } from "node:crypto";
 import type { CategoryKey, LayerFileKey } from "@jetlag/geo/format";
-import type { BuildInputs } from "@jetlag/maps-protocol";
+import type {
+  BuildInputs,
+  CurationDecision,
+  OrphanedDecision,
+} from "@jetlag/maps-protocol";
 import { BuildFailure } from "../errors.ts";
 import type { RunnerConfig } from "../config.ts";
 import type { ObjectStore } from "../store.ts";
@@ -32,6 +36,7 @@ import {
   STREET_BUFFER_M,
 } from "./constants.ts";
 import { buildDem, findDemSources } from "./dem.ts";
+import { areaVerdicts, attachDecisions } from "./decisions.ts";
 import { checkLayerFile, readFgbHeaderOf } from "./fgb.ts";
 import { aeqdProj, clipRegionOf, expandBbox } from "./geometry.ts";
 import { fetchLandZip } from "./land.ts";
@@ -63,6 +68,8 @@ export interface PhysicalResult {
   featureCounts: Partial<Record<CategoryKey, number>>;
   /** What the author has to decide (02 §1.10): goes into the candidates file. */
   review: PhysicalReview;
+  /** Decisions on coastline and body of water items that this build does not have. */
+  orphans: OrphanedDecision[];
   /**
    * Share of the land inside the border that the divisions of each game
    * level cover, 0 to 100 with one decimal (02 §1.11). Levels without
@@ -84,6 +91,8 @@ export interface CoastReviewSegment {
   widthRangeM: [number, number];
   /** GeoJSON `LineString` in degrees. */
   geometry: { type: "LineString"; coordinates: [number, number][] };
+  /** The author's decisions on it that this build applied, oldest first. */
+  decisions?: CurationDecision[];
 }
 
 /** Water the rules do not decide alone (02 §1.9): small named water, large unnamed water. */
@@ -98,6 +107,8 @@ export interface WaterReviewItem {
   latE6: number;
   confidence: "medium";
   signals: ("below_size_threshold" | "name_missing")[];
+  /** The author's decisions on it that this build applied, oldest first. */
+  decisions?: CurationDecision[];
 }
 
 export interface PhysicalReview {
@@ -271,6 +282,7 @@ export async function buildPhysicalLayers(
     region,
     frame,
     widthM: COASTLINE_WIDTH_M,
+    verdicts: areaVerdicts(inputs.curation?.decisions ?? []),
   };
   const database = `${dir}/layers.duckdb`;
   const run = (script: string) => tools.duckdb({ database, script });
@@ -421,6 +433,7 @@ export async function buildPhysicalLayers(
     ctx.adminCoverageSources ?? {},
   );
   const review = await readReview(tools, database);
+  const orphans = attachDecisions(review, inputs.curation?.decisions ?? []);
   progress("layers.review.coastline", review.coastline.length);
   progress("layers.review.body_of_water", review.bodyOfWater.length);
   await Deno.remove(database).catch(() => {});
@@ -451,6 +464,7 @@ export async function buildPhysicalLayers(
     absent,
     featureCounts,
     review,
+    orphans,
     adminCoverage,
     demHasSource: dem.hasSource,
   };

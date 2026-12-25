@@ -659,9 +659,10 @@ async function published(deps: TestDeps, manifestPath: string) {
   ) as {
     review: {
       transit: unknown[];
-      coastline: { id: string }[];
-      bodyOfWater: { ref: string }[];
+      coastline: { id: string; decisions?: { id: string }[] }[];
+      bodyOfWater: { ref: string; decisions?: { id: string }[] }[];
     };
+    orphans: { features: unknown[] };
   };
   return { manifest, bundle, candidates };
 }
@@ -723,6 +724,79 @@ Deno.test("the review queues of every part go into the one candidates file", asy
       "osm:w123",
     ]);
     assert(Array.isArray(candidates.review.transit));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("decisions on coastline and water items answer the review queue, and the lost ones are orphans", async () => {
+  const deps = await makeDeps();
+  try {
+    deps.tools.coastReviewRows = [{
+      id: "r1",
+      included: false,
+      lengthM: 1500,
+      geometry: JSON.stringify({
+        type: "LineString",
+        coordinates: [[7.41, 43.71], [7.42, 43.71]],
+      }),
+    }];
+    deps.tools.waterReviewRows = [
+      { id: "a246", name: "Pond", areaM2: 400, lon: 7.45, lat: 43.75 },
+    ];
+    const stamp = { by: "user_1", at: "2026-12-25T10:00:00Z" };
+    const decisions = [
+      {
+        ...stamp,
+        id: "d1",
+        action: "accept" as const,
+        category: "coastline" as const,
+        target: "r1",
+      },
+      {
+        ...stamp,
+        id: "d2",
+        action: "reject" as const,
+        category: "body_of_water" as const,
+        target: "osm:w123",
+      },
+      {
+        ...stamp,
+        id: "d3",
+        action: "accept" as const,
+        category: "coastline" as const,
+        target: "r-gone",
+      },
+    ];
+    const summary = await runBuild(
+      await testRequest({ ...TEST_INPUTS, curation: { decisions } }),
+      deps,
+      () => {},
+    );
+    const { candidates, bundle } = await published(deps, summary.manifestPath);
+    // Both items are answered, so the warning for open items is gone.
+    assertEquals(
+      bundle.validation.some((v) => v.code === "REVIEW_QUEUE_UNRESOLVED"),
+      false,
+    );
+    assertEquals(
+      candidates.review.coastline.map((c) => c.decisions?.map((d) => d.id)),
+      [["d1"]],
+    );
+    assertEquals(
+      candidates.review.bodyOfWater.map((w) => w.decisions?.map((d) => d.id)),
+      [["d2"]],
+    );
+    assertEquals(candidates.orphans.features, [{
+      decisionId: "d3",
+      action: "accept",
+      category: "coastline",
+      target: "r-gone",
+    }]);
+    const orphans = bundle.validation.find((v) =>
+      v.code === "ORPHANED_DECISIONS"
+    );
+    assertEquals(orphans?.params["count"], 1);
   } finally {
     await deps.cleanup();
   }
