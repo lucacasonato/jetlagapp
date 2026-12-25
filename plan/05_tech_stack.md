@@ -986,7 +986,7 @@ Own auth module on vetted primitives:
 
 - `@simplewebauthn/server` 14.x + `@simplewebauthn/browser` (web). On native, the bridge returns the same JSON shapes.
 - `jose` for Apple/Google ID tokens (JWKS cache; `iss`/`aud`/`exp`/`nonce`).
-- Email: an **EU transactional email provider** (recommended: Scaleway Transactional Email, FR; fallback Brevo, FR). DKIM/SPF/DMARC on our domain. Templates are rendered by the server from catalogs (§15.5).
+- Email: an **EU transactional email provider**: Brevo (FR), product owner decision. DKIM/SPF/DMARC on our domain. Templates are rendered by the server from catalogs (§15.5).
 - **Seam for SMS later:** a `VerificationChannel` interface (`send(contact, purpose, locale)`, `verify(challengeId, code)`) with an `EmailChannel` implementation. `user_contacts.kind` reserves `phone`, and the policy and verification tables are channel-agnostic. Adding phone later means a `TwilioVerifyChannel` (or similar), new routes, and the abuse controls from the first draft (Fraud Guard, geo permissions, spend breaker). No schema rewrite needed.
 
 **Why not Better Auth:** its session and account model would sit beside ours (per-device sessions, scoped location and courier tokens, WS re-auth, no-auto-link rules). Revisit only if the team strongly prefers it.
@@ -1751,7 +1751,7 @@ jetlagapp/
 
 - [ ] CSP (via Website `_headers`): `default-src 'self'; connect-src api <bucket endpoint>; img-src 'self' blob: data: <bucket endpoint>; worker-src 'self' blob:`; `frame-ancestors 'none'`. No inline scripts.
 - [ ] HSTS preload, `Referrer-Policy`, `Permissions-Policy` (camera, geolocation, microphone: self).
-- [ ] Invite tokens: 128-bit, hashed, expiring, revocable, rate-limited lookups. Preview reveals only the room name and member count.
+- [ ] Invite tokens: 128-bit, hashed, expiring, revocable, rate-limited lookups. Preview, for a verified signed-in user only, shows the room name, member count, host display name, map title, size and start time (product owner decision: they help people tell a genuine invite apart).
 - [ ] Chat rendered from a safe markdown subset.
 
 **Native**
@@ -1763,7 +1763,7 @@ jetlagapp/
 **Server and infrastructure (Railway)**
 
 - [ ] Deno permissions minimal. The media worker is a separate service with no volume and only bucket credentials.
-- [ ] Per-bucket least-privilege credentials (read-only for signing roles; backups bucket write-only to Litestream).
+- [ ] Per-bucket least-privilege credentials (read-only for signing roles; backups bucket read-write for `api`, since Litestream needs list and delete for retention, and read-only for the backup and restore service; product owner decision).
 - [ ] Secrets as sealed variables. No secrets in logs. Key ids for rotation. IaC drift detection.
 - [ ] CDN disabled on `api`. WAF under-attack mode runbook.
 - [ ] Backups encrypted (off-Railway copy), restore drill monthly.
@@ -1774,7 +1774,7 @@ jetlagapp/
 
 - [ ] Data inventory matches §3.3. Retention jobs: locations 72 h after game, media 30 d, security audit 1 y, logs 30 d (Railway Pro).
 - [ ] In-app deletion and export work end to end.
-- [ ] Processor list and DPAs: Railway (incl. Tigris; also hosts all observability data), email provider (EU), off-Railway storage (EU), Apple, Google. Disclosure of global edge and US-headquartered processors.
+- [ ] Processor list and DPAs: Railway (incl. Tigris; also hosts all observability data), email provider (Brevo, EU), off-Railway storage (EU), Apple, Google. Disclosure of global edge and US-headquartered processors.
 - [ ] No third-party analytics, ads or error-tracking SDKs. Error reports are scrubbed on device and on the server (§9.4), carry no IPs beyond /24, no user content and no coordinates, and are kept 30 days.
 - [ ] Source maps, dSYMs and R8 mappings are never public (private `symbols` bucket only).
 - [ ] Store privacy labels list Crash Data and Performance Data (our own pipeline), and they match what MetricKit / `ApplicationExitInfo` reports contain.
@@ -1965,7 +1965,7 @@ thing.
 - **Same code, different drivers.** Every external dependency sits behind an
   interface with a production driver and a local driver: `BlobStore`,
   `Mailer`, `PushProvider`, `IdentityProvider`, `Clock`, `MetricsExporter`.
-  Email in staging and production goes through Postmark (product owner decision, `MAIL=postmark`).
+  Email in staging and production goes through Brevo (FR; product owner decision, `MAIL=brevo`, replacing the earlier Postmark choice).
   The local stack changes configuration, not code paths. The game server,
   rules engine, geo engine, media worker, web bundle and native shells are the
   real artifacts.
