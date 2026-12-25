@@ -294,6 +294,11 @@
         "off"
       ]
     },
+    "ClockOffset": {
+      "type": "string",
+      "pattern": "^-?PT(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+(?:\\.\\d+)?S)?$",
+      "description": "Signed ISO 8601 duration with exact units, such as PT1.5S or -PT2S."
+    },
     "LocationSessionConfig": {
       "type": "object",
       "properties": {
@@ -315,7 +320,7 @@
         },
         "clockOffset": {
           "description": "Server time minus device time, as last measured. Added to each fix's capture time.",
-          "$ref": "#/$defs/DurationString"
+          "$ref": "#/$defs/ClockOffset"
         }
       },
       "required": [
@@ -348,7 +353,7 @@
         },
         "clockOffset": {
           "description": "Server time minus device time, as last measured. Added to each fix's capture time.",
-          "$ref": "#/$defs/DurationString"
+          "$ref": "#/$defs/ClockOffset"
         }
       },
       "additionalProperties": false
@@ -881,15 +886,37 @@
             "rest"
           ]
         },
-        "clockEndsAt": {
+        "clock": {
           "anyOf": [
             {
-              "$ref": "#/$defs/InstantString"
+              "type": "object",
+              "properties": {
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "up",
+                    "down"
+                  ],
+                  "description": "\"down\" counts down to `at` (the hiding period). \"up\" counts up from `at` (the run)."
+                },
+                "at": {
+                  "$ref": "#/$defs/InstantString"
+                }
+              },
+              "required": [
+                "direction",
+                "at"
+              ],
+              "additionalProperties": false
             },
             {
               "type": "null"
             }
           ]
+        },
+        "until": {
+          "description": "End of the run or game day. The activity goes stale there and the shell ends it.",
+          "$ref": "#/$defs/InstantString"
         },
         "pendingDeadline": {
           "anyOf": [
@@ -931,7 +958,8 @@
         "gameId",
         "role",
         "phase",
-        "clockEndsAt",
+        "clock",
+        "until",
         "pendingDeadline",
         "sharing"
       ],

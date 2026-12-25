@@ -35,6 +35,15 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "uiPickDateTime", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uiOpenSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareShare", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationPermissionStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationRequestPermission", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationStartSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationUpdateSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationStopSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationGetStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "liveActivityStart", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "liveActivityUpdate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "liveActivityEnd", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "diagnosticsLastSessionEnd", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "diagnosticsWebViewCrashes", returnType: CAPPluginReturnPromise),
     ]
@@ -60,6 +69,7 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         Courier.shared.onFailed = { id, problemCode in
             emitter.emit("courierFailed", ["id": id, "problemCode": problemCode])
         }
+        connectLocation(emitter)
     }
 
     @objc func hello(_ call: CAPPluginCall) {
@@ -102,6 +112,11 @@ enum NativeCapabilities {
         "media.audioLevel.v1",
         "media.upload.v1",
         "media.uploadEvents.v1",
+        // The run's location session (05 §8.1).
+        "location.permission.v1",
+        "location.session.v1",
+        "location.fix.v1",
+        "location.status.v1",
         // Offline map packs (05 §4.6.6) and the deadline courier (05 §4.6.4).
         "packs.v1",
         "courier.v1",
@@ -112,6 +127,8 @@ enum NativeCapabilities {
         "ui.dateTimePicker.v1",
         "ui.openSettings.v1",
         "share.v1",
+        // The run's Live Activity (05 §8.1). iOS only.
+        "liveActivity.v1",
         // Implemented in TypeScript from page visibility.
         "app.stateChange.v1",
         // How the last session ended and lost web view processes (05 §9.4).
