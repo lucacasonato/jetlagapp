@@ -9,7 +9,12 @@ import {
   type RouteInfo,
   type RouteMeta,
 } from "@jetlag/api";
-import type { ApiContext, ApiServices, RequestState } from "./context.ts";
+import {
+  type ApiContext,
+  type ApiServices,
+  type RequestState,
+  userIdOf,
+} from "./context.ts";
 import { assertPoliciesEnforceable } from "./policy.ts";
 import {
   coreOfCode,
@@ -278,7 +283,7 @@ export function createApiHandler(options: {
       return finish(
         problemResponse(coreOfCode("server.internal"), info),
         state.route ?? "unmatched",
-        principal?.userId,
+        userIdOf(principal),
       );
     }
 
@@ -321,7 +326,7 @@ export function createApiHandler(options: {
     if (secretRoutes.has(route)) {
       response.headers.set("cache-control", "no-store");
     }
-    return Object.assign(finish(response, route, principal?.userId), {
+    return Object.assign(finish(response, route, userIdOf(principal)), {
       internalError: state.internalError,
     });
   }

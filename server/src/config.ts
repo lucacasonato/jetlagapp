@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Platform } from "@jetlag/api";
+import { CI_SCOPES, type CiScope, type Platform } from "@jetlag/api";
 import { type BrevoConfig, parseSender } from "./drivers/mailer-brevo.ts";
 import type { ApnsConfig } from "./drivers/push-apns.ts";
 import type { FcmConfig } from "./drivers/push-fcm.ts";
@@ -156,10 +156,11 @@ export interface Config {
    */
   auth?: AuthConfig;
   /**
-   * Bearer token of the deploy gate's admin routes (05 §10.4). Unset: the
-   * routes do not exist. A sealed variable.
+   * How CI runs prove themselves to the deploy gate and release routes
+   * (SEC-07). Unset: no CI credential can be issued, and only interactive
+   * admins reach those routes.
    */
-  deployToken?: string;
+  ciOidc?: CiOidcConfig;
   /**
    * Seconds Railway gives this process between SIGTERM and SIGKILL
    * (`RAILWAY_DEPLOYMENT_DRAINING_SECONDS`). The drain has to finish inside.
@@ -174,6 +175,155 @@ export interface Config {
   unlock?: UnlockPeppers;
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
+}
+
+/** One workflow and environment that may hold one CI scope. */
+export interface CiGrant {
+  scope: CiScope;
+  /** `owner/name`, as in the token's `repository` claim. */
+  repository: string;
+  /** The numeric `repository_id` claim, when set. Survives renames. */
+  repositoryId?: string;
+  /** Path of the workflow file, such as `.github/workflows/web-release.yml`. */
+  workflow: string;
+  /** The GitHub environment of the job (the `environment` claim). */
+  environment: string;
+  /** Allowed `ref` values. A trailing `*` matches a prefix. */
+  refs: readonly string[];
+}
+
+export interface CiOidcConfig {
+  issuer: string;
+  jwksUri: string;
+  /** The `aud` that the workflows request. */
+  audience: string;
+  grants: readonly CiGrant[];
+}
+
+export const GITHUB_OIDC_ISSUER = "https://token.actions.githubusercontent.com";
+export const GITHUB_OIDC_JWKS =
+  "https://token.actions.githubusercontent.com/.well-known/jwks";
+
+const zCiGrant = z.object({
+  scope: z.enum(CI_SCOPES),
+  repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  repositoryId: z.string().regex(/^\d+$/).optional(),
+  workflow: z.string().regex(
+    /^\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/,
+  ),
+  environment: z.string().min(1).max(100),
+  refs: z.array(z.string().regex(/^refs\/(heads|tags)\/[^*]+\*?$/)).min(1),
+}).strict();
+
+/**
+ * Local and test runs trust the dev issuer (`server/src/dev-issuer.ts`) with
+ * these grants, so the deploy gate and the release tools run on the local
+ * stack. They are never used elsewhere.
+ */
+export const DEV_CI_AUDIENCE = "jetlag-dev-ci";
+export const DEV_CI_GRANTS: readonly CiGrant[] = [
+  {
+    scope: "deploy",
+    repository: "dev/jetlag",
+    workflow: ".github/workflows/staging-deploy-gate.yml",
+    environment: "staging-deploy",
+    refs: ["refs/heads/main"],
+  },
+  {
+    scope: "release",
+    repository: "dev/jetlag",
+    workflow: ".github/workflows/web-release.yml",
+    environment: "web-release",
+    refs: ["refs/tags/web-v*"],
+  },
+];
+
+function ciOidcConfig(
+  parsed: z.infer<typeof envSchema>,
+  issues: ConfigIssue[],
+): CiOidcConfig | undefined {
+  const local = parsed.APP_ENV === "local" || parsed.APP_ENV === "test";
+  const devBase = parsed.DEV_IDP_URL.replace(/\/+$/, "");
+  const dev = {
+    issuer: `${devBase}/github`,
+    jwksUri: `${devBase}/github/jwks`,
+  };
+  const given = {
+    CI_OIDC_AUDIENCE: parsed.CI_OIDC_AUDIENCE,
+    CI_OIDC_GRANTS: parsed.CI_OIDC_GRANTS,
+  };
+  if (
+    given.CI_OIDC_AUDIENCE === undefined && given.CI_OIDC_GRANTS === undefined
+  ) {
+    return local
+      ? { ...dev, audience: DEV_CI_AUDIENCE, grants: DEV_CI_GRANTS }
+      : undefined;
+  }
+  for (const [variable, value] of Object.entries(given)) {
+    if (value === undefined) {
+      issues.push({
+        code: "config.invalid",
+        variable,
+        message: "required when the other CI_OIDC_* variable is set",
+      });
+      return undefined;
+    }
+  }
+  const bad = (message: string) => {
+    issues.push({
+      code: "config.invalid",
+      variable: "CI_OIDC_GRANTS",
+      message,
+    });
+    return undefined;
+  };
+  let json: unknown;
+  try {
+    json = JSON.parse(parsed.CI_OIDC_GRANTS!);
+  } catch {
+    return bad("must be a JSON array of grants");
+  }
+  const list = z.array(zCiGrant).min(1).safeParse(json);
+  if (!list.success) {
+    const issue = list.error.issues[0]!;
+    return bad(
+      `each grant needs scope (${
+        CI_SCOPES.join("|")
+      }), repository, workflow, environment and refs: ${
+        issue.path.join(".")
+      } ${issue.message}`,
+    );
+  }
+  const grants = list.data.map((g): CiGrant => ({
+    scope: g.scope,
+    repository: g.repository,
+    ...(g.repositoryId === undefined ? {} : { repositoryId: g.repositoryId }),
+    workflow: g.workflow,
+    environment: g.environment,
+    refs: g.refs,
+  }));
+  // A workflow or an environment holds one scope, so that a deploy credential
+  // can never come out of the release workflow or the other way round.
+  for (const [i, a] of grants.entries()) {
+    for (const b of grants.slice(i + 1)) {
+      const sameEnvironment = a.environment === b.environment;
+      const sameWorkflow = a.repository === b.repository &&
+        a.workflow === b.workflow;
+      if ((sameEnvironment || sameWorkflow) && a.scope !== b.scope) {
+        return bad(
+          `${
+            sameEnvironment ? a.environment : a.workflow
+          } is granted two scopes`,
+        );
+      }
+    }
+  }
+  return local ? { ...dev, audience: parsed.CI_OIDC_AUDIENCE!, grants } : {
+    issuer: GITHUB_OIDC_ISSUER,
+    jwksUri: GITHUB_OIDC_JWKS,
+    audience: parsed.CI_OIDC_AUDIENCE!,
+    grants,
+  };
 }
 
 export interface AuthConfig {
@@ -359,7 +509,8 @@ const envSchema = z.object({
   PASSKEY_ORIGINS: z.string().min(1).optional(),
   TRUSTED_PROXY_HOPS: z.string().regex(/^\d+$/, "must be an integer")
     .transform(Number).pipe(z.number().int().min(0).max(10)).optional(),
-  DEPLOY_TOKEN: z.string().min(16, "needs at least 16 characters").optional(),
+  CI_OIDC_AUDIENCE: z.string().min(1).max(200).optional(),
+  CI_OIDC_GRANTS: z.string().min(2).optional(),
   RAILWAY_DEPLOYMENT_DRAINING_SECONDS: z.string().regex(
     /^\d+$/,
     "must be an integer",
@@ -707,6 +858,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   );
   if (vapid) push.vapid = vapid;
   const auth = authConfig(parsed, issues);
+  const ciOidc = ciOidcConfig(parsed, issues);
   let unlock: UnlockPeppers | undefined;
   if (parsed.UNLOCK_PEPPERS !== undefined) {
     const peppers = parsePeppers(
@@ -787,9 +939,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
         }),
       },
     }),
-    ...(parsed.DEPLOY_TOKEN !== undefined && {
-      deployToken: parsed.DEPLOY_TOKEN,
-    }),
+    ...(ciOidc && { ciOidc }),
     drainSeconds: parsed.RAILWAY_DEPLOYMENT_DRAINING_SECONDS,
     maxRoomPlayers: parsed.ROOM_MAX_PLAYERS,
     push,

@@ -6,10 +6,14 @@ name: Staging deploy gate
 # critical window in the next 3 minutes, or after 30 minutes, whichever comes
 # first (05 §10.4). It also announces the deploy to clients.
 #
-# Needs the repository variable STAGING_API_URL and the secret
-# STAGING_DEPLOY_TOKEN (the api's DEPLOY_TOKEN). Without the variable the job
-# does nothing. Emergency fixes: run it with `skip` from workflow_dispatch, or
-# redeploy from Railway directly.
+# The job holds no secret. It asks GitHub for an OIDC token (`id-token: write`)
+# and trades it at the api for a `deploy` credential (SEC-07). The api accepts
+# it only from this workflow, in the `staging-deploy` environment, on main
+# (CI_OIDC_GRANTS on the api). Setup: docs/ci-auth.md.
+#
+# Needs the repository variables STAGING_API_URL and CI_OIDC_AUDIENCE. Without
+# STAGING_API_URL the job does nothing. Emergency fixes: run it with `skip` from
+# workflow_dispatch, or redeploy from Railway directly.
 on:
   push:
     branches: [main]
@@ -17,6 +21,10 @@ on:
     inputs:
       skip:
         description: Do not wait for a quiet window
+        type: boolean
+        default: false
+      allow_pre_oidc_api:
+        description: Cutover only, the api has no CI exchange route yet (docs/ci-auth.md)
         type: boolean
         default: false
 
@@ -32,9 +40,20 @@ jobs:
     name: wait for a quiet window
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # The environment is part of the OIDC token, and the api checks it. Protect
+    # it with a deployment branch rule for main; no reviewers (the gate runs on
+    # every push).
+    environment: staging-deploy
+    permissions:
+      contents: read
+      id-token: write
     env:
       DEPLOY_URL: ${{ vars.STAGING_API_URL }}
-      DEPLOY_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+      CI_OIDC_AUDIENCE: ${{ vars.CI_OIDC_AUDIENCE }}
+      # Cutover only: lets a gate whose api has no exchange route pass, loudly.
+      # The owner sets the repository variable for the first deploy of SEC-07
+      # and deletes it after. Without it a missing route fails the gate.
+      ALLOW_PRE_OIDC_API: ${{ inputs.allow_pre_oidc_api || vars.ALLOW_PRE_OIDC_API }}
     steps:
       - name: no staging url configured
         if: ${{ env.DEPLOY_URL == '' }}

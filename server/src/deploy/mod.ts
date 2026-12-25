@@ -2,7 +2,7 @@ export {
   CRITICAL_KINDS,
   CRITICAL_LOOKAHEAD,
   deployReadiness,
-  readinessJson,
+  readinessReport,
 } from "./readiness.ts";
 export type {
   CriticalWindow,

@@ -1,6 +1,7 @@
 export * from "./account.ts";
 export * from "./admin-auth.ts";
 export * from "./admin-games.ts";
+export * from "./admin-release.ts";
 export * from "./auth.ts";
 export * from "./bundle.ts";
 export * from "./contract.ts";

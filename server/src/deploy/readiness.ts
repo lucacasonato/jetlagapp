@@ -76,14 +76,12 @@ export function deployReadiness(
   };
 }
 
-const wire = (t: Temporal.Instant) => t.toString({ fractionalSecondDigits: 3 });
-
 /**
- * The JSON of `GET /admin/deploy-readiness`: the report, whether the server
- * is already draining, the announced deploy and the last measured outage,
- * with instants in the wire format of 05 §2.6.
+ * The answer of `GET /admin/deploy-readiness`: the report, whether the server
+ * is already draining, the announced deploy and the last measured outage. The
+ * route's output schema encodes the instants and durations (05 §2.6).
  */
-export function readinessJson(
+export function readinessReport(
   report: DeployReadiness,
   extra: {
     draining: boolean;
@@ -94,23 +92,11 @@ export function readinessJson(
   const { pending, lastOutage } = extra;
   return {
     quiet: report.quiet,
-    checkedAt: wire(report.checkedAt),
+    checkedAt: report.checkedAt,
     games: report.games,
-    critical: report.critical.map((c) => ({ ...c, at: wire(c.at) })),
+    critical: report.critical,
     draining: extra.draining,
-    ...(pending && {
-      pending: {
-        expectedAt: wire(pending.expectedAt),
-        expectedDowntime: pending.expectedDowntime.toString(),
-      },
-    }),
-    ...(lastOutage && {
-      lastOutage: {
-        from: wire(lastOutage.from),
-        readyAt: wire(lastOutage.readyAt),
-        outage: lastOutage.outage.toString(),
-        boot: lastOutage.boot.toString(),
-      },
-    }),
+    ...(pending && { pending }),
+    ...(lastOutage && { lastOutage }),
   };
 }

@@ -38,10 +38,10 @@ A code lasts 10 minutes. Only 20 can wait at the same time.
 ## Admin roles
 
 Roles live in the `admin_users` table: one row per admin with the scopes it may
-use (`unlock`, `entitlements`, `deploy`, `games`). Only active rows count, and
-they are read on every request, so switching an admin off works at once and also
-ends its CLI sessions. Grants, changes and sign-ins are written to
-`admin_audit`.
+use (`unlock`, `entitlements`, `deploy`, `release`, `games`, `errors`). Only
+active rows count, and they are read on every request, so switching an admin off
+works at once and also ends its CLI sessions. Grants, changes and sign-ins are
+written to `admin_audit`.
 
 Roles are made by the operator on the server, never over the API:
 
@@ -185,9 +185,10 @@ Do not run these against production without the product owner.
 
 ## Not covered here
 
-- The `deploy` scope exists in `admin_users`, but the deploy gate
-  (`/admin/deploy-readiness`, `/admin/deploy-pending`) still uses its shared
-  `DEPLOY_TOKEN`.
+- The `deploy` and `release` scopes open the deploy gate and the live-update
+  release routes (`/admin/deploy-*`, `/admin/app/*`) for an admin, with a
+  step-up. CI uses a GitHub OIDC credential for the same routes instead
+  (`docs/ci-auth.md`). The CLI has no commands for them yet.
 - Adding or removing sign-in methods and changing the email need a step-up too
   (05 §5.4). Those routes do not exist yet. Declare `stepUp: true` in their
   policy when they do.

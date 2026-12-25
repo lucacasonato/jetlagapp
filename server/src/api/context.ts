@@ -1,5 +1,10 @@
 import type { Clock } from "@jetlag/time";
-import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
+import type {
+  AdminScope,
+  CiScope,
+  Entitlement,
+  RateLimitKey,
+} from "@jetlag/api";
 import type { BundleService } from "../bundles/mod.ts";
 import type { Maps } from "../maps/mod.ts";
 import type { FeedService } from "../feed/service.ts";
@@ -7,8 +12,9 @@ import type { GameApi } from "../game/api.ts";
 import type { MediaService } from "../media/service.ts";
 import type { RoomService } from "../rooms/service.ts";
 import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
-import type { AccountData, Auth } from "../auth/mod.ts";
+import type { AccountData, Auth, CiAuth } from "../auth/mod.ts";
 import type { AdminGamesService } from "../game/admin.ts";
+import type { DeadlineSource, DeployState } from "../deploy/mod.ts";
 import type { ErrorTelemetry } from "../telemetry/errors.ts";
 import type { IdempotencyStore } from "./idempotency.ts";
 
@@ -37,7 +43,30 @@ export interface ScopedTokenPrincipal {
   gameId: string;
 }
 
-export type Principal = UserPrincipal | ScopedTokenPrincipal;
+/**
+ * A CI run that traded its GitHub Actions OIDC token for a credential
+ * (SEC-07). It reaches the routes that take CI credentials with its scope and
+ * nothing else.
+ */
+export interface CiPrincipal {
+  kind: "ci";
+  tokenId: string;
+  scope: CiScope;
+  repository: string;
+  workflow: string;
+  environment: string;
+  ref: string;
+  runId: string;
+}
+
+export type Principal = UserPrincipal | ScopedTokenPrincipal | CiPrincipal;
+
+/** The account behind a principal. CI runs have none. */
+export function userIdOf(principal: Principal | null): string | undefined {
+  return principal === null || principal.kind === "ci"
+    ? undefined
+    : principal.userId;
+}
 
 /**
  * Turns a request into a principal, or `null` when it carries no valid
@@ -103,6 +132,20 @@ export interface LocationUplinkService {
   }): Promise<LocAck>;
 }
 
+/** The gate's view of the process (05 §10.4). */
+export interface DeployGate {
+  state: DeployState;
+  /** The loaded games and their deadlines. */
+  games(): Iterable<DeadlineSource>;
+  /** The server is draining. */
+  draining(): boolean;
+  /** Logs that a deploy was announced. */
+  onAnnounced(pending: {
+    expectedAt: Temporal.Instant;
+    expectedDowntime: Temporal.Duration;
+  }): void;
+}
+
 /** What the API layer needs from the rest of the server. */
 export interface ApiServices {
   clock: Clock;
@@ -138,6 +181,16 @@ export interface ApiServices {
    * means no trusted proxy: the header is ignored. Default 0.
    */
   trustedProxyHops?: number;
+  /**
+   * CI credentials and the audit of the routes that take them. Without it
+   * those routes answer 503: a call that cannot be audited is not served.
+   */
+  ci?: CiAuth;
+  /**
+   * What the deploy gate reads and sets (05 §10.4). Without it the gate
+   * routes answer 503.
+   */
+  deploy?: DeployGate;
   /** The deploy the gate announced, if any (05 §10.4). */
   deployPending?: () =>
     | { expectedAt: Temporal.Instant; expectedDowntime: Temporal.Duration }

@@ -187,12 +187,6 @@ export const S3_CREDENTIALS = {
   region: "us-east-1",
 } as const;
 
-/**
- * Bearer token of the api's `/admin/app/*` and deploy gate routes on the local
- * stack. `deno task live-update` reads it as `RELEASE_API_TOKEN`.
- */
-export const DEV_DEPLOY_TOKEN = "jetlag-dev-deploy-token";
-
 /** Buckets from 05 §3.4. */
 export const BUCKETS = [
   "media",

@@ -11,6 +11,7 @@ const MAIN_TABLES = [
   "admin_users",
   "app_bundles",
   "bundle_channels",
+  "ci_tokens",
   "data_exports",
   "devices",
   "editions",

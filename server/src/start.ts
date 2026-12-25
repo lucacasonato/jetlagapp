@@ -1,5 +1,5 @@
 import type { Clock } from "@jetlag/time";
-import { AccountData, type Auth } from "./auth/mod.ts";
+import { AccountData, type Auth, CiAuth } from "./auth/mod.ts";
 import {
   type DeadlineSource,
   DeployState,
@@ -100,6 +100,8 @@ export function startServer(
      * rest. A function gets the drivers (the mailer) the server built.
      */
     auth?: Auth | ((drivers: Drivers, logger: Logger) => Auth);
+    /** CI credentials. Defaults to one on the databases, trusting `config.ciOidc`. */
+    ci?: CiAuth;
     /** The games the deploy gate looks at, and what the drain does to them. */
     deploy?: {
       games(): Iterable<DeadlineSource>;
@@ -287,8 +289,21 @@ export function startServer(
     deploy: {
       state: deployState,
       games: options.deploy?.games ?? (() => []),
-      token: config.deployToken,
     },
+    // Without the databases there is nowhere to audit the deploy and release
+    // routes, so they answer 503.
+    ...(options.ci !== undefined
+      ? { ci: options.ci }
+      : options.storage === undefined
+      ? {}
+      : {
+        ci: new CiAuth({
+          db: options.storage.main,
+          clock,
+          logger,
+          config: config.ciOidc,
+        }),
+      }),
     readiness: options.readiness,
     cors: { webOrigins: config.auth?.webOrigins ?? [] },
     mapBuilds,

@@ -58,6 +58,9 @@ import main0017 from "../../migrations/main/0017_apple_refresh_token.sql" with {
 import main0018 from "../../migrations/main/0018_app_bundles.sql" with {
   type: "text",
 };
+import main0019 from "../../migrations/main/0019_ci_tokens.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -87,6 +90,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0016_map_authoring": main0016,
   "0017_apple_refresh_token": main0017,
   "0018_app_bundles": main0018,
+  "0019_ci_tokens": main0019,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({

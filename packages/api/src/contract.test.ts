@@ -100,6 +100,7 @@ const PUBLIC_ROUTES = [
   "GET /v1/app/bundle",
   "GET /v1/auth/email/link/{token}",
   "GET /v1/server/status",
+  "POST /v1/auth/admin/ci/token",
   "POST /v1/auth/admin/device",
   "POST /v1/auth/admin/device/token",
   "POST /v1/auth/apple",
@@ -124,12 +125,20 @@ test("the Policy type and the runtime schema agree", () => {
     { kind: "room", param: "roomId", role: "owner" },
     { kind: "game", param: "gameId", as: "currentSeeker" },
     { kind: "admin", scope: "deploy" },
+    { kind: "admin", scope: "release", ci: true },
     { kind: "scopedToken", token: "courier", param: "gameId" },
   ];
   for (const p of policies) expect(zPolicy.parse(p)).toEqual(p);
   expect(zPolicy.safeParse({ kind: "user", verified: false }).success).toBe(
     false,
   );
+  // A CI credential only has the deploy and release scopes.
+  expect(
+    zPolicy.safeParse({ kind: "admin", scope: "unlock", ci: true }).success,
+  )
+    .toBe(false);
+  expect(zPolicy.safeParse({ kind: "admin", scope: "any", ci: true }).success)
+    .toBe(false);
 });
 
 test("wireOutput encodes domain values to the canonical wire form", async () => {

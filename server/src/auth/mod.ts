@@ -39,6 +39,8 @@ export {
   DEVICE_POLL_INTERVAL,
 } from "./admin.ts";
 export type { AdminSummary, AdminToken, DeviceStart } from "./admin.ts";
+export { CI_TOKEN_TTL, CiAuth, CiError } from "./ci.ts";
+export type { CiCall, IssuedCiToken } from "./ci.ts";
 export { normalizeEmail } from "./email.ts";
 export { NONCE_TTL, SocialError, SocialService } from "./social.ts";
 export type { SocialSignInResult } from "./social.ts";

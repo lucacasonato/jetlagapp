@@ -1,10 +1,13 @@
 // CLI for the deploy gate and the staging drill (PLAT-06, 05 §10.4).
 //
 //   deno task deploy-gate gate  --url https://api-staging... [--timeout 30m] [--skip]
+//                               [--allow-pre-oidc-api]   (cutover only, docs/ci-auth.md)
 //   deno task deploy-gate probe --url https://api-staging... [--budget 120s]
 //
-// The token is read from DEPLOY_TOKEN (the same value as the api's sealed
-// `DEPLOY_TOKEN` variable), never from an argument.
+// The credential comes from the job's OIDC token (`permissions: id-token:
+// write`, audience CI_OIDC_AUDIENCE), traded at the api for a `deploy`
+// credential (SEC-07, `oidc.ts`). `API_BEARER` stands in for it in a local run.
+// Nothing secret is stored in the repository settings or read from an argument.
 //
 // Staging drill, with a running game. The exact setup is in
 // `deploy/railway/staging-drill.md`.
@@ -24,6 +27,7 @@
 //
 // The same sequence runs in one process on the real play machine in
 // `server/src/deploy/drill-play.test.ts`.
+import { CiAuthError, gateBearer, hasCredentials } from "./oidc.ts";
 import {
   GateError,
   probeOutage,
@@ -79,18 +83,41 @@ async function main(argv: string[]): Promise<number> {
   const { flags, positional } = parseArgs(argv);
   const command = positional[0];
   const url = flags.get("url") ?? Deno.env.get("DEPLOY_URL");
-  const token = Deno.env.get("DEPLOY_TOKEN");
-  if (url === undefined || (command !== "probe" && token === undefined)) {
+  if (url === undefined) {
     console.error(
-      "usage: deploy-gate gate|probe --url <api url> (DEPLOY_TOKEN in the environment)",
+      "usage: deploy-gate gate|probe --url <api url> (CI_OIDC_AUDIENCE in the environment)",
     );
     return 2;
+  }
+  // A skipped gate needs no credential, and a probe only wants the server's
+  // own measurement when it can have it.
+  let token: string | undefined;
+  if (
+    (command === "gate" && !flags.has("skip")) ||
+    (command === "probe" && hasCredentials())
+  ) {
+    const bearer = await gateBearer({
+      url,
+      allowPreOidcApi: command === "gate" &&
+        (flags.has("allow-pre-oidc-api") ||
+          Deno.env.get("ALLOW_PRE_OIDC_API") === "true"),
+    });
+    if (bearer === "pre-oidc") {
+      console.log(
+        "::warning title=Deploy gate not enforced::the api has no CI exchange route (it predates SEC-07) and ALLOW_PRE_OIDC_API is set, so this deploy goes ahead WITHOUT a gate. Remove ALLOW_PRE_OIDC_API now.",
+      );
+      await summary(
+        "### Deploy gate\n**NOT ENFORCED**: the api predates CI credentials and ALLOW_PRE_OIDC_API is set. Remove it.",
+      );
+      return 0;
+    }
+    token = bearer;
   }
 
   if (command === "gate") {
     const result = await waitForQuietWindow({
       url,
-      token: token!,
+      token: token ?? "",
       skip: flags.has("skip"),
       ...(flags.has("timeout")
         ? { timeoutMs: parseDuration(flags.get("timeout")!) }
@@ -144,7 +171,7 @@ if (import.meta.main) {
   try {
     Deno.exit(await main(Deno.args));
   } catch (error) {
-    if (error instanceof GateError) {
+    if (error instanceof GateError || error instanceof CiAuthError) {
       console.error(`::error::${error.message}`);
       Deno.exit(1);
     }

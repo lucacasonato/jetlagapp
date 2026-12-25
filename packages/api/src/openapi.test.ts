@@ -19,7 +19,15 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
   const doc = await generateOpenApi(contract, OPENAPI_INFO) as Json;
   expect(doc["openapi"]).toMatch(/^3\.1\./);
   expect(Object.keys(doc["paths"]).sort()).toEqual([
+    "/admin/app/bundles",
+    "/admin/app/channels/{channel}",
+    "/admin/app/channels/{channel}/{bundleId}",
+    "/admin/app/channels/{channel}/{bundleId}/freeze",
+    "/admin/app/channels/{channel}/{bundleId}/resume",
+    "/admin/app/channels/{channel}/{bundleId}/rollout",
     "/admin/auth/logout",
+    "/admin/deploy-pending",
+    "/admin/deploy-readiness",
     "/admin/errors",
     "/admin/errors/{fingerprint}",
     "/admin/games/{gameId}",
@@ -33,6 +41,7 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
     "/admin/unlock/editions/{editionId}/state",
     "/admin/unlock/imports",
     "/v1/app/bundle",
+    "/v1/auth/admin/ci/token",
     "/v1/auth/admin/device",
     "/v1/auth/admin/device/approve",
     "/v1/auth/admin/device/token",

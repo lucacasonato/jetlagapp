@@ -22,9 +22,9 @@ import {
 import { SimTime } from "../game/time-source.ts";
 import { buildStack } from "../stack.ts";
 import { startServer } from "../start.ts";
+import { ciBearer, FakeGithub, testCiAuth } from "../auth/ci-testing.ts";
 import { checkpointAndClose, recordBootOutage } from "./mod.ts";
 
-const TOKEN = "drill-token-0123456789";
 const T0 = Temporal.Instant.from("2026-12-24T10:00:00Z");
 const HIDER = { lat: 43.7295123, lon: 7.4165456 };
 const CASINO = { lat: 43.7396, lon: 7.4276 };
@@ -37,12 +37,12 @@ async function boot(
 ) {
   const storage = openStorage(dir);
   const sim = new SimTime(now);
+  const github = await FakeGithub.create(sim.clock);
   const config = {
     ...parseConfig({
       APP_ENV: "test",
       HOST: "127.0.0.1",
       PORT: "0",
-      DEPLOY_TOKEN: TOKEN,
     }),
     auth: DEV_AUTH,
   };
@@ -63,6 +63,7 @@ async function boot(
   const server = startServer(config, {
     clock: sim.clock,
     storage,
+    ci: testCiAuth(github, { db: storage.main, clock: sim.clock }),
     sink: (line) => lines.push(JSON.parse(line)),
     ...stack.server,
     deploy: {
@@ -84,10 +85,17 @@ async function boot(
     logger: server.logger,
   });
   const base = `http://127.0.0.1:${server.port}`;
+  let bearer: Promise<string> | undefined;
   const admin = async (path: string, init: RequestInit = {}) => {
+    bearer ??= ciBearer(fetch, github, "deploy", base);
     const res = await fetch(base + path, {
       ...init,
-      headers: { authorization: `Bearer ${TOKEN}` },
+      headers: {
+        authorization: `Bearer ${await bearer}`,
+        ...(init.body === undefined
+          ? {}
+          : { "content-type": "application/json" }),
+      },
     });
     return { status: res.status, body: await res.json() };
   };

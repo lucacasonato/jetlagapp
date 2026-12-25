@@ -9,8 +9,12 @@ name: Web release
 #   web-v2026.12.1-internal.1  internal, 100%
 #
 # The secrets and variables live in the `web-release` environment (protect it
-# with required reviewers). Setup, names and the key ceremony:
-# tools/live-update/README.md. Nothing here runs without them.
+# with required reviewers and a deployment tag rule for `web-v*`). The api
+# credential is not one of them: the job trades its OIDC token (`id-token:
+# write`) for a `release` credential (SEC-07), which the api accepts only from
+# this workflow, in this environment, on a `web-v*` tag. Setup, names and the
+# key ceremony: tools/live-update/README.md and docs/ci-auth.md. Nothing here
+# runs without them.
 on:
   push:
     tags:
@@ -29,11 +33,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: web-release
+    permissions:
+      contents: read
+      id-token: write
     env:
       TAG: ${{ github.ref_name }}
-      # The api and its DEPLOY_TOKEN (sealed variable on Railway).
+      # The api, and the audience of the OIDC token it accepts.
       RELEASE_API_URL: ${{ vars.RELEASE_API_URL }}
-      RELEASE_API_TOKEN: ${{ secrets.RELEASE_API_TOKEN }}
+      CI_OIDC_AUDIENCE: ${{ vars.CI_OIDC_AUDIENCE }}
       # Signing key. The public half is apps/native/live-update/public.pem.
       LIVE_UPDATE_PRIVATE_KEY: ${{ secrets.LIVE_UPDATE_PRIVATE_KEY }}
       BUNDLES_ENDPOINT: ${{ vars.BUNDLES_ENDPOINT }}
@@ -80,7 +87,7 @@ jobs:
         timeout-minutes: 1
         run: |
           set -eu
-          for name in RELEASE_API_URL RELEASE_API_TOKEN LIVE_UPDATE_PRIVATE_KEY \
+          for name in RELEASE_API_URL CI_OIDC_AUDIENCE LIVE_UPDATE_PRIVATE_KEY \
             BUNDLES_ENDPOINT BUNDLES_ACCESS_KEY_ID BUNDLES_SECRET_ACCESS_KEY; do
             eval "value=\${$name:-}"
             if [ -z "$value" ]; then

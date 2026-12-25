@@ -3,7 +3,6 @@ import {
   COMPOSE_ENV,
   COMPOSE_FILE,
   CORS_BUCKETS,
-  DEV_DEPLOY_TOKEN,
   EXTERNAL,
   managedServices,
   PIPELINE_TOKEN,
@@ -67,7 +66,10 @@ function apiArgs(devices: DeviceSelection): string[] {
   ];
 }
 
-/** The dev OIDC issuer (05 §17.4): fixture Apple and Google accounts, offline. */
+/**
+ * The dev OIDC issuer (05 §17.4): fixture Apple and Google accounts, offline,
+ * and under `/github` tokens for the deploy gate and release tools (SEC-07).
+ */
 function devIdpArgs(): string[] {
   return [
     "run",
@@ -319,7 +321,6 @@ export async function stack(options: StackOptions): Promise<void> {
         BUNDLES_S3_ACCESS_KEY_ID: S3_CREDENTIALS.accessKeyId,
         BUNDLES_S3_SECRET_ACCESS_KEY: S3_CREDENTIALS.secretAccessKey,
         LIVE_UPDATE_PUBLIC_KEY: await liveUpdatePublicKey(),
-        DEPLOY_TOKEN: DEV_DEPLOY_TOKEN,
         ...(options.pipeline
           ? {
             MAP_PIPELINE_URL: URLS.pipeline,

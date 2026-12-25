@@ -23,9 +23,8 @@ import {
   StreamStore,
 } from "../realtime/mod.ts";
 import { startServer } from "../start.ts";
+import { ciBearer, FakeGithub, testCiAuth } from "../auth/ci-testing.ts";
 import { checkpointAndClose, recordBootOutage } from "./mod.ts";
-
-const TOKEN = "drill-token-0123456789";
 
 // The quiz machine's `answer` deadline stands in for a question deadline (a
 // player obligation, extended by the outage); `door` is a physical-world one.
@@ -44,6 +43,7 @@ const definition: typeof quizDefinition = {
 async function boot(dir: string, now: Temporal.Instant) {
   const storage = openTestStorage(dir, [GAME]);
   const sim = new SimTime(now);
+  const github = await FakeGithub.create(sim.clock);
   const runtime = new GameRuntime<QuizState, QuizIntent, QuizEvent>({
     storage,
     clock: sim.clock,
@@ -73,11 +73,11 @@ async function boot(dir: string, now: Temporal.Instant) {
       APP_ENV: "test",
       HOST: "127.0.0.1",
       PORT: "0",
-      DEPLOY_TOKEN: TOKEN,
     }),
     {
       clock: sim.clock,
       storage,
+      ci: testCiAuth(github, { db: storage.main, clock: sim.clock }),
       sink: (line) => lines.push(JSON.parse(line)),
       realtime: {
         gateway,
@@ -100,10 +100,17 @@ async function boot(dir: string, now: Temporal.Instant) {
     logger: server.logger,
   });
   const base = `http://127.0.0.1:${server.port}`;
+  let bearer: Promise<string> | undefined;
   const admin = async (path: string, init: RequestInit = {}) => {
+    bearer ??= ciBearer(fetch, github, "deploy", base);
     const res = await fetch(base + path, {
       ...init,
-      headers: { authorization: `Bearer ${TOKEN}` },
+      headers: {
+        authorization: `Bearer ${await bearer}`,
+        ...(init.body === undefined
+          ? {}
+          : { "content-type": "application/json" }),
+      },
     });
     return { status: res.status, body: await res.json() };
   };

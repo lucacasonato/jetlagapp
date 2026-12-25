@@ -2,6 +2,7 @@ import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { FakeClock } from "@jetlag/time";
 import type { BundleRelease } from "@jetlag/api";
+import { ciBearer, FakeGithub, testCiAuth } from "../auth/ci-testing.ts";
 import { openStorage } from "../db/open.ts";
 import { DeployState } from "../deploy/mod.ts";
 import { S3ObjectStorage } from "../drivers/s3.ts";
@@ -18,7 +19,6 @@ import {
 } from "./mod.ts";
 
 const START = Temporal.Instant.from("2026-12-24T10:00:00Z");
-const TOKEN = "release-token-0123456789";
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
@@ -32,7 +32,7 @@ function sign(bytes: Uint8Array, key = privateKey): string {
 
 const COMPATIBLE = { bridgeMajor: 1, minBridgeMinor: 0, minBuild: 1 };
 
-function setup(options: { publicKey?: string | null } = {}) {
+async function setup(options: { publicKey?: string | null } = {}) {
   const clock = new FakeClock(START);
   const lines: Record<string, unknown>[] = [];
   const logger = new Logger({
@@ -54,11 +54,17 @@ function setup(options: { publicKey?: string | null } = {}) {
     logger,
     publicKey: options.publicKey === null ? undefined : publicKey,
   });
+  const github = await FakeGithub.create(clock);
   const app = createApp({
     logger,
-    deploy: { state: new DeployState(), games: () => [], token: TOKEN },
+    deploy: { state: new DeployState(), games: () => [] },
+    ci: testCiAuth(github, { db: storage.main, clock }),
     api: { clock, bundles },
   });
+  let release$: Promise<string> | undefined;
+  /** One release credential for the whole test. */
+  const credential = () =>
+    release$ ??= ciBearer(app.handler, github, "release");
 
   /** Puts a signed zip in the bucket, like the CI upload step. */
   function upload(
@@ -95,17 +101,19 @@ function setup(options: { publicKey?: string | null } = {}) {
     });
   }
 
-  const admin = (
+  const admin = async (
     method: string,
     path: string,
     body?: unknown,
-    token: string | null = TOKEN,
+    token: string | null | undefined = undefined,
   ) =>
     app.handler(
       new Request(`http://localhost${path}`, {
         method,
         headers: {
-          ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+          ...(token === null ? {} : {
+            authorization: `Bearer ${token ?? await credential()}`,
+          }),
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -146,7 +154,7 @@ function setup(options: { publicKey?: string | null } = {}) {
 }
 
 Deno.test("the manifest offers the newest compatible bundle with a working download URL", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1");
     await t.release("b2");
@@ -173,7 +181,7 @@ Deno.test("the manifest offers the newest compatible bundle with a working downl
 });
 
 Deno.test("nothing on the channel is 204, and so is the web platform", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     const empty = await t.manifest({});
     assertEquals(empty.status, 204);
@@ -190,7 +198,7 @@ Deno.test("nothing on the channel is 204, and so is the web platform", async () 
 });
 
 Deno.test("the manifest filters by bridge major and minor and native build", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("old");
     await t.release("minor", {
@@ -223,7 +231,7 @@ Deno.test("the manifest filters by bridge major and minor and native build", asy
 });
 
 Deno.test("excluded bundles are skipped and the next one is offered", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1");
     await t.release("b2");
@@ -241,7 +249,7 @@ Deno.test("excluded bundles are skipped and the next one is offered", async () =
 });
 
 Deno.test("rollout percentage hashes the device with the bundle id", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("base");
     await t.release("new", { rolloutPercent: 30 });
@@ -274,7 +282,7 @@ Deno.test("rollout percentage hashes the device with the bundle id", async () =>
 });
 
 Deno.test("a release checks the bytes: hash, signature and presence", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     const good = t.upload("b1");
     const base = {
@@ -333,7 +341,7 @@ Deno.test("a release checks the bytes: hash, signature and presence", async () =
 });
 
 Deno.test("without a configured public key the signature is not checked", async () => {
-  const t = setup({ publicKey: null });
+  const t = await setup({ publicKey: null });
   try {
     const uploaded = t.upload("b1");
     await t.bundles.release({
@@ -353,8 +361,8 @@ Deno.test("without a configured public key the signature is not checked", async 
   }
 });
 
-Deno.test("the admin routes need the bearer token and release over HTTP", async () => {
-  const t = setup();
+Deno.test("the release routes need a release credential and release over HTTP", async () => {
+  const t = await setup();
   try {
     const uploaded = t.upload("b1");
     const body = {
@@ -377,7 +385,7 @@ Deno.test("the admin routes need the bearer token and release over HTTP", async 
         "POST",
         "/admin/app/bundles",
         body,
-        "wrong-token-0123456789",
+        "jlci.cit_AAAAAAAAAAAAAAAAAAAAAA.wrong",
       )).status,
       401,
     );
@@ -386,12 +394,13 @@ Deno.test("the admin routes need the bearer token and release over HTTP", async 
       422,
     );
     const created = await t.admin("POST", "/admin/app/bundles", body);
-    assertEquals(created.status, 201);
-    assertEquals((await created.json()).entry.rolloutPercent, 5);
-    assertEquals(
-      (await t.admin("POST", "/admin/app/bundles", body)).status,
-      200,
-    );
+    assertEquals(created.status, 200);
+    const createdBody = await created.json();
+    assertEquals(createdBody.created, true);
+    assertEquals(createdBody.entry.rolloutPercent, 5);
+    const again = await t.admin("POST", "/admin/app/bundles", body);
+    assertEquals(again.status, 200);
+    assertEquals((await again.json()).created, false);
     const missing = await t.admin("POST", "/admin/app/bundles", {
       ...body,
       bundleId: "nope",
@@ -414,7 +423,7 @@ Deno.test("the admin routes need the bearer token and release over HTTP", async 
 });
 
 Deno.test("rollout changes, freeze and resume, and a frozen rollout can only narrow", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1", { rolloutPercent: 10 });
     const path = "/admin/app/channels/production/b1";
@@ -448,7 +457,7 @@ Deno.test("rollout changes, freeze and resume, and a frozen rollout can only nar
 });
 
 Deno.test("withdrawing the newest bundle moves the pointer back to the one before", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1");
     await t.release("b2");
@@ -473,7 +482,7 @@ Deno.test("withdrawing the newest bundle moves the pointer back to the one befor
 const FINGERPRINT = "0123456789abcdef";
 
 function observe(
-  t: ReturnType<typeof setup>,
+  t: Awaited<ReturnType<typeof setup>>,
   bundleId: string,
   count: number,
   fingerprint = FINGERPRINT,
@@ -488,12 +497,12 @@ function observe(
   });
 }
 
-const entryOf = (t: ReturnType<typeof setup>, id: string) =>
+const entryOf = (t: Awaited<ReturnType<typeof setup>>, id: string) =>
   t.bundles.list("production").find((e) => e.entry.bundle.bundleId === id)!
     .entry;
 
 Deno.test("a spike of a new fingerprint in the new bundle freezes its rollout", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1");
     await t.release("b2", { rolloutPercent: 10 });
@@ -524,7 +533,7 @@ Deno.test("a spike of a new fingerprint in the new bundle freezes its rollout", 
 });
 
 Deno.test("fingerprints that are not new, or are quiet, do not freeze", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1");
     await t.release("b2", { rolloutPercent: 10 });
@@ -545,7 +554,7 @@ Deno.test("fingerprints that are not new, or are quiet, do not freeze", async ()
 });
 
 Deno.test("a new bundle that is as noisy as the previous one was is not a spike", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1");
     // b1 had 100 reports from its new fingerprints in its first hour.
@@ -569,7 +578,7 @@ Deno.test("a new bundle that is as noisy as the previous one was is not a spike"
 });
 
 Deno.test("only young bundles are watched", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("b1", { rolloutPercent: 100 });
     t.clock.advance(Temporal.Duration.from({ hours: 25 }));
@@ -581,7 +590,7 @@ Deno.test("only young bundles are watched", async () => {
 });
 
 Deno.test("reports that arrive over HTTP reach the health check", async () => {
-  const t = setup();
+  const t = await setup();
   try {
     await t.release("web-abc123");
     const report = {

@@ -28,6 +28,7 @@ import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
 import { emailRoutes, passkeyRoutes, stepUpRoutes } from "./auth.ts";
 import { adminAuthRoutes } from "./admin-auth.ts";
+import { adminAppRoutes, adminDeployRoutes } from "./admin-release.ts";
 import {
   adminUnlockRoutes,
   entitlementRoutes,
@@ -69,6 +70,8 @@ export const contract = defineContract({
   admin: {
     unlock: adminUnlockRoutes,
     games: adminGameRoutes,
+    deploy: adminDeployRoutes,
+    app: adminAppRoutes,
     errors: {
       list: route({
         method: "GET",
