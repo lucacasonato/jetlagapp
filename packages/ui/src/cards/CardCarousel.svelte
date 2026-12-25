@@ -1,0 +1,340 @@
+<!--
+  A row of cards that is a carousel on a phone (04 §5.9.6, §5.9.7). At a
+  narrow width it shows one full-size card at a time with its neighbours
+  peeking: the row snaps as it is swiped, page dots and a count say where you
+  are, and the arrow keys, Home and End move between cards. At a wide width it
+  is a wrapping row and the pager is gone. "Narrow" is the width of this
+  element, not of the window, so a phone frame in a wide window behaves like a
+  phone.
+
+  The cards are the caller's: `slide` draws the card at an index and is told
+  whether the row is a carousel, so it can pick the size. A card that is not
+  the focused one is brought to the middle by a tap, and only the next tap
+  reaches the card, so a card is chosen after it has been read.
+
+  For assistive technology it is a group named `label`, each card a group
+  "Card 2 of 5". Every card stays in the reading order. The dots are buttons.
+
+  A carousel can run to the screen edges: set `--carousel-bleed` on a parent
+  to the width of the gutter it sits in.
+-->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { getMessagesContext } from "../context/messages.ts";
+  import { getOptionalThemeContext } from "../context/theme.ts";
+  import Pressable from "../foundations/Pressable.svelte";
+  import Text from "../foundations/Text.svelte";
+  import { reducedMotion } from "../internal/motion.ts";
+  import type { TextContent } from "../msg.ts";
+
+  interface Props {
+    count: number;
+    /** Names the group, for example "Cards drawn". */
+    label: TextContent;
+    /** `auto` follows the width of the element. */
+    mode?: "auto" | "carousel" | "row";
+    /** The index of the card in the middle. */
+    active?: number;
+    /** Draws the card at an index. The flag says whether this is a carousel. */
+    slide: Snippet<[number, boolean]>;
+    /**
+     * Under the pager: what acts on the card in the middle (its actions), so
+     * the cards themselves hold no buttons that peek in from the side.
+     */
+    footer?: Snippet<[number, boolean]> | undefined;
+  }
+
+  let {
+    count,
+    label,
+    mode = "auto",
+    active = $bindable(0),
+    slide,
+    footer,
+  }: Props = $props();
+
+  /** More cards than this and the dots would not fit a phone: only the count shows. */
+  const MAX_DOTS = 6;
+  /** Below this width, in rem, the row is a carousel. */
+  const WIDE_REM = 40;
+
+  const messages = getMessagesContext();
+  const theme = getOptionalThemeContext();
+
+  let width = $state(0);
+  let remPixels = $state(16);
+  let track = $state<HTMLElement>();
+  let frame = 0;
+
+  const carousel = $derived(
+    mode === "carousel" || (mode === "auto" && width < WIDE_REM * remPixels),
+  );
+  const rtl = $derived(messages.dir === "rtl");
+
+  $effect(() => {
+    remPixels = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  });
+
+  function slides(): HTMLElement[] {
+    return track === undefined ? [] : Array.from(track.querySelectorAll<HTMLElement>(":scope > .slide"));
+  }
+
+  /** The card nearest to the middle of the row. */
+  function nearest(): number {
+    if (track === undefined) return 0;
+    const bounds = track.getBoundingClientRect();
+    const middle = bounds.left + bounds.width / 2;
+    let best = 0;
+    let distance = Infinity;
+    slides().forEach((element, index) => {
+      const box = element.getBoundingClientRect();
+      const gap = Math.abs(box.left + box.width / 2 - middle);
+      if (gap < distance) {
+        distance = gap;
+        best = index;
+      }
+    });
+    return best;
+  }
+
+  function onScroll(): void {
+    if (frame !== 0) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (carousel) active = nearest();
+    });
+  }
+
+  function goTo(index: number, instant = false): void {
+    const target = slides()[Math.min(Math.max(index, 0), count - 1)];
+    if (target === undefined) return;
+    const calm = instant || reducedMotion(theme?.motion ?? "system");
+    target.scrollIntoView({ behavior: calm ? "instant" : "smooth", inline: "center", block: "nearest" });
+  }
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (!carousel || event.altKey || event.ctrlKey || event.metaKey) return;
+    let next: number | undefined;
+    if (event.key === "ArrowRight") next = active + (rtl ? -1 : 1);
+    else if (event.key === "ArrowLeft") next = active + (rtl ? 1 : -1);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = count - 1;
+    if (next === undefined) return;
+    event.preventDefault();
+    next = Math.min(Math.max(next, 0), count - 1);
+    // Focus follows only when it was on a card.
+    const inside = track !== undefined && track.contains(document.activeElement) && document.activeElement !== track;
+    goTo(next);
+    active = next;
+    if (inside) {
+      slides()[next]?.querySelector<HTMLElement>("button:not([disabled]), a[href], [tabindex]:not([tabindex='-1'])")?.focus({ preventScroll: true });
+    }
+  }
+
+  // A click or touch on a card that is not in the middle brings it there. A
+  // key press that clicks (detail 0) goes through.
+  function onClickCapture(event: MouseEvent, index: number): void {
+    if (!carousel || index === active || event.detail === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    goTo(index);
+  }
+
+  // A carousel that opens on a later card, and one whose cards change.
+  $effect(() => {
+    if (carousel && track !== undefined && count > 0) {
+      if (active >= count) active = count - 1;
+      if (nearest() !== active) goTo(active, true);
+    }
+  });
+
+  const position = $derived<TextContent>({
+    key: "game.carousel.position",
+    params: { index: active + 1, count },
+  });
+</script>
+
+<!-- A row that scrolls has to be reachable with the keyboard. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+<div
+  class="carousel"
+  role="group"
+  aria-roledescription={carousel ? messages.resolve({ key: "game.carousel.roledescription" }) : undefined}
+  aria-label={messages.resolve(label)}
+  data-mode={carousel ? "carousel" : "row"}
+  bind:clientWidth={width}
+  onkeydown={onKeydown}
+>
+  <div class="track" bind:this={track} onscroll={onScroll} tabindex={carousel ? 0 : undefined}>
+    {#each Array.from({ length: count }, (_, index) => index) as index (index)}
+      <div
+        class="slide"
+        role={carousel ? "group" : undefined}
+        aria-roledescription={carousel ? messages.resolve({ key: "game.carousel.slideRoledescription" }) : undefined}
+        aria-label={carousel ? messages.resolve({ key: "game.carousel.slide", params: { index: index + 1, count } }) : undefined}
+        data-active={carousel && index === active ? "" : undefined}
+        onclickcapture={(event) => onClickCapture(event, index)}
+      >
+        {@render slide(index, carousel)}
+      </div>
+    {/each}
+  </div>
+
+  {#if carousel && count > 1}
+    <div class="pager">
+      <span class="dots">
+        {#each Array.from({ length: count <= MAX_DOTS ? count : 0 }, (_, index) => index) as index (index)}
+          <Pressable
+            label={{ key: "game.carousel.dot", params: { index: index + 1, count } }}
+            current={index === active ? "page" : undefined}
+            hitSlop="none"
+            radius="pill"
+            onPress={() => {
+              goTo(index);
+              active = index;
+            }}
+          >
+            <span class="dot"><span class="pip" data-active={index === active ? "" : undefined}></span></span>
+          </Pressable>
+        {/each}
+      </span>
+      <!-- The count only when there are too many cards for dots. -->
+      {#if count > MAX_DOTS}
+        <span class="position" aria-hidden="true"><Text msg={position} role="callout" tone="secondary" numeric /></span>
+      {/if}
+    </div>
+  {/if}
+  {#if footer !== undefined}
+    <div class="footer">{@render footer(active, carousel)}</div>
+  {/if}
+</div>
+
+<style>
+  .carousel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
+    box-sizing: border-box;
+    inline-size: 100%;
+    container-type: inline-size;
+  }
+
+  .track {
+    display: flex;
+    box-sizing: border-box;
+    gap: var(--wp-space-300);
+    /* Room above for a card lifted while it turns: the row clips. */
+    padding-block: var(--wp-space-500) var(--wp-space-300);
+  }
+
+  /* A row of cards: they wrap. */
+  .carousel[data-mode="row"] .track {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding-inline: var(--wp-space-200);
+  }
+
+  /* A carousel runs to the edges of the screen: the caller says how wide its gutter is. */
+  .carousel[data-mode="carousel"] {
+    inline-size: calc(100% + 2 * var(--carousel-bleed, 0px));
+    margin-inline: calc(var(--carousel-bleed, 0px) * -1);
+  }
+
+  /* A carousel: one card in the middle, the neighbours peek. */
+  /* Every card in the carousel is as tall as the tallest, like a deck: the
+     pager stays right under the card in the middle. */
+  .carousel[data-mode="carousel"] .track {
+    --slide: min(76cqi, 20rem);
+    align-items: stretch;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding-inline: calc((100cqi - var(--slide)) / 2);
+  }
+
+  .carousel[data-mode="carousel"] .slide > :global(*) {
+    flex: 1 1 auto;
+  }
+
+  .carousel[data-mode="carousel"] .track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .carousel[data-mode="carousel"] .track:focus-visible {
+    outline: var(--wp-border-frame-card) solid var(--wp-sys-focus-ring);
+    outline-offset: calc(var(--wp-border-frame-card) * -1);
+  }
+
+  .carousel[data-mode="carousel"] .slide {
+    display: flex;
+    flex: 0 0 var(--slide);
+    flex-direction: column;
+    min-inline-size: 0;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+
+  /* A card that is not in the middle is set back a little, with a filter, which keeps the text contrast the page was designed for. */
+  .carousel[data-mode="carousel"] .slide:not([data-active]) {
+    filter: brightness(0.9);
+  }
+
+  .carousel[data-mode="carousel"] .slide {
+    transition: filter var(--wp-motion-duration-base) var(--wp-motion-easing-standard);
+  }
+
+  /* The row runs to the screen edges; what is under it keeps the gutter. */
+  .carousel[data-mode="carousel"] .footer {
+    padding-inline: var(--carousel-bleed, 0px);
+  }
+
+  .pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--wp-space-100) var(--wp-space-300);
+    min-block-size: 1.75rem;
+  }
+
+  .dots {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
+
+  /* Page dots as on iOS and Android: small filled dots, the current one in
+     the accent, the others faint. The same size on and off, so nothing moves. */
+  .pip {
+    box-sizing: border-box;
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-text-secondary);
+    opacity: 0.4;
+    transition: opacity var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
+  }
+
+  .pip[data-active] {
+    background: var(--wp-accent);
+    opacity: 1;
+  }
+
+  @media (forced-colors: active) {
+    .pip {
+      background: CanvasText;
+    }
+
+    .pip[data-active] {
+      background: Highlight;
+    }
+  }
+</style>

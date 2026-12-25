@@ -4,6 +4,11 @@
   until exactly K are chosen ("keep all" and nothing to choose need no taps).
   The counter is a status region, so each change is read out.
 
+  On a phone the cards are a carousel: one full-size card in the middle, the
+  neighbours peeking, a tap on the middle card keeps it. Wider, they are a
+  wrapping row. The cards are dealt from above and turn over one after
+  another; with reduced motion they cross-fade. What was drawn is announced.
+
   It shows the offer and nothing the server has not already dealt. How many
   cards the hand holds and how many it may hold are counts: the picker needs
   them to lead into the "Hand full" step, not the ids of the hand.
@@ -14,6 +19,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { getAnnouncer } from "../a11y/announcer.ts";
   import Banner from "../feedback/Banner.svelte";
   import Button from "../actions/Button.svelte";
   import { getMessagesContext } from "../context/messages.ts";
@@ -23,11 +29,14 @@
   import TimerChip from "../time/TimerChip.svelte";
   import type { CardView, HandLimit } from "./cards.ts";
   import { overflowOf } from "./cards.ts";
+  import CardCarousel from "./CardCarousel.svelte";
+  import FlipCard from "./FlipCard.svelte";
   import HiderCard from "./HiderCard.svelte";
 
   type Stage = "dealing" | "choosing" | "confirming" | "overflow" | "done" | "error";
   type Mode = "normal" | "keepAll" | "searchDeck";
-  type Layout = "auto" | "fan" | "scroll" | "grid" | "list";
+  /** `auto` is a carousel on a phone and a row when wider; `list` is for large text. */
+  type Layout = "auto" | "carousel" | "grid" | "list";
 
   interface Props {
     /** The cards of this offer. */
@@ -74,9 +83,7 @@
   const revealed = $derived(stage !== "dealing");
   const chosen = $derived(keepAll ? drawn.map((card) => card.id) : selected);
   const missing = $derived(Math.max(0, target - chosen.length));
-  const shape = $derived<Exclude<Layout, "auto">>(
-    layout !== "auto" ? layout : drawn.length <= 5 ? "fan" : "scroll",
-  );
+  const announcer = getAnnouncer();
   const overflow = $derived(overflowOf(handCount + target, handLimit));
   const locked = $derived(stage !== "choosing");
 
@@ -103,8 +110,37 @@
     }
   }
 
+  // What was drawn is said once, when the cards turn.
+  $effect(() => {
+    if (!revealed || drawn.length === 0) return;
+    const names = new Intl.ListFormat(messages.locale, { type: "conjunction" }).format(
+      drawn.map((card) => messages.resolve(card.name)),
+    );
+    announcer.announce(
+      { key: "game.draw.announce", params: { count: drawn.length, names } },
+      { once: `draw:${drawn.map((card) => card.id).join(",")}` },
+    );
+  });
+
   const ids = $props.id();
 </script>
+
+{#snippet dealt(card: CardView, index: number, density: "full" | "hand")}
+  <FlipCard faceUp={revealed} {index}>
+    {#snippet back()}
+      <HiderCard state="deck" {density} />
+    {/snippet}
+    {#snippet front()}
+      <HiderCard
+        {card}
+        state={chosen.includes(card.id) ? "selected" : "drawn"}
+        {density}
+        selectable={!keepAll && !locked && revealed}
+        onPress={revealed && !keepAll && !locked ? () => toggle(card.id) : undefined}
+      />
+    {/snippet}
+  </FlipCard>
+{/snippet}
 
 <section class="picker" aria-labelledby={`${ids}-title`} data-stage={stage} data-mode={mode}>
   <header class="header">
@@ -117,21 +153,27 @@
     {/if}
   </header>
 
-  <!-- A row that scrolls has to be reachable with the keyboard. -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <ul class="cards" data-layout={shape} aria-label={messages.resolve({ key: "game.draw.cardsLabel" })} tabindex={shape === "scroll" ? 0 : undefined}>
-    {#each drawn as card, index (card.id)}
-      <li class="slot" data-index={index} data-revealed={revealed || undefined}>
-        <HiderCard
-          {card}
-          state={!revealed ? "deck" : chosen.includes(card.id) ? "selected" : "drawn"}
-          density={shape === "list" ? "listRow" : "hand"}
-          selectable={!keepAll && !locked && revealed}
-          onPress={revealed && !keepAll && !locked ? () => toggle(card.id) : undefined}
-        />
-      </li>
-    {/each}
-  </ul>
+  {#if layout === "list"}
+    <ul class="list" aria-label={messages.resolve({ key: "game.draw.cardsLabel" })}>
+      {#each drawn as card (card.id)}
+        <li>
+          <HiderCard
+            {card}
+            state={!revealed ? "deck" : chosen.includes(card.id) ? "selected" : "drawn"}
+            density="listRow"
+            selectable={!keepAll && !locked && revealed}
+            onPress={revealed && !keepAll && !locked ? () => toggle(card.id) : undefined}
+          />
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <CardCarousel count={drawn.length} label={{ key: "game.draw.cardsLabel" }} mode={layout === "grid" ? "row" : layout === "carousel" ? "carousel" : "auto"}>
+      {#snippet slide(index, carousel)}
+        {@render dealt(drawn[index]!, index, carousel ? "full" : "hand")}
+      {/snippet}
+    </CardCarousel>
+  {/if}
 
   {#if stage === "error"}
     <Banner
@@ -190,71 +232,13 @@
     gap: var(--wp-space-200) var(--wp-space-400);
   }
 
-  .cards {
+  .list {
     display: flex;
-    margin: 0;
-    padding: var(--wp-space-400) var(--wp-space-200) var(--wp-space-200);
-    list-style: none;
-    gap: var(--wp-space-200);
-  }
-
-  .cards[data-layout="fan"] {
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-
-  .cards[data-layout="scroll"] {
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-  }
-
-  .cards[data-layout="scroll"] .slot {
-    flex: none;
-    scroll-snap-align: center;
-  }
-
-  .cards[data-layout="grid"] {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-    justify-items: center;
-  }
-
-  .cards[data-layout="list"] {
     flex-direction: column;
-  }
-
-  .slot {
-    display: block;
-  }
-
-  .slot[data-revealed] {
-    animation: flip var(--wp-motion-duration-slow) var(--wp-motion-easing-emphasized) both;
-  }
-
-  .slot[data-index="1"][data-revealed] {
-    animation-delay: var(--wp-motion-duration-fast);
-  }
-
-  .slot[data-index="2"][data-revealed] {
-    animation-delay: var(--wp-motion-duration-base);
-  }
-
-  .slot[data-index="3"][data-revealed] {
-    animation-delay: var(--wp-motion-duration-slow);
-  }
-
-  .slot[data-index="4"][data-revealed] {
-    animation-delay: var(--wp-motion-duration-deliberate);
-  }
-
-  @keyframes flip {
-    from {
-      transform: scaleX(0);
-    }
-
-    to {
-      transform: scaleX(1);
-    }
+    gap: var(--wp-space-200);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .counter {

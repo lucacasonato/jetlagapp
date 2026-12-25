@@ -81,7 +81,7 @@ test.describe("HiderCard", () => {
       .toHaveAttribute("aria-pressed", "true");
   });
 
-  test("a time bonus shows the value of the size and the strip of all three", async ({ page }) => {
+  test("a time bonus shows the three S/M/L tiles, with the size of the game filled", async ({ page }) => {
     await open(page, "cards-hidercard--sizes");
     // The catalog's 12, 18 and 30 minutes are the S, M and L values of one card.
     for (const value of ["12 min", "18 min", "30 min"]) {
@@ -92,9 +92,24 @@ test.describe("HiderCard", () => {
       ).toHaveCount(1);
     }
     const faces = page.locator(".face[data-kind='time_bonus']");
+    // Each face reads out the value of its size, and shows all three tiles.
     await expect(faces.nth(0)).toContainText("+12 min");
     await expect(faces.nth(1)).toContainText("+18 min");
     await expect(faces.nth(2)).toContainText("+30 min");
+    for (
+      const [index, size, value] of [
+        [0, "small", "12 min"],
+        [1, "medium", "18 min"],
+        [2, "large", "30 min"],
+      ] as const
+    ) {
+      const tiles = faces.nth(index).locator(".tile");
+      await expect(tiles).toHaveCount(3);
+      const current = faces.nth(index).locator(".tile[data-current]");
+      await expect(current).toHaveCount(1);
+      await expect(current).toHaveAttribute("data-size", size);
+      await expect(current).toContainText(value);
+    }
   });
 
   test("an action runs and is counted", async ({ page }) => {

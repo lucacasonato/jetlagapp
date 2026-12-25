@@ -24,6 +24,35 @@ export interface CardView {
   readonly percent?: number | undefined;
   /** Shows the small "EXP" corner tag. */
   readonly expansion?: boolean | undefined;
+  /** The line icon of a powerup. A card without one shows the icon of its kind. */
+  readonly glyph?: CardGlyph | undefined;
+}
+
+export const CARD_GLYPHS = [
+  "veto",
+  "randomize",
+  "duplicate",
+  "move",
+  "draw",
+  "discardDraw",
+] as const;
+export type CardGlyph = (typeof CARD_GLYPHS)[number];
+
+const GLYPH_OF_DEF: Readonly<Record<string, CardGlyph>> = {
+  veto: "veto",
+  randomize: "randomize",
+  duplicate: "duplicate",
+  move: "move",
+  draw1_expand1: "draw",
+  x_draw2_expand2: "draw",
+  discard1_draw2: "discardDraw",
+  discard2_draw3: "discardDraw",
+  x_discard3_draw4: "discardDraw",
+};
+
+/** The glyph of a catalog card, by its definition id, if it has its own. */
+export function glyphOfDef(defId: string): CardGlyph | undefined {
+  return GLYPH_OF_DEF[defId];
 }
 
 export const CARD_STATES = [

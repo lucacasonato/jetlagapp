@@ -5,7 +5,7 @@
 // render, not at module load, because the fixtures use Temporal.
 
 import { cardKeys, fixturePictures, gameState } from "@jetlag/fixtures";
-import { clearRequirementKey } from "@jetlag/fixtures/messages";
+import { clearRequirementKey, value } from "@jetlag/fixtures/messages";
 import {
   type CardDef,
   cardDef,
@@ -13,7 +13,7 @@ import {
   resolveCatalogRef,
   type Size,
 } from "@jetlag/rules";
-import type { CardView } from "./cards/cards.ts";
+import { type CardView, glyphOfDef } from "./cards/cards.ts";
 import { SIZE_NAMES, type SizeName } from "./game/game.ts";
 import type { MsgRef, UserText } from "./msg.ts";
 import { storyBoard, storyPlayers } from "./storydata-game.ts";
@@ -86,6 +86,7 @@ export function storyCard(
     bonus: bonusOf(def),
     percent,
     expansion: def.set === "expansion1",
+    glyph: glyphOfDef(id),
   };
 }
 
@@ -146,6 +147,53 @@ export function storyNames(): {
     teamA: teams[0]!.team.name,
     teamB: teams[1]!.team.name,
   };
+}
+
+/**
+ * Cards with German text, for the phone-width stories. The catalogs have no
+ * German yet, so the words are written out: the point is their length, with
+ * compounds that cannot break.
+ */
+export function storyGermanHand(): CardView[] {
+  const minutes = (n: number) => Temporal.Duration.from({ minutes: n });
+  return [
+    {
+      id: "de-veto",
+      kind: "powerup",
+      glyph: "veto",
+      name: value("Frage ablehnen"),
+      text: value(
+        "Spiele diese Karte, statt eine Frage zu beantworten. Es wird keine Antwort gegeben und keine Belohnung verdient.",
+      ),
+    },
+    {
+      id: "de-curse",
+      kind: "curse",
+      name: value("Fluch des Brückentrolls"),
+      text: value(
+        "Die Suchenden müssen ihre nächste Frage von unter einer Brücke aus stellen.",
+      ),
+      cost: value(
+        "Die Suchenden müssen mindestens 1,6 Kilometer von dir entfernt sein.",
+      ),
+    },
+    {
+      id: "de-bonus",
+      kind: "time_bonus",
+      name: value("Zeitbonus"),
+      text: value("18 Min."),
+      bonus: { small: minutes(12), medium: minutes(18), large: minutes(30) },
+    },
+    {
+      id: "de-long",
+      kind: "curse",
+      name: value("Fluch der Hochgeschwindigkeitsstrecke"),
+      text: value(
+        "Die Suchenden dürfen sich nur mit Verkehrsmitteln bewegen, die schneller als hundert Stundenkilometer fahren.",
+      ),
+      cost: value("Verwirf zwei andere Karten aus deiner Hand."),
+    },
+  ];
 }
 
 /** The texts of a curse, for the tracker and the cast flow: name, effect, clarification and how it is cleared. */

@@ -24,12 +24,15 @@
     type HandLimit,
     overflowOf,
   } from "./cards.ts";
+  import Button from "../actions/Button.svelte";
+  import { buttonVariant } from "../internal/actions.ts";
+  import CardCarousel from "./CardCarousel.svelte";
   import HiderCard from "./HiderCard.svelte";
 
   interface Props {
     cards: readonly CardView[];
     limit: HandLimit;
-    layout?: "fan" | "grid" | "list";
+    layout?: "carousel" | "grid" | "list";
     display?: "docked" | "expanded";
     size?: SizeName | undefined;
     playability?: Readonly<Record<string, CardPlayability>>;
@@ -44,7 +47,7 @@
   const {
     cards,
     limit,
-    layout = "fan",
+    layout = "carousel",
     display = "expanded",
     size,
     playability = {},
@@ -132,6 +135,37 @@
   </span>
 {/snippet}
 
+{#snippet entry(card: CardView, density: "full" | "hand", withActions: boolean)}
+  <HiderCard
+    {card}
+    size={current}
+    state={stateOf(card)}
+    reason={reasonOf(card)}
+    {density}
+    actions={withActions ? actionsOf(card) : []}
+  />
+{/snippet}
+
+<!-- On a phone the actions of the card in the middle sit under the pager,
+     the primary one at the end. Details is a real button here, not a bare link. -->
+{#snippet activeActions(index: number, carousel: boolean)}
+  {#if carousel && cards[index] !== undefined && actionsOf(cards[index]!).length > 0}
+    <div class="active-actions">
+        {#each actionsOf(cards[index]!).toReversed() as action (action.id)}
+          <Button
+            label={action.label}
+            variant={action.id === "details" ? "secondary" : buttonVariant(action.variant, "secondary")}
+            size="lg"
+            fullWidth
+            disabled={action.disabled ?? false}
+            disabledReason={action.disabledReason}
+            onPress={action.onPress}
+          />
+        {/each}
+    </div>
+  {/if}
+{/snippet}
+
 <section class="hand" aria-label={label} data-display={display} data-limit-state={over > 0 ? "over" : atLimit ? "at" : "ok"}>
   {#if display === "docked"}
     <!-- The name is what the strip shows, then the full summary and what the button does, as hidden text. -->
@@ -180,27 +214,42 @@
     {#if cards.length === 0}
       <Text msg={{ key: "game.hand.empty" }} role="body" tone="secondary" />
     {:else}
-      <!-- A row that scrolls has to be reachable with the keyboard. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <ul class="cards" data-layout={layout} aria-label={label} tabindex={layout === "fan" ? 0 : undefined}>
-        {#each cards as card (card.id)}
-          <li class="entry">
-            <HiderCard
-              {card}
-              size={current}
-              state={stateOf(card)}
-              reason={reasonOf(card)}
-              density={layout === "list" ? "listRow" : "hand"}
-              actions={actionsOf(card)}
-            />
-          </li>
-        {/each}
-      </ul>
+      {#if layout === "list"}
+        <ul class="list" aria-label={label}>
+          {#each cards as card (card.id)}
+            <li>
+              <HiderCard {card} size={current} state={stateOf(card)} reason={reasonOf(card)} density="listRow" actions={actionsOf(card)} />
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <CardCarousel
+          count={cards.length}
+          label={{ key: "game.hand.cardsLabel" }}
+          mode={layout === "grid" ? "row" : "auto"}
+          footer={activeActions}
+        >
+          {#snippet slide(index, carousel)}
+            {@render entry(cards[index]!, carousel ? "full" : "hand", !carousel)}
+          {/snippet}
+        </CardCarousel>
+      {/if}
     {/if}
   {/if}
 </section>
 
 <style>
+  .active-actions {
+    display: flex;
+    gap: var(--wp-space-200);
+    margin-block-start: var(--wp-space-200);
+  }
+
+  .active-actions > :global(*) {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
   .hand {
     display: flex;
     flex-direction: column;
@@ -287,33 +336,12 @@
     border-style: dashed;
   }
 
-  .cards {
+  .list {
     display: flex;
-    margin: 0;
-    padding: var(--wp-space-400) var(--wp-space-200) var(--wp-space-200);
-    list-style: none;
-    gap: var(--wp-space-300);
-  }
-
-  .cards[data-layout="fan"] {
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-  }
-
-  .cards[data-layout="fan"] .entry {
-    flex: none;
-    scroll-snap-align: center;
-  }
-
-  .cards[data-layout="grid"] {
-    flex-wrap: wrap;
-  }
-
-  .cards[data-layout="list"] {
     flex-direction: column;
-  }
-
-  .entry {
-    display: block;
+    gap: var(--wp-space-300);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 </style>

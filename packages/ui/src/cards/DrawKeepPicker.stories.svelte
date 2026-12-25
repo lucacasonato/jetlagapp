@@ -1,10 +1,13 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
   import Stack from "../foundations/Stack.svelte";
-  import { storyCard, STORY_CARDS } from "../storydata-cards.ts";
+  import PhoneWidth from "../harness/PhoneWidth.svelte";
+  import ReducedMotion from "../harness/ReducedMotion.svelte";
+  import { storyCard, STORY_CARDS, storyGermanHand } from "../storydata-cards.ts";
   import { storyClockStart } from "../storydata-game.ts";
   import ClockStage from "../time/ClockStage.svelte";
   import DrawKeepPicker from "./DrawKeepPicker.svelte";
+  import FlipDemo from "./FlipDemo.svelte";
   import PickerDemo from "./PickerDemo.svelte";
 
   const { Story } = defineMeta({
@@ -63,11 +66,55 @@
   {/snippet}
 </Story>
 
-<!-- More than five cards scroll and snap; the list layout is for large text. -->
+<!-- On a phone the cards are a carousel: one full-size card in the middle, the neighbours peeking, dots and a count below. Swipe, use the arrow keys or the dots. -->
+<Story name="Phone carousel">
+  {#snippet template()}
+    <PhoneWidth>
+      <PickerDemo keep={1} />
+    </PhoneWidth>
+  {/snippet}
+</Story>
+
+<!-- German text at phone width: the long names and texts stay inside the cards. -->
+<Story name="Phone, German" globals={{ look: "ios", locale: "de" }}>
+  {#snippet template()}
+    <PhoneWidth>
+      <DrawKeepPicker drawn={storyGermanHand()} keep={2} handCount={3} handLimit={6} onConfirm={() => {}} />
+    </PhoneWidth>
+  {/snippet}
+</Story>
+
+<!-- Wider than a phone the cards are a wrapping row, with no pager. -->
+<Story name="Wide row">
+  {#snippet template()}
+    <DrawKeepPicker drawn={drawn()} keep={1} layout="grid" handCount={3} handLimit={6} onConfirm={() => {}} />
+  {/snippet}
+</Story>
+
+<!-- The draw: the cards are dealt from above and turn over one after another. Press the button to deal again. -->
+<Story name="Flip">
+  {#snippet template()}
+    <PhoneWidth>
+      <FlipDemo />
+    </PhoneWidth>
+  {/snippet}
+</Story>
+
+<!-- With reduced motion the cards do not move: the back fades into the face. -->
+<Story name="Reduced motion">
+  {#snippet template()}
+    <ReducedMotion>
+      <PhoneWidth>
+        <FlipDemo />
+      </PhoneWidth>
+    </ReducedMotion>
+  {/snippet}
+</Story>
+
+<!-- The list layout is for the largest text sizes. -->
 <Story name="Layouts">
   {#snippet template()}
     <Stack gap="800">
-      <DrawKeepPicker drawn={drawn()} keep={1} layout="grid" handCount={3} handLimit={6} onConfirm={() => {}} />
       <DrawKeepPicker drawn={drawn()} keep={1} layout="list" handCount={3} handLimit={6} onConfirm={() => {}} />
     </Stack>
   {/snippet}
