@@ -15,6 +15,7 @@ export class StreamStore {
   readonly #head: StatementSync;
   readonly #after: StatementSync;
   readonly #epoch: StatementSync;
+  readonly #lastFor: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#head = db.prepare(
@@ -26,6 +27,11 @@ export class StreamStore {
        WHERE game_id = ? AND viewer_class = 'hider_team'
          AND type IN ('RunPlanningStarted', 'HiderTeamAssigned')`,
     );
+    this.#lastFor = db.prepare(
+      `SELECT MAX(seq) AS seq FROM game_stream_events
+       WHERE game_id = ? AND viewer_class = ?
+         AND source_seq BETWEEN ? AND ?`,
+    );
     this.#after = db.prepare(
       `SELECT seq, type, payload_json FROM game_stream_events
        WHERE game_id = ? AND viewer_class = ? AND seq > ?
@@ -36,6 +42,22 @@ export class StreamStore {
   /** The last sequence number of a stream, 0 if it is empty. */
   head(gameId: string, stream: string): number {
     return (this.#head.get(gameId, stream) as { seq: number }).seq;
+  }
+
+  /**
+   * The last sequence number of `stream` that came from the events
+   * `firstSource` to `lastSource` of the log, or `null` when none did.
+   */
+  lastFor(
+    gameId: string,
+    stream: string,
+    firstSource: number,
+    lastSource: number,
+  ): number | null {
+    const row = this.#lastFor.get(gameId, stream, firstSource, lastSource) as {
+      seq: number | null;
+    };
+    return row.seq;
   }
 
   /**

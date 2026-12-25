@@ -20,6 +20,7 @@ import type { Mailer } from "../drivers/mailer.ts";
 import type { ObjectStorage } from "../drivers/s3.ts";
 import { enqueueJob, type Job } from "../jobs/runner.ts";
 import type { Logger } from "../log.ts";
+import { StreamStore } from "../realtime/streams.ts";
 import { sendAccountMail } from "./account-mail.ts";
 import { AccountDataError } from "./deletion.ts";
 import { ZipWriter } from "./zip.ts";
@@ -51,16 +52,19 @@ export interface ExportDeps {
   /** Where the archive is built. Must be writable and on a disk with room. */
   tempDir: string;
   /**
-   * The viewer streams a user could see in a game.
-   * TODO(SRV-06): derive them from the room roles. Until then the archive has
-   * the user's own events and no streams.
+   * The viewer streams a user could see in a game (`exportViewerStreams`).
+   * Without it the archive has the user's own events and no streams.
    */
   viewerStreams?: (userId: string, gameId: string) => readonly string[];
 }
 
 type Row = Record<string, unknown>;
 
-function all(db: DatabaseSync, sql: string, ...params: string[]): Row[] {
+function all(
+  db: DatabaseSync,
+  sql: string,
+  ...params: (string | number)[]
+): Row[] {
   return db.prepare(sql).all(...params) as Row[];
 }
 
@@ -78,6 +82,7 @@ export function collectExport(
   exportedAt: Temporal.Instant,
 ): Map<string, unknown> {
   const { main, ephemeral } = deps;
+  const floors = new StreamStore(main);
   const docs = new Map<string, unknown>();
 
   const user = all(main, "SELECT * FROM users WHERE id = ?", userId)[0]!;
@@ -283,12 +288,15 @@ export function collectExport(
       streams: Object.fromEntries(
         (deps.viewerStreams?.(userId, gameId) ?? []).map((viewerClass) => [
           viewerClass,
+          // The hider stream is read from the start of the current hider
+          // epoch only, as in the catch-up pages.
           all(
             main,
             `SELECT * FROM game_stream_events
-             WHERE game_id = ? AND viewer_class = ? ORDER BY seq`,
+             WHERE game_id = ? AND viewer_class = ? AND seq > ? ORDER BY seq`,
             gameId,
             viewerClass,
+            floors.floor(gameId, viewerClass),
           ).map((e) => ({
             seq: e.seq,
             type: e.type,

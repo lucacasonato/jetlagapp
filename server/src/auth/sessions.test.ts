@@ -74,6 +74,7 @@ Deno.test("an access token identifies the user, the session and the device", asy
     emailVerified: true,
     scope: "user",
     strongAuthAt: t.clock.now(),
+    accessExpiresAt: s.accessExpiresAt,
   });
   const unverified = await signIn(t, { verified: false });
   assertEquals(

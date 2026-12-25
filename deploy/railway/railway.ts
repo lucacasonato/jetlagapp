@@ -40,6 +40,27 @@ const BUCKETS = ["media", "maps", "app-bundles", "backups", "symbols"];
 // (READ_ONLY_ACCESS_KEY_ID). Creating them touches every environment of the
 // bucket, so the product owner decides when (see tools/backup/README.md).
 const backupsBucket = bucket("backups", { region: "ams" });
+// The `maps` bucket is where the map pipeline publishes versions and the api
+// reads them (the geo engine, publishing). Its own credentials, host-style.
+const mapsBucket = bucket("maps", { region: "ams" });
+const mapsEnv = {
+  MAPS_S3_ENDPOINT: ref(mapsBucket, "ENDPOINT"),
+  MAPS_S3_BUCKET: ref(mapsBucket, "BUCKET"),
+  MAPS_S3_REGION: ref(mapsBucket, "REGION"),
+  MAPS_S3_ACCESS_KEY_ID: ref(mapsBucket, "ACCESS_KEY_ID"),
+  MAPS_S3_SECRET_ACCESS_KEY: ref(mapsBucket, "SECRET_ACCESS_KEY"),
+  MAPS_S3_ADDRESSING: "virtual",
+};
+// The `media` bucket takes the uploads of chat and answers (05 §3.4).
+const mediaBucket = bucket("media", { region: "ams" });
+const mediaEnv = {
+  S3_ENDPOINT: ref(mediaBucket, "ENDPOINT"),
+  S3_BUCKET: ref(mediaBucket, "BUCKET"),
+  S3_REGION: ref(mediaBucket, "REGION"),
+  S3_ACCESS_KEY_ID: ref(mediaBucket, "ACCESS_KEY_ID"),
+  S3_SECRET_ACCESS_KEY: ref(mediaBucket, "SECRET_ACCESS_KEY"),
+  S3_ADDRESSING: "virtual",
+};
 const litestreamEnv = {
   LITESTREAM_ENDPOINT: ref(backupsBucket, "ENDPOINT"),
   LITESTREAM_BUCKET: ref(backupsBucket, "BUCKET"),
@@ -98,6 +119,8 @@ export default defineRailway((ctx) => {
       BLOB_DIR: "/data/blobs",
       DATA_DIR: "/data",
       ...litestreamEnv,
+      ...mapsEnv,
+      ...mediaEnv,
       RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "30",
       // Deno's OTel export. The Dockerfile also sets OTEL_DENO at build time,
       // which is what a compiled binary reads. stdout is already Railway logs.
@@ -154,7 +177,13 @@ export default defineRailway((ctx) => {
       api,
       backup,
       ...BUCKETS.map((name) =>
-        name === "backups" ? backupsBucket : bucket(name, { region: "ams" })
+        name === "backups"
+          ? backupsBucket
+          : name === "maps"
+          ? mapsBucket
+          : name === "media"
+          ? mediaBucket
+          : bucket(name, { region: "ams" })
       ),
     ],
   });

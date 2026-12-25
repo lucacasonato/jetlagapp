@@ -31,6 +31,7 @@ import {
   newSeed,
   Rng,
   type Seed,
+  seedToHex,
   step,
   type TeamId,
 } from "@jetlag/rules";
@@ -213,12 +214,43 @@ export class RoomService {
     return member.role;
   }
 
+  /** The account behind a pseudonym of a game, while the member has not left. */
+  userOf(roomId: string, membershipId: string): string | undefined {
+    return this.#store.userOfMembership(roomId, membershipId);
+  }
+
+  /**
+   * The member left a game that has started (`LeaveGame`). They stop reading
+   * its streams and sharing positions. The roster keeps the pseudonym.
+   */
+  leaveGame(roomId: string, userId: string): void {
+    const member = this.#store.member(roomId, userId);
+    if (member === undefined || member.left_at !== null) return;
+    this.#store.leave(roomId, userId, this.#o.clock.now());
+    this.#store.revokeInvites(roomId, this.#o.clock.now(), userId);
+    this.#o.logger?.info("room.left", {
+      roomId,
+      userId,
+      reason: "left_game",
+    });
+  }
+
   /** The pseudonym of a user in a game. `undefined` when they are not in it. */
   membershipOf(roomId: string, userId: string): string | undefined {
     const member = this.#store.member(roomId, userId);
     return member === undefined || member.left_at !== null
       ? undefined
       : member.membership_id;
+  }
+
+  /** `view`, with the RNG seed of a game that has ended (01 §8.4). */
+  async viewRevealing(roomId: string, viewerUserId: string): Promise<RoomView> {
+    const view = this.view(roomId, viewerUserId);
+    if (view.game === null || view.game.endedAt === null) return view;
+    const seed = await this.revealSeed(roomId);
+    return seed === null
+      ? view
+      : { ...view, game: { ...view.game, seed: seedToHex(seed) } };
   }
 
   list(
@@ -243,6 +275,13 @@ export class RoomService {
         memberCount: row.member_count,
         mapTitle: row.map_title,
         startsAt: settings?.schedule.days[0]?.startsAt ?? null,
+        endedAt: row.ended_at === null ? null : instantFromDb(row.ended_at),
+        // A few members for the avatar stack. Members of a room see each
+        // other anyway.
+        players: this.#store.firstMembers(row.id, SUMMARY_PLAYERS).map((m) => ({
+          displayName: m.display_name,
+          avatarMediaId: m.avatar_media_id,
+        })),
         createdAt: instantFromDb(row.created_at),
       };
     });
@@ -1008,6 +1047,7 @@ export class RoomService {
     if (me === undefined) throw new RoomError("auth.forbidden");
     const map = this.#store.mapVersion(room.map_version_id);
     const game = this.#store.game(room.id);
+    const endedAt = game === undefined ? null : this.#store.endedAt(room.id);
     return {
       id: room.id as RoomView["id"],
       status: room.status,
@@ -1020,6 +1060,7 @@ export class RoomService {
         title: map.title,
         version: map.version,
         status: map.status,
+        latestVersion: this.#store.newerVersion(map.map_id, map.version),
       },
       teams: teams.map(teamOf),
       members: members.map((m) =>
@@ -1036,7 +1077,10 @@ export class RoomService {
         : null,
       game: game === undefined || game.hiding_order_json === null ? null : {
         startedAt: instantFromDb(game.started_at),
+        endedAt: endedAt === null ? null : instantFromDb(endedAt),
         seedCommitment: game.seed_commitment,
+        // `viewRevealing` fills it in once the game has ended (01 §8.4).
+        seed: null,
         hidingOrder: JSON.parse(game.hiding_order_json) as string[],
       },
     } as RoomView;
@@ -1044,6 +1088,8 @@ export class RoomService {
 }
 
 const MAX_TEAMS = 8;
+/** Members shown in the avatar stack of a room summary. */
+const SUMMARY_PLAYERS = 4;
 
 function mapUsable(map: MapVersionRow | undefined, userId: string): boolean {
   if (map === undefined || map.status !== "ready") return false;

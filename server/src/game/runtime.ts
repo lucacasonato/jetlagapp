@@ -18,11 +18,23 @@ import type { GameDefinition } from "./definition.ts";
 import { Heartbeat, type OutageWindow } from "./heartbeat.ts";
 import type { Scheduler } from "./scheduler.ts";
 
+/**
+ * Where a game's definition comes from. A game with ports (its seed, its map
+ * version) needs a definition of its own, built when the game loads.
+ */
+export interface DefinitionSource<S, I extends Intent, E extends DomainEvent> {
+  forGame(
+    gameId: string,
+  ): GameDefinition<S, I, E> | Promise<GameDefinition<S, I, E>>;
+}
+
 export interface RuntimeOptions<S, I extends Intent, E extends DomainEvent> {
   storage: Pick<Storage, "main" | "ephemeral">;
   clock: Clock;
   scheduler: Scheduler;
-  definition: GameDefinition<S, I, E>;
+  definition: GameDefinition<S, I, E> | DefinitionSource<S, I, E>;
+  /** Called once for each actor that is loaded, before its first message. */
+  onLoad?: (actor: GameActor<S, I, E>) => void;
   logger?: Logger;
   /** Events between snapshots. Defaults to 200. */
   snapshotInterval?: number;
@@ -39,8 +51,10 @@ export interface BootReport {
 
 export class GameRuntime<S, I extends Intent, E extends DomainEvent> {
   readonly #options: RuntimeOptions<S, I, E>;
-  readonly #deps: ActorDeps<S, I, E>;
+  readonly #deps: Omit<ActorDeps<S, I, E>, "definition">;
   readonly #actors = new Map<string, GameActor<S, I, E>>();
+  readonly #definitions = new Map<string, GameDefinition<S, I, E>>();
+  readonly #loading = new Map<string, Promise<GameActor<S, I, E>>>();
   readonly #heartbeat: Heartbeat;
   #started = false;
 
@@ -56,7 +70,6 @@ export class GameRuntime<S, I extends Intent, E extends DomainEvent> {
       ),
       clock: options.clock,
       scheduler: options.scheduler,
-      definition: options.definition,
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     };
     this.#heartbeat = new Heartbeat(
@@ -78,9 +91,7 @@ export class GameRuntime<S, I extends Intent, E extends DomainEvent> {
     const ids = (storage.main.prepare(
       "SELECT id FROM games WHERE ended_at IS NULL ORDER BY id",
     ).all() as { id: string }[]).map((r) => r.id);
-    for (const id of ids) {
-      this.#actors.set(id, GameActor.load(this.#deps, id));
-    }
+    for (const id of ids) await this.#load(id);
     for (const actor of this.#actors.values()) {
       if (window !== undefined) await actor.applyOutageGrace(window);
       await actor.start();
@@ -110,11 +121,32 @@ export class GameRuntime<S, I extends Intent, E extends DomainEvent> {
       "SELECT 1 AS found FROM games WHERE id = ?",
     ).get(gameId);
     if (row === undefined) return undefined;
-    const actor = GameActor.load(this.#deps, gameId);
-    this.#actors.set(gameId, actor);
+    const actor = await this.#load(gameId);
     // Later callers get the actor at once; their messages queue behind this.
     await actor.start();
     return actor;
+  }
+
+  /** Builds the definition and the actor of a game, once even for concurrent callers. */
+  #load(gameId: string): Promise<GameActor<S, I, E>> {
+    const known = this.#actors.get(gameId);
+    if (known !== undefined) return Promise.resolve(known);
+    let pending = this.#loading.get(gameId);
+    if (pending === undefined) {
+      pending = (async () => {
+        const source = this.#options.definition;
+        const definition = "forGame" in source
+          ? await source.forGame(gameId)
+          : source;
+        this.#definitions.set(gameId, definition);
+        const actor = GameActor.load({ ...this.#deps, definition }, gameId);
+        this.#actors.set(gameId, actor);
+        this.#options.onLoad?.(actor);
+        return actor;
+      })().finally(() => this.#loading.delete(gameId));
+      this.#loading.set(gameId, pending);
+    }
+    return pending;
   }
 
   /** Loaded actors. */
@@ -127,5 +159,7 @@ export class GameRuntime<S, I extends Intent, E extends DomainEvent> {
     this.#heartbeat.stop();
     await Promise.all([...this.#actors.values()].map((a) => a.stop()));
     this.#actors.clear();
+    for (const definition of this.#definitions.values()) definition.close?.();
+    this.#definitions.clear();
   }
 }

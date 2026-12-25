@@ -19,6 +19,7 @@ import {
   WindowRateLimiter,
 } from "./rate.ts";
 import { SessionService } from "./sessions.ts";
+import { ScopedTokens } from "./scoped.ts";
 import { SocialService } from "./social.ts";
 import { bearerToken } from "./tokens.ts";
 import { UnlockService } from "./unlock.ts";
@@ -77,6 +78,8 @@ export type {
 } from "./sessions.ts";
 
 export { LIMITS, UnlockError, UnlockService } from "./unlock.ts";
+export { ScopedTokens } from "./scoped.ts";
+export { sessionVerifier } from "./verifier.ts";
 
 /** Accounts, sessions, entitlements and the authenticator built on them. */
 export interface Auth {
@@ -90,6 +93,8 @@ export interface Auth {
   /** Without peppers the unlock routes answer 503. */
   unlock?: UnlockService;
   authenticator: Authenticator;
+  /** Tokens for the native courier. Absent without `AUTH_SECRET`. */
+  scopedTokens?: ScopedTokens;
   /** Email code and magic link. Unset when sign-in is not configured. */
   email?: EmailSignIn;
   passkeys?: PasskeyService;
@@ -116,6 +121,8 @@ export function createAuth(
     identity?: IdentityProvider;
     /** Keys for the unlock hashes (`Config.unlock`). */
     unlock?: UnlockPeppers;
+    /** `AUTH_SECRET`: the key of the scoped tokens. Without it there are none. */
+    scopedSecret?: string;
   },
 ): Auth {
   const accounts = new AccountService(options);
@@ -127,10 +134,20 @@ export function createAuth(
     peppers: options.unlock,
     entitlements,
   });
+  const scopedTokens = options.scopedSecret === undefined
+    ? undefined
+    : new ScopedTokens({
+      secret: options.scopedSecret,
+      clock: options.clock,
+      sessions,
+    });
   const authenticator: Authenticator = {
     async authenticate(request) {
       const token = bearerToken(request);
       if (token === null) return null;
+      if (token.startsWith("jlct.")) {
+        return await scopedTokens?.verify(token) ?? null;
+      }
       const grant = await sessions.authenticateAccess(token);
       if (grant === null) return null;
       return {
@@ -153,6 +170,7 @@ export function createAuth(
     entitlements,
     admin,
     authenticator,
+    ...(scopedTokens && { scopedTokens }),
     webOrigins: options.signIn?.config.webOrigins ?? [],
     ...(unlock && { unlock }),
   };

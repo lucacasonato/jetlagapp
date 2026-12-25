@@ -50,8 +50,18 @@ export function runtimeStarter<S, I extends Intent, E extends DomainEvent>(
     async submit(gameId, request) {
       const actor = await runtime.actor(gameId);
       if (actor === undefined) throw new Error("game.not_found");
-      // The play machine's intents are a superset of the lifecycle ones.
-      return await actor.submit(request as unknown as IntentRequest<I>);
+      // The play machine's intents are a superset of the lifecycle ones. Its
+      // `StartGame` also says where everyone waits for run 1: nowhere in
+      // particular until the host picks a point.
+      const intent = request.intent.type === "StartGame"
+        ? {
+          ...request.intent,
+          payload: { startLocation: null, ...request.intent.payload },
+        }
+        : request.intent;
+      return await actor.submit(
+        { ...request, intent } as unknown as IntentRequest<I>,
+      );
     },
   };
 }

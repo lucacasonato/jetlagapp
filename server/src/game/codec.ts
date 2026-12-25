@@ -3,14 +3,20 @@
 // canonical strings of 05 §2.6.2 (`{"$instant": "2026-12-22T18:11:00.000Z"}`),
 // so storage never holds epoch numbers. No schema is needed per machine.
 import type { Json } from "../db/event-store.ts";
+import { zSignedDuration } from "@jetlag/time";
+import { z } from "zod";
 import {
-  durationFromDb,
-  durationToDb,
   instantFromDb,
   instantToDb,
   zonedFromDb,
   zonedToDb,
 } from "../db/time.ts";
+
+// A duration in an event can be negative (a reminder `-PT2M` before a deadline).
+const durationToDb = (value: Temporal.Duration): string =>
+  z.encode(zSignedDuration, value);
+const durationFromDb = (text: string): Temporal.Duration =>
+  z.decode(zSignedDuration, text);
 
 const isPlain = (value: object): boolean => {
   const proto = Object.getPrototypeOf(value);

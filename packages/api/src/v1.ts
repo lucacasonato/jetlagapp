@@ -21,6 +21,7 @@ import { curationRoutes } from "./curation.ts";
 import { mapRoutes, mapVersionRoutes } from "./maps.ts";
 import { zPage, zPageQuery } from "./pagination.ts";
 import { feedRoutes } from "./feed.ts";
+import { gameRoutes } from "./games.ts";
 import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
@@ -160,6 +161,7 @@ export const contract = defineContract({
     }),
   },
   games: {
+    ...gameRoutes,
     feed: feedRoutes,
     // The HTTP side of the realtime streams (05 §4.4). Same items as `evs`.
     streamPage: route({

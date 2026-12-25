@@ -101,6 +101,8 @@ const cmp = Temporal.Instant.compare;
 const deadlineKey = (d: Deadline) => `${d.kind}|${instantToDb(d.at)}`;
 /** Safety stop: one deadline firing this often in one drain means a machine bug. */
 const MAX_FIRES_PER_DEADLINE = 100;
+/** Safety stop: system follow-ups after one step. */
+const MAX_FOLLOW_UPS = 8;
 
 export function streamKey(viewer: Viewer): string {
   return viewer.class === "user_private"
@@ -162,8 +164,20 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
       }
     }
     state ??= definition.initialState(gameId);
-    for (const stored of events) {
-      state = definition.machine.evolve(state, toDomain(deps, stored));
+    const corrections = definition.corrections;
+    if (
+      corrections !== undefined &&
+      events.some((e) => corrections.triggers(toDomain(deps, e)))
+    ) {
+      // A correction changes what came before it, so the whole log is folded.
+      state = corrections.refold(
+        definition.initialState(gameId),
+        store.read(gameId).map((e) => toDomain(deps, e)),
+      );
+    } else {
+      for (const stored of events) {
+        state = definition.machine.evolve(state, toDomain(deps, stored));
+      }
     }
     const actor = new GameActor(deps, gameId, state, store.lastSeq(gameId));
     logger?.info("game.loaded", {
@@ -304,12 +318,76 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
       record({ ok: true, seqs });
       return { ok: true, seqs, replayed: false };
     }
-    this.#commit(result.events, result.state, {
+    const settled = this.#settle(result.events, result.state, receivedAt);
+    this.#commit(settled.events, settled.state, {
       receivedAt,
       userId: request.userId,
     }, () => record({ ok: true, seqs }));
     this.#arm();
     return { ok: true, seqs, replayed: false };
+  }
+
+  /**
+   * What the server does on top of a step: re-folds after a correction and
+   * rescores, then sends the system intents it owes (a run in settlement is
+   * scored). Everything is written with the step in one transaction.
+   */
+  #settle(
+    events: readonly E[],
+    state: S,
+    now: Temporal.Instant,
+  ): { events: readonly E[]; state: S } {
+    const { definition } = this.#deps;
+    let all = events;
+    let next = state;
+    const corrections = definition.corrections;
+    if (corrections !== undefined && all.some((e) => corrections.triggers(e))) {
+      next = corrections.refold(definition.initialState(this.gameId), [
+        ...this.#log(),
+        ...all,
+      ]);
+      const rescored = this.#system(next, corrections.rescore(), now, all);
+      if (rescored !== null) {
+        all = [...all, ...rescored.events];
+        next = rescored.state;
+      }
+    }
+    for (let i = 0; i < MAX_FOLLOW_UPS; i++) {
+      const intent = definition.followUp?.(next);
+      if (intent === undefined) break;
+      const done = this.#system(next, intent, now, all);
+      if (done === null || done.events.length === 0) break;
+      all = [...all, ...done.events];
+      next = done.state;
+    }
+    return { events: all, state: next };
+  }
+
+  /** A system step on `state`, after `pending` events. `null` if the machine refuses it. */
+  #system(
+    state: S,
+    intent: I,
+    now: Temporal.Instant,
+    pending: readonly E[],
+  ): { events: readonly E[]; state: S } | null {
+    const result = step(
+      this.#deps.definition.machine,
+      state,
+      intent,
+      { now, actor: "system" },
+      {
+        gameId: this.gameId as Id<"Game">,
+        nextSeq: (pending.at(-1)?.seq ?? this.#lastSeq) + 1,
+      },
+    );
+    return result.ok ? result : null;
+  }
+
+  /** The stored events of the game, oldest first. */
+  #log(): E[] {
+    return this.#deps.store.read(this.gameId).map((e) =>
+      eventOf(this.#deps.definition, e)
+    );
   }
 
   // -- persistence -----------------------------------------------------------
@@ -338,6 +416,10 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
         db.prepare(
           "UPDATE games SET ended_at = ? WHERE id = ? AND ended_at IS NULL",
         ).run(instantToDb(events.at(-1)!.at), this.gameId);
+        // The game is the room (same id): a finished game archives it.
+        db.prepare(
+          "UPDATE rooms SET status = 'archived' WHERE id = ? AND status = 'started'",
+        ).run(this.gameId);
       }
       if (store.needsSnapshot(this.gameId)) {
         store.saveSnapshot({
@@ -465,7 +547,8 @@ export class GameActor<S, I extends Intent, E extends DomainEvent> {
         this.#idle.add(key);
         return;
       }
-      this.#commit(result.events, result.state, {});
+      const settled = this.#settle(result.events, result.state, deadline.at);
+      this.#commit(settled.events, settled.state, {});
       recordTimerLateness(
         deadline.kind,
         deadline.at.until(now).total("seconds"),

@@ -2,6 +2,7 @@ import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
 import type { Maps } from "../maps/mod.ts";
 import type { FeedService } from "../feed/service.ts";
+import type { GameApi } from "../game/api.ts";
 import type { MediaService } from "../media/service.ts";
 import type { RoomService } from "../rooms/service.ts";
 import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
@@ -121,6 +122,8 @@ export interface ApiServices {
   maps?: Maps;
   /** Feed and chat. Without it the feed routes answer 503. */
   feed?: FeedService;
+  /** The view and the intents of a game. Without it those routes answer 503. */
+  games?: GameApi;
   catchup?: StreamCatchupService;
   /** Position uploads. Without it the route answers 503. */
   locations?: LocationUplinkService;

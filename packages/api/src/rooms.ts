@@ -244,13 +244,22 @@ export const zRoomMap = z.object({
   version: z.int(),
   /** `ready` is a published version. */
   status: z.enum(["draft", "building", "ready", "failed"]),
+  /**
+   * The number of a newer published version of the map, or `null` when this
+   * is the newest. It never changes the pin.
+   */
+  latestVersion: z.int().nullable(),
 });
 
 /** Public once the game starts: the hiding order is revealed to everyone. */
 export const zRoomGame = z.object({
   startedAt: zInstant,
+  /** When the game ended, or `null` while it is on. */
+  endedAt: zInstant.nullable(),
   /** `sha256(seed)`. The seed itself is revealed when the game ends. */
   seedCommitment: z.string(),
+  /** The RNG seed as hex, once the game has ended. Anyone can check the draws against it. */
+  seed: z.string().nullable(),
   hidingOrder: z.array(zTeamId),
 });
 
@@ -285,6 +294,13 @@ export const zRoomSummary = z.object({
   mapTitle: z.string().nullable(),
   /** The start of the first game day, if the room has a schedule. */
   startsAt: zZoned.nullable(),
+  /** When the game ended, for a room in the past. */
+  endedAt: zInstant.nullable(),
+  /** A few members, for the avatar stack of a room card. */
+  players: z.array(z.object({
+    displayName: z.string(),
+    avatarMediaId: z.string().nullable(),
+  })),
   createdAt: zInstant,
 });
 export type RoomSummary = z.infer<typeof zRoomSummary>;

@@ -97,8 +97,22 @@ export interface Config {
     region: string;
     accessKeyId: string;
     secretAccessKey: string;
+    addressing: "path" | "virtual";
     /** PEM file of the CA behind the endpoint's certificate (local stack). */
     caFile?: string;
+  };
+  /**
+   * The `maps` bucket (05 §10.2), where the map pipeline publishes map
+   * versions and the geo engine and the publish step read them. Railway gives
+   * each bucket its own credentials. Unset: `BLOB` stands in (local runs).
+   */
+  mapsS3?: {
+    endpoint: string;
+    bucket: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    addressing: "path" | "virtual";
   };
   /** The map-pipeline service (05 §10.6.1). Unset: map builds are off. */
   mapPipeline?: { url: string; token: string };
@@ -289,9 +303,17 @@ const envSchema = z.object({
   S3_ENDPOINT: z.url().optional(),
   S3_BUCKET: z.string().min(1).default("media"),
   S3_REGION: z.string().min(1).default("us-east-1"),
+  S3_ADDRESSING: z.enum(["path", "virtual"]).default("path"),
   S3_ACCESS_KEY_ID: z.string().min(1).optional(),
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   S3_CA_FILE: z.string().min(1).optional(),
+  MAPS_S3_ENDPOINT: z.url().optional(),
+  MAPS_S3_BUCKET: z.string().min(1).default("maps"),
+  MAPS_S3_REGION: z.string().min(1).default("us-east-1"),
+  /** Railway Buckets are addressed by host name (`virtual`). */
+  MAPS_S3_ADDRESSING: z.enum(["path", "virtual"]).default("path"),
+  MAPS_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  MAPS_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   MAP_PIPELINE_URL: z.url().optional(),
   MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
@@ -551,7 +573,21 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       region: parsed.S3_REGION,
       accessKeyId: v.S3_ACCESS_KEY_ID!,
       secretAccessKey: v.S3_SECRET_ACCESS_KEY!,
+      addressing: parsed.S3_ADDRESSING,
       ...(parsed.S3_CA_FILE === undefined ? {} : { caFile: parsed.S3_CA_FILE }),
+    }),
+  );
+  const mapsS3 = credentialGroup(
+    ["MAPS_S3_ENDPOINT", "MAPS_S3_ACCESS_KEY_ID", "MAPS_S3_SECRET_ACCESS_KEY"],
+    parsed,
+    issues,
+    (v): NonNullable<Config["mapsS3"]> => ({
+      endpoint: v.MAPS_S3_ENDPOINT!.replace(/\/+$/, ""),
+      bucket: parsed.MAPS_S3_BUCKET,
+      region: parsed.MAPS_S3_REGION,
+      accessKeyId: v.MAPS_S3_ACCESS_KEY_ID!,
+      secretAccessKey: v.MAPS_S3_SECRET_ACCESS_KEY!,
+      addressing: parsed.MAPS_S3_ADDRESSING,
     }),
   );
   const push: Config["push"] = {};
@@ -677,6 +713,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       }
       : undefined,
     ...(s3 && { s3 }),
+    ...(mapsS3 && { mapsS3 }),
     ...(parsed.DEPLOY_TOKEN !== undefined && {
       deployToken: parsed.DEPLOY_TOKEN,
     }),

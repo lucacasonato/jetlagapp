@@ -1169,6 +1169,38 @@
                               }
                             ]
                           },
+                          "endedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "players": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "displayName": {
+                                  "type": "string"
+                                },
+                                "avatarMediaId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "displayName",
+                                "avatarMediaId"
+                              ]
+                            }
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
@@ -1183,6 +1215,8 @@
                           "memberCount",
                           "mapTitle",
                           "startsAt",
+                          "endedAt",
+                          "players",
                           "createdAt"
                         ]
                       }
@@ -1623,6 +1657,12 @@
                                 "ready",
                                 "failed"
                               ]
+                            },
+                            "latestVersion": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -1630,7 +1670,8 @@
                             "mapId",
                             "title",
                             "version",
-                            "status"
+                            "status",
+                            "latestVersion"
                           ]
                         },
                         {
@@ -1937,8 +1978,25 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "seedCommitment": {
                               "type": "string"
+                            },
+                            "seed": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "hidingOrder": {
                               "type": "array",
@@ -1950,7 +2008,9 @@
                           },
                           "required": [
                             "startedAt",
+                            "endedAt",
                             "seedCommitment",
+                            "seed",
                             "hidingOrder"
                           ]
                         },
@@ -2267,6 +2327,12 @@
                                 "ready",
                                 "failed"
                               ]
+                            },
+                            "latestVersion": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -2274,7 +2340,8 @@
                             "mapId",
                             "title",
                             "version",
-                            "status"
+                            "status",
+                            "latestVersion"
                           ]
                         },
                         {
@@ -2581,8 +2648,25 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "seedCommitment": {
                               "type": "string"
+                            },
+                            "seed": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "hidingOrder": {
                               "type": "array",
@@ -2594,7 +2678,9 @@
                           },
                           "required": [
                             "startedAt",
+                            "endedAt",
                             "seedCommitment",
+                            "seed",
                             "hidingOrder"
                           ]
                         },
@@ -3041,6 +3127,12 @@
                                 "ready",
                                 "failed"
                               ]
+                            },
+                            "latestVersion": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -3048,7 +3140,8 @@
                             "mapId",
                             "title",
                             "version",
-                            "status"
+                            "status",
+                            "latestVersion"
                           ]
                         },
                         {
@@ -3355,8 +3448,25 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "seedCommitment": {
                               "type": "string"
+                            },
+                            "seed": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "hidingOrder": {
                               "type": "array",
@@ -3368,7 +3478,9 @@
                           },
                           "required": [
                             "startedAt",
+                            "endedAt",
                             "seedCommitment",
+                            "seed",
                             "hidingOrder"
                           ]
                         },
@@ -4025,6 +4137,12 @@
                                 "ready",
                                 "failed"
                               ]
+                            },
+                            "latestVersion": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -4032,7 +4150,8 @@
                             "mapId",
                             "title",
                             "version",
-                            "status"
+                            "status",
+                            "latestVersion"
                           ]
                         },
                         {
@@ -4339,8 +4458,25 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "seedCommitment": {
                               "type": "string"
+                            },
+                            "seed": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "hidingOrder": {
                               "type": "array",
@@ -4352,7 +4488,9 @@
                           },
                           "required": [
                             "startedAt",
+                            "endedAt",
                             "seedCommitment",
+                            "seed",
                             "hidingOrder"
                           ]
                         },
@@ -5532,6 +5670,12 @@
                                 "ready",
                                 "failed"
                               ]
+                            },
+                            "latestVersion": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -5539,7 +5683,8 @@
                             "mapId",
                             "title",
                             "version",
-                            "status"
+                            "status",
+                            "latestVersion"
                           ]
                         },
                         {
@@ -5846,8 +5991,25 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "seedCommitment": {
                               "type": "string"
+                            },
+                            "seed": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "hidingOrder": {
                               "type": "array",
@@ -5859,7 +6021,9 @@
                           },
                           "required": [
                             "startedAt",
+                            "endedAt",
                             "seedCommitment",
+                            "seed",
                             "hidingOrder"
                           ]
                         },
@@ -6212,6 +6376,12 @@
                                 "ready",
                                 "failed"
                               ]
+                            },
+                            "latestVersion": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -6219,7 +6389,8 @@
                             "mapId",
                             "title",
                             "version",
-                            "status"
+                            "status",
+                            "latestVersion"
                           ]
                         },
                         {
@@ -6526,8 +6697,25 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "seedCommitment": {
                               "type": "string"
+                            },
+                            "seed": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "hidingOrder": {
                               "type": "array",
@@ -6539,7 +6727,9 @@
                           },
                           "required": [
                             "startedAt",
+                            "endedAt",
                             "seedCommitment",
+                            "seed",
                             "hidingOrder"
                           ]
                         },
@@ -7159,6 +7349,12 @@
                                 "ready",
                                 "failed"
                               ]
+                            },
+                            "latestVersion": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -7166,7 +7362,8 @@
                             "mapId",
                             "title",
                             "version",
-                            "status"
+                            "status",
+                            "latestVersion"
                           ]
                         },
                         {
@@ -7473,8 +7670,25 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "seedCommitment": {
                               "type": "string"
+                            },
+                            "seed": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             },
                             "hidingOrder": {
                               "type": "array",
@@ -7486,7 +7700,9 @@
                           },
                           "required": [
                             "startedAt",
+                            "endedAt",
                             "seedCommitment",
+                            "seed",
                             "hidingOrder"
                           ]
                         },
@@ -22491,6 +22707,969 @@
         ]
       }
     },
+    "/v1/games/{gameId}/view": {
+      "get": {
+        "operationId": "games.view",
+        "summary": "The game as this viewer may see it, to load or resync from",
+        "tags": [
+          "games"
+        ],
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "gameId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "view": {
+                      "type": "string",
+                      "enum": [
+                        "hider_team",
+                        "seeker_side",
+                        "spectator"
+                      ]
+                    },
+                    "membershipId": {
+                      "type": "string"
+                    },
+                    "asOf": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "lobby",
+                        "in_progress",
+                        "completed",
+                        "abandoned"
+                      ]
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "hider",
+                        "seeker",
+                        "spectator"
+                      ]
+                    },
+                    "runs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "index": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "teamId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "done",
+                              "current",
+                              "next",
+                              "upcoming"
+                            ]
+                          },
+                          "score": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "duration"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "index",
+                          "teamId",
+                          "status",
+                          "score"
+                        ]
+                      }
+                    },
+                    "run": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "runId": {
+                              "type": "string"
+                            },
+                            "index": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "hiderTeamId": {
+                              "type": "string"
+                            },
+                            "phase": {
+                              "type": "string",
+                              "enum": [
+                                "planning",
+                                "hiding_period",
+                                "seeking",
+                                "found_pending",
+                                "settlement",
+                                "scored",
+                                "aborted"
+                              ]
+                            },
+                            "clock": {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string",
+                                  "enum": [
+                                    "notStarted",
+                                    "running",
+                                    "paused",
+                                    "stopped"
+                                  ]
+                                },
+                                "elapsed": {
+                                  "type": "string",
+                                  "format": "duration"
+                                },
+                                "runningSince": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "pauseReason": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "game",
+                                        "rest",
+                                        "move"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "state",
+                                "elapsed",
+                                "runningSince",
+                                "pauseReason"
+                              ]
+                            },
+                            "badges": {
+                              "type": "object",
+                              "properties": {
+                                "pendingQuestion": {
+                                  "type": "boolean"
+                                },
+                                "curses": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "pendingQuestion",
+                                "curses"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "runId",
+                            "index",
+                            "hiderTeamId",
+                            "phase",
+                            "clock",
+                            "badges"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "winner": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "teamId": {
+                              "type": "string"
+                            },
+                            "time": {
+                              "type": "string",
+                              "format": "duration"
+                            }
+                          },
+                          "required": [
+                            "teamId",
+                            "time"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "streams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "stream": {
+                            "type": "string"
+                          },
+                          "head": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "seq": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "type": {
+                                  "type": "string"
+                                },
+                                "view": {
+                                  "type": "string",
+                                  "enum": [
+                                    "full",
+                                    "redacted",
+                                    "revealed"
+                                  ]
+                                },
+                                "runId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "actor": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 128
+                                },
+                                "revealedBy": {
+                                  "type": "string"
+                                },
+                                "data": {
+                                  "$ref": "#/$defs/__schema0"
+                                }
+                              },
+                              "required": [
+                                "seq",
+                                "at",
+                                "type",
+                                "view",
+                                "data"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "stream",
+                          "head",
+                          "items"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "gameId",
+                    "view",
+                    "membershipId",
+                    "asOf",
+                    "status",
+                    "role",
+                    "runs",
+                    "run",
+                    "winner",
+                    "streams"
+                  ],
+                  "$defs": {
+                    "__schema0": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/$defs/__schema0"
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "$ref": "#/$defs/__schema0"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "game",
+          "param": "gameId",
+          "as": "member"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/games/{gameId}/intents": {
+      "post": {
+        "operationId": "games.intent",
+        "summary": "Send a game action",
+        "tags": [
+          "games"
+        ],
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "payload": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  },
+                  "basedOnSeq": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "type",
+                  "payload"
+                ],
+                "$defs": {
+                  "__schema0": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/__schema0"
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "$ref": "#/$defs/__schema0"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "accepted": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "receivedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "streamSeq": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "stream": {
+                              "type": "string"
+                            },
+                            "seq": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "stream",
+                            "seq"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "requestId",
+                    "accepted",
+                    "receivedAt",
+                    "streamSeq"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "game",
+          "param": "gameId",
+          "as": "member"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/games/{gameId}/courier-token": {
+      "post": {
+        "operationId": "games.courierToken",
+        "summary": "A token for the native courier: it can send this game's actions and nothing else",
+        "tags": [
+          "games"
+        ],
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "game",
+          "param": "gameId",
+          "as": "member"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/games/{gameId}/courier/intents": {
+      "post": {
+        "operationId": "games.courierIntent",
+        "summary": "Send a game action with a courier token",
+        "tags": [
+          "games"
+        ],
+        "parameters": [
+          {
+            "name": "gameId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "payload": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    }
+                  },
+                  "basedOnSeq": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "type",
+                  "payload"
+                ],
+                "$defs": {
+                  "__schema0": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/__schema0"
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "$ref": "#/$defs/__schema0"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "accepted": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "receivedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "streamSeq": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "stream": {
+                              "type": "string"
+                            },
+                            "seq": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "stream",
+                            "seq"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "requestId",
+                    "accepted",
+                    "receivedAt",
+                    "streamSeq"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "scopedToken",
+          "token": "courier",
+          "param": "gameId"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/games/{gameId}/feed/channels": {
       "get": {
         "operationId": "games.feed.channels",
@@ -26472,6 +27651,7 @@
               "map.version_exists",
               "map.version_unusable",
               "map.version_deprecated",
+              "game.rule_violation",
               "feed.not_a_member",
               "feed.read_only",
               "feed.unavailable",
@@ -26644,6 +27824,7 @@
                     "map.version_exists",
                     "map.version_unusable",
                     "map.version_deprecated",
+                    "game.rule_violation",
                     "feed.not_a_member",
                     "feed.read_only",
                     "feed.unavailable",

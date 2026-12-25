@@ -1,0 +1,355 @@
+// The game routes' service (05 §4.2): the per-viewer view that a device loads
+// to resync, and the one place a game action enters (`POST /intents`, with a
+// session or a courier token).
+//
+// An action is judged by the rules at the receipt time. The caller's
+// membership comes from the room, never from the body, and the
+// `Idempotency-Key` is the intent id. Facts that only the server may supply
+// (the position of the hider's anchor) are filled in here.
+import type {
+  GameView,
+  IntentReceipt,
+  IntentRequest as IntentBody,
+  LiveRun,
+  RunSummary,
+} from "@jetlag/api";
+import {
+  activeRun,
+  clockStateOf,
+  FEED_INTENT_TYPES,
+  type GeoFix,
+  type GeoPoint,
+  intentClass,
+  liveCurses,
+  openMoveWindow,
+  type PlayEvent,
+  type PlayIntent,
+  type PlayState,
+  type Rejection,
+  runHiderClock,
+  type RunRecord,
+  standingsOf,
+} from "@jetlag/rules";
+import type { Clock } from "@jetlag/time";
+import { problem } from "../api/problems.ts";
+import type { Json } from "../db/event-store.ts";
+import type { MembershipLookup } from "../realtime/viewers.ts";
+import { bindViewer } from "../realtime/viewers.ts";
+import type { StreamStore } from "../realtime/streams.ts";
+import type { Logger } from "../log.ts";
+import {
+  type GameActor,
+  GameActorError,
+  type IntentRequest,
+  type SubmitResult,
+} from "./actor.ts";
+import { decodeJson } from "./codec.ts";
+import type { GameRuntime } from "./runtime.ts";
+
+/** One game as the routes need it: its state and a way to send an intent. */
+export interface PlayGameHandle {
+  state(): PlayState;
+  submit(request: IntentRequest<PlayIntent>): Promise<SubmitResult>;
+}
+
+export interface PlayGameDirectory {
+  /** `undefined` when there is no such game. */
+  game(gameId: string): Promise<PlayGameHandle | undefined>;
+}
+
+/** The directory over the runtime. Feed, location and the game routes all use it. */
+export function runtimePlayGames(
+  runtime: Pick<GameRuntime<PlayState, PlayIntent, PlayEvent>, "actor">,
+): PlayGameDirectory {
+  return {
+    async game(gameId) {
+      const actor: GameActor<PlayState, PlayIntent, PlayEvent> | undefined =
+        await runtime.actor(gameId);
+      if (actor === undefined) return undefined;
+      return {
+        state: () => actor.state,
+        submit: (request) => actor.submit(request),
+      };
+    },
+  };
+}
+
+export interface GameApiOptions {
+  games: PlayGameDirectory;
+  members: MembershipLookup;
+  streams: StreamStore;
+  clock: Clock;
+  logger?: Logger | undefined;
+  /** The anchor's latest usable position, pinned into `DeclareStation`. */
+  anchorFix?: (
+    gameId: string,
+    state: PlayState,
+    at: Temporal.Instant,
+  ) => GeoPoint | null;
+  /**
+   * The anchor's latest fix with its accuracy and capture time, pinned into
+   * the actions that need the hider's position (the rules judge its age).
+   */
+  hiderFix?: (gameId: string, state: PlayState) => GeoFix | null;
+  /** The member left the game: the room stops listing them. */
+  onLeft?: (gameId: string, userId: string) => void;
+}
+
+const FAR_FUTURE_LIMIT = 1_000_000;
+
+/** Actions whose payload carries the hider's position, which only the server may supply. */
+const PINS_HIDER_FIX: ReadonlySet<string> = new Set([
+  "AskQuestion",
+  "RefreshComputation",
+  "PlayRandomize",
+]);
+
+/** A refusal by the rules. Every `error.*` code is `game.rule_violation` with the code as a param. */
+function violation(error: Rejection) {
+  // Only a client may send an action, so "system only" is a refusal of the caller.
+  if (error.code === "error.system_only") return problem("auth.forbidden");
+  const params: Record<string, string | number> = { rule: error.code };
+  for (const [key, value] of Object.entries(error.params ?? {})) {
+    if (typeof value === "string" || typeof value === "number") {
+      params[key] = value;
+    }
+  }
+  return problem("game.rule_violation", { params });
+}
+
+export class GameApi {
+  readonly #o: GameApiOptions;
+
+  constructor(options: GameApiOptions) {
+    this.#o = options;
+  }
+
+  async #open(userId: string, gameId: string) {
+    const membership = this.#o.members.membershipOf(gameId, userId);
+    const game = await this.#o.games.game(gameId);
+    if (membership === undefined || game === undefined) {
+      throw problem("auth.forbidden");
+    }
+    const binding = bindViewer(game.state().game, membership);
+    if (binding === null) throw problem("auth.forbidden");
+    return { game, membership, binding };
+  }
+
+  // -- the view --------------------------------------------------------------
+
+  async view(userId: string, gameId: string): Promise<GameView> {
+    const { game, membership, binding } = await this.#open(userId, gameId);
+    const state = game.state();
+    const now = this.#o.clock.now();
+    const { streams } = this.#o;
+    return {
+      gameId,
+      view: binding.view,
+      membershipId: membership,
+      asOf: now,
+      status: state.game.status,
+      role: binding.view === "hider_team"
+        ? "hider"
+        : binding.view === "seeker_side"
+        ? "seeker"
+        : "spectator",
+      runs: runsOf(state),
+      run: liveRunOf(state, now),
+      winner: winnerOf(state),
+      streams: binding.streams.map((stream) => {
+        // Never below the floor of the stream, as in the catch-up pages.
+        const floor = streams.floor(gameId, stream);
+        return {
+          stream,
+          head: streams.head(gameId, stream),
+          items: streams.after(gameId, stream, floor, FAR_FUTURE_LIMIT),
+        };
+      }),
+    };
+  }
+
+  // -- intents ---------------------------------------------------------------
+
+  /**
+   * Sends one action to the game. `key` is the `Idempotency-Key`. A repeated
+   * key returns the first outcome.
+   */
+  async intent(
+    userId: string,
+    gameId: string,
+    key: string,
+    body: Omit<IntentBody, "gameId">,
+    receivedAt: Temporal.Instant,
+  ): Promise<IntentReceipt> {
+    const { game, membership, binding } = await this.#open(userId, gameId);
+    // System intents are the server's. Chat has its own routes, which check
+    // files and mentions.
+    if (
+      intentClass(body.type) === "system" || FEED_INTENT_TYPES.has(body.type)
+    ) throw problem("auth.forbidden");
+
+    let payload = decodeJson(body.payload as Json) as Record<string, unknown>;
+    if (body.type === "DeclareStation") {
+      // The anchor's fix is the server's to pin (01 §8.2).
+      payload = {
+        ...payload,
+        anchorFix: this.#o.anchorFix?.(gameId, game.state(), receivedAt) ??
+          null,
+      };
+    }
+    if (PINS_HIDER_FIX.has(body.type)) {
+      payload = {
+        ...payload,
+        hiderFix: this.#o.hiderFix?.(gameId, game.state()) ?? null,
+      };
+    }
+    if (body.type === "SendAnswer" && payload["how"] === "asserted") {
+      // An asserted answer is checked against the server's own anchor fix (§4.7).
+      payload = {
+        ...payload,
+        serverAnchorFix: this.#o.hiderFix?.(gameId, game.state()) ?? null,
+      };
+    }
+    const intent = {
+      type: body.type,
+      payload,
+      intentId: key,
+    } as unknown as PlayIntent;
+
+    let result: SubmitResult;
+    try {
+      result = await game.submit({
+        intent,
+        userId,
+        actor: membership as IntentRequest<PlayIntent>["actor"],
+        receivedAt,
+      });
+    } catch (error) {
+      if (
+        error instanceof GameActorError && error.code === "game.actor_stopped"
+      ) throw problem("server.unavailable");
+      // A payload of the wrong shape can make the rules throw. It is the
+      // caller's, so it is a bad request, and nothing was written.
+      this.#o.logger?.warn("game.intent_crashed", {
+        gameId,
+        intentType: body.type,
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
+      throw problem("request.invalid");
+    }
+    if (!result.ok) throw violation(result.error);
+
+    if (body.type === "LeaveGame") this.#o.onLeft?.(gameId, userId);
+
+    const stream = binding.streams[0];
+    const first = result.seqs[0];
+    const last = result.seqs.at(-1);
+    const seq = first === undefined || last === undefined
+      ? null
+      : this.#o.streams.lastFor(gameId, stream, first, last);
+    return {
+      requestId: key,
+      accepted: true,
+      receivedAt,
+      streamSeq: seq === null ? null : { stream, seq },
+    };
+  }
+}
+
+// -- the summary: what the viewer's room card needs -------------------------
+
+/** The hiding order, repeated for each rotation, with where each run stands. */
+function runsOf(state: PlayState): RunSummary[] {
+  const order = state.game.hidingOrder;
+  if (order.length === 0) return [];
+  const total = order.length * state.settings.rotations;
+  const active = activeRun(state);
+  const last = state.runs.at(-1);
+  const current = active !== undefined
+    ? active.index
+    : state.game.status === "completed"
+    ? total
+    : last === undefined
+    ? -1
+    : last.index + 1;
+  const out: RunSummary[] = [];
+  for (let index = 0; index < total; index++) {
+    const run = state.runs[index];
+    out.push({
+      index,
+      teamId: order[index % order.length]!,
+      status: index < current
+        ? "done"
+        : index === current
+        ? "current"
+        : index === current + 1
+        ? "next"
+        : "upcoming",
+      // The score is public once the run is revealed, which is when it is scored.
+      score: run?.phase === "scored" && run.scoring.score !== null
+        ? run.scoring.score.total
+        : null,
+    });
+  }
+  return out;
+}
+
+function liveRunOf(state: PlayState, now: Temporal.Instant): LiveRun | null {
+  const run = activeRun(state);
+  if (run === undefined) return null;
+  return {
+    runId: run.id,
+    index: run.index,
+    hiderTeamId: run.hiderTeamId,
+    phase: run.phase,
+    clock: clockOf(state, run, now),
+    badges: {
+      pendingQuestion: run.questions.some((q) =>
+        q.status === "pending" || q.status === "overdue"
+      ),
+      curses: liveCurses(state).length,
+    },
+  };
+}
+
+/** The hider clock, public to both sides (01 §3.1). Bonuses are not part of it. */
+function clockOf(
+  state: PlayState,
+  run: RunRecord,
+  now: Temporal.Instant,
+): LiveRun["clock"] {
+  const elapsed = runHiderClock(state, run, now);
+  if (run.seekingStartedAt === null) {
+    return {
+      state: "notStarted",
+      elapsed,
+      runningSince: null,
+      pauseReason: null,
+    };
+  }
+  if (run.stoppedAt !== null) {
+    return { state: "stopped", elapsed, runningSince: null, pauseReason: null };
+  }
+  const game = clockStateOf(state.game);
+  const reason = game === "paused"
+    ? "game"
+    : game === "resting"
+    ? "rest"
+    : openMoveWindow(run) !== undefined
+    ? "move"
+    : null;
+  return reason === null
+    ? { state: "running", elapsed, runningSince: now, pauseReason: null }
+    : { state: "paused", elapsed, runningSince: null, pauseReason: reason };
+}
+
+function winnerOf(
+  state: PlayState,
+): { teamId: string; time: Temporal.Duration } | null {
+  if (state.game.status !== "completed") return null;
+  const standings = standingsOf(state);
+  const winner = standings.teams.find((t) => t.rank === 1);
+  return winner === undefined
+    ? null
+    : { teamId: winner.teamId, time: winner.best };
+}

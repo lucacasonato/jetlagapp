@@ -253,8 +253,12 @@ export class FakeS3Server {
           log("ListParts");
           return this.#listParts(key, uploadId, query);
         }
+        if (query.get("list-type") === "2") {
+          log("ListObjectsV2");
+          return this.#listObjects(query.get("prefix") ?? "");
+        }
         log("GetObject");
-        return this.#get(key, false);
+        return this.#get(key, false, request.headers.get("range"));
       case "HEAD":
         log("HeadObject");
         return this.#get(key, true);
@@ -272,19 +276,37 @@ export class FakeS3Server {
     return errorResponse(405, "MethodNotAllowed");
   }
 
-  #get(key: string, head: boolean): Response {
+  #get(key: string, head: boolean, range: string | null = null): Response {
     const object = this.objects.get(key);
     if (!object) {
       return head
         ? new Response(null, { status: 404 })
         : errorResponse(404, "NoSuchKey");
     }
-    return new Response(head ? null : object.bytes as BodyInit, {
+    const part = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
+    const bytes = part === null
+      ? object.bytes
+      : object.bytes.slice(Number(part[1]), Number(part[2]) + 1);
+    return new Response(head ? null : bytes as BodyInit, {
+      status: part === null ? 200 : 206,
       headers: {
-        "content-length": String(object.bytes.byteLength),
+        "content-length": String(bytes.byteLength),
         etag: `"${object.etag}"`,
       },
     });
+  }
+
+  #listObjects(prefix: string): Response {
+    const keys = [...this.objects.keys()].filter((k) => k.startsWith(prefix))
+      .sort();
+    const items = keys.map((k) =>
+      `<Contents><Key>${k}</Key><Size>${
+        this.objects.get(k)!.bytes.byteLength
+      }</Size></Contents>`
+    ).join("");
+    return xmlResponse(
+      `<ListBucketResult><IsTruncated>false</IsTruncated>${items}</ListBucketResult>`,
+    );
   }
 
   #listParts(key: string, uploadId: string, query: URLSearchParams): Response {

@@ -8,6 +8,11 @@ import {
   drainServer,
 } from "./deploy/mod.ts";
 import type { Config } from "./config.ts";
+import type { GameApi } from "./game/api.ts";
+import { exportViewerStreams } from "./game/export-streams.ts";
+import type { AdminGamesService } from "./game/admin.ts";
+import type { BlobStore } from "./drivers/blob.ts";
+import type { LocationUplinkService } from "./api/context.ts";
 import type { Storage } from "./db/mod.ts";
 import { DevRoutes } from "./dev.ts";
 import { createClock, createDrivers, type Drivers } from "./drivers/mod.ts";
@@ -73,6 +78,19 @@ export function startServer(
      * sent when the worker finishes a file.
      */
     feed?: { games: FeedGames; members: MembershipLookup };
+    /** Drivers that were built already (the game services need the push provider). */
+    drivers?: Drivers;
+    /** `GET /view` and `POST /intents` of games. Without it those routes answer 503. */
+    games?: GameApi;
+    /** `POST /locations`: the HTTP side of the position uplink. */
+    locations?: LocationUplinkService;
+    /** The game replay reads of the admin CLI. Without it those routes answer 503. */
+    adminGames?: AdminGamesService;
+    /**
+     * The `maps` bucket, where the map pipeline publishes versions. Defaults
+     * to `BLOB`, which only suits local runs.
+     */
+    mapsStore?: BlobStore;
     /** Moves the sim clock through `/internal/dev/clock`. Only with `CLOCK=sim`. */
     sim?: SimTime;
     sink?: (line: string) => void;
@@ -100,7 +118,7 @@ export function startServer(
     drivers: config.drivers,
     otelEnabled: config.otelEnabled,
   });
-  const drivers = createDrivers(config, clock, logger);
+  const drivers = options.drivers ?? createDrivers(config, clock, logger);
   const pipelineBuilds = config.mapPipeline
     ? new MapBuilds({ client: new PipelineClient(config.mapPipeline), logger })
     : undefined;
@@ -112,14 +130,18 @@ export function startServer(
     ? pipelineBuilds
     : undefined;
   // Maps, drafts and versions. Builds and publishing also need the pipeline.
-  // TODO(SRV-13): the maps bucket as a `BlobStore` and the realtime relay of
-  // `map.build.progress`. Until then builds need `BLOB` to hold the bucket.
+  // TODO(SRV-13 follow-up): the realtime relay of `map.build.progress`. The
+  // gateway only has per-game channels, so it needs a per-user channel first.
   const maps = options.storage && createMaps({
     db: options.storage.main,
     clock,
     logger,
     ...(pipelineBuilds && options.rooms &&
-      { builds: pipelineBuilds, store: drivers.blob, rooms: options.rooms }),
+      {
+        builds: pipelineBuilds,
+        store: options.mapsStore ?? drivers.blob,
+        rooms: options.rooms,
+      }),
   });
   // Rooms ask the library whether a version may be pinned.
   if (maps) options.rooms?.attachMaps(maps.library);
@@ -221,6 +243,7 @@ export function startServer(
       ...(options.rooms && {
         leaveLobbies: (userId: string) => options.rooms!.leaveLobbies(userId),
       }),
+      viewerStreams: exportViewerStreams(options.storage.main),
       tempDir: `${config.dataDir}/tmp`,
       ...(bucketHttp && {
         fetch: (input: string | URL | Request, init?: RequestInit) =>
@@ -257,6 +280,9 @@ export function startServer(
       ...(options.rooms && { rooms: options.rooms }),
       ...(maps && { maps }),
       ...(feed && { feed }),
+      ...(options.games && { games: options.games }),
+      ...(options.locations && { locations: options.locations }),
+      ...(options.adminGames && { adminGames: options.adminGames }),
     },
     ...(auth === undefined ? {} : { auth }),
   });

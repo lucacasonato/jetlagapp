@@ -58,7 +58,10 @@ export interface AdminGamesOptions<
    * Turns the stored `games.seed` into the 32 seed bytes (decrypts it). Without
    * it the seed route answers `admin.seed_unavailable`.
    */
-  openSeed?: (stored: Uint8Array, gameId: string) => Uint8Array;
+  openSeed?: (
+    stored: Uint8Array,
+    gameId: string,
+  ) => Uint8Array | Promise<Uint8Array>;
 }
 
 interface GameRow {
@@ -83,7 +86,7 @@ export interface AdminGamesService {
     page: { cursor?: string | undefined; limit: number },
   ): AdminEventPage;
   state(adminId: string, gameId: string): AdminState;
-  seed(adminId: string, gameId: string): AdminSeed;
+  seed(adminId: string, gameId: string): Promise<AdminSeed>;
   geo(adminId: string, gameId: string): Promise<GeoReport>;
 }
 
@@ -178,24 +181,36 @@ export class AdminGames<S, I extends Intent, E extends DomainEvent>
       ? definition.initialState(gameId)
       : decodeJson(snapshot.state);
     let seq = snapshot?.seq ?? 0;
-    for (const stored of this.#store.read(gameId, { afterSeq: seq })) {
-      state = definition.machine.evolve(
-        state as S,
-        eventOf(definition, stored),
+    const tail = this.#store.read(gameId, { afterSeq: seq }).map((stored) =>
+      eventOf<S, I, E>(definition, stored)
+    );
+    const corrections = definition.corrections;
+    if (
+      corrections !== undefined && tail.some((e) => corrections.triggers(e))
+    ) {
+      // A correction changes what came before it: fold the whole log.
+      const all = this.#store.read(gameId).map((stored) =>
+        eventOf<S, I, E>(definition, stored)
       );
-      seq = stored.seq;
+      state = corrections.refold(definition.initialState(gameId), all);
+      seq = all.at(-1)?.seq ?? 0;
+    } else {
+      for (const event of tail) {
+        state = definition.machine.evolve(state as S, event);
+        seq = event.seq;
+      }
     }
     return { seq, state: encodeJson(state) };
   }
 
-  seed(adminId: string, gameId: string): AdminSeed {
+  async seed(adminId: string, gameId: string): Promise<AdminSeed> {
     const row = this.#row(gameId);
     if (row.ended_at === null) throw new AdminGameError("admin.game_not_ended");
     const { openSeed } = this.#options;
     if (row.seed === null || openSeed === undefined) {
       throw new AdminGameError("admin.seed_unavailable");
     }
-    const seed = openSeed(row.seed, gameId);
+    const seed = await openSeed(row.seed, gameId);
     if (seed.length !== 32) throw new AdminGameError("admin.seed_unavailable");
     this.#audit(adminId, "game.seed", { gameId });
     return { commitment: row.seed_commitment, seed: seedToHex(seed) };

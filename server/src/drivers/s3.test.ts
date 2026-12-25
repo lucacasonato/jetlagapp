@@ -7,6 +7,7 @@ import {
   S3ObjectStorage,
 } from "./s3.ts";
 import { FakeS3Server } from "./s3-testing.ts";
+import { S3BlobStore } from "./s3-blob.ts";
 
 const config = {
   endpoint: "https://s3.test:9443",
@@ -125,4 +126,54 @@ Deno.test("the fake S3 server checks signatures", async () => {
   } finally {
     await server.close();
   }
+});
+
+Deno.test("the blob store over a bucket: put, get with a range, list, delete", async () => {
+  const c = new FakeClock(Temporal.Instant.from("2026-12-23T10:00:00Z"));
+  const server = FakeS3Server.start(c);
+  try {
+    const blobs = new S3BlobStore(new S3ObjectStorage(server.config, c));
+    await blobs.put("maps/pm/mv_1/a.json", new Uint8Array([1, 2, 3, 4, 5]));
+    await blobs.put("maps/pm/mv_1/b.json", new Uint8Array([9]));
+    await blobs.put("maps/pm/mv_2/c.json", new Uint8Array([7]));
+    assertEquals(
+      [...(await blobs.get("maps/pm/mv_1/a.json"))!.bytes],
+      [1, 2, 3, 4, 5],
+    );
+    assertEquals(
+      [
+        ...(await blobs.get("maps/pm/mv_1/a.json", { offset: 1, length: 3 }))!
+          .bytes,
+      ],
+      [2, 3, 4],
+    );
+    assertEquals(await blobs.get("maps/pm/none.json"), null);
+    assertEquals(
+      (await blobs.list("maps/pm/mv_1/")).map((m) => [m.key, m.size]),
+      [["maps/pm/mv_1/a.json", 5], ["maps/pm/mv_1/b.json", 1]],
+    );
+    assertEquals((await blobs.head("maps/pm/mv_2/c.json"))?.size, 1);
+    await blobs.delete("maps/pm/mv_2/c.json");
+    assertEquals(await blobs.head("maps/pm/mv_2/c.json"), null);
+  } finally {
+    await server.close();
+  }
+});
+
+Deno.test("virtual addressing puts the bucket in the host name", async () => {
+  const storage = new S3ObjectStorage({
+    endpoint: "https://storage.example",
+    bucket: "maps",
+    region: "auto",
+    accessKeyId: "key",
+    secretAccessKey: "secret",
+    addressing: "virtual",
+  }, new FakeClock(Temporal.Instant.from("2026-12-23T10:00:00Z")));
+  const url = new URL(
+    (await storage.presignGet("pm/mv_1/a b.json", {
+      expires: Temporal.Duration.from({ minutes: 5 }),
+    })).url,
+  );
+  assertEquals(url.host, "maps.storage.example");
+  assertEquals(url.pathname, "/pm/mv_1/a%20b.json");
 });

@@ -262,6 +262,12 @@ export class LocationService implements LocationIngest {
     this.#o.sink.publishLocations(gameId, byView);
   }
 
+  /** The newest sample of an account, whatever its age. The rules judge its age and accuracy. */
+  latestFix(gameId: string, userId: string): Sample | undefined {
+    return this.#watches.get(gameId)?.latest.get(userId) ??
+      this.#store.latest(gameId, userId);
+  }
+
   /**
    * The newest sample of an account that the rules accept at `usedAt`: at most
    * `FIX_MAX_AGE` old and no worse than `FIX_MAX_ACCURACY` (02 §4.2.1). Both

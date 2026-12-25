@@ -175,11 +175,11 @@ Once a client can sign in and show a code field, step 4 becomes "approve the
 code in the app" (`POST /v1/auth/admin/device/approve {userCode}`), with no
 shell.
 
-The `game` commands are not usable on staging yet. The server starts no games
-until SRV-13 wires the play machine and the room config into
-`server/src/main.ts`. The same task passes `adminGames` (see `AdminGames` in
-`server/src/game/admin.ts`) to the app, with the geo engine as `geo` and the
-seed decryption as `openSeed`. Until then the game routes answer 503.
+The `game` commands read the games the server runs on the play machine
+(`machine: play`). `game replay` folds the stored log with its corrections
+applied and compares it with the state the server holds. `game verify-seed`
+needs a game that has ended. `game verify-geo` needs the game's map version in
+the `maps` bucket.
 
 Do not run these against production without the product owner.
 
