@@ -1,0 +1,14 @@
+{
+  "name": "@jetlag/simbot",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jetlag/api": "workspace:*",
+    "@jetlag/client": "workspace:*",
+    "@jetlag/fixtures": "workspace:*",
+    "@jetlag/geo": "workspace:*",
+    "@jetlag/rules": "workspace:*",
+    "@jetlag/time": "workspace:*"
+  }
+}
