@@ -16,6 +16,7 @@ import {
   type PlayState,
 } from "@jetlag/rules";
 import type { GameFold } from "../offline/game-sync.ts";
+import { withReplacements } from "./corrections.ts";
 import { evolveHeld, evolveRedacted } from "./redacted.ts";
 import { reviveWire } from "./revive.ts";
 
@@ -63,10 +64,16 @@ export function playFold(
   const { evolve } = options.machine;
   return {
     initial: options.initial,
-    evolve: (state, event) =>
-      event.view === "redacted"
-        ? evolveRedacted(state, event, evolve)
-        : evolveHeld(state, event, evolve),
+    evolve: (state, event) => {
+      if (event.view === "redacted") {
+        return evolveRedacted(state, event, evolve);
+      }
+      const next = evolveHeld(state, event, evolve);
+      // The replacements of a correction are not stream items (01 §8.3).
+      return event.type === "CorrectionApplied"
+        ? withReplacements(state, next, event, evolve)
+        : next;
+    },
     decode: (item) => decodePlayEvent(options.game, item),
   };
 }

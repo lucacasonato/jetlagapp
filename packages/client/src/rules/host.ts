@@ -22,7 +22,13 @@ import {
   type StepResult,
 } from "@jetlag/rules";
 import type { GameFold } from "../offline/game-sync.ts";
+import { hasHiddenCards } from "./cards.ts";
 import { playFold, type ViewedPlayEvent } from "./fold.ts";
+
+/** The refusal of a preview that needs a card the viewer cannot see. */
+export const HIDDEN_CARDS_REJECTION: Rejection = {
+  code: "error.preview_hidden_cards",
+};
 
 export interface RulesHostOptions {
   /** The official stations of the pinned map version. */
@@ -47,7 +53,9 @@ export interface RulesHost {
   questionGate(state: PlayState, now: Temporal.Instant): Rejection | null;
   /**
    * What the machine would do with an intent at `now`: the events and the
-   * state after them, or the refusal.
+   * state after them, or the refusal. The state may hold hidden cards (a draw
+   * from a pile the viewer cannot read). A preview that would have to read
+   * one, such as a score, is refused with `HIDDEN_CARDS_REJECTION`.
    */
   preview(
     state: PlayState,
@@ -72,10 +80,19 @@ export function createRulesHost(options: RulesHostOptions): RulesHost {
     },
     questionGate,
     preview(state, intent, { game, now, actor }) {
-      return step(machine, state, intent, { now, actor }, {
-        gameId: game as Id<"Game">,
-        nextSeq: 1,
-      });
+      try {
+        return step(machine, state, intent, { now, actor }, {
+          gameId: game as Id<"Game">,
+          nextSeq: 1,
+        });
+      } catch (error) {
+        // The rules throw a `RangeError` for a card the catalog does not have,
+        // which is what a hidden card is. Anything else is a bug.
+        if (error instanceof RangeError && hasHiddenCards(state)) {
+          return { ok: false, error: HIDDEN_CARDS_REJECTION };
+        }
+        throw error;
+      }
     },
   };
 }

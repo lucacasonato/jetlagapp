@@ -44,3 +44,19 @@ export function undefinedPaths(value: unknown, path = "state"): string[] {
     undefinedPaths(v, `${path}.${k}`)
   );
 }
+
+/** The server's JSON codec: Temporal values are one-key objects. */
+export function decode(json: unknown): unknown {
+  if (Array.isArray(json)) return json.map(decode);
+  if (json === null || typeof json !== "object") return json;
+  const entries = Object.entries(json);
+  if (entries.length === 1) {
+    const [key, text] = entries[0]!;
+    if (typeof text === "string") {
+      if (key === "$instant") return Temporal.Instant.from(text);
+      if (key === "$zoned") return Temporal.ZonedDateTime.from(text);
+      if (key === "$duration") return Temporal.Duration.from(text);
+    }
+  }
+  return Object.fromEntries(entries.map(([k, v]) => [k, decode(v)]));
+}
