@@ -1,0 +1,53 @@
+# Review requests for security-sensitive paths (05 §12, §13). The last
+# matching pattern wins, so the default comes first. A merge is only blocked
+# when branch protection has "Require review from Code Owners" turned on
+# (see deploy/supply-chain.md).
+
+# Default
+*                                      @lucacasonato
+
+# Sign-in, sessions, admin roles, tokens
+/server/src/auth/                      @lucacasonato
+/packages/tokens/                      @lucacasonato
+
+# Policy middleware, visibility and what a viewer may see
+/server/src/api/policy.ts              @lucacasonato
+/server/src/push/policy.ts             @lucacasonato
+/packages/api/src/policy.ts            @lucacasonato
+/packages/rules/src/visibility.ts      @lucacasonato
+/packages/rules/src/visibility.test.ts @lucacasonato
+
+# The public-route allow-list (packages/api/src/contract.test.ts) and the
+# contract it checks
+/packages/api/src/contract.ts          @lucacasonato
+/packages/api/src/contract.test.ts     @lucacasonato
+
+# Location privacy, error-report scrubbing and the canary
+/server/src/location/                  @lucacasonato
+/server/src/realtime/                  @lucacasonato
+/server/src/canary/                    @lucacasonato
+/packages/api/src/scrub.ts             @lucacasonato
+/packages/api/src/scrub-fuzz.ts        @lucacasonato
+/tools/otlp-scrub/                     @lucacasonato
+
+# Deploy, infrastructure, backups and the deploy gate
+/deploy/                               @lucacasonato
+/server/src/deploy/                    @lucacasonato
+/tools/backup/                         @lucacasonato
+/tools/deploy-gate/                    @lucacasonato
+/compose.yaml                          @lucacasonato
+
+# Workflows, dependency and toolchain pins, audit allow-list
+/.github/                              @lucacasonato
+/renovate.json                         @lucacasonato
+/mise.toml                             @lucacasonato
+/pnpm-lock.yaml                        @lucacasonato
+/pnpm-workspace.yaml                   @lucacasonato
+/deno.lock                             @lucacasonato
+/tools/audit/                          @lucacasonato
+
+# Geo engine (geo reviewers) and copy (copy reviewers): put their handles on
+# these lines when they exist.
+/packages/geo/                         @lucacasonato
+/messages/                             @lucacasonato
+/content/                              @lucacasonato

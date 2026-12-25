@@ -1,0 +1,5 @@
+{
+  "name": "@jetlag/audit",
+  "version": "0.0.0",
+  "exports": "./src/audit.ts"
+}

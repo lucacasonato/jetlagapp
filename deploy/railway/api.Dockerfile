@@ -2,11 +2,14 @@
 # Build context is the repo root. `api` starts `/app/start-api.sh` (the default
 # CMD); `backup` overrides the start command with `/app/jetlag-backup nightly`.
 
-FROM denoland/deno:bin-2.9.5 AS deno
+# Every base image is pinned by digest. Renovate bumps tag and digest together.
+ARG DEBIAN_IMAGE=debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+
+FROM denoland/deno:bin-2.9.5@sha256:0d1262facd139e815217c001945eb822c7a78584cf660142c34a6b53effec1aa AS deno
 
 # Litestream release binaries, checked against the checksums published with
 # v0.5.21 (checksums.txt on the GitHub release).
-FROM debian:bookworm-slim AS litestream
+FROM ${DEBIAN_IMAGE} AS litestream
 ARG TARGETARCH
 ARG LITESTREAM_VERSION=0.5.21
 ARG LITESTREAM_SHA256_AMD64=c6bf22d41d4d33a1b7bdcab72babba74f412d20b3404ac4079dd32902c914cb6
@@ -26,7 +29,7 @@ RUN set -eu; \
   echo "$sha  /tmp/$file" | sha256sum -c -; \
   tar -xzf "/tmp/$file" -C /usr/local/bin litestream
 
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS build
 COPY --from=deno /deno /usr/local/bin/deno
 RUN corepack enable
 WORKDIR /src
@@ -47,7 +50,7 @@ RUN deno compile \
 # ATTACH, which `VACUUM INTO` depends on (tools/backup/src/snapshot.ts).
 RUN deno compile -A --output /out/jetlag-backup tools/backup/src/main.ts
 
-FROM debian:bookworm-slim
+FROM ${DEBIAN_IMAGE}
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*
