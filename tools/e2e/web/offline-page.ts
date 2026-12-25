@@ -118,6 +118,8 @@ async function main(): Promise<void> {
       if (!response.ok) throw await problemOfResponse(response);
       return await response.json();
     },
+    // The stand-in server has no `/view`; its scenarios never resync.
+    loadView: () => Promise.reject(new Error("no view in this harness")),
   });
   const game = await store.game("g1", fold);
 
