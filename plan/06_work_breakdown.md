@@ -152,13 +152,13 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 15 | 4 / 7 / 4 | 2–9 |
 | **Design system** | 22 | 1 / 15 / 6 | 2–9 |
-| **Client** | 18 | 5 / 11 / 2 | 3–10 |
+| **Client** | 20 | 7 / 11 / 2 | 3–11 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 11 | 3 / 7 / 1 | 2–8 |
-| **Native B (Android-leaning)** | 11 | 6 / 5 / 0 | 3–9 |
+| **Native B (Android-leaning)** | 12 | 7 / 5 / 0 | 3–11 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 171 tasks (46 S, 100 M, 25 L) in 11 waves.
+Total: 174 tasks (49 S, 100 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -337,6 +337,8 @@ Total: 171 tasks (46 S, 100 M, 25 L) in 11 waves.
 | `CLI-04` | Client rules and geo worker host | Client | S | 05 §2.5; 02 §4.7 | The client runs `@jetlag/rules` for previews and hosts the elimination worker. The hider's proposed answer is computed on device offline and matches the server. | `CLI-02b`, `GEO-06` | 8 |
 | `CLI-05` | Web service worker | Client | M | 05 §7, §4.6; 03 §7, §9. Offline map packs also work on the web: downloaded resumably into OPFS with per-chunk verification (SPK-S2: Safari needs seek() then write()) and served to GL JS with Range support. | A service worker for the web app handles Web Push while the tab is closed (shows the notification from the server payload, routes taps to the deep link), and caches the app shell and static assets for offline start. Tested with Playwright, including a push delivered through the DevTools protocol and an offline reload. | `CLI-03`, `SRV-08`, `CLI-01` | 8 |
 | `CLI-02c` | Client game sync on the view endpoint | Client | S | 05 §4; SRV-13 handoff | `packages/client` game sync resyncs from `GET /v1/games/{id}/view` and sends intents to `POST /v1/games/{id}/intents` (courier tokens for background sends), replacing its `TODO(SRV-13)` stubs, with tests against the real server stack. | `SRV-13`, `CLI-02b` | 10 |
+| `CLI-04b` | Client fold on redacted events | Client | S | 05 §4; CLI-02c finding | `playFold` in `packages/client` handles every redacted event a viewer can receive from the real server (starting with `DeckShuffled` without `order`) without throwing, with tests that fold each viewer class's real projected streams from the SRV-13 e2e game. | `CLI-04`, `SRV-13` | 10 |
+| `CLI-04c` | Client refold on corrections and hidden cards | Client | S | 05 §4; CLI-04b findings | The client keeps its stream log and refolds on a targeted `CorrectionApplied` like the server's refold, so hands and piles match after corrections, and every client consumer of card definitions tolerates hidden cards (`defId: "hidden"`), with tests. | `CLI-04b` | 11 |
 
 ### SCR — Screens and features
 
@@ -380,6 +382,7 @@ Total: 171 tasks (46 S, 100 M, 25 L) in 11 waves.
 | `NAT-03b` | Native navigation follow-ups | Native A (iOS-leaning) | S | 05 §1.4; NAT-03 gaps | Maestro and the XCUITests run in CI against a nav-check build, and Android keeps the system back-to-home animation when no page handler is registered. | `NAT-03` | 8 |
 | `NAT-07b` | Offline packs and the deadline courier | Native A (iOS-leaning) | M | 05 §4.6 | Packs download in the background and are served to GL JS with Range support; the courier delivers deadline-critical intents while the app is backgrounded. | `NAT-02`, `MAP-07`, `CLI-02b`, `SPK-S2` | 8 |
 | `NAT-09` | Store readiness | Native A (iOS-leaning) | S | 05 §10.6.2 | Privacy labels, the background-location justification, the FGS declaration, store metadata and the pre-unlocked reviewer account with a bot-driven demo game are ready. | `NAT-04a`, `NAT-04b`, `PLAT-10`, `TEST-03` | 8 |
+| `NAT-07c` | Native courier route fix | Native B (Android-leaning) | S | 05 §4.6; CLI-02c finding | The iOS and Android courier senders allow `/v1/games/{id}/courier/intents` (the route a courier token is accepted on) instead of `/v1/games/{id}/intents`, with tests and an end-to-end background send against the local stack. | `NAT-07b`, `CLI-02c` | 11 |
 
 ### TEST — Test infrastructure and quality
 
@@ -437,8 +440,8 @@ flowchart LR
 | 7 | 23 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `NAT-08b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `SEC-07`, `SRV-14b`, `TEST-03`, `TEST-05` |
 | 8 | 22 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `DS-14`, `DS-15`, `MAP-06c`, `NAT-03b`, `NAT-07b`, `NAT-09`, `PLAT-11b`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `SEC-02`, `SEC-04`, `TEST-04` |
 | 9 | 18 | `DS-13d`, `DS-13e`, `DS-13f`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SEC-08`, `SRV-13` |
-| 10 | 5 | `CLI-02c`, `SCR-13`, `SCR-15`, `SEC-01`, `SRV-13b` |
-| 11 | 3 | `SCR-17`, `SEC-01b`, `TEST-06` |
+| 10 | 6 | `CLI-02c`, `CLI-04b`, `SCR-13`, `SCR-15`, `SEC-01`, `SRV-13b` |
+| 11 | 5 | `CLI-04c`, `NAT-07c`, `SCR-17`, `SEC-01b`, `TEST-06` |
 
 ## 8. Dependency graphs
 
@@ -887,6 +890,8 @@ flowchart LR
   CLI_02c["CLI-02c<br/>Client game sync on the view endpoint"]
   CLI_03["CLI-03<br/>Bridge interface and web implementations"]
   CLI_04["CLI-04<br/>Client rules and geo worker host"]
+  CLI_04b["CLI-04b<br/>Client fold on redacted events"]
+  CLI_04c["CLI-04c<br/>Client refold on corrections and hidden cards"]
   CLI_05["CLI-05<br/>Web service worker"]
   DS_05 --> CLI_01
   SRV_05 --> CLI_02a
@@ -897,6 +902,9 @@ flowchart LR
   PLAT_01 --> CLI_03
   CLI_02b --> CLI_04
   GEO_06 --> CLI_04
+  CLI_04 --> CLI_04b
+  SRV_13 --> CLI_04b
+  CLI_04b --> CLI_04c
   CLI_03 --> CLI_05
   SRV_08 --> CLI_05
   CLI_01 --> CLI_05
@@ -1045,6 +1053,7 @@ flowchart LR
   AUTH_02["AUTH-02"]:::ext
   AUTH_03["AUTH-03"]:::ext
   CLI_02b["CLI-02b"]:::ext
+  CLI_02c["CLI-02c"]:::ext
   CLI_03["CLI-03"]:::ext
   DS_05["DS-05"]:::ext
   MAP_07["MAP-07"]:::ext
@@ -1070,6 +1079,7 @@ flowchart LR
   NAT_06["NAT-06<br/>Native passkeys and social sign-in"]
   NAT_07a["NAT-07a<br/>Capture and background uploads"]
   NAT_07b["NAT-07b<br/>Offline packs and the deadline courier"]
+  NAT_07c["NAT-07c<br/>Native courier route fix"]
   NAT_08["NAT-08<br/>Native crash capture"]
   NAT_08b["NAT-08b<br/>Native session-end diagnostics"]
   NAT_09["NAT-09<br/>Store readiness"]
@@ -1098,6 +1108,8 @@ flowchart LR
   MAP_07 --> NAT_07b
   CLI_02b --> NAT_07b
   SPK_S2 --> NAT_07b
+  NAT_07b --> NAT_07c
+  CLI_02c --> NAT_07c
   NAT_02 --> NAT_08
   PLAT_09 --> NAT_08
   NAT_08 --> NAT_08b
@@ -1179,7 +1191,7 @@ flowchart LR
   AUTH -- 3 --> SEC
   AUTH -- 5 --> SRV
   AUTH -- 1 --> TEST
-  CLI -- 2 --> NAT
+  CLI -- 3 --> NAT
   CLI -- 1 --> PLAT
   CLI -- 11 --> SCR
   CLI -- 2 --> SEC
@@ -1225,7 +1237,7 @@ flowchart LR
   SPK -- 1 --> DS
   SPK -- 6 --> NAT
   SRV -- 3 --> AUTH
-  SRV -- 3 --> CLI
+  SRV -- 4 --> CLI
   SRV -- 4 --> NAT
   SRV -- 6 --> PLAT
   SRV -- 2 --> RULES

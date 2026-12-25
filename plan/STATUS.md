@@ -9,11 +9,11 @@ checking or merging), `done` (merged to `main`), `blocked` (reason in notes).
 
 ## Summary
 
-- Done: 112 / 171 tasks (plus CI and fix PRs)
-- Merging (PR open or queued): 8
-- In review: 5
-- In progress: 7
-- Waiting (dependencies or devices): 11
+- Done: 118 / 174 tasks (plus CI and fix PRs)
+- Merging (PR open or queued): 12
+- In review: 3
+- In progress: 5
+- Waiting (dependencies or devices): 9
 - Blocked: none
 
 Merging is done by a dedicated merge worker. Every push is verified in a fresh clone
@@ -75,19 +75,22 @@ the current main (no extra CI run); merges happen one at a time.
 | `SRV-09` | Server | done | #86 | Location ingest, audience per 01 §9 (incl. reversed tracker, checked against the spec), silent in pauses/rest/Move, retention purge, stale-tracker push; sentinel privacy test. Later: wiring into `start.ts`/`main.ts` (with SRV-06); scoped location token (NAT-04a); `location.stale` stream event. |
 | `SRV-11` | Server | done | #104 | Feed and chat with markdown subset, media/voice/location, reactions, edits, markers, Zipped Lip; media access now follows event visibility (fixes TEST-02 finding). For SRV-06: wire the play machine and room members (feed answers 503 until then) and bump `stateSchemaVersion` for `PlayState.feed`. |
 | `SRV-13` | Server | done | #146 | Full play machine, real realtime auth, all services wired, view/intents/courier routes, e2e game. Staging drill not run: product owner must upload the Monaco map to the maps bucket, set the secrets in deploy/railway/staging-drill.md and apply railway.ts. Gaps in SRV-13b and CLI-02c. |
-| `CLI-02c` | Client | in progress | | Client resync from /view, outbox to /intents, courier tokens. |
-| `SRV-13b` | Server | in progress | | End-game detection, asserted answers, resume fixes, hider bonuses, retention, map lease, build progress channel. |
+| `CLI-02c` | Client | review | | One real-stack test step fails on current main (delivered outbox record disappears); back with its worker. |
+| `CLI-04b` | Client | merging |  | playFold handles all 19 redacted event types; property test and real server streams. Gaps in CLI-04c. |
+| `CLI-04c` | Client | waiting |  | Refold on corrections; hidden-card tolerance. Waits for CLI-04b. |
+| `NAT-07c` | Native B | waiting |  | Native courier senders allow /courier/intents. Waits for CLI-02c. |
+| `SRV-13b` | Server | merging | #160 | End-game detection, asserted answer checks, resume fixes, hider bonuses, room position retention, lease release, mapBuild frame, path-independent intent idempotency. Client must still handle the mapBuild frame (map editor screen) and the retention setting (lobby screen). |
 | `SRV-14` | Server | done | #139 | Postmark mailer driver; replaced by SRV-14b (Brevo). |
-| `SEC-08` | Native B | in progress |  | Native upload and pack download only to the API and bucket origins. |
-| `SEC-07` | Server | waiting | | CI auth via GitHub OIDC, separate deploy and release scopes (product owner decision). Waits for PLAT-11 to merge (it replaces PLAT-11's token branch). |
+| `SEC-08` | Native B | merging |  | Native upload/download allow-lists on both platforms. Product owner: set the real bucket hosts in Base.xcconfig and gradle.properties. |
+| `SEC-07` | Server | merging |  | GitHub OIDC exchange, deploy/release scopes, audit rows, DEPLOY_TOKEN removed. Gate fails closed; ALLOW_PRE_OIDC_API only for the cutover run. Product owner after merge: GitHub environments staging-deploy and web-release, CI_OIDC_AUDIENCE and CI_OIDC_GRANTS (docs/ci-auth.md). |
 | `SEC-06` | Platform | done | #148 | Renovate, audits, SBOMs, CODEOWNERS, digest pins. Product owner: install the Renovate app; decide a Code Owners bypass. |
-| `SEC-05` | Platform | merging | | Weekly drift check, sealed-secret test, CDN off, under-attack runbook. Product owner: create RAILWAY_TOKEN_STAGING (and optionally _PRODUCTION) GitHub secrets. |
+| `SEC-05` | Platform | merging | #155 | Weekly drift check, sealed-secret test, CDN off, under-attack runbook. Product owner: create RAILWAY_TOKEN_STAGING (and optionally _PRODUCTION) GitHub secrets. |
 | `SEC-04` | Platform | waiting |  | Website headers and app association files. Waits for CLI-01. |
 | `SEC-03` | Server | done | #150 | Apple token sealed at sign-in, revoked on deletion. Product owner: set APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY. Clients must send authorizationCode (SCR-01, NAT-06). |
 | `SEC-02` | Server | waiting |  | Email send abuse controls. Waits for CLI-01 and NAT-06. |
-| `SEC-01` | Server | merging | | Sweeper purges security audit (1 y), client errors (30 d), idempotency keys (SQLite). Gaps in SEC-01b. |
-| `SEC-01b` | Server | waiting | | Game routes skip generic idempotency, push outbox prune, media delete_after at game end, admin audit retention. Waits for SEC-01. |
-| `SRV-14b` | Server | merging | #147 | Brevo driver replaces Postmark. Product owner: turn off Brevo tracking for the account and set BREVO_API_KEY and MAIL_FROM on staging before railway.ts is applied (deploy/railway/mail.md). |
+| `SEC-01` | Server | merging |  | Sweeper purges security audit (1 y), client errors (30 d), idempotency keys (SQLite). Gaps in SEC-01b. |
+| `SEC-01b` | Server | waiting |  | Game routes skip generic idempotency, push outbox prune, media delete_after at game end, admin audit retention. Waits for SEC-01. |
+| `SRV-14b` | Server | done | #147 | Brevo driver replaces Postmark. Product owner: turn off Brevo tracking for the account and set BREVO_API_KEY and MAIL_FROM on staging before railway.ts is applied (deploy/railway/mail.md). |
 | `TEST-02` | Platform | done | #98 | Scripted two-run canary game plus a per-event field-mutation suite; no leaks found. Found: media readable by any game member regardless of purpose (passed to SRV-11). Soothsayer, Gilded, Long Shot, chat and /view not covered until they exist. |
 | `CLI-02a` | Client | done | #97 | Typed HTTP client with safe retries and refresh, WebSocket client with resume and backoff, clock offset; integration tests against the real server. Later: web cookie refresh once AUTH-02 lands; `/v1/games/{id}/view` for resync (SRV-06). |
 | `CLI-02b` | Client | done | #117 | Durable store, outbox with classes, reconciliation, viewer-scoped caches, low-bandwidth mode; 15 offline browser scenarios pass. Later: intent route and view resync (SRV-13), courier handoff (NAT-07b), offline summary card (screens). |
@@ -110,26 +113,26 @@ the current main (no extra CI run); merges happen one at a time.
 | `DS-07` | Design system | done | #135 | Feed components on SRV-11's API and CLI-02b's outbox states. |
 | `DS-08` | Design system | done | #137 | Question and computed-answer components; seeker props can't carry hider-only fields. |
 | `DS-09` | Design system | done | #136 | Card, curse, dice and pause components; seeker deck views get counts only. |
-| `DS-12` | Design system | review | #138 | Held: Opus design review before merge (product owner found recent DS work cramped). |
-| `DS-13f` | Design system | waiting |  | Storybook review: navigation, lists and game components. Waits for DS-13b. |
-| `DS-14` | Design system | review | | Card faces, phone carousels, draw flip built; in Opus design review (clipped neighbour, dead space, flip gap frame). Real-Safari and Pixel-class fps checks open. |
+| `DS-12` | Design system | merging | #138 | Approved after Opus design review and coordinator check (celebration row bug and border bug fixed, receipt-style breakdown). |
+| `DS-13f` | Design system | in progress | | Navigation, lists, game and lobby components (PlayerRow redesign); self-review then Opus review. |
+| `DS-14` | Design system | review |  | Card faces, phone carousels, draw flip built; in Opus design review (clipped neighbour, dead space, flip gap frame). Real-Safari and Pixel-class fps checks open. |
 | `DS-15` | Design system | in progress |  | Opus design pass on merged DS-05/06b/07/08/09 components; realistic dice and coin. |
-| `DS-13e` | Design system | waiting |  | Storybook review: feedback, display and overlays. Waits for DS-13b. |
-| `DS-13d` | Design system | waiting |  | Storybook review: selection controls. Waits for DS-13b's state layer.  Also: SegmentedControl's overflow-wrap anywhere (left by DS-13a). |
-| `DS-13c` | Design system | review | | Fields per platform done with self-review; in Opus design review (dark search bar, iOS date fields). |
-| `DS-13b` | Design system | review | | Approved by Opus reviewer after fixes; sent back for single-line button labels and the dark busy state. |
-| `DS-13a` | Design system | review |  | Held: Opus design review before merge. Needs the six official sign-in SVGs. |
-| `CLI-01` | Client | merging |  | SvelteKit SPA in apps/web, route tree, shell, CSP, native shells load it. Product owner: deploy the preview Website (apps/web/README.md; needs SPA fallback for paths with a dot). `pnpm dev:stack` doesn't start the web app yet. |
+| `DS-13e` | Design system | in progress | | Feedback, display and overlays per platform; self-review then Opus review. |
+| `DS-13d` | Design system | in progress | | Selection controls per platform on the StateLayer; self-review then Opus review. |
+| `DS-13c` | Design system | review |  | Fields per platform done with self-review; in Opus design review (dark search bar, iOS date fields). |
+| `DS-13b` | Design system | done | #158 | Approved after Opus design review and coordinator screenshot check. StateLayer, buttons, swipe-to-confirm. |
+| `DS-13a` | Design system | done | #159 | Approved after Opus design review and coordinator check. Needs the six official sign-in SVGs from the product owner. |
+| `CLI-01` | Client | merging | #152 | SvelteKit SPA in apps/web, route tree, shell, CSP, native shells load it. Product owner: deploy the preview Website (apps/web/README.md; needs SPA fallback for paths with a dot). `pnpm dev:stack` doesn't start the web app yet. |
 | `MAP-06b` | Maps | done | #145 | Curation API; decisions re-applied every build. Gaps moved to MAP-06c. |
-| `MAP-06c` | Maps | merging | #154 | Coast/water decisions, new-since queue, station bulk tools; pipeline selftest passed in the image. |
-| `PLAT-11` | Platform | merging | #153 | Live-update pipeline, manifest, freeze. Product owner: create the production signing key and set the secrets (tools/live-update/README.md). Gaps in PLAT-11b. |
+| `MAP-06c` | Maps | done | #154 | Coast/water decisions, new-since queue, station bulk tools; pipeline selftest passed in the image. |
+| `PLAT-11` | Platform | done | #153 | Live-update pipeline, manifest, freeze. Product owner: create the production signing key and set the secrets (tools/live-update/README.md). Gaps in PLAT-11b. |
 | `PLAT-11b` | Platform | waiting |  | Channel from shell, sessions rule, admin push, scheduled symbolication. Waits for PLAT-11 and CLI-01. |
 | `NAT-03` | Native A | done | #151 | Native tab bar, Android back, native alerts/menus/share/pickers; verified with XCUITest and adb (Maestro not installed). Gaps in NAT-03b. |
-| `NAT-03b` | Native A | in progress | | XCUITests and Maestro in CI (path-filtered, cost-aware); Android back-to-home animation at the root. |
-| `NAT-08` | Native B | merging |  | Native crash capture and offline symbolication. Product owner: set SYMBOLS_* secrets in the store-release environment; the symbols bucket must exist. |
-| `NAT-08b` | Native B | waiting |  | Native implementations of diagnostics.lastSessionEnd and webViewCrashes. Waits for NAT-08. |
+| `NAT-03b` | Native A | merging |  | Nav tests in CI (nav PRs, weekly, manual; ~1,600 billed macOS min/month), Android back-to-home animation. |
+| `NAT-08` | Native B | done | #157 | Native crash capture and offline symbolication. Product owner: set SYMBOLS_* secrets in the store-release environment; the symbols bucket must exist. |
+| `NAT-08b` | Native B | in progress |  | Native lastSessionEnd and webViewCrashes on iOS and Android. |
 | `TEST-05` | Platform | done | #144 | Security review in docs/security-review.md: 11 pass, 16 exceptions, 9 fails with follow-ups SEC-01..08. Fixed: CORS, nosniff, allowBackup, canary log scan, DEPLOY_TOKEN blocking the admin API. |
-| `TEST-03` | Platform | in progress | | simbot: scripted bot players over the real API on the Monaco fixture. |
+| `TEST-03` | Platform | merging | #161 | simbot plays whole games over the real API (0 server errors on the local stack). simbot:e2e not in CI yet (suggested: e2e job, path-filtered, 15 min). Provisioning writes entitlements and the Monaco map directly until the dev-stack seed exists. |
 
 | `RULES-03b` | Rules | done | #20 | 80 expansion cards and presets. Balanced preset adjusted in RULES-03c (R13). |
 | `RULES-05` | Rules | done | #22 | Run lifecycle. Uses 150 m station-distance warning default; hiding-spot correction not built (PLAN Q8 open). |
