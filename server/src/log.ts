@@ -91,6 +91,8 @@ export const LOG_EVENTS = {
   "ws.close": ["code", "userId"],
   "ws.error": ["errorName"],
   "location.flush_failed": ["errorName", "samples"],
+  "retention.swept": ["sweep", "count"],
+  "retention.sweep_failed": ["sweep", "errorName"],
   "location.purged": ["samples", "games"],
   "location.purge_failed": ["errorName"],
   "location.stale_push": ["gameId", "side"],

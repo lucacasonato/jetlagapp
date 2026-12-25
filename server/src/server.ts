@@ -166,11 +166,12 @@ export function createApp(options: AppOptions): App {
         ? { deployPending: () => options.deploy!.state.pending }
         : {}),
       rateLimiter: options.auth?.rateLimiter ?? unlimitedRateLimiter,
-      // TODO(SRV-02): the SQLite store.
+      // Tests and the bare app use memory. `startServer` passes the SQLite
+      // store, and sweeps it and the error store (`jobs/sweeper.ts`).
       idempotency: new MemoryIdempotencyStore(),
-      // TODO(PLAT-11): run `symbolicatePending()` and `purge()` on a schedule
-      // (the media-worker job in 05 §9.4). Until then stacks resolve when an
-      // admin opens a fingerprint.
+      // TODO(PLAT-11): run `symbolicatePending()` on a schedule (the
+      // media-worker job in 05 §9.4). Until then stacks resolve when an admin
+      // opens a fingerprint.
       errors: new ErrorTelemetry({
         clock,
         logger,

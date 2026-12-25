@@ -38,8 +38,28 @@ import type { RealtimeGateway, StreamCatchup } from "./realtime/mod.ts";
 import type { RoomService } from "./rooms/mod.ts";
 import type { MembershipLookup } from "./realtime/viewers.ts";
 import { createApp } from "./server.ts";
-import { SqliteClientErrorStore } from "./telemetry/mod.ts";
+import {
+  ErrorTelemetry,
+  JsSymbolicator,
+  SqliteClientErrorStore,
+} from "./telemetry/mod.ts";
+import { SqliteIdempotencyStore } from "./api/idempotency-sqlite.ts";
+import { purgeSecurityAudit } from "./auth/audit.ts";
+import { type Scheduler, SystemScheduler } from "./game/scheduler.ts";
+import { type Sweep, Sweeper } from "./jobs/sweeper.ts";
 import type { App, ReadinessCheck } from "./server.ts";
+
+/** The retention sweeps `startServer` runs, by name (05 §13 P1, P4). */
+export type SweepName = "securityAudit" | "clientErrors" | "idempotency";
+
+/** How often each sweep runs when `startServer` is not told otherwise. */
+export const DEFAULT_SWEEP_EVERY: Readonly<
+  Record<SweepName, Temporal.Duration>
+> = {
+  securityAudit: Temporal.Duration.from({ hours: 6 }),
+  clientErrors: Temporal.Duration.from({ hours: 6 }),
+  idempotency: Temporal.Duration.from({ minutes: 15 }),
+};
 
 export interface RunningServer {
   app: App;
@@ -66,6 +86,10 @@ export function startServer(
     readiness?: readonly ReadinessCheck[];
     /** The clock the game runtime uses. Defaults to one built from the config. */
     clock?: Clock;
+    /** Runs the retention sweeps. Defaults to timers on `clock`. */
+    scheduler?: Scheduler;
+    /** Overrides of `DEFAULT_SWEEP_EVERY`. */
+    sweepEvery?: Partial<Record<SweepName, Temporal.Duration>>;
     /** The databases. With `S3_*` set, they back the media routes. */
     storage?: Storage;
     /** The realtime gateway and HTTP catch-up (05 §4.4). Without them `/v1/ws` does not exist. */
@@ -282,6 +306,48 @@ export function startServer(
     // TODO(SRV-07b): the media worker's `media.process` handler joins this runner.
     jobs.start();
   }
+  // Results of mutations, client errors and the security audit live in
+  // SQLite. Each has a retention that a sweep enforces. The location purge
+  // runs from the game stack (`stack.ts`), media from `MediaRetention`.
+  const idempotency = options.storage &&
+    new SqliteIdempotencyStore(options.storage.ephemeral);
+  const errors = options.storage && new ErrorTelemetry({
+    clock,
+    logger,
+    store: new SqliteClientErrorStore(options.storage.ephemeral),
+    // TODO(SRV-07a): the separate `symbols` bucket. Until the S3 driver exists
+    // the maps are read from the one blob store.
+    symbolicator: new JsSymbolicator(drivers.blob),
+  });
+  const every = { ...DEFAULT_SWEEP_EVERY, ...options.sweepEvery };
+  const sweeps: Sweep[] = [];
+  if (options.storage && idempotency && errors) {
+    const main = options.storage.main;
+    sweeps.push(
+      {
+        name: "security_audit",
+        every: every.securityAudit,
+        run: () => purgeSecurityAudit(main, clock.now()),
+      },
+      {
+        name: "client_errors",
+        every: every.clientErrors,
+        run: () => errors.purge(),
+      },
+      {
+        name: "idempotency_keys",
+        every: every.idempotency,
+        run: () => idempotency.purge(clock.now()),
+      },
+    );
+  }
+  const sweeper = new Sweeper({
+    clock,
+    scheduler: options.scheduler ?? new SystemScheduler(clock),
+    logger,
+    sweeps,
+  });
+  sweeper.start();
   const app = createApp({
     logger,
     deploy: {
@@ -294,14 +360,13 @@ export function startServer(
     mapBuilds,
     ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
     dev: localOnly ? new DevRoutes({ clock, sim: options.sim }) : undefined,
-    ...(options.storage === undefined
-      ? {}
-      : { errorStore: new SqliteClientErrorStore(options.storage.ephemeral) }),
-    // TODO(SRV-07a): the separate `symbols` bucket. Until the S3 driver exists
-    // the maps are read from the one blob store.
+    // Without a database the app keeps errors in memory and resolves stacks
+    // from the same store.
     symbols: drivers.blob,
     api: {
       clock,
+      ...(idempotency && { idempotency }),
+      ...(errors && { errors }),
       trustedProxyHops: config.trustedProxyHops,
       ...(media && { media }),
       ...(bundles && { bundles }),
@@ -350,6 +415,7 @@ export function startServer(
           finish: async () => {
             await mediaProcessor?.stop();
             await mediaRetention?.stop();
+            await sweeper.stop();
             await jobs?.stop();
             await mapsSweep?.stop();
             await options.deploy?.hooks?.finish?.();

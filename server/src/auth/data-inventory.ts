@@ -364,6 +364,15 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "ephemeral",
+    table: "idempotency_keys",
+    rows: "delete",
+    phase: "job",
+    where: "scope = $userId",
+    reason:
+      "Stored answers to the user's own requests, kept 24 hours to repeat them.",
+  },
+  {
+    database: "ephemeral",
     table: "email_outbox",
     rows: "delete",
     phase: "job",

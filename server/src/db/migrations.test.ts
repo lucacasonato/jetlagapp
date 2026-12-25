@@ -56,6 +56,7 @@ const EPHEMERAL_TABLES = [
   "client_errors",
   "email_outbox",
   "heartbeat",
+  "idempotency_keys",
   "location_latest",
   "location_samples",
   "push_outbox",
