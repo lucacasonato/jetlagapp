@@ -55,6 +55,7 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
     static let maxAttempts = 3
 
     private let library = MediaLibrary.shared
+    private let policy = NativeUrlPolicy.main
     private let queue = DispatchQueue(label: "dev.lcas.jetlagapp.upload")
     private var session: URLSession!
     // All of the following is touched on `queue` only.
@@ -141,6 +142,8 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
     // MARK: Planning
 
     private func apply(file: MediaFile, plan: MultipartPlan, running: [URLSessionTask]) throws {
+        // Before anything is stored or started: the URLs come from the web layer (05 §13 N1).
+        try policy.validate(plan)
         guard MediaLibrary.isSafeId(plan.mediaId) else { throw MediaError.notFound("bad media id") }
         let main = try library.existingMainURL(for: file.id)
         let size = try MediaStripper.byteCount(of: main)
@@ -197,7 +200,7 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
         // The preview first, alone, so seekers see it as early as possible.
         if let thumb = record.thumb, !record.thumbUploaded {
             if !live.contains(key(record, "thumb")), let url = try? library.thumbURL(for: record.fileId) {
-                start(thumb, file: url, description: key(record, "thumb"))
+                if !start(thumb, file: url, description: key(record, "thumb")) { fail(&record, "url.not_allowed") }
             }
             return
         }
@@ -205,7 +208,7 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
 
         if let single = record.single {
             if !live.contains(key(record, "single")) {
-                start(single, file: mainURL, description: key(record, "single"))
+                if !start(single, file: mainURL, description: key(record, "single")) { fail(&record, "url.not_allowed") }
             }
             return
         }
@@ -217,7 +220,9 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
             guard let urlString = record.partURLs[n] else { continue }
             do {
                 let part = try writePart(record, number: n, from: mainURL)
-                start(.init(url: urlString, headers: [:]), file: part, description: description)
+                guard start(.init(url: urlString, headers: [:]), file: part, description: description) else {
+                    return fail(&record, "url.not_allowed")
+                }
                 active += 1
             } catch {
                 return fail(&record, "file.read")
@@ -227,8 +232,10 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
         if active == 0 && !record.isComplete { fail(&record, "plan.incomplete") }
     }
 
-    private func start(_ target: UploadRecord.Target, file: URL, description: String) {
-        guard let url = URL(string: target.url) else { return }
+    /// False when the URL is not allowed; nothing is started then.
+    private func start(_ target: UploadRecord.Target, file: URL, description: String) -> Bool {
+        // A record stored before the allow-list existed is checked again.
+        guard let url = URL(string: target.url), policy.allows(url) else { return false }
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         // The signature covers these, so they go out exactly as given.
@@ -237,6 +244,7 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
         task.taskDescription = description
         live.insert(description)
         task.resume()
+        return true
     }
 
     private func writePart(_ record: UploadRecord, number: Int, from main: URL) throws -> URL {
@@ -271,6 +279,16 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
 
     // MARK: Delegate
 
+    /// Redirects are followed only inside the allowed origins. A background
+    /// session may follow them without asking; `didCompleteWithError` checks the
+    /// final URL of the response as well.
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(policy.allowsRedirect(to: request.url) ? request : nil)
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
         inFlightBytes[task.taskIdentifier] = Int(totalBytesSent)
         let now = Date()
@@ -292,6 +310,12 @@ final class MediaUploader: NSObject, URLSessionTaskDelegate, URLSessionDataDeleg
         let status = (task.response as? HTTPURLResponse)?.statusCode
 
         if let error = error as NSError?, error.code == NSURLErrorCancelled { return }
+
+        // Answered by another origin than the one asked, or by a redirect that was refused.
+        if let status, (300..<400).contains(status) || task.response?.url.map(policy.allows) == false {
+            fail(&record, "url.redirect")
+            return finish(record)
+        }
 
         if error == nil, let status, (200..<300).contains(status) {
             switch part {

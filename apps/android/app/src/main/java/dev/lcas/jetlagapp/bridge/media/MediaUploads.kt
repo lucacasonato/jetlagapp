@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dev.lcas.jetlagapp.bridge.MediaFile
 import dev.lcas.jetlagapp.bridge.MultipartPlan
+import dev.lcas.jetlagapp.bridge.NativeUrlPolicy
 import dev.lcas.jetlagapp.bridge.MultipartPlanUpload
 import dev.lcas.jetlagapp.bridge.UploadStatus
 import dev.lcas.jetlagapp.bridge.UploadStatusCompletedPartsItem
@@ -137,6 +138,8 @@ class MediaUploads(private val context: Context) {
      * worker that is already running picks up the new URLs on its next step.
      */
     fun upload(file: MediaFile, plan: MultipartPlan) {
+        // Before anything is stored or started: the URLs come from the web layer (05 §13 N1).
+        NativeUrlPolicy.main.validate(plan)
         if (!MediaLibrary.isSafeId(plan.mediaId)) throw MediaException.notFound("bad media id")
         val main = library.existingMainFile(file.id)
         if (main.length() != file.bytes) throw MediaException.failed("file changed")

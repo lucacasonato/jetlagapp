@@ -11,5 +11,8 @@ JETLAG_DEBUG_LOCAL_NETWORKING = YES
 // The local stack's api (05 §17.3).
 JETLAG_API_HOST = localhost:8443
 
+// The local stack's S3 (05 §17.3). Debug builds take no other bucket host.
+JETLAG_BUCKET_HOSTS = localhost:9443
+
 // APNs environment of the app's entitlement (05 §7.1).
 JETLAG_APS_ENVIRONMENT = development

@@ -37,6 +37,28 @@ describe("native shell identity", () => {
     expect(read("ios/App/App/Info.plist")).toContain("$(JETLAG_API_HOST)");
   });
 
+  it("allows the same bucket hosts on both platforms", () => {
+    expect(setting(xcconfig, "JETLAG_BUCKET_HOSTS")).toBe(
+      setting(gradleProperties, "jetlagBucketHosts"),
+    );
+    expect(
+      setting(read("ios/App/Config/Debug.xcconfig"), "JETLAG_BUCKET_HOSTS"),
+    ).toBe(setting(gradleProperties, "jetlagBucketHostsDebug"));
+    expect(read("ios/App/App/Info.plist")).toContain("$(JETLAG_BUCKET_HOSTS)");
+    // Release builds have no local host, and nothing but hosts is listed.
+    for (
+      const hosts of [
+        setting(xcconfig, "JETLAG_BUCKET_HOSTS"),
+        setting(read("ios/App/Config/Debug.xcconfig"), "JETLAG_BUCKET_HOSTS"),
+      ]
+    ) {
+      for (const host of hosts.split(",")) {
+        expect(host).toMatch(/^[a-z0-9.-]+(:\d+)?$/);
+      }
+    }
+    expect(setting(xcconfig, "JETLAG_BUCKET_HOSTS")).not.toContain("localhost");
+  });
+
   it("targets iOS 18", () => {
     const pbxproj = read("ios/App/App.xcodeproj/project.pbxproj");
     const targets = pbxproj.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g);
