@@ -1965,6 +1965,7 @@ thing.
 - **Same code, different drivers.** Every external dependency sits behind an
   interface with a production driver and a local driver: `BlobStore`,
   `Mailer`, `PushProvider`, `IdentityProvider`, `Clock`, `MetricsExporter`.
+  CI calls the deploy-gate and release routes with a short-lived credential exchanged from a GitHub Actions OIDC token, with separate `deploy` and `release` scopes (product owner decision); there is no static deploy token.
   Email in staging and production goes through Brevo (FR; product owner decision, `MAIL=brevo`, replacing the earlier Postmark choice).
   The local stack changes configuration, not code paths. The game server,
   rules engine, geo engine, media worker, web bundle and native shells are the

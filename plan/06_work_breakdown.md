@@ -148,7 +148,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 |---|---|---|---|
 | **Platform** | 21 | 9 / 12 / 0 | 1–8 |
 | **Rules** | 22 | 6 / 12 / 4 | 2–9 |
-| **Server** | 26 | 7 / 17 / 2 | 2–10 |
+| **Server** | 27 | 7 / 18 / 2 | 2–11 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 15 | 4 / 7 / 4 | 2–9 |
 | **Design system** | 22 | 1 / 15 / 6 | 2–9 |
@@ -158,7 +158,7 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 | **Native B (Android-leaning)** | 11 | 6 / 5 / 0 | 3–9 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 170 tasks (46 S, 99 M, 25 L) in 11 waves.
+Total: 171 tasks (46 S, 100 M, 25 L) in 11 waves.
 
 
 ## 6. Tasks
@@ -438,7 +438,7 @@ flowchart LR
 | 8 | 22 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `DS-14`, `DS-15`, `MAP-06c`, `NAT-03b`, `NAT-07b`, `NAT-09`, `PLAT-11b`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `SEC-02`, `SEC-04`, `TEST-04` |
 | 9 | 18 | `DS-13d`, `DS-13e`, `DS-13f`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SEC-08`, `SRV-13` |
 | 10 | 5 | `CLI-02c`, `SCR-13`, `SCR-15`, `SEC-01`, `SRV-13b` |
-| 11 | 2 | `SCR-17`, `TEST-06` |
+| 11 | 3 | `SCR-17`, `SEC-01b`, `TEST-06` |
 
 ## 8. Dependency graphs
 
@@ -1213,7 +1213,7 @@ flowchart LR
   PLAT -- 2 --> MAP
   PLAT -- 3 --> NAT
   PLAT -- 1 --> RULES
-  PLAT -- 5 --> SEC
+  PLAT -- 6 --> SEC
   PLAT -- 3 --> SRV
   RULES -- 1 --> CLI
   RULES -- 1 --> GEO
