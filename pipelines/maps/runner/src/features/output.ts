@@ -4,16 +4,26 @@ import {
   artifactKey,
   canonicalJson,
   type CategoryKey,
+  degToE6,
   deltaEncode,
+  e6ToDeg,
   type FeatureTable,
   sha256Hex,
+  type SourceSnapshot,
 } from "@jetlag/geo/format";
+import {
+  CANDIDATES_FORMAT,
+  CANDIDATES_FORMAT_VERSION,
+  type CandidatesFile,
+  type SignalSources,
+} from "@jetlag/maps-protocol";
 import type { BuiltCandidate, CategoryResult } from "./candidates.ts";
 import { compareIds } from "./candidates.ts";
 import type { FeatureCategoryKey } from "./categories.ts";
-import type { DivisionReport, FeatureStepResult } from "./step.ts";
+import type { FeatureStepResult } from "./step.ts";
 import type { CoastReviewSegment, WaterReviewItem } from "../physical/mod.ts";
-import type { ReviewItem } from "../transit/stations.ts";
+import { PointGrid } from "../transit/geo.ts";
+import type { Orphan, ReviewItem, StationDraft } from "../transit/stations.ts";
 
 /** Interned strings of the bundle. Index 0 is added by the caller if it wants "". */
 export class StringTable {
@@ -109,9 +119,12 @@ export function bundleFeatures(result: FeatureStepResult): BundleFeatures {
 }
 
 // ---- Candidates file for the curation tools (MAP-06b) ----
+// The schema lives in the protocol package, where the api reads it.
 
-export const CANDIDATES_FORMAT = "jetlag.map-candidates";
-export const CANDIDATES_FORMAT_VERSION = 1;
+export { CANDIDATES_FORMAT, CANDIDATES_FORMAT_VERSION };
+
+/** A candidate's impact counts the stations within this distance (02 §1.10). */
+export const IMPACT_RADIUS_M = 1_000;
 
 /**
  * What the author still has to decide besides the point categories above
@@ -124,28 +137,13 @@ export interface ReviewQueues {
   bodyOfWater: WaterReviewItem[];
 }
 
-export interface CandidatesFile {
-  format: typeof CANDIDATES_FORMAT;
-  formatVersion: typeof CANDIDATES_FORMAT_VERSION;
-  mapVersionId: string;
-  /** ISO 3166-1 alpha-2 of the border centre. Absent when no country boundary was found. */
-  country?: string;
-  /** The author has not set a level and the country is not in the defaults table. */
-  genericAdminDefaults: boolean;
-  divisions: DivisionReport[];
-  review: ReviewQueues;
-  categories: Record<
-    string,
-    {
-      enabled: boolean;
-      options: Record<string, boolean | number>;
-      /** Candidates per status. */
-      counts: Record<string, number>;
-      /** Included candidates over the per-category cap, moved to suggestions. */
-      overCap: number;
-      candidates: BuiltCandidate[];
-    }
-  >;
+/** What the file needs from the other steps of the build. */
+export interface CandidatesContext {
+  review?: ReviewQueues;
+  stations?: readonly StationDraft[];
+  transitOrphans?: readonly Orphan[];
+  snapshot: SourceSnapshot;
+  signals?: SignalSources | undefined;
 }
 
 function countsOf(r: CategoryResult): Record<string, number> {
@@ -153,17 +151,46 @@ function countsOf(r: CategoryResult): Record<string, number> {
     included: 0,
     queue: 0,
     suggestion: 0,
+    rejected: 0,
     outside_border: 0,
   };
   for (const c of r.candidates) counts[c.status]!++;
   return counts;
 }
 
+/**
+ * Sets `impact` on the candidates that wait for a decision: the number of
+ * stations within `IMPACT_RADIUS_M`, because those are the answers a wrong
+ * feature can change. Sorting by it puts the items that matter first.
+ */
+function withImpact(
+  candidates: readonly BuiltCandidate[],
+  stations: readonly StationDraft[],
+): BuiltCandidate[] {
+  const grid = new PointGrid(
+    stations.map((s) => s.lon),
+    stations.map((s) => s.lat),
+    IMPACT_RADIUS_M,
+  );
+  return candidates.map((c) =>
+    c.status === "queue" || c.status === "suggestion"
+      ? {
+        ...c,
+        impact: grid.near(e6ToDeg(c.lonE6), e6ToDeg(c.latE6), IMPACT_RADIUS_M)
+          .length,
+      }
+      : c
+  );
+}
+
 export function candidatesFile(
   result: FeatureStepResult,
   mapVersionId: string,
-  review: ReviewQueues = { transit: [], coastline: [], bodyOfWater: [] },
+  context: CandidatesContext,
 ): CandidatesFile {
+  const stations = context.stations ?? [];
+  const review = context.review ??
+    { transit: [], coastline: [], bodyOfWater: [] };
   return {
     format: CANDIDATES_FORMAT,
     formatVersion: CANDIDATES_FORMAT_VERSION,
@@ -171,14 +198,38 @@ export function candidatesFile(
     ...(result.country === undefined ? {} : { country: result.country }),
     genericAdminDefaults: result.genericAdminDefaults,
     divisions: result.divisions,
+    sourceSnapshot: {
+      osmReplicationAt: context.snapshot.osmReplicationAt,
+      ...(context.snapshot.overtureRelease === undefined
+        ? {}
+        : { overtureRelease: context.snapshot.overtureRelease }),
+      ...(context.snapshot.wikidataDumpAt === undefined
+        ? {}
+        : { wikidataDumpAt: context.snapshot.wikidataDumpAt }),
+      ...(context.signals?.ourAirportsDate === undefined
+        ? {}
+        : { ourAirportsDate: context.signals.ourAirportsDate }),
+    },
     review,
+    stations: stations.map((s) => ({
+      id: s.id,
+      name: s.name,
+      lonE6: degToE6(s.lon),
+      latE6: degToE6(s.lat),
+      members: s.members,
+      anchor: s.anchor,
+    })),
+    orphans: {
+      features: result.orphans,
+      transit: [...(context.transitOrphans ?? [])],
+    },
     categories: Object.fromEntries(
       result.categories.map((r) => [r.key, {
         enabled: r.enabled,
         options: r.options,
         counts: countsOf(r),
         overCap: r.overCap,
-        candidates: r.candidates,
+        candidates: withImpact(r.candidates, stations),
       }]),
     ),
   };

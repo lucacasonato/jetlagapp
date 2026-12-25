@@ -60,8 +60,13 @@ const queueCheck: ValidationCheck = {
         water: facts.waterReview,
       }));
     }
-    if (transit.orphans > 0) {
-      out.push(entry("ORPHANED_DECISIONS", { count: transit.orphans }));
+    const orphans = transit.orphans + facts.orphanedFeatureDecisions;
+    if (orphans > 0) {
+      out.push(entry("ORPHANED_DECISIONS", {
+        count: orphans,
+        stations: transit.orphans,
+        features: facts.orphanedFeatureDecisions,
+      }));
     }
     return out;
   },

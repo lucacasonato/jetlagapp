@@ -109,7 +109,7 @@ function transitTables(layer: TransitLayer, strings: StringTable) {
       lonE6: deltaEncode(stations.map((s) => degToE6(s.lon))),
       latE6: deltaEncode(stations.map((s) => degToE6(s.lat))),
       tz: stations.map((s) => strings.add(s.tz)),
-      // TODO(MAP-06b): parent stations come from the author's split and merge decisions.
+      // Merges and splits decide the stations themselves, so none has a parent.
       parent: stations.map(() => -1),
       modes: stations.map((s) => s.modes),
     },
@@ -271,6 +271,9 @@ export function makeBundle(
         key,
         enabled: built?.enabled ?? true,
         definitionKey: `map.category.${key}.definition`,
+        ...(inputs.categories?.[key]?.authorDefinition === undefined
+          ? {}
+          : { authorDefinition: inputs.categories[key]!.authorDefinition }),
         options: built?.options ?? {},
         ...((POINT_CATEGORY_KEYS as readonly string[]).includes(key)
           ? { features: built?.features ?? EMPTY_FEATURES }

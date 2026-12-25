@@ -4,7 +4,11 @@ import {
   MapManifest,
   validateLayerProperties,
 } from "@jetlag/geo/format";
-import type { BuildEventBody, BuildInputs } from "@jetlag/maps-protocol";
+import {
+  type BuildEventBody,
+  type BuildInputs,
+  CandidatesFile,
+} from "@jetlag/maps-protocol";
 import { objectKey, runBuild } from "../build.ts";
 import { MemoryStore } from "../store.ts";
 import {
@@ -343,9 +347,13 @@ Deno.test("a build with features publishes layer files, a bundle with features a
       included: 1,
       queue: 1,
       suggestion: 0,
+      rejected: 0,
       outside_border: 0,
     });
     assertEquals(file.mapVersionId, summary.mapVersionId);
+    // The summary names the file, and the schema of the protocol reads it.
+    assertEquals(summary.candidates!.path, "maps/" + key);
+    assertEquals(CandidatesFile.parse(file).stations.length, 3);
 
     // Progress reports counts only.
     const codes = events.flatMap((e) =>
@@ -356,6 +364,191 @@ Deno.test("a build with features publishes layer files, a bundle with features a
     // `publish` writes the manifest last of the artifacts. The pack follows.
     assert(deps.store.writes.at(-1)!.endsWith(".pack.json"));
     assert(deps.store.writes.at(-2)!.endsWith(".manifest.json"));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+/** The candidates file and the bundle of a finished build. */
+async function readBuild(
+  deps: Awaited<ReturnType<typeof makeDeps>>,
+  summary: Awaited<ReturnType<typeof runBuild>>,
+) {
+  const gunzip = async (key: string) =>
+    JSON.parse(
+      await new Response(
+        new Blob([deps.store.objects.get(key)! as BlobPart]).stream()
+          .pipeThrough(new DecompressionStream("gzip")),
+      ).text(),
+    );
+  const manifest = MapManifest.parse(JSON.parse(
+    new TextDecoder().decode(
+      deps.store.objects.get(objectKey(summary.manifestPath))!,
+    ),
+  ));
+  const bundleFile = manifest.files.find((f) => f.role === "bundle")!;
+  assert(bundleFile.status === "present");
+  return {
+    candidates: CandidatesFile.parse(
+      await gunzip(objectKey(summary.candidates!.path)),
+    ),
+    bundle: MapBundle.parse(await gunzip(objectKey(bundleFile.path))),
+  };
+}
+
+Deno.test("decisions survive a rebuild and orphaned ones are reported", async () => {
+  const stamp = (id: string) => ({
+    id,
+    by: "user_1",
+    at: "2026-12-24T10:00:00Z",
+  });
+  const decisions: NonNullable<BuildInputs["curation"]>["decisions"] = [
+    // The queued museum is accepted, the included one is rejected.
+    { ...stamp("d1"), action: "accept", category: "museum", target: "osm:n2" },
+    {
+      ...stamp("d2"),
+      action: "reject",
+      category: "museum",
+      target: "osm:n1",
+      reason: "closed_permanently",
+    },
+    {
+      ...stamp("d3"),
+      action: "accept",
+      category: "museum",
+      target: "osm:n404",
+    },
+  ];
+  const inputs = { ...TEST_INPUTS, curation: { decisions } };
+  const built = [];
+  // Two builds on separate stores: nothing is reused, so the second applies the decisions again.
+  for (let i = 0; i < 2; i++) {
+    const deps = await makeDeps();
+    try {
+      deps.tools.features.poi = osmSeq(POI);
+      deps.tools.features.admin = osmSeq(ADMIN);
+      const summary = await runBuild(await testRequest(inputs), deps, () => {});
+      built.push({ summary, ...await readBuild(deps, summary) });
+    } finally {
+      await deps.cleanup();
+    }
+  }
+  const [first, second] = built;
+  assertEquals(first!.summary.mapVersionId, second!.summary.mapVersionId);
+  assertEquals(first!.candidates, second!.candidates);
+
+  for (const { candidates, bundle } of built) {
+    const museums = candidates.categories.museum!;
+    assertEquals(
+      museums.candidates.map((c) => [c.id, c.status, c.selectedBy]),
+      [
+        ["osm:n2", "included", { decisionId: "d1" }],
+        ["osm:n1", "rejected", undefined],
+      ],
+    );
+    assertEquals(museums.counts.included, 1);
+    assertEquals(museums.counts.rejected, 1);
+    assertEquals(museums.candidates[1]!.decisions![0]!.by, "user_1");
+    // Only the accepted museum is in the game, and nothing waits in the queue.
+    assertEquals(
+      bundle.categories.find((c) => c.key === "museum")!.features!.id,
+      ["osm:n2"],
+    );
+    assertEquals(bundle.stats.featureCounts.museum, 1);
+    assertEquals(candidates.orphans.features, [{
+      decisionId: "d3",
+      action: "accept",
+      category: "museum",
+      target: "osm:n404",
+    }]);
+    const report = Object.fromEntries(
+      bundle.validation.map((v) => [v.code, v.params]),
+    );
+    assertEquals(report.ORPHANED_DECISIONS, {
+      count: 1,
+      stations: 0,
+      features: 1,
+    });
+    assertEquals(report.REVIEW_QUEUE_UNRESOLVED, undefined);
+  }
+
+  // The decisions are inputs: without them the version differs.
+  const deps = await makeDeps();
+  try {
+    deps.tools.features.poi = osmSeq(POI);
+    deps.tools.features.admin = osmSeq(ADMIN);
+    const plain = await runBuild(await testRequest(), deps, () => {});
+    assert(plain.mapVersionId !== first!.summary.mapVersionId);
+    const { candidates, bundle } = await readBuild(deps, plain);
+    assertEquals(candidates.orphans.features, []);
+    assertEquals(
+      bundle.categories.find((c) => c.key === "museum")!.features!.id,
+      ["osm:n1"],
+    );
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a decision whose source is gone from fresher data is orphaned on rebuild", async () => {
+  const inputs = {
+    ...TEST_INPUTS,
+    curation: {
+      decisions: [{
+        id: "d1",
+        by: "user_1",
+        at: "2026-12-24T10:00:00Z",
+        action: "reject" as const,
+        category: "museum" as const,
+        target: "osm:n1",
+      }],
+    },
+  };
+  const deps = await makeDeps();
+  try {
+    // The extract no longer has the museum.
+    deps.tools.features.poi = osmSeq(POI.filter((f) => f.ref !== "osm:n1"));
+    deps.tools.features.admin = osmSeq(ADMIN);
+    const summary = await runBuild(await testRequest(inputs), deps, () => {});
+    const { candidates, bundle } = await readBuild(deps, summary);
+    assertEquals(candidates.orphans.features.map((o) => o.decisionId), ["d1"]);
+    assert(bundle.validation.some((v) => v.code === "ORPHANED_DECISIONS"));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a manual feature and an author definition reach the bundle", async () => {
+  const inputs: BuildInputs = {
+    ...TEST_INPUTS,
+    categories: { museum: { authorDefinition: "Includes the annex." } },
+    curation: {
+      decisions: [{
+        id: "d1",
+        by: "user_1",
+        at: "2026-12-24T10:00:00Z",
+        action: "add",
+        category: "zoo",
+        target: "manual:z1",
+        name: "Petit Zoo",
+        lon: 7.46,
+        lat: 43.76,
+      }],
+    },
+  };
+  const deps = await makeDeps();
+  try {
+    deps.tools.features.poi = osmSeq(POI);
+    deps.tools.features.admin = osmSeq(ADMIN);
+    const summary = await runBuild(await testRequest(inputs), deps, () => {});
+    const { bundle } = await readBuild(deps, summary);
+    const zoo = bundle.categories.find((c) => c.key === "zoo")!.features!;
+    assertEquals(zoo.id, ["manual:z1"]);
+    assertEquals(bundle.strings[zoo.name[0]!], "Petit Zoo");
+    assertEquals(
+      bundle.categories.find((c) => c.key === "museum")!.authorDefinition,
+      "Includes the annex.",
+    );
   } finally {
     await deps.cleanup();
   }

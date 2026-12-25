@@ -8,7 +8,13 @@ import {
   MAX_FEATURES_PER_CATEGORY,
   packCoords,
 } from "@jetlag/geo/format";
-import type { BBoxDeg, CategoryConfigs } from "@jetlag/maps-protocol";
+import type {
+  BBoxDeg,
+  CategoryConfigs,
+  CurationDecision,
+  OrphanedDecision,
+} from "@jetlag/maps-protocol";
+import { applyDecisions, detachedRefs } from "./decisions.ts";
 import {
   CATEGORY_DEFS,
   type CategoryDef,
@@ -142,6 +148,8 @@ export interface BuildInput {
   bbox: BBoxDeg;
   config: CategoryConfigs | undefined;
   signals: Signals;
+  /** The author's decisions (02 §1.10), applied after the rules. */
+  decisions?: readonly CurationDecision[];
 }
 
 function iconOf(geometry: Geometry): Position {
@@ -155,7 +163,7 @@ function iconOf(geometry: Geometry): Position {
   }
 }
 
-function statusOf(
+export function statusOf(
   c: Confidence,
   policy: "strict" | "balanced" | "inclusive",
   suggestReject: boolean,
@@ -171,7 +179,8 @@ const ORDER_STATUS: Record<CandidateStatus, number> = {
   included: 0,
   queue: 1,
   suggestion: 2,
-  outside_border: 3,
+  rejected: 3,
+  outside_border: 4,
 };
 
 export function compareIds(a: string, b: string): number {
@@ -182,6 +191,18 @@ export function compareIds(a: string, b: string): number {
 export function buildCandidates(
   input: BuildInput,
 ): Map<FeatureCategoryKey, CategoryResult> {
+  return buildCurated(input).categories;
+}
+
+/** The rules, then the author's decisions, and the decisions that matched nothing. */
+export function buildCurated(
+  input: BuildInput,
+): {
+  categories: Map<FeatureCategoryKey, CategoryResult>;
+  orphans: OrphanedDecision[];
+} {
+  const decisions = input.decisions ?? [];
+  const detached = detachedRefs(decisions);
   const results = new Map<FeatureCategoryKey, CategoryResult>();
   const features = [...input.features].sort((a, b) => compareIds(a.ref, b.ref));
   // Computed once per feature.
@@ -240,7 +261,11 @@ export function buildCandidates(
     }
 
     const inside = kept.filter((w) => w.c.status !== "outside_border");
-    const deduped = dedupe(inside, def.mergeDuplicates === true);
+    const deduped = dedupe(
+      inside,
+      def.mergeDuplicates === true,
+      detached.get(key) ?? new Set(),
+    );
     const all = [
       ...deduped,
       ...kept.filter((w) => w.c.status === "outside_border"),
@@ -259,25 +284,51 @@ export function buildCandidates(
       }
       final.push(w.c);
     }
-    const included = final.filter((c) => c.status === "included");
-    if (included.length > MAX_FEATURES_PER_CATEGORY) {
-      // Named first, then by id, so the cut is stable.
-      included.sort((a, b) =>
-        Number(b.name !== undefined) - Number(a.name !== undefined) ||
-        compareIds(a.id, b.id)
-      );
-      for (const c of included.slice(MAX_FEATURES_PER_CATEGORY)) {
-        c.status = "suggestion";
-        result.overCap++;
-      }
-    }
-    final.sort((a, b) =>
-      ORDER_STATUS[a.status] - ORDER_STATUS[b.status] ||
-      compareIds(a.id, b.id)
-    );
     result.candidates = final;
   }
-  return results;
+
+  const orphans = applyDecisions(results, decisions, {
+    bbox: input.bbox,
+    ruleStatus: (key, c) =>
+      statusOf(
+        c.confidence,
+        input.config?.[key]?.reviewPolicy ?? "balanced",
+        c.suggestReject,
+      ) ?? "suggestion",
+  });
+  for (const result of results.values()) finalize(result, input);
+  return { categories: results, orphans };
+}
+
+/** The per-category cap, the rule behind each included feature, and the order. */
+function finalize(result: CategoryResult, input: BuildInput): void {
+  const policy = input.config?.[result.key]?.reviewPolicy ?? "balanced";
+  const final = result.candidates;
+  const included = final.filter((c) => c.status === "included");
+  if (included.length > MAX_FEATURES_PER_CATEGORY) {
+    // Named first, then by id, so the cut is stable.
+    included.sort((a, b) =>
+      Number(b.name !== undefined) - Number(a.name !== undefined) ||
+      compareIds(a.id, b.id)
+    );
+    for (const c of included.slice(MAX_FEATURES_PER_CATEGORY)) {
+      c.status = "suggestion";
+      delete c.selectedBy;
+      result.overCap++;
+    }
+  }
+  for (const c of final) {
+    if (c.status !== "included" || c.selectedBy !== undefined) continue;
+    c.selectedBy = {
+      ruleId: c.confidence === "medium" && policy === "inclusive"
+        ? `${result.key}.policy.inclusive`
+        : `${result.key}.confidence.${c.confidence}`,
+    };
+  }
+  final.sort((a, b) =>
+    ORDER_STATUS[a.status] - ORDER_STATUS[b.status] ||
+    compareIds(a.id, b.id)
+  );
 }
 
 function workOf(
@@ -364,7 +415,11 @@ function dedupeSignals(list: SignalCode[]): SignalCode[] {
  * send the rest to the queue with a merge suggestion, except in categories
  * where several OSM objects are normally one place (`mergeDuplicates`).
  */
-function dedupe(works: Work[], silent: boolean): Work[] {
+function dedupe(
+  works: Work[],
+  silent: boolean,
+  detached: ReadonlySet<string>,
+): Work[] {
   const sorted = [...works].sort((a, b) => compareIds(a.c.id, b.c.id));
   const grid = new Grid();
   for (const w of sorted) grid.add(w);
@@ -379,10 +434,11 @@ function dedupe(works: Work[], silent: boolean): Work[] {
   };
   for (const w of sorted) parent.set(w, w);
   for (const w of sorted) {
-    if (w.c.name === undefined) continue;
+    if (w.c.name === undefined || detached.has(w.c.id)) continue;
     const norm = normalizeName(w.c.name);
     for (const other of grid.near(w.icon, DUPLICATE_RADIUS_M)) {
       if (other === w || other.c.name === undefined) continue;
+      if (detached.has(other.c.id)) continue;
       if (normalizeName(other.c.name) !== norm) continue;
       const a = find(w);
       const b = find(other);

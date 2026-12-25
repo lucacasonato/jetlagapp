@@ -444,7 +444,7 @@ Deno.test("overrides: the bundle reports unresolved questions and orphaned decis
         "REVIEW_QUEUE_UNRESOLVED",
         { count: 1, stations: 1, features: 0, coastline: 0, water: 0 },
       ],
-      ["ORPHANED_DECISIONS", { count: 1 }],
+      ["ORPHANED_DECISIONS", { count: 1, stations: 1, features: 0 }],
     ],
   );
 });

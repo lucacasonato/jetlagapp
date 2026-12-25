@@ -40,6 +40,7 @@ const FULL: BuildFacts = {
   },
   dem: "present",
   featureQueue: 0,
+  orphanedFeatureDecisions: 0,
   coastlineReview: 0,
   waterReview: 0,
   questionOverrides: {},
@@ -277,7 +278,11 @@ Deno.test("availability: streets, patterns, elevation and metro lines", () => {
 });
 
 Deno.test("facts: the metro line layer is built or empty, never left unbuilt", () => {
-  const features = { layers: [], categories: [] } as unknown as Parameters<
+  const features = {
+    layers: [],
+    categories: [],
+    orphans: [],
+  } as unknown as Parameters<
     typeof buildFacts
   >[1];
   const physical = {
@@ -393,7 +398,13 @@ Deno.test("checks: unknown opening hours, time zones, queues", () => {
   const report = validateBuild({
     bundle: { ...base, categories: museum },
     snapshot,
-    facts: { ...FULL, featureQueue: 2, coastlineReview: 4, waterReview: 1 },
+    facts: {
+      ...FULL,
+      featureQueue: 2,
+      orphanedFeatureDecisions: 2,
+      coastlineReview: 4,
+      waterReview: 1,
+    },
     transit: { reviewQueue: 3, orphans: 1 },
   }).validation;
   const find = (code: string) => report.find((v) => v.code === code);
@@ -406,7 +417,12 @@ Deno.test("checks: unknown opening hours, time zones, queues", () => {
     water: 1,
   });
   assertEquals(find("REVIEW_QUEUE_UNRESOLVED")!.severity, "warning");
-  assertEquals(find("ORPHANED_DECISIONS")!.params, { count: 1 });
+  // Station and feature decisions count together.
+  assertEquals(find("ORPHANED_DECISIONS")!.params, {
+    count: 3,
+    stations: 1,
+    features: 2,
+  });
 
   const zones = body({
     ...stations([{ id: "a", name: "A", lon: 7.4, lat: 43.7 }], "Europe/Paris"),
