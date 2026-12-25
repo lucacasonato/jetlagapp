@@ -12,9 +12,12 @@
 //   TODO(PLAN Q21): the off-Railway backup target (OFFSITE_* on `backup`).
 //   Monitors, webhooks and dashboard panels (PLAT-08) are not in the IaC
 //   schema. `deploy/railway/observability.md` lists them and how they were made.
-//   DEPLOY_TOKEN on `api`: the bearer token of the deploy gate's admin routes
-//   (05 §10.4). Set it by hand as a sealed variable, and as the GitHub secret
-//   STAGING_DEPLOY_TOKEN. Also set the GitHub variable STAGING_API_URL.
+//   CI_OIDC_AUDIENCE and CI_OIDC_GRANTS on `api`: how the deploy gate and the
+//   release workflow prove themselves with GitHub OIDC tokens (SEC-07,
+//   `docs/ci-auth.md`). Not secret; set by hand per environment. Also set the
+//   GitHub variables STAGING_API_URL and CI_OIDC_AUDIENCE. The old DEPLOY_TOKEN
+//   (and the GitHub secrets STAGING_DEPLOY_TOKEN and RELEASE_API_TOKEN) are not
+//   read any more: the product owner deletes them after the cutover.
 //   Mail: `MAIL=brevo` in both environments. BREVO_API_KEY (sealed) and
 //   MAIL_FROM are set by hand per environment, and `api` refuses to start
 //   without them: set them before applying this file. Steps:

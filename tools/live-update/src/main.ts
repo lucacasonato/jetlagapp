@@ -16,8 +16,12 @@
 //   LIVE_UPDATE_PRIVATE_KEY   PEM of the signing key (package)
 //   BUNDLES_ENDPOINT, BUNDLES_BUCKET (default app-bundles), BUNDLES_REGION
 //   (default auto), BUNDLES_ACCESS_KEY_ID, BUNDLES_SECRET_ACCESS_KEY (upload)
-//   RELEASE_API_URL, RELEASE_API_TOKEN: the api and its DEPLOY_TOKEN (the rest)
+//   RELEASE_API_URL: the api (the rest). The credential is the job's OIDC
+//   token, traded at the api for a `release` credential (SEC-07): the job needs
+//   `permissions: id-token: write` and CI_OIDC_AUDIENCE. API_BEARER takes any
+//   bearer the api accepts there instead (docs/ci-auth.md).
 import { parseArgs } from "node:util";
+import { apiBearer, CiAuthError } from "../../deploy-gate/src/oidc.ts";
 import { S3SymbolStore } from "../../symbolicate/src/upload.ts";
 import {
   type AdminClient,
@@ -49,8 +53,10 @@ function env(name: string): string {
   return value;
 }
 
-function client(): AdminClient {
-  return { url: env("RELEASE_API_URL"), token: env("RELEASE_API_TOKEN") };
+/** The api with a `release` credential: the job's OIDC token, traded at the api. */
+async function client(): Promise<AdminClient> {
+  const url = env("RELEASE_API_URL");
+  return { url, token: await apiBearer({ url }) };
 }
 
 async function summary(markdown: string): Promise<void> {
@@ -151,7 +157,7 @@ async function main(argv: string[]): Promise<void> {
         : percentOf(values.rollout);
       const packaged = await readPackaged(need("out"));
       const result = await registerBundle(
-        client(),
+        await client(),
         packaged,
         channel,
         percent,
@@ -164,7 +170,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case "status": {
       const channel = channelOf(need("channel"));
-      const { entries } = await listChannel(client(), channel);
+      const { entries } = await listChannel(await client(), channel);
       if (entries.length === 0) console.log(`${channel}: no bundles`);
       for (const e of entries) {
         const frozen = e.frozen === null
@@ -182,7 +188,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case "rollout": {
       const entry = await setRollout(
-        client(),
+        await client(),
         channelOf(need("channel")),
         need("bundle"),
         percentOf(need("percent")),
@@ -192,7 +198,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case "freeze": {
       const entry = await freezeRollout(
-        client(),
+        await client(),
         channelOf(need("channel")),
         need("bundle"),
         values.reason,
@@ -202,7 +208,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case "resume": {
       const entry = await resumeRollout(
-        client(),
+        await client(),
         channelOf(need("channel")),
         need("bundle"),
       );
@@ -211,7 +217,7 @@ async function main(argv: string[]): Promise<void> {
     }
     case "withdraw": {
       await withdrawBundle(
-        client(),
+        await client(),
         channelOf(need("channel")),
         need("bundle"),
       );
@@ -232,6 +238,8 @@ if (import.meta.main) {
     console.error(
       `live-update: ${error instanceof Error ? error.message : String(error)}`,
     );
-    Deno.exit(error instanceof ReleaseError ? 1 : 2);
+    Deno.exit(
+      error instanceof ReleaseError || error instanceof CiAuthError ? 1 : 2,
+    );
   }
 }

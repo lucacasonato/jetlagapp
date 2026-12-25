@@ -35,7 +35,8 @@ export function newId(
     | "imp"
     | "ubk"
     | "adm"
-    | "adc",
+    | "adc"
+    | "cit",
 ): string {
   return `${prefix}_${randomText(16)}`;
 }

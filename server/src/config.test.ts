@@ -516,3 +516,108 @@ Deno.test("MAIL=brevo checks the sender and the key", () => {
     assertEquals(error.message.includes(key), false);
   }
 });
+
+const GRANTS = [
+  {
+    scope: "deploy",
+    repository: "owner/jetlag",
+    workflow: ".github/workflows/staging-deploy-gate.yml",
+    environment: "staging-deploy",
+    refs: ["refs/heads/main"],
+  },
+  {
+    scope: "release",
+    repository: "owner/jetlag",
+    repositoryId: "1234",
+    workflow: ".github/workflows/web-release.yml",
+    environment: "web-release",
+    refs: ["refs/tags/web-v*"],
+  },
+];
+
+const withGrants = (grants: unknown) => ({
+  CI_OIDC_AUDIENCE: "x",
+  CI_OIDC_GRANTS: JSON.stringify(grants),
+});
+
+Deno.test("CI OIDC: production has none unless it is set, and then trusts GitHub", () => {
+  assertEquals(parseConfig(productionEnv).ciOidc, undefined);
+  const config = parseConfig({
+    ...productionEnv,
+    CI_OIDC_AUDIENCE: "jetlag-ci",
+    CI_OIDC_GRANTS: JSON.stringify(GRANTS),
+  });
+  assertEquals(
+    config.ciOidc?.issuer,
+    "https://token.actions.githubusercontent.com",
+  );
+  assertEquals(
+    config.ciOidc?.jwksUri,
+    "https://token.actions.githubusercontent.com/.well-known/jwks",
+  );
+  assertEquals(config.ciOidc?.audience, "jetlag-ci");
+  assertEquals(config.ciOidc?.grants.map((g) => [g.scope, g.environment]), [
+    ["deploy", "staging-deploy"],
+    ["release", "web-release"],
+  ]);
+  assertEquals(config.ciOidc?.grants[1]?.repositoryId, "1234");
+  assertEquals("deployToken" in config, false);
+});
+
+Deno.test("CI OIDC: local and test trust the dev issuer and never GitHub", () => {
+  for (const APP_ENV of ["local", "test"]) {
+    const config = parseConfig({ APP_ENV });
+    assertEquals(config.ciOidc?.issuer, "http://localhost:8444/github");
+    assertEquals(config.ciOidc?.jwksUri, "http://localhost:8444/github/jwks");
+    assertEquals(config.ciOidc?.grants.map((g) => g.scope), [
+      "deploy",
+      "release",
+    ]);
+  }
+  const set = parseConfig({
+    APP_ENV: "local",
+    CI_OIDC_AUDIENCE: "mine",
+    CI_OIDC_GRANTS: JSON.stringify(GRANTS),
+  });
+  assertEquals(set.ciOidc?.issuer, "http://localhost:8444/github");
+  assertEquals(set.ciOidc?.audience, "mine");
+});
+
+Deno.test("CI OIDC: refuses half a setting and grants that could mix the scopes", () => {
+  const bad: [Record<string, string>, string][] = [
+    [{ CI_OIDC_AUDIENCE: "x" }, "CI_OIDC_GRANTS"],
+    [{ CI_OIDC_GRANTS: JSON.stringify(GRANTS) }, "CI_OIDC_AUDIENCE"],
+    [{ CI_OIDC_AUDIENCE: "x", CI_OIDC_GRANTS: "nope" }, "CI_OIDC_GRANTS"],
+    [{ CI_OIDC_AUDIENCE: "x", CI_OIDC_GRANTS: "[]" }, "CI_OIDC_GRANTS"],
+    // An unknown scope, a path that is no workflow, a ref that is too wide.
+    [withGrants([{ ...GRANTS[0], scope: "unlock" }]), "CI_OIDC_GRANTS"],
+    [withGrants([{ ...GRANTS[0], workflow: "ci.yml" }]), "CI_OIDC_GRANTS"],
+    [withGrants([{ ...GRANTS[0], refs: ["*"] }]), "CI_OIDC_GRANTS"],
+    [withGrants([{ ...GRANTS[0], extra: true }]), "CI_OIDC_GRANTS"],
+    // One environment, or one workflow, with two scopes.
+    [
+      withGrants([GRANTS[0], { ...GRANTS[1], environment: "staging-deploy" }]),
+      "CI_OIDC_GRANTS",
+    ],
+    [
+      withGrants([GRANTS[0], { ...GRANTS[1], workflow: GRANTS[0]!.workflow }]),
+      "CI_OIDC_GRANTS",
+    ],
+  ];
+  for (const [env, variable] of bad) {
+    const error = assertThrows(
+      () => parseConfig({ ...productionEnv, ...env }),
+      ConfigError,
+    );
+    assertEquals(error.issues[0]?.variable, variable, JSON.stringify(env));
+  }
+  // The same scope may have two environments (staging and production).
+  const two = parseConfig({
+    ...productionEnv,
+    ...withGrants([GRANTS[0], {
+      ...GRANTS[0],
+      environment: "production-deploy",
+    }]),
+  });
+  assertEquals(two.ciOidc?.grants.length, 2);
+});

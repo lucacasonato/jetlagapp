@@ -639,7 +639,19 @@ export const INVENTORY: readonly TableRule[] = [
     columns: {
       ...keep("id, at, kind, details_json", "What an admin did."),
       ...keep("admin_user_id", "Points at the disabled admin row."),
+      ...keep("principal", "Says whether an admin or a CI run acted."),
     },
+  },
+  {
+    database: "main",
+    table: "ci_tokens",
+    rows: "retain",
+    reason:
+      "Credentials of CI runs. They name a repository, workflow and run, never a person.",
+    columns: keep(
+      "id, secret_hash, jti, scope, repository, workflow, environment, ref, run_id, issued_at, expires_at",
+      "Not about a person.",
+    ),
   },
   {
     database: "ephemeral",

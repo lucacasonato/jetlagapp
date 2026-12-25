@@ -2,6 +2,8 @@
 // whole path with a running game is in drill.test.ts.
 import { assert, assertEquals } from "@std/assert";
 import { FakeClock, minutes, seconds } from "@jetlag/time";
+import { ciBearer, FakeGithub, testCiAuth } from "../auth/ci-testing.ts";
+import { openStorage } from "../db/open.ts";
 import { Logger } from "../log.ts";
 import { createApp } from "../server.ts";
 import { CLOSE } from "@jetlag/api/realtime";
@@ -17,7 +19,6 @@ import {
 import { DEFAULT_EXPECTED_DOWNTIME } from "./state.ts";
 
 const T0 = Temporal.Instant.from("2026-12-23T10:00:00Z");
-const TOKEN = "gate-token-0123456789";
 
 const game = (
   gameId: string,
@@ -141,39 +142,59 @@ Deno.test("the measured outage is logged, kept, and absent on a first boot", () 
 
 // -- the admin routes ---------------------------------------------------------------------
 
-function gateApp(games: DeadlineSource[], token: string | undefined) {
+async function gateApp(games: DeadlineSource[]) {
   const state = new DeployState();
+  const clock = new FakeClock(T0);
+  const github = await FakeGithub.create(clock);
+  const storage = openStorage(":memory:");
+  const lines: Record<string, unknown>[] = [];
   const app = createApp({
-    logger: new Logger({ clock: new FakeClock(T0), sink: () => {} }),
-    api: { clock: new FakeClock(T0) },
-    deploy: { state, games: () => games, token },
+    logger: new Logger({
+      clock,
+      sink: (line) => lines.push(JSON.parse(line)),
+    }),
+    api: { clock },
+    deploy: { state, games: () => games },
+    ci: testCiAuth(github, { db: storage.main, clock }),
   });
-  return { app, state };
+  return {
+    app,
+    state,
+    storage,
+    lines,
+    bearer: (scope: "deploy" | "release" = "deploy") =>
+      ciBearer(app.handler, github, scope),
+  };
 }
 
-const admin = (path: string, init: RequestInit = {}, token = TOKEN) =>
+const admin = (path: string, token: string, init: RequestInit = {}) =>
   new Request(`http://localhost${path}`, {
     ...init,
-    headers: { authorization: `Bearer ${token}`, ...init.headers },
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(init.body === undefined
+        ? {}
+        : { "content-type": "application/json" }),
+      ...init.headers,
+    },
   });
 
-Deno.test("deploy-readiness needs the token and reports the windows", async () => {
-  const { app } = gateApp(
-    [game("g1", ["question_deadline", minutes(1)])],
-    TOKEN,
-  );
-  const anonymous = await app.handler(
+Deno.test("deploy-readiness needs a deploy credential and reports the windows", async () => {
+  const t = await gateApp([game("g1", ["question_deadline", minutes(1)])]);
+  const anonymous = await t.app.handler(
     new Request("http://localhost/admin/deploy-readiness"),
   );
   assertEquals(anonymous.status, 401);
   await anonymous.body?.cancel();
-  const wrong = await app.handler(
-    admin("/admin/deploy-readiness", {}, "gate-token-wrong-wrong"),
+  const wrong = await t.app.handler(
+    admin("/admin/deploy-readiness", "jlci.cit_AAAAAAAAAAAAAAAAAAAAAA.wrong"),
   );
   assertEquals(wrong.status, 401);
   await wrong.body?.cancel();
 
-  const ok = await app.handler(admin("/admin/deploy-readiness"));
+  const ok = await t.app.handler(
+    admin("/admin/deploy-readiness", await t.bearer()),
+  );
   assertEquals(ok.status, 200);
   const body = await ok.json();
   assertEquals(body.quiet, false);
@@ -183,49 +204,38 @@ Deno.test("deploy-readiness needs the token and reports the windows", async () =
     at: "2026-12-23T10:01:00.000Z",
   }]);
   assertEquals(body.draining, false);
+  assertEquals(body.checkedAt, "2026-12-23T10:00:00.000Z");
 });
 
-Deno.test("without a token the admin routes do not exist", async () => {
-  const { app } = gateApp([], undefined);
-  const res = await app.handler(admin("/admin/deploy-readiness"));
-  assertEquals(res.status, 404);
-  await res.body?.cancel();
-});
-
-Deno.test("the gate token takes only the gate's two paths, the rest of /admin is the admin API", async () => {
-  const lines: Record<string, unknown>[] = [];
-  const app = createApp({
-    logger: new Logger({
-      clock: new FakeClock(T0),
-      sink: (line) => lines.push(JSON.parse(line)),
-    }),
-    api: { clock: new FakeClock(T0) },
-    deploy: { state: new DeployState(), games: () => [], token: TOKEN },
-  });
-  // Not a gate path: the API answers (no such route), not the gate.
-  const unknown = await app.handler(admin("/admin/nope"));
+Deno.test("a CI credential reaches the routes of its scope and nothing else", async () => {
+  const t = await gateApp([]);
+  const bearer = await t.bearer();
+  // Not a route of the scope, and not a route at all.
+  const errors = await t.app.handler(admin("/admin/errors", bearer));
+  assertEquals(errors.status, 403);
+  await errors.body?.cancel();
+  const unknown = await t.app.handler(admin("/admin/nope", bearer));
   assertEquals(unknown.status, 404);
   await unknown.body?.cancel();
-  // A real admin API route: the gate token is no admin session, and the
-  // request is judged by the API's policy rather than the gate.
-  const errors = await app.handler(admin("/admin/errors"));
-  assertEquals(errors.status, 401);
-  await errors.body?.cancel();
-  const routes = lines.filter((l) => l.event === "http.request").map((l) =>
+  const me = await t.app.handler(admin("/v1/me", bearer));
+  assertEquals(me.status === 401 || me.status === 403, true);
+  await me.body?.cancel();
+  const routes = t.lines.filter((l) => l.event === "http.request").map((l) =>
     l.route
   );
   assertEquals(routes.includes("admin.denied"), false);
-  assertEquals(routes.includes("admin.unmatched"), false);
 });
 
 Deno.test("announcing a deploy shows in /v1/server/status until cleared", async () => {
-  const { app } = gateApp([], TOKEN);
+  const t = await gateApp([]);
+  const bearer = await t.bearer();
   const status = async () =>
-    await (await app.handler(new Request("http://localhost/v1/server/status")))
-      .json();
+    await (await t.app.handler(
+      new Request("http://localhost/v1/server/status"),
+    )).json();
   assertEquals("deployPending" in await status(), false);
 
-  const put = await app.handler(admin("/admin/deploy-pending", {
+  const put = await t.app.handler(admin("/admin/deploy-pending", bearer, {
     method: "PUT",
     body: JSON.stringify({
       expectedAt: "2026-12-23T10:02:00.000Z",
@@ -233,21 +243,28 @@ Deno.test("announcing a deploy shows in /v1/server/status until cleared", async 
     }),
   }));
   assertEquals(put.status, 200);
-  await put.body?.cancel();
+  assertEquals(await put.json(), {
+    expectedAt: "2026-12-23T10:02:00.000Z",
+    expectedDowntime: "PT45S",
+  });
   assertEquals((await status()).deployPending, {
     expectedAt: "2026-12-23T10:02:00.000Z",
     expectedDowntime: "PT45S",
   });
+  assertEquals(
+    t.lines.filter((l) => l.event === "deploy.announced").length,
+    1,
+  );
 
-  const bad = await app.handler(admin("/admin/deploy-pending", {
+  const bad = await t.app.handler(admin("/admin/deploy-pending", bearer, {
     method: "PUT",
     body: JSON.stringify({ expectedAt: "soon" }),
   }));
   assertEquals(bad.status, 422);
   await bad.body?.cancel();
 
-  const del = await app.handler(
-    admin("/admin/deploy-pending", { method: "DELETE" }),
+  const del = await t.app.handler(
+    admin("/admin/deploy-pending", bearer, { method: "DELETE" }),
   );
   assertEquals(del.status, 200);
   await del.body?.cancel();
@@ -255,7 +272,7 @@ Deno.test("announcing a deploy shows in /v1/server/status until cleared", async 
 });
 
 Deno.test("while draining writes get server.restarting, reads still work", async () => {
-  const { app } = gateApp([], TOKEN);
+  const { app } = await gateApp([]);
   app.startDraining({ announce: false });
   const write = await app.handler(
     new Request("http://localhost/v1/me/devices", { method: "POST" }),

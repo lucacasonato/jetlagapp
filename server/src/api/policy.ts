@@ -10,11 +10,12 @@ import {
   STEP_UP_METHODS,
 } from "@jetlag/api";
 import { STEP_UP_WINDOW } from "../auth/sessions.ts";
-import type {
-  ApiContext,
-  ApiServices,
-  Principal,
-  UserPrincipal,
+import {
+  type ApiContext,
+  type ApiServices,
+  type Principal,
+  userIdOf,
+  type UserPrincipal,
 } from "./context.ts";
 import { problem } from "./problems.ts";
 
@@ -112,7 +113,7 @@ async function checkRate(
 ): Promise<void> {
   const key = "rateLimit" in policy ? policy.rateLimit : undefined;
   if (key === undefined) return;
-  const subject = context.principal?.userId ?? context.clientKey;
+  const subject = userIdOf(context.principal) ?? context.clientKey;
   if (!(await context.services.rateLimiter.allow(key, subject))) {
     throw problem("rate_limit.exceeded");
   }
@@ -187,6 +188,12 @@ export async function enforcePolicy(
       return;
     }
     case "admin": {
+      // A CI credential holds one scope and only reaches the routes that
+      // take it (SEC-07). It is no user, so every other policy refuses it.
+      if (principal?.kind === "ci") {
+        if (policy.ci === true && principal.scope === policy.scope) return;
+        throw problem("auth.forbidden");
+      }
       requireAdminScope(
         requireVerifiedUser(principal, true),
         policy.scope,

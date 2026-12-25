@@ -6,7 +6,7 @@
 import { zDuration, zInstant } from "@jetlag/time";
 import { z } from "zod";
 import { problemErrors, route } from "./contract.ts";
-import { ADMIN_SCOPES } from "./policy.ts";
+import { ADMIN_SCOPES, CI_SCOPES } from "./policy.ts";
 
 export const zAdminDeviceStart = z.object({
   /** Secret. Only the CLI that asked for it can trade it for a token. */
@@ -25,6 +25,14 @@ export const zAdminToken = z.object({
   scopes: z.array(z.enum(ADMIN_SCOPES)),
 });
 export type AdminToken = z.infer<typeof zAdminToken>;
+
+export const zCiToken = z.object({
+  accessToken: z.string(),
+  accessExpiresAt: zInstant,
+  /** The one scope of the credential. */
+  scope: z.enum(CI_SCOPES),
+});
+export type CiToken = z.infer<typeof zCiToken>;
 
 export const adminAuthRoutes = {
   deviceStart: route({
@@ -72,6 +80,26 @@ export const adminAuthRoutes = {
       "auth.forbidden",
       "auth.device_code_invalid",
       "auth.device_expired",
+    ),
+  }),
+  /**
+   * A CI run trades its GitHub Actions OIDC token for a short-lived credential
+   * (SEC-07). The server checks the issuer, audience, repository, ref,
+   * workflow and environment against its allow-list, and takes each token once.
+   */
+  ciToken: route({
+    method: "POST",
+    path: "/v1/auth/admin/ci/token",
+    summary: "Trade a GitHub Actions OIDC token for a CI credential",
+    tags: ["admin"],
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    secretOutput: true,
+    input: z.object({ idToken: z.string().min(1).max(8000) }),
+    output: zCiToken,
+    errors: problemErrors(
+      "auth.ci_token_invalid",
+      "rate_limit.exceeded",
+      "server.unavailable",
     ),
   }),
   logout: route({

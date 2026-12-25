@@ -63,10 +63,10 @@ async function readiness(
   } catch {
     return "unreachable";
   }
-  if (response.status === 401 || response.status === 404) {
+  if (response.status === 401 || response.status === 403) {
     await response.body?.cancel();
     throw new GateError(
-      `deploy-readiness answered ${response.status}: check the deploy token and that DEPLOY_TOKEN is set on the api`,
+      `deploy-readiness answered ${response.status}: the credential is not a deploy credential, or has expired`,
     );
   }
   if (!response.ok) {

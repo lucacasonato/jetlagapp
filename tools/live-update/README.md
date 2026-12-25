@@ -45,7 +45,9 @@ deno task live-update resume   --channel production --bundle <id>
 deno task live-update withdraw --channel production --bundle <id>   # server-side rollback
 ```
 
-They need `RELEASE_API_URL` and `RELEASE_API_TOKEN` in the environment.
+They need `RELEASE_API_URL` in the environment and a `release` credential. In CI
+that is the job's OIDC token, traded at the api (`id-token: write` and
+`CI_OIDC_AUDIENCE`). On a laptop use `API_BEARER`. See `docs/ci-auth.md`.
 
 The api counts client error reports per bundle (05 §9.4). A fingerprint that is
 new in a bundle (first seen while the bundle ran) is counted. A bundle that is
@@ -80,25 +82,27 @@ push to admins (TODO(AUTH-05): admin devices).
      `BUNDLES_S3_ENDPOINT`, `BUNDLES_S3_BUCKET` (`app-bundles`),
      `BUNDLES_S3_ACCESS_KEY_ID`, `BUNDLES_S3_SECRET_ACCESS_KEY` and
      `LIVE_UPDATE_PUBLIC_KEY` (the PEM; `\n` for line breaks is fine). Without
-     them the manifest answers 503. `DEPLOY_TOKEN` must be set (PLAT-06).
-     Changing variables redeploys `api`: go through the deploy gate.
+     them the manifest answers 503. Also set `CI_OIDC_AUDIENCE` and
+     `CI_OIDC_GRANTS`, so that the `web-release` workflow can trade its OIDC
+     token for a `release` credential (`docs/ci-auth.md`). Changing variables
+     redeploys `api`: go through the deploy gate.
    - Create the `web` Website service (needs CLI-01) and a project token for its
      environment.
 4. **GitHub**: create the environment `web-release` with required reviewers and
-   add:
+   a deployment tag rule for `web-v*`, and add:
 
-   | Kind     | Name                                                   | Value                                                          |
-   | -------- | ------------------------------------------------------ | -------------------------------------------------------------- |
-   | secret   | `LIVE_UPDATE_PRIVATE_KEY`                              | PEM of the private signing key                                 |
-   | secret   | `RELEASE_API_TOKEN`                                    | the api's `DEPLOY_TOKEN`                                       |
-   | variable | `RELEASE_API_URL`                                      | `https://api.<domain>`                                         |
-   | secret   | `BUNDLES_ACCESS_KEY_ID`, `BUNDLES_SECRET_ACCESS_KEY`   | write access to `app-bundles`                                  |
-   | variable | `BUNDLES_ENDPOINT`, `BUNDLES_BUCKET`, `BUNDLES_REGION` | the bucket's S3 endpoint, `app-bundles`, region                |
-   | secret   | `SYMBOLS_ACCESS_KEY_ID`, `SYMBOLS_SECRET_ACCESS_KEY`   | write access to `symbols`                                      |
-   | variable | `SYMBOLS_ENDPOINT`, `SYMBOLS_BUCKET`, `SYMBOLS_REGION` | the `symbols` bucket                                           |
-   | secret   | `RAILWAY_WEB_TOKEN`                                    | Railway project token (optional)                               |
-   | variable | `WEB_WEBSITE_SERVICE`, `WEB_WEBSITE_ENVIRONMENT`       | Website service name, environment (optional)                   |
-   | variable | `WEB_ROLLOUT_PERCENT`                                  | first rollout percentage, default 10 for production (optional) |
+   | Kind     | Name                                                   | Value                                                             |
+   | -------- | ------------------------------------------------------ | ----------------------------------------------------------------- |
+   | secret   | `LIVE_UPDATE_PRIVATE_KEY`                              | PEM of the private signing key                                    |
+   | variable | `RELEASE_API_URL`                                      | `https://api.<domain>`                                            |
+   | variable | `CI_OIDC_AUDIENCE`                                     | the same value as on the api (also fine as a repository variable) |
+   | secret   | `BUNDLES_ACCESS_KEY_ID`, `BUNDLES_SECRET_ACCESS_KEY`   | write access to `app-bundles`                                     |
+   | variable | `BUNDLES_ENDPOINT`, `BUNDLES_BUCKET`, `BUNDLES_REGION` | the bucket's S3 endpoint, `app-bundles`, region                   |
+   | secret   | `SYMBOLS_ACCESS_KEY_ID`, `SYMBOLS_SECRET_ACCESS_KEY`   | write access to `symbols`                                         |
+   | variable | `SYMBOLS_ENDPOINT`, `SYMBOLS_BUCKET`, `SYMBOLS_REGION` | the `symbols` bucket                                              |
+   | secret   | `RAILWAY_WEB_TOKEN`                                    | Railway project token (optional)                                  |
+   | variable | `WEB_WEBSITE_SERVICE`, `WEB_WEBSITE_ENVIRONMENT`       | Website service name, environment (optional)                      |
+   | variable | `WEB_ROLLOUT_PERCENT`                                  | first rollout percentage, default 10 for production (optional)    |
 
    With the optional Railway values unset, the workflow skips the Website deploy
    and still publishes the bundle.
@@ -119,16 +123,19 @@ asking `beta`. The web app should read the channel from the shell instead.
 ## Trying it on the local stack
 
 `pnpm dev:stack --ios` (or `--android`) gives the api the `app-bundles` bucket,
-the dev signing key (`pnpm native:live-update-key`) and the token
-`jetlag-dev-deploy-token`. Release a bundle to the `internal` channel, which is
-the channel of the placeholder web layer:
+the dev signing key (`pnpm native:live-update-key`) and trust in the dev issuer,
+which signs GitHub-shaped OIDC tokens for the release workflow (the audience
+`jetlag-dev-ci`; `docs/ci-auth.md`). Release a bundle to the `internal` channel,
+which is the channel of the placeholder web layer:
 
 ```sh
 export DENO_CERT=.local/tls/rootCA.pem
 export LIVE_UPDATE_PRIVATE_KEY="$(cat .local/live-update/private.pem)"
 export BUNDLES_ENDPOINT=https://localhost:9443 BUNDLES_REGION=us-east-1 \
   BUNDLES_ACCESS_KEY_ID=jetlag-dev BUNDLES_SECRET_ACCESS_KEY=jetlag-dev-secret \
-  RELEASE_API_URL=https://localhost:8443 RELEASE_API_TOKEN=jetlag-dev-deploy-token
+  RELEASE_API_URL=https://localhost:8443 CI_OIDC_AUDIENCE=jetlag-dev-ci \
+  ACTIONS_ID_TOKEN_REQUEST_URL='http://localhost:8444/github/token?grant=release' \
+  ACTIONS_ID_TOKEN_REQUEST_TOKEN=dev
 JETLAG_VARIANT=v2 pnpm --filter @jetlag/native build:web   # JETLAG_FAIL_BOOT=1 fails the boot
 deno task live-update package --dir apps/native/dist --out .local/rel \
   --tag web-v2-internal --commit "$(git rev-parse HEAD)" --public-key .local/live-update/public.pem

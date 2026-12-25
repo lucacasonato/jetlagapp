@@ -82,6 +82,10 @@ export const LOG_EVENTS = {
   "push.failed": ["deviceId", "errorName"],
   "auth.session_created": ["userId", "sessionId", "deviceId", "platform"],
   "auth.session_revoked": ["userId", "sessionId", "reason"],
+  // CI credentials from GitHub OIDC tokens (SEC-07). Never the token.
+  "ci.token_issued": ["scope", "repository", "environment", "runId"],
+  "ci.token_rejected": ["reason"],
+  "ci.call": ["route", "principal", "scope", "outcome"],
   "admin.granted": ["adminId", "scopes"],
   "admin.disabled": ["adminId"],
   "admin.device_approved": ["adminId"],

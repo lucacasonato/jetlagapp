@@ -9,11 +9,13 @@ staging. It has not been run: nobody with Railway access has done it yet.
 1. `railway config apply` for staging, so that the api has the `media` and
    `maps` bucket variables (`S3_*`, `MAPS_S3_*`, both with `ADDRESSING=virtual`)
    and `checkSuites` (the deploy waits for `staging-deploy-gate`).
-2. Sealed variables on the staging api: `DEPLOY_TOKEN`, `AUTH_SECRET`,
-   `WEB_ORIGINS`, `RP_ID` (AUTH-02), `MAP_PIPELINE_URL` and `MAP_PIPELINE_TOKEN`
-   if map builds are wanted, `MEDIA_WORKER_URL` and `MEDIA_WORKER_TOKEN` for
-   chat files. GitHub: secret `STAGING_DEPLOY_TOKEN`, variable
-   `STAGING_API_URL`.
+2. Sealed variables on the staging api: `AUTH_SECRET`, `WEB_ORIGINS`, `RP_ID`
+   (AUTH-02), `MAP_PIPELINE_URL` and `MAP_PIPELINE_TOKEN` if map builds are
+   wanted, `MEDIA_WORKER_URL` and `MEDIA_WORKER_TOKEN` for chat files. Plain
+   variables `CI_OIDC_AUDIENCE` and `CI_OIDC_GRANTS` for the deploy gate.
+   GitHub: the environment `staging-deploy`, and the variables `STAGING_API_URL`
+   and `CI_OIDC_AUDIENCE`. All of that is in `docs/ci-auth.md`; no deploy secret
+   is stored.
 3. Put a map version in the `maps` bucket under `maps/pm/<mapVersionId>/`. The
    Monaco fixture in `packages/fixtures/maps/monaco` is that layout: upload its
    files (without the `.pmtiles`) and its `<sha>.manifest.json` with any S3
@@ -24,7 +26,7 @@ staging. It has not been run: nobody with Railway access has done it yet.
    API once the pipeline is on staging.
 5. Make an admin:
    `jetlag-server admin grant --email you@example.com
-   --scopes unlock,games --create`,
+   --scopes unlock,games,deploy --create`,
    then `deno task admin login --env staging`.
 
 ## The drill
@@ -41,8 +43,10 @@ staging. It has not been run: nobody with Railway access has done it yet.
    `sub` to the game. Send `AskQuestion` (`radar.r1`). Note the last
    `(seeker_side, seq)` and the `question_deadline` (for a radar question it is
    5 minutes after the ask; reminders come at 2 min and 30 s before it).
-4. `DEPLOY_TOKEN=... deno task deploy-gate probe --url https://<staging api>` in
-   one terminal.
+4. `deno task deploy-gate probe --url https://<staging api>` in one terminal. It
+   prints the outage as it sees it. For the server's own measurement it also
+   needs a `deploy` bearer in `API_BEARER` (the access token of your admin
+   session); without one it skips that.
 5. Push to `main` (or `railway redeploy` the staging api). The workflow
    `staging-deploy-gate` waits for a quiet window: no `question_deadline` within
    2 minutes.

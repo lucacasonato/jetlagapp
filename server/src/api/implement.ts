@@ -9,11 +9,16 @@ import {
   ORPCError,
   os,
 } from "@orpc/server";
-import { type ProblemCode, PROBLEMS, type RouteMeta } from "@jetlag/api";
-import type { ApiContext } from "./context.ts";
+import {
+  type CiScope,
+  type ProblemCode,
+  PROBLEMS,
+  type RouteMeta,
+} from "@jetlag/api";
+import { type ApiContext, userIdOf } from "./context.ts";
 import type { StoredResult } from "./idempotency.ts";
 import { enforcePolicy } from "./policy.ts";
-import { problem } from "./problems.ts";
+import { problem, problemCoreOf } from "./problems.ts";
 
 const base = os.$context<ApiContext>();
 
@@ -30,10 +35,64 @@ const PENDING_TTL = Temporal.Duration.from({ minutes: 2 });
 /** 401, 403 and 429 depend on who asks and when, so they are never replayed. */
 const NOT_STORED = new Set([401, 403, 408, 425, 429]);
 
+/** The problem code of an error, for the audit row. */
+function codeOf(error: unknown): string {
+  return error instanceof ORPCError
+    ? problemCoreOf(error).code
+    : "server.internal";
+}
+
+/**
+ * The routes that take CI credentials (SEC-07) write every call to
+ * `admin_audit`, whoever made it and however it ended. A server without the
+ * audit does not serve them.
+ */
+async function auditedCall<T>(
+  scope: CiScope,
+  context: ApiContext,
+  run: () => Promise<T>,
+): Promise<T> {
+  const { ci } = context.services;
+  if (ci === undefined) throw problem("server.unavailable");
+  const viewer = context.principal;
+  const who = viewer?.kind === "ci"
+    ? viewer
+    : viewer?.kind === "user"
+    ? { kind: "admin" as const, userId: viewer.userId }
+    : null;
+  const call = {
+    who,
+    scope,
+    route: context.state.route ?? "unmatched",
+    method: context.http.method,
+  };
+  try {
+    const result = await run();
+    ci.record({ ...call, outcome: "ok" });
+    return result;
+  } catch (error) {
+    const refused = error instanceof ORPCError &&
+      (error.status === 401 || error.status === 403);
+    ci.record({
+      ...call,
+      outcome: refused ? "denied" : "error",
+      code: codeOf(error),
+    });
+    throw error;
+  }
+}
+
 const policyMiddleware = base.middleware(
   async ({ context, procedure, next }, input) => {
     const meta = procedure["~orpc"].meta as RouteMeta;
-    await enforcePolicy(meta.policy, context, input);
+    const policy = meta.policy;
+    if (policy?.kind === "admin" && policy.ci === true) {
+      return await auditedCall(policy.scope as CiScope, context, async () => {
+        await enforcePolicy(policy, context, input);
+        return await next();
+      });
+    }
+    await enforcePolicy(policy, context, input);
     return await next();
   },
 );
@@ -61,7 +120,8 @@ const idempotencyMiddleware = base.middleware(
 
     const policy = (procedure["~orpc"].meta as RouteMeta).policy;
     const now = services.clock.now();
-    const scope = principal?.userId ?? "anonymous";
+    const scope = userIdOf(principal) ??
+      (principal?.kind === "ci" ? `ci:${principal.tokenId}` : "anonymous");
     const begun = await services.idempotency.begin({
       scope,
       key,

@@ -16,10 +16,19 @@ export const ADMIN_SCOPES = [
   "unlock",
   "entitlements",
   "deploy",
+  "release",
   "games",
   "errors",
 ] as const;
 export type AdminScope = (typeof ADMIN_SCOPES)[number];
+
+/**
+ * The scopes a CI run can hold (SEC-07): the deploy gate and the live-update
+ * release. A run gets exactly one, from the workflow and environment that its
+ * GitHub OIDC token names.
+ */
+export const CI_SCOPES = ["deploy", "release"] as const;
+export type CiScope = (typeof CI_SCOPES)[number];
 
 /**
  * How long a passkey or email-code sign-in counts as fresh for the actions
@@ -57,8 +66,11 @@ export type Policy =
    * An active admin with the scope (`any`: with any scope). A session of a
    * signed-in user also needs a step-up. The session of the admin CLI is
    * minted by one and is short-lived, so it passes.
+   *
+   * `ci` also admits the credential of a CI run with exactly this scope
+   * (SEC-07). Only `deploy` and `release` can have it.
    */
-  | { kind: "admin"; scope: AdminScope | "any" }
+  | { kind: "admin"; scope: AdminScope | "any"; ci?: true }
   | { kind: "scopedToken"; token: "location" | "courier"; param: "gameId" };
 
 export type PolicyKind = Policy["kind"];
@@ -94,7 +106,12 @@ export const zPolicy = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("admin"),
     scope: z.enum([...ADMIN_SCOPES, "any"]),
-  }).strict(),
+    ci: z.literal(true).optional(),
+  }).strict().refine(
+    (p) =>
+      p.ci === undefined || (CI_SCOPES as readonly string[]).includes(p.scope),
+    "only the deploy and release scopes take a CI credential",
+  ),
   z.object({
     kind: z.literal("scopedToken"),
     token: z.enum(["location", "courier"]),

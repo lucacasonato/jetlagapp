@@ -1,12 +1,13 @@
 // Handlers for the v1 contract. Each task that adds routes to `@jetlag/api`
 // adds their handlers here, or in a file next to this one.
-import { contract, type SocialSignIn } from "@jetlag/api";
+import { contract, type ProblemCode, type SocialSignIn } from "@jetlag/api";
 import {
   type AccountData,
   AccountDataError,
   AccountError,
   AdminError,
   type Auth,
+  CiError,
   MailFailedError,
   PasskeyError,
   RateLimitedError,
@@ -37,9 +38,16 @@ import {
   IdentityUnavailableError,
 } from "../drivers/identity.ts";
 import { BundleError } from "../bundles/mod.ts";
+import { entryJson } from "../bundles/admin.ts";
+import { deployReadiness, readinessReport } from "../deploy/mod.ts";
 import { AdminGameError, type AdminGamesService } from "../game/admin.ts";
 import { PushRegistrationError } from "../push/registry.ts";
-import type { ApiContext, UserPrincipal } from "./context.ts";
+import {
+  type ApiContext,
+  type DeployGate,
+  userIdOf,
+  type UserPrincipal,
+} from "./context.ts";
 import { implementApi, UUID_V7 } from "./implement.ts";
 import { mapsRouter } from "./maps.ts";
 import { feedRouter } from "./feed.ts";
@@ -112,6 +120,36 @@ function adminProblem(error: unknown): never {
     }
   }
   throw error;
+}
+
+/** The deploy gate, or a 503 when this server has none. */
+function gateOf(context: ApiContext): DeployGate {
+  const gate = context.services.deploy;
+  if (gate === undefined) throw problem("server.unavailable");
+  return gate;
+}
+
+/** The bundle service, or a 503 when live updates are off. */
+function bundlesOf(context: ApiContext) {
+  const bundles = context.services.bundles;
+  if (bundles === undefined) throw problem("server.unavailable");
+  return bundles;
+}
+
+/** Turns the refusals of the bundle service into problems. */
+function bundleCall<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof BundleError) {
+      throw problem(
+        error.code === "bundle.unavailable"
+          ? "server.unavailable"
+          : error.code as ProblemCode,
+      );
+    }
+    throw error;
+  }
 }
 
 /** Turns the refusals of the unlock service into problems. */
@@ -377,13 +415,108 @@ export const router = os.router({
       const { principal } = context;
       const accepted = await context.services.errors.ingest(input, {
         clientKey: context.clientKey,
-        ...(principal === null ? {} : { userId: principal.userId }),
+        ...(userIdOf(principal) === undefined
+          ? {}
+          : { userId: userIdOf(principal)! }),
       });
       return { accepted };
     }),
   },
   admin: {
+    deploy: {
+      readiness: os.admin.deploy.readiness.handler(({ context }) => {
+        const gate = gateOf(context);
+        const report = deployReadiness(
+          gate.games(),
+          context.services.clock.now(),
+        );
+        return readinessReport(report, {
+          draining: gate.draining(),
+          pending: gate.state.pending,
+          lastOutage: gate.state.lastOutage,
+        });
+      }),
+      announce: os.admin.deploy.announce.handler(({ context, input }) => {
+        const gate = gateOf(context);
+        gate.state.announce(input);
+        gate.onAnnounced(input);
+        return input;
+      }),
+      clear: os.admin.deploy.clear.handler(({ context }) => {
+        gateOf(context).state.clearPending();
+        return {};
+      }),
+    },
+    app: {
+      release: os.admin.app.release.handler(async ({ context, input }) => {
+        const bundles = bundlesOf(context);
+        try {
+          const { created, entry } = await bundles.release(input);
+          return { created, entry: entryJson(entry) };
+        } catch (error) {
+          return bundleCall((): never => {
+            throw error;
+          });
+        }
+      }),
+      channel: os.admin.app.channel.handler(({ context, input }) => ({
+        channel: input.channel,
+        entries: bundleCall(() => bundlesOf(context).list(input.channel))
+          .map(({ entry, health }) => entryJson(entry, health)),
+      })),
+      rollout: os.admin.app.rollout.handler(({ context, input }) =>
+        entryJson(
+          bundleCall(() =>
+            bundlesOf(context).setRollout(
+              input.channel,
+              input.bundleId,
+              input.rolloutPercent,
+            )
+          ),
+        )
+      ),
+      freeze: os.admin.app.freeze.handler(({ context, input }) =>
+        entryJson(
+          bundleCall(() =>
+            bundlesOf(context).freeze(
+              input.channel,
+              input.bundleId,
+              input.reason ?? "frozen by an admin",
+            )
+          ),
+        )
+      ),
+      resume: os.admin.app.resume.handler(({ context, input }) =>
+        entryJson(
+          bundleCall(() =>
+            bundlesOf(context).resume(input.channel, input.bundleId)
+          ),
+        )
+      ),
+      withdraw: os.admin.app.withdraw.handler(({ context, input }) => {
+        bundleCall(() =>
+          bundlesOf(context).withdraw(input.channel, input.bundleId)
+        );
+        return {};
+      }),
+    },
     auth: {
+      ciToken: os.admin.auth.ciToken.handler(async ({ context, input }) => {
+        const ci = context.services.ci;
+        if (ci === undefined) throw problem("server.unavailable");
+        try {
+          return await ci.exchange(input.idToken);
+        } catch (error) {
+          if (error instanceof CiError) {
+            throw problem(
+              error.code === "invalid"
+                ? "auth.ci_token_invalid"
+                : "server.unavailable",
+            );
+          }
+          throw error;
+        }
+      }),
       deviceStart: os.admin.auth.deviceStart.handler(async ({ context }) => {
         try {
           return await authOf(context).admin.startDevice();

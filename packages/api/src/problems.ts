@@ -36,6 +36,9 @@ export const PROBLEMS = {
   "auth.device_slow_down": { status: 429, type: "rate-limit" },
   "auth.device_expired": { status: 410, type: "gone" },
   "auth.device_code_invalid": { status: 404, type: "not-found" },
+  // The GitHub Actions OIDC token of a CI run was not accepted (SEC-07). One
+  // code for every reason, so the answer does not say which check failed.
+  "auth.ci_token_invalid": { status: 401, type: "auth" },
   "device.not_found": { status: 404, type: "not-found" },
   "push.invalid_registration": { status: 422, type: "validation" },
   "stream.resync_required": { status: 410, type: "gone" },
@@ -72,6 +75,14 @@ export const PROBLEMS = {
   "admin.game_not_ended": { status: 409, type: "admin" },
   "admin.seed_unavailable": { status: 409, type: "admin" },
   "admin.geo_unavailable": { status: 503, type: "server" },
+  // The release routes (05 §10.6).
+  "bundle.object_missing": { status: 422, type: "validation" },
+  "bundle.too_large": { status: 422, type: "validation" },
+  "bundle.sha_mismatch": { status: 422, type: "validation" },
+  "bundle.signature_invalid": { status: 422, type: "validation" },
+  "bundle.id_conflict": { status: 409, type: "bundle" },
+  "bundle.not_found": { status: 404, type: "not-found" },
+  "bundle.frozen": { status: 409, type: "bundle" },
   "room.map_unavailable": { status: 422, type: "validation" },
   "room.expansion_locked": { status: 409, type: "room" },
   "room.already_started": { status: 409, type: "room" },
