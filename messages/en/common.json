@@ -4,6 +4,7 @@
   "common.action.cancel": "Cancel",
   "common.action.confirm": "Confirm",
   "common.hint.holdToConfirm": "Hold to confirm",
+  "common.hint.swipeToConfirm": "Swipe to confirm",
   "common.field.required": "Required",
   "common.field.counter": "{$count :integer} of {$max :integer}",
   "common.state.verifying": "Verifying",

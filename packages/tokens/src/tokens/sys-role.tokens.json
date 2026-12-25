@@ -154,7 +154,7 @@
             "$value": "{wp.ref.ink.200}",
             "$extensions": {
               "app.jetlag.modes": {
-                "dark": "{wp.ref.ink.900}"
+                "dark": "{wp.ref.ink.750}"
               }
             }
           },

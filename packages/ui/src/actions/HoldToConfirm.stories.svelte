@@ -20,7 +20,7 @@
   });
 </script>
 
-<!-- Hold until the ring fills. Enter or Space shows Cancel and Confirm instead. -->
+<!-- Hold until the button fills (web), or swipe the thumb to the end (iOS, Android). Enter or Space shows Cancel and Confirm instead. -->
 <Story name="Default">
   {#snippet template(args)}
     {@const { onConfirm: _onConfirm, onCancel: _onCancel, label: _label, ...props } = args}
@@ -48,9 +48,34 @@
   {/snippet}
 </Story>
 
+<!-- The long German label at phone width: it wraps, nothing is cut off. -->
+<Story name="Long label at phone width">
+  {#snippet template()}
+    <div class="phone">
+      <Grid columns={1} gap="400">
+        <HoldToConfirm fullWidth variant="destructive" label={fixtureMessages.action.long} onConfirm={() => {}} />
+        <HoldToConfirm fullWidth gesture="slide" variant="destructive" label={fixtureMessages.action.long} onConfirm={() => {}} />
+      </Grid>
+    </div>
+  {/snippet}
+</Story>
+
+<!-- Slide to confirm, as on iOS and Android, whatever the look. -->
+<Story name="Swipe">
+  {#snippet template()}
+    <Counted>
+      {#snippet children(press)}
+        <HoldToConfirm gesture="slide" variant="destructive" label={controlMessages.action.endGame} onConfirm={press} />
+      {/snippet}
+    </Counted>
+  {/snippet}
+</Story>
+
+<!-- One column: on a phone the slider is a full-width control, never squeezed into half a row. -->
 <Story name="Matrix">
   {#snippet template()}
-    <Grid columns={2} gap="400">
+    <div class="phone">
+    <Grid columns={1} gap="500">
       <HoldToConfirm label={controlMessages.action.endGame} onConfirm={() => {}} />
       <HoldToConfirm variant="destructive" size="lg" label={controlMessages.action.endGame} onConfirm={() => {}} />
       <HoldToConfirm mode="twoStep" label={controlMessages.action.endGame} onConfirm={() => {}} />
@@ -63,5 +88,12 @@
       />
       <HoldToConfirm fullWidth label={fixtureMessages.action.long} onConfirm={() => {}} />
     </Grid>
+    </div>
   {/snippet}
 </Story>
+
+<style>
+  .phone {
+    max-inline-size: 20rem;
+  }
+</style>

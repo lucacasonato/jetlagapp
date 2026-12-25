@@ -234,7 +234,8 @@ test.describe("StackScreen swipe-back (iOS look)", () => {
     await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);
     await push(page);
     await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((a) => a.finished))
+      // A press feedback animation may be cancelled; that is not a failure.
+      Promise.allSettled(document.getAnimations().map((a) => a.finished))
     );
     const box = (await screen(page, "screen-2").boundingBox())!;
 

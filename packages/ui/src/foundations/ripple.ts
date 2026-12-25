@@ -1,5 +1,5 @@
-// Press feedback for Pressable (04 §3.2): the Android ripple and the iOS
-// minimum press time. Apart from the component so the geometry is tested.
+// Geometry of the Android ripple and small helpers of the state layer
+// (04 §3.2). Apart from the component so the maths is tested.
 
 export interface Point {
   readonly x: number;
@@ -11,9 +11,6 @@ export interface Size {
   readonly height: number;
 }
 
-/** The side of the element the ripple is drawn at before it is scaled. */
-export const RIPPLE_BASE = 200;
-
 /** Distance from a point inside a box to the box's farthest corner. */
 export function farthestCorner(point: Point, box: Size): number {
   return Math.hypot(
@@ -22,21 +19,22 @@ export function farthestCorner(point: Point, box: Size): number {
   );
 }
 
+export interface RippleGeometry {
+  /** Diameter of the circle at its final size. */
+  readonly size: number;
+  /** Position of the circle's top-left corner in the element. */
+  readonly left: number;
+  readonly top: number;
+}
+
 /**
- * The transform of a ripple that is centred on `origin` and reaches the
- * farthest corner of `box` when `progress` is 1. Compositor only: a
- * translation and a scale.
+ * The circle of a ripple that is centred on `origin` and reaches the farthest
+ * corner of `box`. It is laid out at this final size and only scaled, so the
+ * browser rasterises it once and the animation is a compositor transform.
  */
-export function rippleTransform(
-  origin: Point,
-  box: Size,
-  progress: number,
-): string {
-  const scale = (2 * farthestCorner(origin, box) / RIPPLE_BASE) * progress;
-  return new DOMMatrix()
-    .translate(origin.x - RIPPLE_BASE / 2, origin.y - RIPPLE_BASE / 2)
-    .scale(scale)
-    .toString();
+export function rippleGeometry(origin: Point, box: Size): RippleGeometry {
+  const radius = farthestCorner(origin, box);
+  return { size: 2 * radius, left: origin.x - radius, top: origin.y - radius };
 }
 
 /** Where a pointer event is inside the element, in CSS pixels. */
@@ -62,4 +60,21 @@ export function parseDuration(value: string, fallback: number): number {
     : text.endsWith("s")
     ? number * 1000
     : fallback;
+}
+
+/**
+ * The corner radius a shape really has, in pixels. A radius larger than half
+ * the shorter side (the 9999px of a pill) is drawn as half of it, so the
+ * measured radius is what a morph has to start from.
+ */
+export function realRadius(
+  radius: string,
+  box: Size,
+): number {
+  const text = radius.trim().split(/\s+/)[0] ?? "";
+  const number = Number.parseFloat(text);
+  if (Number.isNaN(number)) return 0;
+  const short = Math.min(box.width, box.height);
+  const px = text.endsWith("%") ? number / 100 * short : number;
+  return Math.max(0, Math.min(px, short / 2));
 }

@@ -6,7 +6,8 @@
     button is named "Remove <chip text>".
   - `suggestion`: a quick reply or a shortcut that acts when pressed.
 
-  The chip looks 32 px high but its hit area is 48 px, as Pressable's is.
+  The chip looks 32 px high but its hit area is 48 px (Pressable's
+  `hitSlop="outset"`). Hover, press and the ripple fill the drawn chip.
 -->
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
@@ -70,6 +71,7 @@
     <Pressable
       {onPress}
       {disabled}
+      hitSlop="outset"
       pressed={variant === "filter" ? selected : undefined}
     >
       {@render face()}
@@ -94,8 +96,8 @@
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
     box-shadow: inset 0 0 0 var(--wp-border-frame-chip) var(--wp-sys-border-default);
-    /* The hit area is 48 px, the chip is not. */
-    margin-block: min(0px, calc((var(--chip-height) - var(--wp-size-target-min)) / 2));
+    /* A selected chip has its container: no extra overlay for the state. */
+    --wp-state-selected: 0;
   }
 
   .chip[data-look="ios"] {
@@ -115,31 +117,6 @@
   .chip > :global(.pressable) {
     --wp-pressable-fg: currentColor;
     border-radius: inherit;
-  }
-
-  /* The state layer and the ring belong to the visible chip, not the hit area. */
-  .chip > :global(.pressable::after) {
-    display: none;
-  }
-
-  .chip > :global(.pressable:focus-visible) {
-    outline: none;
-    box-shadow: none;
-  }
-
-  :global(.pressable:focus-visible) .face {
-    outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
-    outline-offset: var(--wp-space-050);
-  }
-
-  :global(.pressable:active) .face {
-    background: color-mix(in srgb, currentColor 12%, transparent);
-  }
-
-  @media (hover: hover) {
-    :global(.pressable:hover) .face {
-      background: color-mix(in srgb, currentColor 8%, transparent);
-    }
   }
 
   .face {

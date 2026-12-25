@@ -29,8 +29,8 @@
     fullWidth?: boolean;
     onPress?: (() => void) | undefined;
     describedby?: string | undefined;
-    /** Shown before the label in place of the icon (the hold ring). */
-    lead?: Snippet | undefined;
+    /** Drawn in the button's shape behind the label (the hold fill). */
+    progress?: Snippet | undefined;
     /** Written to `data-state`, for styling and tests. */
     state?: string | undefined;
     element?: HTMLButtonElement | undefined;
@@ -48,7 +48,7 @@
     fullWidth = false,
     onPress,
     describedby,
-    lead,
+    progress,
     state,
     element = $bindable(),
   }: Props = $props();
@@ -69,21 +69,33 @@
   <Pressable
     bind:element
     radius="inherit"
+    morph
     {disabled}
     {disabledReason}
     busy={loading}
     {describedby}
     {onPress}
   >
-    <span class="content">
-      {#if loading}
-        <span class="spinner" aria-hidden="true"></span>
-      {:else if lead !== undefined}
-        {@render lead()}
-      {:else if icon !== undefined}
-        <Icon name={icon} size="md" />
+    {#if progress !== undefined}
+      <span class="progress" aria-hidden="true">{@render progress()}</span>
+    {/if}
+    <!-- Busy never changes the size: the spinner takes the icon's slot, or,
+         without an icon, sits over the label, which turns transparent (it
+         stays the accessible name). -->
+    <span class="content" data-busy={loading || undefined} data-icon={icon !== undefined || undefined}>
+      {#if icon !== undefined}
+        <span class="slot" aria-hidden="true">
+          {#if loading}
+            <span class="spinner"></span>
+          {:else}
+            <Icon name={icon} size="md" />
+          {/if}
+        </span>
       {/if}
       <Text msg={label} role="button" tone="inherit" />
+      {#if loading && icon === undefined}
+        <span class="over" aria-hidden="true"><span class="spinner"></span></span>
+      {/if}
     </span>
   </Pressable>
 </span>
@@ -97,12 +109,16 @@
     --wp-button-pad: var(--wp-space-400);
     --wp-pressable-bg: var(--wp-button-bg);
     --wp-pressable-fg: var(--wp-button-fg);
+    /* The state layer goes under the label (Pressable isolates). */
+    --wp-state-layer-z: -1;
     position: relative;
     display: inline-grid;
+    /* The column may shrink below the label, so a long label ellipsises
+       instead of pushing the button out of its container. */
+    grid-template-columns: minmax(0, 1fr);
     box-sizing: border-box;
     max-inline-size: 100%;
     border-radius: var(--wp-radius-button);
-    transition: border-radius var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
   }
 
   .wp-button[data-full] {
@@ -120,11 +136,6 @@
     pointer-events: none;
   }
 
-  /* Shape morph while pressed (Android and iOS looks; the tokens match on web). */
-  .wp-button:has(:global(.pressable:active:not(:disabled, [aria-disabled="true"]))) {
-    border-radius: var(--wp-radius-button-pressed);
-  }
-
   .wp-button[data-size="lg"] {
     --wp-button-min: var(--wp-size-target-primary);
     --wp-button-pad: var(--wp-space-500);
@@ -135,6 +146,19 @@
     --wp-button-pad: var(--wp-space-600);
   }
 
+  /* A fill that takes the button's shape and stays behind the label. */
+  .progress {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* One line, as M3 and HIG buttons are. The layout gives a button the room
+     its label needs; if it still runs out, the label ends in an ellipsis. The
+     full label stays in the DOM, so it is still the accessible name. */
   .content {
     display: inline-flex;
     flex: 1;
@@ -142,10 +166,52 @@
     justify-content: center;
     gap: var(--wp-space-200);
     box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: nowrap;
     min-block-size: var(--wp-button-min);
     padding-block: var(--wp-space-100);
     padding-inline: var(--wp-button-pad);
     text-align: center;
+  }
+
+  .content > :global(.text) {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .slot {
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--wp-size-icon-md);
+    block-size: var(--wp-size-icon-md);
+  }
+
+  .content[data-busy]:not([data-icon]) > :global(.text) {
+    opacity: 0;
+  }
+
+  /* Over the label, in the Pressable's box (it is positioned). */
+  .over {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  .content > :global(*) {
+    flex: none;
+  }
+
+  .content > :global(.text) {
+    flex: 0 1 auto;
+  }
+
+  /* Busy keeps the button's own colours: the spinner says it is working. A
+     faded fill would read as disabled. */
+  .wp-button :global(.pressable[aria-busy="true"]) {
+    opacity: 1;
   }
 
   .wp-button[data-end] .content {
@@ -156,6 +222,15 @@
   .wp-button[data-variant="primary"] {
     --wp-button-bg: var(--wp-accent-solid);
     --wp-button-fg: var(--wp-on-accent-solid);
+  }
+
+  /* A filled button on the web darkens on hover and press: the overlay is
+     black, not the (light) text colour, which would lighten it. */
+  .wp-button[data-look="web"][data-variant="primary"],
+  .wp-button[data-look="web"][data-variant="destructive"] {
+    --wp-state-layer-color: var(--wp-ref-black);
+    --wp-state-hover: 0.16;
+    --wp-state-press: 0.26;
   }
 
   /* iOS tinted, Android tonal. */
@@ -186,9 +261,10 @@
     --wp-button-fg: var(--wp-sys-status-pending-urgent-on-solid);
   }
 
-  /* Disabled */
+  /* Disabled: a faint wash of the text colour, so it reads as a quiet
+     container on any surface (a sunken fill is a hole in the dark theme). */
   .wp-button[data-disabled] {
-    --wp-button-bg: var(--wp-sys-surface-sunken);
+    --wp-button-bg: color-mix(in srgb, var(--wp-sys-text-primary) 10%, transparent);
     --wp-button-edge: transparent;
   }
 
@@ -205,8 +281,8 @@
   .spinner {
     flex: none;
     box-sizing: border-box;
-    inline-size: var(--wp-size-icon-sm);
-    block-size: var(--wp-size-icon-sm);
+    inline-size: calc(var(--wp-size-icon-md) - 4px);
+    block-size: calc(var(--wp-size-icon-md) - 4px);
     border: 2px solid currentColor;
     border-inline-end-color: transparent;
     border-radius: 50%;

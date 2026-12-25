@@ -3,7 +3,7 @@
   import { fixtureMessages } from "@jetlag/fixtures/messages";
   import { controlMessages } from "@jetlag/fixtures/controls-messages";
   import Counted from "../harness/Counted.svelte";
-  import Grid from "../foundations/Grid.svelte";
+  import Inline from "../foundations/Inline.svelte";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
   import { BUTTON_SIZES, BUTTON_VARIANTS, CONFIRM_MODES } from "./button.ts";
@@ -38,12 +38,12 @@
   {/snippet}
 </Story>
 
-<!-- Every variant in every state, and the sizes. The visual baseline. -->
+<!-- Every variant in every state, and the sizes. Buttons keep their own width and wrap onto new rows; labels are one line. The long German label is a full-width button. The visual baseline. -->
 <Story name="Matrix">
   {#snippet template()}
     <Stack gap="500">
       {#each BUTTON_VARIANTS as variant (variant)}
-        <Grid columns={2} gap="200">
+        <Inline gap="200" align="center">
           <Button {variant} label={fixtureMessages.action.ask} onPress={() => {}} />
           <Button {variant} icon="category.photo" label={fixtureMessages.action.share} onPress={() => {}} />
           <Button {variant} loading label={fixtureMessages.action.ask} onPress={() => {}} />
@@ -56,14 +56,14 @@
             onPress={() => {}}
           />
           <Button {variant} icon="card.curse" iconPosition="end" label={fixtureMessages.action.share} onPress={() => {}} />
-        </Grid>
+        </Inline>
       {/each}
       <Stack gap="200" align="start">
         {#each BUTTON_SIZES as size (size)}
           <Button {size} label={fixtureMessages.action.ask} onPress={() => {}} />
         {/each}
         <Button fullWidth label={fixtureMessages.action.ask} onPress={() => {}} />
-        <Button label={fixtureMessages.action.long} onPress={() => {}} />
+        <Button fullWidth label={fixtureMessages.action.long} onPress={() => {}} />
       </Stack>
     </Stack>
   {/snippet}

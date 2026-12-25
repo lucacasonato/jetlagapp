@@ -51,6 +51,20 @@
   {/snippet}
 </Story>
 
+<!-- Off and on, in every variant: they must not be mistaken for each other or for hover. -->
+<Story name="Toggle states">
+  {#snippet template()}
+    <Grid columns={4} gap="400">
+      {#each VARIANTS as variant (variant)}
+        <Stack gap="200" align="start">
+          <IconButton {variant} selected={false} icon="card.powerup" label={fixtureMessages.icon.powerup} onPress={() => {}} />
+          <IconButton {variant} selected icon="card.powerup" label={fixtureMessages.icon.powerup} onPress={() => {}} />
+        </Stack>
+      {/each}
+    </Grid>
+  {/snippet}
+</Story>
+
 <!-- A toggle: `selected` is the state. -->
 <Story name="Toggle">
   {#snippet template()}

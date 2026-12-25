@@ -4,10 +4,16 @@
   focus (Escape hides it). With `selected` it is a toggle button. Variants:
   standard (no container), filled, tonal and outlined. The target is 48 px
   (56 for `lg`) in every variant.
+
+  A toggle is clearly different on, off and hovered: off is quiet (plain icon,
+  or a neutral container for `filled`), on is the solid accent container with
+  the on-colour icon. Hover is a faint overlay on either, so it is never
+  mistaken for on.
 -->
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
   import { getMessagesContext } from "../context/messages.ts";
+  import { useLook } from "../context/look.ts";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import type { TextContent } from "../msg.ts";
@@ -40,6 +46,7 @@
   }: Props = $props();
 
   const messages = getMessagesContext();
+  const look = useLook();
   const name = $derived(messages.resolve(label));
   let dismissed = $state(false);
 
@@ -65,8 +72,10 @@
 
 <span
   class="wp-icon-button"
+  data-look={look.value}
   data-variant={variant}
   data-size={size}
+  data-toggle={selected !== undefined || undefined}
   data-selected={selected || undefined}
   data-disabled={disabled || undefined}
   data-dismissed={dismissed || undefined}
@@ -75,6 +84,7 @@
     bind:element
     {label}
     radius="inherit"
+    morph
     {disabled}
     {disabledReason}
     busy={loading}
@@ -95,6 +105,7 @@
     --wp-button-edge: transparent;
     --wp-pressable-bg: var(--wp-button-bg);
     --wp-pressable-fg: var(--wp-button-fg);
+    --wp-state-layer-z: -1;
     position: relative;
     display: inline-grid;
     border-radius: var(--wp-radius-pill);
@@ -128,8 +139,7 @@
     --wp-button-fg: var(--wp-on-accent-solid);
   }
 
-  .wp-icon-button[data-variant="tonal"],
-  .wp-icon-button[data-variant="standard"][data-selected] {
+  .wp-icon-button[data-variant="tonal"] {
     --wp-button-bg: var(--wp-accent-container);
     --wp-button-fg: var(--wp-on-accent-container);
   }
@@ -138,15 +148,33 @@
     --wp-button-edge: var(--wp-sys-border-default);
   }
 
-  .wp-icon-button[data-variant="outlined"][data-selected] {
-    --wp-button-bg: var(--wp-accent-container);
-    --wp-button-fg: var(--wp-on-accent-container);
+  /* A toggle: off is quiet, on is the solid accent container. The toggle's
+     state is its container, so the state layer adds nothing for it. */
+  .wp-icon-button[data-toggle] {
+    --wp-state-selected: 0;
+  }
+
+  .wp-icon-button[data-toggle][data-variant="standard"] {
+    --wp-button-fg: var(--wp-sys-text-secondary);
+  }
+
+  .wp-icon-button[data-toggle][data-variant="filled"] {
+    --wp-button-bg: var(--wp-sys-surface-sunken);
+    --wp-button-fg: var(--wp-sys-text-primary);
+  }
+
+  .wp-icon-button[data-toggle][data-selected] {
+    --wp-button-bg: var(--wp-accent-solid);
+    --wp-button-fg: var(--wp-on-accent-solid);
     --wp-button-edge: transparent;
   }
 
-  /* A toggle that is on already shows its state with the container. */
-  .wp-icon-button[data-selected] :global(.pressable[aria-pressed="true"])::after {
-    opacity: 0;
+  /* A solid container darkens on the web, as a filled Button does. */
+  .wp-icon-button[data-look="web"][data-variant="filled"]:not([data-toggle]),
+  .wp-icon-button[data-look="web"][data-toggle][data-selected] {
+    --wp-state-layer-color: var(--wp-ref-black);
+    --wp-state-hover: 0.16;
+    --wp-state-press: 0.26;
   }
 
   .wp-icon-button[data-disabled] {
@@ -156,7 +184,7 @@
 
   .wp-icon-button[data-disabled][data-variant="filled"],
   .wp-icon-button[data-disabled][data-variant="tonal"] {
-    --wp-button-bg: var(--wp-sys-surface-sunken);
+    --wp-button-bg: color-mix(in srgb, var(--wp-sys-text-primary) 10%, transparent);
   }
 
   .tooltip {

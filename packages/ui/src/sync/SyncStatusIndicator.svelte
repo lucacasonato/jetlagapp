@@ -101,7 +101,7 @@
     <span aria-hidden="true">{@render face()}</span>
   </span>
 {:else}
-  <Pressable {onPress} label={name} radius="pill">
+  <Pressable {onPress} label={name} radius="pill" hitSlop="outset">
     <span aria-hidden="true">{@render face()}</span>
   </Pressable>
 {/if}

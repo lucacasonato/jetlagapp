@@ -6,18 +6,22 @@ build on it. It draws no background of its own.
 ## Props
 
 `onPress`, `label` (accessible name, for content with no text), `disabled`,
-`disabledReason`, `busy`, `pressed` (makes it a toggle), `hitSlop` (`auto` or
-`none`), `radius`, `describedby`, `element` (bindable).
+`disabledReason`, `busy`, `pressed` (makes it a toggle), `hitSlop` (`auto`,
+`outset` or `none`), `radius`, `morph` (Android corner morph, for buttons),
+`iosPress` (`dim` or `highlight`), `describedby`, `element` (bindable).
 
-A parent can set `--wp-pressable-bg` and `--wp-pressable-fg` to colour it.
+A parent can set `--wp-pressable-bg` and `--wp-pressable-fg` to colour it, and
+`--wp-state-layer-color`, `--wp-state-hover`, `--wp-state-press`,
+`--wp-state-selected` for the state layer (below).
 
 ## States
 
-Rest, hover, focus-visible, pressed (`:active`), toggled on (`aria-pressed`),
-busy, disabled, disabled with a reason.
+Rest, hover, focus-visible, pressed, toggled on (`aria-pressed`), busy,
+disabled, disabled with a reason.
 
 - Busy sets `aria-busy`, adds the default "Loading" text for assistive
-  technology (`ui.loading`) and ignores presses.
+  technology (`ui.loading`) and ignores presses. A busy or disabled control has
+  no hover, press, ripple or morph.
 - Disabled with no reason uses the native `disabled`.
 - Disabled with a `disabledReason` stays focusable (`aria-disabled`), ignores
   presses, and the reason is its description.
@@ -31,47 +35,105 @@ look too and the outer rules would leak into the inner subtree. The token
 stylesheet has a `[data-look="web"]` block for the same reason: a web subtree
 inside an iOS one resets what iOS changed.
 
-| Look    | Press feedback                                               |
-| ------- | ------------------------------------------------------------ |
-| iOS     | The whole control fades to 55%. No state layer.              |
-| Android | A ripple grows from the touch point. A state layer on hover. |
-| Web     | A state layer: 8% on hover, 12% pressed.                     |
+| Look    | Press feedback                                                        |
+| ------- | --------------------------------------------------------------------- |
+| iOS     | A soft dim while pressed (opacity 0.7). No hover, no change of shape. |
+| Android | Hover overlay, a ripple from the pointer, a spring corner morph.      |
+| Web     | A state layer: 8% on hover, 12% pressed. Filled buttons darken.       |
 
 All three keep the 3 px focus ring with a halo.
 
-### iOS fade
+## The state layer
 
-The fade starts on pointer down and is held for at least `--wp-motion-press-min`
-(100 ms), so a quick tap is seen. It ends on release. Moving the pointer off the
-control cancels it at once and no press follows.
+Pressable's feedback is the **`StateLayer`** primitive
+(`foundations/StateLayer.svelte`, controller in `state-layer.ts`). Any element
+can use it, which is how Switch, Checkbox, Radio, Segmented, Tabs, Menu,
+Accordion and list rows get the same hover, press and ripple (DS-13d/e/f).
+Pressable is its first user. Put it as the first child of the host:
+
+```svelte
+<label class="row">  <!-- position: relative; has the border-radius -->
+  <StateLayer look={look.value} inert={disabled} selected={checked} />
+  …
+</label>
+```
+
+- The layer is a `span.wp-state-layer`: `inset: 0`, `border-radius: inherit`,
+  `overflow: hidden`, no pointer events, drawn over the host's content (so a
+  pill or chip that has a background of its own shows it). A host whose content
+  is only text and icons on its own fill (Button, IconButton, FAB) sets
+  `--wp-state-layer-z: -1`: inside Pressable's isolated stacking context the
+  layer then sits between the fill and the label, so a dark web overlay or a
+  ripple never dims the label. It fills the host's **own** box and takes its
+  shape. The host must be the drawn shape, and be positioned. A chip or pill
+  that is smaller than 48 px uses `hitSlop="outset"` (the box is the pill, the
+  hit area reaches outside it) instead of a 48 px box with a smaller pill
+  inside, which made the layer spill out of the pill.
+- Props (`StateLayerOptions`): `look`, `inert` (disabled or busy), `selected` (a
+  quiet overlay for a toggle that is on), `ripple`, `morph`, `shape` (the
+  element that owns the radius), `ios` (`dim` or `highlight`), `focus` (an
+  overlay on `:focus-visible`), `keys` (Enter and Space by default). The
+  controller is `createStateLayer(host, hooks, options)` with `update` and
+  `destroy`, for a component that wants to draw the layer itself.
+- Hover uses pointer events and ignores touch, so it is never stuck after a tap.
+  Press starts on pointer down (or a key) and is shown for at least
+  `--wp-motion-press-min` (100 ms), so a quick tap is seen. Moving off the host
+  cancels the press.
+- The overlay is `currentColor`. A host sets `--wp-state-layer-color` (a filled
+  web button uses `--wp-ref-black`, so hover darkens it) and the opacities
+  `--wp-state-hover`, `--wp-state-press`, `--wp-state-focus`,
+  `--wp-state-selected`.
+- Hover, press, focus and ripple use `opacity` and `transform` only
+  (compositor). The corner morph is the one property that has to change shape.
+- It writes `data-held` on the host while a press is shown.
+
+### iOS dim
+
+On pointer down the host fades to 0.7 (not the old 55%) and back, kept for at
+least the minimum press time. The shape never changes. `ios: "highlight"` is for
+rows: a grey overlay instead of a fade.
 
 ### Android ripple
 
-- One `span.wp-ripple` is created per press, in a layer that is clipped by the
-  control's radius (`overflow: hidden`). The layer is a child of the button, so
-  the focus ring, an outline of the button, is not clipped.
-- It starts at the pointer, in the control's own coordinates. Enter and Space
-  start it from the centre. It is sized to reach the farthest corner.
-- It is animated with the Web Animations API on `transform` (a translation and a
-  scale) and `opacity` only, so it runs on the compositor.
+- One `span.wp-ripple` per press, in the layer. It is laid out at its final size
+  (a circle reaching the farthest corner) and only **scaled** from 0.1 to 1, so
+  the browser rasterises it once and the animation is a compositor transform.
+  The fade is `opacity`. (The first version moved and scaled a 200 px circle,
+  which was re-rasterised and looked choppy.)
+- It starts at the pointer; Enter and Space start it from the centre.
 - It expands for at least `--wp-motion-ripple-expand` (450 ms, ease
-  `cubic-bezier(0.2, 0, 0, 1)`). It fades over `--wp-motion-ripple-fade` (150
-  ms) once the expansion is over **and** the press has ended (pointer up,
-  cancel, leave, key up, blur). A quick tap shows a complete ripple. It does not
-  depend on `:active`. Several presses make several ripples.
-- Reduced motion (the theme's `motion` or `prefers-reduced-motion`): no ripple.
-  The state layer still changes.
+  `cubic-bezier(0.2, 0, 0, 1)`) and fades over `--wp-motion-ripple-fade` (150
+  ms) once the expansion is over **and** the press has ended. Several presses
+  make several ripples.
+- It is clipped to the host's real shape: a rectangle, a chip or a pill.
+- The press overlay stays at the hover level while the ripple runs.
+- Reduced motion: no ripple, and the overlay goes to the press level.
+
+### Android corner morph
+
+For buttons (`morph`). While pressed, the shape's corners go from the
+**measured** radius (half the height for a pill, never the 9999px token) to
+`--wp-radius-button-pressed`, and back on release, on a spring (the
+`--wp-motion-spring-default-*` tokens sampled into a `linear()` easing, see
+`spring.ts`). It starts on pointer down, so the first tap morphs as well as the
+later ones, and a quick tap keeps the pressed shape for the minimum press time.
+The shape owner is the element that has the radius: the parent when the
+Pressable's `radius` is `inherit`. A parent can turn it off with
+`--wp-press-morph: none` (connected button groups). No morph with reduced
+motion. iOS and the web do not change shape.
 
 ## Target size
 
 The box is at least `--wp-size-target-min` (48, 64 in glove density). A consumer
-that makes the box smaller keeps a 48 px hit area through `hitSlop="auto"`.
+that makes the box smaller keeps a 48 px hit area through `hitSlop="auto"` (box
+at least 48) or `hitSlop="outset"` (the box is the content, the hit area is a
+pseudo-element that reaches out).
 
 ## Motion and haptics
 
-State changes use `--wp-motion-duration-fast`; reduced motion makes them
-instant. Haptics are not part of this task (TODO when the haptics service
-lands).
+State changes use `--wp-motion-duration-fast`; reduced motion makes the ripple
+and the morph go away. Haptics are not part of this task (TODO when the haptics
+service lands).
 
 ## Accessibility
 
