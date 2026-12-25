@@ -1,13 +1,15 @@
 # Native navigation chrome (NAT-03; 05 §1.4, 04 §3.5): the iOS tab bar, Android
 # back, and the native alert, menu, sheet and date picker. It needs the
 # navigation check page, which a build includes with `JETLAG_NAV_CHECK=1`
-# (apps/native/placeholder/nav-check.ts); without it every step is skipped.
+# (apps/native/placeholder/nav-check.ts).
 #
-# Not run yet: Maestro isn't installed on the machine this was written on. The
-# same behaviour is checked on iOS by `apps/ios/App/UITests/NavChromeUITests.swift`
-# (`xcodebuild test -scheme AppUITests`) and on Android by driving the emulator
-# with `adb input` and `uiautomator dump` (see apps/native/README.md).
-# TODO(NAT-03 follow-up): run this flow once CI installs a pinned Maestro.
+# CI runs it on an Android emulator (.github/workflows/native-nav.yml) against
+# a build with `JETLAG_NAV_CHECK=1`. It lives in its own folder so that
+# `maestro test tools/e2e/maestro` (the e2e suites, which build without the
+# check page) does not pick it up. The iOS steps are not run in CI: the same
+# behaviour is checked there by `apps/ios/App/UITests/NavChromeUITests.swift`
+# (`xcodebuild test -scheme AppUITests`).
+# Not run on the machine it was written on: Maestro isn't installed there.
 appId: dev.lcas.jetlagapp
 ---
 - launchApp:
@@ -27,13 +29,20 @@ appId: dev.lcas.jetlagapp
       - tapOn: "OK"
       - assertVisible: "last: alert ok"
       - tapOn: "Alert"
-      - tapOn: "Cancel"
+      # Android's AppCompat dialogs show the button text in capitals.
+      - tapOn: "Cancel|CANCEL"
       - assertVisible: "last: alert cancel"
       - tapOn: "Menu"
       - tapOn: "Review"
       - assertVisible: "last: menu review"
       - tapOn: "Date picker"
+      # iOS: one sheet. Android: the date dialog, then the time dialog.
       - tapOn: "Done|OK"
+      - runFlow:
+          when:
+            platform: Android
+          commands:
+            - tapOn: "OK"
       - assertVisible: "last: date 2026-12-24T09:00:00\\+01:00\\[Europe/Paris\\]"
 
 # iOS: the native tab bar drives the page.
@@ -64,10 +73,13 @@ appId: dev.lcas.jetlagapp
       platform: Android
       visible: "caps: .*nav.back.v1.*"
     commands:
+      - assertVisible: "back handled: false"
       - tapOn: "Push screen"
       - assertVisible: "depth: 1"
+      - assertVisible: "back handled: true"
       - back
       - assertVisible: "depth: 0"
+      - assertVisible: "back handled: false"
       - assertVisible: "last: back.*handled"
       - back
       # Nothing was left to pop: the app went to the background.

@@ -134,6 +134,14 @@ export interface JetlagBridge {
      * committed `backCommit`), so the app moves to the background.
      */
     exitApp(): void;
+    /**
+     * Android: whether the web layer would take a back request now (an open
+     * overlay, or a screen or handler that wants it). The shell takes back
+     * events only while this is `true`; otherwise the system handles back, so
+     * its back-to-home animation plays at the root. Starts `false`. Send it
+     * again whenever the answer changes.
+     */
+    setBackHandled(handled: boolean): void;
   };
 
   /** Native chrome. Text is rendered natively from message keys. */

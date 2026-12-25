@@ -23,7 +23,19 @@ public class MainActivity extends BridgeActivity {
         // Serves offline map packs to the page (05 §4.6.6); everything else is Capacitor's.
         getBridge().setWebViewClient(new PackWebViewClient(getBridge(), new PackStore(this)));
         EdgeToEdge.enable(this);
-        getOnBackPressedDispatcher().addCallback(this, new WebBackCallback());
+        webBack = new WebBackCallback();
+        getOnBackPressedDispatcher().addCallback(this, webBack);
+    }
+
+    private WebBackCallback webBack;
+
+    /**
+     * The page says whether it would take a back request (`nav.setBackHandled`). The
+     * callback is on only then: with it off, the system handles back, and plays its
+     * back-to-home animation at the root. Off until the page says otherwise.
+     */
+    public void setWebBackHandled(boolean handled) {
+        if (webBack != null) webBack.setEnabled(handled);
     }
 
     private JetlagBridgePlugin bridgePlugin() {
@@ -35,14 +47,15 @@ public class MainActivity extends BridgeActivity {
      * Back goes to the web router (05 §1.4): the three-button back as one event, the
      * predictive gesture (API 34+, or 33 with the developer option) as progress,
      * commit and cancel. Registered after Capacitor's own callback, so it runs first.
-     * While the page has no listener (before it starts, or a page without the
-     * bridge) the system does what it always did.
+     * The callback is disabled until the page reports that it would take back
+     * (`setWebBackHandled`), so before it starts, with a page without the bridge, and
+     * at the root of the app the system does what it always did.
      */
     private class WebBackCallback extends OnBackPressedCallback {
         private boolean gesture = false;
 
         WebBackCallback() {
-            super(true);
+            super(false);
         }
 
         private JetlagBridgePlugin listening() {

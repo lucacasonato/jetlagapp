@@ -1,0 +1,201 @@
+name: Native navigation
+
+# The navigation chrome checks (NAT-03) on a real simulator and a real
+# emulator, against a build that includes the navigation check page
+# (`JETLAG_NAV_CHECK=1`, apps/native/placeholder/nav-check.ts):
+#
+#   iOS      the XCUITests in apps/ios/App/UITests (scheme AppUITests), on a
+#            macOS runner.
+#   Android  the Maestro flow tools/e2e/maestro/nav-check/nav.yaml, on an
+#            emulator with KVM on a Linux runner.
+#
+# These are the slowest checks in the repository, and macOS minutes cost ten
+# times Linux minutes (the account has hit its spend limit before), so they do
+# not run on every native pull request (that is native.yml: the builds and the
+# unit tests), and not on pushes to main. They run when
+#   - a pull request touches the files that make the navigation chrome (the
+#     short list under `pull_request`), or
+#   - every Monday early UTC, on main, or
+#   - someone starts the workflow on a branch (Actions, "Run workflow"), for a
+#     pull request that changes a shell in some other way.
+# The Maestro flow's iOS steps do not run here: the XCUITests check the same
+# behaviour on iOS, and Maestro's iOS driver would add a second simulator run.
+on:
+  pull_request:
+    paths:
+      - "apps/ios/App/App/Nav/**"
+      - "apps/ios/App/App/Bridge/**"
+      - "apps/ios/App/UITests/**"
+      - "apps/ios/App/App.xcodeproj/**"
+      - "apps/android/app/src/main/java/dev/lcas/jetlagapp/MainActivity.java"
+      - "apps/android/app/src/main/java/dev/lcas/jetlagapp/bridge/JetlagBridgePlugin.kt"
+      - "apps/android/app/src/main/java/dev/lcas/jetlagapp/bridge/ui/**"
+      - "apps/android/app/src/main/AndroidManifest.xml"
+      - "apps/native/placeholder/nav-check.ts"
+      - "apps/native/vite.config.ts"
+      - "tools/e2e/maestro/nav-check/**"
+      - ".github/actions/setup-maestro/**"
+      - ".github/workflows/native-nav.yml"
+  # Monday early UTC, on main: catches what the pull request filter above
+  # does not cover. No push trigger: the account's spend limit.
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-nav-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS XCUITests (simulator)
+    runs-on: macos-26
+    # About 20 minutes when it runs: dependencies 2, the Debug build 10 to 12
+    # (SwiftPM cached), the tests 5 (build of the test target, boot, seven
+    # tests of about 12 seconds each).
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: pnpm install --frozen-lockfile
+      - name: Cache SwiftPM
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 3
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('apps/ios/App/CapApp-SPM/Package.swift') }}
+      # The page of the navigation check replaces the placeholder page in this
+      # build. It is a CI build and is never shipped.
+      - name: Build (Debug, simulator, navigation check)
+        timeout-minutes: 20
+        env:
+          JETLAG_NAV_CHECK: "1"
+        run: pnpm native:build:ios Debug
+      - name: XCUITests
+        timeout-minutes: 12
+        run: |
+          cd apps/ios/App
+          xcodebuild test -project App.xcodeproj -scheme AppUITests \
+            -destination "id=$(../../native/scripts/ci-ios-simulator.sh)" \
+            -derivedDataPath ../build -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/AppUITests.xcresult" \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual
+      - name: Upload the result bundle
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
+        with:
+          name: ios-xcuitest-result
+          path: ${{ runner.temp }}/AppUITests.xcresult
+          if-no-files-found: ignore
+
+  android:
+    name: Android Maestro (emulator)
+    runs-on: ubuntu-latest
+    # About 15 minutes: dependencies 2, the debug build 5 (Gradle cached), the
+    # emulator 3 from a cached snapshot (8 on a cold cache), the flow 2.
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm java
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: pnpm install --frozen-lockfile
+      # Same cache as native.yml, so a run of either warms the other.
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 3
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/android/**/*.gradle', 'apps/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: Build (debug, navigation check)
+        timeout-minutes: 15
+        env:
+          JETLAG_NAV_CHECK: "1"
+        run: pnpm native:build:android assembleDebug
+      - name: Set up Maestro
+        uses: ./.github/actions/setup-maestro
+        timeout-minutes: 7
+      - name: Enable KVM
+        timeout-minutes: 2
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The AVD and its snapshot are cached, which makes the emulator start in
+      # seconds. A cache miss creates them once in the next step.
+      - name: Cache the AVD
+        id: avd-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 3
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api34-x86_64-${{ runner.os }}-v2
+      - name: Create the AVD and its snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        timeout-minutes: 15
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          # The default profile is a 320x480 screen, which is not what the flow
+          # was written against.
+          profile: pixel_6
+          ram-size: 3072M
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated the AVD snapshot"
+      # Predictive back is on (the manifest sets enableOnBackInvokedCallback),
+      # which API 34 honours with the three-button navigation too.
+      - name: Maestro flow (nav-check)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        timeout-minutes: 15
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          # The default profile is a 320x480 screen, which is not what the flow
+          # was written against.
+          profile: pixel_6
+          ram-size: 3072M
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
+            mkdir -p .local/nav-maestro
+            maestro test --format=junit --output=.local/nav-maestro/report.xml --debug-output=.local/nav-maestro/debug tools/e2e/maestro/nav-check/nav.yaml || { adb exec-out screencap -p > .local/nav-maestro/failure.png; adb logcat -d -v threadtime > .local/nav-maestro/logcat.txt; exit 1; }
+      - name: Upload Maestro output
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
+        with:
+          name: android-maestro-nav
+          path: .local/nav-maestro
+          include-hidden-files: true
+          if-no-files-found: ignore

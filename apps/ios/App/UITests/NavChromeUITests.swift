@@ -3,7 +3,7 @@ import XCTest
 /// NAT-03: the native tab bar, alert, sheet, menu, picker and share sheet,
 /// driven through the page of the navigation check. Build the app with
 /// `JETLAG_NAV_CHECK=1 pnpm native:build:ios` first. The same behaviour is in
-/// `tools/e2e/maestro/nav.yaml` for machines that have Maestro.
+/// `tools/e2e/maestro/nav-check/nav.yaml`, which CI runs on Android.
 @MainActor
 final class NavChromeUITests: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "dev.lcas.jetlagapp")

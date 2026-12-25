@@ -12,7 +12,11 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { type BackResult, registerBackHandler } from "./back.ts";
+  import {
+    type BackResult,
+    refreshBackWanted,
+    registerBackHandler,
+  } from "./back.ts";
 
   interface Props {
     onBack: () => BackResult;
@@ -23,5 +27,15 @@
 
   // Registered once, so its place in the order stays where it was mounted.
   // The props are read when a back request arrives.
-  onMount(() => registerBackHandler(() => (enabled ? onBack() : "default")));
+  // A disabled handler does not make the shell send back requests.
+  onMount(() =>
+    registerBackHandler(
+      () => (enabled ? onBack() : "default"),
+      () => enabled,
+    )
+  );
+  $effect(() => {
+    void enabled;
+    refreshBackWanted();
+  });
 </script>

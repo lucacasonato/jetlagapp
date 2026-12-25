@@ -22,31 +22,94 @@
 // `popstate` (`beforeNavigate`) and cancels the navigation when it returns
 // `handled`.
 
-import { dismissTopLayer, hasDismissibleLayer } from "../overlays/layers.ts";
+import {
+  dismissTopLayer,
+  hasDismissibleLayer,
+  onLayersChange,
+} from "../overlays/layers.ts";
 
 export type BackResult = "handled" | "default";
 
 export type BackHandlerFn = () => BackResult;
 
-const handlers: BackHandlerFn[] = [];
+interface Entry {
+  readonly handler: BackHandlerFn;
+  /** Whether the handler would take a back request right now. */
+  readonly wants: () => boolean;
+}
 
-/** Adds a handler on top. Returns the function that removes it. */
-export function registerBackHandler(handler: BackHandlerFn): () => void {
-  handlers.push(handler);
+const handlers: Entry[] = [];
+
+/**
+ * Adds a handler on top. Returns the function that removes it.
+ *
+ * `wants` says whether the handler would take a back request now, without
+ * running it. The shell uses it to know if it should send back requests at
+ * all (`subscribeBackWanted`). Call `refreshBackWanted()` when its answer
+ * changes. Without it, a handler always counts as wanting back.
+ */
+export function registerBackHandler(
+  handler: BackHandlerFn,
+  wants: () => boolean = () => true,
+): () => void {
+  const entry: Entry = { handler, wants };
+  handlers.push(entry);
+  refreshBackWanted();
   return () => {
-    const index = handlers.lastIndexOf(handler);
+    const index = handlers.lastIndexOf(entry);
     if (index >= 0) handlers.splice(index, 1);
+    refreshBackWanted();
   };
 }
 
 /** Asks the registered handlers only, top first. */
 export function runBackHandlers(): BackResult {
   // A handler may remove itself or others while running.
-  for (const handler of [...handlers].reverse()) {
-    if (handlers.includes(handler) && handler() === "handled") return "handled";
+  for (const entry of [...handlers].reverse()) {
+    if (handlers.includes(entry) && entry.handler() === "handled") {
+      return "handled";
+    }
   }
   return "default";
 }
+
+/**
+ * True when a back request would be taken: an overlay layer would close, or
+ * a registered handler wants it. False means `handleBack()` would do nothing,
+ * and the system may handle back itself.
+ */
+export function wantsBack(): boolean {
+  return hasDismissibleLayer() || handlers.some((entry) => entry.wants());
+}
+
+const wantedListeners = new Set<(wanted: boolean) => void>();
+let lastWanted = false;
+
+/** Tells the subscribers again if `wantsBack()` changed. */
+export function refreshBackWanted(): void {
+  const wanted = wantsBack();
+  if (wanted === lastWanted) return;
+  lastWanted = wanted;
+  for (const listener of [...wantedListeners]) listener(wanted);
+}
+
+/**
+ * Calls `listener` with the current answer of `wantsBack()` and again each
+ * time it changes. Returns the function that stops it.
+ */
+export function subscribeBackWanted(
+  listener: (wanted: boolean) => void,
+): () => void {
+  wantedListeners.add(listener);
+  lastWanted = wantsBack();
+  listener(lastWanted);
+  return () => {
+    wantedListeners.delete(listener);
+  };
+}
+
+// Layers open and close without a handler registering.
+onLayersChange(refreshBackWanted);
 
 /** A back request: overlay layers first, then the handlers. */
 export function handleBack(): BackResult {

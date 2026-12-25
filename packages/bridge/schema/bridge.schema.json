@@ -2395,6 +2395,16 @@
       "params": [],
       "result": null
     },
+    "nav.setBackHandled": {
+      "capability": "nav.back.v1",
+      "fireAndForget": true,
+      "params": [
+        {
+          "type": "boolean"
+        }
+      ],
+      "result": null
+    },
     "ui.alert": {
       "capability": "ui.native.v1",
       "fireAndForget": false,

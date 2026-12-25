@@ -2,7 +2,7 @@
 // navigation chrome (NAT-03) for the E2E flows: the iOS tab bar, Android back
 // (plain and predictive), and the native alert, menu, sheet, picker and share
 // sheet. Built in with `JETLAG_NAV_CHECK=1`. Every result is a line of text on
-// the page that the flows read (`tools/e2e/maestro/nav.yaml`, the iOS UI test).
+// the page that the flows read (`tools/e2e/maestro/nav-check/nav.yaml`, the iOS UI test).
 import type { JetlagBridge, NativeTab } from "@jetlag/bridge";
 
 const tabs: NativeTab[] = [
@@ -56,12 +56,19 @@ export function runNavCheck(bridge: JetlagBridge, say: (line: string) => void) {
   const lines = {
     tab: el("p", { id: "nav-tab" }, "tab: none"),
     depth: el("p", { id: "nav-depth" }, "depth: 0"),
+    handled: el("p", { id: "nav-handled" }, "back handled: false"),
     last: el("p", { id: "nav-last" }, "last: none"),
     inset: el("p", { id: "nav-inset" }, "inset: ?"),
   };
   const marker = el("div", { id: "nav-check-marker" }, "above the bar");
   document.body.append(marker);
-  root.append(lines.tab, lines.depth, lines.last, lines.inset);
+  root.append(
+    lines.tab,
+    lines.depth,
+    lines.handled,
+    lines.last,
+    lines.inset,
+  );
 
   const report = (text: string) => {
     lines.last.textContent = `last: ${text}`;
@@ -126,6 +133,11 @@ export function runNavCheck(bridge: JetlagBridge, say: (line: string) => void) {
   const setDepth = (n: number) => {
     depth = n;
     lines.depth.textContent = `depth: ${n}`;
+    // The page takes back only while a screen is pushed; at the root the
+    // system's back-to-home animation plays.
+    const handled = n > 0;
+    lines.handled.textContent = `back handled: ${handled}`;
+    if (caps.has("nav.back.v1")) bridge.nav.setBackHandled(handled);
   };
   button("Push screen", () => setDepth(depth + 1));
   if (caps.has("nav.back.v1")) {
