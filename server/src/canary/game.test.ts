@@ -296,6 +296,17 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
     // -- the search ---------------------------------------------------------
     assertEquals(findLeaks(w.observations, canaries), []);
 
+    // Logs go to nobody in the game, so no canary may be in them at all: no
+    // coordinates, addresses or station ids (05 §13, "log-scan test").
+    assert(w.logs.length > 0, "the server logged nothing");
+    for (const line of w.logs) {
+      for (const canary of canaries) {
+        for (const needle of canary.needles) {
+          assert(!line.includes(needle), `log line holds ${canary.id}`);
+        }
+      }
+    }
+
     // -- the controls: the search can see what it looks for -----------------
     // Every channel carried something to seekers and to the hider team.
     const count = (channel: string, users: readonly string[]) =>

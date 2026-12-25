@@ -140,6 +140,8 @@ export interface WorldOptions {
 export class World {
   readonly sim = new SimTime(Temporal.Instant.from("2026-12-23T10:00:00Z"));
   readonly observations: Observation[] = [];
+  /** Every log line the server parts wrote, searched for canaries too. */
+  readonly logs: string[] = [];
   /** `type`, `type#<run>` and `game_ended`, from the committed events. */
   readonly facts = new Set<string>();
   readonly conditions = new FakeConditions();
@@ -175,6 +177,11 @@ export class World {
 
   async #build(options: WorldOptions): Promise<void> {
     const { sim } = this;
+    const logger = new Logger({
+      clock: sim.clock,
+      level: "debug",
+      sink: (line) => this.logs.push(line),
+    });
     const config = testGameConfig();
     const storage = openTestStorage(":memory:", [GAME]);
     this.storage = storage;
@@ -258,6 +265,7 @@ export class World {
       clock: sim.clock,
       scheduler: sim.scheduler,
       definition,
+      logger,
     });
     await this.runtime.start();
 
@@ -277,6 +285,7 @@ export class World {
       games,
       members: membersByName,
       streams: this.streams,
+      logger,
       heartbeat: Temporal.Duration.from({ hours: 24 * 365 }),
       locations: { ingest: () => Promise.resolve({ ok: true }) },
     });
@@ -304,6 +313,7 @@ export class World {
       clock: sim.clock,
       scheduler: new SimScheduler(sim.clock),
       userOf,
+      logger,
     });
     this.pushService.attach(actor, (s) => s.play.game);
 
@@ -341,7 +351,7 @@ export class World {
       },
     };
     this.app = createApp({
-      logger: new Logger({ clock: sim.clock, sink: () => {} }),
+      logger,
       realtime: { gateway: this.gateway, catchup: this.catchup },
       api: { clock: sim.clock, authenticator, media: this.media },
     });
