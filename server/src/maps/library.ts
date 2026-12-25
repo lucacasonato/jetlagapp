@@ -307,6 +307,15 @@ export class MapLibrary {
     return row === undefined ? null : versionOf(row);
   }
 
+  /** A published version of a map by its number. Previews have none. */
+  versionByNumber(mapId: string, number: number): VersionRecord | null {
+    const row = this.#db.prepare(
+      `SELECT * FROM player_map_versions
+       WHERE map_id = ? AND version = ? AND lifecycle <> 'preview'`,
+    ).get(mapId, number) as VersionRow | undefined;
+    return row === undefined ? null : versionOf(row);
+  }
+
   /** Published versions of a map, newest first. Previews are not listed. */
   versions(
     mapId: string,

@@ -23,6 +23,9 @@ const authorPolicy = {
 /** The most targets one action may name or select. */
 export const MAX_CURATION_TARGETS = 5_000;
 
+/** The most stations a result names, however many a bulk action touches. */
+export const MAX_CURATION_PREVIEW = 200;
+
 export const CURATION_STATUSES = [
   "included",
   "queue",
@@ -83,6 +86,7 @@ export const zCurationSummary = z.object({
     merge: z.number().int().min(0),
     name: z.number().int().min(0),
   }).strict(),
+  /** Stretches of coast and bodies of water the author has not decided. */
   coastline: z.number().int().min(0),
   bodyOfWater: z.number().int().min(0),
   orphans: z.object({
@@ -155,6 +159,40 @@ export const zFeatureQuery = zPageQuery.extend({
   sort: zCurationSort.default("impact"),
 });
 
+/** What changed in a candidate since the version that is compared. */
+export const CURATION_CHANGES = [
+  "confidence",
+  "signals",
+  "tags",
+  "opening_hours",
+  "area",
+  "name",
+  "location",
+  "sources",
+] as const;
+
+export type CurationChange = (typeof CURATION_CHANGES)[number];
+
+export const zCurationNewFeature = zCurationFeature.extend({
+  /** `new`: the version does not have it. `changed`: it has it, and the source data differs. */
+  change: z.enum(["new", "changed"]),
+  /** What differs, for `changed`. Empty for `new`. */
+  changes: z.array(z.enum(CURATION_CHANGES)),
+}).strict();
+export type CurationNewFeatureView = z.infer<typeof zCurationNewFeature>;
+
+export const zNewQuery = zPageQuery.extend({
+  mapId: zMapId,
+  buildId: z.string().min(1).optional(),
+  /** The published version to compare with (its number). */
+  since: z.coerce.number().int().min(1),
+  /** One category. Omitted: every category with candidates. */
+  category: zCategory.optional(),
+  /** One tab. Omitted: every one except `outside_border`. */
+  status: zCurationStatus.optional(),
+  sort: zCurationSort.default("impact"),
+});
+
 export const zStationQuestion = z.object({
   kind: z.enum(["merge", "name"]),
   /** Source refs of the two stations (merge) or of the two names. */
@@ -177,6 +215,8 @@ export const zStationQuestion = z.object({
 
 export const zAreaItem = z.object({
   id: z.string(),
+  /** What decisions name: the id of a stretch of coast, the OSM ref of a water. */
+  ref: z.string(),
   kind: z.enum(["coastline", "body_of_water"]),
   name: z.string().nullable(),
   /** A point on it. */
@@ -187,6 +227,12 @@ export const zAreaItem = z.object({
   /** The rules include it. */
   included: z.boolean().nullable(),
   signals: z.array(z.string()),
+  /** `queue` until the author decides: then `included` or `rejected`, pending decisions counted. */
+  status: zCurationStatus,
+  /** The author's newest decision on it, when there is one. */
+  decision: zCurationDecisionRef.nullable(),
+  /** The decision is not in the build yet. */
+  pending: z.boolean(),
 }).strict();
 
 export const zOrphans = z.object({
@@ -346,6 +392,30 @@ export const zCurationAction = z.union([
   }).strict(),
   /** Takes a removal, a rename and a move of the station back. */
   z.object({ type: z.literal("station.restore"), ref: zRef }).strict(),
+  // Bulk tools (02 §1.6): one removal answer per station they pick.
+  z.object({
+    type: z.literal("station.remove_by_route"),
+    /** A route ref of a line (`osm:r123`, `gtfs:{feed}:route:{id}`). */
+    route: zRef,
+    reason: zReason,
+    note: zNote.optional(),
+  }).strict(),
+  z.object({
+    type: z.literal("station.remove_near_border"),
+    /** Stations this close to the border line, inside or outside. */
+    maxDistanceM: z.number().min(0).max(10_000),
+    reason: zReason,
+    note: zNote.optional(),
+  }).strict(),
+  z.object({
+    type: z.literal("station.remove_by_departures"),
+    /** Keeps the stations with at least this many departures on their busiest weekday. */
+    minPerDay: z.number().min(1).max(100_000),
+    /** Stations without a schedule (OSM only). */
+    unscheduled: z.enum(["keep", "remove"]).default("keep"),
+    reason: zReason,
+    note: zNote.optional(),
+  }).strict(),
   z.object({
     type: z.literal("station.add"),
     name: zName,
@@ -381,6 +451,10 @@ export const zDecideResult = z.object({
   bySignal: z.record(z.string(), z.number().int().min(0)),
   /** Manual features and stations the actions created. */
   added: z.array(z.object({ category: z.string(), ref: z.string() }).strict()),
+  /** Stations the bulk station actions remove, the first `MAX_CURATION_PREVIEW` of them. */
+  stations: z.array(
+    z.object({ id: z.string(), name: z.string() }).strict(),
+  ).max(MAX_CURATION_PREVIEW),
   canUndo: z.boolean(),
   canRedo: z.boolean(),
 }).strict();
@@ -445,6 +519,26 @@ export const curationRoutes = {
       "auth.forbidden",
       "map.build_not_found",
       "map.build_not_ready",
+      "map.category_unknown",
+      "server.unavailable",
+    ),
+  }),
+  newSince: route({
+    method: "GET",
+    path: "/v1/maps/{mapId}/curation/new",
+    summary:
+      "Candidates that are new or changed since a published version (the new-since queue)",
+    tags,
+    policy: authorPolicy,
+    input: zNewQuery,
+    output: zPage(zCurationNewFeature),
+    errors: problemErrors(
+      "map.not_found",
+      "auth.forbidden",
+      "map.build_not_found",
+      "map.build_not_ready",
+      "map.version_not_found",
+      "map.category_unknown",
       "server.unavailable",
     ),
   }),
@@ -461,6 +555,7 @@ export const curationRoutes = {
       "auth.forbidden",
       "map.build_not_found",
       "map.build_not_ready",
+      "map.category_unknown",
       "map.feature_not_found",
       "server.unavailable",
     ),
@@ -512,6 +607,8 @@ export const curationRoutes = {
       mapId: zMapId,
       buildId: z.string().min(1).optional(),
       kind: z.enum(["coastline", "body_of_water"]),
+      /** One tab. Omitted: all of them. */
+      status: zCurationStatus.optional(),
     }),
     output: zPage(zAreaItem),
     errors: problemErrors(
@@ -552,6 +649,7 @@ export const curationRoutes = {
       "auth.forbidden",
       "map.build_not_found",
       "map.build_not_ready",
+      "map.category_unknown",
       "map.feature_not_found",
       "map.draft_conflict",
       "map.draft_locked",

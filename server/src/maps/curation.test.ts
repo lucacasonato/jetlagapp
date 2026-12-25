@@ -63,6 +63,7 @@ const cand = (
 function candidatesFor(
   mapVersionId: string,
   decisions: readonly CurationDecision[],
+  variant: "base" | "later" = "base",
 ): CandidatesFile {
   const museums = [
     cand("osm:n1", "museum", {
@@ -93,6 +94,25 @@ function candidatesFor(
       name: undefined,
     }),
   ];
+  if (variant === "later") {
+    museums.push(cand("osm:n6", "museum", { name: "Nouveau", impact: 2 }));
+    museums[2] = { ...museums[2]!, osmTag: "tourism=gallery" };
+    museums[3] = { ...museums[3]!, lonE6: museums[3]!.lonE6 + 2_000 };
+    // The author renamed it, so the name is not new data.
+    museums[1] = {
+      ...museums[1]!,
+      name: "Chez N2",
+      decisions: [{
+        id: "dec_rename",
+        by: "user_1",
+        at: "2026-12-23T10:00:00Z",
+        action: "rename",
+        category: "museum",
+        target: "osm:n2",
+        name: "Chez N2",
+      }],
+    };
+  }
   // Accept and reject, as the pipeline applies them.
   const applied = museums.map((c) => {
     const mine = decisions.filter((d) =>
@@ -120,6 +140,17 @@ function candidatesFor(
     outside_border: 0,
   };
   for (const c of applied) counts[c.status]!++;
+  const reviewed = <T extends object>(
+    item: T,
+    category: string,
+    target: string,
+  ): T => {
+    const mine = decisions.filter((d) =>
+      d.category === category && d.target === target &&
+      (d.action === "accept" || d.action === "reject" || d.action === "restore")
+    );
+    return mine.length === 0 ? item : { ...item, decisions: [...mine] };
+  };
   return {
     format: "jetlag.map-candidates",
     formatVersion: 2,
@@ -145,26 +176,65 @@ function candidatesFor(
           similarity: 0.7,
         },
       ],
-      coastline: [{
-        id: "c1",
-        included: true,
-        lengthM: 300,
-        widthRangeM: [900, 1700],
-        geometry: {
-          type: "LineString",
-          coordinates: [[7.41, 43.71], [7.42, 43.72]],
-        },
-      }],
-      bodyOfWater: [{
-        id: "w1",
-        ref: "osm:w1",
-        name: "Étang",
-        areaM2: 900,
-        lonE6: 7_430_000,
-        latE6: 43_720_000,
-        confidence: "medium",
-        signals: ["below_size_threshold"],
-      }],
+      coastline: [
+        reviewed(
+          {
+            id: "c1",
+            included: true,
+            lengthM: 300,
+            widthRangeM: [900, 1700],
+            geometry: {
+              type: "LineString" as const,
+              coordinates: [[7.41, 43.71], [7.42, 43.72]] as [number, number][],
+            },
+          },
+          "coastline",
+          "c1",
+        ),
+        reviewed(
+          {
+            id: "c2",
+            included: false,
+            lengthM: 800,
+            widthRangeM: [900, 1700],
+            geometry: {
+              type: "LineString" as const,
+              coordinates: [[7.43, 43.71], [7.44, 43.72]] as [number, number][],
+            },
+          },
+          "coastline",
+          "c2",
+        ),
+      ],
+      bodyOfWater: [
+        reviewed(
+          {
+            id: "w1",
+            ref: "osm:w1",
+            name: "Étang",
+            areaM2: 900,
+            lonE6: 7_430_000,
+            latE6: 43_720_000,
+            confidence: "medium" as const,
+            signals: ["below_size_threshold"],
+          },
+          "body_of_water",
+          "osm:w1",
+        ),
+        reviewed(
+          {
+            id: "w2",
+            ref: "osm:w2",
+            areaM2: 250_000,
+            lonE6: 7_440_000,
+            latE6: 43_730_000,
+            confidence: "medium" as const,
+            signals: ["name_missing"],
+          },
+          "body_of_water",
+          "osm:w2",
+        ),
+      ],
     },
     stations: [
       {
@@ -174,6 +244,8 @@ function candidatesFor(
         latE6: 43_710_000,
         members: ["osm:n10"],
         anchor: "osm:n10",
+        lines: ["osm:r1"],
+        departuresPerDay: 4,
       },
       {
         id: "st_b",
@@ -182,6 +254,18 @@ function candidatesFor(
         latE6: 43_710_000,
         members: ["osm:n11", "gtfs:feed:s1"],
         anchor: "osm:n11",
+        lines: ["gtfs:feed:route:2", "osm:r1"],
+        departuresPerDay: 30,
+      },
+      {
+        // 24 m from the west edge of the border, and no schedule.
+        id: "st_c",
+        name: "Bord",
+        lonE6: 7_400_300,
+        latE6: 43_750_000,
+        members: ["osm:n12"],
+        anchor: "osm:n12",
+        lines: ["osm:r9"],
       },
     ],
     orphans: {
@@ -218,7 +302,11 @@ function candidatesFor(
 function fakePipeline(
   store: MemoryBlobStore,
   bundle: MapBundle,
-  state: { requests: BuildRequest[]; withCandidates: boolean },
+  state: {
+    requests: BuildRequest[];
+    withCandidates: boolean;
+    variant: "base" | "later";
+  },
 ) {
   const jobs = new Map<string, BuildEvent[]>();
   return {
@@ -239,6 +327,7 @@ function fakePipeline(
               candidatesFor(
                 mapVersionId,
                 request.inputs.curation?.decisions ?? [],
+                state.variant,
               ),
             )))),
           );
@@ -302,6 +391,7 @@ async function setup(options: { withCandidates?: boolean } = {}) {
   const state = {
     requests: [] as BuildRequest[],
     withCandidates: options.withCandidates ?? true,
+    variant: "base" as "base" | "later",
   };
   const builds = new MapBuilds({
     client: fakePipeline(store, golden.bundle, state),
@@ -448,7 +538,7 @@ Deno.test("the queue lists a category by tab, sorted by impact, with paging and 
     { included: 1, queue: 3, suggestion: 1, rejected: 0, outside_border: 0 },
   );
   assertEquals(summary.stations, { merge: 1, name: 1 });
-  assertEquals([summary.coastline, summary.bodyOfWater], [1, 1]);
+  assertEquals([summary.coastline, summary.bodyOfWater], [2, 2]);
   assertEquals(summary.orphans, { features: 1, transit: 1 });
 
   const queue = await s.ok(
@@ -1033,4 +1123,458 @@ Deno.test("builds without a candidates file are not ready for curation", async (
   );
   assert(list.items.some((c: any) => c.key === "museum"));
   assertEquals(list.items[0].counts, null);
+});
+
+// ---- MAP-06c: follow-ups ----
+
+const areas = (mapId: string, query: string) =>
+  `/v1/maps/${mapId}/curation/areas?${query}`;
+
+Deno.test("coastline and water items take accept, reject and restore like features", async () => {
+  const s = await setup();
+  const owner = s.user("Author");
+  const map = await s.readyMap(owner);
+  await s.build(owner, map.id);
+
+  const coast = await s.ok<any>(
+    await s.call(owner, "GET", areas(map.id, "kind=coastline")),
+  );
+  assertEquals(
+    coast.items.map((i: any) => [i.id, i.included, i.status, i.pending]),
+    [["c1", true, "queue", false], ["c2", false, "queue", false]],
+  );
+  const water = await s.ok<any>(
+    await s.call(owner, "GET", areas(map.id, "kind=body_of_water")),
+  );
+  assertEquals(
+    water.items.map((i: any) => [i.id, i.ref, i.status]),
+    [["w1", "osm:w1", "queue"], ["w2", "osm:w2", "queue"]],
+  );
+
+  // The preview counts what would be decided and writes nothing.
+  const actions = [
+    {
+      type: "reject",
+      targets: [{ category: "coastline", ref: "c1" }],
+      reason: "harbour",
+    },
+    { type: "accept", targets: [{ category: "coastline", ref: "c2" }] },
+    {
+      type: "accept",
+      select: { category: "body_of_water", status: "queue", q: "tang" },
+    },
+  ];
+  const preview = await s.ok<any>(
+    await s.decide(owner, map.id, map.revision, actions, { dryRun: true }),
+  );
+  assertEquals(preview.decisions, 3);
+  assertEquals(preview.byCategory, { coastline: 2, body_of_water: 1 });
+  assertEquals((await s.draft(owner, map.id)).revision, map.revision);
+
+  const done = await s.ok<any>(
+    await s.decide(owner, map.id, map.revision, actions),
+  );
+  assertEquals(done.decisions, 3);
+  const decisions = (await s.draft(owner, map.id)).document.curation.decisions;
+  assertEquals(
+    decisions.map((d: any) => [d.action, d.category, d.target]),
+    [
+      ["reject", "coastline", "c1"],
+      ["accept", "coastline", "c2"],
+      ["accept", "body_of_water", "osm:w1"],
+    ],
+  );
+  assertEquals(decisions[0].reason, "harbour");
+
+  // Before the next build they show as pending, in the tab they would be in.
+  const pending = await s.ok<any>(
+    await s.call(owner, "GET", areas(map.id, "kind=coastline")),
+  );
+  assertEquals(
+    pending.items.map((
+      i: any,
+    ) => [i.id, i.status, i.pending, i.decision.action]),
+    [["c1", "rejected", true, "reject"], ["c2", "included", true, "accept"]],
+  );
+  const open = await s.ok<any>(
+    await s.call(
+      owner,
+      "GET",
+      areas(map.id, "kind=body_of_water&status=queue"),
+    ),
+  );
+  assertEquals(open.items.map((i: any) => i.id), ["w2"]);
+  assertEquals(
+    (await s.ok<any>(await s.call(owner, "GET", `/v1/maps/${map.id}/curation`)))
+      .bodyOfWater,
+    1,
+  );
+  // The queue endpoint of the category lists them too.
+  const tab = await s.ok<any>(
+    await s.call(
+      owner,
+      "GET",
+      features(map.id, "category=coastline&status=rejected"),
+    ),
+  );
+  assertEquals(tab.items.map((i: any) => i.id), ["c1"]);
+
+  // The build gets the decisions; once it has applied them nothing is pending.
+  const rebuilt = await s.build(owner, map.id);
+  assertEquals(rebuilt.state, "succeeded");
+  assertEquals(
+    s.state.requests.at(-1)!.inputs.curation!.decisions.map((d) => d.id),
+    decisions.map((d: any) => d.id),
+  );
+  const applied = await s.ok<any>(
+    await s.call(owner, "GET", areas(map.id, "kind=coastline")),
+  );
+  assertEquals(
+    applied.items.map((i: any) => [i.id, i.status, i.pending]),
+    [["c1", "rejected", false], ["c2", "included", false]],
+  );
+
+  // Provenance names the decision that put the water on the map.
+  const provenance = await s.ok<any>(
+    await s.call(
+      owner,
+      "GET",
+      `/v1/maps/${map.id}/curation/provenance?category=body_of_water&ref=osm:w1`,
+    ),
+  );
+  assertEquals(provenance.status, "included");
+  assertEquals(provenance.selectedBy.decisionId, decisions[2].id);
+  assertEquals(provenance.decisions.map((d: any) => d.action), ["accept"]);
+
+  // A restore goes back to the rules: the item waits for a decision again.
+  const restored = await s.ok<any>(
+    await s.decide(owner, map.id, done.revision, [{
+      type: "restore",
+      targets: [{ category: "coastline", ref: "c1" }],
+    }]),
+  );
+  assert(restored.revision > done.revision);
+  const again = await s.ok<any>(
+    await s.call(owner, "GET", areas(map.id, "kind=coastline&status=queue")),
+  );
+  assertEquals(again.items.map((i: any) => i.id), ["c1"]);
+
+  // Nothing else can be decided on them.
+  const rename = await s.refused(
+    await s.decide(owner, map.id, restored.revision, [{
+      type: "rename",
+      category: "coastline",
+      ref: "c1",
+      name: "Quai",
+    }]),
+    422,
+    "map.category_unknown",
+  );
+  assertEquals(rename.params["category"], "coastline");
+  assertEquals(rename.errors?.[0]?.pointer, "/actions/0/category");
+  await s.refused(
+    await s.decide(owner, map.id, restored.revision, [{
+      type: "accept",
+      targets: [{ category: "body_of_water", ref: "osm:w404" }],
+    }]),
+    404,
+    "map.feature_not_found",
+  );
+});
+
+Deno.test("a decision on a category without features is refused, not ignored", async () => {
+  const s = await setup();
+  const owner = s.user("Author");
+  const map = await s.readyMap(owner);
+  await s.build(owner, map.id);
+
+  const refuse = async (action: unknown, category: string, pointer: string) => {
+    const problem = await s.refused(
+      await s.decide(owner, map.id, map.revision, [action]),
+      422,
+      "map.category_unknown",
+    );
+    assertEquals(problem.params["category"], category);
+    assertEquals(problem.errors?.[0]?.pointer, pointer);
+  };
+  // No such category, and categories whose layers have nothing to decide.
+  await refuse(
+    { type: "accept", select: { category: "nope" } },
+    "nope",
+    "/actions/0/select/category",
+  );
+  await refuse(
+    { type: "reject", select: { category: "international_border" } },
+    "international_border",
+    "/actions/0/select/category",
+  );
+  await refuse(
+    {
+      type: "reject",
+      targets: [
+        { category: "museum", ref: "osm:n1" },
+        { category: "landmass", ref: "x" },
+      ],
+    },
+    "landmass",
+    "/actions/0/targets/1/category",
+  );
+  await refuse(
+    { type: "add", category: "coastline", name: "X", lon: 7.41, lat: 43.71 },
+    "coastline",
+    "/actions/0/category",
+  );
+  await refuse(
+    { type: "recategorize", category: "museum", ref: "osm:n1", to: "landmass" },
+    "landmass",
+    "/actions/0/to",
+  );
+  await refuse(
+    {
+      type: "recategorize",
+      category: "museum",
+      ref: "osm:n1",
+      to: "high_speed_line",
+    },
+    "high_speed_line",
+    "/actions/0/to",
+  );
+  await refuse(
+    { type: "split", category: "body_of_water", ref: "osm:w1" },
+    "body_of_water",
+    "/actions/0/category",
+  );
+  // The queues say so, too.
+  await s.refused(
+    await s.call(owner, "GET", features(map.id, "category=nope")),
+    422,
+    "map.category_unknown",
+  );
+  await s.refused(
+    await s.call(
+      owner,
+      "GET",
+      `/v1/maps/${map.id}/curation/provenance?category=nope&ref=x`,
+    ),
+    422,
+    "map.category_unknown",
+  );
+  // Nothing was written.
+  assertEquals((await s.draft(owner, map.id)).revision, map.revision);
+
+  // A draft that is edited by hand cannot hold such a decision either.
+  const direct = await s.call(owner, "POST", `/v1/maps/${map.id}/draft/edits`, {
+    baseRevision: map.revision,
+    patch: [{
+      op: "add",
+      path: "/curation",
+      value: {
+        decisions: [{
+          id: "dec_x",
+          by: owner,
+          at: "2026-12-25T10:00:00Z",
+          action: "accept",
+          category: "landmass",
+          target: "x",
+        }],
+      },
+    }],
+  });
+  assertEquals(direct.status, 422);
+});
+
+Deno.test("station bulk tools remove by route, border distance and departures, with a preview", async () => {
+  const s = await setup();
+  const owner = s.user("Author");
+  const map = await s.readyMap(owner);
+  await s.build(owner, map.id);
+  const answers = async () =>
+    (await s.draft(owner, map.id)).document.transit?.overrides?.stations ?? [];
+
+  // By route: both stations of the line, one answer each, with a stamp.
+  const route = [{
+    type: "station.remove_by_route",
+    route: "osm:r1",
+    reason: "not_a_stop",
+    note: "night line",
+  }];
+  const preview = await s.ok<any>(
+    await s.decide(owner, map.id, map.revision, route, { dryRun: true }),
+  );
+  assertEquals(preview.decisions, 2);
+  assertEquals(preview.byCategory, { station: 2 });
+  assertEquals(preview.stations.map((x: any) => x.id), ["st_a", "st_b"]);
+  assertEquals(await answers(), []);
+  const first = await s.ok<any>(
+    await s.decide(owner, map.id, map.revision, route),
+  );
+  assertEquals(first.decisions, 2);
+  const written = await answers();
+  assertEquals(written.map((x: any) => [x.ref, x.remove]), [
+    ["st_a", { reason: "not_a_stop" }],
+    ["st_b", { reason: "not_a_stop" }],
+  ]);
+  assertEquals(written[0].decision.reason, "not_a_stop");
+  assertEquals(written[0].decision.note, "night line");
+  assertEquals(written[0].decision.by, owner);
+  assert(written[0].decision.id !== written[1].decision.id);
+  // Pending removals are not answered twice.
+  const second = await s.ok<any>(
+    await s.decide(owner, map.id, first.revision, route, { dryRun: true }),
+  );
+  assertEquals([second.decisions, second.stations], [0, []]);
+  // An unknown route is an unknown feature.
+  const unknown = await s.refused(
+    await s.decide(owner, map.id, first.revision, [{
+      type: "station.remove_by_route",
+      route: "osm:r404",
+      reason: "x",
+    }]),
+    404,
+    "map.feature_not_found",
+  );
+  assertEquals(unknown.params["ref"], "osm:r404");
+
+  // One undo takes the whole bulk action back.
+  await s.ok(
+    await s.call(owner, "POST", `/v1/maps/${map.id}/draft/undo`, {
+      baseRevision: first.revision,
+    }),
+  );
+  assertEquals(await answers(), []);
+  const rev = (await s.draft(owner, map.id)).revision;
+
+  // By distance from the border: 24 m from the west edge, so within 100 m.
+  const near = await s.ok<any>(
+    await s.decide(owner, map.id, rev, [{
+      type: "station.remove_near_border",
+      maxDistanceM: 100,
+      reason: "outside_play_area",
+    }], { dryRun: true }),
+  );
+  assertEquals(near.stations, [{ id: "st_c", name: "Bord" }]);
+  const wide = await s.ok<any>(
+    await s.decide(owner, map.id, rev, [{
+      type: "station.remove_near_border",
+      maxDistanceM: 2_000,
+      reason: "outside_play_area",
+    }], { dryRun: true }),
+  );
+  assertEquals(wide.stations.map((x: any) => x.id), ["st_a", "st_b", "st_c"]);
+
+  // By departures: keeps the stations with at least N a day. No schedule: kept, unless asked.
+  const few = (extra: Record<string, unknown> = {}) =>
+    s.decide(owner, map.id, rev, [{
+      type: "station.remove_by_departures",
+      minPerDay: 10,
+      reason: "too_rare",
+      ...extra,
+    }], { dryRun: true });
+  assertEquals(
+    (await s.ok<any>(await few())).stations.map((x: any) => x.id),
+    ["st_a"],
+  );
+  assertEquals(
+    (await s.ok<any>(await few({ unscheduled: "remove" }))).stations.map((
+      x: any,
+    ) => x.id),
+    ["st_a", "st_c"],
+  );
+  // Actions of one request do not remove a station twice.
+  const both = await s.ok<any>(
+    await s.decide(owner, map.id, rev, [
+      { type: "station.remove_near_border", maxDistanceM: 2_000, reason: "a" },
+      { type: "station.remove_by_route", route: "osm:r1", reason: "b" },
+    ]),
+  );
+  assertEquals(both.decisions, 3);
+  assertEquals((await answers()).map((x: any) => x.ref), [
+    "st_a",
+    "st_b",
+    "st_c",
+  ]);
+});
+
+Deno.test("the new-since queue lists candidates that are new or changed since a version", async () => {
+  const s = await setup();
+  const owner = s.user("Author");
+  const map = await s.readyMap(owner);
+  const first = await s.build(owner, map.id);
+  await s.ok(
+    await s.call(owner, "POST", `/v1/maps/${map.id}/publish`, {
+      buildId: first["id"],
+      changelog: "First",
+    }),
+  );
+  const since = (query: string) => `/v1/maps/${map.id}/curation/new?${query}`;
+
+  // The same data: nothing is new.
+  const none = await s.ok<any>(
+    await s.call(owner, "GET", since("since=1&category=museum")),
+  );
+  assertEquals(none.items, []);
+
+  // A build with fresher data. A decision changes the inputs, so it is a new build.
+  s.state.variant = "later";
+  const decided = await s.ok<any>(
+    await s.decide(owner, map.id, map.revision, [{
+      type: "accept",
+      targets: [{ category: "museum", ref: "osm:n5" }],
+    }]),
+  );
+  assert(decided.revision > map.revision);
+  assertEquals((await s.build(owner, map.id)).state, "succeeded");
+
+  const page = await s.ok<any>(
+    await s.call(owner, "GET", since("since=1&category=museum")),
+  );
+  assertEquals(
+    page.items.map((i: any) => [i.id, i.change, i.changes, i.status]),
+    [
+      // Sorted by impact, then id. The author's rename of osm:n2 is no change.
+      ["osm:n3", "changed", ["tags"], "queue"],
+      ["osm:n6", "new", [], "queue"],
+      ["osm:n4", "changed", ["location"], "suggestion"],
+    ],
+  );
+  // Without a category: every category with candidates.
+  const all = await s.ok<any>(await s.call(owner, "GET", since("since=1")));
+  assertEquals(all.items.map((i: any) => i.id), [
+    "osm:n3",
+    "osm:n6",
+    "osm:n4",
+  ]);
+  // One tab, and paging.
+  const queue = await s.ok<any>(
+    await s.call(owner, "GET", since("since=1&status=queue&limit=1")),
+  );
+  assertEquals(queue.items.map((i: any) => i.id), ["osm:n3"]);
+  assert(queue.nextCursor !== null);
+  const rest = await s.ok<any>(
+    await s.call(
+      owner,
+      "GET",
+      since(`since=1&status=queue&limit=1&cursor=${queue.nextCursor}`),
+    ),
+  );
+  assertEquals(rest.items.map((i: any) => i.id), ["osm:n6"]);
+
+  // A version that does not exist, and a category that has no candidates.
+  await s.refused(
+    await s.call(owner, "GET", since("since=7")),
+    404,
+    "map.version_not_found",
+  );
+  await s.refused(
+    await s.call(owner, "GET", since("since=1&category=coastline")),
+    422,
+    "map.category_unknown",
+  );
+  // Only the owner reads it.
+  const other = s.user("Other");
+  await s.refused(
+    await s.call(other, "GET", since("since=1")),
+    404,
+    "map.not_found",
+  );
 });

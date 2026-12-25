@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Version of the build output. Bump it whenever the same inputs would give different artifacts. */
-export const PIPELINE_VERSION = "9";
+export const PIPELINE_VERSION = "10";
 /** Version of the geo algorithms that feed the artifacts (none yet). */
 export const GEO_ALGO_VERSION = "0";
 

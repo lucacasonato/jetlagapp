@@ -13895,7 +13895,433 @@
             }
           },
           "422": {
-            "description": "Validation failed",
+            "description": "422",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "user",
+          "verified": true,
+          "entitlement": "base",
+          "rateLimit": "user.default"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/maps/{mapId}/curation/new": {
+      "get": {
+        "operationId": "maps.curation.newSince",
+        "summary": "Candidates that are new or changed since a published version (the new-since queue)",
+        "tags": [
+          "maps"
+        ],
+        "parameters": [
+          {
+            "name": "mapId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "buildId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "included",
+                "queue",
+                "suggestion",
+                "rejected",
+                "outside_border"
+              ]
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "impact",
+              "type": "string",
+              "enum": [
+                "impact",
+                "name",
+                "id"
+              ]
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lon": {
+                            "type": "number"
+                          },
+                          "lat": {
+                            "type": "number"
+                          },
+                          "confidence": {
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium",
+                              "low"
+                            ]
+                          },
+                          "signals": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "suggestReject": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "included",
+                              "queue",
+                              "suggestion",
+                              "rejected",
+                              "outside_border"
+                            ]
+                          },
+                          "builtStatus": {
+                            "type": "string",
+                            "enum": [
+                              "included",
+                              "queue",
+                              "suggestion",
+                              "rejected",
+                              "outside_border"
+                            ]
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "osm",
+                                    "wikidata",
+                                    "overture",
+                                    "ourairports",
+                                    "manual"
+                                  ]
+                                },
+                                "ref": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "ref"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "openingHours": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "areaHa": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "mergeWith": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "osmTag": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "impact": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "line": {
+                            "type": "boolean"
+                          },
+                          "decision": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "action": {
+                                    "type": "string"
+                                  },
+                                  "by": {
+                                    "type": "string"
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "note": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "action",
+                                  "by",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "pending": {
+                            "type": "boolean"
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "changed"
+                            ]
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "confidence",
+                                "signals",
+                                "tags",
+                                "opening_hours",
+                                "area",
+                                "name",
+                                "location",
+                                "sources"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "category",
+                          "name",
+                          "lon",
+                          "lat",
+                          "confidence",
+                          "signals",
+                          "suggestReject",
+                          "status",
+                          "builtStatus",
+                          "sources",
+                          "openingHours",
+                          "areaHa",
+                          "mergeWith",
+                          "osmTag",
+                          "impact",
+                          "line",
+                          "decision",
+                          "pending",
+                          "change",
+                          "changes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "404",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14207,7 +14633,7 @@
             }
           },
           "422": {
-            "description": "Validation failed",
+            "description": "422",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14814,6 +15240,23 @@
             },
             "allowEmptyValue": true,
             "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "included",
+                "queue",
+                "suggestion",
+                "rejected",
+                "outside_border"
+              ]
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
           }
         ],
         "responses": {
@@ -14830,6 +15273,9 @@
                         "type": "object",
                         "properties": {
                           "id": {
+                            "type": "string"
+                          },
+                          "ref": {
                             "type": "string"
                           },
                           "kind": {
@@ -14880,10 +15326,62 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "included",
+                              "queue",
+                              "suggestion",
+                              "rejected",
+                              "outside_border"
+                            ]
+                          },
+                          "decision": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "action": {
+                                    "type": "string"
+                                  },
+                                  "by": {
+                                    "type": "string"
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  },
+                                  "note": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "action",
+                                  "by",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "pending": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
                           "id",
+                          "ref",
                           "kind",
                           "name",
                           "lon",
@@ -14891,7 +15389,10 @@
                           "areaM2",
                           "lengthM",
                           "included",
-                          "signals"
+                          "signals",
+                          "status",
+                          "decision",
+                          "pending"
                         ],
                         "additionalProperties": false
                       }
@@ -15914,6 +16415,98 @@
                           "properties": {
                             "type": {
                               "type": "string",
+                              "const": "station.remove_by_route"
+                            },
+                            "route": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "reason": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                            },
+                            "note": {
+                              "type": "string",
+                              "maxLength": 500
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "route",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "station.remove_near_border"
+                            },
+                            "maxDistanceM": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 10000
+                            },
+                            "reason": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                            },
+                            "note": {
+                              "type": "string",
+                              "maxLength": 500
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "maxDistanceM",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "station.remove_by_departures"
+                            },
+                            "minPerDay": {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 100000
+                            },
+                            "unscheduled": {
+                              "default": "keep",
+                              "type": "string",
+                              "enum": [
+                                "keep",
+                                "remove"
+                              ]
+                            },
+                            "reason": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                            },
+                            "note": {
+                              "type": "string",
+                              "maxLength": 500
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "minPerDay",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
                               "const": "station.add"
                             },
                             "name": {
@@ -16030,6 +16623,26 @@
                         "additionalProperties": false
                       }
                     },
+                    "stations": {
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "canUndo": {
                       "type": "boolean"
                     },
@@ -16044,6 +16657,7 @@
                     "byCategory",
                     "bySignal",
                     "added",
+                    "stations",
                     "canUndo",
                     "canRedo"
                   ],
@@ -27859,6 +28473,7 @@
               "map.version_not_found",
               "map.build_not_found",
               "map.feature_not_found",
+              "map.category_unknown",
               "map.draft_conflict",
               "map.draft_locked",
               "map.patch_invalid",
@@ -28032,6 +28647,7 @@
                     "map.version_not_found",
                     "map.build_not_found",
                     "map.feature_not_found",
+                    "map.category_unknown",
                     "map.draft_conflict",
                     "map.draft_locked",
                     "map.patch_invalid",

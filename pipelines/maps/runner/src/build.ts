@@ -49,6 +49,7 @@ import { buildStationIndex, type StationIndex } from "./station-index/mod.ts";
 import { ToolError, type Tools } from "./tools.ts";
 import { buildFacts } from "./validate/facts.ts";
 import { writeMetroLayer } from "./transit/metro.ts";
+import { stationServices } from "./transit/services.ts";
 import { loadFeeds } from "./transit/feeds.ts";
 import {
   deriveTransit,
@@ -618,7 +619,9 @@ export async function runBuild(
           bodyOfWater: physical.review.bodyOfWater,
         },
         stations: layer.stations,
+        services: stationServices(layer.network, layer.stations.length),
         transitOrphans: layer.orphans,
+        physicalOrphans: physical.orphans,
         snapshot,
         signals: inputs.signals,
       }),

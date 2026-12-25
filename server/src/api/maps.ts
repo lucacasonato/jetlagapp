@@ -388,6 +388,16 @@ export const mapsRouter = {
           );
         })
       ),
+      newSince: os.maps.curation.newSince.handler(({ context, input }) =>
+        mapped(() => {
+          const { mapId, ...query } = input;
+          return mapsOf(context).curation.newSince(
+            userOf(context).userId,
+            mapId,
+            query,
+          );
+        })
+      ),
       provenance: os.maps.curation.provenance.handler(({ context, input }) =>
         mapped(() =>
           mapsOf(context).curation.provenance(

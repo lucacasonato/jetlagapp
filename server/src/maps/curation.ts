@@ -5,21 +5,26 @@
 // decision is written into the draft (`curation.decisions` for features,
 // `transit.overrides` for stations) as one undoable edit. It is keyed by
 // source refs, so every later build applies it again. Until then the lists
-// show it as pending.
+// show it as pending. Coastline stretches and bodies of water the rules leave
+// to the author are review items of the same kind: they take accept, reject
+// and restore, and nothing else.
 import type { DatabaseSync } from "node:sqlite";
 import { e6ToDeg, POINT_CATEGORY_KEYS, sha256Hex } from "@jetlag/geo/format";
 import {
+  AREA_CATEGORY_KEYS,
   type BuildSummary,
   type CandidateRecord,
   CandidatesFile,
   computeInputHash,
   type CurationDecision,
+  FEATURE_CATEGORY_KEYS,
   type StationRecord,
 } from "@jetlag/maps-protocol";
 import type {
   AreaItemView,
   CategoryDefinitionView,
   CurationActionInput,
+  CurationChange,
   CurationSummaryView,
   FeatureProvenanceView,
   OrphansView,
@@ -36,13 +41,48 @@ import type { MapLibrary, Page } from "./library.ts";
 import { applyPatch, type Json, pointerOf } from "./patch.ts";
 
 /** Categories with candidates: the point categories and the high-speed lines. */
-export const CURATION_CATEGORIES: readonly string[] = [
-  "high_speed_line",
-  ...POINT_CATEGORY_KEYS,
-];
+export const CURATION_CATEGORIES: readonly string[] = FEATURE_CATEGORY_KEYS;
+/** Categories of the review items of the physical layers. */
+const AREA_CATEGORIES: readonly string[] = AREA_CATEGORY_KEYS;
+const POINT_CATEGORIES: readonly string[] = POINT_CATEGORY_KEYS;
+
+/** The answer to a category that the request may not name here. */
+function categoryUnknown(category: string, pointer?: string): MapError {
+  return new MapError(
+    "map.category_unknown",
+    { category },
+    pointer === undefined ? undefined : [{
+      pointer,
+      code: "validation.invalid_value",
+      params: { reason: "category" },
+    }],
+  );
+}
+
+/** Accept, reject and restore also take the review items of the physical layers. */
+function verdictCategory(category: string, pointer?: string): void {
+  if (
+    !CURATION_CATEGORIES.includes(category) &&
+    !AREA_CATEGORIES.includes(category)
+  ) throw categoryUnknown(category, pointer);
+}
+
+function featureCategory(category: string, pointer?: string): void {
+  if (!CURATION_CATEGORIES.includes(category)) {
+    throw categoryUnknown(category, pointer);
+  }
+}
+
+function pointCategory(category: string, pointer?: string): void {
+  if (!POINT_CATEGORIES.includes(category)) {
+    throw categoryUnknown(category, pointer);
+  }
+}
 
 /** Features and stations with a decision may be at most this many in one request. */
 const MAX_TARGETS = 5_000;
+/** A result names at most this many stations. */
+const MAX_CURATION_PREVIEW = 200;
 /** Parsed candidates files kept in memory. They are content-addressed, so they never go stale. */
 const CACHE_SIZE = 4;
 
@@ -66,7 +106,10 @@ interface Loaded {
   buildId: string;
   matchesDraft: boolean;
   file: CandidatesFile;
-  inputs: { transit?: { overrides?: Record<string, unknown[]> } };
+  inputs: {
+    border?: { bbox?: number[] };
+    transit?: { overrides?: Record<string, unknown[]> };
+  };
   /** Station by id, anchor and member ref. */
   stationOf: Map<string, StationRecord>;
 }
@@ -91,6 +134,21 @@ export interface FeatureItem {
   line: boolean;
   decision: DecisionView | null;
   pending: boolean;
+}
+
+export interface NewFeatureItem extends FeatureItem {
+  change: "new" | "changed";
+  changes: CurationChange[];
+}
+
+export interface NewQuery {
+  buildId?: string | undefined;
+  since: number;
+  category?: string | undefined;
+  status?: Status | undefined;
+  sort: FeatureQuery["sort"];
+  cursor?: string | undefined;
+  limit: number;
 }
 
 export interface DecisionView {
@@ -129,6 +187,7 @@ export interface DecideResult {
   byCategory: Record<string, number>;
   bySignal: Record<string, number>;
   added: { category: string; ref: string }[];
+  stations: { id: string; name: string }[];
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -301,8 +360,9 @@ export class MapCuration {
         overCap: c.overCap,
       })),
       stations: { merge: open("merge"), name: open("name") },
-      coastline: file.review.coastline.length,
-      bodyOfWater: file.review.bodyOfWater.length,
+      // Items the author has not decided, pending decisions counted.
+      coastline: this.#open(mapId, loaded, "coastline"),
+      bodyOfWater: this.#open(mapId, loaded, "body_of_water"),
       orphans: {
         features: file.orphans.features.length,
         transit: file.orphans.transit.length,
@@ -318,9 +378,68 @@ export class MapCuration {
     query: FeatureQuery,
   ): Promise<Page<FeatureItem>> {
     this.#library.owned(userId, mapId);
+    verdictCategory(query.category);
     const loaded = await this.#load(mapId, query.buildId);
     const items = this.#views(mapId, loaded, query.category)
       .filter((v) => matches(v, query));
+    items.sort(sorter(query.sort));
+    return pageOf(items, query.cursor, query.limit);
+  }
+
+  /**
+   * The new-since queue (02 §1.10): candidates that the build has and the
+   * published version `since` did not, or whose source data changed. What the
+   * author's own decisions changed (a rename, a move) does not count.
+   */
+  async newSince(
+    userId: string,
+    mapId: string,
+    query: NewQuery,
+  ): Promise<Page<NewFeatureItem>> {
+    this.#library.owned(userId, mapId);
+    if (query.category !== undefined) featureCategory(query.category);
+    const loaded = await this.#load(mapId, query.buildId);
+    const version = this.#library.versionByNumber(mapId, query.since);
+    if (version === null) throw new MapError("map.version_not_found");
+    if (version.summary?.candidates === undefined) {
+      throw new MapError("map.build_not_ready");
+    }
+    const before = await this.#candidates(version.summary.candidates);
+    const categories = query.category !== undefined
+      ? [query.category]
+      : CURATION_CATEGORIES.filter((k) => k in loaded.file.categories);
+    const items: NewFeatureItem[] = [];
+    for (const category of categories) {
+      const old = new Map(
+        (before.categories[category]?.candidates ?? []).map((c) => [c.id, c]),
+      );
+      const found = new Map<
+        string,
+        Pick<NewFeatureItem, "change" | "changes">
+      >();
+      for (const c of loaded.file.categories[category]?.candidates ?? []) {
+        // A feature the author added is not new data.
+        if (c.sources.every((s) => s.kind === "manual")) continue;
+        const was = old.get(c.id);
+        if (was === undefined) found.set(c.id, { change: "new", changes: [] });
+        else {
+          const changes = changedFields(c, was);
+          if (changes.length > 0) {
+            found.set(c.id, { change: "changed", changes });
+          }
+        }
+      }
+      for (const view of this.#views(mapId, loaded, category)) {
+        const change = found.get(view.id);
+        if (change === undefined) continue;
+        if (
+          query.status === undefined
+            ? view.status === "outside_border"
+            : view.status !== query.status
+        ) continue;
+        items.push({ ...view, ...change });
+      }
+    }
     items.sort(sorter(query.sort));
     return pageOf(items, query.cursor, query.limit);
   }
@@ -333,11 +452,15 @@ export class MapCuration {
     buildId?: string,
   ): Promise<FeatureProvenanceView> {
     this.#library.owned(userId, mapId);
+    verdictCategory(category);
     const loaded = await this.#load(mapId, buildId);
     const view = this.#views(mapId, loaded, category).find((v) => v.id === ref);
-    const record = loaded.file.categories[category]?.candidates.find((c) =>
-      c.id === ref
-    );
+    const record =
+      (AREA_CATEGORIES.includes(category)
+        ? areaRecords(loaded.file, category)
+        : loaded.file.categories[category]?.candidates)?.find((c) =>
+          c.id === ref
+        );
     if (view === undefined) {
       throw new MapError("map.feature_not_found", { ref });
     }
@@ -469,12 +592,21 @@ export class MapCuration {
     query: {
       buildId?: string | undefined;
       kind: "coastline" | "body_of_water";
+      status?: Status | undefined;
       cursor?: string | undefined;
       limit: number;
     },
   ): Promise<Page<AreaItemView>> {
     this.#library.owned(userId, mapId);
-    const { file } = await this.#load(mapId, query.buildId);
+    const loaded = await this.#load(mapId, query.buildId);
+    const { file } = loaded;
+    const views = new Map(
+      this.#views(mapId, loaded, query.kind).map((v) => [v.id, v]),
+    );
+    const state = (id: string) => {
+      const v = views.get(id)!;
+      return { status: v.status, decision: v.decision, pending: v.pending };
+    };
     const items: AreaItem[] = query.kind === "coastline"
       ? file.review.coastline.map((c) => {
         const mid = c.geometry.coordinates[
@@ -482,6 +614,7 @@ export class MapCuration {
         ];
         return {
           id: c.id,
+          ref: c.id,
           kind: "coastline" as const,
           name: null,
           lon: mid?.[0] ?? null,
@@ -490,10 +623,12 @@ export class MapCuration {
           lengthM: c.lengthM,
           included: c.included,
           signals: [] as string[],
+          ...state(c.id),
         };
       })
       : file.review.bodyOfWater.map((w) => ({
         id: w.id,
+        ref: w.ref,
         kind: "body_of_water" as const,
         name: w.name ?? null,
         lon: e6ToDeg(w.lonE6),
@@ -502,8 +637,15 @@ export class MapCuration {
         lengthM: null,
         included: null,
         signals: w.signals,
+        ...state(w.ref),
       }));
-    return pageOf(items, query.cursor, query.limit);
+    return pageOf(
+      query.status === undefined
+        ? items
+        : items.filter((i) => i.status === query.status),
+      query.cursor,
+      query.limit,
+    );
   }
 
   async orphans(
@@ -550,6 +692,7 @@ export class MapCuration {
       new PatchBuilder(draft.document),
       this.#decisions(mapId),
       this.#manualStations(draft.document),
+      this.#pendingRemovals(mapId),
       () => ({
         id: `dec_${this.#newId()}`,
         by: editor.userId,
@@ -669,6 +812,7 @@ export class MapCuration {
       stations: (overrides.stations ?? []) as {
         ref: string;
         rename?: string;
+        remove?: unknown;
       }[],
       merges: (overrides.merges ?? []) as { refs: string[] }[],
       keepSeparate: (overrides.keepSeparate ?? []) as { refs: string[] }[],
@@ -719,6 +863,20 @@ export class MapCuration {
       () => "station.add",
     );
     return out;
+  }
+
+  #open(mapId: string, loaded: Loaded, category: string): number {
+    return this.#views(mapId, loaded, category).filter((v) =>
+      v.status === "queue"
+    ).length;
+  }
+
+  /** Refs of the stations the draft already removes. */
+  #pendingRemovals(mapId: string): Set<string> {
+    return new Set(
+      this.#overrides(mapId).stations.filter((s) => s.remove !== undefined)
+        .map((s) => s.ref),
+    );
   }
 
   /** `manual:{id}` of the stations the draft adds. */
@@ -783,20 +941,11 @@ export class MapCuration {
     return (row as BuildRow | undefined) ?? null;
   }
 
-  async #load(mapId: string, buildId?: string): Promise<Loaded> {
-    const row = this.#row(mapId, buildId);
-    if (row === null) {
-      throw new MapError(
-        buildId === undefined ? "map.build_not_ready" : "map.build_not_found",
-      );
-    }
-    const summary = row.summary_json === null
-      ? null
-      : JSON.parse(row.summary_json) as BuildSummary;
-    if (summary?.candidates === undefined) {
-      throw new MapError("map.build_not_ready");
-    }
-    const { path, sha256 } = summary.candidates;
+  /** The candidates file of a build, read once. */
+  async #candidates(
+    ref: { path: string; sha256: string },
+  ): Promise<CandidatesFile> {
+    const { path, sha256 } = ref;
     let file = this.#cache.get(sha256);
     if (file === undefined) {
       if (this.#store === undefined) throw new MapError("server.unavailable");
@@ -815,6 +964,23 @@ export class MapCuration {
         this.#cache.delete(this.#cache.keys().next().value!);
       }
     }
+    return file;
+  }
+
+  async #load(mapId: string, buildId?: string): Promise<Loaded> {
+    const row = this.#row(mapId, buildId);
+    if (row === null) {
+      throw new MapError(
+        buildId === undefined ? "map.build_not_ready" : "map.build_not_found",
+      );
+    }
+    const summary = row.summary_json === null
+      ? null
+      : JSON.parse(row.summary_json) as BuildSummary;
+    if (summary?.candidates === undefined) {
+      throw new MapError("map.build_not_ready");
+    }
+    const file = await this.#candidates(summary.candidates);
     const stationOf = new Map<string, StationRecord>();
     for (const s of file.stations) {
       stationOf.set(s.id, s);
@@ -839,8 +1005,18 @@ export class MapCuration {
    * the next build, and manual features show at once.
    */
   #views(mapId: string, loaded: Loaded, category: string): FeatureItem[] {
-    const candidates = loaded.file.categories[category]?.candidates ?? [];
     const byTarget = new Map<string, CurationDecision[]>();
+    if (AREA_CATEGORIES.includes(category)) {
+      for (const d of this.#decisions(mapId)) {
+        if (d.category !== category) continue;
+        const k = keyOf(d.category, d.target);
+        byTarget.set(k, [...(byTarget.get(k) ?? []), d]);
+      }
+      return areaRecords(loaded.file, category).map((c) =>
+        viewOf(c, byTarget.get(keyOf(c.category, c.id)) ?? [])
+      );
+    }
+    const candidates = loaded.file.categories[category]?.candidates ?? [];
     for (const d of this.#decisions(mapId)) {
       const k = keyOf(d.category, d.target);
       byTarget.set(k, [...(byTarget.get(k) ?? []), d]);
@@ -872,6 +1048,7 @@ export class MapCuration {
 
 interface AreaItem {
   id: string;
+  ref: string;
   kind: "coastline" | "body_of_water";
   name: string | null;
   lon: number | null;
@@ -880,6 +1057,9 @@ interface AreaItem {
   lengthM: number | null;
   included: boolean | null;
   signals: string[];
+  status: Status;
+  decision: DecisionView | null;
+  pending: boolean;
 }
 
 interface StampJson {
@@ -944,6 +1124,112 @@ function sourceVersion(
     default:
       return null;
   }
+}
+
+/** Where the build left a review item: the newest accept or reject it applied. */
+function areaStatus(
+  decisions: readonly CurationDecision[] | undefined,
+): Status {
+  const last = decisions?.at(-1)?.action;
+  return last === "accept"
+    ? "included"
+    : last === "reject"
+    ? "rejected"
+    : "queue";
+}
+
+/** The review items of the physical layers as candidates, so queues and decisions treat them alike. */
+function areaRecords(
+  file: CandidatesFile,
+  category: string,
+): CandidateRecord[] {
+  const selected = (decisions: readonly CurationDecision[] | undefined) => {
+    const last = decisions?.at(-1);
+    return areaStatus(decisions) === "included" && last !== undefined
+      ? { selectedBy: { decisionId: last.id } }
+      : {};
+  };
+  if (category === "coastline") {
+    return file.review.coastline.map((c) => {
+      const mid = c.geometry.coordinates[
+        Math.floor(c.geometry.coordinates.length / 2)
+      ];
+      return {
+        id: c.id,
+        category: "coastline" as const,
+        lonE6: Math.round((mid?.[0] ?? 0) * 1e6),
+        latE6: Math.round((mid?.[1] ?? 0) * 1e6),
+        confidence: "medium" as const,
+        signals: [],
+        suggestReject: false,
+        status: areaStatus(c.decisions),
+        sources: [],
+        ...(c.decisions === undefined ? {} : { decisions: c.decisions }),
+        ...selected(c.decisions),
+      };
+    });
+  }
+  return file.review.bodyOfWater.map((w) => ({
+    id: w.ref,
+    category: "body_of_water" as const,
+    ...(w.name === undefined ? {} : { name: w.name }),
+    lonE6: w.lonE6,
+    latE6: w.latE6,
+    confidence: w.confidence,
+    signals: w.signals,
+    suggestReject: false,
+    status: areaStatus(w.decisions),
+    sources: [{ kind: "osm" as const, ref: w.ref }],
+    areaHa: w.areaM2 / 10_000,
+    ...(w.decisions === undefined ? {} : { decisions: w.decisions }),
+    ...selected(w.decisions),
+  }));
+}
+
+/** Closer than this, a move of the icon is a change of the source data. */
+const MOVED_M = 25;
+/** Areas differ by less than this share when the geometry was only redrawn. */
+const AREA_TOLERANCE = 0.01;
+
+/**
+ * What the source data of a candidate changed since another build. What the
+ * author's decisions did (a rename, a move, a merge) is left out.
+ */
+function changedFields(
+  now: CandidateRecord,
+  was: CandidateRecord,
+): CurationChange[] {
+  const has = (c: CandidateRecord, action: string) =>
+    c.decisions?.some((d) => d.action === action) ?? false;
+  const out: CurationChange[] = [];
+  if (now.confidence !== was.confidence) out.push("confidence");
+  const sameSet = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((x) => b.includes(x));
+  if (!sameSet(now.signals, was.signals)) out.push("signals");
+  if ((now.osmTag ?? null) !== (was.osmTag ?? null)) out.push("tags");
+  if ((now.openingHours ?? null) !== (was.openingHours ?? null)) {
+    out.push("opening_hours");
+  }
+  if (
+    now.areaHa !== undefined && was.areaHa !== undefined &&
+    Math.abs(now.areaHa - was.areaHa) > AREA_TOLERANCE * was.areaHa
+  ) out.push("area");
+  if (
+    (now.name ?? null) !== (was.name ?? null) &&
+    !has(now, "rename") && !has(was, "rename")
+  ) out.push("name");
+  if (!has(now, "move") && !has(was, "move") && !has(now, "merge")) {
+    const dLat = (now.latE6 - was.latE6) / 1e6 * 111_320;
+    const dLon = (now.lonE6 - was.lonE6) / 1e6 * 111_320 *
+      Math.cos(now.latE6 / 1e6 * Math.PI / 180);
+    if (Math.hypot(dLat, dLon) > MOVED_M) out.push("location");
+  }
+  if (!has(now, "merge") && !has(was, "merge")) {
+    const refs = (c: CandidateRecord) =>
+      c.sources.filter((s) => s.kind !== "manual").map((s) => s.ref);
+    if (!sameSet(refs(now), refs(was))) out.push("sources");
+  }
+  return out;
 }
 
 /** The verdict of the newest accept, reject or restore among the decisions. */
@@ -1034,6 +1320,10 @@ class Run {
   readonly byCategory: Record<string, number> = {};
   readonly bySignal: Record<string, number> = {};
   readonly added: { category: string; ref: string }[] = [];
+  /** The stations that bulk actions remove, for the preview. */
+  readonly stations: { id: string; name: string }[] = [];
+  /** Ids of the stations an action of this request removes. */
+  readonly #removed = new Set<string>();
   /** Manual features created in this run, by `manual:{id}`, for later actions. */
   readonly #created = new Set<string>();
   readonly #cache = new Map<string, Map<string, FeatureItem>>();
@@ -1044,6 +1334,7 @@ class Run {
     readonly builder: PatchBuilder,
     readonly existing: readonly CurationDecision[],
     readonly manualStations: ReadonlySet<string>,
+    readonly pendingRemovals: ReadonlySet<string>,
     readonly stamp: () => { id: string; by: string; at: string },
     readonly shortId: () => string,
   ) {}
@@ -1056,6 +1347,7 @@ class Run {
       byCategory: this.byCategory,
       bySignal: this.bySignal,
       added: this.added,
+      stations: this.stations.slice(0, MAX_CURATION_PREVIEW),
     };
   }
 
@@ -1131,9 +1423,13 @@ class Run {
       targets?: { category: string; ref: string }[] | undefined;
       select?: unknown;
     },
+    index: number,
   ): FeatureItem[] {
     if (action.targets !== undefined) {
-      return action.targets.map((t) => this.#feature(t.category, t.ref));
+      return action.targets.map((t, i) => {
+        verdictCategory(t.category, `/actions/${index}/targets/${i}/category`);
+        return this.#feature(t.category, t.ref);
+      });
     }
     const s = action.select as {
       category: string;
@@ -1143,6 +1439,7 @@ class Run {
       q?: string;
       minImpact?: number;
     };
+    verdictCategory(s.category, `/actions/${index}/select/category`);
     const found = [...this.#items(s.category).values()].filter((v) =>
       matches(v, {
         status: s.status,
@@ -1174,7 +1471,7 @@ class Run {
           ...(action.reason === undefined ? {} : { reason: action.reason }),
           ...(action.note === undefined ? {} : { note: action.note }),
         };
-        for (const view of this.#targets(action)) {
+        for (const view of this.#targets(action, index)) {
           this.#write({
             ...stamp(),
             ...extra,
@@ -1187,6 +1484,7 @@ class Run {
         return;
       }
       case "rename": {
+        featureCategory(action.category, `/actions/${index}/category`);
         const view = this.#feature(action.category, action.ref);
         this.#write({
           ...stamp(),
@@ -1199,6 +1497,7 @@ class Run {
         return;
       }
       case "move": {
+        featureCategory(action.category, `/actions/${index}/category`);
         const view = this.#feature(action.category, action.ref);
         if (view.line) {
           throw new MapError("map.patch_invalid", {}, [{
@@ -1219,6 +1518,8 @@ class Run {
         return;
       }
       case "recategorize": {
+        featureCategory(action.category, `/actions/${index}/category`);
+        pointCategory(action.to, `/actions/${index}/to`);
         const view = this.#feature(action.category, action.ref);
         this.#write({
           ...stamp(),
@@ -1231,6 +1532,7 @@ class Run {
         return;
       }
       case "merge": {
+        featureCategory(action.category, `/actions/${index}/category`);
         const view = this.#feature(action.category, action.ref);
         for (const member of action.members) {
           this.#feature(action.category, member);
@@ -1248,6 +1550,7 @@ class Run {
         return;
       }
       case "split": {
+        featureCategory(action.category, `/actions/${index}/category`);
         const view = this.#feature(action.category, action.ref);
         this.#write({
           ...stamp(),
@@ -1259,6 +1562,7 @@ class Run {
         return;
       }
       case "add": {
+        pointCategory(action.category, `/actions/${index}/category`);
         const target = `manual:${this.shortId()}`;
         this.#write({
           ...stamp(),
@@ -1308,6 +1612,40 @@ class Run {
           action.note,
         );
         return;
+      case "station.remove_by_route": {
+        const stations = this.loaded!.file.stations;
+        if (!stations.some((s) => s.lines?.includes(action.route))) {
+          throw new MapError("map.feature_not_found", { ref: action.route });
+        }
+        this.#removeStations(
+          action,
+          index,
+          (s) => s.lines?.includes(action.route) ?? false,
+        );
+        return;
+      }
+      case "station.remove_near_border": {
+        const bbox = this.loaded!.inputs.border?.bbox;
+        if (bbox === undefined) throw new MapError("map.build_not_ready");
+        this.#removeStations(
+          action,
+          index,
+          (s) =>
+            distanceToBorderM(e6ToDeg(s.lonE6), e6ToDeg(s.latE6), bbox) <=
+              action.maxDistanceM,
+        );
+        return;
+      }
+      case "station.remove_by_departures":
+        this.#removeStations(
+          action,
+          index,
+          (s) =>
+            s.departuresPerDay === undefined
+              ? action.unscheduled === "remove"
+              : s.departuresPerDay < action.minPerDay,
+        );
+        return;
       case "station.restore": {
         this.#station(action.ref);
         const station = this.loaded?.stationOf.get(action.ref);
@@ -1340,6 +1678,39 @@ class Run {
     }
   }
 
+  /** One removal answer for every station of the build that `pick` takes, except those that are already removed. */
+  #removeStations(
+    action: { reason: string; note?: string | undefined },
+    index: number,
+    pick: (station: StationRecord) => boolean,
+  ): void {
+    const picked = this.loaded!.file.stations.filter((s) =>
+      !this.#removed.has(s.id) &&
+      ![s.id, s.anchor, ...s.members].some((r) =>
+        this.pendingRemovals.has(r)
+      ) &&
+      pick(s)
+    );
+    if (picked.length > MAX_TARGETS) {
+      throw new MapError("map.patch_invalid", {}, [{
+        pointer: `/actions/${index}`,
+        code: "validation.too_big",
+        params: { maximum: MAX_TARGETS },
+      }]);
+    }
+    for (const s of picked) {
+      this.#answer(
+        "stations",
+        { ref: s.id, remove: { reason: action.reason } },
+        action.reason,
+        action.note,
+      );
+      this.#removed.add(s.id);
+      this.stations.push({ id: s.id, name: s.name });
+      this.byCategory["station"] = (this.byCategory["station"] ?? 0) + 1;
+    }
+  }
+
   #answer(
     list: string,
     value: Record<string, Json>,
@@ -1359,4 +1730,27 @@ class Run {
     });
     this.decisions++;
   }
+}
+
+/**
+ * Metres from a point to the border line, inside or outside.
+ * TODO(MAP-04a): the border is a polygon with exclusion zones; the draft only has its bounding box so far.
+ */
+export function distanceToBorderM(
+  lon: number,
+  lat: number,
+  bbox: readonly number[],
+): number {
+  const [west, south, east, north] = bbox as [number, number, number, number];
+  const perLat = 111_320;
+  const perLon = perLat * Math.cos(lat * Math.PI / 180);
+  const dx = Math.max(west - lon, 0, lon - east) * perLon;
+  const dy = Math.max(south - lat, 0, lat - north) * perLat;
+  if (dx > 0 || dy > 0) return Math.hypot(dx, dy);
+  return Math.min(
+    (lon - west) * perLon,
+    (east - lon) * perLon,
+    (lat - south) * perLat,
+    (north - lat) * perLat,
+  );
 }

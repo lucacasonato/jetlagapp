@@ -4,6 +4,7 @@
 import type { LayerFileKey, MapBundle } from "@jetlag/geo/format";
 import type { BuildInputs } from "@jetlag/maps-protocol";
 import type { FeatureStepResult } from "../features/step.ts";
+import { unresolved } from "../physical/decisions.ts";
 import type { PhysicalResult } from "../physical/mod.ts";
 
 /**
@@ -85,9 +86,11 @@ export function buildFacts(
     layers,
     dem: physical.demHasSource ? "present" : "missing",
     featureQueue,
-    orphanedFeatureDecisions: features.orphans.length,
-    coastlineReview: physical.review.coastline.length,
-    waterReview: physical.review.bodyOfWater.length,
+    orphanedFeatureDecisions: features.orphans.length +
+      physical.orphans.length,
+    // Items the author accepted or rejected are answered.
+    coastlineReview: physical.review.coastline.filter(unresolved).length,
+    waterReview: physical.review.bodyOfWater.filter(unresolved).length,
     ...(features.country === undefined ? {} : { country: features.country }),
     questionOverrides: inputs.questionOverrides ?? {},
   };

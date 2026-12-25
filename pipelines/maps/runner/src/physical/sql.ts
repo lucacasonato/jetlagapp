@@ -10,6 +10,7 @@ import {
   BORDER_COAST_TOLERANCE_M,
   BUFFER_QUAD_SEGMENTS,
   COAST_CORNER_SHARE,
+  COAST_DECISION_MARGIN_M,
   COAST_REVIEW_MIN_M,
   COAST_REVIEW_SHARE,
   COAST_SEGMENT_M,
@@ -23,6 +24,7 @@ import {
   WATER_MIN_NAMED_M2,
   WATER_MIN_UNNAMED_M2,
 } from "./constants.ts";
+import type { AreaVerdicts } from "./decisions.ts";
 import {
   bboxWkt,
   type ClipRegion,
@@ -38,6 +40,8 @@ export interface SqlParams {
   frame: BBoxDeg;
   /** Narrowest channel that counts as coast, metres. */
   widthM: number;
+  /** The author's accept and reject decisions on review items (02 §1.10). */
+  verdicts?: AreaVerdicts | undefined;
 }
 
 const list = (values: readonly string[]) => values.map(sqlString).join(", ");
@@ -201,6 +205,8 @@ FROM opened_parts${suffix} p, region r, great_lakes gl
 WHERE ST_Intersects(p.g, ST_Buffer(ST_Boundary(r.frame), ${open + 1}))
    OR ST_Intersects(p.g, gl.g);
 `;
+  const edited = (p.verdicts?.coastAccepted.length ?? 0) > 0 ||
+    (p.verdicts?.coastRejected.length ?? 0) > 0;
   const lo = r * (1 - COAST_REVIEW_SHARE);
   const hi = r * (1 + COAST_REVIEW_SHARE);
   // The shore inside `zone` and the border, as lines.
@@ -226,14 +232,6 @@ SELECT unnest(ST_Dump(ST_LineMerge(ST_CollectionExtract(
   ST_Intersection(ST_Intersection(ST_Boundary(w.g), ST_Buffer(r.frame, -1.0)), ST_Intersection(z.g, k.g)), 2)))).geom AS g
 FROM water_all w, region r, coastal_zone z, clip k;
 
-${pieces("coast_merged", "coast_pieces")}
-CREATE OR REPLACE TABLE coastline_out AS
-SELECT ${hashId("c")} AS id,
-  NULL::VARCHAR AS name, ST_Multi(to_out(g)) AS geom
-FROM coast_pieces
-WHERE NOT ST_IsEmpty(to_out(g))
-ORDER BY id;
-
 -- Review (02 §2.3 step 5): shore that is coast with a channel ${
     100 * (1 - COAST_REVIEW_SHARE)
   }% of the width but not with ${
@@ -253,13 +251,54 @@ SELECT included, unnest(ST_Dump(ST_LineMerge(ST_CollectionExtract(g, 2)))).geom 
 FROM coast_review_raw;
 
 ${pieces("coast_review_merged", "coast_review_pieces", ["included"])}
+CREATE OR REPLACE TABLE coast_review_m AS
+SELECT ${hashId("r")} AS id, included, g
+FROM coast_review_pieces
+WHERE ST_Length(g) >= ${COAST_REVIEW_MIN_M} AND NOT ST_IsEmpty(to_out(g));
+
 CREATE OR REPLACE TABLE coast_review AS
-SELECT ${hashId("r")} AS id, included,
+SELECT id, included,
   round(ST_Length(g))::INTEGER AS length_m,
   ST_AsGeoJSON(to_out(g))::VARCHAR AS geometry
-FROM coast_review_pieces
-WHERE ST_Length(g) >= ${COAST_REVIEW_MIN_M} AND NOT ST_IsEmpty(to_out(g))
+FROM coast_review_m
 ORDER BY id;
+${coastDecisions(p)}
+${pieces(edited ? "coast_edited" : "coast_merged", "coast_pieces")}
+CREATE OR REPLACE TABLE coastline_out AS
+SELECT ${hashId("c")} AS id,
+  NULL::VARCHAR AS name, ST_Multi(to_out(g)) AS geom
+FROM coast_pieces
+WHERE NOT ST_IsEmpty(to_out(g))
+ORDER BY id;
+`;
+}
+
+/**
+ * The author's decisions on review stretches (02 §1.10), applied to the
+ * merged coast: a rejected stretch the rules include is cut out (with a
+ * small margin for the rounding of the two computations), an accepted
+ * stretch the rules leave out is added. The stretches are the ones of
+ * `coast_review_m`, so a decision on a stretch that is not there changes
+ * nothing. Table: `coast_edited`.
+ */
+function coastDecisions(p: SqlParams): string {
+  const accepted = p.verdicts?.coastAccepted ?? [];
+  const rejected = p.verdicts?.coastRejected ?? [];
+  if (accepted.length === 0 && rejected.length === 0) return "";
+  const q = BUFFER_QUAD_SEGMENTS;
+  const cut =
+    `SELECT COALESCE(ST_Union_Agg(ST_Buffer(g, ${COAST_DECISION_MARGIN_M}.0, ${q})), ${EMPTY_POLYGON}) AS g
+  FROM coast_review_m WHERE included AND id IN (${list(rejected)})`;
+  const kept = rejected.length === 0
+    ? "SELECT g FROM coast_merged"
+    : `SELECT unnest(ST_Dump(ST_CollectionExtract(ST_Difference(m.g, c.g), 2))).geom AS g
+FROM coast_merged m, (${cut}) c`;
+  const added = accepted.length === 0 ? "" : `
+UNION ALL
+SELECT g FROM coast_review_m WHERE NOT included AND id IN (${list(accepted)})`;
+  return `
+CREATE OR REPLACE TABLE coast_edited AS
+${kept}${added};
 `;
 }
 
@@ -271,15 +310,34 @@ export const coastReviewQuery =
  * Water bodies (02 §1.9, `body_of_water`): named OSM water polygons of at
  * least 0.1 ha and the sea along the coast. Named river lines are not here:
  * the layer holds polygons only. Smaller named water and unnamed water of
- * 10 ha or more are review items (medium confidence), not in the layer.
+ * 10 ha or more are review items (medium confidence), not in the layer
+ * unless the author accepted them (02 §1.10).
  * Tables: `water_out`, `water_review`.
  */
 export function waterSql(p: SqlParams): string {
+  const accepted = p.verdicts?.waterAccepted ?? [];
+  // Water the author accepted joins the layer, if it is one of the review items.
+  const named = `w.name IS NOT NULL AND ST_Area(w.g) >= ${WATER_MIN_NAMED_M2}`;
+  const included = accepted.length === 0
+    ? named
+    : `(${named} OR w.id IN (SELECT id FROM water_review WHERE id IN (${
+      list(accepted)
+    })))`;
   return `${preamble(p)}
+CREATE OR REPLACE TABLE water_review AS
+SELECT w.id, w.name, round(ST_Area(w.g))::BIGINT AS area_m2,
+  ST_X(to_deg(ST_PointOnSurface(ST_Intersection(w.g, k.g)))) AS lon,
+  ST_Y(to_deg(ST_PointOnSurface(ST_Intersection(w.g, k.g)))) AS lat
+FROM osm_water w, clip k
+WHERE ST_Intersects(w.g, k.g)
+  AND ((w.name IS NOT NULL AND ST_Area(w.g) < ${WATER_MIN_NAMED_M2})
+    OR (w.name IS NULL AND ST_Area(w.g) >= ${WATER_MIN_UNNAMED_M2}))
+ORDER BY w.id;
+
 CREATE OR REPLACE TABLE water_parts AS
 SELECT w.id, w.name, ST_CollectionExtract(ST_Intersection(w.g, k.g), 3) AS g
 FROM osm_water w, clip k
-WHERE w.name IS NOT NULL AND ST_Area(w.g) >= ${WATER_MIN_NAMED_M2}
+WHERE ${included}
   AND ST_Intersects(w.g, k.g)
 UNION ALL
 SELECT 'sea' || substr(md5(ST_AsText(ST_ReducePrecision(s.g, 0.01))), 1, 12), NULL::VARCHAR, s.g
@@ -291,16 +349,6 @@ SELECT id, name, ST_Multi(ST_CollectionExtract(to_out(g), 3)) AS geom
 FROM water_parts
 WHERE NOT ST_IsEmpty(g) AND NOT ST_IsEmpty(to_out(g))
 ORDER BY id;
-
-CREATE OR REPLACE TABLE water_review AS
-SELECT w.id, w.name, round(ST_Area(w.g))::BIGINT AS area_m2,
-  ST_X(to_deg(ST_PointOnSurface(ST_Intersection(w.g, k.g)))) AS lon,
-  ST_Y(to_deg(ST_PointOnSurface(ST_Intersection(w.g, k.g)))) AS lat
-FROM osm_water w, clip k
-WHERE ST_Intersects(w.g, k.g)
-  AND ((w.name IS NOT NULL AND ST_Area(w.g) < ${WATER_MIN_NAMED_M2})
-    OR (w.name IS NULL AND ST_Area(w.g) >= ${WATER_MIN_UNNAMED_M2}))
-ORDER BY w.id;
 `;
 }
 

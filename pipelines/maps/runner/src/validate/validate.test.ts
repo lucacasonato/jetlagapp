@@ -288,6 +288,7 @@ Deno.test("facts: the metro line layer is built or empty, never left unbuilt", (
   const physical = {
     artifacts: [],
     absent: [],
+    orphans: [],
     review: {
       coastline: [{ id: "c" }, { id: "d" }],
       bodyOfWater: [{ id: "w" }],
