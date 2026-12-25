@@ -3,11 +3,12 @@ package dev.lcas.jetlagapp.bridge.packs
 import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import dev.lcas.jetlagapp.bridge.NativeUrlPolicy
+import dev.lcas.jetlagapp.bridge.media.MediaException
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 
 /**
@@ -86,8 +87,11 @@ class PackWorker(context: Context, params: WorkerParameters) : Worker(context, p
     /** Downloads one chunk and checks it against its hash. */
     private fun fetch(id: String, file: PackJobFile, chunk: Int): Outcome {
         val length = file.lengthOf(chunk)
+        // A job stored before the allow-list existed is checked again.
         val http = try {
-            URL(file.url).openConnection() as HttpURLConnection
+            NativeUrlPolicy.main.open(file.url)
+        } catch (e: MediaException) {
+            return Outcome.Failed("url.not_allowed")
         } catch (e: IOException) {
             return Outcome.Failed("pack.bad_url")
         }
@@ -102,6 +106,8 @@ class PackWorker(context: Context, params: WorkerParameters) : Worker(context, p
             }
             val status = http.responseCode
             when {
+                // Redirects are not followed (05 §13 N1).
+                status in 300..399 -> return Outcome.Failed("url.redirect")
                 status in listOf(401, 403, 410) -> return Outcome.Failed("pack.url_expired")
                 status == 404 || status == 416 -> return Outcome.Failed("http.$status")
                 // A server that ignores Range sends the whole file: not a chunk.

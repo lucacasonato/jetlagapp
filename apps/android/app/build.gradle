@@ -24,6 +24,8 @@ android {
         versionName(System.getenv("JETLAG_VERSION_NAME") ?: "1.0")
         // Where the deadline courier sends (05 §4.6.4): https://<host>. Debug builds use the local stack.
         buildConfigField "String", "JETLAG_API_HOST", "\"${project.property("jetlagApiHost")}\""
+        // The only other hosts uploads and pack downloads may use (05 §13 N1).
+        buildConfigField "String", "JETLAG_BUCKET_HOSTS", "\"${project.property("jetlagBucketHosts")}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -50,6 +52,7 @@ android {
     buildTypes {
         debug {
             buildConfigField "String", "JETLAG_API_HOST", "\"${project.property("jetlagApiHostDebug")}\""
+            buildConfigField "String", "JETLAG_BUCKET_HOSTS", "\"${project.property("jetlagBucketHostsDebug")}\""
         }
         release {
             if (uploadKeystore) {

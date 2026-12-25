@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import dev.lcas.jetlagapp.bridge.NativeUrlPolicy
 import dev.lcas.jetlagapp.bridge.PackManifest
 import dev.lcas.jetlagapp.bridge.PackStatus
 import dev.lcas.jetlagapp.bridge.PackStatusState
@@ -46,11 +47,13 @@ class PackDownloads(private val context: Context) {
     fun download(manifest: PackManifest) {
         val id = manifest.mapVersionId
         if (!PackStore.isSafeName(id)) throw MediaException.notFound("bad map version id")
+        // The URLs come from the web layer: only our own origins (05 §13 N1).
+        NativeUrlPolicy.main.validate(manifest)
 
         val files = LinkedHashMap<String, PackJobFile>()
         for (entry in manifest.files) {
             val name = entry.path.substringAfterLast('/')
-            if (!PackStore.isSafeName(name) || !(entry.url.startsWith("https://") || entry.url.startsWith("http://"))) {
+            if (!PackStore.isSafeName(name)) {
                 throw MediaException.failed("bad pack file")
             }
             if (files.containsKey(name)) continue

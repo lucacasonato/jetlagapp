@@ -11,6 +11,12 @@ JETLAG_LINK_DOMAIN = jetlag.example
 // to https://<host>; Debug.xcconfig points it at the local stack.
 JETLAG_API_HOST = api.jetlag.example
 
+// TODO(product-owner): placeholder hosts of the media and maps buckets (the
+// hosts of their presigned URLs, 05 §10.2). With the API host these are the
+// only origins `media.upload` and `packs.download` talk to (05 §13 N1). A
+// comma separated list of host[:port]; https only.
+JETLAG_BUCKET_HOSTS = media.jetlag.example,maps.jetlag.example
+
 // The iOS 18.0 deployment target stays in App.xcodeproj: `cap sync` reads it
 // from there to write CapApp-SPM/Package.swift (05 §8.1).
 SWIFT_VERSION = 6.0

@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4E5F6A7B8C9D0D700 /* NativeUrlPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */; };
+		A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E410 /* VideoTranscoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E411 /* VideoTranscoder.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E400 /* MediaLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E401 /* MediaLibrary.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E402 /* MediaStripper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E403 /* MediaStripper.swift */; };
@@ -96,6 +98,9 @@
 		A1B2C3D4E5F6A7B8C9D0F811 /* ReportScrubber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReportScrubber.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F812 /* MetricKitReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetricKitReports.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F813 /* CrashReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CrashReporter.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicy.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicyTests.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0D720 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -124,6 +129,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6A7B8C9D0D733 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -133,6 +145,7 @@
 				504EC3061FED79650016851F /* App */,
 				A1B2C3D4E5F6A7B8C9D0F104 /* UITests */,
 				A1B2C3D4E5F6A7B8C9D0E105 /* Config */,
+				A1B2C3D4E5F6A7B8C9D0D730 /* AppTests */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -141,6 +154,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				A1B2C3D4E5F6A7B8C9D0D720 /* AppTests.xctest */,
 				A1B2C3D4E5F6A7B8C9D0F103 /* AppUITests.xctest */,
 			);
 			name = Products;
@@ -204,6 +218,7 @@
 				A1B2C3D4E5F6A7B8C9D0E211 /* BridgeTypes.generated.swift */,
 				A1B2C3D4E5F6A7B8C9D0E212 /* JetlagBridgePlugin.swift */,
 				A1B2C3D4E5F6A7B8C9D0E213 /* JetlagViewController.swift */,
+				A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */,
 			);
 			path = Bridge;
 			sourceTree = "<group>";
@@ -267,6 +282,14 @@
 			path = Diagnostics;
 			sourceTree = "<group>";
 		};
+		A1B2C3D4E5F6A7B8C9D0D730 /* AppTests */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */,
+			);
+			path = AppTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -309,7 +332,42 @@
 			productReference = A1B2C3D4E5F6A7B8C9D0F103 /* AppUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A1B2C3D4E5F6A7B8C9D0D731 /* AppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F6A7B8C9D0D736 /* Build configuration list for PBXNativeTarget "AppTests" */;
+			buildPhases = (
+				A1B2C3D4E5F6A7B8C9D0D732 /* Sources */,
+				A1B2C3D4E5F6A7B8C9D0D733 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1B2C3D4E5F6A7B8C9D0D735 /* PBXTargetDependency */,
+			);
+			name = AppTests;
+			productName = AppTests;
+			productReference = A1B2C3D4E5F6A7B8C9D0D720 /* AppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXContainerItemProxy section */
+		A1B2C3D4E5F6A7B8C9D0D734 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 504EC3031FED79650016851F;
+			remoteInfo = App;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		A1B2C3D4E5F6A7B8C9D0D735 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 504EC3031FED79650016851F /* App */;
+			targetProxy = A1B2C3D4E5F6A7B8C9D0D734 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXProject section */
 		504EC2FC1FED79650016851F /* Project object */ = {
@@ -326,6 +384,10 @@
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
 						ProvisioningStyle = Automatic;
+					};
+					A1B2C3D4E5F6A7B8C9D0D731 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 504EC3031FED79650016851F;
 					};
 				};
 			};
@@ -346,6 +408,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				A1B2C3D4E5F6A7B8C9D0D731 /* AppTests */,
 				A1B2C3D4E5F6A7B8C9D0F105 /* AppUITests */,
 			);
 		};
@@ -434,6 +497,15 @@
 				A1B2C3D4E5F6A7B8C9D0E301 /* JetlagPushPlugin.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E303 /* LocalNotifications.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0D700 /* NativeUrlPolicy.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F6A7B8C9D0D732 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -640,6 +712,42 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F6A7B8C9D0D737 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.lcas.jetlagapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/App.app/App";
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F6A7B8C9D0D738 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.lcas.jetlagapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/App.app/App";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -666,6 +774,15 @@
 			buildConfigurations = (
 				A1B2C3D4E5F6A7B8C9D0F107 /* Debug */,
 				A1B2C3D4E5F6A7B8C9D0F108 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F6A7B8C9D0D736 /* Build configuration list for PBXNativeTarget "AppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F6A7B8C9D0D737 /* Debug */,
+				A1B2C3D4E5F6A7B8C9D0D738 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

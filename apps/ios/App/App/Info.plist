@@ -23,6 +23,10 @@
 	<!-- Host of the API the deadline courier sends to (05 §4.6.4). Always https. -->
 	<key>JetlagApiHost</key>
 	<string>$(JETLAG_API_HOST)</string>
+	<!-- Hosts of the media and maps buckets. With the API host, the only origins
+	     that uploads and pack downloads may use (05 §13 N1). Always https. -->
+	<key>JetlagBucketHosts</key>
+	<string>$(JETLAG_BUCKET_HOSTS)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- Purpose strings. Localized text is in InfoPlist.xcstrings. The English

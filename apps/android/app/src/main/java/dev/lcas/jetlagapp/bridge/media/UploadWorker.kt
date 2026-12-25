@@ -3,11 +3,11 @@ package dev.lcas.jetlagapp.bridge.media
 import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import dev.lcas.jetlagapp.bridge.NativeUrlPolicy
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Runs the PUTs of one upload, one at a time: the thumbnail first, then the
@@ -149,7 +149,12 @@ class UploadWorker(context: Context, params: WorkerParameters) : Worker(context,
     }
 
     private fun put(record: UploadRecord, step: Step): Outcome {
-        val http = URL(step.url).openConnection() as HttpURLConnection
+        // A record stored before the allow-list existed is checked again.
+        val http = try {
+            NativeUrlPolicy.main.open(step.url)
+        } catch (e: MediaException) {
+            return Outcome.Failed("url.not_allowed")
+        }
         connection = http
         try {
             http.requestMethod = "PUT"
@@ -187,6 +192,8 @@ class UploadWorker(context: Context, params: WorkerParameters) : Worker(context,
                 status in 200..299 -> {
                     if (step is PartStep && etag == null) Outcome.Failed("etag.missing") else Outcome.Done(etag)
                 }
+                // Redirects are not followed (05 §13 N1).
+                status in 300..399 -> Outcome.Failed("url.redirect")
                 status >= 500 -> Outcome.Retry("http.$status")
                 else -> Outcome.Failed("http.$status")
             }

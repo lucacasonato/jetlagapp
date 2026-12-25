@@ -22,6 +22,7 @@ final class PackDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sen
     static let spaceMargin = 64 << 20
 
     private let store = PackStore.shared
+    private let policy = NativeUrlPolicy.main
     private let queue = DispatchQueue(label: "dev.lcas.jetlagapp.packs")
     private var session: URLSession!
     // All of the following is touched on `queue` only.
@@ -123,12 +124,14 @@ final class PackDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sen
     private func apply(_ manifest: PackManifest) throws {
         let id = manifest.mapVersionId
         guard PackStore.isSafeName(id) else { throw MediaError.notFound("bad map version id") }
+        // The URLs come from the web layer: only our own origins (05 §13 N1).
+        try policy.validate(manifest)
 
         var files: [PackJob.File] = []
         var seen = Set<String>()
         for entry in manifest.files {
             guard let name = entry.path.split(separator: "/").last.map(String.init), PackStore.isSafeName(name),
-                  let url = URL(string: entry.url), url.scheme == "https" || url.scheme == "http"
+                  URL(string: entry.url) != nil
             else { throw MediaError.failed("bad pack file") }
             guard seen.insert(name).inserted else { continue }
             let chunkBytes: Int
@@ -227,6 +230,8 @@ final class PackDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sen
                 continue
             }
             pending = true
+            // A job stored before the allow-list existed is checked again.
+            guard policy.allows(file.url) else { return fail(&job, "url.not_allowed") }
             for chunk in 0..<file.chunkCount where active < Self.window {
                 let taskKey = key(job, file, chunk)
                 guard !file.completedChunks.contains(chunk), !live.contains(taskKey) else { continue }
@@ -315,6 +320,16 @@ final class PackDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sen
 
     // MARK: Delegate
 
+    /// Redirects are followed only inside the allowed origins. A background
+    /// session may follow them without asking; the checks on the final URL of
+    /// the response, below, cover that.
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(policy.allowsRedirect(to: request.url) ? request : nil)
+    }
+
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         guard let key = downloadTask.taskDescription else { return }
         inFlight[key] = Int(totalBytesWritten)
@@ -324,6 +339,7 @@ final class PackDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sen
         guard let key = downloadTask.taskDescription else { return }
         let fields = key.split(separator: "|").map(String.init)
         guard fields.count == 3, let chunk = Int(fields[2]), PackStore.isSafeName(fields[0]), PackStore.isSafeName(fields[1]),
+              downloadTask.response?.url.map(policy.allows) == true,
               let status = (downloadTask.response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status)
         else { return }
         let target = chunkURL(fields[0], fields[1], chunk)
@@ -346,7 +362,10 @@ final class PackDownloader: NSObject, URLSessionDownloadDelegate, @unchecked Sen
         let file = job.files[index]
         let chunkFile = chunkURL(job.mapVersionId, file.name, chunk)
 
-        if error == nil, let status, (200..<300).contains(status), chunk < file.chunkCount {
+        if let status, (300..<400).contains(status) || task.response?.url.map(policy.allows) == false {
+            // A redirect that was refused, or an answer from outside the allowed origins.
+            fail(&job, "url.redirect")
+        } else if error == nil, let status, (200..<300).contains(status), chunk < file.chunkCount {
             let range = file.range(of: chunk)
             if let data = try? Data(contentsOf: chunkFile, options: .mappedIfSafe), data.count == range.length,
                sha256Hex(data) == file.chunkHashes[chunk] {
