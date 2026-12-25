@@ -16,6 +16,7 @@ import {
   zSocialSignIn,
 } from "./account.ts";
 import { adminGameRoutes } from "./admin-games.ts";
+import { zBundleOffer, zBundleQuery } from "./bundle.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { curationRoutes } from "./curation.ts";
 import { mapRoutes, mapVersionRoutes } from "./maps.ts";
@@ -190,6 +191,23 @@ export const contract = defineContract({
       input: zLocUpload,
       output: zLocAck,
       errors: problemErrors("auth.forbidden"),
+    }),
+  },
+  app: {
+    /**
+     * The live-update manifest (05 §1.5). Public: a shell asks before anyone
+     * signs in. The answer is the offer, or 204 when nothing newer fits.
+     */
+    bundle: route({
+      method: "GET",
+      path: "/v1/app/bundle",
+      summary: "The newest web bundle this shell may run, or 204",
+      tags: ["app"],
+      policy: { kind: "public", rateLimit: "public.default" },
+      input: zBundleQuery,
+      output: zBundleOffer.nullable(),
+      nullAs204: true,
+      errors: problemErrors("rate_limit.exceeded", "server.unavailable"),
     }),
   },
   telemetry: {

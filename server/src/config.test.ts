@@ -265,6 +265,44 @@ Deno.test("the media bucket is optional and its credentials come together", () =
   assertEquals(error.issues.map((i) => i.variable), ["S3_ACCESS_KEY_ID"]);
 });
 
+Deno.test("the app-bundles bucket and the live-update key are optional", () => {
+  assertEquals(parseConfig({ APP_ENV: "local" }).bundles, undefined);
+  const config = parseConfig({
+    APP_ENV: "local",
+    BUNDLES_S3_ENDPOINT: "https://bucket.test/",
+    BUNDLES_S3_ACCESS_KEY_ID: "id",
+    BUNDLES_S3_SECRET_ACCESS_KEY: "secret",
+    LIVE_UPDATE_PUBLIC_KEY:
+      "-----BEGIN PUBLIC KEY-----\\nabc\\n-----END PUBLIC KEY-----",
+  });
+  assertEquals(config.bundles, {
+    s3: {
+      endpoint: "https://bucket.test",
+      bucket: "app-bundles",
+      region: "us-east-1",
+      addressing: "path",
+      accessKeyId: "id",
+      secretAccessKey: "secret",
+    },
+    publicKey: "-----BEGIN PUBLIC KEY-----\nabc\n-----END PUBLIC KEY-----",
+  });
+  const partial = assertThrows(
+    () =>
+      parseConfig({ APP_ENV: "local", BUNDLES_S3_ENDPOINT: "https://x.test" }),
+    ConfigError,
+  );
+  assertEquals(partial.issues.map((i) => i.variable), [
+    "BUNDLES_S3_ACCESS_KEY_ID",
+  ]);
+  const keyOnly = assertThrows(
+    () => parseConfig({ APP_ENV: "local", LIVE_UPDATE_PUBLIC_KEY: "pem" }),
+    ConfigError,
+  );
+  assertEquals(keyOnly.issues.map((i) => i.variable), [
+    "LIVE_UPDATE_PUBLIC_KEY",
+  ]);
+});
+
 const apnsEnv = {
   APNS_KEY: "-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----",
   APNS_KEY_ID: "KEY1",

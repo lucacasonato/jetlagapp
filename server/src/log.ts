@@ -144,6 +144,19 @@ export const LOG_EVENTS = {
     "userId",
   ],
   "client_error.resolved": ["fingerprint", "release"],
+  "bundle.released": ["bundleId", "channel", "rolloutPercent", "created"],
+  "bundle.rollout_set": ["bundleId", "channel", "rolloutPercent"],
+  "bundle.rollout_frozen": [
+    "bundleId",
+    "channel",
+    "rolloutPercent",
+    "fingerprint",
+    "events",
+    "baseline",
+  ],
+  "bundle.rollout_resumed": ["bundleId", "channel", "rolloutPercent"],
+  "bundle.withdrawn": ["bundleId", "channel"],
+  "bundle.observe_failed": ["errorName"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LogEvent = keyof typeof LOG_EVENTS;

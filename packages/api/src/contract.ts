@@ -30,6 +30,8 @@ export type RouteMeta = {
    */
   noIdempotency?: boolean;
   maxBodyBytes?: number;
+  /** The output may be `null`, which goes out as `204 No Content`. */
+  nullAs204?: boolean;
 };
 
 /** Marks the schema a wire output was built from (see `wireOutput`). */
@@ -104,6 +106,8 @@ export interface RouteDef<
   noIdempotency?: boolean;
   /** Requests with a bigger body get `request.too_large`. Unlimited if unset. */
   maxBodyBytes?: number;
+  /** The output is nullable and `null` is answered with `204 No Content`. */
+  nullAs204?: boolean;
 }
 
 type InputSchema<I> = I extends z.ZodType ? I : Schema<unknown, unknown>;
@@ -141,6 +145,7 @@ export function route<
     ...(def.maxBodyBytes === undefined
       ? {}
       : { maxBodyBytes: def.maxBodyBytes }),
+    ...(def.nullAs204 === true ? { nullAs204: true } : {}),
   }).errors(def.errors ?? {});
   if (def.input !== undefined) {
     builder = builder.input(

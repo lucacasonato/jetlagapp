@@ -36,6 +36,7 @@ import {
   type IdentityProviderName,
   IdentityUnavailableError,
 } from "../drivers/identity.ts";
+import { BundleError } from "../bundles/mod.ts";
 import { AdminGameError, type AdminGamesService } from "../game/admin.ts";
 import { PushRegistrationError } from "../push/registry.ts";
 import type { ApiContext, UserPrincipal } from "./context.ts";
@@ -358,6 +359,18 @@ export const router = os.router({
         )
       )
     ),
+  },
+  app: {
+    bundle: os.app.bundle.handler(async ({ input, context }) => {
+      const bundles = context.services.bundles;
+      if (bundles === undefined) throw problem("server.unavailable");
+      try {
+        return await bundles.offer(input);
+      } catch (error) {
+        if (error instanceof BundleError) throw problem("server.unavailable");
+        throw error;
+      }
+    }),
   },
   telemetry: {
     errors: os.telemetry.errors.handler(async ({ input, context }) => {

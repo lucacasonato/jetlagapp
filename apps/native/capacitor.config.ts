@@ -10,9 +10,11 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * `JETLAG_LIVE_UPDATE_PUBLIC_KEY` (release builds, from CI), the dev key from
  * `pnpm native:live-update-key` in `.local/`, and the committed
  * `live-update/public.pem`.
- * TODO(PLAT-11): replace the committed key with the public half of the
- * production signing key. Until then nobody holds its private half, so a
- * binary built without the other two sources accepts no bundle.
+ * The committed key is a placeholder: nobody holds its private half, so a
+ * binary built without the other two sources accepts no bundle. The product
+ * owner replaces it with the public half of the production signing key
+ * (tools/live-update/README.md). The `web-release` workflow signs with that
+ * key and refuses to release while it does not match this file.
  */
 function livePublicKey(): string {
   const fromEnv = process.env["JETLAG_LIVE_UPDATE_PUBLIC_KEY"];

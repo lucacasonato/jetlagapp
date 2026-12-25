@@ -23,6 +23,7 @@
     "e2e:android": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/e2e/src/run/cli.ts android",
     "e2e:mixed": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/e2e/src/run/cli.ts mixed",
     "admin": "deno run --allow-net --allow-read --allow-env --allow-run=security,secret-tool --allow-write=$HOME/.config/jetlag-admin tools/admin-cli/src/main.ts",
+    "live-update": "deno run --allow-net --allow-env --allow-read --allow-write --allow-run=zip tools/live-update/src/main.ts",
     "symbols:upload-js": "deno run --allow-net --allow-env --allow-read --allow-write tools/symbolicate/src/main.ts upload-js",
     "audit": "deno run --allow-run=pnpm,deno --allow-read --allow-env tools/audit/src/main.ts",
     "backup": "deno run -A tools/backup/src/main.ts",
@@ -39,7 +40,7 @@
     "check:fmt": "deno fmt --check",
     "check:lint": "deno lint",
     "check:types": "deno check packages server tools pipelines workers vitest.config.ts",
-    "check:test": "deno test --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=CI --allow-run=deno,ffmpeg,ffprobe,vipsthumbnail,vipsheader server tools pipelines workers packages/geo/src/determinism_test.ts packages/fixtures/test/real-map-deno_test.ts"
+    "check:test": "deno test --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=CI --allow-run=deno,ffmpeg,ffprobe,vipsthumbnail,vipsheader,zip,unzip server tools pipelines workers packages/geo/src/determinism_test.ts packages/fixtures/test/real-map-deno_test.ts"
   },
   "fmt": {
     "exclude": [

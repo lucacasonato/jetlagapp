@@ -1,5 +1,6 @@
 import type { Clock } from "@jetlag/time";
 import type { AdminScope, Entitlement, RateLimitKey } from "@jetlag/api";
+import type { BundleService } from "../bundles/mod.ts";
 import type { Maps } from "../maps/mod.ts";
 import type { FeedService } from "../feed/service.ts";
 import type { GameApi } from "../game/api.ts";
@@ -120,6 +121,8 @@ export interface ApiServices {
   rooms?: RoomService;
   /** Maps, drafts and versions. Without it the map routes answer 503. */
   maps?: Maps;
+  /** The live-update manifest. Without it the route answers 503. */
+  bundles?: BundleService;
   /** Feed and chat. Without it the feed routes answer 503. */
   feed?: FeedService;
   /** The view and the intents of a game. Without it those routes answer 503. */

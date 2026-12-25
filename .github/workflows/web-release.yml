@@ -1,0 +1,173 @@
+name: Web release
+
+# Tagging `web-vYYYY.M.P` on main releases the web app (05 §1.5, §10.6):
+# build once, deploy the Website, sign the same files as a live-update bundle,
+# upload it to the `app-bundles` bucket and put it on a channel.
+#
+#   web-v2026.12.1           production, staged: starts at 10%
+#   web-v2026.12.1-beta.1    beta, 100%
+#   web-v2026.12.1-internal.1  internal, 100%
+#
+# The secrets and variables live in the `web-release` environment (protect it
+# with required reviewers). Setup, names and the key ceremony:
+# tools/live-update/README.md. Nothing here runs without them.
+on:
+  push:
+    tags:
+      - "web-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: build, deploy and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: web-release
+    env:
+      TAG: ${{ github.ref_name }}
+      # The api and its DEPLOY_TOKEN (sealed variable on Railway).
+      RELEASE_API_URL: ${{ vars.RELEASE_API_URL }}
+      RELEASE_API_TOKEN: ${{ secrets.RELEASE_API_TOKEN }}
+      # Signing key. The public half is apps/native/live-update/public.pem.
+      LIVE_UPDATE_PRIVATE_KEY: ${{ secrets.LIVE_UPDATE_PRIVATE_KEY }}
+      BUNDLES_ENDPOINT: ${{ vars.BUNDLES_ENDPOINT }}
+      BUNDLES_BUCKET: ${{ vars.BUNDLES_BUCKET }}
+      BUNDLES_REGION: ${{ vars.BUNDLES_REGION }}
+      BUNDLES_ACCESS_KEY_ID: ${{ secrets.BUNDLES_ACCESS_KEY_ID }}
+      BUNDLES_SECRET_ACCESS_KEY: ${{ secrets.BUNDLES_SECRET_ACCESS_KEY }}
+      # Private `symbols` bucket for the source maps (05 §9.4).
+      SYMBOLS_ENDPOINT: ${{ vars.SYMBOLS_ENDPOINT }}
+      SYMBOLS_BUCKET: ${{ vars.SYMBOLS_BUCKET }}
+      SYMBOLS_REGION: ${{ vars.SYMBOLS_REGION }}
+      SYMBOLS_ACCESS_KEY_ID: ${{ secrets.SYMBOLS_ACCESS_KEY_ID }}
+      SYMBOLS_SECRET_ACCESS_KEY: ${{ secrets.SYMBOLS_SECRET_ACCESS_KEY }}
+      # Railway Website of the web app. Unset: the Website is not deployed.
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_WEB_TOKEN }}
+      WEB_WEBSITE_SERVICE: ${{ vars.WEB_WEBSITE_SERVICE }}
+      WEB_WEBSITE_ENVIRONMENT: ${{ vars.WEB_WEBSITE_ENVIRONMENT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm deno
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+
+      - name: Check the tag, name the bundle
+        id: bundle
+        timeout-minutes: 3
+        run: |
+          set -eu
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main"
+            exit 1
+          fi
+          # These fail on a tag that is not web-v<version>.
+          echo "id=$(deno task live-update id --tag "$TAG" --commit "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+          echo "channel=$(deno task live-update channel --tag "$TAG")" >> "$GITHUB_OUTPUT"
+      - name: Check the secrets are there
+        timeout-minutes: 1
+        run: |
+          set -eu
+          for name in RELEASE_API_URL RELEASE_API_TOKEN LIVE_UPDATE_PRIVATE_KEY \
+            BUNDLES_ENDPOINT BUNDLES_ACCESS_KEY_ID BUNDLES_SECRET_ACCESS_KEY; do
+            eval "value=\${$name:-}"
+            if [ -z "$value" ]; then
+              echo "::error::$name is not set in the web-release environment (tools/live-update/README.md)"
+              exit 1
+            fi
+          done
+
+      # Build once. Everything after this uses these files.
+      - name: Build the web app
+        id: build
+        timeout-minutes: 10
+        env:
+          JETLAG_BUNDLE_ID: ${{ steps.bundle.outputs.id }}
+          JETLAG_CHANNEL: ${{ steps.bundle.outputs.channel }}
+          JETLAG_MANIFEST_URL: ${{ vars.RELEASE_API_URL }}/v1/app/bundle
+          JETLAG_VARIANT: ${{ steps.bundle.outputs.id }}
+        run: |
+          set -eu
+          # The switch. CLI-01 adds apps/web; until then the placeholder web
+          # layer of the native shells is released.
+          # TODO(CLI-01): drop the placeholder branch. The web build has to
+          # read JETLAG_BUNDLE_ID (the release id of error reports and source
+          # maps), write hidden source maps and put the Website files in
+          # apps/web/build.
+          if [ -f apps/web/package.json ]; then
+            pnpm --filter @jetlag/web build
+            dir=apps/web/build
+          else
+            echo "::warning::apps/web does not exist yet: releasing the placeholder bundle"
+            pnpm --filter @jetlag/native build:web
+            dir=apps/native/dist
+          fi
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+      - name: Upload the source maps and strip them from the build
+        timeout-minutes: 5
+        env:
+          DIR: ${{ steps.build.outputs.dir }}
+          BUNDLE_ID: ${{ steps.bundle.outputs.id }}
+        run: |
+          set -eu
+          if [ -z "$(find "$DIR" -name '*.map' -print -quit)" ]; then
+            echo "::warning::the build has no source maps, so errors of $BUNDLE_ID will not resolve"
+          else
+            deno task symbols:upload-js --dir "$DIR" --bundle-id "$BUNDLE_ID"
+          fi
+      - name: Sign the bundle
+        timeout-minutes: 5
+        env:
+          DIR: ${{ steps.build.outputs.dir }}
+        run: >-
+          deno task live-update package --dir "$DIR" --out .local/release
+          --tag "$TAG" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
+        with:
+          name: web-${{ steps.bundle.outputs.id }}
+          path: |
+            .local/release/
+            ${{ steps.build.outputs.dir }}
+          retention-days: 30
+
+      - name: Deploy the Website
+        if: ${{ env.WEB_WEBSITE_SERVICE != '' && env.RAILWAY_TOKEN != '' }}
+        timeout-minutes: 10
+        env:
+          DIR: ${{ steps.build.outputs.dir }}
+        run: |
+          set -eu
+          npm install --global @railway/cli@5.91.2
+          railway up --ci --website --service "$WEB_WEBSITE_SERVICE" \
+            --environment "${WEB_WEBSITE_ENVIRONMENT:-production}" "$DIR"
+      - name: No Website configured
+        if: ${{ env.WEB_WEBSITE_SERVICE == '' || env.RAILWAY_TOKEN == '' }}
+        run: echo "::notice::WEB_WEBSITE_SERVICE or RAILWAY_WEB_TOKEN is not set, the Website was not deployed"
+
+      # After the Website, so a new bundle never reaches an app before the web
+      # app it belongs to is live.
+      - name: Upload the bundle
+        timeout-minutes: 5
+        run: deno task live-update upload --out .local/release
+      - name: Put the bundle on its channel
+        timeout-minutes: 5
+        env:
+          CHANNEL: ${{ steps.bundle.outputs.channel }}
+          # Optional override of the first rollout percentage.
+          ROLLOUT: ${{ vars.WEB_ROLLOUT_PERCENT }}
+        run: >-
+          deno task live-update register --out .local/release
+          --channel "$CHANNEL" ${ROLLOUT:+--rollout "$ROLLOUT"}

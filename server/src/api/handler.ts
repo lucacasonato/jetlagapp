@@ -158,6 +158,11 @@ export function createApiHandler(options: {
       (r.procedure["~orpc"].meta as RouteMeta).secretOutput === true
     ).map((r) => r.path.join(".")),
   );
+  const nullAs204 = new Set(
+    routes.filter((r) =>
+      (r.procedure["~orpc"].meta as RouteMeta).nullAs204 === true
+    ).map((r) => r.path.join(".")),
+  );
   const matchers = routes.map((r) => ({
     method: r.method,
     pattern: pathMatcher(r.httpPath),
@@ -286,6 +291,15 @@ export function createApiHandler(options: {
     if (response.status >= 400) {
       const core = await response.json() as ReturnType<typeof problemCoreOf>;
       response = problemResponse(core, info);
+    }
+    // A nullable output that is `null` means "nothing to offer".
+    if (
+      nullAs204.has(route) && response.status === 200 &&
+      (await response.clone().text()) === "null"
+    ) {
+      response = new Response(null, { status: 204, headers: response.headers });
+      response.headers.delete("content-type");
+      response.headers.delete("content-length");
     }
     if (state.replayed) response.headers.set("idempotency-replayed", "true");
     for (const cookie of state.setCookies) {
