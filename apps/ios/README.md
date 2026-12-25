@@ -113,3 +113,14 @@ cd apps/ios/App && xcodebuild test -project App.xcodeproj -scheme AppUITests \
   -destination 'id=<simulator udid>' -derivedDataPath ../build -parallel-testing-enabled NO \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual
 ```
+
+## Crash capture (05 §9.4)
+
+`Diagnostics/CrashReporter.swift` subscribes to MetricKit at launch, turns each
+`MXDiagnosticPayload` into reports (`MetricKitReports.swift`), scrubs them
+(`ReportScrubber.swift`), spools them in Application Support and sends them to
+`POST /v1/telemetry/errors` from native code. MetricKit delivers nothing on the
+simulator. Debug builds take `-jetlag-debug-payload <file>`, the JSON of an
+`MXDiagnosticPayload`, through the same path, and `-jetlag-debug-crash` crashes
+the app three seconds after launch. Stacks are resolved offline:
+`deno task symbols:resolve --report <report.json> --dsym <App.app.dSYM>`.

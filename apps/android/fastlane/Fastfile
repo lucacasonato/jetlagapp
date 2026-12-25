@@ -31,8 +31,8 @@ platform :android do
 
     gradle(task: "bundle", build_type: "Release")
 
-    # R8 mapping: app/build/outputs/mapping/release/mapping.txt.
-    # TODO(NAT-08): the release workflow uploads it to the symbols bucket.
+    # R8 mapping: app/build/outputs/mapping/release/mapping.txt. The release
+    # workflow uploads it to the symbols bucket (`deno task symbols:upload-android`).
     upload_to_play_store(
       json_key_data: ENV["PLAY_SERVICE_ACCOUNT_JSON"],
       track: "internal",

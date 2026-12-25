@@ -90,7 +90,7 @@ jobs:
       # Node, pnpm and the Ruby that Fastlane runs on, from mise.toml.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          install_args: node pnpm ruby
+          install_args: node pnpm ruby deno
       - name: Install dependencies
         timeout-minutes: 5
         run: |
@@ -112,6 +112,18 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_P8_BASE64 }}
         run: bundle exec fastlane ios internal
+      - name: Upload the dSYMs to the symbols bucket
+        timeout-minutes: 5
+        env:
+          SYMBOLS_ENDPOINT: ${{ secrets.SYMBOLS_ENDPOINT }}
+          SYMBOLS_BUCKET: ${{ secrets.SYMBOLS_BUCKET }}
+          SYMBOLS_REGION: ${{ vars.SYMBOLS_REGION }}
+          SYMBOLS_ACCESS_KEY_ID: ${{ secrets.SYMBOLS_ACCESS_KEY_ID }}
+          SYMBOLS_SECRET_ACCESS_KEY: ${{ secrets.SYMBOLS_SECRET_ACCESS_KEY }}
+        run: >
+          deno task symbols:upload-ios
+          --dsym apps/ios/build/store/JetLag.app.dSYM.zip
+          --build "$NATIVE_BUILD"
       - name: Upload the IPA and dSYMs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -137,7 +149,7 @@ jobs:
       # Node, pnpm, Java 21 and Ruby from mise.toml. The runner image has Android SDK 37.
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          install_args: node pnpm java ruby
+          install_args: node pnpm java ruby deno
       - name: Install dependencies
         timeout-minutes: 5
         run: |
@@ -176,6 +188,18 @@ jobs:
       - name: Remove the upload keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
+      - name: Upload the R8 mapping to the symbols bucket
+        timeout-minutes: 5
+        env:
+          SYMBOLS_ENDPOINT: ${{ secrets.SYMBOLS_ENDPOINT }}
+          SYMBOLS_BUCKET: ${{ secrets.SYMBOLS_BUCKET }}
+          SYMBOLS_REGION: ${{ vars.SYMBOLS_REGION }}
+          SYMBOLS_ACCESS_KEY_ID: ${{ secrets.SYMBOLS_ACCESS_KEY_ID }}
+          SYMBOLS_SECRET_ACCESS_KEY: ${{ secrets.SYMBOLS_SECRET_ACCESS_KEY }}
+        run: >
+          deno task symbols:upload-android
+          --mapping apps/android/app/build/outputs/mapping/release/mapping.txt
+          --build "$JETLAG_VERSION_CODE"
       - name: Upload the bundle and R8 mapping
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

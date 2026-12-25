@@ -1,15 +1,29 @@
-// CLI for the symbols bucket.
+// CLI for the symbols bucket and for native crash symbolication (05 §9.4).
 //
 //   deno task symbols:upload-js --dir apps/web/dist --bundle-id <id> [--keep] [--dry-run]
+//   deno task symbols:upload-ios --dsym build/store/JetLag.app.dSYM.zip --build <n> [--dry-run]
+//   deno task symbols:upload-android --mapping mapping.txt --build <n> [--native-symbols <zip>] [--dry-run]
+//   deno task symbols:resolve --report report.json (--fetch | --dsym <dSYM>... | --mapping <file>)
 //
-// Reads the bucket from SYMBOLS_ENDPOINT, SYMBOLS_BUCKET, SYMBOLS_REGION,
-// SYMBOLS_ACCESS_KEY_ID and SYMBOLS_SECRET_ACCESS_KEY.
-// TODO(CLI-01): the web build calls this after `vite build`, with
+// The uploads read the bucket from SYMBOLS_ENDPOINT, SYMBOLS_BUCKET,
+// SYMBOLS_REGION, SYMBOLS_ACCESS_KEY_ID and SYMBOLS_SECRET_ACCESS_KEY.
+// `resolve` takes the JSON of `GET /admin/errors/{fingerprint}` (or a bare
+// report). `--fetch` reads the build's symbols from the bucket (same
+// variables, read access); `--dsym` and `--mapping` use local files, such as
+// the ones a local build produced. iOS needs Xcode's `atos` and `dwarfdump`.
+// TODO(CLI-01): the web build calls `upload-js` after `vite build`, with
 // `build.sourcemap: "hidden"`, and before it zips the bundle or deploys the
 // Website.
-// TODO(NAT-08): dSYM, R8 mapping and native symbol uploads, and offline
-// native symbolication.
 import { parseArgs } from "node:util";
+import {
+  fetchSymbols,
+  formatFrame,
+  reportFromJson,
+  symbolicateReport,
+  type Symbols,
+  uploadAndroidSymbols,
+  uploadIosSymbols,
+} from "./native.ts";
 import { S3SymbolStore, uploadSourceMaps } from "./upload.ts";
 
 function env(name: string): string {
@@ -21,6 +35,27 @@ function env(name: string): string {
   return value;
 }
 
+function storeFor(dryRun: boolean): S3SymbolStore {
+  return new S3SymbolStore({
+    endpoint: dryRun ? "https://unused.invalid" : env("SYMBOLS_ENDPOINT"),
+    bucket: dryRun ? "unused" : env("SYMBOLS_BUCKET"),
+    region: Deno.env.get("SYMBOLS_REGION") ?? "auto",
+    accessKeyId: dryRun ? "unused" : env("SYMBOLS_ACCESS_KEY_ID"),
+    secretAccessKey: dryRun ? "unused" : env("SYMBOLS_SECRET_ACCESS_KEY"),
+  });
+}
+
+function usage(): never {
+  console.error(
+    `usage:
+  symbolicate upload-js --dir <dist> --bundle-id <id> [--keep] [--dry-run]
+  symbolicate upload-ios --dsym <JetLag.app.dSYM.zip> --build <n> [--dry-run]
+  symbolicate upload-android --mapping <mapping.txt> --build <n> [--native-symbols <zip>] [--dry-run]
+  symbolicate resolve --report <report.json> (--fetch | --dsym <dSYM> [--dsym ...] | --mapping <mapping.txt>)`,
+  );
+  Deno.exit(2);
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     args: Deno.args,
@@ -30,24 +65,71 @@ async function main(): Promise<void> {
       "bundle-id": { type: "string" },
       keep: { type: "boolean" },
       "dry-run": { type: "boolean" },
+      dsym: { type: "string", multiple: true },
+      mapping: { type: "string" },
+      build: { type: "string" },
+      "native-symbols": { type: "string" },
+      report: { type: "string" },
+      fetch: { type: "boolean" },
     },
   });
+  const dryRun = values["dry-run"] === true;
+  const command = positionals[0];
+  if (command === "upload-ios") {
+    const dsym = values.dsym?.[0];
+    if (dsym === undefined || values.build === undefined) usage();
+    const keys = await uploadIosSymbols({
+      dsymZip: dsym,
+      nativeBuild: values.build,
+      store: storeFor(dryRun),
+      dryRun,
+    });
+    for (const key of keys) {
+      console.log(`${dryRun ? "would put" : "put"} ${key}`);
+    }
+    return;
+  }
+  if (command === "upload-android") {
+    if (values.mapping === undefined || values.build === undefined) usage();
+    const keys = await uploadAndroidSymbols({
+      mapping: values.mapping,
+      nativeBuild: values.build,
+      store: storeFor(dryRun),
+      dryRun,
+      ...(values["native-symbols"] === undefined
+        ? {}
+        : { nativeSymbols: values["native-symbols"] }),
+    });
+    for (const key of keys) {
+      console.log(`${dryRun ? "would put" : "put"} ${key}`);
+    }
+    return;
+  }
+  if (command === "resolve") {
+    if (values.report === undefined) usage();
+    const report = reportFromJson(
+      JSON.parse(await Deno.readTextFile(values.report)),
+    );
+    let symbols: Symbols;
+    if (values.fetch === true) {
+      const dir = await Deno.makeTempDir({ prefix: "symbolicate-" });
+      symbols = await fetchSymbols(report, storeFor(false), dir);
+    } else {
+      symbols = {
+        ...(values.dsym === undefined ? {} : { dsyms: values.dsym }),
+        ...(values.mapping === undefined
+          ? {}
+          : { mapping: await Deno.readTextFile(values.mapping) }),
+      };
+    }
+    const frames = await symbolicateReport(report, symbols);
+    frames.forEach((frame, i) => console.log(`${i}  ${formatFrame(frame)}`));
+    return;
+  }
   const dir = values.dir;
   const bundleId = values["bundle-id"];
-  if (positionals[0] !== "upload-js" || !dir || !bundleId) {
-    console.error(
-      "usage: symbolicate upload-js --dir <dist> --bundle-id <id> [--keep] [--dry-run]",
-    );
-    Deno.exit(2);
-  }
-  const dryRun = values["dry-run"] === true;
-  const store = new S3SymbolStore({
-    endpoint: dryRun ? "https://unused.invalid" : env("SYMBOLS_ENDPOINT"),
-    bucket: dryRun ? "unused" : env("SYMBOLS_BUCKET"),
-    region: Deno.env.get("SYMBOLS_REGION") ?? "auto",
-    accessKeyId: dryRun ? "unused" : env("SYMBOLS_ACCESS_KEY_ID"),
-    secretAccessKey: dryRun ? "unused" : env("SYMBOLS_SECRET_ACCESS_KEY"),
-  });
+  if (command !== "upload-js" || !dir || !bundleId) usage();
+  const store = storeFor(dryRun);
   const result = await uploadSourceMaps({
     dir,
     bundleId,

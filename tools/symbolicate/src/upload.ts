@@ -127,4 +127,19 @@ export class S3SymbolStore implements SymbolStore {
     }
     await response.body?.cancel();
   }
+
+  /** `null` for a key that does not exist. */
+  async get(key: string): Promise<Uint8Array | null> {
+    const path = key.split("/").map(encodeURIComponent).join("/");
+    const response = await this.#aws.fetch(`${this.#base}/${path}`);
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    if (!response.ok) {
+      const text = (await response.text()).slice(0, 200);
+      throw new Error(`get ${key}: ${response.status} ${text}`);
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  }
 }

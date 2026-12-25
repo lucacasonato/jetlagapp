@@ -131,3 +131,27 @@ a way forward: a relay that re-encodes to protobuf, or `OTLP_EXPORT=off`.
   `errors`) list fingerprints and return the sample stack resolved through the
   maps. Until the S3 driver exists (SRV-07a) the api reads maps from its one
   blob store.
+
+### Native crash capture (NAT-08)
+
+- iOS: MetricKit crash, hang, CPU and disk-write diagnostics. Android: JVM
+  crashes from an uncaught exception handler, native crashes (tombstone, API
+  31+) and ANRs from `ApplicationExitInfo` (API 30+). Native code scrubs and
+  sends them to `POST /v1/telemetry/errors` on the next launch, with
+  `release.bundleId = "native"` and the build number of the binary that crashed.
+  CPU and disk-write exceptions are sent as kind `hang` (the wire format has no
+  kind for them), told apart by `name`.
+- The api does not resolve native stacks (05 §9.4: offline on demand, so Xcode
+  tooling stays off Railway). `GET /admin/errors/{fingerprint}` shows them with
+  `symbolication: "unsupported"`. To resolve one, save that JSON and run
+  `deno task symbols:resolve --report <file> --fetch` (needs the `SYMBOLS_*`
+  variables with read access; iOS also needs Xcode for `atos`). `--dsym <dSYM>`
+  or `--mapping <mapping.txt>` use local files instead.
+- The store-release workflow uploads
+  `symbols/ios/{nativeBuild}/JetLag.app.dSYM.zip` and
+  `symbols/android/{nativeBuild}/mapping.txt` after each build. The product
+  owner sets, in the `store-release` environment: secrets `SYMBOLS_ENDPOINT`,
+  `SYMBOLS_BUCKET`, `SYMBOLS_ACCESS_KEY_ID`, `SYMBOLS_SECRET_ACCESS_KEY` (a
+  write key for the `symbols` bucket) and the variable `SYMBOLS_REGION`. Native
+  symbols are kept for every build still in the stores, so the bucket needs no
+  expiry rule for `ios/` and `android/`.

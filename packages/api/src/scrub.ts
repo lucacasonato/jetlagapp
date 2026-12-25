@@ -64,6 +64,9 @@ const SECRET_KV =
   /\b(access[_-]?token|refresh[_-]?token|id[_-]?token|token|secret|password|passwd|pwd|api[_-]?key|apikey|authorization|auth|otp|pin|magic|signature|sig|session|sid|cookie)\b(["']?\s*[:=]\s*["']?)(?!\[)[^\s"'&,;}]+/gi;
 const PADDED_BASE64 = /[A-Za-z0-9+/_-]{16,}={1,2}/g;
 const LONG_RUN = /[A-Za-z0-9_-]{20,}/g;
+/** `/Users/ada/…`, `/home/ada/…` and `C:\\Users\\ada\\…`: the account name is a person's name. */
+const HOME_PATH =
+  /(?<![\w.])(\/(?:Users|home)\/|[A-Za-z]:\\Users\\)[^/\\\s"'<>:]+/g;
 const PHONE = /(?<![\w.])\+?\(?\d[\d\s().-]{6,}\d(?!\w)/g;
 
 function escapeRegExp(s: string): string {
@@ -113,6 +116,7 @@ function scrubPlain(text: string): string {
   out = out.replace(GEO_SPACED, "$1 [geo]");
   out = out.replace(GEO_PAIR, "[geo]");
   out = out.replace(LONG_DECIMAL, "[num]");
+  out = out.replace(HOME_PATH, "$1[user]");
   out = out.replace(EMAIL, "[email]");
   out = out.replace(IPV4, "[ip]");
   out = out.replace(IPV6, "[ip]");

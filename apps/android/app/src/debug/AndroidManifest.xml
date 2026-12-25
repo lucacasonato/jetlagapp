@@ -13,5 +13,15 @@
         <action android:name="app.jetlag.debug.DEV_PUSH" />
       </intent-filter>
     </receiver>
+
+    <!-- Debug only: forces a crash or an ANR to test crash capture (05 §9.4).
+         The receiver's class comment has the adb command. -->
+    <receiver
+      android:name=".diagnostics.DevCrashReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="app.jetlag.debug.DEV_CRASH" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

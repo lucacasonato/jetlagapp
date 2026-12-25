@@ -34,6 +34,19 @@ describe("scrubText", () => {
     expect(scrubText("token=abcdef")).toBe("token=[redacted]");
   });
 
+  test("removes user names from home directory paths", () => {
+    expect(scrubText("at /Users/ada/Library/Caches/x.swift:3")).toBe(
+      "at /Users/[user]/Library/Caches/x.swift:3",
+    );
+    expect(scrubText("open /home/ada.l/app/lib.so failed")).toBe(
+      "open /home/[user]/app/lib.so failed",
+    );
+    expect(scrubText("C:\\Users\\ada\\x.dll")).toBe("C:\\Users\\[user]\\x.dll");
+    expect(scrubText("/data/user/0/dev.lcas.jetlagapp/files/a")).toBe(
+      "/data/user/0/dev.lcas.jetlagapp/files/a",
+    );
+  });
+
   test("replaces emails, phone numbers and IP addresses", () => {
     expect(scrubText("mail luca+x@example.com now")).toBe("mail [email] now");
     expect(scrubText("call +41 79 123 45 67")).toBe("call [phone]");

@@ -78,7 +78,7 @@ platform :ios do
       ipa: lane_context[SharedValues::IPA_OUTPUT_PATH],
       skip_waiting_for_build_processing: true
     )
-    # dSYMs are at build/store/JetLag.app.dSYM.zip.
-    # TODO(NAT-08): the release workflow uploads them to the symbols bucket.
+    # dSYMs are at build/store/JetLag.app.dSYM.zip. The release workflow uploads
+    # them to the symbols bucket (`deno task symbols:upload-ios`).
   end
 end
