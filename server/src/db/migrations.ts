@@ -67,6 +67,9 @@ import ephemeral0002 from "../../migrations/ephemeral/0002_push_outbox_delivery.
 import ephemeral0003 from "../../migrations/ephemeral/0003_client_errors.sql" with {
   type: "text",
 };
+import ephemeral0004 from "../../migrations/ephemeral/0004_idempotency.sql" with {
+  type: "text",
+};
 
 export const mainMigrations: Migration[] = defineMigrations({
   "0001_identity": main0001,
@@ -93,4 +96,5 @@ export const ephemeralMigrations: Migration[] = defineMigrations({
   "0001_ephemeral": ephemeral0001,
   "0002_push_outbox_delivery": ephemeral0002,
   "0003_client_errors": ephemeral0003,
+  "0004_idempotency": ephemeral0004,
 });

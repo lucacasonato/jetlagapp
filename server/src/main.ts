@@ -63,6 +63,7 @@ async function main(): Promise<void> {
   const server = startServer(config, {
     readiness: storageReadiness(storage),
     clock: time.clock,
+    scheduler: time.scheduler,
     storage,
     ...stack.server,
     deploy: {

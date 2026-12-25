@@ -66,6 +66,21 @@ export function securityAudit(
   );
 }
 
+/** The security audit is kept this long (05 §13). */
+export const SECURITY_AUDIT_RETENTION: Temporal.Duration = Temporal.Duration
+  .from({ hours: 365 * 24 });
+
+/** Deletes security audit rows older than the retention. Returns how many. */
+export function purgeSecurityAudit(
+  db: DatabaseSync,
+  now: Temporal.Instant,
+): number {
+  const result = db.prepare("DELETE FROM security_audit WHERE at < ?").run(
+    instantToDb(now.subtract(SECURITY_AUDIT_RETENTION)),
+  );
+  return Number(result.changes);
+}
+
 export function adminAudit(
   db: DatabaseSync,
   at: Temporal.Instant,

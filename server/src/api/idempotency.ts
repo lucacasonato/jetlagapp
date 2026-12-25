@@ -28,8 +28,8 @@ export interface BeginInput {
 
 /**
  * Remembers results by `(scope, key)` so a retry gets the first answer.
- * TODO(SRV-02): SQLite implementation (`idempotency` table, `intent_results`
- * for game intents).
+ * `SqliteIdempotencyStore` is the durable one; game intents also keep their
+ * own record in `intent_results`.
  */
 export interface IdempotencyStore {
   begin(input: BeginInput): Promise<BeginResult>;
