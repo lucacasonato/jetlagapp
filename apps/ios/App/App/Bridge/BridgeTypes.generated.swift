@@ -675,11 +675,14 @@ public struct MenuOptions: Codable, Sendable, Equatable {
     public var titleKey: String?
     public var args: MessageArgs
     public var items: [NativeAction]
+    /// The control the menu opens from.
+    public var anchor: ViewportRect
 
-    public init(titleKey: String? = nil, args: MessageArgs, items: [NativeAction]) {
+    public init(titleKey: String? = nil, args: MessageArgs, items: [NativeAction], anchor: ViewportRect) {
         self.titleKey = titleKey
         self.args = args
         self.items = items
+        self.anchor = anchor
     }
 }
 
@@ -886,13 +889,17 @@ public struct NativeTab: Codable, Sendable, Equatable {
     public var messageKey: String
     /// SF Symbol or icon id.
     public var icon: String
+    /// A count, or null for none. 0 shows nothing.
     public var badge: Int?
+    /// Shows a dot when `badge` is null: new activity, no count.
+    public var dot: Bool
 
-    public init(id: String, messageKey: String, icon: String, badge: Int?) {
+    public init(id: String, messageKey: String, icon: String, badge: Int?, dot: Bool) {
         self.id = id
         self.messageKey = messageKey
         self.icon = icon
         self.badge = badge
+        self.dot = dot
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -900,6 +907,7 @@ public struct NativeTab: Codable, Sendable, Equatable {
         case messageKey = "messageKey"
         case icon = "icon"
         case badge = "badge"
+        case dot = "dot"
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -908,6 +916,7 @@ public struct NativeTab: Codable, Sendable, Equatable {
         try container.encode(messageKey, forKey: .messageKey)
         try container.encode(icon, forKey: .icon)
         try container.encode(badge, forKey: .badge)
+        try container.encode(dot, forKey: .dot)
     }
 }
 
@@ -1395,6 +1404,20 @@ public struct UrlOpen: Codable, Sendable, Equatable {
     }
 }
 
+public struct ViewportRect: Codable, Sendable, Equatable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+
+    public init(x: Double, y: Double, width: Double, height: Double) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+    }
+}
+
 public struct WidgetSnapshot: Codable, Sendable, Equatable {
     public var gameId: String?
     public var titleKey: String
@@ -1462,6 +1485,7 @@ public enum BridgeProtocol {
         "media.upload.v1",
         "media.uploadEvents.v1",
         "media.video.v1",
+        "nav.back.v1",
         "nav.v1",
         "packs.v1",
         "push.events.v1",
@@ -1522,6 +1546,7 @@ public enum BridgeProtocol {
         "nav.setTabs": BridgeMethodInfo(capability: "nav.v1", fireAndForget: true),
         "nav.select": BridgeMethodInfo(capability: "nav.v1", fireAndForget: true),
         "nav.setTabBarHidden": BridgeMethodInfo(capability: "nav.v1", fireAndForget: true),
+        "nav.exitApp": BridgeMethodInfo(capability: "nav.back.v1", fireAndForget: true),
         "ui.alert": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
         "ui.actionSheet": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
         "ui.menu": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
@@ -1551,9 +1576,10 @@ public enum BridgeProtocol {
         "media.uploadChanged": "media.uploadEvents.v1",
         "nav.tabSelect": "nav.v1",
         "nav.tabReselect": "nav.v1",
-        "nav.backProgress": "nav.v1",
-        "nav.backCommit": "nav.v1",
-        "nav.backCancel": "nav.v1",
+        "nav.back": "nav.back.v1",
+        "nav.backProgress": "nav.back.v1",
+        "nav.backCommit": "nav.back.v1",
+        "nav.backCancel": "nav.back.v1",
         "app.urlOpen": "app.urlOpen.v1",
         "app.stateChange": "app.stateChange.v1",
         "app.memoryWarning": "app.memoryWarning.v1",

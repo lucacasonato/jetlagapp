@@ -1,8 +1,12 @@
 package dev.lcas.jetlagapp;
 
 import android.os.Bundle;
+import androidx.activity.BackEventCompat;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import dev.lcas.jetlagapp.bridge.JetlagBridgePlugin;
 import dev.lcas.jetlagapp.bridge.packs.PackStore;
 import dev.lcas.jetlagapp.bridge.packs.PackWebViewClient;
@@ -19,5 +23,72 @@ public class MainActivity extends BridgeActivity {
         // Serves offline map packs to the page (05 §4.6.6); everything else is Capacitor's.
         getBridge().setWebViewClient(new PackWebViewClient(getBridge(), new PackStore(this)));
         EdgeToEdge.enable(this);
+        getOnBackPressedDispatcher().addCallback(this, new WebBackCallback());
+    }
+
+    private JetlagBridgePlugin bridgePlugin() {
+        PluginHandle handle = getBridge().getPlugin("JetlagBridge");
+        return handle == null ? null : (JetlagBridgePlugin) handle.getInstance();
+    }
+
+    /**
+     * Back goes to the web router (05 §1.4): the three-button back as one event, the
+     * predictive gesture (API 34+, or 33 with the developer option) as progress,
+     * commit and cancel. Registered after Capacitor's own callback, so it runs first.
+     * While the page has no listener (before it starts, or a page without the
+     * bridge) the system does what it always did.
+     */
+    private class WebBackCallback extends OnBackPressedCallback {
+        private boolean gesture = false;
+
+        WebBackCallback() {
+            super(true);
+        }
+
+        private JetlagBridgePlugin listening() {
+            JetlagBridgePlugin plugin = bridgePlugin();
+            return plugin != null && plugin.hasBackListener() ? plugin : null;
+        }
+
+        private static String edge(BackEventCompat event) {
+            return event.getSwipeEdge() == BackEventCompat.EDGE_RIGHT ? "right" : "left";
+        }
+
+        @Override
+        public void handleOnBackStarted(@NonNull BackEventCompat event) {
+            JetlagBridgePlugin plugin = listening();
+            gesture = plugin != null;
+            if (plugin != null) plugin.emitBackProgress(0f, edge(event));
+        }
+
+        @Override
+        public void handleOnBackProgressed(@NonNull BackEventCompat event) {
+            JetlagBridgePlugin plugin = listening();
+            if (gesture && plugin != null) plugin.emitBackProgress(event.getProgress(), edge(event));
+        }
+
+        @Override
+        public void handleOnBackCancelled() {
+            JetlagBridgePlugin plugin = listening();
+            if (gesture && plugin != null) plugin.emitBackCancel();
+            gesture = false;
+        }
+
+        @Override
+        public void handleOnBackPressed() {
+            JetlagBridgePlugin plugin = listening();
+            boolean wasGesture = gesture;
+            gesture = false;
+            if (plugin == null) {
+                // Not ours: let the callbacks below (Capacitor's) take it.
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+                setEnabled(true);
+            } else if (wasGesture) {
+                plugin.emitBackCommit();
+            } else {
+                plugin.emitBack();
+            }
+        }
     }
 }

@@ -22,9 +22,21 @@ test("tab items become the native tab model", () => {
     { id: "me", icon: "nav.me", label: { key: "x.me" }, badge: "dot" },
   ]);
   expect(tabs).toEqual([
-    { id: "map", messageKey: "x.map", icon: "nav.map", badge: null },
-    { id: "chat", messageKey: "x.chat", icon: "nav.chat", badge: 3 },
-    { id: "me", messageKey: "x.me", icon: "nav.me", badge: 0 },
+    {
+      id: "map",
+      messageKey: "x.map",
+      icon: "nav.map",
+      badge: null,
+      dot: false,
+    },
+    {
+      id: "chat",
+      messageKey: "x.chat",
+      icon: "nav.chat",
+      badge: 3,
+      dot: false,
+    },
+    { id: "me", messageKey: "x.me", icon: "nav.me", badge: null, dot: true },
   ]);
 });
 

@@ -24,6 +24,8 @@
   <string name="native_channel_tracker_name">Location sharing</string>
   <string name="native_channel_turn_description">When it is your side\'s turn to act.</string>
   <string name="native_channel_turn_name">Your turn</string>
+  <string name="native_common_cancel">Cancel</string>
+  <string name="native_common_ok">OK</string>
   <string name="native_notification_action_review">Review</string>
   <string name="native_permission_camera">The camera takes the photos that answer questions.</string>
   <string name="native_permission_location">Your location is used to run the game. Other players see it only when the rules say so.</string>
@@ -38,4 +40,11 @@
   <string name="native_reminder_answer_thirtySeconds_title">Answer due now</string>
   <string name="native_reminder_answer_twoMinutes_body">Two minutes left to answer %1$s.</string>
   <string name="native_reminder_answer_twoMinutes_title">Answer due soon</string>
+  <string name="native_tab_feed">Feed</string>
+  <string name="native_tab_game">Game</string>
+  <string name="native_tab_hand">Hand</string>
+  <string name="native_tab_map">Map</string>
+  <string name="native_tab_newActivity">New activity</string>
+  <string name="native_tab_nextRun">Next run</string>
+  <string name="native_tab_questions">Questions</string>
 </resources>

@@ -13,15 +13,24 @@ import { createNativeCourierModule } from "./courier.ts";
 import type { NativeCourierPlugin } from "./courier.ts";
 import { createNativeMediaModule } from "./media.ts";
 import type { NativeMediaPlugin } from "./media.ts";
+import { createNativeNavModule } from "./nav.ts";
+import type { NativeNavPlugin } from "./nav.ts";
 import { createNativePacksModule } from "./packs.ts";
 import type { NativePacksPlugin } from "./packs.ts";
+import { createNativeUiModule } from "./ui.ts";
+import type { NativeUiPlugin } from "./ui.ts";
 
 /** Name the shells register the plugin under (`jsName` / `@CapacitorPlugin`). */
 export const NATIVE_PLUGIN_NAME = "JetlagBridge";
 
 /** What the shell's plugin exposes to JavaScript. */
 export interface NativeBridgePlugin
-  extends NativeMediaPlugin, NativePacksPlugin, NativeCourierPlugin {
+  extends
+    NativeMediaPlugin,
+    NativePacksPlugin,
+    NativeCourierPlugin,
+    NativeNavPlugin,
+    NativeUiPlugin {
   hello(): Promise<unknown>;
 }
 
@@ -47,6 +56,8 @@ export async function createNativeBridge(
     createNativeMediaModule(options.plugin, advertised),
     createNativePacksModule(options.plugin, advertised),
     createNativeCourierModule(options.plugin, advertised),
+    createNativeNavModule(options.plugin, advertised),
+    createNativeUiModule(options.plugin, advertised),
     createNativeAppStateModule(options.env ?? webEnvFromGlobal(), advertised),
     ...(options.modules ?? []),
   ]);
@@ -59,3 +70,7 @@ export type { NativePacksPlugin } from "./packs.ts";
 export { createNativeCourierModule } from "./courier.ts";
 export type { NativeCourierPlugin } from "./courier.ts";
 export type { BridgeModule } from "../assemble.ts";
+export { createNativeNavModule } from "./nav.ts";
+export type { NativeNavPlugin } from "./nav.ts";
+export { createNativeUiModule } from "./ui.ts";
+export type { NativeUiPlugin } from "./ui.ts";

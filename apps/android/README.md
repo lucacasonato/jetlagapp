@@ -122,3 +122,22 @@ _Draft for the product owner. Check it before it goes into the Play Console form
   `gradle.properties`, `jetlagApiHostDebug` for debug builds), on the two
   allow-listed paths only, with the allow-listed headers only, and
   `CourierStore` keeps each outcome until the web layer reads it.
+
+## Navigation chrome (NAT-03, 05 §1.4)
+
+The tab bar is drawn by the web layer on Android, so the shell has no `nav.v1`.
+It has `nav.back.v1`: `MainActivity` registers an `OnBackPressedCallback` (the
+manifest sets `enableOnBackInvokedCallback`) that sends `navBack` (three-button
+back), and `navBackProgress`, `navBackCommit` and `navBackCancel` (predictive
+gesture, API 33+) to the page while it listens. The router answers by popping,
+or by calling `bridge.nav.exitApp()` (`moveTaskToBack`) when nothing took it.
+Without a listener the system handles back as before.
+
+Dialogs, the popup menu, date and time pickers, the share sheet and the
+settings screens are `bridge/ui/NativeDialogs.kt` (AppCompat dialogs; the app
+has no Material Components dependency). An alert has at most three buttons.
+
+Checking by hand with the emulator: build with `JETLAG_NAV_CHECK=1
+pnpm native:build:android`, then read the page with `adb shell uiautomator dump`
+and drive it with `adb shell input tap`, `input keyevent KEYCODE_BACK` and
+`input swipe 0 1200 700 1200 1500` (the edge gesture).

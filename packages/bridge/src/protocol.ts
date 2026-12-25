@@ -242,6 +242,13 @@ export const BRIDGE_METHODS = {
     sync: true,
   },
 
+  "nav.exitApp": {
+    capability: "nav.back.v1",
+    params: [],
+    result: none,
+    sync: true,
+  },
+
   "ui.alert": {
     capability: "ui.native.v1",
     params: [s.NativeAlert],
@@ -355,9 +362,10 @@ export const BRIDGE_EVENTS = {
   },
   "nav.tabSelect": { capability: "nav.v1", payload: s.NavSelect },
   "nav.tabReselect": { capability: "nav.v1", payload: s.NavSelect },
-  "nav.backProgress": { capability: "nav.v1", payload: s.BackProgress },
-  "nav.backCommit": { capability: "nav.v1", payload: z.object({}) },
-  "nav.backCancel": { capability: "nav.v1", payload: z.object({}) },
+  "nav.back": { capability: "nav.back.v1", payload: z.object({}) },
+  "nav.backProgress": { capability: "nav.back.v1", payload: s.BackProgress },
+  "nav.backCommit": { capability: "nav.back.v1", payload: z.object({}) },
+  "nav.backCancel": { capability: "nav.back.v1", payload: z.object({}) },
   "app.urlOpen": { capability: "app.urlOpen.v1", payload: s.UrlOpen },
   "app.stateChange": {
     capability: "app.stateChange.v1",

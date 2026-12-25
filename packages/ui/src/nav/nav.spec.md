@@ -32,8 +32,11 @@ the root), not `onChange`.
   `--wp-inset-duration`, both published by the shell (the bar plus the home
   indicator; 0 for the bar while the keyboard covers it or in a full-screen
   camera). `toNativeTabs(items)` gives the model for `nav.setTabs`: labels must
-  be message references, a `dot` badge is sent as `0` (the bridge schema has no
-  dot, TODO(NAT-03)).
+  be message references that exist in the native catalog (`native.tab.*`), a
+  count is `badge`, a `dot` badge is `badge: null, dot: true`.
+  `connectNativeTabs(bridge, { onSelect, onReselect })` (`native-chrome.ts`)
+  sends tabs, selection and hiding to the shell and returns the controller, or
+  `null` when the shell has no native bar.
 
 ## NavigationBar
 
@@ -92,10 +95,12 @@ lifetime. `back.ts` is the single entry: `handleBack()` closes the top overlay
 layer (`dismissTopLayer`), then asks handlers, most recent first. Returns
 `default` when nobody took it. Shells and router call:
 
-- `handleBack()`: Android back button, browser back. TODO(NAT-03): bridge back
-  event. TODO(CLI-01): `popstate`.
+- `handleBack()`: Android back button (`nav.back`), browser back. TODO(CLI-01):
+  `popstate`.
 - `backProgress`, `backCommit`, `backCancel`: predictive back
-  (`nav.backProgress`, `nav.backCommit`, `nav.backCancel`). TODO(NAT-03).
+  (`nav.backProgress`, `nav.backCommit`, `nav.backCancel`).
+- `connectNativeBack(bridge)` wires all four events to these functions; what
+  nobody handled calls `nav.exitApp()`. Call it once at app start.
 
 ## AppShell
 
@@ -148,6 +153,18 @@ Android checks, design review sign-off), copy review of the message keys (all
   spring, the 20 px strip taking a tap at the edge); the predictive preview
   against Android's own; `modal`/`sheet` presentations have an entrance but no
   drag-to-dismiss; haptics.
-- **BackHandler, back chain:** wiring in the shells and router (NAT-03, CLI-01).
+- **BackHandler, back chain:** the router's `popstate` (CLI-01). Android's
+  system back-to-home preview is not shown while the page listens for back
+  events; the page could tell the shell when no handler is registered.
 - **AppShell:** the window classes on real tablets and foldables; the split of
   the second pane is a fixed share.
+
+## Native alerts and menus
+
+`presentNativeAlert(bridge, { title, body, actions })` and
+`presentNativeMenu(bridge, { label, items, anchor })` (`overlays/native-ui.ts`)
+show a `Dialog` or `Menu` natively when the shell has `ui.native.v1` and every
+text is a message reference in the native catalog. They return `false`
+otherwise, and the caller opens the web `Dialog` or `Menu`. A native menu is a
+flat list of text items: icons, checked or disabled items and labelled groups
+need the web `Menu`.
