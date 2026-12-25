@@ -584,7 +584,12 @@ export const NativeTab = named(
     id: z.string(),
     messageKey: z.string(),
     icon: z.string().meta({ description: "SF Symbol or icon id." }),
-    badge: nonNegInt.nullable(),
+    badge: nonNegInt.nullable().meta({
+      description: "A count, or null for none. 0 shows nothing.",
+    }),
+    dot: z.boolean().meta({
+      description: "Shows a dot when `badge` is null: new activity, no count.",
+    }),
   }),
 );
 export type NativeTab = z.infer<typeof NativeTab>;
@@ -633,12 +638,27 @@ export const ActionSheetOptions = named(
 );
 export type ActionSheetOptions = z.infer<typeof ActionSheetOptions>;
 
+/** A rectangle in CSS pixels, relative to the viewport. */
+export const ViewportRect = named(
+  "ViewportRect",
+  z.object({
+    x: z.number(),
+    y: z.number(),
+    width: z.number().nonnegative(),
+    height: z.number().nonnegative(),
+  }),
+);
+export type ViewportRect = z.infer<typeof ViewportRect>;
+
 export const MenuOptions = named(
   "MenuOptions",
   z.object({
     titleKey: z.string().optional(),
     args: MessageArgs,
     items: z.array(NativeAction).min(1),
+    anchor: ViewportRect.meta({
+      description: "The control the menu opens from.",
+    }),
   }),
 );
 export type MenuOptions = z.infer<typeof MenuOptions>;

@@ -1,0 +1,68 @@
+import Foundation
+import WebKit
+
+/// The bottom inset the native tab bar takes (04 §3.5 rule 2), as the CSS
+/// variables `--wp-inset-bottom` and `--wp-inset-duration` on `<html>`.
+enum NavInset {
+    /// JavaScript that sets both variables. With `dispatch` it also fires a
+    /// `navinset` event on `window`, for pages that animate in script.
+    static func script(inset: CGFloat, duration: TimeInterval, dispatch: Bool) -> String {
+        let event = dispatch
+            ? "window.dispatchEvent(new CustomEvent('navinset',{detail:{bottom:\(inset),duration:\(duration)}}));"
+            : ""
+        // At document start `<html>` may not exist yet: wait for it.
+        return """
+        (function(){\
+        function apply(){var r=document.documentElement;if(!r)return false;\
+        r.style.setProperty('--wp-inset-duration','\(duration)s');\
+        r.style.setProperty('--wp-inset-bottom','\(inset)px');\
+        \(event)return true;}\
+        if(!apply()){new MutationObserver(function(_,o){if(apply())o.disconnect();}).observe(document,{childList:true});}\
+        })();
+        """
+    }
+}
+
+/// Keeps the last inset the shell published and puts it in front of every page
+/// load as a user script at document start. A page that loads (or reloads
+/// after a live update) therefore starts with the right padding and has no
+/// layout jump when the native layout pass reports again.
+@MainActor
+final class NavInsetStore {
+    private static let defaultsKey = "dev.lcas.jetlagapp.nav.lastInset"
+
+    private weak var controller: WKUserContentController?
+    private var script: WKUserScript?
+
+    /// The inset published last, even in an earlier run of the app.
+    private(set) var last: CGFloat = {
+        CGFloat(UserDefaults.standard.double(forKey: NavInsetStore.defaultsKey))
+    }()
+
+    /// Adds the script to a web view configuration, before the web view exists.
+    func install(in controller: WKUserContentController) {
+        self.controller = controller
+        replaceScript()
+    }
+
+    func remember(_ inset: CGFloat) {
+        guard inset != last else { return }
+        last = inset
+        UserDefaults.standard.set(Double(inset), forKey: Self.defaultsKey)
+        replaceScript()
+    }
+
+    /// WebKit can only remove all user scripts at once: put the others back.
+    private func replaceScript() {
+        guard let controller else { return }
+        let others = controller.userScripts.filter { $0 !== script }
+        let mine = WKUserScript(
+            source: NavInset.script(inset: last, duration: 0, dispatch: false),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true)
+        controller.removeAllUserScripts()
+        for other in others { controller.addUserScript(other) }
+        controller.addUserScript(mine)
+        script = mine
+    }
+}

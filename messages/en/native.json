@@ -22,6 +22,8 @@
   "native.channel.tracker.name": "Location sharing",
   "native.channel.turn.description": "When it is your side's turn to act.",
   "native.channel.turn.name": "Your turn",
+  "native.common.cancel": "Cancel",
+  "native.common.ok": "OK",
   "native.notification.action.review": "Review",
   "native.permission.camera": "The camera takes the photos that answer questions.",
   "native.permission.location": "Your location is used to run the game. Other players see it only when the rules say so.",
@@ -35,5 +37,12 @@
   "native.reminder.answer.thirtySeconds.body": "Thirty seconds left to answer {$question}.",
   "native.reminder.answer.thirtySeconds.title": "Answer due now",
   "native.reminder.answer.twoMinutes.body": "Two minutes left to answer {$question}.",
-  "native.reminder.answer.twoMinutes.title": "Answer due soon"
+  "native.reminder.answer.twoMinutes.title": "Answer due soon",
+  "native.tab.feed": "Feed",
+  "native.tab.game": "Game",
+  "native.tab.hand": "Hand",
+  "native.tab.map": "Map",
+  "native.tab.newActivity": "New activity",
+  "native.tab.nextRun": "Next run",
+  "native.tab.questions": "Questions"
 }

@@ -1533,14 +1533,20 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "A count, or null for none. 0 shows nothing."
+        },
+        "dot": {
+          "type": "boolean",
+          "description": "Shows a dot when `badge` is null: new activity, no count."
         }
       },
       "required": [
         "id",
         "messageKey",
         "icon",
-        "badge"
+        "badge",
+        "dot"
       ],
       "additionalProperties": false
     },
@@ -1656,6 +1662,32 @@
       ],
       "additionalProperties": false
     },
+    "ViewportRect": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    },
     "MenuOptions": {
       "type": "object",
       "properties": {
@@ -1671,11 +1703,16 @@
           "items": {
             "$ref": "#/$defs/NativeAction"
           }
+        },
+        "anchor": {
+          "description": "The control the menu opens from.",
+          "$ref": "#/$defs/ViewportRect"
         }
       },
       "required": [
         "args",
-        "items"
+        "items",
+        "anchor"
       ],
       "additionalProperties": false
     },
@@ -2352,6 +2389,12 @@
       ],
       "result": null
     },
+    "nav.exitApp": {
+      "capability": "nav.back.v1",
+      "fireAndForget": true,
+      "params": [],
+      "result": null
+    },
     "ui.alert": {
       "capability": "ui.native.v1",
       "fireAndForget": false,
@@ -2589,14 +2632,22 @@
         "$ref": "#/$defs/NavSelect"
       }
     },
+    "nav.back": {
+      "capability": "nav.back.v1",
+      "payload": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
     "nav.backProgress": {
-      "capability": "nav.v1",
+      "capability": "nav.back.v1",
       "payload": {
         "$ref": "#/$defs/BackProgress"
       }
     },
     "nav.backCommit": {
-      "capability": "nav.v1",
+      "capability": "nav.back.v1",
       "payload": {
         "type": "object",
         "properties": {},
@@ -2604,7 +2655,7 @@
       }
     },
     "nav.backCancel": {
-      "capability": "nav.v1",
+      "capability": "nav.back.v1",
       "payload": {
         "type": "object",
         "properties": {},

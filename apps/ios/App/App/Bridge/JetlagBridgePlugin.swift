@@ -26,9 +26,22 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "packStorage", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "courierEnqueue", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "courierStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navSetTabs", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navSelect", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navSetTabBarHidden", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "uiAlert", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "uiActionSheet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "uiMenu", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "uiPickDateTime", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "uiOpenSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareShare", returnType: CAPPluginReturnPromise),
     ]
 
+    /// The container that owns the native tab bar.
+    var chrome: NavChromeViewController? { (bridge?.viewController as? JetlagViewController)?.chrome }
+
     override public func load() {
+        connectChrome()
         let emitter = PluginEmitter(plugin: self)
         Task { @MainActor in
             MediaCaptureService.shared.onAudioLevel = { level in
@@ -90,6 +103,13 @@ enum NativeCapabilities {
         // Offline map packs (05 §4.6.6) and the deadline courier (05 §4.6.4).
         "packs.v1",
         "courier.v1",
+        // The native tab bar, system alerts, menus, pickers and the share sheet (05 §1.4).
+        // Back events are Android's: iOS goes back with the web edge swipe.
+        "nav.v1",
+        "ui.native.v1",
+        "ui.dateTimePicker.v1",
+        "ui.openSettings.v1",
+        "share.v1",
         // Implemented in TypeScript from page visibility.
         "app.stateChange.v1",
     ]

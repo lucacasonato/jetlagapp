@@ -17,8 +17,8 @@
 // to `backProgress`, `backCommit` and `backCancel`. The top registered
 // predictive target (the top `StackScreen`) draws the preview.
 //
-// TODO(NAT-03): call `handleBack` from the bridge's plain back event (the
-// three-button back) and the three functions above from the progress events.
+// `connectNativeBack` (native-chrome.ts) wires the bridge's back events to
+// these functions.
 // TODO(CLI-01): on the web, call `handleBack` from the router's `popstate`
 // listener, and push the history entry back when it returns `handled`.
 

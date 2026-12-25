@@ -154,6 +154,18 @@ export {
   type SheetSize,
 } from "./overlays/detents.ts";
 export { dismissTopLayer } from "./overlays/layers.ts";
+export {
+  type AlertSpec,
+  type MenuSpec,
+  type NativeAlertModel,
+  type NativeAlertPort,
+  type NativeMenuModel,
+  type NativeMenuPort,
+  presentNativeAlert,
+  presentNativeMenu,
+  toNativeAlert,
+  toNativeMenu,
+} from "./overlays/native-ui.ts";
 export type { ActionSpec } from "./internal/actions.ts";
 
 // Gallery status
@@ -349,6 +361,15 @@ export {
   registerPredictiveTarget,
 } from "./nav/back.ts";
 export { type NativeTabModel, toNativeTabs } from "./nav/native-tabs.ts";
+export {
+  connectNativeBack,
+  connectNativeTabs,
+  hasNativeTabs,
+  type NativeBackPort,
+  type NativeTabsController,
+  type NativeTabsHandlers,
+  type NativeTabsPort,
+} from "./nav/native-chrome.ts";
 export {
   type BackBehaviour,
   type BackConfirm,

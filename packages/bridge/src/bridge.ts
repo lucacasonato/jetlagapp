@@ -129,11 +129,17 @@ export interface JetlagBridge {
     setTabs(tabs: s.NativeTab[]): void;
     select(id: string): void;
     setTabBarHidden(hidden: boolean): void;
+    /**
+     * Android: the web layer did not take a back request (`back` or a
+     * committed `backCommit`), so the app moves to the background.
+     */
+    exitApp(): void;
   };
 
   /** Native chrome. Text is rendered natively from message keys. */
   ui: {
     alert(alert: s.NativeAlert): Promise<string | null>;
+    /** The index of the chosen action. `null` for a `cancel` action or a dismissal. */
     actionSheet(options: s.ActionSheetOptions): Promise<number | null>;
     menu(options: s.MenuOptions): Promise<string | null>;
     pickDateTime(

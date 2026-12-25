@@ -39,6 +39,11 @@
 		A1B2C3D4E5F6A7B8C9D0E530 /* JetlagBridgePlugin+Packs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E531 /* JetlagBridgePlugin+Packs.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E600 /* CourierRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E601 /* CourierRules.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E610 /* Courier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E611 /* Courier.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E700 /* NavChromeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E701 /* NavChromeViewController.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E710 /* NavInset.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E711 /* NavInset.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E720 /* NativeDialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E721 /* NativeDialogs.swift */; };
+		A1B2C3D4E5F6A7B8C9D0E730 /* JetlagBridgePlugin+Nav.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E731 /* JetlagBridgePlugin+Nav.swift */; };
+		A1B2C3D4E5F6A7B8C9D0F102 /* NavChromeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -79,7 +84,23 @@
 		A1B2C3D4E5F6A7B8C9D0E531 /* JetlagBridgePlugin+Packs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Packs.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E601 /* CourierRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CourierRules.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E611 /* Courier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Courier.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E701 /* NavChromeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NavChromeViewController.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E711 /* NavInset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NavInset.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E721 /* NativeDialogs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeDialogs.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0E731 /* JetlagBridgePlugin+Nav.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Nav.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavChromeUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0F103 /* AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXContainerItemProxy section */
+		A1B2C3D4E5F6A7B8C9D0F10C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 504EC3031FED79650016851F;
+			remoteInfo = App;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		504EC3011FED79650016851F /* Frameworks */ = {
@@ -90,6 +111,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6A7B8C9D0F10A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -97,6 +125,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				A1B2C3D4E5F6A7B8C9D0F104 /* UITests */,
 				A1B2C3D4E5F6A7B8C9D0E105 /* Config */,
 				504EC3051FED79650016851F /* Products */,
 			);
@@ -106,6 +135,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				A1B2C3D4E5F6A7B8C9D0F103 /* AppUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -114,6 +144,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D4E5F6A7B8C9D0E220 /* Bridge */,
+				A1B2C3D4E5F6A7B8C9D0E7F0 /* Nav */,
 				A1B2C3D4E5F6A7B8C9D0E320 /* Push */,
 				A1B2C3D4E5F6A7B8C9D0E2FF /* Media */,
 				A1B2C3D4E5F6A7B8C9D0E5F0 /* Packs */,
@@ -200,6 +231,25 @@
 			path = Courier;
 			sourceTree = "<group>";
 		};
+		A1B2C3D4E5F6A7B8C9D0E7F0 /* Nav */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0E701 /* NavChromeViewController.swift */,
+				A1B2C3D4E5F6A7B8C9D0E711 /* NavInset.swift */,
+				A1B2C3D4E5F6A7B8C9D0E721 /* NativeDialogs.swift */,
+				A1B2C3D4E5F6A7B8C9D0E731 /* JetlagBridgePlugin+Nav.swift */,
+			);
+			path = Nav;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0F104 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -224,6 +274,24 @@
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A1B2C3D4E5F6A7B8C9D0F105 /* AppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F6A7B8C9D0F106 /* Build configuration list for PBXNativeTarget "AppUITests" */;
+			buildPhases = (
+				A1B2C3D4E5F6A7B8C9D0F109 /* Sources */,
+				A1B2C3D4E5F6A7B8C9D0F10A /* Frameworks */,
+				A1B2C3D4E5F6A7B8C9D0F10B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A1B2C3D4E5F6A7B8C9D0F10D /* PBXTargetDependency */,
+			);
+			name = AppUITests;
+			productName = AppUITests;
+			productReference = A1B2C3D4E5F6A7B8C9D0F103 /* AppUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -233,6 +301,10 @@
 				LastSwiftUpdateCheck = 0920;
 				LastUpgradeCheck = 0920;
 				TargetAttributes = {
+					A1B2C3D4E5F6A7B8C9D0F105 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 504EC3031FED79650016851F;
+					};
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
@@ -257,6 +329,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				A1B2C3D4E5F6A7B8C9D0F105 /* AppUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -273,6 +346,13 @@
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				A1B2C3D4E5F6A7B8C9D0E107 /* Localizable.xcstrings in Resources */,
 				A1B2C3D4E5F6A7B8C9D0E108 /* InfoPlist.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F6A7B8C9D0F10B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -327,9 +407,21 @@
 				A1B2C3D4E5F6A7B8C9D0E40A /* MediaUploader.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E40C /* JetlagBridgePlugin+Media.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E203 /* JetlagViewController.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E700 /* NavChromeViewController.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E710 /* NavInset.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E720 /* NativeDialogs.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0E730 /* JetlagBridgePlugin+Nav.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E301 /* JetlagPushPlugin.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E303 /* LocalNotifications.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B2C3D4E5F6A7B8C9D0F109 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4E5F6A7B8C9D0F102 /* NavChromeUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -345,6 +437,14 @@
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
+
+/* Begin PBXTargetDependency section */
+		A1B2C3D4E5F6A7B8C9D0F10D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 504EC3031FED79650016851F /* App */;
+			targetProxy = A1B2C3D4E5F6A7B8C9D0F10C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		504EC3141FED79650016851F /* Debug */ = {
@@ -490,6 +590,36 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F6A7B8C9D0F107 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.lcas.jetlagapp.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = App;
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F6A7B8C9D0F108 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.lcas.jetlagapp.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = App;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -507,6 +637,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F6A7B8C9D0F106 /* Build configuration list for PBXNativeTarget "AppUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F6A7B8C9D0F107 /* Debug */,
+				A1B2C3D4E5F6A7B8C9D0F108 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

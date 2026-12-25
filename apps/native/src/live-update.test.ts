@@ -50,8 +50,15 @@ const SHELL_CAPABILITIES = [
   "media.uploadEvents.v1",
   "packs.v1",
   "courier.v1",
+  "ui.native.v1",
+  "ui.dateTimePicker.v1",
+  "ui.openSettings.v1",
+  "share.v1",
   "app.stateChange.v1",
 ];
+
+/** The tab bar is the iOS shell's; Android has the web layer draw it and sends back events. */
+const PLATFORM_CAPABILITIES = ["nav.v1", "nav.back.v1"];
 
 describe("the bridge plugin", () => {
   it("is registered by name in both shells", () => {
@@ -68,10 +75,19 @@ describe("the bridge plugin", () => {
   });
 
   it("reports only capabilities the bridge defines, the same in both shells", () => {
-    for (const text of [read(SWIFT_PLUGIN), read(KOTLIN_PLUGIN)]) {
+    const shells = [
+      { text: read(SWIFT_PLUGIN), own: "nav.v1" },
+      { text: read(KOTLIN_PLUGIN), own: "nav.back.v1" },
+    ];
+    for (const { text, own } of shells) {
       const ids = [...text.matchAll(/"([a-zA-Z]+(?:\.[a-zA-Z]+)*\.v\d+)"/g)]
-        .map((m) => m[1]);
-      expect(ids).toEqual(SHELL_CAPABILITIES);
+        .map((m) => m[1]!);
+      expect(ids.filter((id) => !PLATFORM_CAPABILITIES.includes(id))).toEqual(
+        SHELL_CAPABILITIES,
+      );
+      expect(ids.filter((id) => PLATFORM_CAPABILITIES.includes(id))).toEqual([
+        own,
+      ]);
       for (const id of ids) expect(ALL_CAPABILITIES).toContain(id);
     }
   });

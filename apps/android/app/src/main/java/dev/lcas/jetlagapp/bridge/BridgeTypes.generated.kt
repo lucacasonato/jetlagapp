@@ -453,6 +453,10 @@ data class MenuOptions(
     val titleKey: String? = null,
     val args: MessageArgs,
     val items: List<NativeAction>,
+    /**
+     * The control the menu opens from.
+     */
+    val anchor: ViewportRect,
 )
 
 typealias MessageArgs = Map<String, MessageArgsValue>
@@ -571,7 +575,14 @@ data class NativeTab(
      * SF Symbol or icon id.
      */
     val icon: String,
+    /**
+     * A count, or null for none. 0 shows nothing.
+     */
     val badge: Long?,
+    /**
+     * Shows a dot when `badge` is null: new activity, no count.
+     */
+    val dot: Boolean,
 )
 
 @Serializable
@@ -892,6 +903,14 @@ data class UrlOpen(
 )
 
 @Serializable
+data class ViewportRect(
+    val x: Double,
+    val y: Double,
+    val width: Double,
+    val height: Double,
+)
+
+@Serializable
 data class WidgetSnapshot(
     val gameId: String?,
     val titleKey: String,
@@ -958,6 +977,7 @@ object BridgeProtocol {
         "media.upload.v1",
         "media.uploadEvents.v1",
         "media.video.v1",
+        "nav.back.v1",
         "nav.v1",
         "packs.v1",
         "push.events.v1",
@@ -1018,6 +1038,7 @@ object BridgeProtocol {
         "nav.setTabs" to BridgeMethodInfo("nav.v1", true),
         "nav.select" to BridgeMethodInfo("nav.v1", true),
         "nav.setTabBarHidden" to BridgeMethodInfo("nav.v1", true),
+        "nav.exitApp" to BridgeMethodInfo("nav.back.v1", true),
         "ui.alert" to BridgeMethodInfo("ui.native.v1", false),
         "ui.actionSheet" to BridgeMethodInfo("ui.native.v1", false),
         "ui.menu" to BridgeMethodInfo("ui.native.v1", false),
@@ -1047,9 +1068,10 @@ object BridgeProtocol {
         "media.uploadChanged" to "media.uploadEvents.v1",
         "nav.tabSelect" to "nav.v1",
         "nav.tabReselect" to "nav.v1",
-        "nav.backProgress" to "nav.v1",
-        "nav.backCommit" to "nav.v1",
-        "nav.backCancel" to "nav.v1",
+        "nav.back" to "nav.back.v1",
+        "nav.backProgress" to "nav.back.v1",
+        "nav.backCommit" to "nav.back.v1",
+        "nav.backCancel" to "nav.back.v1",
         "app.urlOpen" to "app.urlOpen.v1",
         "app.stateChange" to "app.stateChange.v1",
         "app.memoryWarning" to "app.memoryWarning.v1",

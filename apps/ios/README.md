@@ -86,3 +86,30 @@ Push (APNs) keys are a separate task and are not used here.
   allow-listed headers only, and keeps each outcome until the web layer reads
   it. `JETLAG_API_HOST` is a build setting on purpose: the web layer chooses
   what to send, not where.
+
+## Navigation chrome (NAT-03, 05 §1.4)
+
+`NavChromeViewController` holds the web view and a native `UITabBar` (Liquid
+Glass on iOS 26). The web router drives it with `bridge.nav` (`setTabs`,
+`select`, `setTabBarHidden`; events `tabSelect` and `tabReselect`). The bar's
+height, with the home indicator, reaches the page as `--wp-inset-bottom` and
+`--wp-inset-duration`. The last value is kept and injected as a user script at
+document start, so a page load starts with the right padding. The page has to
+call `setTabs` once at boot (an empty list is fine); until then the inset from
+the last run stays. Tab labels are message keys that must exist in
+`messages/en/native.json` (`native.tab.*`); icons are `nav.*` ids (mapped to SF
+Symbols in `NavIcons`) or SF Symbol names. The standalone bar stays at the
+bottom on iPad.
+
+Alerts, action sheets, menus, the date and time picker and the share sheet are
+`NativeDialogs`. A menu opens from the `anchor` rectangle (CSS pixels) through an
+invisible `UIButton`.
+
+UI test: build with the check page, then run the tests.
+
+```sh
+JETLAG_NAV_CHECK=1 pnpm native:build:ios
+cd apps/ios/App && xcodebuild test -project App.xcodeproj -scheme AppUITests \
+  -destination 'id=<simulator udid>' -derivedDataPath ../build -parallel-testing-enabled NO \
+  CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual
+```

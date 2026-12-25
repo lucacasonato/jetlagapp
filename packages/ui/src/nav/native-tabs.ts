@@ -14,14 +14,15 @@ export interface NativeTabModel {
   readonly icon: string;
   /** A count, or `null` for none. */
   readonly badge: number | null;
+  /** A dot instead of a count: new activity. Used when `badge` is `null`. */
+  readonly dot: boolean;
 }
 
 /**
  * Turns tab items into the native tab model. A label has to be a message
  * reference, because native code has no resolved text to show.
  *
- * A `dot` badge becomes `0`: the bridge schema has no dot yet.
- * TODO(NAT-03): decide how the native bar shows a dot.
+ * A `dot` badge becomes `badge: null, dot: true`.
  */
 export function toNativeTabs(items: readonly NavItem[]): NativeTabModel[] {
   return items.map((item) => {
@@ -34,11 +35,8 @@ export function toNativeTabs(items: readonly NavItem[]): NativeTabModel[] {
       id: item.id,
       messageKey: item.label.key,
       icon: item.icon,
-      badge: item.badge === undefined
-        ? null
-        : item.badge === "dot"
-        ? 0
-        : item.badge,
+      badge: typeof item.badge === "number" ? item.badge : null,
+      dot: item.badge === "dot",
     };
   });
 }

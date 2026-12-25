@@ -30,11 +30,13 @@ import dev.lcas.jetlagapp.bridge.media.sha256
 import dev.lcas.jetlagapp.bridge.packs.PackDownloads
 import dev.lcas.jetlagapp.bridge.packs.PackStore
 import dev.lcas.jetlagapp.bridge.packs.PackWebViewClient
+import dev.lcas.jetlagapp.bridge.ui.NativeDialogs
 import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.json.JSONObject
 
 /** JSON as the web layer's schemas expect it: optional keys left out, required nulls written. */
 val bridgeJson = Json {
@@ -381,6 +383,116 @@ class JetlagBridgePlugin : Plugin() {
         val ids = call.getArray("ids")?.toList<String>() ?: return call.reject("ids missing", "failed")
         call.resolve(JSObject(bridgeJson.encodeToString(CourierStatuses(courier.statuses(ids)))))
     }
+
+    // --- Navigation chrome, dialogs and share (05 §1.4) ----------------------
+    // Tabs are drawn by the web layer on Android; the shell sends back events.
+
+    /** True when the page listens for back events, so `MainActivity`'s callback may take them. */
+    fun hasBackListener(): Boolean = hasListeners("navBack")
+
+    fun emitBack() = notifyListeners("navBack", JSObject())
+
+    fun emitBackProgress(progress: Float, edge: String) =
+        notifyListeners("navBackProgress", JSObject().put("progress", progress.toDouble()).put("edge", edge))
+
+    fun emitBackCommit() = notifyListeners("navBackCommit", JSObject())
+
+    fun emitBackCancel() = notifyListeners("navBackCancel", JSObject())
+
+    @PluginMethod
+    fun navExitApp(call: PluginCall) {
+        onUi(call) {
+            activity.moveTaskToBack(true)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun uiAlert(call: PluginCall) {
+        val alert = decode<NativeAlert>(call, "alert") ?: return
+        onUi(call) {
+            NativeDialogs.alert(activity, alert) { id -> call.resolve(JSObject().put("id", id ?: JSONObject.NULL)) }
+        }
+    }
+
+    @PluginMethod
+    fun uiActionSheet(call: PluginCall) {
+        val options = decode<ActionSheetOptions>(call, "options") ?: return
+        onUi(call) {
+            NativeDialogs.actionSheet(activity, options) { index -> call.resolve(JSObject().put("index", index ?: JSONObject.NULL)) }
+        }
+    }
+
+    @PluginMethod
+    fun uiMenu(call: PluginCall) {
+        val options = decode<MenuOptions>(call, "options") ?: return
+        onUi(call) {
+            NativeDialogs.menu(activity, bridge.webView, options) { id -> call.resolve(JSObject().put("id", id ?: JSONObject.NULL)) }
+        }
+    }
+
+    @PluginMethod
+    fun uiPickDateTime(call: PluginCall) {
+        val options = decode<PickDateTimeOptions>(call, "options") ?: return
+        onUi(call) {
+            NativeDialogs.pickDateTime(activity, options) { value -> call.resolve(JSObject().put("value", value ?: JSONObject.NULL)) }
+        }
+    }
+
+    @PluginMethod
+    fun uiOpenSettings(call: PluginCall) {
+        val kind = decode<SettingsKind>(call, "kind") ?: return
+        onUi(call) {
+            NativeDialogs.openSettings(activity, kind)
+            call.resolve()
+        }
+    }
+
+    private var shareReturn: (() -> Unit)? = null
+
+    override fun handleOnResume() {
+        // The share sheet closed: let its target's broadcast arrive first.
+        shareReturn?.let { done ->
+            shareReturn = null
+            activity.window.decorView.postDelayed(done, 200)
+        }
+    }
+
+    @PluginMethod
+    fun shareShare(call: PluginCall) {
+        val payload = decode<SharePayload>(call, "payload") ?: return
+        onUi(call) {
+            NativeDialogs.share(
+                activity,
+                payload,
+                awaitReturn = { check -> shareReturn = check },
+                done = { completed -> call.resolve(JSObject().put("completed", completed)) },
+            )
+        }
+    }
+
+    private inline fun <reified T> decode(call: PluginCall, key: String): T? {
+        val value = call.data.opt(key)
+        return try {
+            requireNotNull(value) { "$key missing" }
+            // A bare string (an enum value) has to be quoted to be JSON.
+            input.decodeFromString<T>(if (value is String) JSONObject.quote(value) else value.toString())
+        } catch (e: Exception) {
+            call.reject("invalid options", "failed", e)
+            null
+        }
+    }
+
+    /** Runs the body on the main thread and rejects the call if it throws. */
+    private fun onUi(call: PluginCall, body: () -> Unit) {
+        activity.runOnUiThread {
+            try {
+                body()
+            } catch (e: Exception) {
+                call.reject(e.message ?: "failed", "failed", e)
+            }
+        }
+    }
 }
 
 /** Rejects a call with the bridge error code carried by a `MediaException`. */
@@ -412,6 +524,13 @@ object NativeCapabilities {
         // Offline map packs (05 §4.6.6) and the deadline courier (05 §4.6.4).
         "packs.v1",
         "courier.v1",
+        // Back events, system dialogs, pickers and the share sheet (05 §1.4). The tab bar is
+        // drawn by the web layer on Android, so there is no `nav.v1`.
+        "nav.back.v1",
+        "ui.native.v1",
+        "ui.dateTimePicker.v1",
+        "ui.openSettings.v1",
+        "share.v1",
         // Implemented in TypeScript from page visibility.
         "app.stateChange.v1",
     )
