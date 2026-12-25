@@ -6,10 +6,12 @@
   next to the field ("Europe/Zurich"), so everyone sets the same moment.
   `min` and `max` have the same type as the value.
 
-  This is the web picker: the platform's own `date`, `time` and
-  `datetime-local` inputs. The native shells open the system pickers through
-  the bridge (TODO(NAT-07a): UIDatePicker and the Material pickers, values as
-  RFC 9557 strings). The props do not change.
+  This uses the platform's own `date`, `time` and `datetime-local` inputs. On
+  iOS they open the system date and time pickers. The native shells could
+  open them through the bridge instead (TODO(NAT-03): UIDatePicker and the
+  Material pickers, values as RFC 9557 strings). The props do not change.
+  The zone sits under the field, at the end of the line, so the value keeps
+  the whole width of the field.
 -->
 <script lang="ts">
   import { getGameContext } from "../context/game.ts";
@@ -91,6 +93,12 @@
   }
 </script>
 
+{#snippet zoneChip()}
+  <span class="zone"><Text msg={userText(zone)} role="footnote" tone="secondary" /></span>
+{/snippet}
+
+<!-- The zone is a quiet helper line under the field, at the start like any
+     supporting text, so the value keeps the whole width. -->
 <FieldShell
   label={props.label}
   {ids}
@@ -98,10 +106,12 @@
   error={props.error}
   required={props.required ?? false}
   disabled={props.disabled ?? false}
+  aside={props.mode === "datetime" ? zoneChip : undefined}
   floated
 >
   <input
-    class="wp-field-input"
+    class="wp-field-input picker"
+    data-picker={props.mode === "time" ? "time" : "date"}
     id={ids.control}
     type={inputType(props.mode)}
     value={text}
@@ -116,18 +126,46 @@
     })}
     onchange={change}
   />
-  {#if props.mode === "datetime"}
-    <span class="wp-field-affix chip">
-      <Text msg={userText(zone)} role="caption" tone="inherit" />
-    </span>
-  {/if}
 </FieldShell>
 
 <style>
-  .chip {
-    padding: var(--wp-space-050) var(--wp-space-200);
-    border-radius: var(--wp-radius-pill);
-    background: var(--wp-sys-surface-sunken);
-    color: var(--wp-sys-text-secondary);
+  /* The zone line: first under the field, on a line of its own, with the
+     supporting text (if any) below it. */
+  :global(.line:has(> .aside > .zone)) {
+    flex-wrap: wrap;
+  }
+
+  :global(.aside:has(> .zone)) {
+    flex: 1 0 100%;
+    order: -1;
+    margin-inline-start: 0;
+  }
+
+  /* The browser's own picker button is drawn in a fixed colour that is lost on
+     a dark theme. Its shape is kept and its colour comes from the text colour. */
+  .picker::-webkit-calendar-picker-indicator {
+    box-sizing: border-box;
+    inline-size: var(--wp-size-icon-md);
+    block-size: var(--wp-size-icon-md);
+    margin: 0;
+    padding: 0;
+    background: var(--wp-sys-text-secondary);
+    cursor: pointer;
+    opacity: 1;
+    -webkit-mask: var(--wp-picker-icon) center / contain no-repeat;
+    mask: var(--wp-picker-icon) center / contain no-repeat;
+  }
+
+  .picker[data-picker="date"] {
+    --wp-picker-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M5 6h14v14H5zM5 10h14M9 3v4M15 3v4'/></svg>");
+  }
+
+  .picker[data-picker="time"] {
+    --wp-picker-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2'/></svg>");
+  }
+
+  .picker:disabled::-webkit-calendar-picker-indicator {
+    background: var(--wp-sys-text-disabled);
+    cursor: not-allowed;
   }
 </style>

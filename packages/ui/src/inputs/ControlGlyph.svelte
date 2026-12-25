@@ -15,7 +15,13 @@
   const { name }: Props = $props();
 </script>
 
-<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<svg
+  class="glyph"
+  data-mirror={name === "arrowBack" || undefined}
+  viewBox="0 0 24 24"
+  aria-hidden="true"
+  focusable="false"
+>
   <path d={GLYPH_PATHS[name]} />
 </svg>
 
@@ -29,5 +35,10 @@
     stroke-width: 2.5;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  /* Arrows point the other way in right-to-left text. */
+  .glyph[data-mirror]:dir(rtl) {
+    scale: -1 1;
   }
 </style>

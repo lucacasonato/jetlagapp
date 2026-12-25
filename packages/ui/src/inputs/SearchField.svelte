@@ -7,8 +7,10 @@
 
   `label` names the field for assistive technology. It is not drawn: a search
   field is a magnifier and a placeholder by platform convention.
-  iOS: a rounded bar with a Cancel button while it has focus or text.
-  Android: a pill search bar. Web: an outlined field.
+  iOS: a grey rounded bar with no border and a Cancel button while it has
+  focus or text. Android: a filled bar; while it has focus or text the
+  magnifier becomes a back arrow (which leaves the search), and there is no
+  Cancel. Web: an outlined field.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
@@ -66,7 +68,9 @@
   let cancelling = $state(false);
 
   const open = $derived(focused && !dismissed && value !== "" && suggestions.length > 0);
-  const showCancel = $derived(look.value === "ios" && (focused || cancelling || value !== ""));
+  const engaged = $derived(focused || cancelling || value !== "");
+  const showCancel = $derived(look.value === "ios" && engaged);
+  const showBack = $derived(look.value === "android" && engaged);
 
   function clear(): void {
     value = "";
@@ -124,7 +128,17 @@
 <div class="search">
   <div class="wrap">
     <FieldShell {label} {ids} {disabled} labelHidden pill floated={false}>
-      <span class="wp-field-affix"><ControlGlyph name="search" /></span>
+      {#if showBack}
+        <!-- The press moves the focus off the field, which would swap the arrow back before the click. -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <span class="wp-field-affix" data-button onpointerdown={() => (cancelling = true)}>
+          <Pressable label={controlRef("back")} radius="pill" onPress={cancel}>
+            <span class="glyph-box"><ControlGlyph name="arrowBack" /></span>
+          </Pressable>
+        </span>
+      {:else}
+        <span class="wp-field-affix glyph-box"><ControlGlyph name="search" /></span>
+      {/if}
       <input
         bind:this={element}
         bind:value
@@ -150,7 +164,7 @@
         onkeydown={keydown}
       />
       {#if value !== "" && !disabled}
-        <span class="wp-field-affix">
+        <span class="wp-field-affix" data-button>
           <Pressable label={controlRef("clear")} radius="pill" onPress={clear}>
             <span class="clear"><ControlGlyph name="close" /></span>
           </Pressable>
@@ -202,12 +216,15 @@
     display: contents;
   }
 
-  .clear {
+  /* Smaller than the frame, so a button appearing never changes its height.
+     The hit area still reaches the minimum target size. */
+  .clear,
+  .glyph-box {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-inline-size: var(--wp-size-target-min);
-    min-block-size: var(--wp-size-target-min);
+    inline-size: var(--wp-size-icon-lg);
+    block-size: var(--wp-size-icon-lg);
   }
 
   :global(.wp-field-input::-webkit-search-cancel-button),

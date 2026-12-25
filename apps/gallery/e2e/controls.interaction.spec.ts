@@ -597,7 +597,7 @@ test.describe("DateTimePicker and DurationInput", () => {
     });
     const input = page.getByLabel("Game day starts");
     await expect(input).toHaveValue("2026-06-13T09:00");
-    await expect(page.locator(".chip")).toHaveText("Europe/Zurich");
+    await expect(page.locator(".zone")).toHaveText("Europe/Zurich");
     await input.fill("2026-06-13T10:30");
     await value(page).toHaveValueText(
       "2026-06-13T10:30:00+02:00[Europe/Zurich]",
@@ -659,4 +659,112 @@ test.describe("Targets", () => {
       for (const size of sizes) expect(size, id).toBeGreaterThanOrEqual(47);
     }
   });
+});
+
+test.describe("Fields per platform", () => {
+  const frameOf = (input: Locator) =>
+    input.locator("xpath=ancestor::div[contains(@class,'frame')][1]");
+
+  test("a click shows no focus ring, the keyboard does", async ({ page }) => {
+    await open(page, "primitives-textfield--default");
+    const field = page.getByLabel("Team name");
+    const frame = frameOf(field);
+    await field.click();
+    await expect(field).toBeFocused();
+    await expect(frame).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(frame).toHaveCSS("outline-style", "solid");
+  });
+
+  test("the clear button appearing does not change the height", async ({ page }) => {
+    for (const look of ["ios", "android", "web"] as const) {
+      await open(page, "primitives-textfield--default", { look });
+      const field = page.getByLabel("Team name");
+      const empty = (await frameOf(field).boundingBox())?.height;
+      await field.fill("Orange");
+      await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
+      expect((await frameOf(field).boundingBox())?.height, look).toBe(empty);
+    }
+  });
+
+  test("the field has a hover state", async ({ page }) => {
+    await open(page, "primitives-select--default");
+    const select = page.getByLabel("Hiding station");
+    const outline = frameOf(select).locator(".outline");
+    const rest = await outline.evaluate((el) =>
+      getComputedStyle(el).borderColor
+    );
+    await select.hover();
+    await expect(outline).not.toHaveCSS("border-color", rest);
+  });
+
+  test("the searchable select list hangs under the field and is as wide", async ({ page }) => {
+    await open(page, "primitives-select--searchable");
+    const input = page.getByRole("combobox", { name: "Hiding station" });
+    await input.click();
+    const field = await frameOf(input).boundingBox();
+    const list = await page.getByRole("listbox").boundingBox();
+    expect(field).not.toBeNull();
+    expect(list).not.toBeNull();
+    expect(Math.abs((list?.x ?? 0) - (field?.x ?? 0))).toBeLessThanOrEqual(4);
+    expect(Math.abs((list?.width ?? 0) - (field?.width ?? 0)))
+      .toBeLessThanOrEqual(6);
+    expect(list?.y ?? 0).toBeGreaterThanOrEqual(
+      (field?.y ?? 0) + (field?.height ?? 0),
+    );
+  });
+
+  test("search: the height stays while typing; Android has a back arrow and a placeholder", async ({ page }) => {
+    await open(page, "primitives-searchfield--default", { look: "android" });
+    const input = page.getByRole("combobox");
+    const frame = frameOf(input);
+    const rest = (await frame.boundingBox())?.height;
+    await expect(input).toHaveAttribute("placeholder", /.+/);
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    await input.fill("z");
+    expect((await frame.boundingBox())?.height).toBe(rest);
+    // The back arrow is the way out; the clear button is there too.
+    await expect(page.getByRole("button", { name: "Back" })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
+  });
+
+  test("iOS duration is a wheel: the keys change it", async ({ page }) => {
+    await open(page, "primitives-durationinput--default", { look: "ios" });
+    const minutes = page.getByRole("spinbutton", { name: "minutes" });
+    await minutes.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(minutes).toHaveAttribute("aria-valuenow", "16");
+    await value(page).toHaveValueText("PT1H16M");
+    await page.keyboard.press("End");
+    await expect(minutes).toHaveAttribute("aria-valuenow", "59");
+  });
+});
+
+test.describe("Fields at phone width", () => {
+  for (
+    const id of [
+      "textfield",
+      "textarea",
+      "datetimepicker",
+      "durationinput",
+      "select",
+      "searchfield",
+    ]
+  ) {
+    test(`${id}: a long label and helper text wrap inside the column`, async ({ page }) => {
+      await openStory(
+        page,
+        { id: `primitives-${id}--matrix`, title: id, name: "Matrix" },
+        { name: "phone", globals: { look: "ios" }, viewport: [390, 844] },
+      );
+      const overflow = await page.evaluate(() =>
+        [...document.querySelectorAll(".support, .line, .label")]
+          .filter((el) => el.getBoundingClientRect().right > innerWidth + 1)
+          .length
+      );
+      expect(overflow).toBe(0);
+    });
+  }
 });

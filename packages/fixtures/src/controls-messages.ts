@@ -43,6 +43,8 @@ export const controlMessages = {
     name: k("error.name"),
     code: k("error.code"),
     station: k("error.station"),
+    date: k("error.date"),
+    duration: k("error.duration"),
   },
   placeholder: {
     name: k("placeholder.name"),

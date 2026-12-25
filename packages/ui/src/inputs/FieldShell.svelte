@@ -8,6 +8,10 @@
   The control is in `children`. Give it the class `wp-field-input` to take the
   shared input styles, and the ids from `fieldIds`. The error sits in a polite
   live region, so an error that appears is read.
+
+  Focus: a click or tap shows the platform's focused field (a thicker outline
+  on Android and the web, only the caret on iOS). The full focus ring is for
+  the keyboard.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -17,6 +21,7 @@
   import type { TextContent } from "../msg.ts";
   import ControlGlyph from "./ControlGlyph.svelte";
   import type { FieldIds } from "./field.ts";
+  import { installFocusModality } from "../a11y/focus-modality.ts";
 
   interface Props {
     label: TextContent;
@@ -29,16 +34,21 @@
     /** The Android label sits on the border, not inside the box. */
     floated?: boolean;
     multiline?: boolean;
-    /** A fully rounded box, for search bars. */
+    /**
+     * A fully rounded search bar. iOS and Android draw it as a filled bar
+     * with no border; the web keeps the outline.
+     */
     pill?: boolean;
     /** The label stays in the page for assistive technology only. */
     labelHidden?: boolean;
     /** Shown after the supporting text, at the end of the line (a counter). */
     aside?: Snippet | undefined;
+    /** The box that holds the control, for anchoring a popup to it. */
+    frame?: HTMLElement | undefined;
     children: Snippet;
   }
 
-  const {
+  let {
     label,
     ids,
     supportingText,
@@ -51,10 +61,33 @@
     pill = false,
     labelHidden = false,
     aside,
+    frame = $bindable(),
     children,
   }: Props = $props();
 
   const look = useLook();
+  $effect(() => installFocusModality(document));
+
+  // The control has the focus. `ring` is set when it came from the keyboard:
+  // only then is the full focus ring drawn.
+  let focused = $state(false);
+  let ring = $state(false);
+  // The Android notch in the outline is as wide as the floated label.
+  let labelWidth = $state(0);
+
+  const CONTROL = ".wp-field-input, .wp-field-focus";
+
+  function focusin(event: FocusEvent): void {
+    if (!(event.target instanceof Element) || !event.target.matches(CONTROL)) return;
+    focused = true;
+    ring = document.documentElement.getAttribute("data-input") === "keyboard";
+  }
+
+  function focusout(event: FocusEvent): void {
+    if (!(event.target instanceof Element) || !event.target.matches(CONTROL)) return;
+    focused = false;
+    ring = false;
+  }
 </script>
 
 <div
@@ -66,9 +99,17 @@
   data-floated={floated || undefined}
   data-multiline={multiline || undefined}
   data-pill={pill || undefined}
+  data-label-hidden={labelHidden || undefined}
+  data-focused={focused || undefined}
+  data-ring={ring || undefined}
+  style:--wp-notch-width="{labelWidth}px"
 >
   <div class="box">
-    <label class={["label", labelHidden && "hidden"]} for={ids.control}>
+    <label
+      class={["label", labelHidden && "hidden"]}
+      for={ids.control}
+      bind:clientWidth={labelWidth}
+    >
       <Text msg={label} role="label" tone="inherit" />
       {#if required}
         <span class="required" aria-hidden="true">
@@ -76,7 +117,10 @@
         </span>
       {/if}
     </label>
-    <div class="frame">
+    <!-- Focus events bubble here from the control. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="frame" bind:this={frame} onfocusin={focusin} onfocusout={focusout}>
+      <span class="outline" aria-hidden="true"></span>
       {@render children()}
     </div>
   </div>
@@ -106,10 +150,18 @@
 <style>
   .field {
     grid-template-columns: minmax(0, 1fr);
-    --wp-field-edge: var(--wp-sys-border-default);
+    /* The edge colour for rest, hover and focus, and the extra thickness on
+       focus. It is an inset shadow, so the box never changes size. */
+    --wp-edge-rest: var(--wp-sys-border-default);
+    --wp-edge-hover: var(--wp-sys-text-primary);
+    --wp-edge-focus: var(--wp-accent);
+    --wp-edge-focus-extra: 1px;
     --wp-field-radius: var(--wp-radius-md);
     --wp-field-fill: var(--wp-field-surface, var(--wp-sys-surface-raised));
+    --wp-field-fill-hover: var(--wp-field-fill);
     display: grid;
+    /* In a grid row taller than the field, the box keeps its own height. */
+    align-content: start;
     min-inline-size: 0;
   }
 
@@ -143,23 +195,52 @@
     color: var(--wp-sys-text-tertiary);
   }
 
+  /* The border is drawn by `.outline`, so a thicker border on focus does not
+     move the content, and the Android outline can have a notch. */
   .frame {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--wp-space-200);
     box-sizing: border-box;
     min-block-size: var(--wp-size-target-min);
     padding-inline: var(--wp-space-300);
-    border: var(--wp-border-frame-chip) solid var(--wp-field-edge);
+    border: var(--wp-border-frame-chip) solid transparent;
     border-radius: var(--wp-field-radius);
     background: var(--wp-field-fill);
     color: var(--wp-sys-text-primary);
-    transition:
-      border-color var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
+    transition: background-color var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
   }
 
-  .frame:has(:global(.wp-field-input:focus-visible)),
-  .frame:has(:global(.wp-field-focus:focus-visible)) {
+  .outline {
+    position: absolute;
+    inset: calc(-1 * var(--wp-border-frame-chip));
+    box-sizing: border-box;
+    border: var(--wp-border-frame-chip) solid var(--wp-edge-rest);
+    border-radius: inherit;
+    pointer-events: none;
+    transition:
+      border-color var(--wp-motion-duration-fast) var(--wp-motion-easing-standard),
+      box-shadow var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
+  }
+
+  .field[data-focused] .outline {
+    border-color: var(--wp-edge-focus);
+    box-shadow: inset 0 0 0 var(--wp-edge-focus-extra) var(--wp-edge-focus);
+  }
+
+  @media (hover: hover) {
+    .field:not([data-disabled], [data-readonly], [data-focused]) .frame:hover {
+      background: var(--wp-field-fill-hover);
+    }
+
+    .field:not([data-disabled], [data-readonly], [data-focused]) .frame:hover .outline {
+      border-color: var(--wp-edge-hover);
+    }
+  }
+
+  /* The keyboard focus ring. */
+  .field[data-ring]:is(:not([data-look="android"]), [data-pill]) .frame {
     outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
     outline-offset: var(--wp-focus-offset);
     box-shadow: 0 0 0 calc(var(--wp-focus-offset) + var(--wp-focus-halo-width)) var(--wp-sys-focus-halo);
@@ -175,6 +256,8 @@
     border: 0;
     background: transparent;
     color: inherit;
+    /* A value longer than the box ends in an ellipsis while not edited. */
+    text-overflow: ellipsis;
     font-family: var(--wp-type-body-family);
     font-size: var(--wp-type-body-size);
     line-height: var(--wp-type-body-line);
@@ -189,52 +272,31 @@
   }
 
   .frame :global(.wp-field-affix) {
+    display: inline-flex;
     flex: none;
+    align-items: center;
     color: var(--wp-sys-text-secondary);
   }
 
-  /* States */
-  .field[data-error] {
-    --wp-field-edge: var(--wp-sys-status-danger-fg);
+  /* A button in the field has a 48 px hit area, more than the field's inside.
+     Counting it as its visible size keeps the field's height the same with or
+     without it. */
+  .frame :global(.wp-field-affix[data-button]) {
+    margin-block: calc((var(--wp-size-icon-lg) - var(--wp-size-target-min)) / 2);
   }
 
-  .field[data-error] .frame {
-    box-shadow: inset 0 0 0 1px var(--wp-sys-status-danger-fg);
-  }
-
-  .field[data-error] .label {
-    color: var(--wp-sys-status-danger-fg);
-  }
-
-  .field[data-readonly] {
-    --wp-field-fill: transparent;
-    --wp-field-edge: var(--wp-sys-border-subtle);
-  }
-
-  .field[data-disabled] {
-    --wp-field-fill: var(--wp-sys-surface-sunken);
-    --wp-field-edge: var(--wp-sys-border-subtle);
-  }
-
-  .field[data-disabled] .frame,
-  .field[data-disabled] .label,
-  .field[data-disabled] .frame :global(.wp-field-input),
-  .field[data-disabled] .frame :global(.wp-field-affix) {
-    color: var(--wp-sys-text-disabled);
-  }
-
-  .field[data-disabled] .frame {
-    cursor: not-allowed;
-  }
-
-  /* iOS: a rounded, filled field with the label above. */
+  /* iOS: a rounded, filled field with the label above and no border. The
+     fill is a wash of the text colour (as the system fills are), so it is a
+     little darker than the surface in light and a little lighter in dark,
+     on any surface. A sunken fill would be a hole in the dark theme. */
   .field[data-look="ios"] {
     --wp-field-radius: var(--wp-radius-lg);
-    --wp-field-fill: var(--wp-sys-surface-sunken);
-  }
-
-  .field[data-look="ios"][data-disabled] {
-    --wp-field-fill: var(--wp-sys-surface-sunken);
+    --wp-field-fill: color-mix(in srgb, var(--wp-sys-text-primary) 8%, transparent);
+    --wp-field-fill-hover: color-mix(in srgb, var(--wp-field-fill), var(--wp-sys-text-primary) 6%);
+    --wp-edge-rest: transparent;
+    --wp-edge-hover: transparent;
+    --wp-edge-focus: transparent;
+    --wp-edge-focus-extra: 0px;
   }
 
   /* Android: an outlined field with a floating label on the border. */
@@ -263,10 +325,29 @@
     inset-block-start: calc(var(--wp-space-200) + 0.5 * var(--wp-type-body-line));
   }
 
-  /* The label sits on the border and cuts it: half over the page, half over the field. */
+  /* A label on the border is one line. A long one is cut with an ellipsis,
+     as Material does, instead of growing over the field. */
+  .field[data-look="android"] .label:not(.hidden) {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .field[data-look="android"] .label:not(.hidden) :global([data-type="label"]) {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* At rest the label stands where the text goes: body size, regular weight. */
+  .field[data-look="android"] .label:not(.hidden) :global([data-type="label"]) {
+    font-size: var(--wp-type-body-size);
+    font-weight: 400;
+    line-height: var(--wp-type-body-line);
+  }
+
   .field[data-look="android"][data-floated] .label:not(.hidden) {
     inset-block-start: 0;
-    background: linear-gradient(to bottom, transparent 50%, var(--wp-field-fill) 50%);
   }
 
   .field[data-look="android"][data-floated] .label:not(.hidden) :global([data-type="label"]) {
@@ -274,17 +355,117 @@
     line-height: var(--wp-type-caption-line);
   }
 
-  .field[data-look="android"]:not([data-floated]) .frame :global(.wp-field-input::placeholder) {
+  .field[data-look="android"][data-focused]:not([data-error]) .label {
+    color: var(--wp-accent);
+  }
+
+  /* The label sits on the border. The outline has a gap as wide as the label,
+     so no line of the border (or of the focus outline) crosses the text. */
+  .field[data-look="android"][data-floated]:not([data-pill], [data-label-hidden]) .outline {
+    --wp-notch-start: calc(var(--wp-space-300) - var(--wp-space-050));
+    --wp-notch-band: calc(var(--wp-type-caption-line) / 2);
+    mask-image:
+      linear-gradient(black 0 0),
+      linear-gradient(
+        to right,
+        black var(--wp-notch-start),
+        transparent var(--wp-notch-start) calc(var(--wp-notch-start) + var(--wp-notch-width)),
+        black calc(var(--wp-notch-start) + var(--wp-notch-width))
+      );
+    mask-size: 100% calc(100% - var(--wp-notch-band)), 100% var(--wp-notch-band);
+    mask-position: 0 100%, 0 0;
+    mask-repeat: no-repeat;
+  }
+
+  .field[data-look="android"][data-floated]:not([data-pill], [data-label-hidden]) .outline:dir(rtl) {
+    mask-image:
+      linear-gradient(black 0 0),
+      linear-gradient(
+        to left,
+        black var(--wp-notch-start),
+        transparent var(--wp-notch-start) calc(var(--wp-notch-start) + var(--wp-notch-width)),
+        black calc(var(--wp-notch-start) + var(--wp-notch-width))
+      );
+  }
+
+  /* The placeholder waits while the label rests where it would be. With no
+     visible label (search) it always shows. */
+  .field[data-look="android"]:not([data-floated], [data-label-hidden]) .frame :global(.wp-field-input::placeholder) {
     color: transparent;
   }
 
-  .field[data-look][data-pill] {
+  /* Search bars: filled on iOS and Android, outlined on the web. */
+  .field[data-pill] {
     --wp-field-radius: var(--wp-radius-pill);
+  }
+
+  /* The filled search bar (iOS, and M3's search bar, a surface container
+     lighter than the page in dark). Focused, the fill deepens a step. */
+  .field[data-pill]:is([data-look="ios"], [data-look="android"]) {
+    --wp-field-fill: color-mix(in srgb, var(--wp-sys-text-primary) 8%, transparent);
+    --wp-field-fill-hover: color-mix(in srgb, var(--wp-field-fill), var(--wp-sys-text-primary) 6%);
+    --wp-edge-rest: transparent;
+    --wp-edge-hover: transparent;
+    --wp-edge-focus: transparent;
+    --wp-edge-focus-extra: 0px;
+  }
+
+  .field[data-pill][data-focused]:is([data-look="ios"], [data-look="android"]) {
+    --wp-field-fill: color-mix(in srgb, var(--wp-sys-text-primary) 12%, transparent);
+  }
+
+  /* States */
+  .field[data-error] {
+    --wp-edge-rest: var(--wp-sys-status-danger-fg);
+    --wp-edge-hover: var(--wp-sys-status-danger-fg);
+    --wp-edge-focus: var(--wp-sys-status-danger-fg);
+    --wp-edge-focus-extra: 1px;
+  }
+
+  .field[data-error] .outline {
+    box-shadow: inset 0 0 0 1px var(--wp-sys-status-danger-fg);
+  }
+
+  .field[data-error] .label {
+    color: var(--wp-sys-status-danger-fg);
+  }
+
+  /* The Android keyboard focus: a thicker outline in the focus colour. */
+  .field[data-look="android"][data-ring]:not([data-pill]) {
+    --wp-edge-focus: var(--wp-sys-focus-ring);
+    --wp-edge-focus-extra: var(--wp-border-frame-chip);
+  }
+
+  .field[data-readonly] {
+    --wp-field-fill: transparent;
+    --wp-edge-rest: var(--wp-sys-border-subtle);
+  }
+
+  .field[data-disabled] {
+    --wp-field-fill: color-mix(in srgb, var(--wp-sys-text-primary) 5%, transparent);
+    --wp-edge-rest: var(--wp-sys-border-subtle);
+  }
+
+  .field[data-look="ios"][data-disabled] {
+    --wp-edge-rest: transparent;
+  }
+
+  .field[data-disabled] .frame,
+  .field[data-disabled] .label,
+  .field[data-disabled] .frame :global(.wp-field-input),
+  .field[data-disabled] .frame :global(.wp-field-affix) {
+    color: var(--wp-sys-text-disabled);
+  }
+
+  .field[data-disabled] .frame {
+    cursor: not-allowed;
   }
 
   /* Supporting and error text */
   .support {
     display: grid;
+    /* One column that may be narrower than a long word, so the text wraps. */
+    grid-template-columns: minmax(0, 1fr);
     padding-inline: var(--wp-space-300);
   }
 
@@ -300,6 +481,15 @@
     color: var(--wp-sys-status-danger-fg);
   }
 
+  /* Labels and helper lines are flex items: without this they never shrink
+     below their longest word, and a long German word runs out of a narrow
+     column instead of wrapping. */
+  .field :global(.text),
+  .line :global(.text),
+  .errors :global(.text) {
+    min-inline-size: 0;
+  }
+
   .line {
     display: flex;
     justify-content: space-between;
@@ -307,12 +497,14 @@
   }
 
   .aside {
+    flex: none;
     margin-inline-start: auto;
     color: var(--wp-sys-text-secondary);
+    white-space: nowrap;
   }
 
   @media (forced-colors: active) {
-    .frame {
+    .outline {
       border-color: CanvasText;
     }
   }

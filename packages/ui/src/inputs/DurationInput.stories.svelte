@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/svelte-vite";
   import { controlMessages } from "@jetlag/fixtures/controls-messages";
   import Grid from "../foundations/Grid.svelte";
+  import Stack from "../foundations/Stack.svelte";
   import Stateful from "../harness/Stateful.svelte";
   import DurationInput from "./DurationInput.svelte";
 
@@ -33,13 +34,16 @@
 
 <Story name="Matrix">
   {#snippet template()}
-    <Grid columns={2} gap="400">
-      <DurationInput label={controlMessages.label.rest} value={REST} />
+    <Stack gap="400">
+      <!-- Three fields need a row of their own on a phone. -->
       <DurationInput label={controlMessages.label.rest} value={REST} fields={["h", "m", "s"]} />
+      <Grid columns={2} gap="400">
+      <DurationInput label={controlMessages.label.rest} value={REST} />
       <DurationInput label={controlMessages.label.rest} value={REST} fields={["m"]} />
       <DurationInput label={controlMessages.label.rest} value={REST} fields={["m", "s"]} />
-      <DurationInput label={controlMessages.label.rest} value={REST} error={controlMessages.error.name} />
+      <DurationInput label={controlMessages.label.rest} value={REST} error={controlMessages.error.duration} />
       <DurationInput label={controlMessages.label.rest} value={REST} disabled />
-    </Grid>
+      </Grid>
+    </Stack>
   {/snippet}
 </Story>

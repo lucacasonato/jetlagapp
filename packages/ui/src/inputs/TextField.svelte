@@ -113,7 +113,7 @@
     onkeydown={keydown}
   />
   {#if canClear}
-    <span class="wp-field-affix">
+    <span class="wp-field-affix" data-button>
       <Pressable label={controlRef("clear")} radius="pill" onPress={clear}>
         <span class="clear"><ControlGlyph name="close" /></span>
       </Pressable>
@@ -125,12 +125,14 @@
 </FieldShell>
 
 <style>
+  /* Smaller than the frame, so the clear button appearing never makes the
+     field taller. The hit area still reaches the minimum target size. */
   .clear {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-inline-size: var(--wp-size-target-min);
-    min-block-size: var(--wp-size-target-min);
+    inline-size: var(--wp-size-icon-lg);
+    block-size: var(--wp-size-icon-lg);
   }
 
   /* The browser's own clear button would be a second one. */

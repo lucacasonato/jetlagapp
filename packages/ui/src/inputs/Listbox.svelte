@@ -21,12 +21,14 @@
     onSelect: (id: string) => void;
     /** Shown, in place of the list, when there are no options. */
     empty?: TextContent | undefined;
+    /** The caller places the list (in a layer). Otherwise it hangs below its parent. */
+    placed?: boolean;
   }
 
-  const { id, labelledby, options, active, selectedId, onSelect, empty }: Props = $props();
+  const { id, labelledby, options, active, selectedId, onSelect, empty, placed = false }: Props = $props();
 </script>
 
-<div class="popup">
+<div class={["popup", placed && "placed"]}>
   <Surface level={3} radius="md" tone="raised" border="subtle">
     {#if options.length === 0}
       <div class="list empty">
@@ -62,6 +64,11 @@
     inset-block-start: 100%;
     z-index: 2;
     margin-block-start: var(--wp-space-100);
+  }
+
+  .popup.placed {
+    position: static;
+    margin: 0;
   }
 
   .list {
