@@ -1387,6 +1387,12 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "positionRetentionDays": {
+                    "default": 3,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  },
                   "schedule": {
                     "type": "object",
                     "properties": {
@@ -1571,6 +1577,12 @@
                         "requireOfflinePack": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "positionRetentionDays": {
+                          "default": 3,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
                         },
                         "schedule": {
                           "type": "object",
@@ -2242,6 +2254,12 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "positionRetentionDays": {
+                          "default": 3,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
+                        },
                         "schedule": {
                           "type": "object",
                           "properties": {
@@ -2868,6 +2886,11 @@
                   "requireOfflinePack": {
                     "type": "boolean"
                   },
+                  "positionRetentionDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7
+                  },
                   "schedule": {
                     "type": "object",
                     "properties": {
@@ -3041,6 +3064,12 @@
                         "requireOfflinePack": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "positionRetentionDays": {
+                          "default": 3,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
                         },
                         "schedule": {
                           "type": "object",
@@ -4051,6 +4080,12 @@
                         "requireOfflinePack": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "positionRetentionDays": {
+                          "default": 3,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
                         },
                         "schedule": {
                           "type": "object",
@@ -5585,6 +5620,12 @@
                           "default": false,
                           "type": "boolean"
                         },
+                        "positionRetentionDays": {
+                          "default": 3,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
+                        },
                         "schedule": {
                           "type": "object",
                           "properties": {
@@ -6290,6 +6331,12 @@
                         "requireOfflinePack": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "positionRetentionDays": {
+                          "default": 3,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
                         },
                         "schedule": {
                           "type": "object",
@@ -7263,6 +7310,12 @@
                         "requireOfflinePack": {
                           "default": false,
                           "type": "boolean"
+                        },
+                        "positionRetentionDays": {
+                          "default": 3,
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
                         },
                         "schedule": {
                           "type": "object",
@@ -23501,6 +23554,18 @@
                                     {
                                       "type": "null"
                                     }
+                                  ]
+                                },
+                                "bonuses": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inHand": {
+                                      "type": "string",
+                                      "format": "duration"
+                                    }
+                                  },
+                                  "required": [
+                                    "inHand"
                                   ]
                                 }
                               },

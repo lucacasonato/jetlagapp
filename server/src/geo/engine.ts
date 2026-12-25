@@ -3,15 +3,19 @@
 import {
   type ConditionResult,
   type CurseContext,
+  detectEndGame,
+  type EndGameDetection,
   evaluateCurseConditions,
   type Fix,
   type SeekerTrack,
+  type ZoneSpec,
 } from "@jetlag/geo";
 import type {
   CardDef,
   CurseConditionPort,
   GeoPort,
   TimeTrapPort,
+  UnitSystem,
 } from "@jetlag/rules";
 import type { Logger } from "../log.ts";
 import { EngineCurseConditions } from "./conditions.ts";
@@ -111,6 +115,21 @@ export class GameGeo {
     return results;
   }
 
+  /**
+   * Which seekers are inside the zone and off transit, on the tracks the game
+   * has now (02 §5.4). The rules own the debounce: `detected.ready` says the
+   * longest streak is long enough for `DetectEndGame`.
+   */
+  detectEndGame(zone: ZoneSpec, units: UnitSystem): EndGameDetection {
+    return detectEndGame(this.map.map, {
+      zone,
+      units,
+      now: this.#options.now(),
+      seekers: this.#options.seekers(),
+    });
+  }
+
+  /** Lets go of the map version. Safe to call twice. */
   release(): void {
     this.#lease.release();
   }

@@ -7,7 +7,7 @@
 // archives and the seed is revealed. Along the way, everything the seekers
 // receive is searched for what only the hider team may know (TEST-02 style).
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
-import { minutes } from "@jetlag/time";
+import { minutes, seconds } from "@jetlag/time";
 import {
   type PlayEvent,
   type PlayIntent,
@@ -27,6 +27,7 @@ import {
   monacoStore,
   type Name,
   NAMES,
+  nextKey,
   ok,
   People,
   readyMonacoRoom,
@@ -96,7 +97,10 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   people.seedMap(mapVersionId);
   const call = people.caller(app);
   const received = people.received;
-  const { gameId, teamA } = await readyMonacoRoom(call, people, mapVersionId);
+  // The room keeps positions for no time after the game: the purge shows below.
+  const { gameId, teamA } = await readyMonacoRoom(call, people, mapVersionId, {
+    positionRetentionDays: 0,
+  });
 
   // -- sockets ---------------------------------------------------------------
   const sockets = new Map<Name, FakeSocket>();
@@ -186,19 +190,28 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
     await settle();
     return reply;
   };
-  const upload = async (name: Name, p: { lat: number; lon: number }) => {
-    await sockets.get(name)!.say({
-      t: "loc",
-      game: gameId,
+  /**
+   * A position over HTTP, the uplink the courier and the web use. The sockets
+   * of this test are not kept alive through the long steps of `advance`.
+   */
+  const upload = async (
+    name: Name,
+    p: { lat: number; lon: number },
+    spd?: number,
+  ) => {
+    const reply = await call(name, "POST", `/v1/games/${gameId}/locations`, {
       batchSeq: 0,
       fixes: [{
         at: sim.clock.now().toString({ fractionalSecondDigits: 3 }),
         lat: p.lat,
         lng: p.lon,
         acc: 5,
+        ...(spd === undefined ? {} : { spd }),
         src: "fg",
       }],
     });
+    assertEquals(reply.status, 200, reply.text);
+    return reply.body.accepted as number;
   };
 
   // -- the geo engine's map --------------------------------------------------
@@ -208,6 +221,8 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   assert(stationIds.length >= 2, "the fixture map has stations");
   const station1 = stationIds[0]!;
   const station2 = stationIds[1]!;
+  // The game holds its map version while it runs.
+  assertEquals(stack.geo.maps.holds(mapVersionId), 1);
 
   // -- run 1 -----------------------------------------------------------------
   assertEquals(play().game.status, "in_progress");
@@ -275,6 +290,26 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   });
   await pick();
 
+  // The hider has no fresh fix when the next question comes, so the answer is
+  // asserted. The anchor's next fresh fix checks it, without the seekers asking
+  // for it (05 §4.7).
+  await advance(seconds(70));
+  q = await ask("radar.r3");
+  await must(hider1, "SendAnswer", {
+    questionId: q.id,
+    how: "asserted",
+    answer: { kind: "yes" },
+  });
+  await pick();
+  assertEquals(
+    run().questions.at(-1)!.answer!.provenance,
+    "asserted_location_unavailable",
+  );
+  assertEquals(run().questions.at(-1)!.assertedChecked, false);
+  await upload(hider1, HIDER_1);
+  await stack.checks.settled();
+  assertEquals(run().questions.at(-1)!.assertedChecked, true);
+
   // A member may not act as someone else, or send what is the server's.
   assertEquals((await act(seeker1, "ScoreRun")).status, 403);
   assertEquals(
@@ -301,6 +336,24 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   });
   assertEquals(run().curses.instances.length, 1);
 
+  // The seekers walk into the hiding zone and stay off transit: the server
+  // starts the end game once the streak is long enough, and pins the anchor's
+  // position as the hiding spot for the hider team.
+  const zone = run().zones.at(-1)!;
+  assertEquals(run().endGame, null);
+  for (let i = 0; i < 7; i++) {
+    await upload(seeker1, zone.center, 1.2);
+    await settle();
+    await stack.checks.settled();
+    // One position is no streak: the rules wait for 30 seconds.
+    if (i === 0) assertEquals(run().endGame, null);
+    if (run().endGame !== null) break;
+    await sim.advance(seconds(10));
+  }
+  assertEquals(run().endGame?.source, "computed");
+  assertEquals(run().endGame?.hidingSpot?.lat, HIDER_1.lat);
+  assertEquals(run().endGame?.hidingSpot?.lon, HIDER_1.lon);
+
   // Chat, through the feed routes.
   await ok(call(seeker1, "POST", `/v1/games/${gameId}/feed/messages`, {
     channel: "seekers",
@@ -324,12 +377,16 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   for (const name of seekers1) {
     const view = await ok(call(name, "GET", `/v1/games/${gameId}/view`));
     assertEquals(view.body.role, "seeker");
+    // What the hider's hand is worth is the hider team's alone.
+    assertEquals(view.body.run.clock.bonuses, undefined);
     for (const s of view.body.streams) {
       await ok(
         call(name, "GET", `/v1/games/${gameId}/streams/${s.stream}?from=0`),
       );
     }
   }
+  const hiderView = await ok(call(hider1, "GET", `/v1/games/${gameId}/view`));
+  assertEquals(typeof hiderView.body.run.clock.bonuses.inHand, "string");
   assertEquals(leaks(seekers1, needles1), []);
   // The hider team does hold them (the search can find what is there).
   assert(textOf(hider1).includes(station1), "the hider's own stream has it");
@@ -382,6 +439,28 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   );
   // The old seekers are the hiders now, and the old hiders must not learn it.
   assertEquals(leaks(seekers2, needles2), []);
+  // A pause pins the last position of each player, whatever the client sent.
+  await must(seeker2, "Pause", {
+    reason: "comfort",
+    resumeFixes: [{ membershipId: "forged", fixId: "fix_forged" }],
+  });
+  await must(seeker2, "ApproveResume");
+  await must(hider2, "ApproveResume");
+  assertEquals(play().game.status, "in_progress");
+  const pinned = new EventStore(main).read(gameId).filter((e) =>
+    e.type === "ResumePositionPinned"
+  ).map((e) =>
+    (decodeJson(e.payload) as {
+      payload: { membershipId: string; fixId: string | null };
+    }).payload
+  );
+  assertEquals(pinned.length, 4);
+  assert(pinned.every((p) => p.fixId !== "fix_forged"));
+  const named = pinned.filter((p) => p.fixId !== null);
+  assert(named.length >= 2, "players who shared a position are pinned");
+  for (const p of named) {
+    assert(p.fixId!.startsWith(`fix_${p.membershipId}_`), p.fixId!);
+  }
   // A member leaves the game: the room stops counting them, and they read nothing more.
   const leaver = seekers2[1]!;
   await must(leaver, "LeaveGame");
@@ -417,6 +496,25 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
     401,
   );
 
+  // The game holds no map version once it is over.
+  assertEquals(stack.geo.maps.holds(mapVersionId), 0);
+  // The room chose to keep no positions: the purge pass clears them.
+  const kept = () =>
+    NAMES.reduce(
+      (n, name) =>
+        n + stack.locations.store.samples(
+          gameId,
+          users.get(name)!,
+          T0,
+          T0.add({ hours: 24 }),
+        ).length,
+      0,
+    );
+  stack.locations.flush();
+  assert(kept() > 0, "positions are stored while the game is fresh");
+  await advance(minutes(16));
+  assertEquals(kept(), 0);
+
   // The courier: a token for this game, accepted on the courier route only.
   const courier = await ok(
     call("ada", "POST", `/v1/games/${gameId}/courier-token`, {}),
@@ -440,6 +538,25 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
     )).status,
     403,
   );
+  // The same Idempotency-Key on the courier route and the session route is one
+  // action, whichever arrives first: the second is a replay, never a conflict.
+  const action = { type: "LeaveGame", payload: {} };
+  const courierAuth = { authorization: `Bearer ${courier.body.token}` };
+  for (const courierFirst of [true, false]) {
+    const idem = { "idempotency-key": nextKey() };
+    const viaCourier = () =>
+      call(null, "POST", `/v1/games/${gameId}/courier/intents`, action, {
+        ...courierAuth,
+        ...idem,
+      });
+    const viaSession = () =>
+      call("ada", "POST", `/v1/games/${gameId}/intents`, action, idem);
+    const first = await (courierFirst ? viaCourier() : viaSession());
+    const second = await (courierFirst ? viaSession() : viaCourier());
+    assertEquals(first.status, 409);
+    assertEquals(second.status, 409, second.text);
+    assertEquals(second.body.code, first.body.code);
+  }
 
   // The export holds the streams of the side the user is on now, and their own.
   const exportStreams = exportViewerStreams(main);

@@ -10,9 +10,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import { geodesicDistanceM, type SeekerTrack } from "@jetlag/geo";
 import {
+  activeRun,
   type CardsPort,
   composeDeck,
   createPlayMachine,
+  currentZone,
   type DeckConfig,
   defaultRunSettings,
   initialGameState,
@@ -34,7 +36,9 @@ import { cardSets, decodeSettings } from "../rooms/settings.ts";
 import { gameConfigOf } from "../rooms/game.ts";
 import type { Sample } from "../location/store.ts";
 import { eventOf } from "./actor.ts";
+import type { GameActor } from "./actor.ts";
 import { type PlayDefinition, playDefinition } from "./play.ts";
+import type { EndGameReading } from "./system-checks.ts";
 import type { DefinitionSource } from "./runtime.ts";
 
 /** What the geo ports read: the positions the location pipeline stored. */
@@ -129,10 +133,17 @@ export function deckOf(db: DatabaseSync, gameId: string): DeckConfig {
   };
 }
 
+/** A loaded game's geo engine, and what the decision in progress is about. */
+interface LiveGeo {
+  geo: GameGeo;
+  current: { state: PlayState; now: Temporal.Instant };
+}
+
 export class PlayDefinitions
   implements DefinitionSource<PlayState, PlayIntent, PlayEvent> {
   readonly #o: PlayGamesOptions;
   readonly #store: EventStore;
+  readonly #live = new Map<string, LiveGeo>();
 
   constructor(options: PlayGamesOptions) {
     this.#o = options;
@@ -149,6 +160,7 @@ export class PlayDefinitions
     // What the decision in progress is about.
     const current = { state: initial, now: this.#o.clock.now() };
     const geo = await this.#geoOf(gameId, room.map_version_id, current);
+    if (geo !== undefined) this.#live.set(gameId, { geo, current });
     const stations = geo === undefined ? NO_STATIONS : stationsOf(geo);
 
     const cards: CardsPort | undefined = seed === null ? undefined : {
@@ -182,7 +194,54 @@ export class PlayDefinitions
       evolve: machine.evolve,
       nextDeadlines: machine.nextDeadlines,
     };
-    return playDefinition(noting, () => initial, () => geo?.release());
+    return playDefinition(noting, () => initial, () => this.release(gameId));
+  }
+
+  /**
+   * What the seekers' tracks say about the end game at `now` (02 §5.4), or
+   * `undefined` when the game has no map or no hiding zone. It reads `state`,
+   * which the decisions of the actor are not reading at the same time.
+   */
+  endGameReading(
+    gameId: string,
+    state: PlayState,
+    now: Temporal.Instant,
+  ): EndGameReading | undefined {
+    const live = this.#live.get(gameId);
+    const zone = (() => {
+      const run = activeRun(state);
+      return run === undefined ? undefined : currentZone(run);
+    })();
+    if (live === undefined || zone === undefined) return undefined;
+    live.current.state = state;
+    live.current.now = now;
+    const { detected } = live.geo.detectEndGame(zone, state.settings.units);
+    return detected === null ? undefined : detected;
+  }
+
+  /** Lets go of the game's map version. Safe to call twice. */
+  release(gameId: string): void {
+    this.#live.get(gameId)?.geo.release();
+    this.#live.delete(gameId);
+  }
+
+  /**
+   * Releases the map version when the game ends, or at once if it has
+   * ended. The map stays loaded for other games that hold it.
+   */
+  attach(actor: GameActor<PlayState, PlayIntent, PlayEvent>): void {
+    const over = () =>
+      actor.state.game.status === "completed" ||
+      actor.state.game.status === "abandoned";
+    if (over()) {
+      this.release(actor.gameId);
+      return;
+    }
+    const unsubscribe = actor.subscribe(() => {
+      if (!over()) return;
+      this.release(actor.gameId);
+      unsubscribe();
+    });
   }
 
   async #geoOf(

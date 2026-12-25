@@ -16,12 +16,14 @@ import type {
 import {
   activeRun,
   clockStateOf,
+  computeRunScore,
   FEED_INTENT_TYPES,
   type GeoFix,
   type GeoPoint,
   intentClass,
   liveCurses,
   openMoveWindow,
+  type PinnedFix,
   type PlayEvent,
   type PlayIntent,
   type PlayState,
@@ -91,6 +93,11 @@ export interface GameApiOptions {
    * the actions that need the hider's position (the rules judge its age).
    */
   hiderFix?: (gameId: string, state: PlayState) => GeoFix | null;
+  /**
+   * The last known position of each active player, pinned into `Pause` and
+   * `EndGameDay` so a resume can be checked against it (01 §3.7, §9).
+   */
+  resumeFixes?: (gameId: string, state: PlayState) => PinnedFix[];
   /** The member left the game: the room stops listing them. */
   onLeft?: (gameId: string, userId: string) => void;
 }
@@ -154,7 +161,7 @@ export class GameApi {
         ? "seeker"
         : "spectator",
       runs: runsOf(state),
-      run: liveRunOf(state, now),
+      run: liveRunOf(state, now, binding.view === "hider_team"),
       winner: winnerOf(state),
       streams: binding.streams.map((stream) => {
         // Never below the floor of the stream, as in the catch-up pages.
@@ -195,6 +202,13 @@ export class GameApi {
         ...payload,
         anchorFix: this.#o.anchorFix?.(gameId, game.state(), receivedAt) ??
           null,
+      };
+    }
+    if (body.type === "Pause" || body.type === "EndGameDay") {
+      // Whatever the client sent: the pinned positions are the server's.
+      payload = {
+        ...payload,
+        resumeFixes: this.#o.resumeFixes?.(gameId, game.state()) ?? [],
       };
     }
     if (PINS_HIDER_FIX.has(body.type)) {
@@ -294,7 +308,11 @@ function runsOf(state: PlayState): RunSummary[] {
   return out;
 }
 
-function liveRunOf(state: PlayState, now: Temporal.Instant): LiveRun | null {
+function liveRunOf(
+  state: PlayState,
+  now: Temporal.Instant,
+  hiderTeam: boolean,
+): LiveRun | null {
   const run = activeRun(state);
   if (run === undefined) return null;
   return {
@@ -302,7 +320,7 @@ function liveRunOf(state: PlayState, now: Temporal.Instant): LiveRun | null {
     index: run.index,
     hiderTeamId: run.hiderTeamId,
     phase: run.phase,
-    clock: clockOf(state, run, now),
+    clock: clockOf(state, run, now, hiderTeam),
     badges: {
       pendingQuestion: run.questions.some((q) =>
         q.status === "pending" || q.status === "overdue"
@@ -312,23 +330,53 @@ function liveRunOf(state: PlayState, now: Temporal.Instant): LiveRun | null {
   };
 }
 
-/** The hider clock, public to both sides (01 §3.1). Bonuses are not part of it. */
+/**
+ * The hider clock, public to both sides (01 §3.1). What the time bonus cards in
+ * hand are worth is the hider team's alone (01 §9): the other views carry no
+ * `bonuses` field at all.
+ */
 function clockOf(
   state: PlayState,
   run: RunRecord,
   now: Temporal.Instant,
+  hiderTeam: boolean,
 ): LiveRun["clock"] {
   const elapsed = runHiderClock(state, run, now);
+  const bonuses = hiderTeam
+    ? {
+      bonuses: {
+        inHand: computeRunScore({
+          size: state.settings.size,
+          hiderClock: elapsed,
+          awards: run.scoring.awards as Parameters<
+            typeof computeRunScore
+          >[0]["awards"],
+          hand: run.deck.hand,
+          assignments: run.scoring.assignments,
+          tinyHomeCasts: run.zones.filter((z) => z.cause === "tiny_home")
+            .length,
+          computedAt: now,
+        }).handBonus,
+      },
+    }
+    : {};
   if (run.seekingStartedAt === null) {
     return {
       state: "notStarted",
       elapsed,
       runningSince: null,
       pauseReason: null,
+      ...bonuses,
     };
   }
   if (run.stoppedAt !== null) {
-    return { state: "stopped", elapsed, runningSince: null, pauseReason: null };
+    return {
+      state: "stopped",
+      elapsed,
+      runningSince: null,
+      pauseReason: null,
+      ...bonuses,
+    };
   }
   const game = clockStateOf(state.game);
   const reason = game === "paused"
@@ -339,8 +387,20 @@ function clockOf(
     ? "move"
     : null;
   return reason === null
-    ? { state: "running", elapsed, runningSince: now, pauseReason: null }
-    : { state: "paused", elapsed, runningSince: null, pauseReason: reason };
+    ? {
+      state: "running",
+      elapsed,
+      runningSince: now,
+      pauseReason: null,
+      ...bonuses,
+    }
+    : {
+      state: "paused",
+      elapsed,
+      runningSince: null,
+      pauseReason: reason,
+      ...bonuses,
+    };
 }
 
 function winnerOf(

@@ -77,6 +77,11 @@ export interface LocationServiceOptions {
     notification: Notification,
   ) => void;
   logger?: Logger;
+  /**
+   * Called after a batch of `membership` was kept (the end-game and asserted
+   * answer checks run on it). It must not throw or wait.
+   */
+  kept?: (gameId: string, membership: string) => void;
   /** How often the queue is written. Default 2 s. */
   flushEvery?: Temporal.Duration;
   /** Silence before the resume push. Default 5 min (03 N34). */
@@ -186,6 +191,7 @@ export class LocationService implements LocationIngest {
       ) watch.latest.set(userId, newest);
       this.#enqueue(accepted);
       this.#fanOut(gameId, facts, member, accepted, now);
+      this.#o.kept?.(gameId, membership);
     }
     return {
       ok: true,

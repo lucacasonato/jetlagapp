@@ -15,6 +15,9 @@ export const TEAM_NAME_MAX = 40;
 export const MAX_TEAMS = 8;
 export const MAX_GAME_DAYS = 14;
 export const MAX_ROTATIONS = 5;
+/** The room chooses 0 to 7 days (05 §8.2). The default is 72 h. */
+export const MAX_POSITION_RETENTION_DAYS = 7;
+export const DEFAULT_POSITION_RETENTION_DAYS = 3;
 
 /** Trimmed, 1 to 60 characters, no control characters. */
 export const zRoomName = z.string().trim().min(1).max(ROOM_NAME_MAX)
@@ -87,6 +90,8 @@ const fields = {
   announceEndGameToSeekers: z.boolean(),
   inAppDice: z.boolean(),
   requireOfflinePack: z.boolean(),
+  /** Days the raw positions are kept after the game ends (05 §8.2). */
+  positionRetentionDays: z.int().min(0).max(MAX_POSITION_RETENTION_DAYS),
   schedule: zSchedule,
 };
 
@@ -103,6 +108,9 @@ export const zRoomSettings = z.object({
   announceEndGameToSeekers: fields.announceEndGameToSeekers.default(false),
   inAppDice: fields.inAppDice.default(true),
   requireOfflinePack: fields.requireOfflinePack.default(false),
+  positionRetentionDays: fields.positionRetentionDays.default(
+    DEFAULT_POSITION_RETENTION_DAYS,
+  ),
   schedule: fields.schedule.default(DEFAULT_SCHEDULE),
 });
 export type RoomSettings = z.output<typeof zRoomSettings>;
@@ -120,6 +128,7 @@ export const zRoomSettingsPatch = z.object({
   announceEndGameToSeekers: fields.announceEndGameToSeekers.optional(),
   inAppDice: fields.inAppDice.optional(),
   requireOfflinePack: fields.requireOfflinePack.optional(),
+  positionRetentionDays: fields.positionRetentionDays.optional(),
   schedule: fields.schedule.optional(),
 });
 export type RoomSettingsPatch = z.output<typeof zRoomSettingsPatch>;

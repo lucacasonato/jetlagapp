@@ -9,6 +9,7 @@ import {
 } from "@jetlag/maps-protocol";
 import type { MapVersionId } from "@jetlag/geo/format";
 import { ROOM_NAME_MAX, type RoomSettings, zRoomSettings } from "@jetlag/api";
+import type { MapBuildEvent } from "@jetlag/api/realtime";
 import { RoomError } from "../rooms/service.ts";
 import type { Clock } from "@jetlag/time";
 import type { BlobStore } from "../drivers/blob.ts";
@@ -27,6 +28,57 @@ import {
 } from "./facts.ts";
 import type { MapLibrary, VersionRecord } from "./library.ts";
 import type { MapBuilds } from "./builds.ts";
+
+/** One step of a build, as the author's editor is told (`map.build.progress`). */
+export interface BuildProgress {
+  mapId: string;
+  /** The id of the builds routes. */
+  buildId: string;
+  seq: number;
+  at: Temporal.Instant;
+  event: MapBuildEvent;
+}
+
+/** The progress of a build as the wire carries it: no job ids, no result. */
+export function progressEventOf(event: BuildEvent): MapBuildEvent {
+  switch (event.type) {
+    case "job.queued":
+    case "job.succeeded":
+      return { type: event.type };
+    case "step.started":
+      return {
+        type: event.type,
+        step: event.step,
+        index: event.index,
+        count: event.count,
+      };
+    case "step.progress":
+      return {
+        type: event.type,
+        step: event.step,
+        code: event.code,
+        ...(event.bytes === undefined ? {} : { bytes: event.bytes }),
+        ...(event.totalBytes === undefined
+          ? {}
+          : { totalBytes: event.totalBytes }),
+        ...(event.count === undefined ? {} : { count: event.count }),
+      };
+    case "step.finished":
+      return {
+        type: event.type,
+        step: event.step,
+        cached: event.cached,
+        duration: event.duration,
+      };
+    case "job.failed":
+      return {
+        type: event.type,
+        step: event.step,
+        code: event.code,
+        params: event.params,
+      };
+  }
+}
 
 /** What sandbox rooms need from the room service (SRV-06). */
 export interface SandboxRooms {
@@ -105,6 +157,11 @@ export interface AuthoringOptions {
   store: BlobStore;
   /** Creates sandbox rooms. */
   rooms: SandboxRooms;
+  /**
+   * Tells the account that started a build how it goes. Best effort: the
+   * builds route is where an editor reads the state.
+   */
+  progress?: (userId: string, progress: BuildProgress) => void;
   newId?: () => string;
 }
 
@@ -117,6 +174,7 @@ export class MapAuthoring {
   readonly #builds: MapBuilds;
   readonly #store: BlobStore;
   readonly #rooms: SandboxRooms;
+  readonly #progress: AuthoringOptions["progress"];
   readonly #newId: (prefix: string) => string;
 
   constructor(options: AuthoringOptions) {
@@ -128,6 +186,12 @@ export class MapAuthoring {
     this.#builds = options.builds;
     this.#store = options.store;
     this.#rooms = options.rooms;
+    this.#progress = options.progress;
+    if (this.#progress !== undefined) {
+      options.builds.onEvent((record, event) =>
+        this.#relay(record.buildId, event)
+      );
+    }
     const newId = options.newId;
     this.#newId = (prefix) =>
       newId === undefined
@@ -136,6 +200,35 @@ export class MapAuthoring {
   }
 
   // ---- Builds ----
+
+  /** Sends one pipeline event to the author of each build that follows the job. */
+  #relay(pipelineBuildId: string, event: BuildEvent): void {
+    const rows = this.#db.prepare(
+      "SELECT id, map_id, requested_by FROM map_builds WHERE pipeline_build_id = ?",
+    ).all(pipelineBuildId) as {
+      id: string;
+      map_id: string;
+      requested_by: string;
+    }[];
+    for (const row of rows) {
+      this.#tell(row.requested_by, row.map_id, row.id, event);
+    }
+  }
+
+  #tell(
+    userId: string,
+    mapId: string,
+    buildId: string,
+    event: BuildEvent,
+  ): void {
+    this.#progress?.(userId, {
+      mapId,
+      buildId,
+      seq: event.seq,
+      at: Temporal.Instant.from(event.at),
+      event: progressEventOf(event),
+    });
+  }
 
   /**
    * Builds the current draft. The same inputs return the build that is
@@ -197,6 +290,9 @@ export class MapAuthoring {
         now,
       );
     }
+    // The pipeline may have sent events before the row existed: the author
+    // gets what was recorded so far, and the rest as it comes.
+    for (const event of record.events) this.#tell(userId, mapId, id, event);
     return await this.getBuild(userId, mapId, id, 0);
   }
 

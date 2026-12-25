@@ -45,6 +45,7 @@ Deno.test("a room needs the base game to create, and the creator is host and mem
     assertEquals(view.settings.announceEndGameToSeekers, false);
     assertEquals(view.settings.inAppDice, true);
     assertEquals(view.settings.requireOfflinePack, false);
+    assertEquals(view.settings.positionRetentionDays, 3);
     assertEquals(
       view.settings.schedule.days[0].startsAt,
       "2026-12-24T09:00:00+01:00[Europe/Zurich]",
@@ -148,6 +149,16 @@ Deno.test("settings that do not make sense are refused with field errors", async
       ),
     );
 
+    // Positions are kept for 0 to 7 days after the game.
+    for (const days of [-1, 8]) {
+      const kept = await h.call(
+        "ada",
+        "POST",
+        "/v1/rooms",
+        settingsBody({ positionRetentionDays: days }),
+      );
+      assertEquals(kept.status, 422, `${days} days`);
+    }
     const badName = await h.call(
       "ada",
       "POST",

@@ -38,6 +38,8 @@ export const LOG_EVENTS = {
   "game.no_seed": ["gameId"],
   "game.geo_unavailable": ["gameId", "mapVersionId", "errorName"],
   "game.intent_crashed": ["gameId", "intentType", "errorName"],
+  "game.system_check_failed": ["gameId", "errorName"],
+  "game.end_game_detected": ["gameId"],
   "room.created": ["roomId", "userId"],
   "room.joined": ["roomId", "userId"],
   "room.left": ["roomId", "userId", "reason"],

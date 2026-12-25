@@ -66,6 +66,11 @@ export const zLiveRun = z.object({
     elapsed: zDuration,
     runningSince: zInstant.nullable(),
     pauseReason: z.enum(RUN_PAUSE_REASONS).nullable(),
+    /**
+     * What the time bonus cards in the hider's hand are worth now. Only the
+     * hider team's view has it; a seeker's and a spectator's has none (01 §9).
+     */
+    bonuses: z.object({ inHand: zDuration }).optional(),
   }),
   badges: z.object({
     /** A question waits for its answer. */
