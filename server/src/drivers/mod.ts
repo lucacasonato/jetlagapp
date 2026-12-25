@@ -11,7 +11,7 @@ import {
 import { KeyedHasher } from "../auth/keyed.ts";
 import type { Logger } from "../log.ts";
 import { type Mailer, MemoryMailer, SmtpMailer } from "./mailer.ts";
-import { PostmarkMailer } from "./mailer-postmark.ts";
+import { BrevoMailer } from "./mailer-brevo.ts";
 import { type PushProvider, RecordingPushProvider } from "./push.ts";
 import { ApnsPushProvider } from "./push-apns.ts";
 import { FcmPushProvider } from "./push-fcm.ts";
@@ -24,7 +24,7 @@ export * from "./identity.ts";
 export * from "./identity-dev.ts";
 export * from "./identity-jose.ts";
 export * from "./mailer.ts";
-export * from "./mailer-postmark.ts";
+export * from "./mailer-brevo.ts";
 export * from "./push.ts";
 export * from "./push-apns.ts";
 export * from "./push-fcm.ts";
@@ -80,7 +80,7 @@ export function createDrivers(
           now,
           ...(config.mailFrom !== undefined && { from: config.mailFrom }),
         }),
-      postmark: () => createPostmarkMailer(config, logger),
+      brevo: () => createBrevoMailer(config, logger),
     }),
     push: pick("PUSH", drivers.push, {
       // Tests must not start `xcrun` or `adb`.
@@ -173,25 +173,25 @@ export function createPushProvider(
 }
 
 /**
- * `MAIL=postmark`. Logged recipients are keyed hashes: with the sign-in key
+ * `MAIL=brevo`. Logged recipients are keyed hashes: with the sign-in key
  * when the server has one, else a key that lives as long as the process.
  */
-export function createPostmarkMailer(
+export function createBrevoMailer(
   config: Config,
   logger?: Logger,
-): PostmarkMailer {
-  if (config.postmark === undefined) {
+): BrevoMailer {
+  if (config.brevo === undefined) {
     throw new ConfigError([{
       code: "config.invalid",
-      variable: "POSTMARK_SERVER_TOKEN",
-      message: "required when MAIL=postmark",
+      variable: "BREVO_API_KEY",
+      message: "required when MAIL=brevo",
     }]);
   }
   const hasher = new KeyedHasher(
     config.auth?.secret ?? crypto.randomUUID() + crypto.randomUUID(),
   );
-  return new PostmarkMailer({
-    config: config.postmark,
+  return new BrevoMailer({
+    config: config.brevo,
     ...(logger && { logger }),
     hashAddress: async (address) =>
       (await hasher.hex("mail.addr", address.toLowerCase())).slice(0, 16),

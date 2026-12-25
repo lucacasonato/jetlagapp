@@ -1,13 +1,15 @@
 import { assertEquals, assertInstanceOf, assertThrows } from "@std/assert";
 import { ConfigError, parseConfig } from "./config.ts";
 
+const BREVO_KEY = "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA";
+
 const productionEnv = {
   APP_ENV: "production",
   IDP: "real",
   PUSH: "real",
-  MAIL: "postmark",
+  MAIL: "brevo",
   BLOB: "s3",
-  POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+  BREVO_API_KEY: BREVO_KEY,
   MAIL_FROM: "JetLag <noreply@mail.jetlag.example>",
 };
 
@@ -383,36 +385,37 @@ Deno.test("unlock peppers: refuses bad lists without repeating the key", () => {
   }
 });
 
-Deno.test("MAIL=postmark reads the token, stream and sender", () => {
+Deno.test("MAIL=brevo reads the API key and sender", () => {
   const config = parseConfig(productionEnv);
-  assertEquals(config.postmark, {
-    serverToken: "00000000-0000-4000-8000-000000000000",
-    messageStream: "outbound",
+  assertEquals(config.brevo, {
+    apiKey: BREVO_KEY,
     from: "JetLag <noreply@mail.jetlag.example>",
   });
-  assertEquals(
-    parseConfig({ ...productionEnv, POSTMARK_MESSAGE_STREAM: "jetlag-auth" })
-      .postmark?.messageStream,
-    "jetlag-auth",
-  );
 });
 
-Deno.test("MAIL=postmark refuses to start without token or sender", () => {
+Deno.test("MAIL=brevo refuses to start without key or sender", () => {
   for (const appEnv of ["staging", "production"]) {
-    const { POSTMARK_SERVER_TOKEN: _t, MAIL_FROM: _f, ...rest } = productionEnv;
+    const { BREVO_API_KEY: _k, MAIL_FROM: _f, ...rest } = productionEnv;
     const error = assertThrows(
       () => parseConfig({ ...rest, APP_ENV: appEnv }),
       ConfigError,
     );
     assertEquals(error.issues.map((i) => i.variable), [
-      "POSTMARK_SERVER_TOKEN",
+      "BREVO_API_KEY",
       "MAIL_FROM",
     ]);
   }
 });
 
-Deno.test("MAIL=postmark checks the sender and the stream", () => {
-  for (const from of ["a@b.c, d@e.f", "Evil\r\nBcc: x@y.z <a@b.c>", "nope"]) {
+Deno.test("MAIL=brevo checks the sender and the key", () => {
+  for (
+    const from of [
+      "a@b.c, d@e.f",
+      "Evil\r\nBcc: x@y.z <a@b.c>",
+      "nope",
+      `${"n".repeat(71)} <a@b.c>`,
+    ]
+  ) {
     const error = assertThrows(
       () => parseConfig({ ...productionEnv, MAIL_FROM: from }),
       ConfigError,
@@ -421,14 +424,17 @@ Deno.test("MAIL=postmark checks the sender and the stream", () => {
   }
   assertEquals(
     parseConfig({ ...productionEnv, MAIL_FROM: "noreply@jetlag.example" })
-      .postmark?.from,
+      .brevo?.from,
     "noreply@jetlag.example",
   );
-  const error = assertThrows(
-    () => parseConfig({ ...productionEnv, POSTMARK_MESSAGE_STREAM: "a b" }),
-    ConfigError,
-  );
-  assertEquals(error.issues.map((i) => i.variable), [
-    "POSTMARK_MESSAGE_STREAM",
-  ]);
+  for (
+    const key of ["short", "has a space in it 1234", "line\nbreak-123456789"]
+  ) {
+    const error = assertThrows(
+      () => parseConfig({ ...productionEnv, BREVO_API_KEY: key }),
+      ConfigError,
+    );
+    assertEquals(error.issues.map((i) => i.variable), ["BREVO_API_KEY"]);
+    assertEquals(error.message.includes(key), false);
+  }
 });

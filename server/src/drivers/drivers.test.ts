@@ -3,6 +3,7 @@ import { FakeClock, systemClock } from "@jetlag/time";
 import { ConfigError, parseConfig } from "../config.ts";
 import {
   type BlobStore,
+  BrevoMailer,
   createClock,
   createDrivers,
   createPushProvider,
@@ -13,7 +14,6 @@ import {
   LocalPushProvider,
   MemoryBlobStore,
   MemoryMailer,
-  PostmarkMailer,
   RecordingPushProvider,
   RoutingPushProvider,
   SmtpMailer,
@@ -189,18 +189,18 @@ Deno.test("MAIL=mailpit builds the SMTP mailer", () => {
   assertEquals(drivers.mailer instanceof SmtpMailer, true);
 });
 
-Deno.test("MAIL=postmark builds the Postmark mailer", () => {
+Deno.test("MAIL=brevo builds the Brevo mailer", () => {
   const config = parseConfig({
     APP_ENV: "staging",
     IDP: "real",
     PUSH: "sandbox",
-    MAIL: "postmark",
+    MAIL: "brevo",
     BLOB: "fs",
-    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
   });
   assertEquals(
-    createDrivers(config, systemClock).mailer instanceof PostmarkMailer,
+    createDrivers(config, systemClock).mailer instanceof BrevoMailer,
     true,
   );
 });
@@ -210,8 +210,8 @@ Deno.test("createDrivers fails clearly for drivers that don't exist yet", () => 
     APP_ENV: "production",
     IDP: "real",
     PUSH: "real",
-    MAIL: "postmark",
-    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL: "brevo",
+    BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
   });
@@ -235,8 +235,8 @@ Deno.test("PUSH=sandbox routes to the providers it has credentials for", async (
     APP_ENV: "staging",
     IDP: "real",
     PUSH: "sandbox",
-    MAIL: "postmark",
-    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL: "brevo",
+    BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
     VAPID_PUBLIC_KEY: "pub",
@@ -261,8 +261,8 @@ Deno.test("PUSH=real needs credentials for all three platforms", () => {
     APP_ENV: "production",
     IDP: "real",
     PUSH: "real",
-    MAIL: "postmark",
-    POSTMARK_SERVER_TOKEN: "00000000-0000-4000-8000-000000000000",
+    MAIL: "brevo",
+    BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
   });

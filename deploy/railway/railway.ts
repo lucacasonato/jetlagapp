@@ -14,9 +14,10 @@
 //   DEPLOY_TOKEN on `api`: the bearer token of the deploy gate's admin routes
 //   (05 §10.4). Set it by hand as a sealed variable, and as the GitHub secret
 //   STAGING_DEPLOY_TOKEN. Also set the GitHub variable STAGING_API_URL.
-//   Mail: `MAIL=postmark` in both environments. POSTMARK_SERVER_TOKEN (sealed)
-//   and MAIL_FROM are set by hand per environment, and `api` refuses to start
-//   without them. Steps: `deploy/railway/mail.md`.
+//   Mail: `MAIL=brevo` in both environments. BREVO_API_KEY (sealed) and
+//   MAIL_FROM are set by hand per environment, and `api` refuses to start
+//   without them: set them before applying this file. Steps:
+//   `deploy/railway/mail.md`.
 //   Custom domains: no domain is bought yet. Staging uses its Railway domain.
 import {
   bucket,
@@ -115,10 +116,9 @@ export default defineRailway((ctx) => {
           BLOB: "fs",
         }
         : {}),
-      // Mail goes through Postmark in both environments (deploy/railway/mail.md).
-      // POSTMARK_SERVER_TOKEN and MAIL_FROM are set by hand, not here.
-      MAIL: "postmark",
-      POSTMARK_MESSAGE_STREAM: "outbound",
+      // Mail goes through Brevo in both environments (deploy/railway/mail.md).
+      // BREVO_API_KEY and MAIL_FROM are set by hand, not here.
+      MAIL: "brevo",
     },
   });
 
