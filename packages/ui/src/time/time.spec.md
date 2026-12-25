@@ -20,7 +20,7 @@ with `refresh()` (`ClockStage` and `ClockScrubber` are the story harness).
 `kind`, `label`, `deadline`, `startedAt`, `basis`, `remainingAtPause`,
 `pausedAt`, `pausedReason`, `doneAt`, `size` (`xl`, `l`, `m`, `s`, `chip`),
 `showRing`, `thresholds`, `overdueBehaviour`, `announceAt`, `deliveryPending`,
-`extendedBy`, `now`, `compact`.
+`extendedBy`, `now`, `compact`, `calm`.
 
 - It renders from the deadline state the server sends, not from a local count.
   `countdownView` (pure, unit tested) maps `now`, `deadline` and the pause
@@ -28,6 +28,7 @@ with `refresh()` (`ClockStage` and `ClockScrubber` are the story harness).
   exactly, whatever the clock says. An extension (outage grace, 01 §3.2) is a
   later `deadline`: nothing is added locally. `extendedBy` only says by how
   much, and announces it.
+- "Starts in" (scheduled) is read before the time; other state words follow it.
 - States: `scheduled`, `normal`, `attention`, `urgent`, `critical`, `overdue`,
   `paused`, `done`. Thresholds per kind are in `defaultThresholds` (answer 2 min
   / 1 min / 15 s, photo 5 min / 2 min / 30 s, hiding period 10 / 5 / 1 min, game
@@ -52,7 +53,9 @@ with `refresh()` (`ClockStage` and `ClockScrubber` are the story harness).
 ## TimerChip
 
 The Countdown at `size="chip"`: icon, digits, frame. Same props for the deadline
-and the pause. Used for the resend cooldown.
+and the pause. Used for the resend cooldown, with `calm`: a wait nobody is
+racing stays in the normal state to the end (no warning colours, no
+announcements).
 
 ## RunClock
 

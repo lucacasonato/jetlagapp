@@ -7,11 +7,14 @@
     --wp-accent, --wp-on-accent, --wp-accent-container,
     --wp-on-accent-container, --wp-accent-solid, --wp-on-accent-solid
 
+  It also starts the focus-ring policy: the ring shows for keyboard focus only.
+
   Nest providers to override part of the tree. The tokens stylesheet
   (`@jetlag/tokens/tokens.css`) must be loaded once by the app.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { installFocusModality } from "../a11y/focus-modality.ts";
   import {
     type Density,
     type Direction,
@@ -47,6 +50,9 @@
     fill = false,
     children,
   }: Props = $props();
+
+  // The focus ring follows how the person gives input (see focus-modality.ts).
+  $effect(() => installFocusModality(document));
 
   setThemeContext({
     get theme() {

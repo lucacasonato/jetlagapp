@@ -12,13 +12,13 @@
   const none = () => {};
 </script>
 
-<!-- The three modes, per platform. The visual baseline. -->
+<!-- The three modes. The visual baseline. -->
 <Story name="Modes">
   {#snippet template()}
     <Stack gap="800">
-      <PasskeyPrompt mode="create" platform="ios" onContinue={none} onUseEmail={none} />
-      <PasskeyPrompt mode="signIn" platform="android" onContinue={none} onUseEmail={none} />
-      <PasskeyPrompt mode="upgrade" platform="web" onContinue={none} onUseEmail={none} onSkip={none} />
+      <PasskeyPrompt mode="create" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="signIn" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="upgrade" onContinue={none} onUseEmail={none} onSkip={none} />
     </Stack>
   {/snippet}
 </Story>
@@ -27,11 +27,11 @@
 <Story name="States">
   {#snippet template()}
     <Stack gap="800">
-      <PasskeyPrompt mode="create" platform="ios" state="waiting" onContinue={none} onUseEmail={none} />
-      <PasskeyPrompt mode="create" platform="ios" state="success" onContinue={none} onUseEmail={none} />
-      <PasskeyPrompt mode="signIn" platform="android" state="cancelled" onContinue={none} onUseEmail={none} />
-      <PasskeyPrompt mode="signIn" platform="web" state="unsupported" onContinue={none} onUseEmail={none} />
-      <PasskeyPrompt mode="signIn" platform="web" state="error" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="create" state="waiting" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="create" state="success" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="signIn" state="cancelled" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="signIn" state="unsupported" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="signIn" state="error" onContinue={none} onUseEmail={none} />
     </Stack>
   {/snippet}
 </Story>

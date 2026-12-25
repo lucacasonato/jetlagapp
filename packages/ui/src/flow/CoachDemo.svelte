@@ -1,14 +1,13 @@
 <!--
   Story harness for CoachMark: the element it points at, a way to show it, a
   button elsewhere on the page that must stay reachable while it is open, and
-  counters for how it was left.
+  counters for how it was left and for the anchor's own action.
 -->
 <script lang="ts">
   import { displayMessages, flowMessages, value } from "@jetlag/fixtures/messages";
   import Button from "../actions/Button.svelte";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
-  import { noop } from "../internal/actions.ts";
   import CoachMark from "./CoachMark.svelte";
 
   interface Props {
@@ -24,6 +23,7 @@
   let step = $state(1);
   let dismissed = $state(0);
   let others = $state(0);
+  let status = $state(0);
 </script>
 
 <Stack gap="400" align="start">
@@ -32,9 +32,10 @@
   <span data-testid="step"><Text msg={value(String(step))} numeric /></span>
   <span data-testid="dismissed"><Text msg={value(String(dismissed))} numeric /></span>
   <span data-testid="others"><Text msg={value(String(others))} numeric /></span>
+  <span data-testid="status"><Text msg={value(String(status))} numeric /></span>
   <!-- Last, so what it covers is only empty space. -->
   <span bind:this={anchor} class="anchor">
-    <Button label={flowMessages.coach.anchor} onPress={noop} />
+    <Button label={flowMessages.coach.anchor} onPress={() => (status += 1)} />
   </span>
 </Stack>
 

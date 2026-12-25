@@ -224,7 +224,17 @@ test.describe("SocialSignInButton mark slot", () => {
     await expect(count).toHaveText("Waiting for 2 players");
   });
 
-  test("without a mark the button is text only", async ({ page }) => {
+  test("Google comes first on Android, Apple first on iOS and web", async ({ page }) => {
+    const names = page.getByRole("button");
+    await open(page, "onboarding-socialsigninbutton--order", {
+      look: "android",
+    });
+    await expect(names.first()).toHaveAccessibleName("Sign in with Google");
+    await open(page, "onboarding-socialsigninbutton--order", { look: "ios" });
+    await expect(names.first()).toHaveAccessibleName("Sign in with Apple");
+  });
+
+  test("the default mark is the official file or an empty placeholder, never inline art", async ({ page }) => {
     await open(page, "onboarding-socialsigninbutton--matrix");
     const apple = page.getByRole("button", { name: "Sign in with Apple" })
       .first();

@@ -334,6 +334,16 @@ test.describe("UnlockChallenge", () => {
     await expect(page.getByRole("textbox")).toHaveCount(0);
   });
 
+  test("the prompt names the component, not an object", async ({ page }) => {
+    await open(page, "lobby-unlockchallenge--interactive");
+    await expect(
+      page.getByText(
+        /^Open the [\u2066-\u2069]*(rulebook|investigation book)[\u2066-\u2069]* to page/,
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("[object Object]")).toHaveCount(0);
+  });
+
   test("the right word verifies", async ({ page }) => {
     await open(page, "lobby-unlockchallenge--interactive");
     await page.getByRole("textbox", { name: "Word" }).fill("radar");
@@ -354,6 +364,19 @@ test.describe("UnlockChallenge", () => {
 });
 
 test.describe("EmailOtpVerification", () => {
+  test("Open mail app is on the phones and not on the web", async ({ page }) => {
+    await open(page, "onboarding-emailotpverification--states", {
+      look: "web",
+    });
+    await expect(page.getByRole("button", { name: "Open mail app" }))
+      .toHaveCount(0);
+    await open(page, "onboarding-emailotpverification--states", {
+      look: "ios",
+    });
+    await expect(page.getByRole("button", { name: "Open mail app" }))
+      .toHaveCount(1);
+  });
+
   test("a wrong code shows the tries left, the right one verifies", async ({ page }) => {
     await open(page, "onboarding-emailotpverification--interactive");
     const code = page.getByLabel("Code from the email");

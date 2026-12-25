@@ -117,7 +117,6 @@
     min-inline-size: 0;
     padding: var(--wp-space-300);
     text-align: start;
-    overflow-wrap: anywhere;
-    hyphens: auto;
+    overflow-wrap: break-word;
   }
 </style>

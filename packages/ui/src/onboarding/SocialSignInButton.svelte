@@ -5,11 +5,14 @@
   light, dark or neutral. Apple's and Google's button rules override the brand
   look here, so the radius and the type stay the same in every look.
 
-  The provider's mark is the provider's artwork, so it is not drawn here: the
-  caller passes it in as the `mark` snippet (an `<img>` or inline SVG of the
-  official file, unmodified). Without `mark` the button is text only. The
-  files to download and where they go are listed in `onboarding.spec.md`. The
-  mark is decoration; the button is named by its text. States: default,
+  The provider's mark is the provider's artwork, so it is never drawn here. By
+  default the button loads the official file for its provider and variant from
+  `marks/` (`apple-black.svg`, `google-light.svg`, and so on; the list is in
+  `onboarding.spec.md`) as an `<img>`. A caller can pass its own `mark`
+  snippet instead. While a file is not in the repository the button shows an
+  empty dashed placeholder where the mark goes (`data-placeholder`), so the
+  gap is visible and nothing imitates the logo. The mark is decoration; the
+  button is named by its text. States: default,
   `loading` (busy, presses ignored) and `error` (the message under the
   button).
 -->
@@ -26,17 +29,25 @@
     variant?: Variant;
     loading?: boolean;
     error?: boolean;
-    /** The provider's official mark for this `variant`. Shown before the label. */
+    /** Replaces the official file from `marks/`. Shown before the label. */
     mark?: Snippet | undefined;
     onPress: () => void;
   }
 
   const { provider, variant, loading = false, error = false, mark, onPress }: Props = $props();
 
+  // The official files, by name. A missing file is simply absent here.
+  const marks = import.meta.glob<string>("./marks/*.svg", {
+    eager: true,
+    query: "?url",
+    import: "default",
+  });
+
   const label = $derived({
     key: provider === "apple" ? "onboarding.social.apple" : "onboarding.social.google",
   });
   const style = $derived<Variant>(variant ?? (provider === "apple" ? "black" : "light"));
+  const markUrl = $derived(marks[`./marks/${provider}-${style}.svg`]);
 </script>
 
 <span class="social">
@@ -47,6 +58,11 @@
           <Spinner size="sm" />
         {:else if mark !== undefined}
           <span class="mark" aria-hidden="true">{@render mark()}</span>
+        {:else if markUrl !== undefined}
+          <span class="mark" aria-hidden="true"><img src={markUrl} alt="" /></span>
+        {:else}
+          <!-- MISSING ASSET: the official mark file is not in marks/ yet. -->
+          <span class="mark placeholder" aria-hidden="true" data-placeholder></span>
         {/if}
         <Text msg={label} role="button" tone="inherit" />
       </span>
@@ -109,6 +125,13 @@
   .mark > :global(svg) {
     block-size: 100%;
     inline-size: auto;
+  }
+
+  .placeholder {
+    inline-size: var(--wp-size-icon-lg);
+    border: 1px dashed currentColor;
+    border-radius: var(--wp-radius-sm);
+    opacity: 0.5;
   }
 
   .face {
