@@ -1,5 +1,8 @@
 // Account deletion (05 §5.6). Two parts, both driven by `data-inventory.ts`.
 //
+// 0. Before that, `deleteAccount` revokes the Apple refresh tokens of the
+//    account (`revokeAppleTokens`), because they are stored in the identity
+//    rows that the transaction deletes.
 // 1. `deleteAccount` runs in one `main.db` transaction: sessions are revoked,
 //    the user row becomes a tombstone, credentials and contacts go, the media
 //    is marked deleted, and the deletion job is queued. When it returns, the
@@ -13,12 +16,17 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Clock } from "@jetlag/time";
 import { instantToDb } from "../db/time.ts";
 import { transaction } from "../db/transaction.ts";
+import {
+  type IdentityProvider,
+  IdentityRejectedError,
+} from "../drivers/identity.ts";
 import type { Mailer } from "../drivers/mailer.ts";
 import type { ObjectStorage } from "../drivers/s3.ts";
 import { enqueueJob, type Job } from "../jobs/runner.ts";
 import type { Logger } from "../log.ts";
 import { thumbKey } from "../media/keys.ts";
 import { sendAccountMail } from "./account-mail.ts";
+import { openAppleToken } from "./apple-token.ts";
 import {
   paramsIn,
   type RuleParam,
@@ -64,6 +72,25 @@ export interface DeletionDeps {
    * member (`RoomService.leaveLobbies`). Runs in the deletion transaction.
    */
   leaveLobbies?: ((userId: string) => number) | undefined;
+  /** Revokes Apple refresh tokens. Without it they can't be revoked. */
+  identity?: IdentityProvider | undefined;
+  /** `AUTH_SECRET`, the key the Apple refresh tokens are sealed with. */
+  tokenKey?: string | undefined;
+  /** Waits between revoke attempts. Defaults to a timer. For tests. */
+  sleep?: ((duration: Temporal.Duration) => Promise<void>) | undefined;
+}
+
+/** Tries per Apple token. The last failure is recorded and deletion goes on. */
+export const REVOKE_ATTEMPTS = 3;
+/** Wait before the second try. Each wait is four times the one before. */
+export const REVOKE_BACKOFF = Temporal.Duration.from({ milliseconds: 500 });
+
+/** What happened to the Apple tokens of an account, for the audit log. */
+interface RevokeOutcome {
+  /** Tokens that were stored. */
+  tokens: number;
+  /** Set when at least one could not be revoked. */
+  failure?: { reason: string; attempts: number };
 }
 
 type Params = Partial<Record<RuleParam, string>>;
@@ -94,20 +121,100 @@ interface UserRow {
   deleted_at: string | null;
 }
 
+interface AppleTokenRow {
+  id: string;
+  apple_refresh_token_sealed: string;
+  apple_client_id: string | null;
+}
+
+/**
+ * Revokes the Apple refresh tokens of the user (05 §5.6). A token Apple is
+ * busy with is tried `REVOKE_ATTEMPTS` times, with a growing wait. A token
+ * that can't be revoked then, or can't be read, is reported and does not stop
+ * the deletion: the person asked to be gone, and Apple's side can still be
+ * undone in their Apple ID settings. A rejected request is not retried.
+ */
+async function revokeAppleTokens(
+  deps: DeletionDeps,
+  userId: string,
+): Promise<RevokeOutcome> {
+  const rows = deps.main.prepare(
+    `SELECT id, apple_refresh_token_sealed, apple_client_id
+     FROM oauth_identities
+     WHERE user_id = ? AND provider = 'apple'
+       AND apple_refresh_token_sealed IS NOT NULL`,
+  ).all(userId) as unknown as AppleTokenRow[];
+  const outcome: RevokeOutcome = { tokens: rows.length };
+  if (rows.length === 0) return outcome;
+  const fail = (reason: string, attempts: number) => {
+    outcome.failure ??= { reason, attempts };
+  };
+  const { identity, tokenKey } = deps;
+  if (identity === undefined || tokenKey === undefined) {
+    fail("not_configured", 0);
+    return outcome;
+  }
+  const sleep = deps.sleep ??
+    ((d: Temporal.Duration) =>
+      new Promise<void>((resolve) =>
+        setTimeout(resolve, d.total({ unit: "milliseconds" }))
+      ));
+  for (const row of rows) {
+    const token = await openAppleToken(
+      tokenKey,
+      row.id,
+      row.apple_refresh_token_sealed,
+    );
+    if (token === null || row.apple_client_id === null) {
+      fail("unreadable", 0);
+      continue;
+    }
+    let wait = REVOKE_BACKOFF;
+    for (let attempt = 1;; attempt++) {
+      try {
+        await identity.revoke("apple", token, {
+          clientId: row.apple_client_id,
+        });
+        break;
+      } catch (error) {
+        const rejected = error instanceof IdentityRejectedError;
+        const reason = rejected ? "rejected" : "unavailable";
+        if (rejected || attempt >= REVOKE_ATTEMPTS) {
+          fail(reason, attempt);
+          break;
+        }
+        deps.logger?.warn("account.apple_revoke_retry", {
+          userId,
+          attempt,
+          reason,
+        });
+        await sleep(wait);
+        wait = Temporal.Duration.from({
+          milliseconds: wait.total({ unit: "milliseconds" }) * 4,
+        });
+      }
+    }
+  }
+  return outcome;
+}
+
 /**
  * Deletes the account of `userId`. Returns `null` for a user that does not
  * exist or is deleted already.
  */
-export function deleteAccount(
+export async function deleteAccount(
   deps: DeletionDeps,
   userId: string,
-): { deletedAt: Temporal.Instant } | null {
+): Promise<{ deletedAt: Temporal.Instant } | null> {
   const { main } = deps;
   const now = deps.clock.now();
 
-  // TODO(AUTH-03): revoke the Apple refresh token here, before the identities
-  // are deleted below (05 §5.6). `oauth_identities` stores no Apple refresh
-  // token yet and the identity provider has no revoke method.
+  const existing = main.prepare(
+    "SELECT deleted_at FROM users WHERE id = ?",
+  ).get(userId) as { deleted_at: string | null } | undefined;
+  if (existing === undefined || existing.deleted_at !== null) return null;
+  // Before the identities (and the tokens in them) are deleted below.
+  const apple = await revokeAppleTokens(deps, userId);
 
   const deleted = transaction(main, () => {
     const user = main.prepare(
@@ -145,15 +252,45 @@ export function deleteAccount(
       contactIds: JSON.stringify(payload.contactIds),
       contactValues: JSON.stringify(contacts.map((c) => c.value_normalized)),
     });
-    main.prepare(
-      `INSERT INTO security_audit (id, at, user_id, kind, ip_prefix, details_json)
-       VALUES (?, ?, ?, 'account.deleted', NULL, '{}')`,
-    ).run(newId("aud"), instantToDb(now), userId);
+    const audit = (kind: string, details: object) =>
+      main.prepare(
+        `INSERT INTO security_audit (id, at, user_id, kind, ip_prefix, details_json)
+         VALUES (?, ?, ?, ?, NULL, ?)`,
+      ).run(
+        newId("aud"),
+        instantToDb(now),
+        userId,
+        kind,
+        JSON.stringify(details),
+      );
+    if (apple.failure !== undefined) {
+      audit("account.apple_revoke_failed", {
+        tokens: apple.tokens,
+        reason: apple.failure.reason,
+        attempts: apple.failure.attempts,
+      });
+    } else if (apple.tokens > 0) {
+      audit("account.apple_revoked", { tokens: apple.tokens });
+    }
+    audit("account.deleted", {});
     enqueueJob(main, { kind: DELETE_JOB, payload, runAt: now });
     return true;
   });
   if (!deleted) return null;
   deps.logger?.info("account.deleted", { userId });
+  if (apple.failure !== undefined) {
+    deps.logger?.warn("account.apple_revoke_failed", {
+      userId,
+      tokens: apple.tokens,
+      reason: apple.failure.reason,
+      attempts: apple.failure.attempts,
+    });
+  } else if (apple.tokens > 0) {
+    deps.logger?.info("account.apple_revoked", {
+      userId,
+      tokens: apple.tokens,
+    });
+  }
   return { deletedAt: now };
 }
 

@@ -103,6 +103,8 @@ export const LOG_EVENTS = {
   "auth.passkey_registered": ["userId"],
   "auth.social_sign_in": ["provider", "userId", "created", "emailVerified"],
   "auth.social_rejected": ["provider", "reason"],
+  "auth.apple_token_stored": ["userId"],
+  "auth.apple_token_failed": ["userId", "reason"],
   // Never the answer, the challenge text or the import rows.
   "unlock.issued": ["userId", "editionId", "challengeId", "skipped"],
   "unlock.answer": ["userId", "editionId", "challengeId", "outcome"],
@@ -124,6 +126,9 @@ export const LOG_EVENTS = {
   "account.export_ready": ["userId", "exportId", "bytes"],
   "account.export_failed": ["userId", "exportId", "errorName", "errorCode"],
   "account.mail_failed": ["template", "errorName"],
+  "account.apple_revoked": ["userId", "tokens"],
+  "account.apple_revoke_failed": ["userId", "tokens", "reason", "attempts"],
+  "account.apple_revoke_retry": ["userId", "attempt", "reason"],
   "job.failed": ["kind", "attempt", "errorName"],
   "job.runner_failed": ["errorName"],
   "client_error": [

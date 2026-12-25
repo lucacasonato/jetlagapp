@@ -297,6 +297,9 @@ async function socialSignIn(
     const result = await socialOf(context).signIn(provider, {
       idToken: input.idToken,
       nonce: input.nonce,
+      ...(provider === "apple" && input.authorizationCode !== undefined
+        ? { authorizationCode: input.authorizationCode }
+        : {}),
       device: deviceOf(header, input.deviceId),
       ...(input.displayName === undefined
         ? {}
@@ -738,10 +741,10 @@ export const router = os.router({
       if (profile === null) throw problem("auth.unauthenticated");
       return profile;
     }),
-    delete: os.me.delete.handler(({ context }) => {
+    delete: os.me.delete.handler(async ({ context }) => {
       // The policy has checked the step-up (a sign-in from the last 5 minutes).
       const user = userOf(context);
-      const result = accountDataOf(context).deleteAccount(user.userId);
+      const result = await accountDataOf(context).deleteAccount(user.userId);
       if (result === null) throw problem("auth.unauthenticated");
       return { deletedAt: result.deletedAt };
     }),

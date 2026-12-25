@@ -240,6 +240,8 @@ export function startServer(
       mailer: drivers.mailer,
       storage: s3,
       logger,
+      identity: drivers.identity,
+      tokenKey: config.auth?.secret,
       ...(options.rooms && {
         leaveLobbies: (userId: string) => options.rooms!.leaveLobbies(userId),
       }),

@@ -59,7 +59,9 @@ export class AccountData {
    * Deletes the account and queues the rest of the work. `null` for a user
    * that does not exist or is deleted.
    */
-  deleteAccount(userId: string): { deletedAt: Temporal.Instant } | null {
+  deleteAccount(
+    userId: string,
+  ): Promise<{ deletedAt: Temporal.Instant } | null> {
     return deleteAccount(this.#options, userId);
   }
 

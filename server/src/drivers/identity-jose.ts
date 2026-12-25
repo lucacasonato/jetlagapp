@@ -7,8 +7,11 @@ import {
   compactVerify,
   createRemoteJWKSet,
   customFetch,
+  decodeJwt,
   errors,
-  type FetchImplementation,
+  importPKCS8,
+  type KeyObject,
+  SignJWT,
 } from "jose";
 import type { Clock } from "@jetlag/time";
 import type { Platform } from "@jetlag/api";
@@ -17,6 +20,7 @@ import {
   IdentityError,
   type IdentityProvider,
   type IdentityProviderName,
+  IdentityRejectedError,
   IdentityUnavailableError,
   type VerifiedIdentity,
   type VerifyOptions,
@@ -45,6 +49,31 @@ export const GOOGLE_ISSUER: Omit<IssuerConfig, "audiences"> = {
   algorithms: ["RS256"],
 };
 
+/** Sign in with Apple's REST endpoints (05 §5.6). */
+export const APPLE_TOKEN_URI = "https://appleid.apple.com/auth/token";
+export const APPLE_REVOKE_URI = "https://appleid.apple.com/auth/revoke";
+/** `aud` of the client secret JWT, whatever the endpoint. */
+export const APPLE_CLIENT_SECRET_AUDIENCE = "https://appleid.apple.com";
+
+/** Lifetime of a client secret. One is made per request. */
+const CLIENT_SECRET_TTL = Temporal.Duration.from({ minutes: 5 });
+/** One call to Apple's token endpoints. */
+const REQUEST_TIMEOUT = Temporal.Duration.from({ seconds: 5 });
+
+/**
+ * The key that signs the client secret (`ES256`, a Sign in with Apple key from
+ * the developer account). The client secret is a short JWT: `iss` is the team
+ * id, `sub` the client id, `aud` Apple.
+ */
+export interface AppleClientConfig {
+  teamId: string;
+  keyId: string;
+  /** PKCS#8 PEM, or a loader for a key made at run time (the dev stack). */
+  privateKey: string | (() => Promise<CryptoKey | KeyObject>);
+  tokenUri?: string;
+  revokeUri?: string;
+}
+
 /** How far a token's clock may differ from ours. */
 export const CLOCK_SKEW: Temporal.Duration = Temporal.Duration.from({
   seconds: 60,
@@ -56,7 +85,9 @@ export interface JoseIdentityOptions {
   providers: Partial<Record<IdentityProviderName, IssuerConfig>>;
   skew?: Temporal.Duration;
   /** Defaults to the global `fetch`. For tests. */
-  fetch?: FetchImplementation;
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Needed to exchange and revoke Apple refresh tokens. */
+  apple?: AppleClientConfig;
   /** `jose` defaults: 10 minutes, and 30 seconds between refetches. */
   jwks?: { cacheMaxAge?: number; cooldownDuration?: number };
 }
@@ -125,6 +156,7 @@ export function checkClaims(
 function identityOf(
   provider: IdentityProviderName,
   claims: Claims,
+  audience: string,
 ): VerifiedIdentity {
   const email = typeof claims["email"] === "string" && claims["email"] !== ""
     ? claims["email"]
@@ -148,6 +180,7 @@ function identityOf(
     ...(email === undefined ? {} : { email }),
     emailVerified,
     isPrivateRelay: relay,
+    audience,
     ...(name === undefined ? {} : { name }),
   };
 }
@@ -157,8 +190,13 @@ export class JoseIdentityProvider implements IdentityProvider {
   readonly #skew: Temporal.Duration;
   readonly #providers: Partial<Record<IdentityProviderName, IssuerConfig>>;
   readonly #keys = new Map<IdentityProviderName, KeyResolver>();
+  readonly #fetch: (url: string, init: RequestInit) => Promise<Response>;
+  readonly #apple: AppleClientConfig | undefined;
+  #appleKey: Promise<CryptoKey | KeyObject> | undefined;
 
   constructor(options: JoseIdentityOptions) {
+    this.#fetch = options.fetch ?? ((url, init) => fetch(url, init));
+    this.#apple = options.apple;
     this.#clock = options.clock;
     this.#skew = options.skew ?? CLOCK_SKEW;
     this.#providers = options.providers;
@@ -221,6 +259,121 @@ export class JoseIdentityProvider implements IdentityProvider {
       now: this.#clock.now(),
       skew: this.#skew,
     });
-    return identityOf(provider, claims);
+    const aud = claims["aud"];
+    const audience = (typeof aud === "string" ? [aud] : aud as string[]).find(
+      (a) => audiences.includes(a),
+    )!;
+    return identityOf(provider, claims, audience);
+  }
+
+  async exchangeAuthorizationCode(
+    _provider: "apple",
+    code: string,
+    options: { clientId: string; subject: string },
+  ): Promise<{ refreshToken: string }> {
+    const apple = this.#appleOrThrow();
+    const response = await this.#post(apple.tokenUri ?? APPLE_TOKEN_URI, {
+      client_id: options.clientId,
+      client_secret: await this.#clientSecret(apple, options.clientId),
+      code,
+      grant_type: "authorization_code",
+    });
+    const body = await response.json().catch(() => null) as
+      | { refresh_token?: unknown; id_token?: unknown }
+      | null;
+    // The code must belong to the person who signed in, not to someone else.
+    let subject: unknown;
+    try {
+      subject = typeof body?.id_token === "string"
+        ? decodeJwt(body.id_token).sub
+        : undefined;
+    } catch {
+      subject = undefined;
+    }
+    if (
+      typeof body?.refresh_token !== "string" || body.refresh_token === "" ||
+      subject !== options.subject
+    ) {
+      throw new IdentityRejectedError();
+    }
+    return { refreshToken: body.refresh_token };
+  }
+
+  async revoke(
+    _provider: "apple",
+    refreshToken: string,
+    options: { clientId: string },
+  ): Promise<void> {
+    const apple = this.#appleOrThrow();
+    await this.#post(apple.revokeUri ?? APPLE_REVOKE_URI, {
+      client_id: options.clientId,
+      client_secret: await this.#clientSecret(apple, options.clientId),
+      token: refreshToken,
+      token_type_hint: "refresh_token",
+    }, { invalidGrantIsOk: true });
+  }
+
+  #appleOrThrow(): AppleClientConfig {
+    if (this.#apple === undefined) throw new IdentityUnavailableError();
+    return this.#apple;
+  }
+
+  async #clientSecret(
+    apple: AppleClientConfig,
+    clientId: string,
+  ): Promise<string> {
+    const { privateKey } = apple;
+    this.#appleKey ??= typeof privateKey === "string"
+      ? importPKCS8(privateKey, "ES256")
+      : privateKey();
+    const now = this.#clock.now();
+    return await new SignJWT({})
+      .setProtectedHeader({ alg: "ES256", kid: apple.keyId })
+      .setIssuer(apple.teamId)
+      .setSubject(clientId)
+      .setAudience(APPLE_CLIENT_SECRET_AUDIENCE)
+      .setIssuedAt(Math.floor(now.epochMilliseconds / 1000))
+      .setExpirationTime(
+        Math.floor(now.add(CLIENT_SECRET_TTL).epochMilliseconds / 1000),
+      )
+      .sign(await this.#appleKey);
+  }
+
+  /**
+   * A form POST to one of Apple's endpoints. Network errors, timeouts, 429 and
+   * 5xx are `IdentityUnavailableError` (worth retrying), every other failure
+   * is `IdentityRejectedError`.
+   */
+  async #post(
+    url: string,
+    form: Record<string, string>,
+    options: { invalidGrantIsOk?: boolean } = {},
+  ): Promise<Response> {
+    let response: Response;
+    try {
+      response = await this.#fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(form).toString(),
+        redirect: "manual",
+        signal: AbortSignal.timeout(
+          REQUEST_TIMEOUT.total({ unit: "milliseconds" }),
+        ),
+      });
+    } catch {
+      throw new IdentityUnavailableError();
+    }
+    if (response.ok) return response;
+    const body = await response.json().catch(() => null) as
+      | { error?: unknown }
+      | null;
+    if (response.status === 429 || response.status >= 500) {
+      throw new IdentityUnavailableError();
+    }
+    // Apple no longer knows the token: nothing is left to revoke.
+    if (options.invalidGrantIsOk && body?.error === "invalid_grant") {
+      return response;
+    }
+    throw new IdentityRejectedError();
   }
 }

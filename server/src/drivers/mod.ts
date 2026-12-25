@@ -2,7 +2,7 @@ import { type Clock, FakeClock, systemClock } from "@jetlag/time";
 import { type Config, ConfigError } from "../config.ts";
 import { type BlobStore, FsBlobStore, MemoryBlobStore } from "./blob.ts";
 import type { IdentityProvider } from "./identity.ts";
-import { devIssuerConfigs } from "./identity-dev.ts";
+import { devAppleClient, devIssuerConfigs } from "./identity-dev.ts";
 import {
   APPLE_ISSUER,
   GOOGLE_ISSUER,
@@ -113,14 +113,16 @@ export function createIdentityProvider(
           apple: { ...APPLE_ISSUER, audiences: identity.apple },
           google: { ...GOOGLE_ISSUER, audiences: identity.google },
         },
+        ...(identity.appleSignIn && { apple: identity.appleSignIn }),
       }),
-    dev: () =>
-      new JoseIdentityProvider({
+    dev: () => {
+      const trusted = config.appEnv === "local" || config.appEnv === "test";
+      return new JoseIdentityProvider({
         clock,
-        providers: config.appEnv === "local" || config.appEnv === "test"
-          ? devIssuerConfigs(identity.devIssuerUrl)
-          : {},
-      }),
+        providers: trusted ? devIssuerConfigs(identity.devIssuerUrl) : {},
+        ...(trusted && { apple: devAppleClient(identity.devIssuerUrl) }),
+      });
+    },
   });
 }
 

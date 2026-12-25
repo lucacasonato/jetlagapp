@@ -16,11 +16,13 @@ import {
   IdentityError,
   type IdentityProvider,
   type IdentityProviderName,
+  IdentityRejectedError,
   IdentityUnavailableError,
   type VerifiedIdentity,
 } from "../drivers/identity.ts";
 import type { Logger } from "../log.ts";
 import { type AccountService, normalizeDisplayName } from "./accounts.ts";
+import { sealAppleToken } from "./apple-token.ts";
 import { normalizeEmail, type SignedInUser } from "./email.ts";
 import type { ClientInfo, DeviceInfo, SessionService } from "./sessions.ts";
 import { hashSecret, newId, newSecret } from "./tokens.ts";
@@ -44,6 +46,11 @@ export interface SocialSignInInput {
   idToken: string;
   /** The nonce as issued, not hashed. */
   nonce: string;
+  /**
+   * Apple only. Traded for a refresh token that is kept to revoke it when the
+   * account is deleted.
+   */
+  authorizationCode?: string;
   device: DeviceInfo;
   /** For a new account. */
   displayName?: string;
@@ -63,6 +70,7 @@ export class SocialService {
   readonly #identity: IdentityProvider;
   readonly #accounts: AccountService;
   readonly #sessions: SessionService;
+  readonly #tokenKey: string | undefined;
 
   constructor(options: {
     db: DatabaseSync;
@@ -71,7 +79,13 @@ export class SocialService {
     identity: IdentityProvider;
     accounts: AccountService;
     sessions: SessionService;
+    /**
+     * `AUTH_SECRET`, the key for the Apple refresh token at rest. Without it
+     * no token is kept.
+     */
+    tokenKey?: string | undefined;
   }) {
+    this.#tokenKey = options.tokenKey;
     this.#db = options.db;
     this.#clock = options.clock;
     this.#logger = options.logger;
@@ -141,6 +155,9 @@ export class SocialService {
       this.#consumeNonce(nonceHash);
       return this.#findOrCreate(identity, input);
     });
+    if (provider === "apple" && input.authorizationCode !== undefined) {
+      await this.#keepRefreshToken(identity, userId, input.authorizationCode);
+    }
     const hasPasskey = this.#db.prepare(
       "SELECT 1 FROM passkeys WHERE user_id = ? LIMIT 1",
     ).get(userId) !== undefined;
@@ -159,6 +176,45 @@ export class SocialService {
       emailVerified,
     });
     return { session, isNewUser: created, hasPasskey, emailVerified };
+  }
+
+  /**
+   * Trades the authorization code for Apple's refresh token and stores it
+   * sealed, for the revocation at deletion. Never fails the sign-in: the
+   * person is who the ID token says, whatever happens to the code.
+   */
+  async #keepRefreshToken(
+    identity: VerifiedIdentity,
+    userId: string,
+    code: string,
+  ): Promise<void> {
+    if (this.#tokenKey === undefined) return;
+    try {
+      const { refreshToken } = await this.#identity.exchangeAuthorizationCode(
+        "apple",
+        code,
+        { clientId: identity.audience, subject: identity.subject },
+      );
+      const row = this.#db.prepare(
+        `SELECT id FROM oauth_identities WHERE provider = 'apple' AND subject = ?`,
+      ).get(identity.subject) as { id: string } | undefined;
+      if (row === undefined) return;
+      const sealed = await sealAppleToken(this.#tokenKey, row.id, refreshToken);
+      this.#db.prepare(
+        `UPDATE oauth_identities
+         SET apple_refresh_token_sealed = ?, apple_client_id = ? WHERE id = ?`,
+      ).run(sealed, identity.audience, row.id);
+      this.#logger?.info("auth.apple_token_stored", { userId });
+    } catch (error) {
+      this.#logger?.warn("auth.apple_token_failed", {
+        userId,
+        reason: error instanceof IdentityUnavailableError
+          ? "unavailable"
+          : error instanceof IdentityRejectedError
+          ? "rejected"
+          : "error",
+      });
+    }
   }
 
   /** Marks the nonce used. Fails if it is unknown, expired or used already. */

@@ -218,6 +218,7 @@ export function createAuth(
       identity: options.identity,
       accounts,
       sessions,
+      tokenKey: options.signIn?.config.secret,
     });
   }
   return auth;
