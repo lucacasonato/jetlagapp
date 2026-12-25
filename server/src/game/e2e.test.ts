@@ -39,6 +39,8 @@ import { decodeJson, encodeJson } from "./codec.ts";
 import { foldMachine, initialPlayStateOf } from "./play-games.ts";
 import { FeedReads } from "../feed/read.ts";
 import { FeedService } from "../feed/service.ts";
+import { itemOfStored } from "../realtime/wire.ts";
+import type { DatabaseSync } from "node:sqlite";
 
 const T0 = Temporal.Instant.from("2026-12-24T10:00:00Z");
 
@@ -598,12 +600,47 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   );
   assert((await stack.geo.verify(gameId)).length >= 2);
 
+  // `deno test ... -- --record-streams` rewrites the fixture the client's fold
+  // tests read (packages/client/src/rules/fixtures/e2e-streams.json).
+  if (Deno.args.includes("--record-streams")) recordStreams(main, gameId);
+
   stack.push.stop();
   stack.stop();
   stack.gateway.shutdown();
   await stack.games.stop();
   storage.close();
 });
+
+/**
+ * Every stream of the game as the server stored it for each viewer class
+ * (`game_stream_events`), as wire items, and the state the game started from.
+ */
+function recordStreams(main: DatabaseSync, gameId: string): void {
+  const rows = main.prepare(
+    `SELECT viewer_class, seq, type, payload_json FROM game_stream_events
+     WHERE game_id = ? ORDER BY viewer_class, seq`,
+  ).all(gameId) as {
+    viewer_class: string;
+    seq: number;
+    type: string;
+    payload_json: string;
+  }[];
+  const streams: Record<string, unknown[]> = {};
+  for (const r of rows) {
+    (streams[r.viewer_class] ??= []).push(
+      itemOfStored(r.seq, r.type, JSON.parse(r.payload_json)),
+    );
+  }
+  Deno.writeTextFileSync(
+    new URL(
+      "../../../packages/client/src/rules/fixtures/e2e-streams.json",
+      import.meta.url,
+    ),
+    JSON.stringify(
+      { initial: encodeJson(initialPlayStateOf(main, gameId)), streams },
+    ) + "\n",
+  );
+}
 
 Deno.test("a negative duration in an event (a reminder before a deadline) is stored and read back", () => {
   const offset = Temporal.Duration.from("-PT2M");
