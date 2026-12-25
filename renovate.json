@@ -1,0 +1,155 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices"
+  ],
+  "timezone": "UTC",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "rangeStrategy": "pin",
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 6,
+  "prHourlyLimit": 4,
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "labels": [
+    "dependencies"
+  ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 6am on monday"
+    ],
+    "automerge": false
+  },
+  "vulnerabilityAlerts": {
+    "labels": [
+      "security"
+    ],
+    "schedule": [
+      "at any time"
+    ],
+    "minimumReleaseAge": null
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "pnpm version installed in the Dockerfiles",
+      "managerFilePatterns": [
+        "/(^|/)[^/]*Dockerfile$/"
+      ],
+      "matchStrings": [
+        "npm install --global pnpm@(?<currentValue>[0-9][^\\s]*)"
+      ],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Majors are never merged on their own; later rules may still group them",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": null,
+      "automerge": false
+    },
+    {
+      "description": "Keep the pinned GitHub Actions SHAs and their version comments",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "pinDigests": true,
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "One PR for the Playwright npm packages and the container image; tools/ci fails when the tag and the lockfile drift",
+      "matchPackageNames": [
+        "@playwright/test",
+        "playwright",
+        "playwright-core",
+        "mcr.microsoft.com/playwright"
+      ],
+      "groupName": "Playwright",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "One PR for the Deno version in mise.toml and in the Dockerfiles",
+      "matchPackageNames": [
+        "deno",
+        "denoland/deno"
+      ],
+      "groupName": "Deno runtime"
+    },
+    {
+      "description": "One PR for the pnpm version in package.json, mise.toml and the Dockerfiles",
+      "matchPackageNames": [
+        "pnpm"
+      ],
+      "groupName": "pnpm"
+    },
+    {
+      "description": "Debian and Node base images move together",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchPackageNames": [
+        "debian",
+        "node"
+      ],
+      "groupName": "Docker base images"
+    },
+    {
+      "description": "npm minor and patch updates, one PR a week",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "groupName": "npm minor and patch",
+      "matchPackageNames": [
+        "!@playwright/test",
+        "!playwright",
+        "!playwright-core",
+        "!pnpm"
+      ]
+    },
+    {
+      "description": "Deno and JSR dependencies, one PR a week",
+      "matchManagers": [
+        "deno"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "Deno dependencies"
+    },
+    {
+      "description": "Native dependencies: Gradle, SwiftPM and Bundler",
+      "matchManagers": [
+        "gradle",
+        "gradle-wrapper",
+        "swift",
+        "bundler"
+      ],
+      "groupName": "Native dependencies"
+    },
+    {
+      "description": "The e2e workflow services and compose.yaml use the same image; one PR moves both",
+      "matchDatasources": [
+        "docker"
+      ],
+      "groupName": "e2e service images",
+      "matchPackageNames": [
+        "versity/versitygw",
+        "axllent/mailpit"
+      ]
+    }
+  ]
+}

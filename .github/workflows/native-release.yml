@@ -3,7 +3,8 @@ name: Native release
 # Tagging `app-vYYYY.M.P` on main builds and signs both apps and uploads them
 # to TestFlight (internal group) and the Play internal testing track
 # (05 §10.6.2). The secrets live in the `store-release` environment, which
-# requires approval, so no other workflow can read them.
+# requires approval, so no other workflow can read them. The `sbom` job lists
+# the dependencies of the tagged commit (CycloneDX, SEC-06).
 on:
   push:
     tags:
@@ -50,6 +51,26 @@ jobs:
           echo "version=${TAG#app-v}" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
           echo "Releasing ${TAG#app-v} (build $build)"
+
+  sbom:
+    name: SBOM
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      # pnpm-lock.yaml, Gemfile.lock, the SwiftPM and Gradle lockfiles. It
+      # includes dev dependencies, so it lists more than the apps ship.
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        timeout-minutes: 5
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom-app-${{ needs.prepare.outputs.version }}.cdx.json
+          artifact-name: sbom-app-${{ needs.prepare.outputs.version }}.cdx.json
+          upload-artifact-retention: 90
+          upload-release-assets: false
 
   ios:
     name: iOS to TestFlight

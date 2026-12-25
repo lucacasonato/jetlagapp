@@ -1,0 +1,47 @@
+name: Dependency audit
+
+# `pnpm audit --prod` and `deno audit` through tools/audit (05 §13). Fails on
+# high and critical advisories that are not in tools/audit/allowlist.json.
+# Runs when a lockfile or the audit tool changes, and once a week, because new
+# advisories appear against dependencies that did not change. It reads the
+# lockfiles only, so it needs no install.
+on:
+  pull_request:
+    paths:
+      - "pnpm-lock.yaml"
+      - "deno.lock"
+      - "tools/audit/**"
+      - ".github/workflows/audit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "pnpm-lock.yaml"
+      - "deno.lock"
+      - "tools/audit/**"
+      - ".github/workflows/audit.yml"
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: pnpm and deno audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+      # Node, pnpm and Deno from mise.toml.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        timeout-minutes: 3
+        with:
+          install_args: node pnpm deno
+      - run: deno task audit
+        timeout-minutes: 2

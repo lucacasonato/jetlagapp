@@ -1,0 +1,73 @@
+name: SBOM
+
+# CycloneDX SBOMs for the Railway images (SEC-06, 05 §13). Runs when a GitHub
+# release is published, and by hand. It builds `api` and `media-worker` as
+# Railway does and scans each image. It also scans the lockfiles of the
+# repository, because the compiled Deno binaries do not list the npm packages
+# inside them. The files are attached to the release and kept as workflow
+# artifacts. The native release workflow makes the SBOM for the apps.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sbom-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: SBOM for ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Attaching files to the release needs write access to the release.
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dockerfile: deploy/railway/api.Dockerfile
+          - name: media-worker
+            dockerfile: deploy/railway/media-worker.Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      - name: Build the image
+        timeout-minutes: 20
+        run: docker build -f "${{ matrix.dockerfile }}" -t "jetlag-${{ matrix.name }}:sbom" .
+      - name: SBOM of the image
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        timeout-minutes: 5
+        with:
+          image: jetlag-${{ matrix.name }}:sbom
+          format: cyclonedx-json
+          output-file: sbom-${{ matrix.name }}-image.cdx.json
+          artifact-name: sbom-${{ matrix.name }}-image.cdx.json
+          upload-artifact-retention: 90
+          upload-release-assets: true
+
+  source:
+    name: SBOM for the lockfiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
+      # pnpm-lock.yaml and the native lockfiles. It includes dev dependencies,
+      # so it lists more than the images ship.
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        timeout-minutes: 5
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom-source.cdx.json
+          artifact-name: sbom-source.cdx.json
+          upload-artifact-retention: 90
+          upload-release-assets: true

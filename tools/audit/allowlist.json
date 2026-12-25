@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "tools": ["deno"],
+      "package": "domutils",
+      "reason": "Reached only through svgo (a devDependency of @jetlag/tokens), which optimises our own SVG files at build time. No untrusted markup is parsed. Fixed in domutils 4.1.0, but css-select 6.0.0 still pins 3.x. Renovate bumps svgo when it moves.",
+      "expires": "2027-03-31"
+    },
+    {
+      "id": "GHSA-67qx-9g9r-35qr",
+      "tools": ["deno"],
+      "package": "domutils",
+      "reason": "Same path as GHSA-42h4-gpjh-8xhf: svgo, a build-time devDependency of @jetlag/tokens. Deno audits dev dependencies too, so the pnpm production audit does not see it.",
+      "expires": "2027-03-31"
+    }
+  ]
+}
