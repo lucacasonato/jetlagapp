@@ -13,6 +13,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         MediaUploader.shared.start()
         PackDownloader.shared.start()
         Courier.shared.start()
+        // The run's location session comes back at once after the system ended
+        // the app, before the web view loads (05 §8.1).
+        MainActor.assumeIsolated { AppActivity.shared.start() }
+        Task { await LocationRunSession.shared.resumeAfterLaunch() }
         return true
     }
 

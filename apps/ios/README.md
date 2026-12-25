@@ -114,6 +114,42 @@ cd apps/ios/App && xcodebuild test -project App.xcodeproj -scheme AppUITests \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual
 ```
 
+## Location sharing and the run Live Activity (05 §8.1)
+
+*When In Use* only, no *Always*. `LocationRunSession` (an actor) holds a
+`CLServiceSession` and a `CLBackgroundActivitySession` while the server profile
+wants positions, samples with `CLLocationUpdate.liveUpdates`, drops fixes closer
+than 15 m (5 m in `endgame-hider`) unless 60 s passed, and writes the rest to
+`LocationQueue` (SQLite in Application Support, 24 h, 20 000 rows).
+`LocationUploader` sends the queue as gzipped batches of up to 120 fixes to
+`https://$(JETLAG_API_HOST)/v1/games/<id>/locations` only (`UploadTarget`),
+with the token the web layer gave, 5 s / 60 s cadence, backoff with jitter,
+and no redirects. A 401 or 403 stops uploading until the web layer sends a new
+token. `sharing: false` in the answer (a pause or a rest) releases the sessions
+and ends the activity; the web layer starts them again in the foreground. The
+session config (with the token) is kept in the Keychain so Core Location's
+background relaunch resumes sharing before the web view loads. Force-quit and
+reboot stop sharing; the server's gap detection covers that.
+
+The Live Activity (`Widgets/`, extension `JetlagWidgets`) shows role, phase, the
+run clock, the pending deadline and the sharing state. Clocks are system timer
+text, so it ticks without updates. It ends at `until` and with the session.
+
+Tests: `cd apps/ios/App && xcodebuild test -project App.xcodeproj -scheme App
+-destination 'id=<udid>' -derivedDataPath ../build -only-testing:AppTests
+CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual`.
+
+GPX check on a simulator: start the stand-in
+(`deno run -A tools/dev-stack/src/location-check-server.ts --port 8465`), build
+with `JETLAG_LOCATION_CHECK=https://localhost:8465 pnpm native:build:ios` and
+`JETLAG_API_HOST=localhost:8465` as an `xcodebuild` setting, install the mkcert
+root and grant location (`xcrun simctl privacy <udid> grant location
+dev.lcas.jetlagapp`), launch, play a route with `xcrun simctl location <udid>
+start ...` (see `tools/dev-stack/src/route.ts`) and send the app to the
+background. `GET /__locations` shows what arrived; `POST /__mode` with
+`{"sharing": false}` simulates a pause and `{"status": 503}` server errors;
+`POST /__cmd` plays the web layer (`start`, `update`, `stop`).
+
 ## Crash capture (05 §9.4)
 
 `Diagnostics/CrashReporter.swift` subscribes to MetricKit at launch, turns each

@@ -62,9 +62,10 @@ describe("native shell identity", () => {
   it("targets iOS 18", () => {
     const pbxproj = read("ios/App/App.xcodeproj/project.pbxproj");
     const targets = pbxproj.match(/IPHONEOS_DEPLOYMENT_TARGET = [^;]+;/g);
-    // The app and the UI test target, each Debug and Release.
+    // The app, the UI test target, the widget extension and the unit test
+    // target, each Debug and Release.
     expect(targets).toEqual(
-      Array(4).fill("IPHONEOS_DEPLOYMENT_TARGET = 18.0;"),
+      Array(8).fill("IPHONEOS_DEPLOYMENT_TARGET = 18.0;"),
     );
     expect(read("ios/App/CapApp-SPM/Package.swift")).toContain(".iOS(.v18)");
   });
