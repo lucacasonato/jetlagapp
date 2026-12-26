@@ -71,6 +71,20 @@ export interface ServiceWorkerRegistrationLike {
   };
 }
 
+/** A WebAuthn credential that serializes itself (`toJSON`, 2024 browsers and later). */
+export interface PublicKeyCredentialLike {
+  toJSON(): Record<string, unknown>;
+}
+
+export interface CredentialsContainerLike {
+  create(
+    options: { publicKey: unknown },
+  ): Promise<PublicKeyCredentialLike | null>;
+  get(
+    options: { publicKey: unknown; mediation?: "conditional" },
+  ): Promise<PublicKeyCredentialLike | null>;
+}
+
 export interface NavigatorLike {
   readonly language: string;
   readonly userAgent: string;
@@ -86,6 +100,7 @@ export interface NavigatorLike {
   readonly serviceWorker?: {
     readonly ready: Promise<ServiceWorkerRegistrationLike>;
   };
+  readonly credentials?: CredentialsContainerLike;
   readonly wakeLock?: {
     request(type: "screen"): Promise<{ release(): Promise<void> }>;
   };
@@ -169,6 +184,11 @@ export interface WebEnv {
     readonly permission: string;
     requestPermission(): Promise<string>;
   };
+  /** WebAuthn: the JSON helpers turn server options into API options. */
+  readonly PublicKeyCredential?: {
+    parseCreationOptionsFromJSON?(options: unknown): unknown;
+    parseRequestOptionsFromJSON?(options: unknown): unknown;
+  };
   readonly Blob?: new (
     parts: BlobLike[],
     options?: { type: string },
@@ -209,6 +229,9 @@ export function webEnvFromGlobal(): WebEnv {
     fetch: g["fetch"] as WebEnv["fetch"],
     crypto: g["crypto"] as WebEnv["crypto"],
     Notification: g["Notification"] as WebEnv["Notification"],
+    PublicKeyCredential: g[
+      "PublicKeyCredential"
+    ] as WebEnv["PublicKeyCredential"],
     Blob: g["Blob"] as WebEnv["Blob"],
     MediaRecorder: g["MediaRecorder"] as WebEnv["MediaRecorder"],
     AudioContext:

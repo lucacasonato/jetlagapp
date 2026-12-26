@@ -23,10 +23,18 @@ import { defineConfig } from "vite";
 //                        shows how the last session ended and the count of lost
 //                        web view processes (placeholder/diagnostics-check.ts,
 //                        NAT-08b)
+//   JETLAG_AUTH_CHECK=1  shows buttons that call the sign-in bridge (passkeys, Apple,
+//                        Google) and send the answers to the api; a URL instead
+//                        of 1 names the api (placeholder/auth-check.ts, NAT-06)
 //   JETLAG_COURIER_CHECK base URL of the check server; runs the deadline courier
 //                        check on start (placeholder/courier-check.ts)
 //   JETLAG_LOCATION_CHECK base URL of the location check server; starts a location
 //                        session on launch (placeholder/location-check.ts, NAT-04b)
+function authCheckBase(value: string | undefined): string | null {
+  if (!value) return null;
+  return value === "1" ? "https://localhost:8443" : value.replace(/\/+$/, "");
+}
+
 export default defineConfig({
   root: fileURLToPath(new URL("./placeholder", import.meta.url)),
   base: "./",
@@ -44,6 +52,7 @@ export default defineConfig({
       locationCheck: process.env["JETLAG_LOCATION_CHECK"] ?? null,
       navCheck: process.env["JETLAG_NAV_CHECK"] === "1",
       diagnosticsCheck: process.env["JETLAG_DIAGNOSTICS_CHECK"] === "1",
+      authCheck: authCheckBase(process.env["JETLAG_AUTH_CHECK"]),
     }),
   },
   build: {
