@@ -6,7 +6,9 @@ import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { gameView, sendIntent, sessionOf } from "./accounts.ts";
+import { SimClockClient } from "./clock.ts";
 import { e2eEnv } from "./env.ts";
 import { MailpitClient } from "./mailpit.ts";
 
@@ -137,4 +139,131 @@ export async function signIn(page: Page, email: string): Promise<void> {
     challengeId: started["challengeId"],
     code,
   });
+}
+
+/** Where a browser context stands, for the pages that ask the device for it. */
+export interface Position {
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+}
+
+/** A device look for a picture: the user agent the app picks its look from. */
+export interface DeviceLook {
+  userAgent: string;
+  deviceScaleFactor: number;
+}
+
+/**
+ * Opens the game in a fresh context of the same browser, signed in as the
+ * player with `email`. A `position` gives the context a geolocation.
+ */
+export async function openGame(
+  browser: import("@playwright/test").Browser,
+  email: string,
+  gameId: string,
+  options: { position?: Position; look?: DeviceLook } = {},
+): Promise<Page> {
+  const env = e2eEnv();
+  const context = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    ...(options.look === undefined ? {} : {
+      userAgent: options.look.userAgent,
+      deviceScaleFactor: options.look.deviceScaleFactor,
+      hasTouch: true,
+    }),
+    ...(options.position === undefined ? {} : {
+      permissions: ["geolocation"],
+      geolocation: options.position,
+    }),
+  });
+  const page = await context.newPage();
+  // What the page reports as wrong ends up in the run's log.
+  page.on("console", (m) => {
+    if (m.type() === "error") {
+      console.log(`[page ${email.slice(0, 4)}] ${m.text()}`);
+    }
+  });
+  page.on(
+    "pageerror",
+    (e) => console.log(`[page ${email.slice(0, 4)}] ${e.stack}`),
+  );
+  await signIn(page, email);
+  await page.goto(`${env.webUrl}/games/${gameId}`);
+  // The app has traded the refresh cookie for a session once the shell shows.
+  // Leaving before that would abandon a rotated token.
+  await page.getByRole("navigation").waitFor();
+  return page;
+}
+
+/** Near the Monaco fixture's stations. */
+export const SEEKERS: Position = {
+  latitude: 43.7396,
+  longitude: 7.4276,
+  accuracy: 8,
+};
+
+/** Where the hider's team answers from: a few hundred metres from `SEEKERS`. */
+const HIDER_AT = { lat: 43.7384, lon: 7.4246, accuracyM: 10 };
+
+/**
+ * Plays a game up to seeking: both sides open the game, the hider starts the
+ * hiding period and declares a station, and the period ends. A `position`
+ * gives the seeker's browser a geolocation.
+ */
+export async function playUntilSeeking(
+  browser: import("@playwright/test").Browser,
+  options: { position?: Position; look?: DeviceLook } = {},
+) {
+  const clock = new SimClockClient(e2eEnv().apiUrl);
+  // The sign-in routes are rate limited on the sim clock.
+  await clock.advance("PT2M");
+  const game = await seedGame();
+  const hider = await openGame(browser, game.hider.email, game.gameId);
+  const seeker = await openGame(
+    browser,
+    game.seeker.email,
+    game.gameId,
+    options,
+  );
+  await hider.getByTestId("start-hiding").getByRole("button").click();
+  await expect(hider.getByTestId("hiding-countdown")).toBeVisible();
+  await expect(async () => {
+    await hider.getByTestId("station-picker").getByRole("radio").first()
+      .check();
+  }).toPass();
+  await hider.getByTestId("declare-station").getByRole("button").click();
+  await expect(hider.getByTestId("declared-station")).toBeVisible();
+  await clock.advance("PT30M");
+  await expect(seeker.getByTestId("seeking-panel")).toBeVisible();
+  return { game, hider, seeker, clock };
+}
+
+/** The hider's team sends the computed answer of the question that waits. */
+export async function answerWaitingQuestion(
+  hider: Page,
+  game: { gameId: string; hider: { email: string } },
+): Promise<void> {
+  const env = e2eEnv();
+  const clock = new SimClockClient(env.apiUrl);
+  const session = await sessionOf(hider.context(), env, game.hider.email);
+  const view = await gameView(session, game.gameId);
+  const asked = view.streams.flatMap((s) => s.items).filter((item) =>
+    item.type === "QuestionAsked"
+  ).at(-1);
+  if (asked === undefined) throw new Error("no question was asked");
+  // The position an answer is computed from must be newer than the question.
+  await clock.advance("PT10S");
+  await sendIntent(session, game.gameId, "SendAnswer", {
+    questionId: asked.data["questionId"],
+    how: "computed",
+    answerFix: { ...HIDER_AT, fixAt: { $instant: (await clock.now()).now } },
+  });
+}
+
+/** Picks a segment of a segmented control by clicking its label, which every browser takes. */
+export async function showTab(page: Page, name: RegExp): Promise<void> {
+  await page.locator("label").filter({
+    has: page.getByRole("radio", { name }),
+  }).click();
 }

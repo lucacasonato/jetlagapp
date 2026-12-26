@@ -123,6 +123,54 @@ export class Session {
   }
 }
 
+/** What a game view holds that a spec reads: the events of the viewer's streams. */
+export interface GameViewItems {
+  streams: {
+    stream: string;
+    items: { type: string; data: Record<string, unknown> }[];
+  }[];
+}
+
+/**
+ * A session for an account that is already signed in on `context`, from its
+ * refresh cookie (for a spec that acts as a player the page also plays).
+ */
+export async function sessionOf(
+  context: BrowserContext,
+  env: E2eEnv,
+  email: string,
+): Promise<Session> {
+  const session = new Session(
+    context.request,
+    env,
+    { name: email, email, userId: "" },
+    "",
+  );
+  await session.refresh();
+  return session;
+}
+
+/** Sends a game action as this account, as the app's outbox does. */
+export async function sendIntent(
+  session: Session,
+  gameId: string,
+  type: string,
+  payload: Record<string, unknown>,
+): Promise<unknown> {
+  return await session.call("POST", `/v1/games/${gameId}/intents`, {
+    type,
+    payload,
+  });
+}
+
+/** The game as this account is allowed to see it. */
+export async function gameView(
+  session: Session,
+  gameId: string,
+): Promise<GameViewItems> {
+  return await session.call<GameViewItems>("GET", `/v1/games/${gameId}/view`);
+}
+
 /**
  * Signs `name` in with an email code and gives a new account its display
  * name. The browser context keeps the refresh cookie.

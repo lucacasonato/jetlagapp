@@ -185,7 +185,7 @@
   "ask.features.count": "{$count :integer} on this map",
   "ask.features.distance": "{$distance}",
   "ask.features.more": "And {$count :integer} more",
-  "ask.features.none": "Nothing on this map counts for this question.",
+  "ask.features.none": "Nothing on this map counts. The hider will answer: no such place on the map.",
   "ask.features.showOnMap": "Show on map",
 
   "ask.definition.count": "{$count :integer} on this map",

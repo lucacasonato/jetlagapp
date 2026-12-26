@@ -9,9 +9,16 @@ const compiled = import.meta.glob<CatalogModule>(
   { eager: true },
 );
 
+// Game content (question and card texts) from `content/en`.
+const content = import.meta.glob<CatalogModule>(
+  "../generated/content-messages/en/*.ts",
+  { eager: true },
+);
+
 const sources = import.meta.glob<Record<string, unknown>>(
   [
     "../../../../messages/en/*.json",
+    "../../../../content/en/*.json",
     "!**/_*.json",
     "!**/{email,push,native}.json",
   ],
@@ -25,7 +32,10 @@ const KEYS = Object.values(sources).flatMap((source) =>
 /** The locales with a catalog. Others fall back to the first. */
 export const LOCALES = ["en"] as const;
 
-export const catalog = new Catalog(Object.values(compiled), KEYS);
+export const catalog = new Catalog(
+  [...Object.values(compiled), ...Object.values(content)],
+  KEYS,
+);
 
 /** The locale to show: the browser's language if there is a catalog for it. */
 export function pickLocale(languages: readonly string[]): string {

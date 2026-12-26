@@ -7,6 +7,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { getGameRuntime } from "./game-runtime.ts";
+  import QuestionsTab from "./QuestionsTab.svelte";
   import { ref } from "./screens.ts";
   import ErrorFrame from "../views/ErrorFrame.svelte";
   import ScreenFrame from "../views/ScreenFrame.svelte";
@@ -48,7 +49,9 @@
   <TabNote body={ref("game.questions.hiding")} />
 {:else if tab === "questions" && run?.stationOpen === true}
   <TabNote body={ref("game.questions.confirming")} />
+{:else if tab === "questions"}
+  <QuestionsTab />
 {:else}
-  <!-- TODO(SCR-12): the hand. TODO(SCR-10): the questions. TODO(SCR-07b): next run. -->
+  <!-- TODO(SCR-12): the hand. TODO(SCR-07b): next run. -->
   <ScreenFrame body={ref("common.placeholder.body")} />
 {/if}
