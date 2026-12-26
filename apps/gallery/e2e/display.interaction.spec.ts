@@ -491,6 +491,53 @@ test.describe("Tabs", () => {
     await expect(page.getByRole("tabpanel")).toBeVisible();
   });
 
+  test("selecting a tab moves nothing: the tabs keep their size and the indicator is under the selected one", async ({ page }) => {
+    for (const look of ["ios", "android", "web"] as const) {
+      await open(page, "containers-tabs--default", { look }, PHONE);
+      const tabs = page.getByRole("tab");
+      const boxes = () =>
+        tabs.evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height].map(Math.round);
+          })
+        );
+      const before = await boxes();
+      await tabs.nth(2).click();
+      await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+      expect(await boxes()).toEqual(before);
+      // The indicator has arrived (animations are off in the suite) and lies
+      // within the selected tab.
+      const place = await page.locator(".indicator").evaluate((el) => {
+        const i = el.getBoundingClientRect();
+        const t = document.querySelectorAll("[role=tab]")[2]!
+          .getBoundingClientRect();
+        return { start: i.left - t.left, end: t.right - i.right };
+      });
+      expect(place.start).toBeGreaterThanOrEqual(-1);
+      expect(place.end).toBeGreaterThanOrEqual(-1);
+    }
+  });
+
+  test("tabs that do not fit scroll and keep whole words", async ({ page }) => {
+    await open(page, "containers-tabs--matrix", { look: "ios" }, PHONE);
+    const list = page.getByRole("tablist").last();
+    const tab = list.getByRole("tab").first();
+    const height = await tab.evaluate((el) =>
+      el.getBoundingClientRect().height
+    );
+    // One line of text, not a word broken over several.
+    expect(height).toBeLessThan(64);
+    expect(await list.evaluate((el) => el.scrollWidth > el.clientWidth))
+      .toBe(true);
+    // The page does not widen for them.
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.scrollWidth <= innerWidth
+      ),
+    ).toBe(true);
+  });
+
   test("the arrow keys mirror in right-to-left text", async ({ page }) => {
     await open(page, "containers-tabs--default", { locale: "ar" });
     const tabs = page.getByRole("tab");

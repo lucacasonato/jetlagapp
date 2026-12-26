@@ -5,7 +5,8 @@
 ## FlowStepper
 
 `steps` (`id`, `title`, optional `status` of `done` or `error`), `current`
-(index), `onBack`, `level` (heading level of the step title, 1 or 2).
+(index), `onBack`, `onStep`, `level` (heading level of the step title, 1 or 2),
+`backSlot` (default true).
 
 - A back button (when `onBack` is given), "Step 2 of 4", the title of the
   current step as a heading, and a row of hexagon markers on a line.
@@ -13,9 +14,15 @@
   They are decoration. The list is named "Steps"; each item says its state in
   words ("Set size, needs attention"), and the current one has
   `aria-current="step"`.
-- Back is the forward chevron turned around, so it mirrors in right-to-left
-  text. No back button shows without `onBack`: the caller omits it on the first
-  step.
+- Back is drawn per look (iOS chevron, Android and web arrow) and mirrors in
+  right-to-left text. No back button shows without `onBack`: the caller omits it
+  on the first step. Its place is kept, so the title never moves. A screen whose
+  top bar already has the back button sets `backSlot={false}`: no slot, and the
+  title starts at the content edge. The stepper has no inline padding of its
+  own; the back glyph lines up with the content edge.
+- With `onStep` the markers of earlier steps (and of a step that needs
+  attention) are buttons named "Go to step: Set size" that call `onStep` with
+  the step's index.
 
 ## FullScreenTakeover
 

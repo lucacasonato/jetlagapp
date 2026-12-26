@@ -30,3 +30,10 @@
     <FlowDemo start={3} errorAt={1} />
   {/snippet}
 </Story>
+
+<!-- In a screen whose top bar has the back button: no back slot, the title starts at the content edge. -->
+<Story name="Under a top bar">
+  {#snippet template()}
+    <FlowDemo start={1} withBack={false} backSlot={false} />
+  {/snippet}
+</Story>

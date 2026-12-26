@@ -127,7 +127,8 @@
       {#if editable && onShuffle !== undefined}
         <Button
           label={{ key: "lobby.board.randomise" }}
-          variant="secondary"
+          variant="tertiary"
+          icon="dice.die"
           loading={shuffling}
           onPress={onShuffle}
         />
@@ -245,33 +246,38 @@
     list-style: none;
   }
 
+  /* Cards are calm: one hairline, rows divided by hairlines inside. The
+     dashed frame of the old board is only shown while something is dragged
+     over a card. */
   .team,
   .unassigned {
     display: flex;
     flex-direction: column;
-    gap: var(--wp-space-200);
-    padding: var(--wp-space-300);
-    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-default);
-    border-radius: var(--wp-radius-md);
+    gap: var(--wp-space-100);
+    min-inline-size: 0;
+    padding: var(--wp-space-200) var(--wp-space-400) var(--wp-space-100);
+    border: 1px solid var(--wp-sys-border-subtle);
+    border-radius: var(--wp-radius-lg);
     background: var(--wp-sys-surface-raised);
   }
 
   .unassigned {
-    border-style: dashed;
+    border-color: transparent;
     background: var(--wp-sys-surface-sunken);
   }
 
   .team[data-over],
   .unassigned[data-over] {
     border-color: var(--wp-accent);
-    border-style: solid;
+    border-style: dashed;
     background: var(--wp-accent-container);
   }
 
   .team-head {
     display: flex;
     align-items: center;
-    gap: var(--wp-space-200);
+    gap: var(--wp-space-300);
+    min-block-size: var(--wp-size-target-min);
   }
 
   .position {
@@ -281,8 +287,8 @@
     min-inline-size: var(--wp-size-icon-lg);
     padding-inline: var(--wp-space-100);
     border-radius: var(--wp-radius-sm);
-    background: var(--wp-sys-surface-badge-field);
-    color: var(--wp-sys-surface-badge-frame);
+    background: var(--wp-sys-surface-sunken);
+    color: var(--wp-sys-text-secondary);
   }
 
   .mark {
@@ -291,6 +297,7 @@
   }
 
   .team-name {
+    display: flex;
     flex: 1;
     min-inline-size: 0;
   }
@@ -302,8 +309,10 @@
   .players {
     display: flex;
     flex-direction: column;
-    gap: var(--wp-space-100);
     margin: 0;
     padding: 0;
+    border-block-start: 1px solid var(--wp-sys-border-subtle);
   }
+
+
 </style>

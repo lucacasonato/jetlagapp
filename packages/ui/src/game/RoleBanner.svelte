@@ -5,6 +5,11 @@
   `announceEndGameToSeekers` on (`announceEndGame`); otherwise a seeker's
   banner stays on "Seeking" and nothing tells them it began. The role is also
   an icon and a frame style (dashed for the hider), not just the accent.
+
+  Layout: the first line is always the icon and the role. The second line is
+  the phase as a small pill (paused has a pause icon, not an underline), the
+  run and the private mark, aligned with the role text and wrapping from the
+  start edge. The compact banner puts the phase after the role on one line.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
@@ -63,18 +68,32 @@
   );
 </script>
 
+{#snippet phasePill()}
+  <span class="phase">
+    {#if shownPhase === "paused"}<Icon name="time.pause" size="sm" />{/if}
+    <Text msg={{ key: PHASE_KEYS[shownPhase] }} role="label" tone="inherit" />
+  </span>
+{/snippet}
+
 <div class="banner" role="region" aria-label={messages.resolve(name)} data-role={role} data-phase={shownPhase} data-compact={compact || undefined}>
   <span class="inner" aria-hidden="true">
-    <Icon name={role === "hider" ? "game.eye" : "game.user"} size="md" />
-    <Text msg={{ key: ROLE_KEYS[role] }} role="banner" tone="inherit" />
-    <Text msg={{ key: PHASE_KEYS[shownPhase] }} role="label" tone="inherit" />
-    {#if withRun && !compact}
-      <Text msg={{ key: "game.roleBanner.run", params: { index: runIndex, count: runCount } }} role="caption" tone="inherit" numeric />
-    {/if}
-    {#if role === "hider" && !compact}
-      <span class="private">
-        <Icon name="ui.lock" size="sm" />
-        <Text msg={{ key: "game.roleBanner.private" }} role="caption" tone="inherit" />
+    <span class="title">
+      <Icon name={role === "hider" ? "game.eye" : "game.user"} size="md" />
+      <Text msg={{ key: ROLE_KEYS[role] }} role="banner" tone="inherit" />
+      {#if compact}{@render phasePill()}{/if}
+    </span>
+    {#if !compact}
+      <span class="meta">
+        {@render phasePill()}
+        {#if withRun}
+          <Text msg={{ key: "game.roleBanner.run", params: { index: runIndex, count: runCount } }} role="footnote" tone="inherit" numeric />
+        {/if}
+        {#if role === "hider"}
+          <span class="private">
+            <Icon name="ui.lock" size="sm" />
+            <Text msg={{ key: "game.roleBanner.private" }} role="footnote" tone="inherit" />
+          </span>
+        {/if}
       </span>
     {/if}
   </span>
@@ -83,7 +102,7 @@
 <style>
   .banner {
     box-sizing: border-box;
-    padding: var(--wp-space-200) var(--wp-space-400);
+    padding: var(--wp-space-300) var(--wp-space-400);
     background: var(--wp-sys-role-neutral-solid);
     color: var(--wp-sys-role-neutral-on-solid);
     border-block-end: var(--wp-border-frame-chip) solid transparent;
@@ -101,25 +120,53 @@
   }
 
   .banner[data-compact] {
-    padding-block: var(--wp-space-100);
+    padding-block: var(--wp-space-200);
   }
 
   .inner {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: var(--wp-space-100);
+  }
+
+  .title,
+  .meta,
+  .phase,
+  .private {
+    display: flex;
     align-items: center;
+  }
+
+  .title {
+    flex-wrap: wrap;
+    gap: var(--wp-space-100) var(--wp-space-200);
+  }
+
+  /* The second line starts under the role text, not under the icon. */
+  .meta {
+    flex-wrap: wrap;
     gap: var(--wp-space-100) var(--wp-space-300);
+    padding-inline-start: calc(var(--wp-size-icon-md) + var(--wp-space-200));
+  }
+
+  .phase {
+    gap: var(--wp-space-100);
+    padding-block: var(--wp-space-050);
+    padding-inline: var(--wp-space-300);
+    border-radius: var(--wp-radius-pill);
+    background: color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  /* A darker pill on the orange banner would drop the text below 4.5:1. */
+  .banner[data-role="hider"] .phase {
+    background: color-mix(in srgb, white 28%, transparent);
+  }
+
+  .banner[data-compact] .phase {
+    margin-inline-start: var(--wp-space-100);
   }
 
   .private {
-    display: inline-flex;
-    align-items: center;
     gap: var(--wp-space-100);
-    margin-inline-start: auto;
-  }
-
-  .banner[data-phase="paused"] .inner {
-    text-decoration: underline dashed;
-    text-underline-offset: 0.2em;
   }
 </style>
