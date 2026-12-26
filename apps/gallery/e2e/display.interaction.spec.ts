@@ -656,3 +656,43 @@ test.describe("Names and roles", () => {
     await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
   });
 });
+
+test.describe("Overlay unmount", () => {
+  test("a sheet with an endless animation inside still unmounts when closed", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page, "overlays-sheet--open");
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    // Like the spinner of a loading button: it never finishes.
+    await sheet.evaluate((el) => {
+      const spinner = document.createElement("span");
+      spinner.textContent = ".";
+      el.append(spinner);
+      spinner.animate(
+        { transform: ["rotate(0turn)", "rotate(1turn)"] },
+        { duration: 1000, iterations: Infinity },
+      );
+    });
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("[data-wp-layer]")).toHaveCount(0);
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+  });
+
+  test("a dialog with an endless animation inside still unmounts when closed", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page, "overlays-dialog--open");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((el) => {
+      const spinner = document.createElement("span");
+      spinner.textContent = ".";
+      el.append(spinner);
+      spinner.animate(
+        { transform: ["rotate(0turn)", "rotate(1turn)"] },
+        { duration: 1000, iterations: Infinity },
+      );
+    });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-wp-layer]")).toHaveCount(0);
+  });
+});

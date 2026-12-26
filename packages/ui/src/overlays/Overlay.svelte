@@ -60,6 +60,9 @@
     content,
   }: Props = $props();
 
+  /** The longest an exit may take before the layer is removed anyway. */
+  const EXIT_LIMIT_MS = 1000;
+
   let mounted = $state(false);
   let closing = $state(false);
   let layer = $state<HTMLElement>();
@@ -111,20 +114,31 @@
     refreshLayers();
   });
 
-  // Unmount when the exit animation has finished.
+  // Unmount when the exit animation has finished. Only animations that end
+  // count: an endless one inside the content (a spinner) or one that waits
+  // to be released (a ripple) would keep the layer for ever. A bounded
+  // fallback covers anything else that does not finish.
   $effect(() => {
     if (!closing || !layer) return;
     const element = layer;
     let cancelled = false;
-    const animations = element.getAnimations({ subtree: true });
-    void Promise.allSettled(animations.map((animation) => animation.finished))
-      .then(() => {
-        if (cancelled) return;
-        mounted = false;
-        closing = false;
-      });
+    const done = (): void => {
+      if (cancelled) return;
+      cancelled = true;
+      mounted = false;
+      closing = false;
+    };
+    const exits = element.getAnimations({ subtree: true }).filter(
+      (animation) =>
+        animation.playState !== "paused" &&
+        Number.isFinite(animation.effect?.getComputedTiming().endTime ?? 0),
+    );
+    void Promise.allSettled(exits.map((animation) => animation.finished))
+      .then(done);
+    const fallback = setTimeout(done, EXIT_LIMIT_MS);
     return () => {
       cancelled = true;
+      clearTimeout(fallback);
     };
   });
 
