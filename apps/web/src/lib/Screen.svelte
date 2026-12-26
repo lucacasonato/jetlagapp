@@ -27,9 +27,11 @@
     title?: TextContent | undefined;
     /** The body, once the screen has one. Without it, the placeholder shows. */
     children?: Snippet | undefined;
+    /** `false`: no top bar, for a screen whose own heading is the title. */
+    bar?: boolean;
   }
 
-  const { id, title: titleOverride, children }: Props = $props();
+  const { id, title: titleOverride, children, bar = true }: Props = $props();
 
   const { app, back } = getAppContext();
   const messages = getMessagesContext();
@@ -76,6 +78,7 @@
   onBack={parent === undefined ? undefined : () => back.pop(parent)}
   largeTitle={root && app.look !== "web"}
   animateEnter={!root}
+  {bar}
 >
   {#if children !== undefined}
     {@render children()}

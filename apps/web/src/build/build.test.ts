@@ -70,6 +70,36 @@ test("config.json carries the api and the bundle", () => {
   });
 });
 
+test("config.json names the sign-in providers a build has", () => {
+  expect(
+    runtimeConfig({
+      JETLAG_DEV_IDP_URL: "http://localhost:18444",
+      JETLAG_GOOGLE_CLIENT_ID: "id.apps.example",
+    }).social,
+  ).toEqual({
+    devIssuerUrl: "http://localhost:18444",
+    googleClientId: "id.apps.example",
+  });
+  expect(runtimeConfig({}).social).toBeUndefined();
+  // The dev issuer is a local address, never a plain http host elsewhere.
+  expect(() => runtimeConfig({ JETLAG_DEV_IDP_URL: "http://idp.example.com" }))
+    .toThrow();
+});
+
+test("Apple's script is allowed only in a build that has an Apple client id", () => {
+  const without = contentSecurityPolicy({});
+  expect(without["script-src"]).toEqual(["self"]);
+  const apple = contentSecurityPolicy({
+    JETLAG_APPLE_CLIENT_ID: "com.example",
+  });
+  expect(apple["script-src"]).toEqual([
+    "self",
+    "https://appleid.cdn-apple.com",
+  ]);
+  expect(apple["connect-src"]).toContain("https://appleid.apple.com");
+  expect(JSON.stringify(apple)).not.toContain("unsafe-eval");
+});
+
 test("the headers file sets the framing, transport and cache rules", () => {
   const rules = parseHeaders(headersFile());
   const page = headersFor(rules, "/rooms/abc");

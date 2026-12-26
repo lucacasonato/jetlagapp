@@ -20,6 +20,7 @@
   import { bannerShown, bannerState } from "./controllers/banner.ts";
   import { setAppContext } from "./context.ts";
   import { catalog } from "./messages.ts";
+  import PrimerHost from "./PrimerHost.svelte";
 
   interface Props {
     app: App;
@@ -98,6 +99,7 @@
         <div class="screen" data-covered={covering || undefined}>
           {@render children()}
         </div>
+        <PrimerHost />
       </ClockProvider>
     </Announcer>
   </UiMessagesProvider>
