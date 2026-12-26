@@ -74,6 +74,7 @@ export const iconNames = [
   "time.clock",
   "time.hourglass",
   "time.pause",
+  "ui.add",
   "ui.check",
   "ui.chevronDown",
   "ui.chevronRight",
@@ -84,6 +85,7 @@ export const iconNames = [
   "ui.locationPin",
   "ui.lock",
   "ui.more",
+  "ui.sliders",
   "ui.success",
   "ui.torch",
   "ui.warning",
@@ -194,6 +196,7 @@ export const iconGroups = {
     "time.pause"
   ],
   "ui": [
+    "ui.add",
     "ui.check",
     "ui.chevronDown",
     "ui.chevronRight",
@@ -204,6 +207,7 @@ export const iconGroups = {
     "ui.locationPin",
     "ui.lock",
     "ui.more",
+    "ui.sliders",
     "ui.success",
     "ui.torch",
     "ui.warning",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import GamesScreen from "#lib/GamesScreen.svelte";
 </script>
 
-<Screen id="games" />
+<GamesScreen />

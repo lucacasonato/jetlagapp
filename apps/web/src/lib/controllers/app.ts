@@ -27,6 +27,7 @@ import type { ErrorReporter } from "@jetlag/client/errors";
 import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
 import { pickLocale } from "../messages.ts";
 import { Account } from "./account.ts";
+import { AppearanceSetting } from "./appearance.ts";
 import { ConnectionExpectation } from "./expectation.ts";
 import { createWebShell, type WebShell } from "./web-shell.ts";
 import { createReporter } from "./errors.ts";
@@ -77,6 +78,8 @@ export interface App {
   readonly reporter: ErrorReporter;
   /** The signed-in user's profile. */
   readonly account: Account;
+  /** Light, dark or the system's (Preferences). */
+  readonly appearance: AppearanceSetting;
   /** Email code, passkeys, Apple and Google (SCR-01). */
   readonly signIn: SignInFlow;
   /** The permission primers: `primers.ask("notifications")` (03 §3.4). */
@@ -323,6 +326,7 @@ async function build(): Promise<App> {
     durable,
     reporter,
     account,
+    appearance: new AppearanceSetting(local),
     signIn,
     primers,
     realtime: realtimeClient,

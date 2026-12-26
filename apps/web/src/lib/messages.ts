@@ -9,9 +9,13 @@ const compiled = import.meta.glob<CatalogModule>(
   { eager: true },
 );
 
-// Game content (question and card texts) from `content/en`.
+// Game content (question and card texts) from `content/en`, and the rule
+// chapters from `content/en/rules`.
 const content = import.meta.glob<CatalogModule>(
-  "../generated/content-messages/en/*.ts",
+  [
+    "../generated/content-messages/en/*.ts",
+    "../generated/rules-messages/en/*.ts",
+  ],
   { eager: true },
 );
 
@@ -19,6 +23,7 @@ const sources = import.meta.glob<Record<string, unknown>>(
   [
     "../../../../messages/en/*.json",
     "../../../../content/en/*.json",
+    "../../../../content/en/rules/*.json",
     "!**/_*.json",
     "!**/{email,push,native}.json",
   ],

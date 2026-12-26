@@ -245,7 +245,7 @@ export {
   type TakeoverKind,
 } from "./flow/flow.ts";
 export { default as RulesSnippet } from "./reference/RulesSnippet.svelte";
-export type { RulesBlock } from "./reference/rules.ts";
+export type { RulesBlock, RulesCell } from "./reference/rules.ts";
 export { default as MediaViewer } from "./media/MediaViewer.svelte";
 export type { MediaItem, MediaKind } from "./media/media.ts";
 export { default as QrScanner } from "./media/QrScanner.svelte";

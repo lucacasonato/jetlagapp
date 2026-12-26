@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import ProfileScreen from "#lib/ProfileScreen.svelte";
 </script>
 
-<Screen id="profile" />
+<ProfileScreen />

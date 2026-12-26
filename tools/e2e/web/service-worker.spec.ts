@@ -77,7 +77,7 @@ test.describe("app shell", () => {
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.goto(`${env.webUrl}/rules/quickstart`);
-    await expect(page.getByTestId("screen-frame")).toContainText("quickstart");
+    await expect(page.getByTestId("rule-chapter-page")).toBeVisible();
     await context.setOffline(false);
 
     // The worker's script, its cache and its fetches all pass the page policy.

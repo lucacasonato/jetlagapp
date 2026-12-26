@@ -150,16 +150,19 @@ async function build(args: string[]): Promise<void> {
       runtime: { type: "string" },
       dir: { type: "string", default: "messages/en" },
       locales: { type: "string" },
+      "source-locale": { type: "string" },
     },
   });
   if (!values.out || !values.runtime) {
     fail("usage: i18n build --out=DIR --runtime=SPECIFIER");
   }
+  const sourceLocale = values["source-locale"];
   const written = await buildCatalogs({
     dir: values.dir!,
     out: values.out,
     runtime: values.runtime,
     locales: values.locales?.split(","),
+    ...(sourceLocale === undefined ? {} : { sourceLocale }),
   });
   console.log(`wrote ${written.length} files to ${values.out}`);
 }

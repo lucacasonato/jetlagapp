@@ -35,6 +35,8 @@
   let offset = $state(app.http.serverClock.offset());
   // svelte-ignore state_referenced_locally
   let expected = $state(app.connectionExpected());
+  // svelte-ignore state_referenced_locally
+  let appearance = $state(app.appearance.value);
   const back = new RouterBack({
     back: () => history.back(),
     replace: (path) => void goto(path, { replaceState: true }),
@@ -50,6 +52,7 @@
     const stops = [
       app.connectivity.onChange((next) => (sync = next)),
       app.onConnectionExpected((next) => (expected = next)),
+      app.appearance.onChange((next) => (appearance = next)),
       app.http.serverClock.onChange(() => {
         offset = app.http.serverClock.offset();
       }),
@@ -82,7 +85,7 @@
   let covering = $state(false);
 </script>
 
-<ThemeProvider look={app.look} locale={app.locale} fill>
+<ThemeProvider look={app.look} locale={app.locale} theme={appearance} fill>
   <UiMessagesProvider {catalog}>
     <Announcer>
       <ClockProvider {offset} {online}>
