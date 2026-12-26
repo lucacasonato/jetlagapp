@@ -13,6 +13,7 @@
 default_platform(:ios)
 
 APP_ID = "dev.lcas.jetlagapp"
+WIDGETS_ID = "dev.lcas.jetlagapp.widgets"
 XCODEPROJ = "App/App.xcodeproj"
 
 def require_env(*names)
@@ -47,25 +48,30 @@ platform :ios do
     match(api_key: key)
     profile = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING][APP_ID]
     UI.user_error!("match returned no profile for #{APP_ID}") if profile.nil?
+    widgets_profile = lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING][WIDGETS_ID]
+    UI.user_error!("match returned no profile for #{WIDGETS_ID}") if widgets_profile.nil?
 
-    # Only the App target is signed by hand. A global xcargs override would
-    # also reach the SPM package targets, which don't take profiles.
-    update_code_signing_settings(
-      path: XCODEPROJ,
-      use_automatic_signing: false,
-      team_id: ENV["APPLE_TEAM_ID"],
-      targets: ["App"],
-      build_configurations: ["Release"],
-      code_sign_identity: "Apple Distribution",
-      profile_name: profile
-    )
+    # Only the App and Live Activity targets are signed by hand. A global
+    # xcargs override would also reach the SPM package targets, which don't
+    # take profiles.
+    { "App" => profile, "JetlagWidgets" => widgets_profile }.each do |target, target_profile|
+      update_code_signing_settings(
+        path: XCODEPROJ,
+        use_automatic_signing: false,
+        team_id: ENV["APPLE_TEAM_ID"],
+        targets: [target],
+        build_configurations: ["Release"],
+        code_sign_identity: "Apple Distribution",
+        profile_name: target_profile
+      )
+    end
 
     build_app(
       project: XCODEPROJ,
       scheme: "App",
       configuration: "Release",
       export_method: "app-store",
-      export_options: { provisioningProfiles: { APP_ID => profile } },
+      export_options: { provisioningProfiles: { APP_ID => profile, WIDGETS_ID => widgets_profile } },
       output_directory: "build/store",
       output_name: "JetLag",
       xcargs: "MARKETING_VERSION=#{ENV["MARKETING_VERSION"]} CURRENT_PROJECT_VERSION=#{ENV["NATIVE_BUILD"]}"

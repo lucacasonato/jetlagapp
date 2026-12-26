@@ -132,6 +132,11 @@ data class CaptureVideoOptions(
     val maxEdge: Long,
 )
 
+/**
+ * Signed ISO 8601 duration with exact units, such as PT1.5S or -PT2S.
+ */
+typealias ClockOffset = String
+
 @Serializable
 data class CourierDelivered(
     val id: String,
@@ -267,10 +272,32 @@ data class GameActivityState(
     val gameId: String,
     val role: GameActivityStateRole,
     val phase: GameActivityStatePhase,
-    val clockEndsAt: InstantString?,
+    val clock: GameActivityStateClock?,
+    /**
+     * End of the run or game day. The activity goes stale there and the shell ends it.
+     */
+    val until: InstantString,
     val pendingDeadline: GameActivityStatePendingDeadline?,
     val sharing: GameActivityStateSharing,
 )
+
+@Serializable
+data class GameActivityStateClock(
+    /**
+     * "down" counts down to `at` (the hiding period). "up" counts up from `at` (the run).
+     */
+    val direction: GameActivityStateClockDirection,
+    val at: InstantString,
+)
+
+/**
+ * "down" counts down to `at` (the hiding period). "up" counts up from `at` (the run).
+ */
+@Serializable
+enum class GameActivityStateClockDirection {
+    @SerialName("up") Up,
+    @SerialName("down") Down,
+}
 
 @Serializable
 data class GameActivityStatePendingDeadline(
@@ -390,7 +417,7 @@ data class LocationSessionConfig(
     /**
      * Server time minus device time, as last measured. Added to each fix's capture time.
      */
-    val clockOffset: DurationString? = null,
+    val clockOffset: ClockOffset? = null,
 )
 
 @Serializable
@@ -403,7 +430,7 @@ data class LocationSessionConfigPatch(
     /**
      * Server time minus device time, as last measured. Added to each fix's capture time.
      */
-    val clockOffset: DurationString? = null,
+    val clockOffset: ClockOffset? = null,
 )
 
 @Serializable

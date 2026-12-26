@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { isBridgeError } from "../errors.ts";
-import type { BridgeHello, LocationSessionConfig } from "../schemas.ts";
+import { ClockOffset } from "../schemas.ts";
+import type {
+  BridgeHello,
+  GameActivityState,
+  LocationSessionConfig,
+} from "../schemas.ts";
 import { BRIDGE_VERSION } from "../version.ts";
 import { createNativeBridge } from "./index.ts";
 import type { NativeBridgePlugin } from "./index.ts";
@@ -27,7 +32,7 @@ const config: LocationSessionConfig = {
   uploadToken: "token",
   profile: "active",
   until: "2026-12-24T18:00:00.000Z" as never,
-  clockOffset: "PT0.25S" as never,
+  clockOffset: "-PT1.5S" as never,
 };
 
 const status = {
@@ -132,5 +137,58 @@ describe("native location", () => {
     const error = await bridge.location.stopSession().catch((e: unknown) => e);
     expect(isBridgeError(error, "unsupported")).toBe(true);
     expect(() => bridge.location.addListener("status", () => {})).toThrow();
+  });
+});
+
+describe("clock offset", () => {
+  it("accepts a signed offset and rejects other shapes", () => {
+    for (const ok of ["PT0S", "PT1.5S", "-PT2S", "-PT1M30S"]) {
+      expect(ClockOffset.safeParse(ok).success).toBe(true);
+    }
+    for (const bad of ["PT", "-P1D", "1.5", "--PT1S", "PT-1S"]) {
+      expect(ClockOffset.safeParse(bad).success).toBe(false);
+    }
+  });
+});
+
+const activity = {
+  gameId: "g1",
+  role: "seeker",
+  phase: "seeking",
+  clock: { direction: "up", at: "2026-12-25T10:00:00.000Z" },
+  until: "2026-12-25T18:00:00.000Z",
+  pendingDeadline: null,
+  sharing: "sharing",
+} as GameActivityState;
+
+describe("native live activity", () => {
+  it("starts, updates and ends the activity", async () => {
+    const liveActivityStart = vi.fn(() =>
+      Promise.resolve({ activityId: "a1", pushToken: "ab12" })
+    );
+    const liveActivityUpdate = vi.fn(() => Promise.resolve());
+    const liveActivityEnd = vi.fn(() => Promise.resolve());
+    const bridge = await createNativeBridge({
+      plugin: plugin(["liveActivity.v1"], {
+        liveActivityStart,
+        liveActivityUpdate,
+        liveActivityEnd,
+      }),
+    });
+    const handle = await bridge.liveActivity.start(activity);
+    expect(handle).toEqual({ activityId: "a1", pushToken: "ab12" });
+    await bridge.liveActivity.update("a1", activity);
+    expect(liveActivityUpdate).toHaveBeenCalledWith({
+      activityId: "a1",
+      state: activity,
+    });
+    await bridge.liveActivity.end("a1");
+    expect(liveActivityEnd).toHaveBeenCalledWith({ activityId: "a1" });
+  });
+
+  it("is unsupported without the capability", async () => {
+    const bridge = await createNativeBridge({ plugin: plugin([]) });
+    const error = await bridge.liveActivity.start(activity).catch((e) => e);
+    expect(isBridgeError(error, "unsupported")).toBe(true);
   });
 });
