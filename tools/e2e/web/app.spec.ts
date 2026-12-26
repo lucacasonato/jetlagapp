@@ -137,7 +137,9 @@ test.describe("page", () => {
     expect(response.headers()["strict-transport-security"]).toBeTruthy();
     const config = await (await request.get(`${env.webUrl}/config.json`))
       .json();
-    expect(config).toMatchObject({ apiUrl: "", channel: "internal" });
+    // The update channel is the native shell's, not the web bundle's (PLAT-11b).
+    expect(config).toMatchObject({ apiUrl: "" });
+    expect(config).not.toHaveProperty("channel");
   });
 
   test("browser back leaves a pushed screen", async ({ page }) => {
