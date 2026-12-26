@@ -37,6 +37,10 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "shareShare", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "diagnosticsLastSessionEnd", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "diagnosticsWebViewCrashes", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "authPasskeyCreate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "authPasskeyGet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "authSignInWithApple", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "authSignInWithGoogle", returnType: CAPPluginReturnPromise),
     ]
 
     /// The container that owns the native tab bar.
@@ -116,6 +120,11 @@ enum NativeCapabilities {
         "app.stateChange.v1",
         // How the last session ended and lost web view processes (05 §9.4).
         "diagnostics.v1",
+        // Passkeys, Sign in with Apple and Google sign-in (05 §5.3). Debug builds with a dev
+        // issuer answer Apple and Google from its account chooser.
+        "auth.passkey.v1",
+        "auth.apple.v1",
+        "auth.google.v1",
     ]
 }
 

@@ -1,5 +1,6 @@
 import SwiftUI
 import Capacitor
+import GoogleSignIn
 
 @main
 struct CapacitorApp: App {
@@ -10,6 +11,8 @@ struct CapacitorApp: App {
             CapacitorView()
                 .ignoresSafeArea()
                 .onOpenURL { url in
+                    // The Google sign-in redirect. Everything else is Capacitor's.
+                    if GIDSignIn.sharedInstance.handle(url) { return }
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in

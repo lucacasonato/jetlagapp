@@ -3,6 +3,7 @@ package dev.lcas.jetlagapp.bridge
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSObject
@@ -15,6 +16,10 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import dev.lcas.jetlagapp.MainActivity
+import dev.lcas.jetlagapp.bridge.auth.AuthConfig
+import dev.lcas.jetlagapp.bridge.auth.AuthException
+import dev.lcas.jetlagapp.bridge.auth.DevSignIn
+import dev.lcas.jetlagapp.bridge.auth.PlatformSignIn
 import dev.lcas.jetlagapp.bridge.courier.Courier
 import dev.lcas.jetlagapp.bridge.courier.CourierStatuses
 import dev.lcas.jetlagapp.bridge.courier.CourierStore
@@ -40,6 +45,7 @@ import dev.lcas.jetlagapp.diagnostics.SessionEnds
 import dev.lcas.jetlagapp.diagnostics.WebViewCrashLog
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.Executors
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -551,6 +557,99 @@ class JetlagBridgePlugin : Plugin() {
             shareReturn = null
             activity.window.decorView.postDelayed(done, 200)
         }
+        // Back from the dev issuer's chooser without its redirect: the user gave up.
+        // A redirect arrives in `handleOnNewIntent`, before this.
+        devSignIn?.let { pending ->
+            if (pending.leftApp) {
+                devSignIn = null
+                pending.call.reject(AuthException.cancelled())
+            }
+        }
+    }
+
+    override fun handleOnPause() {
+        devSignIn?.leftApp = true
+    }
+
+    // --- Sign-in (05 §5.3) --------------------------------------------------
+
+    private class DevSignInPending(val call: PluginCall, val provider: String, val state: String) {
+        var leftApp = false
+    }
+
+    private var devSignIn: DevSignInPending? = null
+
+    private fun signer() = PlatformSignIn(activity, activity.mainExecutor)
+
+    /** Resolves the call with the platform's WebAuthn JSON, or rejects it with the bridge error code. */
+    private fun finishPasskey(call: PluginCall, result: Result<String>) {
+        result.fold({ call.resolve(JSObject(it)) }, { call.reject(it) })
+    }
+
+    @PluginMethod
+    fun authPasskeyCreate(call: PluginCall) {
+        val options = call.getObject("options") ?: return call.reject("missing options", "failed")
+        onUi(call) { signer().createPasskey(options.toString()) { finishPasskey(call, it) } }
+    }
+
+    @PluginMethod
+    fun authPasskeyGet(call: PluginCall) {
+        val options = call.getObject("options") ?: return call.reject("missing options", "failed")
+        // The autofill-assisted flow needs a text field of the page's own.
+        if (call.getString("mode") != "modal") return call.reject("autofill passkeys are web only", "unsupported")
+        onUi(call) { signer().getPasskey(options.toString()) { finishPasskey(call, it) } }
+    }
+
+    /** Sign in with Apple is the page's own flow on Android. Only a debug build's dev issuer answers here. */
+    @PluginMethod
+    fun authSignInWithApple(call: PluginCall) {
+        val nonceHash = call.getString("nonceHash") ?: return call.reject("missing nonceHash", "failed")
+        val host = AuthConfig.devIssuerHost
+            ?: return call.reject("Sign in with Apple on Android is the web flow", "unsupported")
+        startDevSignIn(call, host, "apple", nonceHash)
+    }
+
+    @PluginMethod
+    fun authSignInWithGoogle(call: PluginCall) {
+        val nonce = call.getString("nonce") ?: return call.reject("missing nonce", "failed")
+        AuthConfig.devIssuerHost?.let { return startDevSignIn(call, it, "google", nonce) }
+        val clientId = AuthConfig.googleServerClientId
+            ?: return call.reject("Google sign-in has no server client id", "failed")
+        onUi(call) {
+            signer().signInWithGoogle(clientId, nonce) { result ->
+                result.fold({ call.resolve(JSObject().put("idToken", it)) }, { call.reject(it) })
+            }
+        }
+    }
+
+    private fun startDevSignIn(call: PluginCall, host: String, provider: String, nonce: String) {
+        devSignIn?.call?.reject(AuthException.cancelled())
+        val pending = DevSignInPending(call, provider, UUID.randomUUID().toString())
+        onUi(call) {
+            devSignIn = pending
+            try {
+                activity.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(DevSignIn.chooserUrl(host, provider, nonce, pending.state))),
+                )
+            } catch (e: Exception) {
+                devSignIn = null
+                throw e
+            }
+        }
+    }
+
+    /** The dev issuer's redirect (`jetlag-dev://auth#...`, debug manifest). */
+    override fun handleOnNewIntent(intent: Intent) {
+        val pending = devSignIn ?: return
+        val answer = DevSignIn.answer(intent.dataString ?: return, pending.state) ?: return
+        devSignIn = null
+        when {
+            pending.provider == "google" -> pending.call.resolve(JSObject().put("idToken", answer.idToken))
+            answer.code == null -> pending.call.reject("dev issuer sent no authorization code", "failed")
+            else -> pending.call.resolve(
+                JSObject(bridgeJson.encodeToString(AppleSignInResult(answer.idToken, answer.code))),
+            )
+        }
     }
 
     @PluginMethod
@@ -602,9 +701,13 @@ class JetlagBridgePlugin : Plugin() {
     }
 }
 
-/** Rejects a call with the bridge error code carried by a `MediaException`. */
+/** Rejects a call with the bridge error code carried by a `MediaException` or `AuthException`. */
 private fun PluginCall.reject(e: Throwable) {
-    if (e is MediaException) reject(e.message, e.code) else reject(e.message ?: "failed", "failed")
+    when (e) {
+        is MediaException -> reject(e.message, e.code)
+        is AuthException -> reject(e.message, e.code)
+        else -> reject(e.message ?: "failed", "failed")
+    }
 }
 
 /**
@@ -647,6 +750,10 @@ object NativeCapabilities {
         "app.stateChange.v1",
         // How the last session ended and lost web view processes (05 §9.4).
         "diagnostics.v1",
+        // Passkeys and Google sign-in through Credential Manager (05 §5.3). Sign in with Apple is
+        // the page's web flow on Android; a debug build with a dev issuer adds `auth.apple.v1`.
+        "auth.passkey.v1",
+        "auth.google.v1",
     )
 }
 
@@ -655,7 +762,7 @@ object NativeCapabilities {
  * number both platforms share (05 §10.6.2).
  */
 fun BridgeHello.Companion.current(context: Context): BridgeHello {
-    val capabilities = NativeCapabilities.SUPPORTED.sorted()
+    val capabilities = (NativeCapabilities.SUPPORTED + AuthConfig.extraCapabilities).sorted()
     check(BridgeProtocol.ALL_CAPABILITIES.containsAll(capabilities)) { "unknown capability" }
     @Suppress("DEPRECATION")
     val build = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode

@@ -227,3 +227,32 @@ assembleDebug`; the values are in logcat (`adb logcat -d | grep
 "diagnostics lastSessionEnd"`). `--es kind exit` of the debug crash broadcast
 is a clean exit. Kill a renderer with `adb root` and `kill -9` of the
 `sandboxed_process` pid.
+
+## Sign-in (NAT-06, 05 §5.3)
+
+`bridge.auth` is in `bridge/auth/`. Passkeys and Google use Credential Manager
+(`PlatformSignIn`): the server's WebAuthn options go in as JSON and the JSON
+answer goes back. `autofill` mode is refused as `unsupported`. Sign in with
+Apple is the page's web flow on Android, so release builds do not report
+`auth.apple.v1`.
+
+- **Passkeys** need Digital Asset Links for the RP ID
+  (`delegate_permission/common.get_login_creds` for the package and the signing
+  certificate, in `apps/apex`) and the server's `PASSKEY_ORIGINS` to list
+  `android:apk-key-hash:<sha256 of the signing cert, base64url>` for each
+  signing key (debug, upload, Play app signing).
+- **Product owner:** `jetlagGoogleServerClientId` in `gradle.properties`, the Web
+  OAuth client id of the Google Cloud project (the `aud` of Android ID tokens).
+  The server lists it in `GOOGLE_CLIENT_IDS_ANDROID`. Until then the Google
+  button reports a missing client id.
+- **Dev issuer (debug builds):** with `jetlagDevIdpHostDebug` set (`localhost:8444`,
+  reached through `adb reverse`), Google and Apple (`auth.apple.v1` is reported)
+  open the dev issuer's account chooser in the browser. It redirects to
+  `jetlag-dev://auth`, which only the debug manifest sends to `MainActivity`.
+  Coming back without choosing is a cancellation.
+- **Emulators** have no Google account, so Credential Manager has nothing to
+  offer: passkeys and the real Google flow need a device with an account.
+
+By hand: start the api and the dev issuer, build with
+`JETLAG_NATIVE_WEB=check JETLAG_AUTH_CHECK=<api url> pnpm native:build:android
+assembleDebug`, and tap the buttons; results are lines of the page.

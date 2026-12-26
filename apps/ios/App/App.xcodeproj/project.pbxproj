@@ -56,6 +56,14 @@
 		A1B2C3D4E5F6A7B8C9D0F825 /* WebContentObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F835 /* WebContentObserver.swift */; };
 		A1B2C3D4E5F6A7B8C9D0F826 /* JetlagBridgePlugin+Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F836 /* JetlagBridgePlugin+Diagnostics.swift */; };
 		A1B2C3D4E5F6A7B8C9D0F843 /* DiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */; };
+		A1B2C3D4E5F6A7B8C9D0A011 /* PasskeyCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A001 /* PasskeyCodec.swift */; };
+		A1B2C3D4E5F6A7B8C9D0A012 /* PlatformSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A002 /* PlatformSignIn.swift */; };
+		A1B2C3D4E5F6A7B8C9D0A013 /* SocialSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A003 /* SocialSignIn.swift */; };
+		A1B2C3D4E5F6A7B8C9D0A014 /* DevSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A004 /* DevSignIn.swift */; };
+		A1B2C3D4E5F6A7B8C9D0A015 /* JetlagBridgePlugin+Auth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A005 /* JetlagBridgePlugin+Auth.swift */; };
+		A1B2C3D4E5F6A7B8C9D0A022 /* AuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A021 /* AuthTests.swift */; };
+		D4C12C0A2AAA248700AAC8B2 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = D4C12C0A2AAA248700AAC8B1 /* GoogleSignIn */; };
+		A1B2C3D4E5F6A7B8C9D0A031 /* AuthUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -115,6 +123,13 @@
 		A1B2C3D4E5F6A7B8C9D0F835 /* WebContentObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebContentObserver.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F836 /* JetlagBridgePlugin+Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Diagnostics.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0A001 /* PasskeyCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PasskeyCodec.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0A002 /* PlatformSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlatformSignIn.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0A003 /* SocialSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SocialSignIn.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0A004 /* DevSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DevSignIn.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0A005 /* JetlagBridgePlugin+Auth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Auth.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0A021 /* AuthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -133,6 +148,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				D4C12C0A2AAA248700AAC8B2 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -184,6 +200,7 @@
 				A1B2C3D4E5F6A7B8C9D0E5F0 /* Packs */,
 				A1B2C3D4E5F6A7B8C9D0E6F0 /* Courier */,
 				A1B2C3D4E5F6A7B8C9D0F8F0 /* Diagnostics */,
+				A1B2C3D4E5F6A7B8C9D0A0F0 /* Auth */,
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
@@ -282,6 +299,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */,
+				A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -307,8 +325,21 @@
 			children = (
 				A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */,
 				A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */,
+				A1B2C3D4E5F6A7B8C9D0A021 /* AuthTests.swift */,
 			);
 			path = AppTests;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6A7B8C9D0A0F0 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6A7B8C9D0A001 /* PasskeyCodec.swift */,
+				A1B2C3D4E5F6A7B8C9D0A002 /* PlatformSignIn.swift */,
+				A1B2C3D4E5F6A7B8C9D0A003 /* SocialSignIn.swift */,
+				A1B2C3D4E5F6A7B8C9D0A004 /* DevSignIn.swift */,
+				A1B2C3D4E5F6A7B8C9D0A005 /* JetlagBridgePlugin+Auth.swift */,
+			);
+			path = Auth;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -330,6 +361,7 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				D4C12C0A2AAA248700AAC8B1 /* GoogleSignIn */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -423,6 +455,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				D4C12C0A2AAA248700AAC8B0 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -525,6 +558,11 @@
 				A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E303 /* LocalNotifications.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0D700 /* NativeUrlPolicy.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0A011 /* PasskeyCodec.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0A012 /* PlatformSignIn.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0A013 /* SocialSignIn.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0A014 /* DevSignIn.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0A015 /* JetlagBridgePlugin+Auth.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -534,6 +572,7 @@
 			files = (
 				A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0F843 /* DiagnosticsTests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0A022 /* AuthTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -542,6 +581,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D4E5F6A7B8C9D0F102 /* NavChromeUITests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0A031 /* AuthUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -824,11 +864,27 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		D4C12C0A2AAA248700AAC8B0 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = exactVersion;
+				version = 9.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+		D4C12C0A2AAA248700AAC8B1 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D4C12C0A2AAA248700AAC8B0 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

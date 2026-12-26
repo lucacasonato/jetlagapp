@@ -60,10 +60,16 @@ const SHELL_CAPABILITIES = [
   "share.v1",
   "app.stateChange.v1",
   "diagnostics.v1",
+  "auth.passkey.v1",
+  "auth.google.v1",
 ];
 
-/** The tab bar is the iOS shell's; Android has the web layer draw it and sends back events. */
-const PLATFORM_CAPABILITIES = ["nav.v1", "nav.back.v1"];
+/**
+ * The tab bar is the iOS shell's; Android has the web layer draw it and sends back events.
+ * Sign in with Apple is native on iOS only: Android uses the web flow (a debug build with a
+ * dev issuer adds it in `AuthConfig`, outside the plugin).
+ */
+const PLATFORM_CAPABILITIES = ["nav.v1", "nav.back.v1", "auth.apple.v1"];
 
 // TODO(NAT-04a): the iOS shell gets location sharing; then remove this list.
 /** Location sharing is on Android first (NAT-04b). */
@@ -87,8 +93,12 @@ describe("the bridge plugin", () => {
 
   it("reports only capabilities the bridge defines, the same in both shells", () => {
     const shells = [
-      { text: read(SWIFT_PLUGIN), own: "nav.v1", missing: NOT_YET_ON_IOS },
-      { text: read(KOTLIN_PLUGIN), own: "nav.back.v1", missing: [] },
+      {
+        text: read(SWIFT_PLUGIN),
+        own: ["nav.v1", "auth.apple.v1"],
+        missing: NOT_YET_ON_IOS,
+      },
+      { text: read(KOTLIN_PLUGIN), own: ["nav.back.v1"], missing: [] },
     ];
     for (const { text, own, missing } of shells) {
       const ids = [...text.matchAll(/"([a-zA-Z]+(?:\.[a-zA-Z]+)*\.v\d+)"/g)]
@@ -96,9 +106,9 @@ describe("the bridge plugin", () => {
       expect(ids.filter((id) => !PLATFORM_CAPABILITIES.includes(id))).toEqual(
         SHELL_CAPABILITIES.filter((id) => !missing.includes(id)),
       );
-      expect(ids.filter((id) => PLATFORM_CAPABILITIES.includes(id))).toEqual([
+      expect(ids.filter((id) => PLATFORM_CAPABILITIES.includes(id))).toEqual(
         own,
-      ]);
+      );
       for (const id of ids) expect(ALL_CAPABILITIES).toContain(id);
     }
   });

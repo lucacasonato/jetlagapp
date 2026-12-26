@@ -14,5 +14,9 @@ JETLAG_API_HOST = localhost:8443
 // The local stack's S3 (05 §17.3). Debug builds take no other bucket host.
 JETLAG_BUCKET_HOSTS = localhost:9443
 
+// The dev OIDC issuer of the local stack (05 §17.4). Apple and Google sign-in
+// open its account chooser. Clear it to try the real providers in a debug build.
+JETLAG_DEV_IDP_HOST = localhost:8444
+
 // APNs environment of the app's entitlement (05 §7.1).
 JETLAG_APS_ENVIRONMENT = development

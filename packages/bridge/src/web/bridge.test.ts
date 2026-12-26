@@ -27,6 +27,10 @@ function fullEnv() {
       requestPermission: () => Promise.resolve("granted"),
     },
     atob: realAtob,
+    PublicKeyCredential: {
+      parseCreationOptionsFromJSON: (o) => o,
+      parseRequestOptionsFromJSON: (o) => o,
+    },
     createImageBitmap: () =>
       Promise.resolve({ width: 1, height: 1, close: noop }),
     MediaRecorder: class {
@@ -57,6 +61,10 @@ function fullEnv() {
     },
     permissions: { query: () => Promise.resolve({ state: "prompt" }) },
     vibrate: () => true,
+    credentials: {
+      create: () => Promise.resolve(null),
+      get: () => Promise.resolve(null),
+    },
     share: () => Promise.resolve(),
     mediaDevices: {
       getUserMedia: () => Promise.resolve({ getTracks: () => [] }),
@@ -101,6 +109,7 @@ test("a full browser reports exactly the capabilities the web can do", () => {
     "app.keepAwake.v1",
     "app.networkChange.v1",
     "app.stateChange.v1",
+    "auth.passkey.v1",
     "haptics.v1",
     "location.fix.v1",
     "location.permission.v1",

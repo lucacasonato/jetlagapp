@@ -17,6 +17,18 @@ JETLAG_API_HOST = api.jetlag.example
 // comma separated list of host[:port]; https only.
 JETLAG_BUCKET_HOSTS = media.jetlag.example,maps.jetlag.example
 
+// TODO(product-owner): the iOS OAuth client of the Google Cloud project, for Google
+// sign-in (05 §5.3). Until it exists the Google button fails with a message.
+// The reversed id (`com.googleusercontent.apps.<number>-<hash>`) is the URL
+// scheme Google redirects back to. The server must list the id in
+// GOOGLE_CLIENT_IDS_IOS.
+JETLAG_GOOGLE_IOS_CLIENT_ID = PLACEHOLDER
+JETLAG_GOOGLE_IOS_REVERSED_CLIENT_ID = com.googleusercontent.apps.PLACEHOLDER
+
+// Debug builds only: host of the dev OIDC issuer, whose account chooser stands in for
+// Apple and Google (05 §17.4). Empty in release builds.
+JETLAG_DEV_IDP_HOST =
+
 // The iOS 18.0 deployment target stays in App.xcodeproj: `cap sync` reads it
 // from there to write CapApp-SPM/Package.swift (05 §8.1).
 SWIFT_VERSION = 6.0
