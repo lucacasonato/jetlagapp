@@ -9,6 +9,8 @@ import { BridgeHello } from "../schemas.ts";
 import { webEnvFromGlobal } from "../web/env.ts";
 import type { WebEnv } from "../web/env.ts";
 import { createNativeAppStateModule } from "./app-state.ts";
+import { createNativeAuthModule } from "./auth.ts";
+import type { NativeAuthPlugin } from "./auth.ts";
 import { createNativeCourierModule } from "./courier.ts";
 import type { NativeCourierPlugin } from "./courier.ts";
 import { createNativeDiagnosticsModule } from "./diagnostics.ts";
@@ -36,6 +38,7 @@ export interface NativeBridgePlugin
     NativeCourierPlugin,
     NativeNavPlugin,
     NativeUiPlugin,
+    NativeAuthPlugin,
     NativeDiagnosticsPlugin {
   hello(): Promise<unknown>;
 }
@@ -66,6 +69,7 @@ export async function createNativeBridge(
     createNativeNavModule(options.plugin, advertised),
     createNativeUiModule(options.plugin, advertised),
     createNativeDiagnosticsModule(options.plugin, advertised),
+    createNativeAuthModule(options.plugin, advertised),
     createNativeAppStateModule(options.env ?? webEnvFromGlobal(), advertised),
     ...(options.modules ?? []),
   ]);
@@ -86,3 +90,5 @@ export { createNativeDiagnosticsModule } from "./diagnostics.ts";
 export type { NativeDiagnosticsPlugin } from "./diagnostics.ts";
 export { createNativeUiModule } from "./ui.ts";
 export type { NativeUiPlugin } from "./ui.ts";
+export { createNativeAuthModule } from "./auth.ts";
+export type { NativeAuthPlugin } from "./auth.ts";

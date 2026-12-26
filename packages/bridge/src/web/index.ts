@@ -13,6 +13,7 @@ import {
 import type { FormatMessage } from "./device.ts";
 import { webEnvFromGlobal } from "./env.ts";
 import type { WebEnv } from "./env.ts";
+import { createAuthModule } from "./auth.ts";
 import { createLocationModule } from "./location.ts";
 import { createMediaModule } from "./media.ts";
 import type { WebModule } from "./module.ts";
@@ -39,6 +40,7 @@ export interface WebBridgeOptions {
 export function createWebBridge(options: WebBridgeOptions = {}): JetlagBridge {
   const env = options.env ?? webEnvFromGlobal();
   const modules: WebModule[] = [
+    createAuthModule(env),
     createLocationModule(env),
     createPushModule(env, options.push),
     createMediaModule(env),

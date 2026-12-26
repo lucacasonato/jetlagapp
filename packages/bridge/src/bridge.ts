@@ -51,6 +51,18 @@ export interface JetlagBridge {
     tx(ops: s.SqlOp[]): Promise<s.SqlResult[]>;
   };
 
+  /**
+   * Sign-in (05 §5.3). Passkeys take the server's WebAuthn options JSON and
+   * return the response JSON, on the web and in the shells. In the shells
+   * `autofill` is not available: ask for `modal`.
+   *
+   * Apple and Google put the nonce they are given into the ID token. Pass the
+   * SHA-256 of the server's nonce as lower-case hex to both, and the nonce
+   * itself to the sign-in route. Apple's `authorizationCode` goes to the
+   * server too: it keeps the refresh token that it revokes on deletion.
+   * The web has only passkeys here; Apple and Google there are the providers'
+   * own scripts. Android has Google, and Apple is the web flow.
+   */
   auth: {
     passkeyCreate(
       options: z.infer<typeof s.PasskeyCreationOptionsJSON>,
