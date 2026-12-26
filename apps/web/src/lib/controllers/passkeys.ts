@@ -76,11 +76,21 @@ export function classifyCeremonyError(error: unknown): PasskeyFailure {
   return new PasskeyFailure("error", error);
 }
 
+/**
+ * Whether the page can run a ceremony. `PublicKeyCredential` alone is not
+ * enough: WebKit on Linux has it and no `navigator.credentials`.
+ */
+export function canRunCeremony(): boolean {
+  return browserSupportsWebAuthn() &&
+    typeof navigator !== "undefined" &&
+    typeof navigator.credentials?.create === "function";
+}
+
 export const webPasskeys: Passkeys = {
-  supported: () => browserSupportsWebAuthn(),
+  supported: canRunCeremony,
   autofillSupported: () => browserSupportsWebAuthnAutofill(),
   async create(options) {
-    if (!browserSupportsWebAuthn()) throw new PasskeyFailure("unsupported");
+    if (!canRunCeremony()) throw new PasskeyFailure("unsupported");
     try {
       return await startRegistration({
         optionsJSON: options as unknown as Parameters<
@@ -92,7 +102,7 @@ export const webPasskeys: Passkeys = {
     }
   },
   async get(options, mode) {
-    if (!browserSupportsWebAuthn()) throw new PasskeyFailure("unsupported");
+    if (!canRunCeremony()) throw new PasskeyFailure("unsupported");
     try {
       return await startAuthentication({
         optionsJSON: options as unknown as Parameters<

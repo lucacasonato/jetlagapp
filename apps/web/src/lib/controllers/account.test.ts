@@ -1,9 +1,13 @@
 import { BridgeError } from "@jetlag/bridge";
 import type { Api } from "@jetlag/client";
 import { WebAuthnError } from "@simplewebauthn/browser";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { Account, checkName, NAME_MAX } from "./account.ts";
-import { classifyCeremonyError, PasskeyFailure } from "./passkeys.ts";
+import {
+  canRunCeremony,
+  classifyCeremonyError,
+  PasskeyFailure,
+} from "./passkeys.ts";
 
 function fakeApi(
   get: () => Promise<unknown>,
@@ -105,4 +109,15 @@ test("a bridge error maps like the browser's", () => {
   expect(
     classifyCeremonyError(new BridgeError("failed", "x")).kind,
   ).toBe("error");
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+test("a browser with PublicKeyCredential but no credentials container cannot run a ceremony", () => {
+  // WebKit on Linux: the class exists, `navigator.credentials` does not.
+  vi.stubGlobal("PublicKeyCredential", function PublicKeyCredential() {});
+  vi.stubGlobal("navigator", {});
+  expect(canRunCeremony()).toBe(false);
+  vi.stubGlobal("navigator", { credentials: { create() {} } });
+  expect(canRunCeremony()).toBe(true);
 });

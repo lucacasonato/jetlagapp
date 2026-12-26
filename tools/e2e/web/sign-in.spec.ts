@@ -425,10 +425,18 @@ test.describe("passkeys that cannot be made", () => {
   test("a ceremony the person closes is not an error", async ({ page }) => {
     // What a browser does when the sheet is dismissed.
     await page.addInitScript(() => {
-      navigator.credentials.create = () =>
+      const dismissed = () =>
         Promise.reject(
           new DOMException("The operation was not allowed.", "NotAllowedError"),
         );
+      // WebKit on Linux has no credentials container at all: give it one.
+      if (navigator.credentials) navigator.credentials.create = dismissed;
+      else {
+        Object.defineProperty(navigator, "credentials", {
+          value: { create: dismissed, get: dismissed },
+          configurable: true,
+        });
+      }
     });
     const to = address("refuse");
     const known = await startEmailSignIn(page, to);
