@@ -24,6 +24,7 @@ export {
 } from "./time-source.ts";
 export type { TimeSource } from "./time-source.ts";
 export { AdminGameError, AdminGames } from "./admin.ts";
+export { type GameEnder, runtimeGameEnder } from "./admin-end.ts";
 export type {
   AdminGamesOptions,
   AdminGamesService,
