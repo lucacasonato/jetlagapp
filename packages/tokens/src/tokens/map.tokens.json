@@ -49,21 +49,21 @@
       "eliminated": {
         "fill": {
           "$type": "color",
-          "$value": "#202F4073",
-          "$description": "Neutral hue-free mask, 45% / 60%, 45 degree hatch 1 px per 8 px",
+          "$value": "#C9CFD799",
+          "$description": "Neutral hue-free scrim, lighter and desaturated so it reads on any basemap: ink 300 at 60% / ink 300 at 16%, 45 degree hatch 1 px per 8 px. Also drawn outside the game area",
           "$extensions": {
             "app.jetlag.modes": {
-              "dark": "#00000099"
+              "dark": "#AEB8C429"
             }
           }
         },
         "hatch": {
           "$type": "color",
-          "$value": "#202F4073",
-          "$description": "Hatch lines, dark 15%",
+          "$value": "#202F4066",
+          "$description": "Hatch lines, ink 40% on the light map, white 28% on the dark map",
           "$extensions": {
             "app.jetlag.modes": {
-              "dark": "#FFFFFF26"
+              "dark": "#FFFFFF47"
             }
           }
         }

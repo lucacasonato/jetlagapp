@@ -16,6 +16,7 @@
     PIN_PATH,
     POI_GLYPHS,
     squircle,
+    star,
   } from "@jetlag/map";
 
   interface Props {
@@ -108,6 +109,42 @@
       stroke-width={levelWidth[symbol.level]}
       stroke-dasharray={levelDash[symbol.level]}
     />
+  {:else if symbol.kind === "diagram"}
+    <defs>
+      <pattern id="{uid}-no" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="6" height="6" class="diagram no" />
+        <path d="M0 0v6" class="pattern-line no" />
+      </pattern>
+      <pattern id="{uid}-hotter" width="10" height="10" patternUnits="userSpaceOnUse">
+        <rect width="10" height="10" class="diagram hotter" />
+        <path d="M2 6.5L5 3.5L8 6.5" class="pattern-line hotter" />
+      </pattern>
+      <pattern id="{uid}-colder" width="10" height="10" patternUnits="userSpaceOnUse">
+        <rect width="10" height="10" class="diagram colder" />
+        <path d="M2 3.5L5 6.5L8 3.5" class="pattern-line colder" />
+      </pattern>
+    </defs>
+    {#if symbol.outcome === "no" || symbol.outcome === "hotter" || symbol.outcome === "colder"}
+      <rect x="3" y="7" width="26" height="18" rx="2" fill="url(#{uid}-{symbol.outcome})" class="diagram-edge" />
+    {:else}
+      <rect x="3" y="7" width="26" height="18" rx="2" class={["diagram", symbol.outcome, "diagram-edge"]} />
+    {/if}
+  {:else if symbol.kind === "askPoint"}
+    <path d={star(12.5, 5.4)} class={["ask", symbol.end && "end"]} />
+  {:else if symbol.kind === "feature"}
+    <circle cx="16" cy="16" r="5" class="feature" />
+  {:else if symbol.kind === "radius"}
+    <path d="M2 16h28" class="radius" />
+  {:else if symbol.kind === "eliminated"}
+    <defs>
+      <pattern id="{uid}-cut" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="6" height="6" class="cut-bg" />
+        <path d="M0 0v6" class="cut-line" />
+      </pattern>
+    </defs>
+    <rect x="3" y="7" width="26" height="18" rx="2" fill="url(#{uid}-cut)" />
+  {:else if symbol.kind === "candidate"}
+    <rect x="4" y="8" width="24" height="16" rx="3" class="candidate-edge" />
   {:else if symbol.kind === "line" && mode !== undefined}
     <path d="M2 16h28" class="casing" stroke-width={mode.width + 2.5} />
     <path
@@ -313,6 +350,96 @@
   .division {
     fill: none;
     stroke: color-mix(in srgb, var(--wp-map-base-label-text) 75%, var(--wp-map-base-land));
+  }
+
+  .diagram.yes {
+    fill: var(--wp-map-diagram-yes);
+  }
+
+  .diagram.no {
+    fill: var(--wp-map-eliminated-fill);
+  }
+
+  .diagram.hotter {
+    fill: var(--wp-map-diagram-hotter);
+  }
+
+  .diagram.colder {
+    fill: var(--wp-map-diagram-colder);
+  }
+
+  .diagram.tentacleHit {
+    fill: var(--wp-map-diagram-tentacle-hit);
+  }
+
+  .diagram.tentacleOther {
+    fill: var(--wp-map-diagram-tentacle-other);
+  }
+
+  .diagram-edge {
+    stroke: var(--wp-map-diagram-radius);
+    stroke-width: 1.25;
+    stroke-opacity: 0.6;
+  }
+
+  .pattern-line {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .pattern-line.no {
+    stroke: var(--wp-map-eliminated-hatch);
+    stroke-width: 1;
+  }
+
+  .pattern-line.hotter {
+    stroke: color-mix(in srgb, var(--wp-map-diagram-hotter) 85%, transparent);
+  }
+
+  .pattern-line.colder {
+    stroke: color-mix(in srgb, var(--wp-map-diagram-colder) 85%, transparent);
+  }
+
+  .ask {
+    fill: var(--wp-map-diagram-ask-point);
+    stroke: var(--wp-map-diagram-ask-point);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  .ask.end {
+    fill: var(--wp-map-base-label-halo);
+    stroke-width: 2;
+  }
+
+  .feature {
+    fill: var(--wp-map-diagram-feature);
+    stroke: var(--wp-map-base-label-halo);
+    stroke-width: 1.5;
+  }
+
+  .radius {
+    fill: none;
+    stroke: var(--wp-map-diagram-radius);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+  }
+
+  .cut-bg {
+    fill: var(--wp-map-eliminated-fill);
+  }
+
+  .cut-line {
+    stroke: var(--wp-map-eliminated-hatch);
+    stroke-width: 1;
+  }
+
+  .candidate-edge {
+    fill: none;
+    stroke: var(--wp-map-candidate-edge);
+    stroke-width: 1.5;
   }
 
   .casing {

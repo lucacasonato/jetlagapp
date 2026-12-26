@@ -21,6 +21,12 @@ export function layerSymbol(id: MapLayerId): LegendSymbol {
       return { kind: "line", mode: "rail", color: "" };
     case "metroLines":
       return { kind: "line", mode: "metro", color: "" };
+    case "questions":
+      return { kind: "diagram", outcome: "no" };
+    case "eliminated":
+      return { kind: "eliminated" };
+    case "candidates":
+      return { kind: "candidate" };
     case "border":
       return { kind: "border" };
     case "exclusions":

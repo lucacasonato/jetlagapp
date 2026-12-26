@@ -3,7 +3,7 @@
 // Role is a shape as well as a colour: seekers are discs, hiders are rounded
 // squares, so the two read apart in greyscale (04 §3.8, DS4).
 
-import { fade, mix } from "./colour.ts";
+import { fade, mix, withAlpha } from "./colour.ts";
 import { IMAGE_RATIO } from "./layers.ts";
 import type { MapPalette } from "./palette.ts";
 import { playerIconName, type PlayerRole } from "./players.ts";
@@ -18,6 +18,7 @@ import {
   POI_GLYPHS,
   SHAPE_BOX,
   squircle,
+  star,
 } from "./shapes.ts";
 import { STALENESS_TIERS, type StalenessTier } from "./staleness.ts";
 
@@ -223,7 +224,12 @@ function drawHatch(p: MapPalette): MapImage {
 }
 
 /** The age chip: a rounded rectangle that stretches with its text. */
-function drawChip(p: MapPalette): MapImage {
+function drawChip(
+  p: MapPalette,
+  name = "chip",
+  fill = p.base.label.halo,
+  edge = fade(p.base.label.text, 0.45),
+): MapImage {
   const w = 24;
   const h = 14;
   const [ctx, el] = canvas(w);
@@ -232,9 +238,9 @@ function drawChip(p: MapPalette): MapImage {
   const path = `M${r} 0H${w - r}A${r} ${r} 0 0 1 ${
     w - r
   } ${h}H${r}A${r} ${r} 0 0 1 ${r} 0Z`;
-  ctx.fillStyle = p.base.label.halo;
+  ctx.fillStyle = fill;
   ctx.fill(new Path2D(path));
-  ctx.strokeStyle = fade(p.base.label.text, 0.45);
+  ctx.strokeStyle = edge;
   ctx.lineWidth = 1;
   ctx.stroke(new Path2D(path));
   const full = capture(el);
@@ -246,7 +252,7 @@ function drawChip(p: MapPalette): MapImage {
   );
   const px = (n: number) => Math.round(n * IMAGE_RATIO);
   return {
-    name: "chip",
+    name,
     image,
     stretch: {
       stretchX: [[px(r), px(w - r)]],
@@ -256,9 +262,100 @@ function drawChip(p: MapPalette): MapImage {
   };
 }
 
+/** Diagonal lines across a tile of `size` css pixels, over a flat `ground`. */
+function hatchTile(
+  name: string,
+  size: number,
+  ground: string | undefined,
+  line: string,
+  width: number,
+): MapImage {
+  const [ctx, el] = canvas(size);
+  if (ground !== undefined) {
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, size, size);
+  }
+  ctx.strokeStyle = line;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  for (const offset of [-size, 0, size]) {
+    ctx.moveTo(offset, size);
+    ctx.lineTo(offset + size, 0);
+  }
+  ctx.stroke();
+  return { name, image: capture(el) };
+}
+
+/** One chevron per tile, pointing up or down: the thermometer's two sides. */
+function chevronTile(
+  name: string,
+  direction: "up" | "down",
+  ground: string,
+  line: string,
+): MapImage {
+  const size = 12;
+  const [ctx, el] = canvas(size);
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const [near, far] = direction === "up" ? [7.5, 4.5] : [4.5, 7.5];
+  ctx.beginPath();
+  ctx.moveTo(3.5, near);
+  ctx.lineTo(6, far);
+  ctx.lineTo(8.5, near);
+  ctx.stroke();
+  return { name, image: capture(el) };
+}
+
+/** The seekers' ask point: a filled star, or an outlined one for an end point. */
+function drawStar(p: MapPalette, outline: boolean): MapImage {
+  const [ctx, el] = canvas(SHAPE_BOX);
+  const path = new Path2D(star(12.5, 5.4));
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = fade(p.base.label.halo, 0.9);
+  ctx.lineWidth = 5;
+  ctx.stroke(path);
+  ctx.fillStyle = outline ? p.base.label.halo : p.diagram.askPoint;
+  ctx.fill(path);
+  ctx.strokeStyle = p.diagram.askPoint;
+  ctx.lineWidth = outline ? 2 : 1.5;
+  ctx.stroke(path);
+  return {
+    name: outline ? "diagram:askEnd" : "diagram:ask",
+    image: capture(el),
+  };
+}
+
+/** The diagram's patterns and stars, and the elimination hatch. */
+function drawOverlayImages(p: MapPalette): MapImage[] {
+  const d = p.diagram;
+  return [
+    hatchTile("eliminated-hatch", 8, undefined, p.eliminated.hatch, 1),
+    // The "no" side is what the question rules out: the mask's own look.
+    hatchTile("diagram:no", 8, p.eliminated.fill, p.eliminated.hatch, 1),
+    chevronTile("diagram:hotter", "up", d.hotter, withAlpha(d.hotter, 0.55)),
+    chevronTile("diagram:colder", "down", d.colder, withAlpha(d.colder, 0.55)),
+    drawStar(p, false),
+    drawStar(p, true),
+  ];
+}
+
 /** The names of the images `drawImages` makes, without drawing them. */
 export function imageNames(): string[] {
-  const names: string[] = ["hatch", "chip"];
+  const names: string[] = [
+    "hatch",
+    "chip",
+    "diagram:label",
+    "eliminated-hatch",
+    "diagram:no",
+    "diagram:hotter",
+    "diagram:colder",
+    "diagram:ask",
+    "diagram:askEnd",
+  ];
   for (const state of STATION_STATES) names.push(`station:${state}`);
   for (const role of ["seeker", "hider"] as const) {
     for (const tier of STALENESS_TIERS) {
@@ -290,6 +387,16 @@ export function drawImages(palette: MapPalette): MapImage[] {
     const poi = drawPoi(palette, key);
     if (poi !== undefined) out.push(poi);
   }
-  out.push(drawHatch(palette), drawChip(palette));
+  out.push(
+    drawHatch(palette),
+    drawChip(palette),
+    drawChip(
+      palette,
+      "diagram:label",
+      palette.diagram.labelHalo,
+      palette.diagram.label,
+    ),
+    ...drawOverlayImages(palette),
+  );
   return out;
 }

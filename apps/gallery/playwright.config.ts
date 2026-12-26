@@ -16,6 +16,9 @@ const CORE = /@core|interaction\.spec/;
 // land in one shard of the generic jobs. They have projects of their own
 // (`chromium-map`, `webkit-map`), and CI gives them jobs of their own.
 const MAP = /map\.interaction\.spec/;
+// The overlay tests (DS-10b) are map tests too, and have the same projects
+// with a name of their own, so the jobs of the DS-10a tests keep their time.
+const OVERLAYS = /map-overlays\.interaction\.spec/;
 
 // The suites run against the static Storybook build (`pnpm build`), served
 // by e2e/serve.ts, so what is tested is what is deployed.
@@ -54,12 +57,17 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: MAP,
+      testIgnore: [MAP, OVERLAYS],
     },
     {
       name: "chromium-map",
       use: { ...devices["Desktop Chrome"] },
       testMatch: MAP,
+    },
+    {
+      name: "chromium-overlays",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: OVERLAYS,
     },
     // WebKit and Firefox take the interaction tests and only the core
     // variants of each story (tagged @core in visual.spec.ts). Axe runs on
@@ -68,12 +76,17 @@ export default defineConfig({
       name: "webkit",
       use: { ...devices["Desktop Safari"] },
       grep: CORE,
-      testIgnore: [/a11y\.spec/, MAP],
+      testIgnore: [/a11y\.spec/, MAP, OVERLAYS],
     },
     {
       name: "webkit-map",
       use: { ...devices["Desktop Safari"] },
       testMatch: MAP,
+    },
+    {
+      name: "webkit-overlays",
+      use: { ...devices["Desktop Safari"] },
+      testMatch: OVERLAYS,
     },
     {
       name: "firefox",

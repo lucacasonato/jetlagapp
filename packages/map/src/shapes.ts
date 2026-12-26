@@ -51,6 +51,19 @@ export function squircle(half: number, radius: number): string {
   }A${radius} ${radius} 0 0 1 ${x0 + radius} ${x0}Z`;
 }
 
+/** A five-pointed star around the box centre: where the seekers asked. */
+export function star(outer: number, inner: number): string {
+  const c = SHAPE_BOX / 2;
+  const f = (n: number) => Math.round(n * 100) / 100;
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = Math.PI * i / 5;
+    pts.push(`${f(c + Math.sin(a) * r)} ${f(c - Math.cos(a) * r)}`);
+  }
+  return `M${pts.join("L")}Z`;
+}
+
 /** A wedge pointing up from the box centre: the heading cone. */
 export function cone(radius: number, halfAngleDeg: number): string {
   const c = SHAPE_BOX / 2;

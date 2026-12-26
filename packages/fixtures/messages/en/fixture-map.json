@@ -14,5 +14,15 @@
   "fixture.map.following": "Following is on",
   "fixture.map.notFollowing": "Following is off",
   "fixture.map.tapped": "You tapped {$kind} {$id}",
-  "fixture.map.tapNone": "Tap a marker on the map"
+  "fixture.map.tapNone": "Tap a marker on the map",
+  "fixture.map.question.preview": "Show the preview",
+  "fixture.map.question.result": "Show the result",
+  "fixture.map.question.next": "Ask the next question",
+  "fixture.map.question.again": "Start again",
+  "fixture.map.question.radar": "Radar: a circle of {$radius :jl:distance} around the seekers. The hider is inside it.",
+  "fixture.map.question.thermometer": "Thermometer: the line halfway between the start and the end. The hider is on the end's side, so hotter.",
+  "fixture.map.question.voronoi": "Matching: the area whose nearest museum is the seekers' nearest museum. The hider is inside it.",
+  "fixture.map.question.measuring": "Measuring: the area within the seekers' distance of a park. The hider is inside it, so closer.",
+  "fixture.map.question.tentacle": "Tentacles: the region of one museum within {$radius :jl:distance} of the seekers. The hider is in it.",
+  "fixture.map.question.divisionMatch": "Matching: the seekers' own neighbourhood. The hider is in it too."
 }

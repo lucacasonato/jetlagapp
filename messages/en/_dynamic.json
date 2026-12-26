@@ -6,5 +6,6 @@
   "maps.legend.*",
   "maps.player.label.*",
   "maps.summary.zone.*",
-  "maps.controls.*"
+  "maps.controls.*",
+  "maps.diagram.label.*"
 ]
