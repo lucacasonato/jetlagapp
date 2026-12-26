@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { solvePow } from "@jetlag/api";
+import { solvePow } from "@jetlag/api/pow";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { gameView, sendIntent, sessionOf } from "./accounts.ts";
 import { SimClockClient } from "./clock.ts";

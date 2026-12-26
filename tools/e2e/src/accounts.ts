@@ -6,7 +6,7 @@
 // access token.
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { solvePow } from "@jetlag/api";
+import { solvePow } from "@jetlag/api/pow";
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import type { E2eEnv } from "./env.ts";
 import { SimClockClient } from "./clock.ts";
