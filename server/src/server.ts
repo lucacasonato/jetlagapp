@@ -182,9 +182,8 @@ export function createApp(options: AppOptions): App {
       // Tests and the bare app use memory. `startServer` passes the SQLite
       // store, and sweeps it and the error store (`jobs/sweeper.ts`).
       idempotency: new MemoryIdempotencyStore(),
-      // TODO(PLAT-11): run `symbolicatePending()` on a schedule (the
-      // media-worker job in 05 §9.4). Until then stacks resolve when an admin
-      // opens a fingerprint.
+      // `startServer` passes a store with a symbolicator and sweeps it
+      // (`jobs/sweeper.ts`). Here stacks resolve when an admin opens one.
       errors: new ErrorTelemetry({
         clock,
         logger,

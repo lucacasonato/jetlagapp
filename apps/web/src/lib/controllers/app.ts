@@ -122,7 +122,6 @@ async function build(): Promise<App> {
   if (native) {
     const started = await startNative({
       manifestUrl: `${base}/v1/app/bundle`,
-      channel: config.channel,
     });
     // The shell did not answer hello: `ready()` was not called, so the plugin
     // rolls back to the built-in bundle by itself.

@@ -71,6 +71,8 @@ export const zChannelEntry = z.object({
     newFingerprints: z.int(),
     events: z.int(),
     firstWindowEvents: z.int(),
+    /** Sessions of the bundle in the last hour. */
+    sessions: z.int(),
   }).optional(),
 });
 export type ChannelEntryWire = z.infer<typeof zChannelEntry>;

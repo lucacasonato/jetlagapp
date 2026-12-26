@@ -15,7 +15,6 @@
 //                           and `pnpm preview` proxy `/v1` to the local api).
 //   JETLAG_BUCKET_ORIGINS   comma separated bucket origins, for the CSP.
 //   JETLAG_BUNDLE_ID        names the build (source maps, error reports).
-//   JETLAG_CHANNEL          live-update channel, default `internal`.
 //
 // The Content Security Policy itself is written into the fallback page by
 // SvelteKit from the same variables (`vite.config.ts`).

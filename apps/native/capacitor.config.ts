@@ -24,6 +24,25 @@ function livePublicKey(): string {
   return readFileSync(existsSync(dev) ? dev : committed, "utf8");
 }
 
+/** The channels the api knows (`BUNDLE_CHANNELS` in `@jetlag/api`). */
+const CHANNELS = ["production", "beta", "internal"] as const;
+
+/**
+ * The live-update channel this binary follows, from `JETLAG_CHANNEL` at
+ * `cap sync` time (the store and TestFlight lanes set it). The web bundle does
+ * not know it: a bundle that moves from `beta` to `production` follows each
+ * binary's own channel. Defaults to `internal`, which is what local builds use.
+ */
+export function updateChannel(env: string | undefined): string {
+  if (env === undefined || env === "") return "internal";
+  if (!(CHANNELS as readonly string[]).includes(env)) {
+    throw new Error(
+      `JETLAG_CHANNEL must be one of ${CHANNELS.join(", ")}, not "${env}"`,
+    );
+  }
+  return env;
+}
+
 /** The plugin takes the key as one line, without the line breaks. */
 export const oneLinePem = (pem: string): string =>
   pem.trim().split(/\r?\n/).join("");
@@ -53,6 +72,9 @@ const config: CapacitorConfig = {
       // Self-hosted: no Capawesome Cloud app id, no automatic updates. The web
       // layer asks our manifest endpoint and calls `downloadBundle` itself.
       autoUpdateStrategy: "none",
+      // The channel the web layer asks the manifest for. It reads it back with
+      // `getChannel()`, so it is a property of the binary (see `updateChannel`).
+      defaultChannel: updateChannel(process.env["JETLAG_CHANNEL"]),
       // Without `ready()` inside this time the plugin resets to the built-in
       // bundle. The web layer deletes old bundles itself instead of using
       // `autoDeleteBundles`, which would remove the last good bundle that a

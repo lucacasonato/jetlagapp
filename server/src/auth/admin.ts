@@ -136,6 +136,16 @@ export class AdminService {
     return row === undefined ? [] : parseScopes(row.scopes_json);
   }
 
+  /** The users who are active admins with this scope. */
+  userIdsWith(scope: AdminScope): string[] {
+    const rows = this.#db.prepare(
+      "SELECT user_id, scopes_json FROM admin_users WHERE disabled_at IS NULL",
+    ).all() as { user_id: string; scopes_json: string }[];
+    return rows
+      .filter((row) => parseScopes(row.scopes_json).includes(scope))
+      .map((row) => row.user_id);
+  }
+
   // --- roles, for the operator ---
 
   /**

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { ALL_CAPABILITIES, NATIVE_PLUGIN_NAME } from "@jetlag/bridge";
 import { describe, expect, it } from "vitest";
-import config, { oneLinePem } from "../capacitor.config.ts";
+import config, { oneLinePem, updateChannel } from "../capacitor.config.ts";
 
 const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
@@ -20,6 +20,23 @@ describe("live updates (05 §1.5)", () => {
     // `autoDeleteBundles` would delete the last good bundle inside `ready()`,
     // before a rollback can restore it. The web layer cleans up instead.
     expect(liveUpdate["autoDeleteBundles"]).toBeUndefined();
+  });
+
+  it("follows the channel the binary was built for, not the bundle's", () => {
+    expect(updateChannel(undefined)).toBe("internal");
+    expect(updateChannel("")).toBe("internal");
+    for (const channel of ["production", "beta", "internal"]) {
+      expect(updateChannel(channel)).toBe(channel);
+    }
+    expect(() => updateChannel("prod")).toThrow("JETLAG_CHANNEL");
+    // The same list as the api's.
+    expect(
+      readFileSync(
+        new URL("../../../packages/api/src/bundle.ts", import.meta.url),
+        "utf8",
+      ),
+    ).toContain('BUNDLE_CHANNELS = ["production", "beta", "internal"]');
+    expect(typeof liveUpdate["defaultChannel"]).toBe("string");
   });
 
   it("verifies bundles with an RSA public key on one line", () => {
