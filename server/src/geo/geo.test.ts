@@ -178,6 +178,21 @@ Deno.test("concurrent first acquires load the version once", async () => {
   for (const l of [a, b, c]) l.release();
 });
 
+Deno.test("games on one version release their leases one by one and back to back", async () => {
+  const { maps } = await setup();
+  const first = await maps.acquire(MAP_ID);
+  const second = await maps.acquire(MAP_ID);
+  assertEquals(maps.holds(MAP_ID), 2);
+  first.release();
+  first.release();
+  assertEquals(maps.holds(MAP_ID), 1);
+  second.release();
+  assertEquals(maps.holds(MAP_ID), 0);
+  const third = await maps.acquire(MAP_ID);
+  assertEquals(maps.holds(MAP_ID), 1);
+  third.release();
+});
+
 Deno.test("an unknown or malformed version id is not found", async () => {
   const { maps } = await setup();
   for (const id of [`mv_${"e".repeat(64)}`, "../x", "mv_short"]) {

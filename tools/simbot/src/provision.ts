@@ -23,7 +23,7 @@ export interface Provisioned {
 
 /**
  * Gives every user the base game and publishes Monaco, owned by the first
- * user. Safe to repeat.
+ * user and unlisted so every user's games can pin it. Safe to repeat.
  */
 export async function provision(options: {
   db: DatabaseSync;
@@ -52,8 +52,14 @@ export async function provision(options: {
   if (owner === undefined) throw new RangeError("no users to provision");
   db.prepare(
     `INSERT OR IGNORE INTO player_maps (id, owner_user_id, title, visibility, created_at)
-     VALUES (?, ?, 'Monaco', 'private', ?)`,
+     VALUES (?, ?, 'Monaco', 'unlisted', ?)`,
   ).run(`map_${mapVersionId}`, owner, instantToDb(now));
+  // Every game brings new users, and a private map is only usable by its
+  // owner (the first user of the first game). A stack provisioned before
+  // this stays private, so make it usable for all.
+  db.prepare(
+    "UPDATE player_maps SET visibility = 'unlisted' WHERE id = ?",
+  ).run(`map_${mapVersionId}`);
   db.prepare(
     `INSERT OR IGNORE INTO player_map_versions (id, map_id, version, definition_json, status)
      VALUES (?, ?, 1, '{}', 'ready')`,
