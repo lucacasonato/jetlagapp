@@ -1,5 +1,12 @@
 // The props the game views take (V2-17). The controllers build these from the
 // game's snapshot; the views know nothing of where they come from.
+import type {
+  CardPlayability,
+  CardView,
+  HandLimit,
+  PowerupChoice,
+  PowerupEffect,
+} from "@jetlag/ui";
 import type { Station } from "../lib/station-list.ts";
 
 export type { Station };
@@ -67,4 +74,51 @@ export interface EndStateView {
     | undefined;
   readonly disputes: number;
   readonly settling: boolean;
+}
+
+/** The hider's hand as the hand views show it. */
+export interface HandPanelView {
+  readonly cards: readonly CardView[];
+  readonly limit: HandLimit;
+  readonly playability: Readonly<Record<string, CardPlayability>>;
+  /** Cards in the discard pile. */
+  readonly discarded: number;
+}
+
+/** A draw offer as the picker shows it. */
+export interface OfferPanelView {
+  readonly id: string;
+  readonly drawn: readonly CardView[];
+  readonly keep: number;
+  readonly mode: "normal" | "keepAll";
+  readonly round?: { readonly index: number; readonly total: number };
+  readonly pickBy?: Temporal.Instant;
+  readonly handCount: number;
+}
+
+/** The Move window as the Map tab shows it. */
+export interface MovePanelView {
+  readonly timer: TimerView;
+  /** The station the hider left, named. Public from the start of the window. */
+  readonly original: string | undefined;
+  /** The new station the hider declared, named. Hider only. */
+  readonly declared: string | undefined;
+}
+
+/** What a copy by Duplicate needs after the card to copy is chosen. */
+export interface CopyPlanView {
+  readonly effect: PowerupEffect;
+  readonly choice?: PowerupChoice | undefined;
+  readonly moveWindow?: Temporal.Duration | undefined;
+}
+
+/** What the play sheet needs for one card of the hand. */
+export interface PlayPlanView {
+  readonly cardId: string;
+  readonly effect: PowerupEffect;
+  readonly card: CardView;
+  readonly hand: readonly CardView[];
+  readonly choice?: PowerupChoice | undefined;
+  readonly moveWindow?: Temporal.Duration | undefined;
+  readonly copies?: Readonly<Record<string, CopyPlanView>> | undefined;
 }

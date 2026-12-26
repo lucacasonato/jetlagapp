@@ -29,9 +29,16 @@ export function teamSizes(count: number): [number, number] {
   return [first, count - first];
 }
 
+export interface DeckEntry {
+  defId: string;
+  count: number;
+}
+
 export async function openLobby(
   bots: readonly Bot[],
   mapVersionId: string,
+  /** The room's deck. The default is `DECK`, one of each. */
+  deck: readonly DeckEntry[] = DECK.map((defId) => ({ defId, count: 1 })),
 ): Promise<Lobby> {
   const host = bots[0]!;
   const room = await host.createRoom({
@@ -40,7 +47,7 @@ export async function openLobby(
     size: "S",
     units: "metric",
     timeZone: zTimeZone.parse("Europe/Monaco"),
-    deck: { entries: DECK.map((defId) => ({ defId, count: 1 })) },
+    deck: { entries: deck.map((entry) => ({ ...entry })) },
     schedule: {
       days: [],
       hardOutAt: null,

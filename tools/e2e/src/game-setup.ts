@@ -7,8 +7,22 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { solvePow } from "@jetlag/api/pow";
-import { expect, type Locator, type Page } from "@playwright/test";
-import { gameView, sendIntent, sessionOf } from "./accounts.ts";
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import {
+  askAndAnswer,
+  gameView,
+  sendIntent,
+  type Session,
+  sessionOf,
+  signIn as apiSignIn,
+} from "./accounts.ts";
 import { SimClockClient } from "./clock.ts";
 import { e2eEnv } from "./env.ts";
 import { MailpitClient } from "./mailpit.ts";
@@ -54,10 +68,18 @@ function uuidv7(): string {
 /** A fresh address: every game of a suite has its own players. */
 export const newEmail = (): string => `${randomUUID()}@jetlag.test`;
 
-/** Two players, one team each, and the room started. */
-export async function seedGame(): Promise<
-  SeededGame & { hider: SeededPlayer; seeker: SeededPlayer }
-> {
+/**
+ * Two players, one team each, and the room started. `deck` sets the cards of
+ * the hider deck (`{ move: 1 }`), so a spec knows what a draw can show. Without
+ * it the deck is the bots' four curses.
+ */
+export async function seedGame(
+  options: {
+    deck?: Readonly<Record<string, number>>;
+    /** The two players' addresses, if the spec made the accounts first. */
+    emails?: readonly [string, string];
+  } = {},
+): Promise<SeededGame & { hider: SeededPlayer; seeker: SeededPlayer }> {
   const env = e2eEnv();
   const { stdout } = await run("deno", [
     "run",
@@ -76,10 +98,12 @@ export async function seedGame(): Promise<
     need("E2E_BLOB_DIR"),
     "--ca",
     need("E2E_TLS_CA"),
-    "--email",
-    newEmail(),
-    "--email",
-    newEmail(),
+    ...(options.emails ?? [newEmail(), newEmail()]).flatMap((
+      email,
+    ) => ["--email", email]),
+    ...Object.entries(options.deck ?? {}).flatMap((
+      [defId, count],
+    ) => ["--deck", `${defId}:${count}`]),
   ], { cwd: ROOT, maxBuffer: 10_000_000 });
   const line = stdout.trim().split("\n").at(-1) ?? "";
   const seeded = JSON.parse(line) as SeededGame & { failures: unknown[] };
@@ -203,19 +227,38 @@ export interface DeviceLook {
   deviceScaleFactor: number;
 }
 
+/** Contexts a spec opened with `openGame` or `seekingTable`, until `closeContexts`. */
+const opened: BrowserContext[] = [];
+
+/**
+ * Closes every context the helpers opened. A context a spec makes itself is
+ * not closed with the test, and a page left open keeps reconnecting while the
+ * sim clock jumps, which slows the tests after it. Call it in `afterEach`.
+ */
+export async function closeContexts(): Promise<void> {
+  for (const context of opened.splice(0)) await context.close();
+}
+
 /**
  * Opens the game in a fresh context of the same browser, signed in as the
- * player with `email`. A `position` gives the context a geolocation.
+ * player with `email`. A `position` gives the context a geolocation. The
+ * context closes with `closeContexts`.
  */
 export async function openGame(
-  browser: import("@playwright/test").Browser,
+  browser: Browser,
   email: string,
   gameId: string,
-  options: { position?: Position; look?: DeviceLook } = {},
+  options: {
+    position?: Position;
+    look?: DeviceLook;
+    /** More options of the browser context, such as a viewport. */
+    context?: BrowserContextOptions;
+  } = {},
 ): Promise<Page> {
   const env = e2eEnv();
   const context = await browser.newContext({
     ignoreHTTPSErrors: true,
+    ...options.context,
     ...(options.look === undefined ? {} : {
       userAgent: options.look.userAgent,
       deviceScaleFactor: options.look.deviceScaleFactor,
@@ -226,6 +269,7 @@ export async function openGame(
       geolocation: options.position,
     }),
   });
+  opened.push(context);
   const page = await context.newPage();
   // What the page reports as wrong ends up in the run's log.
   page.on("console", (m) => {
@@ -261,7 +305,7 @@ const HIDER_AT = { lat: 43.7384, lon: 7.4246, accuracyM: 10 };
  * gives the seeker's browser a geolocation; a `look` goes to both browsers.
  */
 export async function playUntilSeeking(
-  browser: import("@playwright/test").Browser,
+  browser: Browser,
   options: { position?: Position; look?: DeviceLook } = {},
 ) {
   const clock = new SimClockClient(e2eEnv().apiUrl);
@@ -357,4 +401,134 @@ export async function holdConfirm(wrapper: Locator): Promise<void> {
   await button.focus();
   await button.press("Enter");
   await wrapper.getByRole("group").getByRole("button").first().click();
+}
+
+/** Everything the page keeps on this device: IndexedDB, local and session storage. */
+export async function storedText(page: Page): Promise<string> {
+  return await page.evaluate(async () => {
+    const parts: string[] = [];
+    for (const area of [localStorage, sessionStorage]) {
+      for (let i = 0; i < area.length; i++) {
+        const key = area.key(i)!;
+        parts.push(key, area.getItem(key) ?? "");
+      }
+    }
+    const databases = await indexedDB.databases();
+    for (const info of databases) {
+      if (info.name === undefined) continue;
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(info.name!);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      for (const name of Array.from(db.objectStoreNames)) {
+        const rows = await new Promise<unknown[]>((resolve, reject) => {
+          const request = db.transaction(name).objectStore(name).getAll();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        parts.push(JSON.stringify(rows));
+      }
+      db.close();
+    }
+    return parts.join("\n");
+  });
+}
+
+/** Radar questions of the smallest size. Each one is a draw 2, keep 1. */
+const RADARS = [
+  "radar.r1",
+  "radar.r2",
+  "radar.r3",
+  "radar.r4",
+  "radar.r5",
+  "radar.r6",
+  "radar.r7",
+  "radar.r8",
+  "radar.r9",
+];
+
+export interface Table {
+  hider: Page;
+  seeker: Page;
+  /** The station the hider declared. */
+  station: string;
+  /** The seekers ask the question at `index` (0 to 8) and the hider answers it. */
+  ask(index: number): Promise<void>;
+}
+
+/** An account's api session in a context of its own. */
+async function apiSession(
+  browser: Browser,
+  email: string,
+): Promise<Session> {
+  const env = e2eEnv();
+  const context: BrowserContext = await browser.newContext({
+    ignoreHTTPSErrors: true,
+  });
+  opened.push(context);
+  return await apiSignIn(
+    context,
+    env,
+    new MailpitClient(env.mailpitUrl),
+    "Player",
+    email,
+  );
+}
+
+/**
+ * A game in the seeking phase: a hider and a seeker with a page each, a deck of
+ * `deck` (so a draw shows what a spec expects) and the hider's station
+ * declared. Questions are asked and answered by the api (`table.ask`) until the
+ * question screens (SCR-10) exist; what the hider does with the cards is on
+ * screen.
+ */
+export async function seekingTable(
+  browser: Browser,
+  deck: Readonly<Record<string, number>>,
+  options: { context?: BrowserContextOptions } = {},
+): Promise<Table> {
+  const env = e2eEnv();
+  const clock = new SimClockClient(env.apiUrl);
+  // The sign-in routes are rate limited on the sim clock, and each player
+  // signs in three times: for the api calls, for the bots and for the page.
+  await clock.advance("PT1H");
+  const emails = [newEmail(), newEmail()] as const;
+  const sessions = new Map<string, Session>();
+  for (const email of emails) {
+    sessions.set(email, await apiSession(browser, email));
+  }
+  const game = await seedGame({ deck, emails });
+  const hiderApi = sessions.get(game.hider.email)!;
+  const seekerApi = sessions.get(game.seeker.email)!;
+  const hider = await openGame(browser, game.hider.email, game.gameId, options);
+  const seeker = await openGame(
+    browser,
+    game.seeker.email,
+    game.gameId,
+    options,
+  );
+
+  await hider.getByTestId("start-hiding").getByRole("button").click();
+  await expect(hider.getByTestId("hiding-countdown")).toBeVisible();
+  const first = hider.getByTestId("station-picker").getByRole("radio").first();
+  await expect(first).toBeVisible();
+  const station =
+    (await first.evaluate((el) =>
+      (el as HTMLInputElement).labels?.[0]?.textContent ?? ""
+    )).trim();
+  await first.check();
+  await hider.getByTestId("declare-station").getByRole("button").click();
+  await expect(hider.getByTestId("declared-station")).toContainText(station);
+  await clock.advance("PT30M");
+  await expect(hider.getByTestId("seeking-panel")).toBeVisible();
+  await expect(seeker.getByTestId("seeking-panel")).toBeVisible();
+
+  return {
+    hider,
+    seeker,
+    station,
+    ask: (index) =>
+      askAndAnswer(seekerApi, hiderApi, game.gameId, clock, RADARS[index]!),
+  };
 }

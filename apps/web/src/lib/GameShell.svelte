@@ -34,6 +34,7 @@
     type ThirdTab,
     thirdTabOf,
   } from "./screens.ts";
+  import HandOverlays from "./HandOverlays.svelte";
   import GameStateFrame from "../views/GameStateFrame.svelte";
 
   interface Props {
@@ -146,6 +147,7 @@
         />
       {:else}
         {@render children()}
+        <HandOverlays />
       {/if}
     </Boundary>
   </StackHost>

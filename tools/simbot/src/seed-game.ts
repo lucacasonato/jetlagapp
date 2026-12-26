@@ -6,7 +6,11 @@
 //
 //   deno run --allow-net --allow-read --allow-write --allow-env \
 //     tools/simbot/src/seed-game.ts --api <url> --mailpit <url> --data <dir> \
-//     --blobs <dir> --ca <rootCA.pem> --email a@x --email b@x
+//     --blobs <dir> --ca <rootCA.pem> --email a@x --email b@x \
+//     [--deck <defId>:<count>]...
+//
+// `--deck` sets the room's deck (repeat it per card), so a browser suite knows
+// which cards the hider can draw. Without it the room has the bots' four curses.
 //
 // It prints one JSON line: the game, the order teams hide in, and which team
 // each email is on.
@@ -71,7 +75,16 @@ const { mapVersionId } = await stack.provision(bots.map((bot) => bot.userId));
     db.close();
   }
 }
-const lobby = await openLobby(bots, mapVersionId);
+const deck = (args.get("deck") ?? []).map((entry) => {
+  const [defId, count] = entry.split(":");
+  if (defId === undefined || count === undefined || !/^\d+$/.test(count)) {
+    throw new Error(`--deck wants <defId>:<count>, got ${entry}`);
+  }
+  return { defId, count: Number(count) };
+});
+const lobby = deck.length === 0
+  ? await openLobby(bots, mapVersionId)
+  : await openLobby(bots, mapVersionId, deck);
 
 console.log(JSON.stringify({
   gameId: lobby.gameId,

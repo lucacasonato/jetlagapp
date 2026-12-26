@@ -30,7 +30,8 @@ export type BannerPhase =
   | "betweenRuns"
   | "seeking"
   | "endGame"
-  | "paused";
+  | "paused"
+  | "move";
 
 /** A countdown on the game clock. A paused one carries what is left. */
 export interface GameTimer {
@@ -46,6 +47,14 @@ export interface RunClockView {
   readonly state: "notStarted" | "running" | "paused" | "stopped";
   readonly elapsed: Temporal.Duration;
   readonly runningSince?: Temporal.Instant | undefined;
+}
+
+/** An open Move window (G32, 03 §5.8). The original station is public. */
+export interface MoveView {
+  readonly originalStation: string;
+  readonly timer: GameTimer;
+  /** The new station the hider declared so far. Only the hider team's state has it. */
+  readonly declared: string | null;
 }
 
 export interface RunView {
@@ -66,6 +75,8 @@ export interface RunView {
   readonly station: string | null;
   readonly paused: boolean;
   readonly clock: RunClockView;
+  /** The Move window, while it is open. The seekers are frozen. */
+  readonly move?: MoveView | undefined;
 }
 
 export interface GameModel {
@@ -153,6 +164,38 @@ function hidingTimer(
   return { deadline: now.add(left), startedAt: timer.startedAt };
 }
 
+function moveOf(
+  state: PlayState,
+  run: RunRecord,
+  now: Temporal.Instant,
+): MoveView | undefined {
+  const move = run.move;
+  if (move === null) return undefined;
+  const left = remaining(
+    "move_window",
+    { startedAt: move.startedAt, duration: move.duration },
+    now,
+    exclusionsOf(state.game),
+  );
+  const clock = clockStateOf(state.game);
+  const frozen = clock !== null && clock !== "active";
+  const since = [...state.game.pauses, ...state.game.rests].map((p) =>
+    "pausedAt" in p ? p.pausedAt : p.startedAt
+  ).at(-1);
+  return {
+    originalStation: move.originalStation,
+    declared: move.declared,
+    timer: frozen
+      ? {
+        deadline: now.add(left),
+        startedAt: move.startedAt,
+        remainingAtPause: left,
+        pausedAt: since ?? now,
+      }
+      : { deadline: now.add(left), startedAt: move.startedAt },
+  };
+}
+
 function runClockOf(
   state: PlayState,
   run: RunRecord,
@@ -179,7 +222,9 @@ function runView(
   confirmed: boolean,
   count: number,
 ): RunView {
-  const stationOpen = run.phase === "seeking" && !confirmed;
+  // A Move window that ended without a station leaves the hider owing one.
+  const stationOpen = run.phase === "seeking" &&
+    (!confirmed || run.moveStationDue);
   const clock = clockStateOf(state.game);
   return {
     id: run.id,
@@ -189,13 +234,14 @@ function runView(
     hiderTeamId: run.hiderTeamId,
     hiding: hidingTimer(state, run, now),
     stationOpen,
-    confirmUntil: stationOpen && run.seekingStartedAt !== null
+    confirmUntil: stationOpen && !confirmed && run.seekingStartedAt !== null
       ? run.seekingStartedAt.add(DECLARE_STATION_GRACE)
       : undefined,
     zoneLocked: confirmed,
     station: run.station,
     paused: clock === "paused" || clock === "resting",
     clock: runClockOf(state, run, now),
+    move: moveOf(state, run, now),
   };
 }
 
@@ -222,6 +268,7 @@ function bannerFor(
   if (run === undefined) return "seeking";
   // The planning break of a later run is not the hiding period yet.
   if (run.phase === "planning" && run.index > 0) return "betweenRuns";
+  if (run.move !== null) return "move";
   if (run.phase === "hiding_period" || run.phase === "planning") {
     return "hidingPeriod";
   }

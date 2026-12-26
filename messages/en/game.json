@@ -93,6 +93,7 @@
   "game.roleBanner.phase.seeking": "Seeking",
   "game.roleBanner.phase.endGame": "End game",
   "game.roleBanner.phase.paused": "Paused",
+  "game.roleBanner.phase.move": "Move window",
   "game.roleBanner.run": "Run {$index :integer} of {$count :integer}",
   "game.roleBanner.private": "Seekers cannot see this",
   "game.roleBanner.label": "{$role}. {$phase}.",

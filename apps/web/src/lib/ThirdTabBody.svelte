@@ -8,6 +8,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { getGameRuntime } from "./game-runtime.ts";
+  import HandTab from "./HandTab.svelte";
   import QuestionsTab from "./QuestionsTab.svelte";
   import { fill, ref } from "./screens.ts";
   import ErrorFrame from "../views/ErrorFrame.svelte";
@@ -66,6 +67,8 @@
   {/if}
 {:else if tab === "hand" && run?.phase !== "seeking"}
   <TabNote body={ref("game.hand.emptyBeforeDraw")} />
+{:else if tab === "hand"}
+  <HandTab />
 {:else if tab === "questions" && run?.phase === "hiding_period"}
   <TabNote body={ref("game.questions.hiding")} />
 {:else if tab === "questions" && run?.stationOpen === true}
@@ -73,6 +76,5 @@
 {:else if tab === "questions"}
   <QuestionsTab />
 {:else}
-  <!-- TODO(SCR-12): the hand. -->
   <ScreenFrame body={ref("common.placeholder.body")} />
 {/if}

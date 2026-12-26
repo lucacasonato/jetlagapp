@@ -2,6 +2,7 @@
 // copy, follows it on the realtime client, folds this viewer's streams with the
 // rules, and hands the views a plain snapshot. It also sends the two intents
 // the hiding period needs. Views get the snapshot and callbacks, never this.
+import type { StreamItem } from "@jetlag/api/realtime";
 import {
   ApiProblemError,
   createRulesHost,
@@ -23,6 +24,18 @@ import {
 } from "@jetlag/rules";
 import type { ActiveItem } from "@jetlag/ui";
 import { ref } from "../screens.ts";
+import { cardViewOf } from "./cards.ts";
+import {
+  discardStatus,
+  HandActions,
+  type HandState,
+  IDLE_HAND,
+  keepStatus,
+  playFailure,
+  type PlayStatus,
+  type RevealView,
+} from "./hand-actions.ts";
+import { deriveHand, type HandView, type PlayPlan } from "./hand-model.ts";
 import {
   deriveGame,
   type GameModel,
@@ -110,6 +123,14 @@ export interface GameReady {
   readonly over: GameOverView | undefined;
   /** The game has ended, with a result or not. */
   readonly ended: boolean;
+  /** The hider team's hand. Never set for a seeker. */
+  readonly hand: HandView | undefined;
+  readonly handState: HandState;
+  /** The stations of an open Move window, named. */
+  readonly moveNames: {
+    readonly original: string | undefined;
+    readonly declared: string | undefined;
+  };
 }
 
 export type GameSnapshot =
@@ -155,9 +176,22 @@ export class GameController {
   #stopped = false;
   #sendingStart = false;
   #endKey: string | undefined;
+  #actions: HandActions;
+  #play: PlayStatus = { kind: "idle" };
+  /** Stream positions of direct draws that were here before the screen opened. */
+  #revealFrom: number | undefined;
+  #revealed = new Set<number>();
 
   constructor(options: GameControllerOptions) {
     this.#o = options;
+    this.#actions = new HandActions({
+      gameId: options.gameId,
+      outbox: () => this.#store?.outbox,
+      runId: () => {
+        const snapshot = this.#snapshot;
+        return snapshot.kind === "ready" ? snapshot.model.run?.id : undefined;
+      },
+    });
   }
 
   snapshot(): GameSnapshot {
@@ -203,7 +237,15 @@ export class GameController {
       this.#recompute();
       // The server's word for the role and the run, and the streams as of now.
       // Offline, the cached copy above is what there is.
-      void game.refreshFromView().catch((error: unknown) => {
+      void game.refreshFromView().then(() => {
+        // Draws that came in before this moment are history, not news.
+        this.#revealFrom = Math.max(
+          0,
+          ...game.items().filter((item) => item.type === "CardsDrawnDirect")
+            .map((item) => item.seq),
+        );
+        this.#recompute();
+      }, (error: unknown) => {
         console.error(error);
       });
     } catch (error) {
@@ -333,6 +375,18 @@ export class GameController {
     this.#recompute();
   }
 
+  // -- the hand --------------------------------------------------------------
+
+  /** Keeps the chosen cards of the open draw offer (G9). */
+  async keepCards(offerId: string, cardIds: readonly string[]): Promise<void> {
+    try {
+      await this.#actions.keep(offerId, cardIds);
+    } catch (error) {
+      console.error(error);
+    }
+    this.#recompute();
+  }
+
   /**
    * The events of a run as this viewer was sent them, for the timeline. A
    * stream's position is not the game's, so the events are put in time order
@@ -375,6 +429,74 @@ export class GameController {
         }),
         payload: reviveWire(item.data),
       }));
+
+  }
+
+  /** Tries a refused keep again. */
+  async retryKeep(offerId: string): Promise<void> {
+    try {
+      await this.#actions.retryKeep(offerId);
+    } catch (error) {
+      console.error(error);
+    }
+    this.#recompute();
+  }
+
+  /** Discards cards from the hand, on purpose or to get under the limit. */
+  async discardCards(cardIds: readonly string[]): Promise<void> {
+    try {
+      await this.#actions.discard(cardIds);
+    } catch (error) {
+      console.error(error);
+    }
+    this.#recompute();
+  }
+
+  /** The plan to play a card from the hand, if it can be played now. */
+  playPlan(cardId: string): PlayPlan | undefined {
+    const snapshot = this.#snapshot;
+    return snapshot.kind === "ready" ? snapshot.hand?.plans[cardId] : undefined;
+  }
+
+  /**
+   * Plays a card. `chosen` is what the play sheet collected; a copy whose
+   * original needs discards adds them in `discardIds`. The result says whether
+   * the server took it; a refusal is also in the snapshot until `dismissPlay`.
+   */
+  async playCard(
+    cardId: string,
+    chosen: readonly string[],
+    discardIds: readonly string[] = [],
+  ): Promise<boolean> {
+    const plan = this.playPlan(cardId);
+    if (plan === undefined) return false;
+    this.#play = { kind: "sending" };
+    this.#recompute();
+    try {
+      await this.#actions.play(plan, chosen, discardIds);
+      this.#play = { kind: "idle" };
+      this.#recompute();
+      return true;
+    } catch (error) {
+      this.#play = { kind: "failed", reason: playFailure(error) };
+      this.#recompute();
+      return false;
+    }
+  }
+
+  /** Forgets a refused play so the sheet can be used again. */
+  dismissPlay(): void {
+    if (this.#play.kind === "idle") return;
+    this.#play = { kind: "idle" };
+    this.#recompute();
+  }
+
+  /** The hider has seen the cards a powerup drew. */
+  acknowledgeReveal(id: string): void {
+    const seq = Number(id);
+    if (!Number.isFinite(seq)) return;
+    this.#revealed.add(seq);
+    this.#recompute();
   }
 
   /** Loads the station list once. */
@@ -475,11 +597,18 @@ export class GameController {
       ? undefined
       : this.#stationName(run.station);
     const { stations } = this;
-    // The hider names the declared station and picks from the list.
+    // The hider names the declared station and picks from the list. A Move
+    // window names the station the hider left, for both sides.
     if (
-      model.role === "hider" && stations.kind === "idle" &&
-      (run?.phase === "hiding_period" || run?.phase === "seeking")
+      stations.kind === "idle" &&
+      ((model.role === "hider" &&
+        (run?.phase === "hiding_period" || run?.phase === "seeking")) ||
+        run?.move !== undefined)
     ) queueMicrotask(() => this.loadStations());
+    const hand = model.role === "hider"
+      ? deriveHand(state, { size: facts.settings.size, clock: model.clock })
+      : undefined;
+    const offerId = hand?.offer?.id;
     this.#set({
       kind: "ready",
       model,
@@ -498,6 +627,21 @@ export class GameController {
         ),
       strip: stripOf(state, model, now, records),
       teams: facts.teams.map((t) => ({ id: t.id, name: t.name })),
+      hand,
+      handState: hand === undefined ? IDLE_HAND : {
+        keep: keepStatus(records, offerId),
+        discard: discardStatus(records),
+        play: this.#play,
+        reveal: this.#reveal(sync.items(), run?.id, facts.settings.size, hand),
+      },
+      moveNames: {
+        original: run?.move === undefined
+          ? undefined
+          : this.#stationName(run.move.originalStation),
+        declared: run?.move?.declared == null
+          ? undefined
+          : this.#stationName(run.move.declared),
+      },
       end: endViewOf(
         state,
         model.role,
@@ -541,6 +685,36 @@ export class GameController {
     void sync.refreshFromView().catch((error: unknown) => {
       console.error(error);
     });
+  }
+
+  /** The newest direct draw the hider has not seen, as cards. */
+  #reveal(
+    items: readonly StreamItem[],
+    runId: string | undefined,
+    size: RoomFacts["settings"]["size"],
+    hand: HandView,
+  ): RevealView | undefined {
+    const from = this.#revealFrom;
+    if (from === undefined || runId === undefined) return undefined;
+    const item = items.findLast((candidate) =>
+      candidate.type === "CardsDrawnDirect" && candidate.runId === runId &&
+      candidate.view === "full" && candidate.seq > from &&
+      !this.#revealed.has(candidate.seq)
+    );
+    if (item === undefined) return undefined;
+    const data = item.data as { cards?: { id: string; defId: string }[] };
+    const cards = (data.cards ?? []).flatMap((card) => {
+      const view = cardViewOf(
+        { id: card.id, defId: card.defId } as Parameters<typeof cardViewOf>[0],
+        size,
+      );
+      return view === undefined ? [] : [view];
+    });
+    return cards.length === 0 ? undefined : {
+      id: String(item.seq),
+      cards,
+      handCount: hand.cards.length,
+    };
   }
 
   get stations(): StationsState {
@@ -646,4 +820,4 @@ function stripOf(
   return items;
 }
 
-export type { GameModel };
+export type { GameModel, HandState, HandView, PlayPlan };

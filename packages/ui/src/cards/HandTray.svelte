@@ -18,6 +18,7 @@
     layout?: "carousel" | "grid" | "list";
     /** A collapsed strip at the bottom of hider screens, or the open hand. */
     display?: "docked" | "expanded";
+    showTitle?: boolean;
     size?: SizeName | undefined;
     /** Per card id. A card missing from it is shown as playable if it can be. */
     playability?: Readonly<Record<string, CardPlayability>>;

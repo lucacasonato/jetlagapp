@@ -72,6 +72,8 @@
      * the normal state and nothing is announced on the way down.
      */
     calm?: boolean;
+    /** The "Game time" caption under the digits. A screen that says it already can turn it off. */
+    showBasis?: boolean;
   }
 
   const {
@@ -95,6 +97,7 @@
     compact = false,
     showLabel = false,
     calm = false,
+    showBasis = true,
   }: Props = $props();
 
   const messages = getMessagesContext();
@@ -253,7 +256,9 @@
       {#if state === "paused" && pausedReason !== undefined}
         <Text msg={{ key: PAUSE_REASON_KEYS[pausedReason] }} role="caption" tone="inherit" />
       {/if}
-      <Text msg={{ key: BASIS_KEYS[effectiveBasis] }} role="caption" tone="inherit" />
+      {#if showBasis}
+        <Text msg={{ key: BASIS_KEYS[effectiveBasis] }} role="caption" tone="inherit" />
+      {/if}
       {#if !clock.online()}
         <span class="word">
           <Icon name="sync.cloudOff" size="sm" />

@@ -217,7 +217,6 @@
     flex-direction: column;
     gap: var(--wp-space-400);
     box-sizing: border-box;
-    padding: var(--wp-space-400);
   }
 
   .card {

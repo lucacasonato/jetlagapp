@@ -117,7 +117,8 @@
     min-block-size: 0;
   }
 
-  .wp-root[data-role="hider"] {
+  .wp-root[data-role="hider"],
+  :global([data-wp-layer][data-role="hider"]) {
     --wp-accent: var(--wp-sys-role-hider-accent);
     --wp-on-accent: var(--wp-sys-role-hider-on-accent);
     --wp-accent-container: var(--wp-sys-role-hider-container);
@@ -126,7 +127,8 @@
     --wp-on-accent-solid: var(--wp-sys-role-hider-on-solid);
   }
 
-  .wp-root[data-role="seeker"] {
+  .wp-root[data-role="seeker"],
+  :global([data-wp-layer][data-role="seeker"]) {
     --wp-accent: var(--wp-sys-role-seeker-accent);
     --wp-on-accent: var(--wp-sys-role-seeker-on-accent);
     --wp-accent-container: var(--wp-sys-role-seeker-container);
