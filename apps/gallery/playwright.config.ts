@@ -11,6 +11,11 @@ const PORT = EXPLICIT_PORT !== undefined ? Number(EXPLICIT_PORT) : 6100 +
     800;
 // The test titles are matched with their file name.
 const CORE = /@core|interaction\.spec/;
+// The map tests run real MapLibre in software GL, which takes seconds of CPU
+// per map. Sharding cuts the tests into runs of neighbours, so they would all
+// land in one shard of the generic jobs. They have projects of their own
+// (`chromium-map`, `webkit-map`), and CI gives them jobs of their own.
+const MAP = /map\.interaction\.spec/;
 
 // The suites run against the static Storybook build (`pnpm build`), served
 // by e2e/serve.ts, so what is tested is what is deployed.
@@ -46,7 +51,16 @@ export default defineConfig({
   },
   projects: [
     // Chromium runs everything: every variant of every story, and axe.
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: MAP,
+    },
+    {
+      name: "chromium-map",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: MAP,
+    },
     // WebKit and Firefox take the interaction tests and only the core
     // variants of each story (tagged @core in visual.spec.ts). Axe runs on
     // the DOM, so once is enough.
@@ -54,7 +68,12 @@ export default defineConfig({
       name: "webkit",
       use: { ...devices["Desktop Safari"] },
       grep: CORE,
-      testIgnore: /a11y\.spec/,
+      testIgnore: [/a11y\.spec/, MAP],
+    },
+    {
+      name: "webkit-map",
+      use: { ...devices["Desktop Safari"] },
+      testMatch: MAP,
     },
     {
       name: "firefox",
