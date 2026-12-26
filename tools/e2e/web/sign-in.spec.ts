@@ -84,6 +84,23 @@ async function startEmailSignIn(page: Page, to: string): Promise<Set<string>> {
   return known;
 }
 
+/**
+ * Goes on from the passkey offer (A6) without a passkey: "Not now", or
+ * "Continue" where the browser cannot make one (WebKit on Linux has no
+ * WebAuthn).
+ */
+async function skipPasskey(page: Page) {
+  const step = page.getByTestId("sign-in-passkey");
+  await expect(step).toBeVisible();
+  await step.getByRole("button", {
+    name: new RegExp(
+      `^(${escape(t("onboarding.passkey.skip"))}|${
+        escape(t("onboarding.passkey.continueWithout"))
+      })$`,
+    ),
+  }).click();
+}
+
 async function giveName(page: Page, name: string) {
   await expect(page.getByTestId("sign-in-profile")).toBeVisible();
   await page.getByLabel(t("onboarding.profile.label")).fill(name);
@@ -230,10 +247,7 @@ test.describe("email code", () => {
 
     // Passkeys are offered once, after the code (A6). Skipping is allowed.
     await expect(page.getByTestId("sign-in-passkey")).toBeVisible();
-    await page.getByRole("button", {
-      name: exact("onboarding.passkey.skip"),
-    })
-      .click();
+    await skipPasskey(page);
 
     await giveName(page, "Ada Lovelace");
     await expectHome(page);
@@ -259,10 +273,7 @@ test.describe("email code, more cases", () => {
     const to = address("blank");
     const known = await startEmailSignIn(page, to);
     await enterMailedCode(page, to, known);
-    await page.getByRole("button", {
-      name: exact("onboarding.passkey.skip"),
-    })
-      .click();
+    await skipPasskey(page);
     await giveName(page, "   ");
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();
     await expect(page.getByLabel(t("onboarding.profile.label")))
@@ -276,10 +287,7 @@ test.describe("email code, more cases", () => {
     const to = address("later");
     const known = await startEmailSignIn(page, to);
     await enterMailedCode(page, to, known);
-    await page.getByRole("button", {
-      name: exact("onboarding.passkey.skip"),
-    })
-      .click();
+    await skipPasskey(page);
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();
     // Leaving for the games list does not skip it.
     await page.goto(`${env.webUrl}/`);
@@ -290,8 +298,7 @@ test.describe("email code, more cases", () => {
     const to = address("wrongaccount");
     const known = await startEmailSignIn(page, to);
     await enterMailedCode(page, to, known);
-    await page.getByRole("button", { name: exact("onboarding.passkey.skip") })
-      .click();
+    await skipPasskey(page);
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();
     await page.getByRole("button", {
       name: exact("onboarding.profile.otherAccount"),
@@ -362,10 +369,7 @@ test.describe("email code, more cases", () => {
     await page.getByRole("button", { name: exact("onboarding.email.send") })
       .click();
     await enterMailedCode(page, to, known);
-    await page.getByRole("button", {
-      name: exact("onboarding.passkey.skip"),
-    })
-      .click();
+    await skipPasskey(page);
     await giveName(page, "Grace");
     await expect(page).toHaveURL(`${env.webUrl}/join/abc123`);
   });
@@ -391,10 +395,7 @@ test.describe("magic link", () => {
     const tab = await context.newPage();
     await tab.goto(`${env.webUrl}${path}`);
     await expect(tab.getByTestId("sign-in-passkey")).toBeVisible();
-    await tab.getByRole("button", {
-      name: exact("onboarding.passkey.skip"),
-    })
-      .click();
+    await skipPasskey(tab);
     await giveName(tab, "Linus");
     await expectHome(tab);
   });
