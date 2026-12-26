@@ -14,12 +14,14 @@
 
   interface Props {
     role: "hider" | "seeker" | "spectator";
+    /** `next`: the planning break before the next run, the same for both sides. */
+    kind?: "hide" | "next";
     deadline: Temporal.Instant;
     /** Set while the game clock is stopped: what is left. */
     remainingAtPause?: Temporal.Duration | undefined;
   }
 
-  const { role, deadline, remainingAtPause }: Props = $props();
+  const { role, kind = "hide", deadline, remainingAtPause }: Props = $props();
 
   const clock = requireClockContext();
   const messages = getMessagesContext();
@@ -35,7 +37,11 @@
 <span data-testid="live-hiding">
   <Text
     msg={{
-      key: role === "hider" ? "games.home.live.hideLeft" : "games.home.live.released",
+      key: kind === "next"
+        ? "games.home.live.nextRun"
+        : role === "hider"
+        ? "games.home.live.hideLeft"
+        : "games.home.live.released",
       params: { time },
     }}
     role="bodyStrong"

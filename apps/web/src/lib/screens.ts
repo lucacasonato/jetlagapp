@@ -487,6 +487,7 @@ export interface TabSpec<Id extends string> {
     | "nav.chat"
     | "nav.cards"
     | "nav.me"
+    | "time.hourglass"
     | "ui.locationPin";
   readonly title: MsgRef;
   /** The label of the native tab bar: a key of `messages/en/native.json`. */
@@ -531,22 +532,33 @@ export const APP_TABS: readonly TabSpec<AppTab>[] = [
 export type ThirdTab = "hand" | "questions" | "nextRun";
 
 const THIRD: Readonly<
-  Record<ThirdTab, { title: MsgRef; native: MsgRef; path: string }>
+  Record<
+    ThirdTab,
+    {
+      title: MsgRef;
+      native: MsgRef;
+      path: string;
+      icon: TabSpec<GameTab>["icon"];
+    }
+  >
 > = {
   hand: {
     title: ref("game.hand.title"),
     native: ref("native.tab.hand"),
     path: `${g}/hand`,
+    icon: "nav.cards",
   },
   questions: {
     title: ref("game.questions.title"),
     native: ref("native.tab.questions"),
     path: `${g}/questions`,
+    icon: "nav.cards",
   },
   nextRun: {
     title: ref("game.nextRun.title"),
     native: ref("native.tab.nextRun"),
     path: `${g}/next-run`,
+    icon: "time.hourglass",
   },
 };
 
@@ -566,7 +578,7 @@ export function gameTabs(third: ThirdTab): readonly TabSpec<GameTab>[] {
       native: ref("native.tab.feed"),
       path: `${g}/feed`,
     },
-    { id: "third", icon: "nav.cards", ...THIRD[third] },
+    { id: "third", ...THIRD[third] },
     {
       id: "game",
       icon: "nav.me",

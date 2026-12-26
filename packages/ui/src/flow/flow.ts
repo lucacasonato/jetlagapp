@@ -41,7 +41,7 @@ export type TakeoverKind = (typeof TAKEOVER_KINDS)[number];
 export const TAKEOVER_ICONS: Readonly<Record<TakeoverKind, IconName>> = {
   role: "ui.info",
   start: "ui.check",
-  gameOver: "ui.success",
+  gameOver: "game.trophy",
   pause: "time.pause",
   rest: "rest.moon",
 };

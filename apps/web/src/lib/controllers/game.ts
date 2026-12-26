@@ -11,10 +11,16 @@ import {
   type OutboxRecord,
   type ProblemInfo,
   type RealtimeClient,
+  reviveWire,
   type Subscription,
   type ViewedPlayEvent,
 } from "@jetlag/client";
-import type { PlayState, StationPort } from "@jetlag/rules";
+import {
+  isFinal,
+  type PlayState,
+  type ProjectedEvent,
+  type StationPort,
+} from "@jetlag/rules";
 import type { ActiveItem } from "@jetlag/ui";
 import { ref } from "../screens.ts";
 import {
@@ -30,6 +36,19 @@ import {
   type RoomWire,
   teamName,
 } from "./room-facts.ts";
+import {
+  type BoardModel,
+  boardOf,
+  type EndView,
+  endViewOf,
+  gameOverOf,
+  type GameOverView,
+  hasEnded,
+  nextRunOf,
+  type NextRunView,
+  type RunSummaryModel,
+  summariesOf,
+} from "./game-end-model.ts";
 import type { Station } from "../station-list.ts";
 import type { StationSource } from "./stations.ts";
 
@@ -46,6 +65,21 @@ export type DeclareState =
   /** Sent, or waiting for a connection. */
   | { kind: "pending"; stationId: string; delivered: boolean }
   | { kind: "rejected"; stationId: string; code: string };
+
+/** What happened to the last send of an action of the end of a run. */
+export type ActionState =
+  | { kind: "idle" }
+  /** Sent, or waiting for a connection. */
+  | { kind: "pending" }
+  | { kind: "rejected"; code: string };
+
+/** The actions the end of a run sends, by name. */
+export interface EndActions {
+  readonly endGame: ActionState;
+  readonly claim: ActionState;
+  readonly confirm: ActionState;
+  readonly dispute: ActionState;
+}
 
 export interface GameReady {
   readonly kind: "ready";
@@ -64,6 +98,18 @@ export interface GameReady {
   readonly starting: boolean;
   readonly strip: readonly ActiveItem[];
   readonly teams: readonly { id: string; name: string }[];
+  /** The end game and the found claim of the run in progress. */
+  readonly end: EndView | undefined;
+  readonly actions: EndActions;
+  /** The planning break before the next run. */
+  readonly nextRun: NextRunView | undefined;
+  /** The runs that have a result, oldest first. */
+  readonly summaries: readonly RunSummaryModel[];
+  readonly board: BoardModel;
+  /** Set once the game has ended with a result. */
+  readonly over: GameOverView | undefined;
+  /** The game has ended, with a result or not. */
+  readonly ended: boolean;
 }
 
 export type GameSnapshot =
@@ -108,6 +154,7 @@ export class GameController {
   #stations: StationsState = { kind: "idle" };
   #stopped = false;
   #sendingStart = false;
+  #endKey: string | undefined;
 
   constructor(options: GameControllerOptions) {
     this.#o = options;
@@ -243,6 +290,93 @@ export class GameController {
     if (!await outbox.cancel(requestId)) await outbox.dismiss(requestId);
   }
 
+  /** The hider starts the end game by hand (03 §5.11). */
+  async declareEndGame(): Promise<void> {
+    // The spot comes from the server's pinned fix once the map has a pin.
+    await this.#sendRun("DeclareEndGame", { hidingSpot: null }, "seeking");
+  }
+
+  /** Either side says the hider was found. */
+  async claimFound(): Promise<void> {
+    await this.#sendRun("ClaimFound", {}, "seeking");
+  }
+
+  /** The other side agrees. */
+  async confirmFound(): Promise<void> {
+    await this.#sendRun("ConfirmFound", {}, "found_pending");
+  }
+
+  /** The other side says not yet. */
+  async disputeFound(): Promise<void> {
+    await this.#sendRun("DisputeFound", {}, "found_pending");
+  }
+
+  async #sendRun(
+    type: string,
+    payload: IntentInput["payload"],
+    phase: "seeking" | "found_pending",
+  ): Promise<void> {
+    const snapshot = this.#snapshot;
+    if (snapshot.kind !== "ready" || this.#store === undefined) return;
+    const run = snapshot.model.run;
+    if (run === undefined || run.phase !== phase) return;
+    try {
+      await this.#store.outbox.submit({
+        game: this.#o.gameId,
+        type,
+        payload,
+        subject: run.id,
+      });
+    } catch (error) {
+      console.error(error);
+    }
+    this.#recompute();
+  }
+
+  /**
+   * The events of a run as this viewer was sent them, for the timeline. A
+   * stream's position is not the game's, so the events are put in time order
+   * and numbered again; an event that arrived redacted and again as revealed
+   * is listed once, as revealed.
+   */
+  timeline(runId: string): ProjectedEvent[] {
+    const items = (this.#sync?.items() ?? []).filter((item) =>
+      item.runId === runId
+    );
+    const key = (item: (typeof items)[number]) => `${item.type}|${item.at}`;
+    const full = new Set(
+      items.filter((item) => item.view !== "redacted").map(key),
+    );
+    // Scoring and the reveal are bookkeeping. A found claim that was confirmed
+    // at the same moment is one "Found".
+    const confirmedAt = new Set(
+      items.filter((item) => item.type === "HiderFoundConfirmed").map((item) =>
+        item.at
+      ),
+    );
+    return items
+      .filter((item) => item.view !== "redacted" || !full.has(key(item)))
+      .filter((item) =>
+        item.type !== "RunScored" && item.type !== "RunRevealed" &&
+        !(item.type === "HiderFoundClaimed" && confirmedAt.has(item.at))
+      )
+      .toSorted((a, b) => a.at.localeCompare(b.at))
+      .map((item, index) => ({
+        seq: index + 1,
+        gameId: this.#o.gameId as ProjectedEvent["gameId"],
+        runId: runId as NonNullable<ProjectedEvent["runId"]>,
+        type: item.type,
+        at: Temporal.Instant.from(item.at),
+        view: item.view,
+        ...(item.revealedBy === undefined ? {} : {
+          revealedBy: item.revealedBy as NonNullable<
+            ProjectedEvent["revealedBy"]
+          >,
+        }),
+        payload: reviveWire(item.data),
+      }));
+  }
+
   /** Loads the station list once. */
   loadStations(): void {
     if (this.#stations.kind !== "idle" || this.#facts === undefined) return;
@@ -306,7 +440,8 @@ export class GameController {
     const summary = sync.summary();
     const state = playing(sync.rendered(), summary?.status);
     const now = this.#o.now();
-    const model = deriveGame(
+    const runCount = facts.hidingOrder.length * facts.settings.rotations;
+    const derived = deriveGame(
       state,
       {
         membershipId: facts.viewer,
@@ -315,15 +450,27 @@ export class GameController {
       now,
       {
         gameId: this.#o.gameId,
-        runCount: facts.hidingOrder.length * facts.settings.rotations,
+        runCount,
         zoneConfirmed: (runId) =>
           sync.items().some((item) =>
             item.type === "ZoneChanged" && item.runId === runId
           ),
+        endGameAnnounced: (runId) =>
+          sync.items().some((item) =>
+            item.type === "EndGameAnnounced" && item.runId === runId
+          ),
       },
     );
     const records = this.#store?.outbox.records(this.#o.gameId) ?? [];
+    const ended = hasEnded(state, summary?.status);
+    // After the game there is no planning break: the third tab is the role's.
+    const model: GameModel = ended
+      ? { ...derived, third: derived.role === "hider" ? "hand" : "questions" }
+      : derived;
     const run = model.run;
+    const summaries = summariesOf(state, facts, runCount, summary?.runs, now);
+    const board = boardOf(facts, summaries);
+    this.#refreshWhenRunEnds(sync, state);
     const stationName = run?.station == null
       ? undefined
       : this.#stationName(run.station);
@@ -351,6 +498,48 @@ export class GameController {
         ),
       strip: stripOf(state, model, now, records),
       teams: facts.teams.map((t) => ({ id: t.id, name: t.name })),
+      end: endViewOf(
+        state,
+        model.role,
+        now,
+        (runId) =>
+          sync.items().some((item) =>
+            item.type === "EndGameAnnounced" && item.runId === runId
+          ),
+      ),
+      actions: {
+        endGame: actionState(records, "DeclareEndGame", run?.id),
+        claim: actionState(records, "ClaimFound", run?.id),
+        confirm: actionState(records, "ConfirmFound", run?.id),
+        dispute: actionState(records, "DisputeFound", run?.id),
+      },
+      nextRun: nextRunOf(state, facts, runCount, now, summaries),
+      summaries,
+      board,
+      over: gameOverOf(state, facts, board, summary?.status),
+      ended,
+    });
+  }
+
+  /**
+   * The server's list of runs and results is only as new as the last load, and
+   * a viewer who changes side no longer has the earlier runs' events. It is
+   * loaded again when the last run changes, ends, or the game does.
+   */
+  #refreshWhenRunEnds(
+    sync: GameSync<PlayState, ViewedPlayEvent>,
+    state: PlayState,
+  ): void {
+    const last = state.runs.at(-1);
+    const key = `${last?.id}|${
+      last !== undefined && isFinal(last)
+    }|${state.game.status}`;
+    const first = this.#endKey === undefined;
+    const changed = key !== this.#endKey;
+    this.#endKey = key;
+    if (first || !changed) return;
+    void sync.refreshFromView().catch((error: unknown) => {
+      console.error(error);
     });
   }
 
@@ -391,6 +580,27 @@ function declareState(
     return { kind: "idle" };
   }
   return { kind: "pending", stationId, delivered: false };
+}
+
+function actionState(
+  records: readonly OutboxRecord[],
+  type: string,
+  runId: string | undefined,
+): ActionState {
+  const last = records.filter((r) => r.type === type && r.subject === runId)
+    .at(-1);
+  if (last === undefined || last.status === "delivered") {
+    return { kind: "idle" };
+  }
+  if (last.status === "rejected") {
+    const problem: ProblemInfo | undefined = last.problem;
+    const rule = problem?.params["rule"];
+    return {
+      kind: "rejected",
+      code: typeof rule === "string" ? rule : (problem?.code ?? "unknown"),
+    };
+  }
+  return { kind: "pending" };
 }
 
 /** What waits for attention under the role banner (04 §5.9.10). */

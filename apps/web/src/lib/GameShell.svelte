@@ -22,6 +22,7 @@
   import Boundary from "./Boundary.svelte";
   import NativeTabs from "./NativeTabs.svelte";
   import { getAppContext } from "./context.ts";
+  import EndOfRun from "./EndOfRun.svelte";
   import { GameController } from "./controllers/game.ts";
   import { roomCache } from "./controllers/room-cache.ts";
   import { GameRuntime, setGameRuntime } from "./game-runtime.ts";
@@ -105,13 +106,20 @@
   }
 
   const role = $derived(ready?.model.role);
+  // Once the game is over nobody is hiding or seeking any more.
   const themeRole = $derived(
-    role === "hider" ? "hider" : role === "seeker" ? "seeker" : "neutral",
+    ready?.ended === true
+      ? "neutral"
+      : role === "hider"
+      ? "hider"
+      : role === "seeker"
+      ? "seeker"
+      : "neutral",
   );
 </script>
 
 {#snippet strip()}
-  {#if ready !== undefined}
+  {#if ready !== undefined && !ready.ended}
     <RoleBanner
       role={ready.model.role}
       phase={ready.model.banner}
@@ -141,6 +149,8 @@
       {/if}
     </Boundary>
   </StackHost>
+  <!-- Outside the host: a node after a screen would hide it (StackHost). -->
+  <EndOfRun />
 {/snippet}
 
 {#snippet shell()}

@@ -35,6 +35,7 @@
   } as const;
   const PHASE_KEYS = {
     hidingPeriod: "game.roleBanner.phase.hidingPeriod",
+    betweenRuns: "game.roleBanner.phase.betweenRuns",
     seeking: "game.roleBanner.phase.seeking",
     endGame: "game.roleBanner.phase.endGame",
     paused: "game.roleBanner.phase.paused",
@@ -65,10 +66,17 @@
       <div class="hero-body">
         <Heading msg={card.name} level={3} />
         {#if game !== undefined}
-          <p class="status" data-role={game.role} data-testid="live-status">
+          <!-- Between runs nobody hides or seeks yet: the pill is neutral. -->
+          <p
+            class="status"
+            data-role={game.phase === "betweenRuns" ? "neutral" : game.role}
+            data-testid="live-status"
+          >
             <span class="dot" aria-hidden="true"></span>
             <Text
-              msg={{
+              msg={game.phase === "betweenRuns"
+              ? { key: "games.home.live.statusPhase", params: { phase: { key: PHASE_KEYS[game.phase] } } }
+              : {
                 key: "games.home.live.status",
                 params: {
                   role: { key: ROLE_KEYS[game.role] },
@@ -84,6 +92,13 @@
               role={game.role}
               deadline={game.hiding.deadline}
               remainingAtPause={game.hiding.remainingAtPause}
+            />
+          {:else if game.next !== undefined}
+            <LiveHiding
+              role={game.role}
+              kind="next"
+              deadline={game.next.deadline}
+              remainingAtPause={game.next.remainingAtPause}
             />
           {:else if game.clock !== undefined}
             <div data-testid="live-clock">

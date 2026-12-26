@@ -88,7 +88,8 @@
 
   $effect(() => {
     const target = element;
-    if (target === undefined || disabled || !guarded || slide) return;
+    // `bind:this` sets null, not undefined, when the button goes away.
+    if (target == null || disabled || !guarded || slide) return;
     const down = (event: PointerEvent): void => {
       if (event.button !== 0) return;
       pointerSeen = true;
@@ -124,7 +125,7 @@
   $effect(() => {
     const state = holdState;
     const node = bar;
-    if (node === undefined) return;
+    if (node == null) return;
     const rtl = getComputedStyle(node).direction === "rtl";
     const away = rtl ? "translateX(100%)" : "translateX(-100%)";
     if (state === "holding") {

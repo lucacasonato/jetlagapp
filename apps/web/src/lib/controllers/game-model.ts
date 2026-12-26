@@ -25,7 +25,12 @@ import type { ThirdTab } from "../screens.ts";
 export type ViewerRole = "hider" | "seeker" | "spectator";
 
 /** The phase the role banner names (04 §5.4). */
-export type BannerPhase = "hidingPeriod" | "seeking" | "endGame" | "paused";
+export type BannerPhase =
+  | "hidingPeriod"
+  | "betweenRuns"
+  | "seeking"
+  | "endGame"
+  | "paused";
 
 /** A countdown on the game clock. A paused one carries what is left. */
 export interface GameTimer {
@@ -94,16 +99,25 @@ export function playing(
     : state;
 }
 
-/** The role of a member in the run (03 §2.8). */
+/**
+ * The role of a member in the run (03 §2.8). The roster says which team the
+ * viewer is on and the last run says which team hides, so the role follows
+ * each run without asking the server again. Before any run, the server's word
+ * from `/view` is what there is.
+ */
 export function roleOf(
   state: PlayState,
   facts: ViewerFacts,
 ): ViewerRole {
-  if (facts.role !== undefined) return facts.role;
   const member = state.game.config.roster.members.find((m) =>
     m.id === facts.membershipId
   );
   if (member === undefined || member.role === "spectator") return "spectator";
+  const run = currentRun(state);
+  if (run !== undefined && member.teamId !== null) {
+    return member.teamId === run.hiderTeamId ? "hider" : "seeker";
+  }
+  if (facts.role !== undefined) return facts.role;
   return sideOf(state.game, member) === "hider_team" ? "hider" : "seeker";
 }
 
@@ -202,13 +216,16 @@ export function thirdTabFor(
 function bannerFor(
   run: RunRecord | undefined,
   paused: boolean,
+  announced: boolean,
 ): BannerPhase {
   if (paused) return "paused";
   if (run === undefined) return "seeking";
+  // The planning break of a later run is not the hiding period yet.
+  if (run.phase === "planning" && run.index > 0) return "betweenRuns";
   if (run.phase === "hiding_period" || run.phase === "planning") {
     return "hidingPeriod";
   }
-  return run.endGame === null ? "seeking" : "endGame";
+  return run.endGame === null && !announced ? "seeking" : "endGame";
 }
 
 /**
@@ -224,6 +241,8 @@ export function deriveGame(
     /** How many runs the game has: the teams that hide, times the rotations. */
     runCount: number;
     zoneConfirmed: (runId: string) => boolean;
+    /** The room announced the end game to the seekers (their state has no record of it). */
+    endGameAnnounced?: (runId: string) => boolean;
   },
 ): GameModel {
   const role = roleOf(state, facts);
@@ -243,7 +262,11 @@ export function deriveGame(
       ? undefined
       : runView(state, shown, now, confirmed, options.runCount),
     third: thirdTabFor(role, run),
-    banner: bannerFor(shown, paused),
+    banner: bannerFor(
+      shown,
+      paused,
+      shown !== undefined && options.endGameAnnounced?.(shown.id) === true,
+    ),
     clock,
   };
 }

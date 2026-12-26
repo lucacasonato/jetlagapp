@@ -24,6 +24,7 @@
     min-block-size: 10rem;
     padding: var(--wp-space-400);
     background: var(--wp-sys-surface-sunken);
+    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-subtle);
     color: var(--wp-sys-text-secondary);
   }
 </style>

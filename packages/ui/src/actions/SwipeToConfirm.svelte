@@ -107,7 +107,7 @@
 
   /** Moves the thumb and the fill to `to` on a spring (instant when reduced). */
   function animateTo(to: number, nudge = false): void {
-    if (thumb === undefined || fill === undefined) return;
+    if (thumb == null || fill == null) return;
     const from = offset;
     stopAnimations();
     place(to);
@@ -130,7 +130,7 @@
   }
 
   function nudge(): void {
-    if (reduced() || thumb === undefined) return;
+    if (reduced() || thumb == null) return;
     animateTo(Math.min(28, maxX / 4), true);
     setTimeout(() => {
       if (!dragging && phase !== "confirmed") animateTo(0);
@@ -138,7 +138,7 @@
   }
 
   function measure(): void {
-    if (track === undefined || thumb === undefined || root === undefined) return;
+    if (track == null || thumb == null || root == null) return;
     sign = getComputedStyle(root).direction === "rtl" ? -1 : 1;
     const inset = Number.parseFloat(
       getComputedStyle(root).getPropertyValue("--wp-slide-inset"),
@@ -150,7 +150,7 @@
   const inert = $derived(disabled);
 
   function down(event: PointerEvent): void {
-    if (event.button !== 0 || thumb === undefined) return;
+    if (event.button !== 0 || thumb == null) return;
     pointerSeen = true;
     if (inert || phase === "confirmed") return;
     measure();

@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { gameView, sendIntent, sessionOf } from "./accounts.ts";
 import { SimClockClient } from "./clock.ts";
 import { e2eEnv } from "./env.ts";
@@ -247,7 +247,7 @@ const HIDER_AT = { lat: 43.7384, lon: 7.4246, accuracyM: 10 };
 /**
  * Plays a game up to seeking: both sides open the game, the hider starts the
  * hiding period and declares a station, and the period ends. A `position`
- * gives the seeker's browser a geolocation.
+ * gives the seeker's browser a geolocation; a `look` goes to both browsers.
  */
 export async function playUntilSeeking(
   browser: import("@playwright/test").Browser,
@@ -257,7 +257,9 @@ export async function playUntilSeeking(
   // The sign-in routes are rate limited on the sim clock.
   await clock.advance("PT2M");
   const game = await seedGame();
-  const hider = await openGame(browser, game.hider.email, game.gameId);
+  const hider = await openGame(browser, game.hider.email, game.gameId, {
+    ...(options.look === undefined ? {} : { look: options.look }),
+  });
   const seeker = await openGame(
     browser,
     game.seeker.email,
@@ -304,4 +306,44 @@ export async function showTab(page: Page, name: RegExp): Promise<void> {
   await page.locator("label").filter({
     has: page.getByRole("radio", { name }),
   }).click();
+}
+
+/** The hider picks the first station of the list and declares it. */
+export async function declareFirstStation(hider: Page): Promise<void> {
+  const picker = hider.getByTestId("station-picker");
+  const first = picker.getByRole("radio").first();
+  await expect(first).toBeVisible();
+  await first.check();
+  await hider.getByTestId("declare-station").getByRole("button").click();
+  await expect(hider.getByTestId("declared-station")).toBeVisible();
+}
+
+/**
+ * Moves the sim clock and brings the pages along. The server's heartbeat runs
+ * on that clock, so a move closes every socket, and a page that reconnects on
+ * its own backs off longer with every move. Opening the page again connects it
+ * at once, from its stored copy of the game.
+ */
+export async function moveClock(
+  clock: SimClockClient,
+  duration: string,
+  pages: readonly Page[],
+): Promise<void> {
+  await clock.advance(duration);
+  for (const page of pages) {
+    await page.reload();
+    await expect(page.getByRole("navigation")).toBeVisible({ timeout: 20_000 });
+  }
+}
+
+/**
+ * Presses a guarded button (a hold on the web, a swipe on phones) the way a
+ * keyboard does: Enter shows Confirm and Cancel, and Confirm is pressed. A
+ * pointer click is only the start of a hold.
+ */
+export async function holdConfirm(wrapper: Locator): Promise<void> {
+  const button = wrapper.getByRole("button");
+  await button.focus();
+  await button.press("Enter");
+  await wrapper.getByRole("group").getByRole("button").first().click();
 }

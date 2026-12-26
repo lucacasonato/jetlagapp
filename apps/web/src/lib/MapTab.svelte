@@ -4,14 +4,20 @@
   slot until SCR-08.
 -->
 <script lang="ts">
+  import { Stack } from "@jetlag/ui";
   import { getGameRuntime } from "./game-runtime.ts";
-  import type { DeclareState } from "./controllers/game.ts";
+  import type { ActionState, DeclareState } from "./controllers/game.ts";
   import HidingPanel from "../views/HidingPanel.svelte";
   import MapTabLayout from "../views/MapTabLayout.svelte";
   import PlanningPanel from "../views/PlanningPanel.svelte";
+  import RunActions from "../views/RunActions.svelte";
   import SeekingPanel from "../views/SeekingPanel.svelte";
   import StationSheet from "../views/StationSheet.svelte";
-  import type { DeclareView } from "../views/types.ts";
+  import type {
+    ActionView,
+    DeclareView,
+    EndStateView,
+  } from "../views/types.ts";
 
   const runtime = getGameRuntime();
   const { controller } = runtime;
@@ -28,6 +34,20 @@
     };
   }
 
+  function actionView(state: ActionState): ActionView {
+    return {
+      pending: state.kind === "pending",
+      rejected: state.kind === "rejected",
+    };
+  }
+
+  // The end game, a found claim or scoring: that state comes first.
+  const ending = $derived(
+    ready?.end !== undefined &&
+      (ready.end.endGameStarted || ready.end.claim !== undefined ||
+        ready.end.settling),
+  );
+
   const declare = $derived(
     ready === undefined ? undefined : declareView(ready.declare, run?.station ?? undefined),
   );
@@ -37,6 +57,19 @@
     ready?.model.role === "hider" && run?.stationOpen === true,
   );
 </script>
+
+{#snippet actions(end: EndStateView)}
+  {#if ready !== undefined}
+    <RunActions
+      role={ready.model.role}
+      state={end}
+      endGame={actionView(ready.actions.endGame)}
+      claim={actionView(ready.actions.claim)}
+      onEndGame={() => void controller.declareEndGame()}
+      onClaim={() => void controller.claimFound()}
+    />
+  {/if}
+{/snippet}
 
 {#if ready !== undefined && run !== undefined && declare !== undefined}
   <MapTabLayout>
@@ -59,14 +92,23 @@
         onRetryStations={() => controller.retryStations()}
       />
     {:else}
-      <SeekingPanel
-        role={ready.model.role}
-        clock={run.clock}
-        confirming={run.stationOpen}
-        confirmUntil={run.confirmUntil}
-        startedAt={undefined}
-        stationName={ready.stationName}
-      />
+      <Stack gap="500">
+        {#if ending && ready.end !== undefined}
+          {@render actions(ready.end)}
+        {/if}
+        <SeekingPanel
+          role={ready.model.role}
+          clock={run.clock}
+          confirming={run.stationOpen}
+          confirmUntil={run.confirmUntil}
+          startedAt={undefined}
+          stationName={ready.stationName}
+          quiet={ending}
+        />
+        {#if !ending && ready.end !== undefined && !run.stationOpen}
+          {@render actions(ready.end)}
+        {/if}
+      </Stack>
     {/if}
   </MapTabLayout>
   <StationSheet

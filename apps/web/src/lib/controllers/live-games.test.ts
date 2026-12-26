@@ -69,6 +69,30 @@ test("a seeker is not told about the end game unless the room announces it", () 
   expect(liveFactsOf(game(true))?.phase).toBe("endGame");
 });
 
+test("between runs the card counts down to the next run", () => {
+  const facts = liveFactsOf({
+    kind: "ready",
+    model: {
+      role: "hider",
+      banner: "betweenRuns",
+      run: {
+        clock: {
+          state: "notStarted",
+          elapsed: Temporal.Duration.from({ seconds: 0 }),
+        },
+      },
+    },
+    nextRun: {
+      timer: { deadline: Temporal.Instant.from("2026-12-21T10:10:00Z") },
+    },
+    facts: { settings: { announceEndGameToSeekers: false } },
+  } as unknown as GameSnapshot)!;
+  expect(facts.phase).toBe("betweenRuns");
+  expect(facts.next?.deadline.toString()).toBe("2026-12-21T10:10:00Z");
+  expect(facts.hiding).toBeUndefined();
+  expect(facts.clock).toBeUndefined();
+});
+
 class Fake {
   snap: GameSnapshot = { kind: "loading" };
   started = 0;
