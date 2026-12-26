@@ -33,6 +33,14 @@
         <EmailOtpVerification email={storyEmail()} resendAvailableAt={start.subtract({ seconds: 1 })} state="wrong" attemptsLeft={2} onSubmit={none} onResend={none} onChangeAddress={none} />
         <EmailOtpVerification email={storyEmail()} resendAvailableAt={start.subtract({ seconds: 1 })} state="expired" onSubmit={none} onResend={none} onChangeAddress={none} />
         <EmailOtpVerification email={storyEmail()} resendAvailableAt={start.add({ seconds: 600 })} state="rateLimited" onSubmit={none} onResend={none} onChangeAddress={none} />
+        <EmailOtpVerification
+          email={storyEmail()}
+          resendAvailableAt={start.add({ seconds: 300 })}
+          resendNotice={{ key: "onboarding.otp.resendLimited" }}
+          onSubmit={none}
+          onResend={none}
+          onChangeAddress={none}
+        />
         <EmailOtpVerification email={storyEmail()} resendAvailableAt={start} state="verified" onSubmit={none} onResend={none} onChangeAddress={none} />
       </Stack>
     </ClockStage>

@@ -24,18 +24,25 @@
 
 `email`, `length`, `resendAvailableAt`, `state` (`awaiting`, `verifying`,
 `wrong`, `expired`, `rateLimited`, `verified`), `attemptsLeft`, `onSubmit`,
-`onResend`, `onChangeAddress`, `onOpenMail`. A `CodeInput` (autofill, paste), a
-resend button that is off until `resendAvailableAt` on server time with a
-TimerChip, the magic-link hint, "Open mail app" (native only), change address.
-Errors go through the field's live region, success is announced. Needs a
-`ClockProvider`.
+`onResend`, `onChangeAddress`, `onOpenMail`, `resendNotice`, `fill`,
+`titleHidden`. A `CodeInput` (autofill, paste), the magic-link hint, then the
+actions at full width: a resend button that is off until `resendAvailableAt` on
+server time and counts down in its label, "Open mail app" (native only), change
+address. Full-width actions keep every label clear of the content edge. The
+address is bold and wraps only after the @. `resendNotice` shows next to the
+resend button in the warning tone (a rate limit; the button counts down). `fill`
+puts the actions at the bottom of the height given. Errors go through live
+regions, success is announced. Needs a `ClockProvider`.
 
 ## PasskeyPrompt
 
 `mode` (`create`, `signIn`, `upgrade`), `state` (`idle`, `waiting`, `success`,
-`cancelled`, `unsupported`, `error`), `onContinue`, `onUseEmail`, `onSkip`. "Use
-email code instead" is always there; cancelled is a neutral note; unsupported
-leaves only the email route. The copy never names a password manager.
+`cancelled`, `unsupported`, `error`), `onContinue`, `onUseEmail`, `onSkip`,
+`fill`. `create` and `signIn` always offer "Use email code instead"; unsupported
+leaves only the email route. `upgrade` is for someone already signed in: "Add a
+passkey" and "Not now", never the email code (it reads as a new sign-in), and
+unsupported leaves only "Continue". Cancelled is a neutral note. `fill` puts the
+actions at the bottom of the height given.
 
 ## SocialSignInButton
 

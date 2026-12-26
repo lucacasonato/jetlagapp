@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { installFocusModality, isNavigationKey } from "./focus-modality.ts";
+import {
+  focusWithoutRing,
+  installFocusModality,
+  isNavigationKey,
+} from "./focus-modality.ts";
 
 // A document with just what the script touches.
 function fakeDocument() {
@@ -8,6 +12,7 @@ function fakeDocument() {
   const doc = {
     documentElement: {
       getAttribute: (name: string) => attributes.get(name) ?? null,
+      hasAttribute: (name: string) => attributes.has(name),
       setAttribute: (name: string, value: string) =>
         attributes.set(name, value),
       removeAttribute: (name: string) => attributes.delete(name),
@@ -78,4 +83,32 @@ test("two providers share one set of listeners until the last one stops", () => 
   expect(page.attr()).toBe("pointer");
   stopB();
   expect(page.count()).toBe(0);
+});
+
+test("focus the app moves for the person shows no ring until they navigate", () => {
+  const { doc, attr, fire } = fakeDocument();
+  const stop = installFocusModality(doc);
+  fire("keydown", {
+    key: "Enter",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+  });
+  expect(attr()).toBe("keyboard");
+  const options: unknown[] = [];
+  const element = {
+    ownerDocument: doc,
+    focus: (o: unknown) => options.push(o),
+  } as unknown as HTMLElement;
+  focusWithoutRing(element);
+  expect(attr()).toBe("pointer");
+  expect(options).toEqual([{ focusVisible: false }]);
+  fire("keydown", {
+    key: "Tab",
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+  });
+  expect(attr()).toBe("keyboard");
+  stop();
 });

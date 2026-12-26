@@ -121,7 +121,7 @@ test("a code is asked for with the trimmed address and the locale", async () => 
     purpose: "signin",
     locale: "en",
     deviceId: DEVICE,
-  });
+  }, { context: { retryRateLimit: false } });
   expect(outcome.kind).toBe("sent");
   // The cooldown starts now, by the server's clock.
   expect(flow.pending()).toMatchObject({
@@ -141,14 +141,51 @@ test("an address that is not one never reaches the api", async () => {
 
 test("a send that fails leaves no pending code and says why", async () => {
   const { flow } = setup({
-    email: { start: () => Promise.reject(problem("rate_limit.exceeded")) },
+    email: { start: () => Promise.reject(new NetworkError(new Error("x"))) },
   });
   const outcome = await flow.sendCode("ada@example.test");
   expect(outcome).toMatchObject({
     kind: "failed",
-    failure: { kind: "problem", code: "rate_limit.exceeded" },
+    failure: { kind: "network" },
   });
   expect(flow.pending()).toBeUndefined();
+});
+
+test("a rate limit comes back at once, with when to try again", async () => {
+  const start = vi.fn(() =>
+    Promise.reject(problem("rate_limit.exceeded", { retryAfter: 42 }))
+  );
+  const { flow } = setup({ email: { start } });
+  const outcome = await flow.sendCode("ada@example.test");
+  expect(outcome.kind).toBe("rateLimited");
+  if (outcome.kind !== "rateLimited") return;
+  expect(String(outcome.retryAt)).toBe(NOW.add({ seconds: 42 }).toString());
+  expect(String(outcome.wait)).toBe("PT42S");
+  // The client is told not to wait the limit out.
+  expect(start.mock.calls[0]).toContainEqual({
+    context: { retryRateLimit: false },
+  });
+  expect(flow.pending()).toBeUndefined();
+});
+
+test("a rate-limited resend keeps the code and moves its cooldown", async () => {
+  let limited = false;
+  const start = vi.fn(() =>
+    limited
+      ? Promise.reject(problem("rate_limit.exceeded", { retryAfter: 90 }))
+      : Promise.resolve({
+        challengeId: "vch_1",
+        expiresAt: "2026-12-25T10:10:00Z",
+      })
+  );
+  const { flow } = setup({ email: { start } });
+  await flow.sendCode("ada@example.test");
+  limited = true;
+  expect((await flow.resend()).kind).toBe("rateLimited");
+  expect(flow.pending()).toMatchObject({
+    challengeId: "vch_1",
+    resendAvailableAt: NOW.add({ seconds: 90 }).toString(),
+  });
 });
 
 async function withPending(verify: (input: unknown) => Promise<unknown>) {
@@ -175,7 +212,7 @@ test("a right code signs in, remembers the device and ends the wait", async () =
   expect(verify).toHaveBeenCalledWith({
     challengeId: "vch_1",
     code: "123456",
-  });
+  }, { context: { retryRateLimit: false } });
   expect(outcome).toEqual({
     kind: "signedIn",
     arrival: { method: "email", isNewUser: true, hasPasskey: false },

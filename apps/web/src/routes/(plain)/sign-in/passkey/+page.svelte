@@ -1,7 +1,8 @@
 <!--
-  A6 Create passkey (controller): shown once after an email sign-up. Making
-  one, or choosing the email code instead, carries on to the next step. A
-  device that cannot make one is told so and signs in with email codes.
+  A6 Add a passkey (controller): offered once after an email sign-up. The
+  person is already signed in. Adding one, or "Not now", carries on to the
+  next step with the same account; nothing here sends a code. A device that
+  cannot make one is told so and signs in with email codes.
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
@@ -47,11 +48,10 @@
   onDestroy(() => clearTimeout(timer));
 </script>
 
-<Screen id="signInPasskey" bar={false}>
+<Screen id="signInPasskey" bar={false} onboarding>
   <PasskeyStepView
-    mode="create"
     state={phase}
-    onContinue={() => void create()}
-    onUseEmail={next}
+    onAdd={() => void create()}
+    onSkip={next}
   />
 </Screen>

@@ -4,7 +4,7 @@
   can sign in without a code.
 -->
 <script lang="ts">
-  import { Button, Stack, Text, TextField, type TextContent } from "@jetlag/ui";
+  import { Button, Text, TextField, type TextContent } from "@jetlag/ui";
   import OnboardingFrame from "./OnboardingFrame.svelte";
 
   interface Props {
@@ -26,25 +26,27 @@
     onInput,
     element = $bindable(),
   }: Props = $props();
+
 </script>
 
 <OnboardingFrame name="sign-in-email">
   <Text msg={{ key: "onboarding.email.intro" }} role="body" tone="secondary" as="p" />
 
-  <Stack gap="300">
-    <TextField
-      label={{ key: "onboarding.email.label" }}
-      bind:value={email}
-      bind:element
-      type="email"
-      autocomplete="username webauthn"
-      inputmode="email"
-      enterkeyhint="send"
-      {error}
-      disabled={sending}
-      {onInput}
-      onSubmit={() => onSubmit(email)}
-    />
+  <TextField
+    label={{ key: "onboarding.email.label" }}
+    bind:value={email}
+    bind:element
+    type="email"
+    autocomplete="username webauthn"
+    inputmode="email"
+    enterkeyhint="send"
+    {error}
+    disabled={sending}
+    {onInput}
+    onSubmit={() => onSubmit(email)}
+  />
+
+  {#snippet actions()}
     <Button
       label={{ key: "onboarding.email.send" }}
       variant="primary"
@@ -53,5 +55,5 @@
       loading={sending}
       onPress={() => onSubmit(email)}
     />
-  </Stack>
+  {/snippet}
 </OnboardingFrame>

@@ -201,6 +201,49 @@ Deno.test("a 503 with Retry-After is retried with the same key; other errors are
   assertEquals(error.problem.errors?.[0]?.pointer, "/displayName");
 });
 
+Deno.test("a 429 is waited out, unless the call asks to hear about it at once", async () => {
+  let limited = 0;
+  const { http } = await setup({
+    wrap: (forward) => (request) => {
+      if (request.method === "PATCH") {
+        limited += 1;
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              type: "/problems/rate_limit",
+              status: 429,
+              code: "rate_limit.exceeded",
+              params: { retryAfter: 42 },
+              requestId: "r1",
+            }),
+            {
+              status: 429,
+              headers: { "content-type": "application/problem+json" },
+            },
+          ),
+        );
+      }
+      return forward(request);
+    },
+  });
+  await assertRejects(
+    () => http.api.me.update({ displayName: "Ada L." }),
+    ApiProblemError,
+  );
+  assertEquals(limited, 4, "every attempt was tried");
+  limited = 0;
+  const error = await assertRejects(
+    () =>
+      http.api.me.update({ displayName: "Ada L." }, {
+        context: { retryRateLimit: false },
+      }),
+    ApiProblemError,
+  );
+  assertEquals(limited, 1, "the first 429 came straight back");
+  assertEquals(error.code, "rate_limit.exceeded");
+  assertEquals(error.problem.params["retryAfter"], 42);
+});
+
 Deno.test("when the network never answers the call fails with NetworkError after the attempts", async () => {
   let tries = 0;
   const { http } = await setup({

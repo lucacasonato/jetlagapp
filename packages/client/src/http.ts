@@ -49,6 +49,11 @@ export interface CallContext {
   auth?: "none";
   /** Filled with the monotonic readings around the answered attempt. */
   timing?: { sentAt?: Temporal.Duration; receivedAt?: Temporal.Duration };
+  /**
+   * `false`: a 429 fails at once instead of being waited out. For a call a
+   * person is waiting on, who should be told about the limit straight away.
+   */
+  retryRateLimit?: false;
 }
 
 export type Api = ContractRouterClient<Contract, CallContext>;
@@ -172,7 +177,10 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         attempt--;
         continue;
       }
-      if (isRetryable(problem)) {
+      if (
+        isRetryable(problem) &&
+        !(problem.status === 429 && context.retryRateLimit === false)
+      ) {
         lastError = problem;
         continue;
       }

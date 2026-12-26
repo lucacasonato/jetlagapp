@@ -18,7 +18,7 @@
     <Stack gap="800">
       <PasskeyPrompt mode="create" onContinue={none} onUseEmail={none} />
       <PasskeyPrompt mode="signIn" onContinue={none} onUseEmail={none} />
-      <PasskeyPrompt mode="upgrade" onContinue={none} onUseEmail={none} onSkip={none} />
+      <PasskeyPrompt mode="upgrade" onContinue={none} onSkip={none} />
     </Stack>
   {/snippet}
 </Story>
@@ -32,6 +32,8 @@
       <PasskeyPrompt mode="signIn" state="cancelled" onContinue={none} onUseEmail={none} />
       <PasskeyPrompt mode="signIn" state="unsupported" onContinue={none} onUseEmail={none} />
       <PasskeyPrompt mode="signIn" state="error" onContinue={none} onUseEmail={none} />
+      <PasskeyPrompt mode="upgrade" state="unsupported" onContinue={none} onSkip={none} />
+      <PasskeyPrompt mode="upgrade" state="error" onContinue={none} onSkip={none} />
     </Stack>
   {/snippet}
 </Story>

@@ -3,14 +3,15 @@
   (Apple first on iOS and the web, Google first on Android), the passkey, and
   the email route below a divider. A new account and a returning one take the
   same screen. The buttons come from `@jetlag/ui`; this view only lists the
-  ones this device can offer.
+  ones this device can offer. They are the screen's actions: on a phone they
+  sit at the bottom, within reach.
 -->
 <script lang="ts">
   import {
     Banner,
     Button,
     Divider,
-      SocialSignInButton,
+    SocialSignInButton,
     Stack,
     Text,
     type TextContent,
@@ -54,45 +55,56 @@
     <Banner tone="danger" title={error} />
   {/if}
 
-  <Stack gap="300" align="stretch">
-    {#each providers as provider (provider)}
-      <SocialSignInButton
-        {provider}
-        loading={busy === provider}
-        error={failed === provider}
-        onPress={() => onProvider(provider)}
-      />
-    {/each}
-    {#if passkey}
+  {#snippet actions()}
+    <div class="methods">
+      <Stack gap="300" align="stretch">
+        {#each providers as provider (provider)}
+          <SocialSignInButton
+            {provider}
+            loading={busy === provider}
+            error={failed === provider}
+            onPress={() => onProvider(provider)}
+          />
+        {/each}
+        {#if passkey}
+          <Button
+            label={{ key: "onboarding.passkey.continue" }}
+            icon="auth.key"
+            variant="secondary"
+            size="lg"
+            fullWidth
+            loading={busy === "passkey"}
+            onPress={onPasskey}
+          />
+        {/if}
+      </Stack>
+
+      <div class="or">
+        <Divider />
+        <Text msg={{ key: "onboarding.signIn.or" }} role="caption" tone="secondary" />
+        <Divider />
+      </div>
+
       <Button
-        label={{ key: "onboarding.passkey.continue" }}
-        icon="auth.key"
+        label={{ key: "onboarding.signIn.email" }}
+        icon="auth.mail"
         variant="secondary"
         size="lg"
         fullWidth
-        loading={busy === "passkey"}
-        onPress={onPasskey}
+        onPress={onEmail}
       />
-    {/if}
-  </Stack>
-
-  <div class="or">
-    <Divider />
-    <Text msg={{ key: "onboarding.signIn.or" }} role="caption" tone="secondary" />
-    <Divider />
-  </div>
-
-  <Button
-    label={{ key: "onboarding.signIn.email" }}
-    icon="auth.mail"
-    variant="secondary"
-    size="lg"
-    fullWidth
-    onPress={onEmail}
-  />
+    </div>
+  {/snippet}
 </OnboardingFrame>
 
 <style>
+  .methods {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    gap: var(--wp-space-400);
+  }
+
   .or {
     display: flex;
     align-items: center;

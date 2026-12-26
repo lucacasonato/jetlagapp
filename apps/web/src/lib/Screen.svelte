@@ -12,6 +12,7 @@
     type TextContent,
   } from "@jetlag/ui";
   import type { Snippet } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { getAppContext } from "./context.ts";
   import {
     parentPath,
@@ -20,6 +21,7 @@
     screenById,
   } from "./screens.ts";
   import ScreenFrame from "../views/ScreenFrame.svelte";
+  import { setOnboardingHeader, WIDE_QUERY } from "../views/onboarding-frame.ts";
 
   interface Props {
     id: string;
@@ -29,9 +31,20 @@
     children?: Snippet | undefined;
     /** `false`: no top bar, for a screen whose own heading is the title. */
     bar?: boolean;
+    /**
+     * A sign-in screen (`OnboardingFrame`). On the web look and on wide
+     * windows it has no top bar: the frame shows the title and the way back.
+     */
+    onboarding?: boolean;
   }
 
-  const { id, title: titleOverride, children, bar = true }: Props = $props();
+  const {
+    id,
+    title: titleOverride,
+    children,
+    bar = true,
+    onboarding = false,
+  }: Props = $props();
 
   const { app, back } = getAppContext();
   const messages = getMessagesContext();
@@ -40,6 +53,26 @@
   const parent = $derived(parentPath(screen, page.params));
   const root = $derived(screen.parent === undefined);
   const title = $derived(titleOverride ?? screen.title);
+
+  const wide = new MediaQuery(WIDE_QUERY, false);
+  const ownHeader = $derived(onboarding && (app.look === "web" || wide.current));
+  const onBack = $derived(
+    parent === undefined ? undefined : () => back.pop(parent),
+  );
+  setOnboardingHeader({
+    get own() {
+      return ownHeader && bar;
+    },
+    get bar() {
+      return bar && !ownHeader;
+    },
+    get title() {
+      return title;
+    },
+    get onBack() {
+      return onBack;
+    },
+  });
 
   const details = $derived([
     ...Object.entries(page.params).flatMap(([name, value]) =>
@@ -75,10 +108,10 @@
 <StackScreen
   id={screen.id}
   {title}
-  onBack={parent === undefined ? undefined : () => back.pop(parent)}
+  {onBack}
   largeTitle={root && app.look !== "web"}
   animateEnter={!root}
-  {bar}
+  bar={bar && !ownHeader}
 >
   {#if children !== undefined}
     {@render children()}
