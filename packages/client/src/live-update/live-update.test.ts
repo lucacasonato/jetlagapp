@@ -2,6 +2,7 @@ import { BRIDGE_VERSION } from "@jetlag/bridge";
 import type { BridgeHello } from "@jetlag/bridge";
 import { describe, expect, it } from "vitest";
 import { runBootSelfCheck } from "./boot.ts";
+import { shellChannel } from "./channel.ts";
 import { checkForUpdate, manifestQuery, parseOffer } from "./check.ts";
 import type { FetchLike } from "./check.ts";
 import type { LiveUpdatePort, ReadyResult } from "./port.ts";
@@ -29,6 +30,7 @@ function fakePort(options: {
   next?: string | null;
   downloaded?: string[];
   ready?: Partial<ReadyResult>;
+  channel?: string | null;
 } = {}) {
   const calls: string[] = [];
   const downloaded = new Set(options.downloaded ?? []);
@@ -68,6 +70,7 @@ function fakePort(options: {
       return Promise.resolve();
     },
     getDeviceId: () => Promise.resolve({ deviceId: "dev 1" }),
+    getChannel: () => Promise.resolve({ channel: options.channel ?? null }),
   };
   return { port, calls };
 }
@@ -291,5 +294,43 @@ describe("update check", () => {
     expect(manifestQuery(hello, "production", "d", [])).toBe(
       "platform=android&native=7&bridge=1.0&channel=production&device=d&exclude=",
     );
+    expect(manifestQuery(hello, "production", "d", [], "web-1")).toBe(
+      "platform=android&native=7&bridge=1.0&channel=production&device=d&exclude=&current=web-1",
+    );
+  });
+
+  const quiet = (onUrl: (url: string) => void): FetchLike => (url) => {
+    onUrl(url);
+    return Promise.resolve({ status: 204, json: () => Promise.resolve(null) });
+  };
+
+  it("names the running bundle, so the api can count the session", async () => {
+    let seen = "";
+    const { port } = fakePort({ current: "run-1" });
+    await checkForUpdate(deps(port, quiet((url) => (seen = url))));
+    expect(seen).toContain("&exclude=&current=run-1");
+  });
+
+  it("does not name the built-in bundle", async () => {
+    let seen = "";
+    const { port } = fakePort({ current: null });
+    await checkForUpdate(deps(port, quiet((url) => (seen = url))));
+    expect(seen).not.toContain("current=");
+  });
+});
+
+describe("the shell's channel", () => {
+  it("is the channel the native setting names", async () => {
+    for (const channel of ["production", "beta", "internal"]) {
+      expect(await shellChannel(fakePort({ channel }).port)).toBe(channel);
+    }
+  });
+
+  it("is null when the shell has none, names an unknown one or fails", async () => {
+    expect(await shellChannel(fakePort({ channel: null }).port)).toBeNull();
+    expect(await shellChannel(fakePort({ channel: "staging" }).port))
+      .toBeNull();
+    const failing = { getChannel: () => Promise.reject(new Error("no")) };
+    expect(await shellChannel(failing)).toBeNull();
   });
 });

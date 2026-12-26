@@ -6,7 +6,8 @@ import type { LiveUpdatePort } from "./port.ts";
 
 export interface LiveUpdateModuleOptions {
   port: LiveUpdatePort;
-  channel: string;
+  /** The shell's update channel (`shellChannel`), `null` if it has none. */
+  channel: string | null;
   /** Settles when the boot self-check has finished. */
   booted: Promise<BootOutcome>;
 }

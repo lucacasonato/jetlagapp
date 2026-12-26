@@ -30,7 +30,10 @@ export type RequiresNative = z.infer<typeof zRequiresNative>;
 /**
  * The query of the manifest request. The shell is described by its bridge
  * hello: `native` is `nativeBuild`, `bridge` is `major.minor`. `exclude` lists
- * the bundles this install rolled back from.
+ * the bundles this install rolled back from. `current` is the bundle that
+ * runs now; the shell asks once per start, so the api counts these requests
+ * as the sessions of the bundle (release health, 05 §9.2). The built-in
+ * bundle sends none.
  */
 export const zBundleQuery = z.object({
   platform: z.enum(["ios", "android", "web"]),
@@ -40,6 +43,7 @@ export const zBundleQuery = z.object({
   /** Install id. The rollout percentage hashes it with the bundle id. */
   device: z.string().min(1).max(128),
   exclude: z.string().max(2000).optional(),
+  current: z.string().regex(BUNDLE_ID).optional(),
 });
 export type BundleQuery = z.infer<typeof zBundleQuery>;
 

@@ -65,6 +65,8 @@ export const PUSH_MESSAGES = {
   run_scored: ["push.run_scored.title", "push.run_scored.body"],
   run_aborted: ["push.run_aborted.title", "push.run_aborted.body"],
   tracker_stale: ["push.tracker_stale.title", "push.tracker_stale.body"],
+  // Operator alert for admins, not a game notification.
+  bundle_frozen: ["push.bundle_frozen.title", "push.bundle_frozen.body"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type PushId = keyof typeof PUSH_MESSAGES;

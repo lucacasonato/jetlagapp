@@ -21,6 +21,7 @@ import {
   ReleaseHealth,
   type Spike,
 } from "./health.ts";
+import type { HealthStore } from "./health-store.ts";
 import { sha256Hex, verifyBundleSignature } from "./signature.ts";
 import type { BundleStore, ChannelEntry } from "./store.ts";
 
@@ -73,8 +74,16 @@ export interface BundleServiceOptions {
   /** PEM. With it, releases whose signature does not verify are refused. */
   publicKey?: string | undefined;
   thresholds?: Partial<HealthThresholds>;
+  /** Where the health counts live. Defaults to memory. */
+  healthStore?: HealthStore;
   /** Called after the rollout of a bundle was frozen. */
-  onFrozen?: (frozen: { channel: BundleChannel; spike: Spike }) => void;
+  onFrozen?: (frozen: FrozenRollout) => void;
+}
+
+/** What `onFrozen` is told. */
+export interface FrozenRollout {
+  channel: BundleChannel;
+  spike: Spike;
 }
 
 /** What `observeError()` needs from a stored report. */
@@ -132,7 +141,11 @@ export class BundleService {
     this.#logger = options.logger;
     this.#publicKey = options.publicKey;
     this.#onFrozen = options.onFrozen;
-    this.health = new ReleaseHealth(options.clock, options.thresholds);
+    this.health = new ReleaseHealth(
+      options.clock,
+      options.thresholds,
+      options.healthStore,
+    );
   }
 
   // ---- The manifest ----
@@ -147,6 +160,12 @@ export class BundleService {
     if (query.platform === "web") return null;
     const storage = this.#storage;
     if (storage === undefined) throw new BundleError("bundle.unavailable");
+    // The shell asks once per start, so a request that names the running
+    // bundle is one session of it. Only bundles we released count.
+    if (
+      query.current !== undefined &&
+      this.#store.sha256Of(query.current) !== null
+    ) this.health.recordSession(query.current, this.#clock.now());
     const bridge = parseBridge(query.bridge);
     const shell = { ...bridge, build: Number(query.native) };
     const exclude = new Set(
@@ -341,6 +360,11 @@ export class BundleService {
 
   // ---- Release health ----
 
+  /** Drops health counts that nothing looks at any more. Returns the rows. */
+  purgeHealth(): number {
+    return this.health.purge();
+  }
+
   /**
    * Called for every stored client error report. A bundle whose new
    * fingerprints spike freezes the rollout on every channel that serves it
@@ -372,7 +396,9 @@ export class BundleService {
         entry.channel,
         entry.bundle.bundleId,
         `new fingerprint ${spike.fingerprint}: ${spike.fingerprintEvents} ` +
-          `reports in the last hour (${spike.events} from new fingerprints, ` +
+          `reports in the last hour (` +
+          (spike.rule === "sessions" ? `${spike.sessions} sessions, ` : "") +
+          `${spike.events} from new fingerprints, ` +
           `previous bundle ${spike.baseline})`,
       );
       this.#logger.error("bundle.rollout_frozen", {
@@ -382,8 +408,18 @@ export class BundleService {
         fingerprint: spike.fingerprint,
         events: spike.events,
         baseline: spike.baseline,
+        sessions: spike.sessions,
+        rule: spike.rule,
       });
-      this.#onFrozen?.({ channel: entry.channel, spike });
+      try {
+        this.#onFrozen?.({ channel: entry.channel, spike });
+      } catch (error) {
+        // The freeze stands; only the alert failed.
+        this.#logger.error("bundle.freeze_alert_failed", {
+          bundleId: entry.bundle.bundleId,
+          errorName: error instanceof Error ? error.name : "unknown",
+        });
+      }
     }
   }
 }
