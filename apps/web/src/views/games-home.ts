@@ -30,9 +30,20 @@ export interface LiveCard {
 /** What only the game itself knows about a live card. */
 export interface LiveFacts {
   readonly role: "hider" | "seeker" | "spectator";
-  readonly phase: "hidingPeriod" | "seeking" | "endGame" | "paused";
+  readonly phase:
+    | "hidingPeriod"
+    | "betweenRuns"
+    | "seeking"
+    | "endGame"
+    | "paused";
   /** The hiding period's end, while it runs. */
   readonly hiding?: {
+    readonly deadline: Temporal.Instant;
+    /** Set while the game clock is stopped: what is left. */
+    readonly remainingAtPause?: Temporal.Duration | undefined;
+  } | undefined;
+  /** The planning break's end, between runs: when the next run's hiding period starts. */
+  readonly next?: {
     readonly deadline: Temporal.Instant;
     /** Set while the game clock is stopped: what is left. */
     readonly remainingAtPause?: Temporal.Duration | undefined;

@@ -19,7 +19,10 @@ export function liveFactsOf(snapshot: GameSnapshot): LiveFacts | undefined {
   // The clock of the current phase: the hiding period counts down, seeking
   // shows the hider's running time. Nothing before either has started.
   const hiding = phase === "hidingPeriod" ? run?.hiding : undefined;
-  const clock = hiding === undefined && run?.clock.state !== "notStarted"
+  // Between runs the card counts down to the next run, as it does for hiding.
+  const next = phase === "betweenRuns" ? snapshot.nextRun?.timer : undefined;
+  const clock = hiding === undefined && next === undefined &&
+      run?.clock.state !== "notStarted"
     ? run?.clock
     : undefined;
   return {
@@ -28,6 +31,10 @@ export function liveFactsOf(snapshot: GameSnapshot): LiveFacts | undefined {
     hiding: hiding === undefined ? undefined : {
       deadline: hiding.deadline,
       remainingAtPause: hiding.remainingAtPause,
+    },
+    next: next === undefined ? undefined : {
+      deadline: next.deadline,
+      remainingAtPause: next.remainingAtPause,
     },
     clock: clock === undefined ? undefined : {
       state: clock.state,
