@@ -69,44 +69,58 @@ the input read-only, draws dashed cells and says "Verifying".
 
 ## Switch
 
-A checkbox with `role="switch"`; the whole row is the target. On is a bar and
-off a ring on the track (not colour alone); Android also puts a check in the
-thumb. iOS 51 by 31 with the role accent as the on colour, Android and web 52 by
-32 (Material 3). `description` is the control's description.
+A checkbox with `role="switch"`; the whole row is the target. The state is the
+thumb's place (start when off, end when on), and Android also puts a check in
+the thumb; colour reinforces it. iOS 51 by 31 with a white thumb that stretches
+while pressed. Android 52 by 32 (Material 3): the thumb is small when off,
+larger when on and larger again while pressed, with a halo (the state layer)
+around it on hover and press. Web 42 by 24 with the halo. `description` is the
+control's description.
 
 ## Checkbox
 
 `checked`, `indeterminate` (drawn as a dash, cleared by the user's change),
-`description`, `inList`. A box with a check everywhere, except iOS inside a list
-(`inList`): a bare check mark at the row's end.
+`description`, `inList`. Android and web: a box with a check and a halo (state
+layer) on hover and press, plus a ripple on Android. iOS: a round check (empty
+circle off, filled circle on); inside a list (`inList`) a bare check mark at the
+row's end.
 
 ## RadioGroup
 
 A fieldset with the label as legend and native radios, so the arrow keys and "n
 of m" work. Options are `ChoiceOption` (`value`, `label`, `description`,
-`disabled`). iOS: checkmark rows; Android and web: Material radios.
+`disabled`). iOS: checkmark rows, highlighted while pressed; Android and web:
+radios with a halo (and a ripple on Android). Long labels wrap inside the row.
 
 ## SegmentedControl
 
 Two to five options, a radio group named by `label` (not drawn), `size` md or sm
-(both reach 48 px). iOS: a track with a raised pill. Android and web: outlined
-segments, the selected one filled; Android adds a check. The selected segment is
-bold. Long words wrap inside their segment.
+(the hit area reaches 48 px). iOS: a 36 px track with a raised thumb. Android:
+outlined segments, the selected one in the accent container with a check (not
+with more than three options, and a segment with an icon keeps its icon). Web:
+outlined, the selected one solid. The text keeps its weight and size in every
+state, so nothing moves on selection. A label that does not fit is cut with an
+ellipsis, never broken inside a word.
 
 ## Slider
 
 A native range input with `aria-valuetext` from `format` (a message, so it
-follows locale and units; default is the number). `marks` are ticks. Minus and
+follows locale and units; default is the number). `marks` are ticks drawn at the
+handle's positions. The track, ticks and handle are drawn by the component; the
+transparent range input lies over them with a thumb of the same width. Minus and
 plus buttons (named "Decrease {label}", "Increase {label}") are on by default so
-dragging is never the only way (WCAG 2.5.7). iOS thin track and round thumb;
-Android a thick track with a bar thumb (M3 Expressive); web in between. The
+dragging is never the only way (WCAG 2.5.7). iOS thin track and white thumb;
+Android a thick track with a gap around a narrow handle that narrows while
+dragged (M3 Expressive); web a calm track and a ringed thumb with a halo. The
 value indicator bubble of M3 Expressive is not drawn; the value is shown above.
 
 ## Stepper
 
 `value`, `min`, `max`, `step`, `format`. The value is a `spinbutton` (arrow
-keys, Page up and down by ten steps, Home, End) between two named buttons. Order
-is always minus, value, plus.
+keys, Page up and down by ten steps, Home, End) next to two named buttons. It
+fills the width it is given, so the buttons do not move when the value changes,
+and the value keeps one line. iOS: the value, then one joined capsule with minus
+and plus. Android and web: round tonal buttons around the value.
 
 ## DurationInput
 

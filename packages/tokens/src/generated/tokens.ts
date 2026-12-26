@@ -226,6 +226,7 @@ export const themes = {
       "banner": -7
     },
     "border": {
+      "outline": 1,
       "frame": {
         "card": 3,
         "chip": 2,
@@ -1210,6 +1211,7 @@ export const themes = {
       "banner": -7
     },
     "border": {
+      "outline": 1,
       "frame": {
         "card": 3,
         "chip": 2,
@@ -2194,6 +2196,7 @@ export const themes = {
       "banner": -7
     },
     "border": {
+      "outline": 1,
       "frame": {
         "card": 3,
         "chip": 2,

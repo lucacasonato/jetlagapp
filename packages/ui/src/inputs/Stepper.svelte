@@ -4,8 +4,10 @@
   change it, and screen readers can adjust it. The minus and plus buttons do
   the same for touch and each has a name ("Increase Rotations").
 
-  iOS: grey capsule buttons. Android and web: round buttons in the accent
-  container. The order is always minus, value, plus.
+  The stepper fills the width it is given, so the buttons stay where they are
+  when the value changes. iOS: the value, then one joined capsule with minus
+  and plus (like UIStepper). Android and web: round tonal buttons with the
+  value between them. The order of the elements is the visual order.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
@@ -84,71 +86,116 @@
   }
 </script>
 
+{#snippet value_()}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div
+    class="value"
+    role="spinbutton"
+    tabindex={disabled ? -1 : 0}
+    aria-labelledby={labelId}
+    aria-valuemin={min}
+    aria-valuemax={max}
+    aria-valuenow={value}
+    aria-valuetext={messages.resolve(shown)}
+    aria-disabled={disabled || undefined}
+    onkeydown={keydown}
+  >
+    <Text msg={shown} role="title3" numeric />
+  </div>
+{/snippet}
+
 <div class="stepper" role="group" aria-labelledby={labelId} data-look={look.value} data-disabled={disabled || undefined}>
   <Text id={labelId} msg={label} role="label" tone="secondary" />
   <div class="row">
-    <StepButton direction={-1} subject={label} disabled={disabled || value <= min} onPress={() => set(stepBy(value, -1, min, max, step))} />
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div
-      class="value"
-      role="spinbutton"
-      tabindex={disabled ? -1 : 0}
-      aria-labelledby={labelId}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      aria-valuetext={messages.resolve(shown)}
-      aria-disabled={disabled || undefined}
-      onkeydown={keydown}
-    >
-      <Text msg={shown} role="title3" numeric />
-    </div>
-    <StepButton direction={1} subject={label} disabled={disabled || value >= max} onPress={() => set(stepBy(value, 1, min, max, step))} />
+    {#if look.value === "ios"}
+      {@render value_()}
+      <span class="capsule">
+        <StepButton shape="half" direction={-1} subject={label} disabled={disabled || value <= min} onPress={() => set(stepBy(value, -1, min, max, step))} />
+        <span class="divider"></span>
+        <StepButton shape="half" direction={1} subject={label} disabled={disabled || value >= max} onPress={() => set(stepBy(value, 1, min, max, step))} />
+      </span>
+    {:else}
+      <StepButton direction={-1} subject={label} disabled={disabled || value <= min} onPress={() => set(stepBy(value, -1, min, max, step))} />
+      {@render value_()}
+      <StepButton direction={1} subject={label} disabled={disabled || value >= max} onPress={() => set(stepBy(value, 1, min, max, step))} />
+    {/if}
   </div>
 </div>
 
 <style>
   .stepper {
-    display: inline-grid;
+    display: grid;
     gap: var(--wp-space-100);
+    inline-size: 100%;
+    max-inline-size: 24rem;
+    min-inline-size: 0;
   }
 
   .row {
     display: flex;
     align-items: center;
-    gap: var(--wp-space-100);
+    gap: var(--wp-space-200);
+    min-block-size: var(--wp-size-target-min);
   }
 
+  /* The value takes the space between the buttons and keeps one line. */
   .value {
     display: flex;
+    flex: 1 1 0;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-inline-size: calc(var(--wp-size-target-min) * 1.25);
+    inline-size: 0;
+    min-inline-size: 0;
     min-block-size: var(--wp-size-target-min);
-    padding-inline: var(--wp-space-200);
+    padding-inline: var(--wp-space-100);
     border-radius: var(--wp-radius-md);
+    white-space: nowrap;
+  }
+
+  .value :global(.text) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .value:focus-visible {
     outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
-    outline-offset: var(--wp-focus-offset);
+    outline-offset: calc(-1 * var(--wp-focus-width));
     box-shadow: 0 0 0 calc(var(--wp-focus-offset) + var(--wp-focus-halo-width)) var(--wp-sys-focus-halo);
   }
 
-  .stepper[data-disabled] .value {
+  /* Disabled: the value dims with the buttons. The label keeps its contrast
+     (it is not part of the disabled control). */
+  .stepper[data-disabled] .value :global(.text) {
     color: var(--wp-sys-text-disabled);
   }
 
-  /* Android and web: round buttons with a container. */
-  .stepper :global(.step) {
-    background: var(--wp-accent-container);
-    color: var(--wp-on-accent-container);
+  /* iOS: the value at the start, one capsule at the end. */
+  .stepper[data-look="ios"] .value {
+    justify-content: flex-start;
+    padding-inline: 0;
   }
 
-  /* iOS: plain grey capsules. */
-  .stepper[data-look="ios"] :global(.step) {
+  .capsule {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    overflow: hidden;
+    border-radius: 8px;
     background: var(--wp-sys-surface-sunken);
-    color: var(--wp-sys-text-primary);
+  }
+
+  /* The capsule clips, so the focus ring sits inside the half. */
+  .capsule :global(.pressable:focus-visible) {
+    outline-offset: -3px;
+    box-shadow: none;
+  }
+
+  .divider {
+    inline-size: 1px;
+    block-size: 18px;
+    background: var(--wp-sys-border-default);
+    opacity: 0.4;
   }
 </style>

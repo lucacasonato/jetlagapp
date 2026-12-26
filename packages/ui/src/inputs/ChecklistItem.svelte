@@ -9,14 +9,17 @@
   server worked out from the map (V2-1) and says which map version: the line
   gets a solid edge and the text "Computed · map v12". `evidence` takes the
   photo, video or text that backs the line. `action` is a button for the
-  next step ("Fix", "Submit photo"). iOS and web look like a checkmark row,
-  Android like a Material checkbox row.
+  next step ("Fix", "Submit photo"). The tickable line is a Checkbox of the look
+  (a round check on iOS) and the whole line is its target, with the line's
+  state layer. On iOS every line is a cell of an inset grouped list; lines
+  next to each other join into one group.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { controlRef } from "../context/control-messages.ts";
   import { useLook } from "../context/look.ts";
   import ButtonFace from "../actions/ButtonFace.svelte";
+  import StateLayer from "../foundations/StateLayer.svelte";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
   import Checkbox from "./Checkbox.svelte";
@@ -69,21 +72,25 @@
 </script>
 
 <div
-  class="item"
+  class="item wp-checklist-item"
   role="group"
   aria-disabled={disabled || undefined}
   data-look={look.value}
   data-status={status}
   data-computed={computed !== undefined || undefined}
+  data-toggle={toggleable || undefined}
   data-disabled={disabled || undefined}
 >
+  {#if toggleable}
+    <StateLayer look={look.value} inert={disabled} ios="highlight" />
+  {/if}
   <div class="main">
     {#if toggleable}
       <Checkbox
         {label}
         {disabled}
+        rowFeedback
         checked={checkedNow}
-        inList
         onChange={(checked) => onToggle?.(checked)}
       />
     {:else}
@@ -100,19 +107,19 @@
     {/if}
   </div>
   {#if computed !== undefined}
-    <div class="computed">
+    <div class="indented computed">
       {#if computed.value !== undefined}<Text msg={computed.value} role="footnote" />{/if}
       <Text msg={controlRef("computed", { version: computed.mapVersion })} role="caption" tone="secondary" />
     </div>
   {/if}
   {#if needsEvidence}
-    <Text msg={controlRef("needsEvidence")} role="footnote" tone="warning" />
+    <div class="indented"><Text msg={controlRef("needsEvidence")} role="footnote" tone="warning" /></div>
   {/if}
   {#if evidence !== undefined}
-    <div class="evidence">{@render evidence()}</div>
+    <div class="indented">{@render evidence()}</div>
   {/if}
   {#if action !== undefined}
-    <div class="action">
+    <div class="indented action">
       <ButtonFace label={action.label} variant="secondary" {disabled} onPress={action.onPress} />
     </div>
   {/if}
@@ -120,29 +127,92 @@
 
 <style>
   .item {
+    position: relative;
     display: grid;
     gap: var(--wp-space-100);
-    padding-block: var(--wp-space-100);
+    padding-block: var(--wp-space-200);
     padding-inline: var(--wp-space-300);
-    border-inline-start: var(--wp-space-050) dashed var(--wp-sys-provenance-asserted-frame);
+    border-radius: var(--wp-radius-sm);
     min-inline-size: 0;
   }
 
-  /* Computed from the map: a solid edge, asserted by a player: dashed. */
-  .item[data-computed] {
-    border-inline-start-style: solid;
-    border-inline-start-color: var(--wp-sys-provenance-computed-frame);
+  /* The provenance edge: solid when computed from the map, dashed when a
+     player asserted it. Only computed lines show it. */
+  .item[data-computed]::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--wp-space-200);
+    inset-inline-start: 0;
+    border-inline-start: var(--wp-space-050) solid var(--wp-sys-provenance-computed-frame);
+    pointer-events: none;
   }
 
-  .item:not([data-computed]) {
-    border-inline-start-color: transparent;
+  /* A tickable line is one target: the checkbox's label reaches over the
+     whole line, so a press anywhere ticks it and the line's state layer
+     shows it (a highlight on iOS, the ripple on Android, hover on the web). */
+  .item[data-toggle] {
+    cursor: pointer;
+  }
+
+  .item[data-toggle] .main :global(.row)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  /* The box itself stays on top of the stretched label. */
+  .item[data-toggle] .main :global(.control) {
+    z-index: 1;
+  }
+
+  .item[data-toggle][data-disabled] {
+    cursor: not-allowed;
+  }
+
+  /* Buttons under a tickable line stay above its target. */
+  .item[data-toggle] .indented {
+    position: relative;
+  }
+
+  /* iOS: each line is a cell of an inset grouped list. Lines next to each
+     other join into one group, with hairlines inset to the text. */
+  .item[data-look="ios"] {
+    min-block-size: 44px;
+    padding-block: var(--wp-space-300);
+    padding-inline: var(--wp-space-400);
+    border-radius: var(--wp-radius-lg);
+    background: var(--wp-sys-surface-raised);
+  }
+
+  /* The checkbox row is 48 px already: a tickable cell adds little around it. */
+  .item[data-toggle][data-look] {
+    padding-block: var(--wp-space-100);
+  }
+
+  :global(.wp-checklist-item[data-look="ios"]:has(+ .wp-checklist-item[data-look="ios"])) {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  :global(.wp-checklist-item[data-look="ios"] + .wp-checklist-item[data-look="ios"]) {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+
+  :global(.wp-checklist-item[data-look="ios"] + .wp-checklist-item[data-look="ios"])::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: calc(var(--wp-space-400) + 24px + var(--wp-space-300)) 0;
+    block-size: var(--wp-border-outline);
+    background: color-mix(in srgb, var(--wp-sys-border-default) 30%, transparent);
   }
 
   .main {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--wp-space-200);
+    gap: var(--wp-space-300);
   }
 
   .main > :global(.row) {
@@ -195,24 +265,32 @@
 
   .text {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* Everything under the title lines up with the title: the 24 px mark and
+     the gap after it. */
+  .indented {
+    padding-inline-start: calc(24px + var(--wp-space-300));
     min-inline-size: 0;
   }
 
   .computed {
     display: grid;
-    padding-inline-start: calc(24px + var(--wp-space-300));
-  }
-
-  .evidence {
-    padding-inline-start: calc(24px + var(--wp-space-300));
   }
 
   .action {
     display: flex;
-    padding-inline-start: calc(24px + var(--wp-space-300));
   }
 
   .item[data-disabled] .text :global(.text) {
     color: var(--wp-sys-text-disabled);
+  }
+
+  .item[data-disabled] .mark,
+  .item[data-disabled] .required {
+    opacity: 0.45;
   }
 </style>

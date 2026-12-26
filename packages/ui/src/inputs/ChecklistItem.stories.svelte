@@ -47,10 +47,22 @@
   {/snippet}
 </Story>
 
+<!-- Tickable lines next to each other: one group on iOS. -->
+<Story name="Checkable list">
+  {#snippet template()}
+    <Stack>
+      <ChecklistItem label={controlMessages.check.curse} status="checked" onToggle={() => {}} />
+      <ChecklistItem label={controlMessages.check.photo} status="unchecked" required onToggle={() => {}} />
+      <ChecklistItem label={controlMessages.check.long} status="unchecked" onToggle={() => {}} />
+      <ChecklistItem label={controlMessages.check.photo} status="unchecked" disabled onToggle={() => {}} />
+    </Stack>
+  {/snippet}
+</Story>
+
 <!-- Every status, computed lines, evidence and actions. -->
 <Story name="Matrix">
   {#snippet template()}
-    <Stack gap="200">
+    <Stack>
       <ChecklistItem label={controlMessages.check.photo} status="unchecked" required />
       <ChecklistItem label={controlMessages.check.photo} status="checked" onToggle={() => {}} />
       <ChecklistItem label={controlMessages.check.within} status="pass" computed={{ value: distanceAway(3200), mapVersion: "v12" }} />

@@ -489,6 +489,14 @@
       }
     },
     "border": {
+      "outline": {
+        "$type": "dimension",
+        "$value": {
+          "value": 1,
+          "unit": "px"
+        },
+        "$description": "Outline of compact platform controls: chips, segmented buttons (Material 3 uses 1 dp)"
+      },
       "frame": {
         "card": {
           "$type": "dimension",

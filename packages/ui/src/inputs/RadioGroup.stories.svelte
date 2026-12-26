@@ -32,7 +32,7 @@
 
 <Story name="Matrix">
   {#snippet template()}
-    <Grid columns={2} gap="500">
+    <Grid columns={2} minColumn="card" gap="500">
       <RadioGroup label={controlMessages.label.team} options={OPTIONS} value="seekers" />
       <RadioGroup label={controlMessages.label.team} options={OPTIONS} />
       <RadioGroup label={controlMessages.label.team} options={OPTIONS} value="hiders" disabled />
