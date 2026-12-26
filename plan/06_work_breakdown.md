@@ -146,19 +146,19 @@ Each task belongs to a lane: a stream of related work owned by one agent session
 
 | Lane | Tasks | S / M / L | Waves active |
 |---|---|---|---|
-| **Platform** | 21 | 9 / 12 / 0 | 1–8 |
+| **Platform** | 22 | 10 / 12 / 0 | 1–8 |
 | **Rules** | 22 | 6 / 12 / 4 | 2–9 |
-| **Server** | 27 | 7 / 18 / 2 | 2–11 |
+| **Server** | 32 | 12 / 18 / 2 | 2–12 |
 | **Geo and map rendering** | 13 | 1 / 8 / 4 | 3–9 |
 | **Maps and map authoring** | 15 | 4 / 7 / 4 | 2–9 |
-| **Design system** | 22 | 1 / 15 / 6 | 2–9 |
-| **Client** | 20 | 7 / 11 / 2 | 3–11 |
+| **Design system** | 24 | 3 / 15 / 6 | 2–9 |
+| **Client** | 24 | 11 / 11 / 2 | 3–13 |
 | **Screens** | 8 | 2 / 4 / 2 | 8–11 |
 | **Native A (iOS-leaning)** | 11 | 3 / 7 / 1 | 2–8 |
 | **Native B (Android-leaning)** | 12 | 7 / 5 / 0 | 3–11 |
 | **Content (product owner)** | 3 | 2 / 1 / 0 | 4–5 |
 
-Total: 174 tasks (49 S, 100 M, 25 L) in 11 waves.
+Total: 186 tasks (61 S, 100 M, 25 L) in 13 waves.
 
 
 ## 6. Tasks
@@ -171,6 +171,7 @@ Total: 174 tasks (49 S, 100 M, 25 L) in 11 waves.
 | ID | Task | Lane | Size | Spec | Done when | Needs | Wave |
 |---|---|---|---|---|---|---|---|
 | `PLAT-01` | Monorepo scaffold and CI basics | Platform | S | 05 §12, §10.6 | Workspace with empty packages from 05 §12 builds; `deno task check` and `pnpm check` run format, lint, typecheck and an empty test suite on every PR. | — | 1 |
+| `PLAT-13` | Gallery CI under 3 minutes again | Platform | S | Product owner rule: gallery CI < 3 min; firefox step hit its 6-min timeout on #152 and #169 | The firefox (and webkit, if needed) gallery interaction runs are sharded so every gallery job finishes in under 3 minutes on a busy runner, without raising any timeout, measured on three consecutive PR runs. | — | 1 |
 | `PLAT-02` | Custom lint rules | Platform | S | 05 §12, §15.6; 04 §7.1 | Lint fails on: visible string literals in UI code, raw colours/sizes/inline styles in screens, `Math.random`/`Date.now`/epoch numbers in `packages/rules` and `server/`, coordinates in log calls. Each rule has a failing and a passing fixture test. | `PLAT-01` | 2 |
 | `PLAT-03` | Local stack v1 (web profile) | Platform | M | 05 §17.1–17.3 | `pnpm dev:stack` starts the local S3 server (choice made, 05 open question 20), Mailpit and the api with mkcert TLS on the fixed ports, waits for health checks and seeds. A smoke script does a presigned multipart upload and reads it back with a Range GET. | `SRV-01` | 3 |
 | `PLAT-05` | Railway environments | Platform | M | 05 §10.2–10.3, §10.5 | Production and staging environments exist in EU West with the 05 §10.2 topology, volume, buckets, sealed secrets and the web Website. `main` auto-deploys the api to staging and `/readyz` passes. | `SRV-01` | 3 |
@@ -273,7 +274,11 @@ Total: 174 tasks (49 S, 100 M, 25 L) in 11 waves.
 | `SRV-14` | Postmark mailer driver | Server | S | 05 §5.3; product owner decision (Postmark) | A `MAIL=postmark` Mailer driver sends sign-in codes, magic links and account emails through Postmark's API with a server token from a sealed Railway variable, message streams for transactional mail, bounce and error handling, and no addresses or codes in logs; staging and production use it, and the deploy docs list the domain verification steps for the product owner. | `AUTH-02`, `AUTH-05` | 6 |
 | `SRV-14b` | Brevo mailer driver | Server | S | 05 §13 P3; product owner decision (Brevo replaces Postmark) | A `MAIL=brevo` driver replaces the Postmark driver: sign-in codes, magic links and account emails go through Brevo's transactional API (EU) with the same guarantees as SRV-14 (no tracking, retries, permanent failures logged with a keyed hash only, config validation); railway.ts and deploy/railway/mail.md switch to Brevo, and the Postmark driver is removed. | `SRV-14` | 7 |
 | `SRV-13` | Game runtime integration | Server | L | 05 §2.5, §4.2–4.4, §8, §10.4; 01 §8 | The server runs games on the full play machine: a GameDefinition with the cards, questions, curses and time-trap ports (geo adapters from SRV-10/RULES-11c), outage grace, correction refold with RescoreRuns, and a stateSchemaVersion bump; the realtime gateway uses the real session verifier and room membership; location ingest, the feed, push (with the foreground check) and the media worker's ready hook are constructed in main.ts; `GET /v1/games/{id}/view` serves the per-viewer state for resync; and the PLAT-06 deploy drill passes on staging with a running game. | `SRV-06`, `SRV-07b`, `SRV-09`, `SRV-11`, `RULES-13`, `RULES-11c`, `PLAT-06`, `AUTH-02` | 9 |
+| `SRV-15` | Load-test cleanup and location fan-out index | Server | S | TEST-04 findings | An audited admin command ends games in bulk (for load-test cleanup on staging), and RealtimeGateway location fan-out uses an index from game to sockets instead of scanning every connection per batch, with a benchmark showing the gain at 12,000 sockets. | `TEST-04` | 9 |
 | `SRV-13b` | Game runtime follow-ups | Server | M | 05 §4, §10.4; 01 §8; SRV-13 gaps | The server runs DetectEndGame and CheckAssertedAnswer, pins resumeFixes into Pause and EndGameDay, fills the run clock's hider bonuses, honours room-chosen position retention, releases the geo map lease at game end, streams map.build.progress to the map author, and `game.rule_violation` has a catalog message. | `SRV-13` | 10 |
+| `SRV-16` | Map version access route for clients | Server | S | 05 §4.6.6; SCR-07a finding (unowned) | `GET /v1/map-versions/{id}/access` returns short-lived, scoped URLs for a map version's bundle files (stations, layers, tiles) to members of a room pinned to that version and to the map's owner, served from the maps bucket, with tests; the web app's station list and SCR-08 use it instead of the preview-server shim. | `SRV-13`, `MAP-06a` | 10 |
+| `SRV-13c` | Log position on stream items for corrections | Server | S | CLI-04c finding; 05 §4 | Stream items carry an optional log position (the game log seq) only for viewers who already receive non-redacted CorrectionApplied targets (the hider team stream and revealed items), never in a way that lets seekers or spectators count hidden events; the canary suite checks this; contract, wire, catch-up pages and /view include it. | `SRV-13b` | 11 |
+| `SRV-13d` | Second game on a map fails with map_unavailable | Server | S | NAT-07c finding | Reproduce and fix: on one stack, starting a second game on the same map after (or while) another game runs fails with room.map_unavailable; games on the same map version can run concurrently and back to back, with a test covering both. | `SRV-13b` | 11 |
 
 ### AUTH — Accounts, auth and unlock
 
@@ -325,6 +330,8 @@ Total: 174 tasks (49 S, 100 M, 25 L) in 11 waves.
 | `DS-13d` | Selection controls per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Selection controls) | Every item under Selection controls is fixed using DS-13b’s state layer: Switch, Checkbox and Radio match each platform with hover and press feedback, RadioGroup, SegmentedControl, Slider (with discrete ticks), Stepper, chips, SizePill, ChecklistItem and the location-sharing checkboxes lay out correctly at phone width and don’t shift on selection. | `DS-13b` | 9 |
 | `DS-13e` | Feedback, display and overlays per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Feedback and display, Overlays, Shared cause 6) | Every item under Feedback and display and Overlays is fixed: per-platform Progress, Spinner, Toast, Dialog actions and destructive confirmations; Banner, Countdown, TimerChip, Divider, KeyValue, PlayerAvatarStack and ErrorState spacing and contrast; Popover, CoachMark (arrow and spotlight), MediaViewer and FullScreenTakeover respect safe areas and render in the three-platform view; tooltips never show on touch and are never clipped. The spinner-vs-bar rule is documented. | `DS-13b` | 9 |
 | `DS-13f` | Navigation, lists and game components per platform | Design system | M | plan/reviews/2026-12-24-storybook.md (Navigation and lists, Game and lobby components) | Every item under Navigation and lists and Game and lobby components is fixed: Tabs with a sliding indicator and no shifting, consistent list corners, iOS row highlight and aligned separators, Menu and Accordion press feedback, a per-platform back control, FlowStepper with tappable earlier steps, readable PlayerRow and RoleBanner at phone width, a calmer LobbyTeamBoard, and aligned status banners and chips. | `DS-13b` | 9 |
+| `DS-14b` | Card carousel arrow buttons for mouse users | Design system | S | Product owner feedback 2026-12-25 (no mouse drag) | When a mouse is in use (hover and a fine pointer), the card carousel shows small previous and next buttons beside the cards that move one card at a time, hidden at the ends, keyboard accessible with labels from the catalog, and never shown on touch; screenshots reviewed per the brief. | `DS-14` | 9 |
+| `DS-16` | Design system fixes from the screen reviews | Design system | S | Opus design review of SCR-06 (2026-12-26) | The solid SizePill stays visible on dark raised surfaces; the InviteQR band keeps its own colour on dark sheets; Layout's padding custom properties no longer inherit into nested Stacks; cards nested in cards use a lighter treatment than 2 px outlined boxes; screenshots of the affected stories pass the design review. | `DS-15` | 9 |
 
 ### CLI — Client core (`@jetlag/client`, `@jetlag/bridge`, `apps/web`)
 
@@ -334,11 +341,15 @@ Total: 174 tasks (49 S, 100 M, 25 L) in 11 waves.
 | `CLI-02a` | HTTP and WebSocket clients, clock sync | Client | M | 05 §4.4, §2.6 | Typed HTTP client from the contract, WebSocket client with resume and backoff, and server clock offset as `Temporal.Duration`, tested against the local server. | `SRV-05` | 6 |
 | `CLI-01` | Web app skeleton and routing | Client | M | 03 §1.1–1.4; 05 §1.8 | SvelteKit SPA with the route tree and deep links from 03 §1.4, the app shell from DS-05, error boundaries and catalog-driven copy, deployed as a preview. | `DS-05` | 7 |
 | `CLI-02b` | Local store, outbox and reconciliation | Client | L | 05 §4.6; 03 §9; 01 §8.6 | Durable store per game, intent outbox with idempotency and the optimistic/queued/online-only classes, catch-up and reconciliation, low-bandwidth mode. Offline Playwright scenarios pass. | `CLI-02a`, `RULES-06` | 7 |
+| `CLI-01b` | Safe areas in the app shell and connection banner state | Client | S | Product owner bug on a real iPhone (2026-12-26) | Top-anchored surfaces (connection banner, top bars, full-screen screens) respect the iOS safe area under the status bar and Dynamic Island, and the connection banner only shows when a connection is expected and lost or changes are queued, verified on a notched simulator and the web. | `CLI-01` | 8 |
 | `CLI-04` | Client rules and geo worker host | Client | S | 05 §2.5; 02 §4.7 | The client runs `@jetlag/rules` for previews and hosts the elimination worker. The hider's proposed answer is computed on device offline and matches the server. | `CLI-02b`, `GEO-06` | 8 |
 | `CLI-05` | Web service worker | Client | M | 05 §7, §4.6; 03 §7, §9. Offline map packs also work on the web: downloaded resumably into OPFS with per-chunk verification (SPK-S2: Safari needs seek() then write()) and served to GL JS with Range support. | A service worker for the web app handles Web Push while the tab is closed (shows the notification from the server payload, routes taps to the deep link), and caches the app shell and static assets for offline start. Tested with Playwright, including a push delivered through the DevTools protocol and an offline reload. | `CLI-03`, `SRV-08`, `CLI-01` | 8 |
+| `CLI-05b` | Web push key delivery and web app manifest | Client | S | CLI-05 gaps; 05 §1.8 | The web app receives the VAPID public key (via config.json or an API route) and enables web push registration, and a web app manifest with icons lets iOS users add the app to the Home Screen for web push; icons come from the product owner's brand assets (placeholders until then). | `CLI-05` | 9 |
 | `CLI-02c` | Client game sync on the view endpoint | Client | S | 05 §4; SRV-13 handoff | `packages/client` game sync resyncs from `GET /v1/games/{id}/view` and sends intents to `POST /v1/games/{id}/intents` (courier tokens for background sends), replacing its `TODO(SRV-13)` stubs, with tests against the real server stack. | `SRV-13`, `CLI-02b` | 10 |
 | `CLI-04b` | Client fold on redacted events | Client | S | 05 §4; CLI-02c finding | `playFold` in `packages/client` handles every redacted event a viewer can receive from the real server (starting with `DeckShuffled` without `order`) without throwing, with tests that fold each viewer class's real projected streams from the SRV-13 e2e game. | `CLI-04`, `SRV-13` | 10 |
 | `CLI-04c` | Client refold on corrections and hidden cards | Client | S | 05 §4; CLI-04b findings | The client keeps its stream log and refolds on a targeted `CorrectionApplied` like the server's refold, so hands and piles match after corrections, and every client consumer of card definitions tolerates hidden cards (`defId: "hidden"`), with tests. | `CLI-04b` | 11 |
+| `CLI-04d` | Client refold on targeted corrections | Client | S | CLI-04c gap | The client keeps its stream log with log positions and refolds through the rules' effective-events logic on a targeted CorrectionApplied, so hands, piles and scores match the server after fix_answer, restore_card, adjust_bonus, change_station and revert_curse_clear; the property test compares hands and piles for games with targeted corrections too. | `SRV-13c`, `CLI-04c` | 12 |
+| `CLI-04e` | Re-record the client's e2e stream fixture | Client | S | CLI-04d finding | `packages/client` `fixtures/e2e-streams.json` is re-recorded from the current e2e game with SRV-13c's log positions, and `fold-e2e.test.ts` passes on it without assuming private streams fold alone or the old pile-size arithmetic. | `CLI-04d` | 13 |
 
 ### SCR — Screens and features
 
@@ -400,48 +411,54 @@ Total: 174 tasks (49 S, 100 M, 25 L) in 11 waves.
 
 A wave is the set of tasks whose dependencies are all done by the end of the previous wave. Every task in a wave can run in parallel, so the wave width is the most agents that can usefully work at once at that point. Nothing can finish in fewer waves than the critical path.
 
-**Critical path** (11 waves):
+**Critical path** (13 waves):
 
-`PLAT-01` → `SRV-01` → `SRV-02` → `SRV-04` → `SRV-05` → `CLI-02a` → `CLI-02b` → `SCR-07a` → `SCR-09` → `SCR-13` → `SCR-17`
+`PLAT-01` → `RULES-01` → `RULES-04` → `RULES-05` → `RULES-06` → `RULES-09` → `RULES-11b` → `RULES-11c` → `SRV-13` → `SRV-13b` → `SRV-13c` → `CLI-04d` → `CLI-04e`
 
 ```mermaid
 flowchart LR
   PLAT_01["PLAT-01<br/>Monorepo scaffold and CI basics (S)"]
-  SRV_01["SRV-01<br/>Server skeleton and driver interfaces (M)"]
-  SRV_02["SRV-02<br/>SQLite storage and event store (M)"]
-  SRV_04["SRV-04<br/>Game actors, scheduler and sim clock (M)"]
-  SRV_05["SRV-05<br/>Realtime gateway (L)"]
-  CLI_02a["CLI-02a<br/>HTTP and WebSocket clients, clock sync (M)"]
-  CLI_02b["CLI-02b<br/>Local store, outbox and reconciliation (L)"]
-  SCR_07a["SCR-07a<br/>Game shell, roles and hiding period (L)"]
-  SCR_09["SCR-09<br/>Feed and chat (L)"]
-  SCR_13["SCR-13<br/>Curses: casting and handling (L)"]
-  SCR_17["SCR-17<br/>Expansion UI (M)"]
-  PLAT_01 --> SRV_01
-  SRV_01 --> SRV_02
-  SRV_02 --> SRV_04
-  SRV_04 --> SRV_05
-  SRV_05 --> CLI_02a
-  CLI_02a --> CLI_02b
-  CLI_02b --> SCR_07a
-  SCR_07a --> SCR_09
-  SCR_09 --> SCR_13
-  SCR_13 --> SCR_17
+  RULES_01["RULES-01<br/>Rules foundations (M)"]
+  RULES_04["RULES-04<br/>Game lifecycle, clocks, pauses and game days (L)"]
+  RULES_05["RULES-05<br/>Run lifecycle (M)"]
+  RULES_06["RULES-06<br/>Questions engine (L)"]
+  RULES_09["RULES-09<br/>Curse framework (L)"]
+  RULES_11b["RULES-11b<br/>Expansion curses (L)"]
+  RULES_11c["RULES-11c<br/>Remaining expansion curse effects (S)"]
+  SRV_13["SRV-13<br/>Game runtime integration (L)"]
+  SRV_13b["SRV-13b<br/>Game runtime follow-ups (M)"]
+  SRV_13c["SRV-13c<br/>Log position on stream items for corrections (S)"]
+  CLI_04d["CLI-04d<br/>Client refold on targeted corrections (S)"]
+  CLI_04e["CLI-04e<br/>Re-record the client's e2e stream fixture (S)"]
+  PLAT_01 --> RULES_01
+  RULES_01 --> RULES_04
+  RULES_04 --> RULES_05
+  RULES_05 --> RULES_06
+  RULES_06 --> RULES_09
+  RULES_09 --> RULES_11b
+  RULES_11b --> RULES_11c
+  RULES_11c --> SRV_13
+  SRV_13 --> SRV_13b
+  SRV_13b --> SRV_13c
+  SRV_13c --> CLI_04d
+  CLI_04d --> CLI_04e
 ```
 
 | Wave | Width | Tasks |
 |---|---|---|
-| 1 | 1 | `PLAT-01` |
+| 1 | 2 | `PLAT-01`, `PLAT-13` |
 | 2 | 7 | `CLI-03`, `DS-01`, `MAP-01`, `NAT-01`, `PLAT-02`, `RULES-01`, `SRV-01` |
 | 3 | 19 | `DS-02`, `GEO-01`, `GEO-02`, `I18N-01`, `PLAT-03`, `PLAT-05`, `PLAT-10`, `RULES-02`, `RULES-03a`, `RULES-04`, `RULES-12`, `SPK-S1`, `SPK-S2`, `SPK-S3`, `SPK-S4`, `SPK-S5`, `SPK-S6`, `SRV-02`, `SRV-03` |
 | 4 | 18 | `AUTH-01`, `DS-03`, `GEO-03`, `I18N-02`, `I18N-04`, `I18N-05`, `MAP-02`, `NAT-02`, `PLAT-04`, `PLAT-07`, `PLAT-08`, `RULES-03b`, `RULES-05`, `SEC-06`, `SPK-S7`, `SRV-04`, `SRV-07a`, `TEST-01a` |
 | 5 | 27 | `AUTH-02`, `AUTH-03`, `AUTH-04`, `AUTH-05`, `DS-04a`, `DS-04b`, `DS-10a`, `GEO-04`, `GEO-05`, `I18N-03`, `I18N-06`, `MAP-03`, `MAP-04a`, `MAP-04b`, `MAP-07`, `NAT-07a`, `PLAT-09`, `PLAT-12`, `RULES-03c`, `RULES-05b`, `RULES-06`, `RULES-07`, `SEC-05`, `SRV-05`, `SRV-07b`, `SRV-08`, `TEST-01b` |
 | 6 | 28 | `AUTH-06`, `CLI-02a`, `DS-04c`, `DS-05`, `DS-06`, `DS-10b`, `DS-11`, `GEO-06`, `GEO-07`, `MAP-04c`, `MAP-05`, `MAP-06a`, `NAT-05`, `NAT-06`, `NAT-08`, `PLAT-06`, `PLAT-11`, `RULES-03d`, `RULES-08`, `RULES-09`, `SEC-03`, `SRV-06`, `SRV-09`, `SRV-10`, `SRV-11`, `SRV-12`, `SRV-14`, `TEST-02` |
 | 7 | 23 | `CLI-01`, `CLI-02b`, `DS-06b`, `DS-07`, `DS-08`, `DS-09`, `DS-12`, `MAP-04d`, `MAP-06b`, `MAP-08`, `NAT-03`, `NAT-04a`, `NAT-04b`, `NAT-08b`, `RULES-10a`, `RULES-10b`, `RULES-11a`, `RULES-11b`, `RULES-13`, `SEC-07`, `SRV-14b`, `TEST-03`, `TEST-05` |
-| 8 | 22 | `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `DS-14`, `DS-15`, `MAP-06c`, `NAT-03b`, `NAT-07b`, `NAT-09`, `PLAT-11b`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `SEC-02`, `SEC-04`, `TEST-04` |
-| 9 | 18 | `DS-13d`, `DS-13e`, `DS-13f`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SEC-08`, `SRV-13` |
-| 10 | 6 | `CLI-02c`, `CLI-04b`, `SCR-13`, `SCR-15`, `SEC-01`, `SRV-13b` |
-| 11 | 5 | `CLI-04c`, `NAT-07c`, `SCR-17`, `SEC-01b`, `TEST-06` |
+| 8 | 23 | `CLI-01b`, `CLI-04`, `CLI-05`, `DS-13a`, `DS-13b`, `DS-13c`, `DS-14`, `DS-15`, `MAP-06c`, `NAT-03b`, `NAT-07b`, `NAT-09`, `PLAT-11b`, `RULES-11c`, `RULES-14`, `SCR-01`, `SCR-04a`, `SCR-05`, `SCR-06`, `SCR-07a`, `SEC-02`, `SEC-04`, `TEST-04` |
+| 9 | 22 | `CLI-05b`, `DS-13d`, `DS-13e`, `DS-13f`, `DS-14b`, `DS-16`, `RULES-15`, `SCR-02`, `SCR-03`, `SCR-04b`, `SCR-05b`, `SCR-07b`, `SCR-08`, `SCR-09`, `SCR-10`, `SCR-11`, `SCR-12`, `SCR-14`, `SCR-16`, `SEC-08`, `SRV-13`, `SRV-15` |
+| 10 | 7 | `CLI-02c`, `CLI-04b`, `SCR-13`, `SCR-15`, `SEC-01`, `SRV-13b`, `SRV-16` |
+| 11 | 7 | `CLI-04c`, `NAT-07c`, `SCR-17`, `SEC-01b`, `SRV-13c`, `SRV-13d`, `TEST-06` |
+| 12 | 2 | `CLI-04d`, `SEC-01c` |
+| 13 | 1 | `CLI-04e` |
 
 ## 8. Dependency graphs
 
@@ -474,6 +491,7 @@ flowchart LR
   PLAT_11["PLAT-11<br/>Live-update release pipeline"]
   PLAT_11b["PLAT-11b<br/>Live-update follow-ups"]
   PLAT_12["PLAT-12<br/>E2E harness"]
+  PLAT_13["PLAT-13<br/>Gallery CI under 3 minutes again"]
   SRV_01 --> PLAT_03
   SRV_01 --> PLAT_05
   PLAT_05 --> PLAT_06
@@ -678,6 +696,7 @@ flowchart LR
   GEO_04["GEO-04"]:::ext
   GEO_05["GEO-05"]:::ext
   I18N_01["I18N-01"]:::ext
+  MAP_06a["MAP-06a"]:::ext
   PLAT_01["PLAT-01"]:::ext
   PLAT_03["PLAT-03"]:::ext
   PLAT_06["PLAT-06"]:::ext
@@ -687,6 +706,7 @@ flowchart LR
   RULES_11c["RULES-11c"]:::ext
   RULES_12["RULES-12"]:::ext
   RULES_13["RULES-13"]:::ext
+  TEST_04["TEST-04"]:::ext
   SRV_01["SRV-01<br/>Server skeleton and driver interfaces"]
   SRV_02["SRV-02<br/>SQLite storage and event store"]
   SRV_03["SRV-03<br/>API contract, policy layer, errors and idempotency"]
@@ -699,11 +719,15 @@ flowchart LR
   SRV_11["SRV-11<br/>Feed and chat backend"]
   SRV_10["SRV-10<br/>Server geo integration"]
   SRV_13["SRV-13<br/>Game runtime integration"]
+  SRV_13b["SRV-13b<br/>Game runtime follow-ups"]
+  SRV_13c["SRV-13c<br/>Log position on stream items for corrections"]
   SRV_08["SRV-08<br/>Push service and notification rendering"]
   SRV_12["SRV-12<br/>Admin CLI"]
-  SRV_13b["SRV-13b<br/>Game runtime follow-ups"]
+  SRV_13d["SRV-13d<br/>Second game on a map fails with map_unavailable"]
   SRV_14["SRV-14<br/>Postmark mailer driver"]
   SRV_14b["SRV-14b<br/>Brevo mailer driver"]
+  SRV_15["SRV-15<br/>Load-test cleanup and location fan-out index"]
+  SRV_16["SRV-16<br/>Map version access route for clients"]
   PLAT_01 --> SRV_01
   SRV_01 --> SRV_02
   SRV_01 --> SRV_03
@@ -734,14 +758,19 @@ flowchart LR
   RULES_11c --> SRV_13
   PLAT_06 --> SRV_13
   AUTH_02 --> SRV_13
+  SRV_13 --> SRV_13b
+  SRV_13b --> SRV_13c
   SRV_04 --> SRV_08
   I18N_01 --> SRV_08
   AUTH_04 --> SRV_12
   SRV_04 --> SRV_12
-  SRV_13 --> SRV_13b
+  SRV_13b --> SRV_13d
   AUTH_02 --> SRV_14
   AUTH_05 --> SRV_14
   SRV_14 --> SRV_14b
+  TEST_04 --> SRV_15
+  SRV_13 --> SRV_16
+  MAP_06a --> SRV_16
 ```
 
 ### AUTH
@@ -833,7 +862,9 @@ flowchart LR
   DS_13e["DS-13e<br/>Feedback, display and overlays per platform"]
   DS_13f["DS-13f<br/>Navigation, lists and game components per platform"]
   DS_14["DS-14<br/>Card styling, mobile carousels and draw animation"]
+  DS_14b["DS-14b<br/>Card carousel arrow buttons for mouse users"]
   DS_15["DS-15<br/>Design pass on merged components"]
+  DS_16["DS-16<br/>Design system fixes from the screen reviews"]
   PLAT_01 --> DS_01
   DS_01 --> DS_02
   DS_02 --> DS_03
@@ -869,7 +900,9 @@ flowchart LR
   DS_13b --> DS_13e
   DS_13b --> DS_13f
   DS_09 --> DS_14
+  DS_14 --> DS_14b
   DS_09 --> DS_15
+  DS_15 --> DS_16
 ```
 
 ### CLI
@@ -884,7 +917,9 @@ flowchart LR
   SRV_05["SRV-05"]:::ext
   SRV_08["SRV-08"]:::ext
   SRV_13["SRV-13"]:::ext
+  SRV_13c["SRV-13c"]:::ext
   CLI_01["CLI-01<br/>Web app skeleton and routing"]
+  CLI_01b["CLI-01b<br/>Safe areas in the app shell and connection banner state"]
   CLI_02a["CLI-02a<br/>HTTP and WebSocket clients, clock sync"]
   CLI_02b["CLI-02b<br/>Local store, outbox and reconciliation"]
   CLI_02c["CLI-02c<br/>Client game sync on the view endpoint"]
@@ -892,8 +927,12 @@ flowchart LR
   CLI_04["CLI-04<br/>Client rules and geo worker host"]
   CLI_04b["CLI-04b<br/>Client fold on redacted events"]
   CLI_04c["CLI-04c<br/>Client refold on corrections and hidden cards"]
+  CLI_04d["CLI-04d<br/>Client refold on targeted corrections"]
+  CLI_04e["CLI-04e<br/>Re-record the client's e2e stream fixture"]
   CLI_05["CLI-05<br/>Web service worker"]
+  CLI_05b["CLI-05b<br/>Web push key delivery and web app manifest"]
   DS_05 --> CLI_01
+  CLI_01 --> CLI_01b
   SRV_05 --> CLI_02a
   CLI_02a --> CLI_02b
   RULES_06 --> CLI_02b
@@ -905,9 +944,13 @@ flowchart LR
   CLI_04 --> CLI_04b
   SRV_13 --> CLI_04b
   CLI_04b --> CLI_04c
+  SRV_13c --> CLI_04d
+  CLI_04c --> CLI_04d
+  CLI_04d --> CLI_04e
   CLI_03 --> CLI_05
   SRV_08 --> CLI_05
   CLI_01 --> CLI_05
+  CLI_05 --> CLI_05b
 ```
 
 ### SCR
@@ -1142,8 +1185,8 @@ flowchart LR
   TEST_01a["TEST-01a<br/>Fixtures: catalogs, people and maps"]
   TEST_01b["TEST-01b<br/>Fixtures: games in every state"]
   TEST_03["TEST-03<br/>`simbot`"]
-  TEST_02["TEST-02<br/>Visibility canary suite"]
   TEST_04["TEST-04<br/>Load tests"]
+  TEST_02["TEST-02<br/>Visibility canary suite"]
   TEST_05["TEST-05<br/>Security and privacy review"]
   TEST_06["TEST-06<br/>Accessibility audit and outdoor test"]
   RULES_02 --> TEST_01a
@@ -1154,9 +1197,9 @@ flowchart LR
   CLI_02a --> TEST_03
   SRV_06 --> TEST_03
   RULES_06 --> TEST_03
-  SRV_05 --> TEST_02
   TEST_03 --> TEST_04
   SRV_09 --> TEST_04
+  SRV_05 --> TEST_02
   SRV_09 --> TEST_05
   SRV_11 --> TEST_05
   AUTH_05 --> TEST_05
@@ -1213,6 +1256,7 @@ flowchart LR
   MAP -- 1 --> RULES
   MAP -- 5 --> SCR
   MAP -- 2 --> SPK
+  MAP -- 1 --> SRV
   MAP -- 1 --> TEST
   NAT -- 1 --> I18N
   NAT -- 3 --> PLAT
@@ -1237,7 +1281,7 @@ flowchart LR
   SPK -- 1 --> DS
   SPK -- 6 --> NAT
   SRV -- 3 --> AUTH
-  SRV -- 4 --> CLI
+  SRV -- 5 --> CLI
   SRV -- 4 --> NAT
   SRV -- 6 --> PLAT
   SRV -- 2 --> RULES
@@ -1247,5 +1291,6 @@ flowchart LR
   TEST -- 4 --> DS
   TEST -- 1 --> NAT
   TEST -- 3 --> SCR
+  TEST -- 1 --> SRV
 ```
 
