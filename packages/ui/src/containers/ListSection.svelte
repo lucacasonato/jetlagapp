@@ -1,8 +1,8 @@
 <!--
   A group of rows with an optional header and footer (04 §5.3). The header
-  is a heading that names the group. `inset` draws the rows as one rounded
-  block, the iOS inset-grouped style; Android and the web default to rows
-  that run edge to edge, and `inset` can still be set.
+  is a heading that names the group. The rows are one rounded block in every
+  look, so sections of one page and plain lists share their corners.
+  `inset={false}` runs the rows edge to edge instead.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -13,7 +13,7 @@
   interface Props {
     header?: TextContent | undefined;
     footer?: TextContent | undefined;
-    /** Default: on in the iOS look. */
+    /** Default: on. */
     inset?: boolean | undefined;
     children: Snippet;
   }
@@ -23,7 +23,7 @@
   const theme = getThemeContext();
   const uid = $props.id();
   const headerId = `${uid}-header`;
-  const grouped = $derived(inset ?? theme.look === "ios");
+  const grouped = $derived(inset ?? true);
 </script>
 
 <li class="section" data-look={theme.look}>

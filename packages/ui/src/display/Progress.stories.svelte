@@ -53,3 +53,20 @@
     </Stack>
   {/snippet}
 </Story>
+
+<!-- The ends of the range. Android's stop dot is gone at 100%. -->
+<Story name="Ends">
+  {#snippet template()}
+    <Stack gap="400">
+      {#each [0, 4, 96, 100] as value (value)}
+        <ProgressBar {value} label={displayMessages.progress.uploading} />
+      {/each}
+      <Inline gap="400" align="center">
+        {#each [0, 100] as value (value)}
+          <ProgressRing {value} label={displayMessages.progress.uploading} />
+        {/each}
+        <ProgressRing value={100} tone="success" label={displayMessages.progress.uploading} />
+      </Inline>
+    </Stack>
+  {/snippet}
+</Story>

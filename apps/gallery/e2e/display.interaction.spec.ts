@@ -75,6 +75,34 @@ test.describe("Dialog", () => {
     );
   });
 
+  test("a destructive dialog on the web has one filled button, the destructive one", async ({ page }) => {
+    await open(page, "overlays-dialog--destructive");
+    const filled = (name: string) =>
+      page.getByRole("button", { name }).evaluate((el) =>
+        getComputedStyle(el.closest(".wp-button")!).getPropertyValue(
+          "--wp-button-bg",
+        ).trim()
+      );
+    expect(await filled("Leave game")).toBe("#db3135");
+    expect(await filled("Keep playing")).toBe("transparent");
+    // The cancel action comes first.
+    const names = await page.getByRole("alertdialog").getByRole("button")
+      .allInnerTexts();
+    expect(names).toEqual(["Keep playing", "Leave game"]);
+  });
+
+  test("the iOS alert has text actions with hairlines and fades in without scaling", async ({ page }) => {
+    await open(page, "overlays-dialog--destructive", { look: "ios" }, PHONE);
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".wp-button")).toHaveCount(0);
+    expect(
+      await dialog.evaluate((el) => getComputedStyle(el).animationName),
+    ).toMatch(/panel-fade/);
+    await expect(page.getByRole("button", { name: "Keep playing" }))
+      .toBeFocused();
+  });
+
   test("an action runs and closes the dialog, focus returns to the opener", async ({ page }) => {
     await open(page, "overlays-dialog--trigger");
     const trigger = page.getByRole("button", { name: "Open", exact: true });
@@ -336,7 +364,7 @@ test.describe("Popover", () => {
       page.getByRole("button", { name: "Open", exact: true }),
     );
     const popover = page.getByRole("dialog");
-    await popover.getByRole("button", { name: "Cancel" }).focus();
+    await popover.getByRole("button", { name: "Share" }).focus();
     await page.keyboard.press("Tab");
     await expect(popover).toBeHidden();
   });
@@ -359,6 +387,8 @@ test.describe("Tooltip", () => {
     const button = page.getByRole("button", { name: "Share" });
     // The description is in the page before the bubble shows.
     await expect(button).toHaveAccessibleDescription("Share the invite link");
+    // Keyboard focus, not focus the app moved: a key press first.
+    await page.keyboard.press("Tab");
     await button.focus();
     await expect(button).toBeFocused();
     const bubble = page.locator(".bubble");
@@ -372,6 +402,46 @@ test.describe("Tooltip", () => {
     await open(page, "overlays-tooltip--default");
     await page.getByRole("button", { name: "Share" }).hover();
     await expect(page.locator(".bubble")).toBeVisible();
+  });
+
+  test("focus the app moves itself does not show it", async ({ page }) => {
+    await open(page, "overlays-tooltip--default");
+    await page.getByRole("button", { name: "Share" }).focus();
+    await expect(page.locator(".bubble")).toHaveCount(0);
+  });
+
+  test("a touch never shows it, not even a long press", async ({ page }) => {
+    await open(page, "overlays-tooltip--default");
+    const box =
+      (await page.getByRole("button", { name: "Share" }).boundingBox())!;
+    await page.evaluate(({ x, y }) => {
+      const target = document.elementFromPoint(x, y)!;
+      const init = {
+        pointerType: "touch",
+        pointerId: 7,
+        bubbles: true,
+        clientX: x,
+        clientY: y,
+      };
+      target.dispatchEvent(new PointerEvent("pointerenter", init));
+      target.dispatchEvent(new PointerEvent("pointerdown", init));
+    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    await page.waitForTimeout(800);
+    await expect(page.locator(".bubble")).toHaveCount(0);
+  });
+
+  test("an icon button's tooltip is the popup layer's, not clipped by its container", async ({ page }) => {
+    await open(page, "feedback-toast--host");
+    await page.getByRole("button", { name: "Share" }).click();
+    const region = page.getByRole("status", { name: "Notifications" });
+    await region.getByRole("button", { name: "Dismiss" }).hover();
+    const bubble = page.locator("[data-wp-layer] .bubble");
+    await expect(bubble).toBeVisible();
+    await expect(bubble).toContainText("Dismiss");
+    const box = (await bubble.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(800);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
   });
 });
 
@@ -419,6 +489,53 @@ test.describe("Tabs", () => {
     // Only the selected tab is in the tab order, and it controls the panel.
     await expect(tabs.nth(1)).toHaveAttribute("tabindex", "-1");
     await expect(page.getByRole("tabpanel")).toBeVisible();
+  });
+
+  test("selecting a tab moves nothing: the tabs keep their size and the indicator is under the selected one", async ({ page }) => {
+    for (const look of ["ios", "android", "web"] as const) {
+      await open(page, "containers-tabs--default", { look }, PHONE);
+      const tabs = page.getByRole("tab");
+      const boxes = () =>
+        tabs.evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height].map(Math.round);
+          })
+        );
+      const before = await boxes();
+      await tabs.nth(2).click();
+      await expect(tabs.nth(2)).toHaveAttribute("aria-selected", "true");
+      expect(await boxes()).toEqual(before);
+      // The indicator has arrived (animations are off in the suite) and lies
+      // within the selected tab.
+      const place = await page.locator(".indicator").evaluate((el) => {
+        const i = el.getBoundingClientRect();
+        const t = document.querySelectorAll("[role=tab]")[2]!
+          .getBoundingClientRect();
+        return { start: i.left - t.left, end: t.right - i.right };
+      });
+      expect(place.start).toBeGreaterThanOrEqual(-1);
+      expect(place.end).toBeGreaterThanOrEqual(-1);
+    }
+  });
+
+  test("tabs that do not fit scroll and keep whole words", async ({ page }) => {
+    await open(page, "containers-tabs--matrix", { look: "ios" }, PHONE);
+    const list = page.getByRole("tablist").last();
+    const tab = list.getByRole("tab").first();
+    const height = await tab.evaluate((el) =>
+      el.getBoundingClientRect().height
+    );
+    // One line of text, not a word broken over several.
+    expect(height).toBeLessThan(64);
+    expect(await list.evaluate((el) => el.scrollWidth > el.clientWidth))
+      .toBe(true);
+    // The page does not widen for them.
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.scrollWidth <= innerWidth
+      ),
+    ).toBe(true);
   });
 
   test("the arrow keys mirror in right-to-left text", async ({ page }) => {

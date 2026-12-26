@@ -66,6 +66,9 @@ async function visit(page: Page, url: string): Promise<void> {
 }
 
 /** The heading of each team of the board (the "not on a team" list has one too). */
+/** The start sequence. The confirm dialog can still be fading out beside it. */
+const sequence = (page: Page) => page.locator("[role=dialog][data-kind=start]");
+
 const teamNames = (page: Page) =>
   page.getByTestId("teams").locator("ol > li").getByRole("heading", {
     level: 4,
@@ -104,8 +107,10 @@ test.describe("invite and lobby", () => {
       await host.page.getByTestId("open-invite").getByRole("button").click();
       const sheet = host.page.getByTestId("invite-sheet");
       await expect(sheet.getByRole("img")).toBeVisible();
-      const link = await sheet.getByText(/\/join\/[\w-]{16,}/).first()
-        .innerText();
+      // `innerText` would carry the line break where the long link wraps (it
+      // does in WebKit), so read the text itself.
+      const link = ((await sheet.getByText(/\/join\/[\w-]{16,}/).first()
+        .textContent()) ?? "").replace(/\s+/g, "");
       const code = (await sheet.getByText(/^[A-Z0-9]{3}-[A-Z0-9]{3}$/).first()
         .innerText()).replace("-", "");
       expect(code).toMatch(/^[A-Z0-9]{6}$/);
@@ -240,7 +245,7 @@ test.describe("invite and lobby", () => {
       await host.page.getByRole("dialog").getByRole("button").last().click();
       for (const { page } of [host, ada, bo]) {
         // The sequence covers the app: it is a dialog, drawn outside the page.
-        await expect(page.getByRole("dialog")).toBeVisible({
+        await expect(sequence(page)).toBeVisible({
           timeout: 15_000,
         });
       }
@@ -254,7 +259,7 @@ test.describe("invite and lobby", () => {
       // One team hides first, and its players are told so.
       const hidingNow = [];
       for (const { page } of [host, ada, bo]) {
-        const text = await page.getByRole("dialog").innerText();
+        const text = await sequence(page).innerText();
         hidingNow.push(text);
       }
       expect(new Set(hidingNow.map((text) => text.split("\n")[0])).size)
@@ -262,7 +267,7 @@ test.describe("invite and lobby", () => {
 
       // -- They go on to the game.
       for (const { page } of [host, ada, bo]) {
-        await page.getByRole("dialog").getByRole("button").click();
+        await sequence(page).getByRole("button").click();
         await expect(page).toHaveURL(`${env.webUrl}/games/${room.id}`);
       }
 

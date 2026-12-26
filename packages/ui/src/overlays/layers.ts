@@ -95,9 +95,40 @@ function insideLayer(layer: Layer, target: EventTarget | null): boolean {
   return (layer.inside?.() ?? []).some((el) => el?.contains(target) === true);
 }
 
+/**
+ * The layer that gets an event: the top one of the app root the event
+ * happened in. A page with several app roots (the gallery's three looks)
+ * keeps each one's layers apart, and an event in a root with no layer is
+ * nobody's. An event outside every app root goes to the top layer.
+ */
+function topFor(
+  target: EventTarget | null,
+  wants: (layer: Layer) => boolean = () => true,
+): Layer | undefined {
+  if (typeof Node !== "undefined" && target instanceof Node) {
+    const element = target instanceof Element ? target : target.parentElement;
+    const host = element === null ? document.body : findHost(element);
+    if (host !== document.body) {
+      for (let index = stack.length - 1; index >= 0; index--) {
+        const layer = stack[index]!;
+        if (layer.element.parentElement === host && wants(layer)) return layer;
+      }
+      return undefined;
+    }
+  }
+  for (let index = stack.length - 1; index >= 0; index--) {
+    const layer = stack[index]!;
+    if (wants(layer)) return layer;
+  }
+  return undefined;
+}
+
+/** A layer that takes Escape. A tooltip does not: it hides itself. */
+const takesEscape = (layer: Layer): boolean => layer.onEscape !== undefined;
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== "Escape" || event.defaultPrevented) return;
-  const top = stack[stack.length - 1];
+  const top = topFor(event.target, takesEscape);
   if (top?.onEscape === undefined) return;
   event.preventDefault();
   event.stopPropagation();
@@ -105,7 +136,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function onPointerdown(event: PointerEvent): void {
-  const top = stack[stack.length - 1];
+  const top = topFor(event.target);
   if (top?.onOutsidePress === undefined) return;
   if (insideLayer(top, event.target)) return;
   top.onOutsidePress(event);
@@ -155,7 +186,7 @@ export function isTopLayer(element: HTMLElement): boolean {
  * iOS dismiss gesture. Returns whether a layer took it.
  */
 export function dismissTopLayer(): boolean {
-  const top = stack[stack.length - 1];
+  const top = topFor(null, takesEscape);
   if (top?.onEscape === undefined) return false;
   top.onEscape();
   return true;
@@ -163,7 +194,7 @@ export function dismissTopLayer(): boolean {
 
 /** True when a layer is open that Escape or back would close. */
 export function hasDismissibleLayer(): boolean {
-  return stack[stack.length - 1]?.onEscape !== undefined;
+  return topFor(null, takesEscape) !== undefined;
 }
 
 /** The outermost app root above `element`, where layers are mounted. */

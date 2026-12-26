@@ -19,9 +19,16 @@ inside the real app window alike.
   other way. Between the ends the browser moves focus as usual.
 - **Focus out.** On close, focus returns to what had it when the layer opened,
   if that is still in the page.
-- **Escape and back.** Escape goes to the top layer only. `dismissTopLayer()`
-  does the same for the Android back button and the iOS dismiss gesture (the
+- **Escape and back.** Escape goes to the top layer that takes it, in the app
+  root the event happened in (a page with several roots, like the gallery's
+  three looks, keeps their layers apart). A tooltip does not take it: it hides
+  itself and Escape carries on to the layer under it. `dismissTopLayer()` does
+  the same for the Android back button and the iOS dismiss gesture (the
   navigation task wires it).
+- **Safe areas.** `popup` layers are padded by the shell insets (`--wp-inset-*`,
+  else `env(safe-area-inset-*)`), and placement keeps inside that padding.
+  Layers that fill the screen (Dialog scrim, Sheet, takeovers, MediaViewer)
+  cover it and keep their bars and actions out of the insets.
 - **Stacking.** `popup` layers (Popover, Menu, Tooltip) sit above `overlay`
   layers (Dialog, Sheet), and toasts above both.
 - **Motion.** A layer stays mounted until its exit animation has finished. All
@@ -42,8 +49,17 @@ inside the real app window alike.
 - `destructive` makes it an `alertdialog` and adds a warning icon.
 - An action closes the dialog after its `onPress`, unless `keepOpen`.
 - Escape and a press on the scrim dismiss it unless `dismissible` is off.
-- iOS: a narrow alert, centred text, stacked full-width actions. Android and
-  web: a card with the actions at the end.
+- With two actions the cancel reads first.
+- iOS: an alert 17 rem wide, centred text, the actions as plain text rows
+  between hairlines (side by side when both fit, else stacked with the preferred
+  one on top). The preferred action is bold, a destructive one red. It fades in
+  and does not scale.
+- Android: a Material 3 dialog (28 dp corners, 24 dp padding) with text buttons
+  at the end; a destructive action is a red text button, and a destructive
+  dialog centres its icon and title.
+- Web: a card with buttons at the end. Only the deciding action is filled; in a
+  destructive dialog that is the destructive action and the cancel is outlined,
+  never two filled buttons.
 
 ## Sheet
 
@@ -74,8 +90,15 @@ inside the real app window alike.
 
 ## Popover
 
-`open`, `anchor`, `placement` (`bottom-start`, `top`, `end`, ...), `title`
-(names it), `children`, `onDismiss`.
+`open`, `anchor`, `placement` (`bottom-start`, `top`, `end`, ...), `title` (its
+heading and name), `children`, `onDismiss`, `arrow`, `spotlight`.
+
+- The title is drawn once, as the heading, in both forms: do not repeat it in
+  the content. As a sheet it needs no cancel either: the sheet has its close
+  button.
+- `arrow` points from the panel to the anchor, kept off the corners. `spotlight`
+  dims the rest of the layer and leaves the anchor lit; the dim takes no press.
+  CoachMark uses both.
 
 - Not modal. Focus moves in; Escape, a press outside, or Tab past either end
   closes it and focus goes back to the anchor.
@@ -105,9 +128,13 @@ inside the real app window alike.
 - The text is the control's description at all times (a visually hidden element
   referenced by `aria-describedby`), so the bubble is hidden from assistive
   technology.
-- The bubble shows on keyboard focus (not on a click), on hover after 400 ms,
-  and on a long press (500 ms). Escape hides it. It stays while the pointer is
-  on it (WCAG 1.4.13).
+- The bubble shows on keyboard focus (not on a click, and not when the app moved
+  focus itself) and on hover after 400 ms, with a mouse or a pen. It never shows
+  for a touch, not even a long press. Escape hides it. It stays while the
+  pointer is on it (WCAG 1.4.13).
+- It is drawn in the popup layer of the app root, so no container clips it
+  (toasts, the team board), and it keeps to the safe area. `IconButton` uses it
+  for its label (`describe={false}`: the label is already its name).
 
 ## Haptics
 
@@ -137,4 +164,4 @@ Specific:
   side-panel threshold on real tablets; haptics on detent snap.
 - Popover: on-device check of the sheet fallback; positioning near the keyboard.
 - Menu: bridge-presented native menus (03 §3.5) are not built here.
-- Tooltip: long press on a real touch screen.
+- Tooltip: check on a real touch screen that nothing shows.

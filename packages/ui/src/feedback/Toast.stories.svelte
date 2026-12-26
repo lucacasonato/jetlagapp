@@ -1,11 +1,10 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
-  import { displayMessages } from "@jetlag/fixtures/messages";
-  import Stack from "../foundations/Stack.svelte";
   import Toast from "./Toast.svelte";
   import ToastDemo from "./ToastDemo.svelte";
   import ToastHost from "./ToastHost.svelte";
-  import { FEEDBACK_TONES } from "./tone.ts";
+  import ToastMatrix from "./ToastMatrix.svelte";
+  import ToastStackDemo from "./ToastStackDemo.svelte";
 
   const { Story } = defineMeta({
     title: "Feedback/Toast",
@@ -17,25 +16,39 @@
 <!-- Every tone, with and without an action and a dismiss button. The visual baseline. -->
 <Story name="Matrix">
   {#snippet template()}
-    <Stack gap="300" align="start">
-      {#each FEEDBACK_TONES as tone (tone)}
-        <Toast msg={displayMessages.toast.saved} {tone} />
-      {/each}
-      <Toast
-        msg={displayMessages.toast.answerQueued}
-        action={{ label: displayMessages.action.undo }}
-        onDismiss={() => {}}
-      />
-      <Toast msg={displayMessages.toast.failed} tone="danger" onDismiss={() => {}} />
-    </Stack>
+    <ToastMatrix />
+  {/snippet}
+</Story>
+
+<!-- Three toasts at once, one with an action and a long message. -->
+<Story name="Stacked">
+  {#snippet template()}
+    <div class="shell">
+      <ToastHost>
+        <ToastStackDemo />
+      </ToastHost>
+    </div>
   {/snippet}
 </Story>
 
 <!-- Live: press a button to show a toast through the host. -->
 <Story name="Host">
   {#snippet template()}
-    <ToastHost>
-      <ToastDemo />
-    </ToastHost>
+    <div class="shell">
+      <ToastHost>
+        <ToastDemo />
+      </ToastHost>
+    </div>
   {/snippet}
 </Story>
+
+<style>
+  /* A toast host belongs to the app root, so it keeps to the safe areas the
+     gallery frame gives the root. Story content sits inside the frame's
+     screen, which has none of its own. */
+  .shell {
+    display: contents;
+    --wp-inset-top: var(--wp-frame-inset-top, 0px);
+    --wp-inset-bottom: var(--wp-frame-inset-bottom, 0px);
+  }
+</style>

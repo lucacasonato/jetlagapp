@@ -1,17 +1,21 @@
-// `deno task admin game replay|verify-seed|verify-geo <gameId>` (05 §6.6).
+// `deno task admin game replay|verify-seed|verify-geo <gameId>` (05 §6.6) and
+// `deno task admin game end-load --run <name>` (SRV-15).
 //
 //   replay       refolds the event log with the rules package and compares the
 //                result with the state the server holds.
 //   verify-seed  checks the seed commitment of `GameStarted` against the
 //                revealed seed.
 //   verify-geo   asks the server to recompute its logged geo answers.
+//   end-load     ends the open games of one load test run. Lists them unless
+//                `--yes` is given. See `endLoad` in `./end-load.ts`.
 //
-// All three only read. Sign in first with `deno task admin login`.
+// The first three only read. Sign in first with `deno task admin login`.
 import { parseArgs } from "node:util";
 import type { Json } from "./codec.ts";
 import { AdminApiError } from "../unlock/client.ts";
 import { type CliDeps, clientFor, reportFailure } from "../common.ts";
 import type { FoldMachine } from "./machines.ts";
+import { endLoad } from "./end-load.ts";
 import { readAllEvents, replayGame } from "./replay.ts";
 import { verifySeed } from "./seed.ts";
 
@@ -22,12 +26,21 @@ commands
   replay       refold the event log and compare it with the server's state
   verify-seed  check the seed commitment against the revealed seed
   verify-geo   recompute the server's logged geo answers and compare them
+  end-load     end the open games of one load test run (no game id)
 
 options
   --env <name>        local, or any name with JETLAG_ADMIN_URL_<NAME> set
   --url <url>         server URL, https only (http for localhost)
   --seed-file <path>  verify-seed: a file with the seed in hex, instead of
                       asking the server (never pass a seed on the command line)
+
+end-load --run <name> [--dry-run | --yes] [--allow-production]
+  --run <name>        the load test run (as in load-seed --run). Only open games of
+                      that run's accounts are matched. There is no "all".
+  --dry-run           list what would end (the default without --yes)
+  --yes               end them
+  --allow-production  needed when the server is production. Ask the product
+                      owner first.
 
 Sign in first: deno task admin login --env <name>`;
 
@@ -50,11 +63,40 @@ export async function runGame(
         env: { type: "string" },
         url: { type: "string" },
         "seed-file": { type: "string" },
+        run: { type: "string" },
+        yes: { type: "boolean", default: false },
+        "dry-run": { type: "boolean", default: false },
+        "allow-production": { type: "boolean", default: false },
       },
     });
   } catch {
     deps.err(GAME_USAGE);
     return 2;
+  }
+  if (command === "end-load") {
+    const { values } = parsed;
+    if (parsed.positionals.length > 0 || values.run === undefined) {
+      deps.err(GAME_USAGE);
+      return 2;
+    }
+    if (values.yes && values["dry-run"]) {
+      deps.err("error: --yes and --dry-run cannot be used together");
+      return 2;
+    }
+    try {
+      const client = await clientFor(deps, values);
+      if (client === null) return 2;
+      return await endLoad(deps, client, {
+        run: values.run,
+        dryRun: !values.yes,
+        allowProduction: values["allow-production"],
+        env: values.env,
+      });
+    } catch (error) {
+      const code = reportFailure(deps, error);
+      if (code !== undefined) return code;
+      throw error;
+    }
   }
   const gameId = parsed.positionals[0];
   if (

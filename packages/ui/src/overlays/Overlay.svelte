@@ -157,7 +157,16 @@
     pointer-events: none;
   }
 
+  /* Popups (popovers, menus, tooltips) keep to the safe area: their layer's
+     padding is the area they are placed in. Layers that fill the screen (a
+     dialog's scrim, a sheet, a takeover) cover it, and handle the insets
+     themselves. */
   .layer[data-tier="popup"] {
-    z-index: 20;
+    z-index: 40;
+    box-sizing: border-box;
+    padding-block-start: var(--wp-inset-top, env(safe-area-inset-top, 0px));
+    padding-block-end: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
+    padding-inline-start: var(--wp-inset-start, env(safe-area-inset-left, 0px));
+    padding-inline-end: var(--wp-inset-end, env(safe-area-inset-right, 0px));
   }
 </style>

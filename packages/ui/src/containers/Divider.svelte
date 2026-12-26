@@ -1,7 +1,12 @@
 <!--
   A line between things (04 §5.3). Decorative: it is not in the accessibility
   tree. `inset` starts the line at the content edge of a list row instead of
-  the container edge. `vertical` separates items in a row.
+  the container edge: the row sets `--wp-divider-inset` to where its text
+  starts, and without it the inset is one step of the space scale. `vertical`
+  separates items in a row.
+
+  The line is a hairline of the text colour at low strength, so it shows on
+  every surface and in every theme. Sunlight draws it in the default border.
 -->
 <script lang="ts">
   interface Props {
@@ -18,7 +23,10 @@
   .divider {
     flex: none;
     block-size: 1px;
-    background: var(--wp-sys-border-subtle);
+    background: var(
+      --wp-divider-color,
+      color-mix(in srgb, var(--wp-sys-text-primary) 18%, transparent)
+    );
   }
 
   :global([data-theme="sunlight"]) .divider {
@@ -26,7 +34,7 @@
   }
 
   .inset {
-    margin-inline-start: var(--wp-space-400);
+    margin-inline-start: var(--wp-divider-inset, var(--wp-space-400));
   }
 
   .vertical {

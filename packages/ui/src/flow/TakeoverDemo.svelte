@@ -6,6 +6,7 @@
 <script lang="ts">
   import { displayMessages, flowMessages, value } from "@jetlag/fixtures/messages";
   import Button from "../actions/Button.svelte";
+  import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
   import FullScreenTakeover from "./FullScreenTakeover.svelte";
@@ -30,8 +31,8 @@
 
 <Stack gap="300" align="start">
   <Button label={displayMessages.action.open} onPress={() => (open = true)} />
-  <span data-testid="acted"><Text msg={value(String(acted))} numeric /></span>
-  <span data-testid="dismissed"><Text msg={value(String(dismissed))} numeric /></span>
+  <span data-testid="acted"><VisuallyHidden><Text msg={value(String(acted))} numeric /></VisuallyHidden></span>
+  <span data-testid="dismissed"><VisuallyHidden><Text msg={value(String(dismissed))} numeric /></VisuallyHidden></span>
 </Stack>
 
 <FullScreenTakeover

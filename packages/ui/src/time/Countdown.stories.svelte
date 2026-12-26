@@ -146,11 +146,23 @@
   {/snippet}
 </Story>
 
-<!-- A very long label wraps. -->
+<!-- A very long label, shown above the digits, wraps and stays centred. -->
 <Story name="LongLabel">
   {#snippet template()}
     <ClockStage start={at(0)} scrub={false}>
-      <Countdown kind="answer" label={gameMessages.label.long} deadline={at(900)} now={at(0)} />
+      <Stack gap="400" align="start">
+        <Countdown kind="answer" label={gameMessages.label.long} deadline={at(900)} now={at(0)} showLabel />
+        <Countdown
+          kind="answer"
+          label={gameMessages.label.long}
+          startedAt={at(0)}
+          deadline={at(300)}
+          now={at(250)}
+          size="l"
+          showRing
+          showLabel
+        />
+      </Stack>
     </ClockStage>
   {/snippet}
 </Story>

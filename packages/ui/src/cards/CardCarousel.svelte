@@ -15,11 +15,16 @@
   For assistive technology it is a group named `label`, each card a group
   "Card 2 of 5". Every card stays in the reading order. The dots are buttons.
 
+  With a mouse (a device that hovers and has a fine pointer) a previous and a
+  next button sit beside the card in the middle and move one card at a time.
+  They are hidden at the first and last card and never drawn on a touch screen.
+
   A carousel can run to the screen edges: set `--carousel-bleed` on a parent
   to the width of the gutter it sits in.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { type Snippet, tick } from "svelte";
+  import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import { getOptionalThemeContext } from "../context/theme.ts";
   import Pressable from "../foundations/Pressable.svelte";
@@ -64,6 +69,8 @@
   let width = $state(0);
   let remPixels = $state(16);
   let track = $state<HTMLElement>();
+  let previousButton = $state<HTMLButtonElement>();
+  let nextButton = $state<HTMLButtonElement>();
   let frame = 0;
 
   const carousel = $derived(
@@ -131,6 +138,21 @@
     }
   }
 
+  /** The previous and next buttons: one card, and focus stays on a button that is still there. */
+  async function step(delta: -1 | 1): Promise<void> {
+    const target = Math.min(Math.max(active + delta, 0), count - 1);
+    const own = delta < 0 ? previousButton : nextButton;
+    const other = delta < 0 ? nextButton : previousButton;
+    const keepFocus = own !== undefined && document.activeElement === own;
+    goTo(target);
+    active = target;
+    // The button hides at the end of the row: hand focus to the other one.
+    if (keepFocus && (delta < 0 ? target === 0 : target === count - 1)) {
+      await tick();
+      other?.focus({ preventScroll: true });
+    }
+  }
+
   // A click or touch on a card that is not in the middle brings it there. A
   // key press that clicks (detail 0) goes through.
   function onClickCapture(event: MouseEvent, index: number): void {
@@ -165,19 +187,41 @@
   bind:clientWidth={width}
   onkeydown={onKeydown}
 >
-  <div class="track" bind:this={track} onscroll={onScroll} tabindex={carousel ? 0 : undefined}>
-    {#each Array.from({ length: count }, (_, index) => index) as index (index)}
-      <div
-        class="slide"
-        role={carousel ? "group" : undefined}
-        aria-roledescription={carousel ? messages.resolve({ key: "game.carousel.slideRoledescription" }) : undefined}
-        aria-label={carousel ? messages.resolve({ key: "game.carousel.slide", params: { index: index + 1, count } }) : undefined}
-        data-active={carousel && index === active ? "" : undefined}
-        onclickcapture={(event) => onClickCapture(event, index)}
-      >
-        {@render slide(index, carousel)}
+  <div class="stage">
+    {#if carousel && count > 1}
+      <div class="arrows">
+        <span class="arrow" data-dir="previous" data-hidden={active <= 0 ? "" : undefined}>
+          <IconButton
+            bind:element={previousButton}
+            icon="ui.chevronRight"
+            label={{ key: "game.carousel.previous" }}
+            onPress={() => void step(-1)}
+          />
+        </span>
+        <span class="arrow" data-dir="next" data-hidden={active >= count - 1 ? "" : undefined}>
+          <IconButton
+            bind:element={nextButton}
+            icon="ui.chevronRight"
+            label={{ key: "game.carousel.next" }}
+            onPress={() => void step(1)}
+          />
+        </span>
       </div>
-    {/each}
+    {/if}
+    <div class="track" bind:this={track} onscroll={onScroll} tabindex={carousel ? 0 : undefined}>
+      {#each Array.from({ length: count }, (_, index) => index) as index (index)}
+        <div
+          class="slide"
+          role={carousel ? "group" : undefined}
+          aria-roledescription={carousel ? messages.resolve({ key: "game.carousel.slideRoledescription" }) : undefined}
+          aria-label={carousel ? messages.resolve({ key: "game.carousel.slide", params: { index: index + 1, count } }) : undefined}
+          data-active={carousel && index === active ? "" : undefined}
+          onclickcapture={(event) => onClickCapture(event, index)}
+        >
+          {@render slide(index, carousel)}
+        </div>
+      {/each}
+    </div>
   </div>
 
   {#if carousel && count > 1}
@@ -243,8 +287,11 @@
   /* A carousel: one card in the middle, the neighbours peek. */
   /* Every card in the carousel is as tall as the tallest, like a deck: the
      pager stays right under the card in the middle. */
-  .carousel[data-mode="carousel"] .track {
+  .carousel[data-mode="carousel"] .stage {
     --slide: min(76cqi, 20rem);
+  }
+
+  .carousel[data-mode="carousel"] .track {
     align-items: stretch;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -287,6 +334,73 @@
   /* The row runs to the screen edges; what is under it keeps the gutter. */
   .carousel[data-mode="carousel"] .footer {
     padding-inline: var(--carousel-bleed, 0px);
+  }
+
+  .stage {
+    position: relative;
+  }
+
+  /* Previous and next, for a mouse. The layer has the box of the track, so the
+     buttons sit on the middle of the cards, and it lets the pointer through. */
+  .arrows {
+    display: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .carousel[data-mode="carousel"] .arrows {
+      --wp-size-target-min: 2.25rem;
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+      padding-block: var(--wp-space-500) var(--wp-space-300);
+      /* Next to the card in the middle, over the edge of the neighbour that
+         peeks, but never off the row. */
+      padding-inline: max(
+        var(--wp-space-100),
+        calc((100cqi - var(--slide)) / 2 - var(--wp-size-target-min) - var(--wp-space-200))
+      );
+      pointer-events: none;
+    }
+  }
+
+  .arrow {
+    display: inline-flex;
+    pointer-events: auto;
+    transition:
+      opacity var(--wp-motion-duration-fast) var(--wp-motion-easing-standard),
+      visibility 0s linear;
+  }
+
+  /* Gone at the ends, and out of the tab order, but still taking its place. */
+  .arrow[data-hidden] {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--wp-motion-duration-fast) var(--wp-motion-easing-standard),
+      visibility 0s linear var(--wp-motion-duration-fast);
+  }
+
+  /* One chevron for both: the previous one is turned round. It is mirrored
+     again in right-to-left text, so it still points away from the next. */
+  .arrow[data-dir="previous"] :global(.icon) {
+    scale: -1 1;
+  }
+
+  .arrow :global(.wp-icon-button) {
+    --wp-button-bg: var(--wp-sys-surface-raised);
+    --wp-button-fg: var(--wp-sys-text-primary);
+    box-shadow: var(--wp-elevation-2-shadow);
+  }
+
+  /* The name is on the button for assistive technology; a tooltip at the
+     edge of the row would be cut off. */
+  .arrow :global(.tooltip) {
+    display: none;
   }
 
   .pager {

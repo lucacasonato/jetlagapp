@@ -1,6 +1,10 @@
 <!--
   One player on the lobby board: avatar, name, and the "Move" menu that is the
   way to move a player without dragging. Internal to LobbyTeamBoard.
+
+  A row is dragged with a mouse. The drag picture is a copy of this row only
+  (the browser's own picture can take in the rows around it). The grip shows
+  only where a mouse can drag; on a touch screen the menu is the way.
 -->
 <script lang="ts">
   import IconButton from "../actions/IconButton.svelte";
@@ -26,19 +30,37 @@
   const messages = getMessagesContext();
   let open = $state(false);
   let anchor = $state<HTMLElement>();
+  let dragging = $state(false);
   const menuName = $derived({
     key: "lobby.board.moveMenu",
     params: { name: messages.resolve(player.name) },
   });
+
+  /** The picture under the pointer while the row is dragged: this row alone. */
+  function dragStart(event: DragEvent): void {
+    const transfer = event.dataTransfer;
+    const row = event.currentTarget as HTMLElement;
+    if (transfer === null) return;
+    transfer.setData("text/plain", player.id);
+    transfer.effectAllowed = "move";
+    const ghost = row.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute("draggable");
+    ghost.setAttribute("data-ghost", "");
+    row.parentElement?.appendChild(ghost);
+    const box = row.getBoundingClientRect();
+    transfer.setDragImage(ghost, event.clientX - box.left, event.clientY - box.top);
+    setTimeout(() => ghost.remove(), 0);
+    dragging = true;
+  }
 </script>
 
 <li
   class="player"
   draggable={editable}
   data-editable={editable || undefined}
-  ondragstart={(event) => {
-    event.dataTransfer?.setData("text/plain", player.id);
-  }}
+  data-dragging={dragging || undefined}
+  ondragstart={dragStart}
+  ondragend={() => (dragging = false)}
 >
   {#if editable}<span class="grip" aria-hidden="true"><Icon name="game.grip" size="md" /></span>{/if}
   <Avatar name={player.name} src={player.src} size="sm" decorative />
@@ -69,11 +91,8 @@
   .player {
     display: flex;
     align-items: center;
-    gap: var(--wp-space-200);
+    gap: var(--wp-space-300);
     min-block-size: var(--wp-size-target-min);
-    padding-inline: var(--wp-space-200);
-    border-radius: var(--wp-radius-sm);
-    background: var(--wp-sys-surface-base);
     list-style: none;
   }
 
@@ -81,12 +100,39 @@
     cursor: grab;
   }
 
-  .grip {
-    display: inline-flex;
-    color: var(--wp-sys-text-secondary);
+  .player[data-dragging] {
+    opacity: 0.4;
   }
 
+  /* The picture of a dragged row. */
+  .player:global([data-ghost]) {
+    position: fixed;
+    inset-block-start: -1000px;
+    inset-inline-start: 0;
+    padding-inline: var(--wp-space-300);
+    border: 0;
+    border-radius: var(--wp-radius-md);
+    background: var(--wp-sys-surface-raised);
+    box-shadow: var(--wp-elevation-3-shadow);
+    opacity: 1;
+  }
+
+  .grip {
+    display: none;
+    color: var(--wp-sys-text-tertiary);
+  }
+
+  /* Only where a mouse can drag. */
+  @media (hover: hover) and (pointer: fine) {
+    .grip {
+      display: inline-flex;
+    }
+  }
+
+  /* A flex box, so a name in the other direction starts at the start edge,
+     next to the avatar, instead of filling the line. */
   .name {
+    display: flex;
     flex: 1;
     min-inline-size: 0;
   }

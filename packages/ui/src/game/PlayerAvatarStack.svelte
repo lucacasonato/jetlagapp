@@ -57,7 +57,12 @@
     padding-inline-start: calc(var(--overlap) * -1);
   }
 
+  /* Each item is its own stacking context, so the order in the stack is the
+     order of painting: the "+N" chip is last and sits in front of the avatar
+     it overlaps, whatever the avatars draw inside themselves. */
   .item {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     margin-inline-start: var(--overlap);
     border-radius: 50%;
@@ -71,8 +76,9 @@
     min-inline-size: var(--wp-size-avatar-md);
     block-size: var(--wp-size-avatar-md);
     padding-inline: var(--wp-space-100);
-    background: var(--wp-sys-surface-sunken);
-    color: var(--wp-sys-text-primary);
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-role-neutral-container);
+    color: var(--wp-sys-role-neutral-on-container);
   }
 
   .stack[data-size="xs"] .overflow {

@@ -6,7 +6,9 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { getThemeContext } from "../context/theme.ts";
   import Icon from "../foundations/Icon.svelte";
+  import StateLayer from "../foundations/StateLayer.svelte";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
 
@@ -22,6 +24,8 @@
   let { expanded = $bindable(false), title, level = 3, children, onToggle }: Props =
     $props();
 
+  const theme = getThemeContext();
+  const ios = $derived(theme.look === "ios");
   const ids = $props.id();
   const panelId = `${ids}-panel`;
 
@@ -31,7 +35,7 @@
   }
 </script>
 
-<div class="disclosure" data-expanded={expanded || undefined}>
+<div class="disclosure" data-expanded={expanded || undefined} data-look={theme.look}>
   <svelte:element this={`h${level}`} class="heading">
     <button
       type="button"
@@ -40,8 +44,12 @@
       aria-controls={panelId}
       onclick={toggle}
     >
+      <StateLayer look={theme.look} ios="highlight" focus />
       <Text msg={title} role="bodyStrong" tone="inherit" />
-      <span class="chevron"><Icon name="ui.chevronDown" size="md" /></span>
+      <!-- iOS: a chevron that turns a quarter, as in a native disclosure. -->
+      <span class="chevron">
+        <Icon name={ios ? "ui.chevronRight" : "ui.chevronDown"} size={ios ? "sm" : "md"} />
+      </span>
     </button>
   </svelte:element>
   <div class="panel" id={panelId} hidden={!expanded}>
@@ -56,6 +64,7 @@
   }
 
   .trigger {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -80,12 +89,6 @@
     box-shadow: inset 0 0 0 calc(var(--wp-focus-width) + var(--wp-focus-halo-width)) var(--wp-sys-focus-halo);
   }
 
-  @media (hover: hover) {
-    .trigger:hover {
-      background: color-mix(in srgb, currentColor 6%, transparent);
-    }
-  }
-
   .chevron {
     display: inline-flex;
     flex: none;
@@ -94,6 +97,19 @@
 
   .disclosure[data-expanded] .chevron {
     rotate: 180deg;
+  }
+
+  .disclosure[data-look="ios"] .chevron {
+    color: var(--wp-sys-text-tertiary);
+  }
+
+  .disclosure[data-look="ios"][data-expanded] .chevron {
+    rotate: 90deg;
+  }
+
+  /* The chevron points to the start (left) in right-to-left text. */
+  .disclosure[data-look="ios"][data-expanded] .chevron:dir(rtl) {
+    rotate: -90deg;
   }
 
   .content {

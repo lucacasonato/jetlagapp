@@ -50,6 +50,11 @@ with `refresh()` (`ClockStage` and `ClockScrubber` are the story harness).
   reduced motion (the duration tokens are zero).
 - Haptics: none yet (no haptics service exists in this package).
 
+Countdown also takes `showLabel`, which draws the label above the digits (it
+wraps). With `showRing` the ring is a circle round the digits, measured from
+their width, so it never cuts them. Warning states keep the numerals at 6:1 or
+better on their container; the hatch of overdue and paused is faint.
+
 ## TimerChip
 
 The Countdown at `size="chip"`: icon, digits, frame. Same props for the deadline

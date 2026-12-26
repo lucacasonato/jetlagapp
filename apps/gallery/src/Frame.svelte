@@ -107,6 +107,27 @@
     flex-direction: column;
     flex: none;
     margin: 0;
+    --wp-frame-inset-top: 0px;
+    --wp-frame-inset-bottom: 0px;
+  }
+
+  /* The system bars of the phone looks: the status bar and the home
+     indicator. They are the shell's safe-area insets (04 §3.5): the app
+     root's overlays (dialogs, takeovers, toasts, the media viewer) keep out
+     of them. */
+  .device.ios {
+    --wp-frame-inset-top: 54px;
+    --wp-frame-inset-bottom: 34px;
+  }
+
+  .device.android {
+    --wp-frame-inset-top: 36px;
+    --wp-frame-inset-bottom: 24px;
+  }
+
+  .device {
+    --wp-inset-top: var(--wp-frame-inset-top);
+    --wp-inset-bottom: var(--wp-frame-inset-bottom);
   }
 
   .device.framed {
@@ -182,7 +203,13 @@
     background: var(--wp-sys-surface-raised);
   }
 
+  /* Story content is laid out under the cutout by the padding below, not by
+     the insets, so what a story draws in flow is as it always was. A story
+     that needs the insets (a toast host) restores them from
+     --wp-frame-inset-*. */
   .screen {
+    --wp-inset-top: 0px;
+    --wp-inset-bottom: 0px;
     flex: 1;
     overflow: auto;
     padding: var(--wp-space-400);

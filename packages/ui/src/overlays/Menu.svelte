@@ -17,6 +17,7 @@
   import { getMessagesContext } from "../context/messages.ts";
   import { getThemeContext } from "../context/theme.ts";
   import Icon from "../foundations/Icon.svelte";
+  import StateLayer from "../foundations/StateLayer.svelte";
   import Text from "../foundations/Text.svelte";
   import { pixels, trackPosition } from "./anchored.ts";
   import Overlay from "./Overlay.svelte";
@@ -177,6 +178,12 @@
     onclick={() => choose(row.item)}
     onfocus={() => (active = row.index)}
   >
+    <StateLayer
+      look={theme.look}
+      inert={row.item.disabled === true}
+      ios="highlight"
+      focus
+    />
     <span class="lead">
       {#if row.item.checked === true}
         <Icon name="ui.check" size="md" />
@@ -283,6 +290,7 @@
   }
 
   .item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--wp-space-200);
@@ -302,13 +310,6 @@
   .item:focus-visible {
     outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
     outline-offset: calc(var(--wp-focus-width) * -1);
-    background: color-mix(in srgb, currentColor 8%, transparent);
-  }
-
-  @media (hover: hover) {
-    .item:hover:not([aria-disabled="true"]) {
-      background: color-mix(in srgb, currentColor 8%, transparent);
-    }
   }
 
   .item[aria-disabled="true"] {

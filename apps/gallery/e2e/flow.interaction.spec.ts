@@ -75,6 +75,46 @@ test.describe("FlowStepper", () => {
     await expect(page.getByText("Step 4 of 4")).toBeVisible();
   });
 
+  test("the title does not move when the back button appears", async ({ page }) => {
+    for (const look of ["ios", "android", "web"] as const) {
+      await open(page, "flow-flowstepper--default", { look });
+      const first = await page.getByRole("heading", { name: "Choose map" })
+        .boundingBox();
+      await page.getByRole("button", { name: "Next step" }).click();
+      await expect(page.getByText("Step 2 of 4")).toBeVisible();
+      const heading = page.getByRole("heading", { name: "Set size" });
+      await expect(heading).toBeVisible();
+      const second = await heading.boundingBox();
+      expect(second!.y).toBeCloseTo(first!.y, 0);
+      expect(second!.x).toBeCloseTo(first!.x, 0);
+    }
+  });
+
+  test("a marker of an earlier step goes to that step; later markers are not buttons", async ({ page }) => {
+    await open(page, "flow-flowstepper--second-step");
+    await expect(page.getByText("Step 2 of 4")).toBeVisible();
+    // The current and the later steps are not buttons.
+    await expect(
+      page.getByRole("button", {
+        name: /^Go to step: [\u2066-\u2069]*Set size/,
+      }),
+    )
+      .toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /^Go to step: [\u2066-\u2069]*Invite/ }),
+    )
+      .toHaveCount(0);
+    const earlier = page.getByRole("button", {
+      name: /^Go to step: [\u2066-\u2069]*Choose map/,
+    });
+    await earlier.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Step 1 of 4")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Go to step/ })).toHaveCount(
+      0,
+    );
+  });
+
   test("back works from the keyboard", async ({ page }) => {
     await open(page, "flow-flowstepper--second-step");
     const back = page.getByRole("button", { name: "Back" });

@@ -2,7 +2,12 @@
   Determinate progress as a ring (04 §5.3): hold-to-confirm, deadlines and
   uploads in small places. Same role, name and spoken value as ProgressBar.
   Content in the middle (a time, a count) goes in `children` and is the
-  caller's text. Without a `value` it is indeterminate.
+  caller's text: it wraps inside the ring, so keep it short. Without a
+  `value` it is indeterminate.
+
+  The stroke is drawn inside the ring's box, so it is never clipped and has
+  the same width all the way round. Its width follows the size: a small ring
+  has a fine line and a large one a calmer line, not a scaled one.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -31,10 +36,23 @@
     children,
   }: Props = $props();
 
+  // The side of each size in px (the icon and avatar size tokens), and the
+  // stroke of each thickness at that size.
+  const SIDE = { sm: 24, md: 32, lg: 48, xl: 96 } as const;
+  const STROKE = {
+    sm: { thin: 2, regular: 3, thick: 4 },
+    md: { thin: 2, regular: 3, thick: 4 },
+    lg: { thin: 3, regular: 4, thick: 6 },
+    xl: { thin: 4, regular: 6, thick: 8 },
+  } as const;
+
   const messages = getMessagesContext();
   const ratio = $derived(
     value === undefined ? undefined : Math.min(1, Math.max(0, value / max)),
   );
+  const side = $derived(SIDE[size]);
+  const stroke = $derived(STROKE[size][thickness]);
+  const radius = $derived((side - stroke) / 2);
 </script>
 
 <div
@@ -46,14 +64,16 @@
   aria-valuenow={value}
   aria-valuetext={valueText === undefined ? undefined : messages.resolve(valueText)}
   data-tone={tone}
-  data-thickness={thickness}
   data-size={size}
   data-indeterminate={value === undefined || undefined}
+  data-empty={ratio === 0 || undefined}
+  style:--side="{side}px"
+  style:--stroke="{stroke}px"
   style:--wp-progress={ratio}
 >
-  <svg class="svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <circle class="track" cx="12" cy="12" r="10" />
-    <circle class="arc" cx="12" cy="12" r="10" pathLength="100" />
+  <svg class="svg" viewBox="0 0 {side} {side}" aria-hidden="true" focusable="false">
+    <circle class="track" cx={side / 2} cy={side / 2} r={radius} />
+    <circle class="arc" cx={side / 2} cy={side / 2} r={radius} pathLength="100" />
   </svg>
   {#if children !== undefined}
     <span class="center">{@render children()}</span>
@@ -62,40 +82,15 @@
 
 <style>
   .ring {
-    --size: var(--wp-size-icon-lg);
-    --stroke: 3;
     --fill: var(--wp-accent);
     position: relative;
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    inline-size: var(--size);
-    block-size: var(--size);
-  }
-
-  .ring[data-size="sm"] {
-    --size: var(--wp-size-icon-md);
-  }
-
-  .ring[data-size="md"] {
-    --size: var(--wp-size-icon-lg);
-  }
-
-  .ring[data-size="lg"] {
-    --size: var(--wp-size-icon-xl);
-  }
-
-  .ring[data-size="xl"] {
-    --size: var(--wp-size-avatar-xl);
-  }
-
-  .ring[data-thickness="thin"] {
-    --stroke: 1.5;
-  }
-
-  .ring[data-thickness="thick"] {
-    --stroke: 5;
+    box-sizing: border-box;
+    inline-size: var(--side);
+    block-size: var(--side);
   }
 
   .ring[data-tone="success"] {
@@ -125,14 +120,19 @@
   }
 
   .track {
-    stroke: var(--wp-sys-surface-sunken);
+    stroke: color-mix(in srgb, var(--wp-sys-text-primary) 14%, transparent);
   }
 
   .arc {
     stroke: var(--fill);
     stroke-linecap: round;
     stroke-dasharray: calc(var(--wp-progress, 0) * 100) 100;
-    transition: stroke-dasharray var(--wp-motion-duration-base) var(--wp-motion-easing-standard);
+    transition: stroke-dasharray var(--wp-motion-duration-slow) var(--wp-motion-easing-standard);
+  }
+
+  /* A round cap on a length of nothing is a dot: at zero, draw nothing. */
+  .ring[data-empty] .arc {
+    display: none;
   }
 
   .ring[data-indeterminate] .arc {
@@ -141,8 +141,16 @@
     transform-origin: center;
   }
 
+  /* The middle: inside the stroke, with room to breathe, text wraps. */
   .center {
     position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    max-inline-size: 70%;
+    text-align: center;
+    text-wrap: balance;
   }
 
   @keyframes turn {

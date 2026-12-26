@@ -6,6 +6,8 @@ import type {
   AdminSeedWire,
   AdminStateWire,
   Edition,
+  EndLoadGamesReport,
+  EndLoadGamesRequest,
   GeoReportWire,
   ImportReport,
   ImportRow,
@@ -212,7 +214,7 @@ export class AdminClient {
     );
   }
 
-  // -- games (read only) -----------------------------------------------------
+  // -- games -----------------------------------------------------------------
 
   #game(gameId: string, tail = ""): string {
     return `/admin/games/${encodeURIComponent(gameId)}${tail}`;
@@ -240,5 +242,10 @@ export class AdminClient {
 
   geoCheck(gameId: string): Promise<GeoReportWire> {
     return this.#get(this.#game(gameId, "/geo-check"));
+  }
+
+  /** Lists (`dryRun`) or ends the open games of one load test run. */
+  endLoadGames(request: EndLoadGamesRequest): Promise<EndLoadGamesReport> {
+    return this.#post("/admin/load-games/end", request);
   }
 }

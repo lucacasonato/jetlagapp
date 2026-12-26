@@ -1,7 +1,8 @@
-// Read-only admin routes for one game (05 §6.6): the stored event log, the
-// state the server holds, the seed commitment and reveal, and the geo replay
-// check. The admin CLI refolds the log with `@jetlag/rules` and compares. Each
-// call is written to `admin_audit`; payloads never are.
+// Admin routes for games (05 §6.6). Four read one game: the stored event log,
+// the state the server holds, the seed commitment and reveal, and the geo
+// replay check. The admin CLI refolds the log with `@jetlag/rules` and
+// compares. The fifth ends the games of a load test run (SRV-15). Each call is
+// written to `admin_audit`; payloads never are.
 import { zInstant } from "@jetlag/time";
 import { z } from "zod";
 import { problemErrors, route } from "./contract.ts";
@@ -111,6 +112,48 @@ export type GeoReport = z.infer<typeof zGeoReport>;
 /** As it arrives over HTTP: instants are strings. */
 export type GeoReportWire = z.input<typeof zGeoReport>;
 
+/** Names a load test run, as `load-seed --run` does. */
+export const zLoadRun = z.string().regex(/^[a-z0-9][a-z0-9-]{0,23}$/);
+
+export const zEndLoadGamesRequest = z.object({
+  /**
+   * The only selector: open games whose room owner is an account of this
+   * load test run (`loadtest-<run>-<n>`, no email address).
+   */
+  run: zLoadRun,
+  /** List what would end and end nothing. There is no default. */
+  dryRun: z.boolean(),
+  /** Needed on a production server. Staging and local never need it. */
+  allowProduction: z.boolean().default(false),
+  /** At most this many games are looked at in one call. */
+  limit: z.number().int().min(1).max(2000).default(200),
+  /** Continue after this game id (`nextAfter` of the previous call). */
+  after: zGameId.optional(),
+}).strict();
+export type EndLoadGamesRequest = z.input<typeof zEndLoadGamesRequest>;
+/** The request after defaults are applied, as the server reads it. */
+export type EndLoadGamesInput = z.output<typeof zEndLoadGamesRequest>;
+
+export const zEndLoadGamesReport = z.object({
+  run: zLoadRun,
+  dryRun: z.boolean(),
+  /** Open games of the run after `after`, before this call. */
+  matched: z.number().int().min(0),
+  games: z.array(
+    z.object({
+      gameId: z.string(),
+      outcome: z.enum(["would_end", "ended", "already_ended", "failed"]),
+      /** Why the game did not end: a rejection code of the rules. */
+      code: z.string().optional(),
+    }).strict(),
+  ),
+  ended: z.number().int().min(0),
+  failed: z.number().int().min(0),
+  /** The game id to pass as `after` for the next call, or `null` when done. */
+  nextAfter: z.string().nullable(),
+}).strict();
+export type EndLoadGamesReport = z.infer<typeof zEndLoadGamesReport>;
+
 const gameInput = z.object({ gameId: zGameId });
 
 export const adminGameRoutes = {
@@ -178,6 +221,20 @@ export const adminGameRoutes = {
     errors: problemErrors(
       "admin.game_not_found",
       "admin.geo_unavailable",
+      "server.unavailable",
+    ),
+  }),
+  endLoad: route({
+    method: "POST",
+    path: "/admin/load-games/end",
+    summary: "End the open games of one load test run",
+    tags: ["admin"],
+    policy: { kind: "admin", scope: "games" },
+    input: zEndLoadGamesRequest,
+    output: zEndLoadGamesReport,
+    errors: problemErrors(
+      "admin.production_refused",
+      "admin.end_unavailable",
       "server.unavailable",
     ),
   }),

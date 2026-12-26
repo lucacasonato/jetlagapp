@@ -1,5 +1,6 @@
 <!--
-  One row (04 §5.3): leading content, a title, a subtitle and trailing content.
+  One row (04 §5.3): leading content, a title, a subtitle, `detail` content
+  under them (a line of small status items) and trailing content.
   With `onPress` the row is one button, so its content is read as one label
   and the trailing content must not hold controls. Without it the row is
   plain content and can.
@@ -27,6 +28,8 @@
     title: TextContent;
     subtitle?: TextContent | undefined;
     leading?: Snippet | undefined;
+    /** Small content under the title and subtitle, such as a status line. */
+    detail?: Snippet | undefined;
     trailing?: Snippet | undefined;
     onPress?: (() => void) | undefined;
     /** Show a chevron at the end. Default: on when the row can be pressed. */
@@ -39,6 +42,7 @@
     title,
     subtitle,
     leading,
+    detail,
     trailing,
     onPress,
     chevron,
@@ -51,6 +55,17 @@
 
   const showChevron = $derived(chevron ?? (onPress !== undefined && trailing === undefined));
   const touch = $derived(theme.look !== "web");
+
+  // iOS separators start where the text starts, so they follow the width of
+  // the leading content (an avatar). Android insets them to the row padding.
+  let leadingWidth = $state(0);
+  const separatorStart = $derived(
+    theme.look === "ios" && leading !== undefined
+      ? `calc(var(--wp-space-400) + ${leadingWidth}px + var(--wp-space-300))`
+      : theme.look === "web"
+      ? "0px"
+      : "var(--wp-space-400)",
+  );
 
   // The menu form of the swipe actions.
   let menuOpen = $state(false);
@@ -124,8 +139,10 @@
 </script>
 
 {#snippet content()}
-  <span class="content">
-    {#if leading !== undefined}<span class="leading">{@render leading()}</span>{/if}
+  <span class="content" data-detail={detail !== undefined || undefined}>
+    {#if leading !== undefined}
+      <span class="leading" bind:clientWidth={leadingWidth}>{@render leading()}</span>
+    {/if}
     <span class="text">
       <Text msg={title} role="body" tone="inherit" />
       {#if subtitle !== undefined}
@@ -133,11 +150,19 @@
       {/if}
     </span>
     {#if trailing !== undefined}<span class="trailing">{@render trailing()}</span>{/if}
-    {#if showChevron}<span class="chevron"><Icon name="ui.chevronRight" size="md" /></span>{/if}
+    {#if showChevron}
+      <span class="chevron"><Icon name="ui.chevronRight" size={theme.look === "ios" ? "sm" : "md"} /></span>
+    {/if}
+    {#if detail !== undefined}<span class="detail">{@render detail()}</span>{/if}
   </span>
 {/snippet}
 
-<li class="item" data-look={theme.look}>
+<li
+  class="item"
+  data-look={theme.look}
+  data-disabled={disabled || undefined}
+  style:--wp-separator-start={separatorStart}
+>
   {#if actions.length > 0}
     <div class="swipe" bind:this={panel} inert={!swiped}>
       {#each actions as action, index (index)}
@@ -168,7 +193,7 @@
   >
     {#if onPress !== undefined}
       <div class="main">
-        <Pressable {onPress} {disabled} radius="none" hitSlop="none">
+        <Pressable {onPress} {disabled} radius="none" hitSlop="none" iosPress="highlight">
           {@render content()}
         </Pressable>
       </div>
@@ -207,8 +232,20 @@
     color: var(--wp-sys-text-primary);
   }
 
-  .item + :global(.item) {
-    border-block-start: 1px solid var(--wp-sys-border-subtle);
+  /* The separator above every row but the first. It is drawn on top of the
+     row so the swipe can slide the face without it. */
+  .item + :global(.item)::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: var(--wp-separator-start, 0px) 0;
+    block-size: 1px;
+    background: var(--wp-sys-border-subtle);
+    pointer-events: none;
+  }
+
+  .item[data-look="android"] + :global(.item)::after {
+    inset-inline-end: var(--wp-space-400);
   }
 
   .face {
@@ -268,7 +305,8 @@
     min-block-size: var(--wp-size-target-min);
   }
 
-  .main[aria-disabled="true"] {
+  .main[aria-disabled="true"],
+  .item[data-disabled] .main {
     color: var(--wp-sys-text-disabled);
   }
 
@@ -292,11 +330,64 @@
     color: var(--wp-sys-text-secondary);
   }
 
-  /* The title keeps room for a name (9rem) before anything wraps. */
+  .item[data-look="ios"] .chevron {
+    color: var(--wp-sys-text-tertiary);
+  }
+
+  /* The title keeps room for a name (9rem) before anything wraps. The lines
+     start at the start edge, next to the leading content, whatever the
+     direction of the text in them (a right-to-left name in a left-to-right
+     row is not pushed to the far edge). */
   .text {
     display: flex;
     flex: 1 1 9rem;
     flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+  }
+
+  .text > :global(*) {
+    max-inline-size: 100%;
+  }
+
+  /* A row with a detail line is a grid: the leading content spans both
+     lines, the title and the trailing content are on the first, and the
+     detail line runs under both, from the title's start edge to the end. */
+  .content[data-detail] {
+    display: grid;
+    grid-template-columns: auto minmax(9rem, 1fr) auto auto;
+    align-items: center;
+    gap: var(--wp-space-050) 0;
+  }
+
+  .content[data-detail] .leading {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    margin-inline-end: var(--wp-space-300);
+  }
+
+  .content[data-detail] .text {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .content[data-detail] .trailing,
+  .content[data-detail] .chevron {
+    grid-row: 1;
+    margin-inline-start: var(--wp-space-300);
+  }
+
+  .content[data-detail] .trailing {
+    grid-column: 3;
+  }
+
+  .content[data-detail] .chevron {
+    grid-column: 4;
+  }
+
+  .detail {
+    grid-column: 2 / -1;
+    grid-row: 2;
     min-inline-size: 0;
   }
 

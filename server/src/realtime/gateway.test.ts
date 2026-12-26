@@ -933,6 +933,184 @@ Deno.test("locs do not reach a socket that is not subscribed to the game", async
   await h.stop();
 });
 
+// -- the game to socket index ----------------------------------------------------------
+
+const fanOut = (h: Harness) =>
+  h.gateway.publishLocations(GAME, { seeker_side: [item("di", 1)] });
+const gotLocs = (socket: FakeSocket) =>
+  socket.take().filter((f) => f.t === "locs").length;
+
+Deno.test("index: a socket is indexed when it subscribes, not when it connects", async () => {
+  const h = await harness();
+  const cy = await h.connect("cy");
+  assertEquals(h.gateway.subscribers(GAME), 0);
+  assertEquals(h.gateway.subscribedGames, 0);
+  fanOut(h);
+  assertEquals(gotLocs(cy), 0);
+
+  await cy.say(sub());
+  cy.take();
+  assertEquals(h.gateway.subscribers(GAME), 1);
+  assertEquals(h.gateway.subscribedGames, 1);
+  fanOut(h);
+  assertEquals(gotLocs(cy), 1);
+
+  // Subscribing again replaces the subscription and does not add a second entry.
+  await cy.say(sub());
+  cy.take();
+  assertEquals(h.gateway.subscribers(GAME), 1);
+  await h.sim.advance(seconds(2));
+  fanOut(h);
+  assertEquals(gotLocs(cy), 1);
+
+  const di = await subscribed(h, "di");
+  assertEquals(h.gateway.subscribers(GAME), 2);
+  di.take();
+  await h.stop();
+});
+
+Deno.test("index: a refused subscription is not indexed", async () => {
+  const h = await harness();
+  h.verifier.add("zed");
+  const zed = await h.connect("zed");
+  await zed.say(sub());
+  assertEquals(types(zed.take()), ["err"]);
+  assertEquals(h.gateway.subscribers(GAME), 0);
+  assertEquals(h.gateway.subscribedGames, 0);
+  fanOut(h);
+  assertEquals(zed.take(), []);
+  await h.stop();
+});
+
+Deno.test("index: unsubscribing removes the socket and keeps the others", async () => {
+  const h = await harness();
+  const cy = await subscribed(h, "cy");
+  const di = await subscribed(h, "di");
+  cy.take();
+  di.take();
+  await cy.say({ t: "unsub", id: 9, game: GAME });
+  cy.take();
+  assertEquals(h.gateway.subscribers(GAME), 1);
+  fanOut(h);
+  assertEquals(gotLocs(cy), 0);
+  assertEquals(gotLocs(di), 1);
+
+  await di.say({ t: "unsub", id: 9, game: GAME });
+  assertEquals(h.gateway.subscribers(GAME), 0);
+  assertEquals(h.gateway.subscribedGames, 0);
+  // Unsubscribing from a game it does not follow changes nothing.
+  await di.say({ t: "unsub", id: 10, game: GAME });
+  assertEquals(h.gateway.subscribedGames, 0);
+  await h.stop();
+});
+
+Deno.test("index: a disconnect, a close, a revoke and a shutdown remove the socket", async () => {
+  const h = await harness();
+  const cy = await subscribed(h, "cy");
+  const di = await subscribed(h, "di");
+  const bo = await subscribed(h, "bo");
+  const ada = await subscribed(h, "ada");
+  for (const s of [cy, di, bo, ada]) s.take();
+  assertEquals(h.gateway.subscribers(GAME), 4);
+
+  cy.handle!.closed();
+  assertEquals(h.gateway.subscribers(GAME), 3);
+  h.gateway.revokeSession("ses_di");
+  assertEquals(h.gateway.subscribers(GAME), 2);
+  // A second report of the same close does nothing.
+  cy.handle!.closed();
+  assertEquals(h.gateway.subscribers(GAME), 2);
+  // The survivors still get positions.
+  h.gateway.publishLocations(GAME, {
+    seeker_side: [item("di", 1)],
+    hider_team: [item("ada", 1)],
+  });
+  assertEquals(gotLocs(bo), 1);
+  assertEquals(gotLocs(ada), 1);
+  assertEquals(gotLocs(cy) + gotLocs(di), 0);
+
+  h.gateway.shutdown();
+  assertEquals(h.gateway.subscribers(GAME), 0);
+  assertEquals(h.gateway.subscribedGames, 0);
+  await h.stop();
+});
+
+Deno.test("index: a socket that closes while its subscription is being made is not indexed", async () => {
+  const h = await harness();
+  const cy = await h.connect("cy");
+  cy.handle!.message(JSON.stringify(sub()));
+  cy.handle!.closed();
+  await settle();
+  assertEquals(h.gateway.subscribers(GAME), 0);
+  assertEquals(h.gateway.subscribedGames, 0);
+  await h.stop();
+});
+
+Deno.test("index: a member who left is dropped, the others stay", async () => {
+  const h = await harness();
+  const cy = await subscribed(h, "cy");
+  const di = await subscribed(h, "di");
+  cy.take();
+  di.take();
+  await h.emit("MemberLeft", SAMPLES.MemberLeft); // cy
+  assertEquals(cy.take().map((f) => f.t), ["subEnd"]);
+  assertEquals(h.gateway.subscribers(GAME), 1);
+  fanOut(h);
+  assertEquals(gotLocs(cy), 0);
+  assertEquals(gotLocs(di), 1);
+  await h.stop();
+});
+
+Deno.test("index: when the game ends the sockets stay served until they close, then the game is gone", async () => {
+  const h = await harness();
+  const cy = await subscribed(h, "cy");
+  const di = await subscribed(h, "di");
+  cy.take();
+  di.take();
+  await h.emit("GameEnded", SAMPLES.GameEnded);
+  // Both still get the end of the game on their streams.
+  assert(cy.take().some((f) => f.t === "ev"));
+  assertEquals(h.gateway.subscribers(GAME), 2);
+  // Whoever publishes after the end (the location service stops by itself)
+  // reaches the same sockets as before.
+  fanOut(h);
+  assertEquals(gotLocs(cy), 1);
+
+  // The clear that follows a change of audience reaches them too.
+  await h.sim.advance(milliseconds(300));
+  h.gateway.publishLocations(GAME, { seeker_side: [item("di", 2)] });
+  h.gateway.clearLocations(GAME);
+  await h.sim.advance(seconds(2));
+  assertEquals(gotLocs(cy), 0);
+
+  cy.handle!.closed();
+  assertEquals(h.gateway.subscribers(GAME), 1);
+  di.handle!.closed();
+  assertEquals(h.gateway.subscribers(GAME), 0);
+  assertEquals(h.gateway.subscribedGames, 0);
+  fanOut(h);
+  h.gateway.clearLocations(GAME);
+  await h.stop();
+});
+
+Deno.test("index: a socket that is closed by backpressure while positions go out leaves the index", async () => {
+  const h = await harness();
+  const cy = await subscribed(h, "cy");
+  const di = await subscribed(h, "di");
+  cy.take();
+  di.take();
+  cy.bufferedAmount = 2_000_000;
+  fanOut(h);
+  assertEquals(cy.closedWith, null);
+  // An event frame that does not fit closes the socket.
+  await h.emit(...pause());
+  assertEquals(cy.closedWith?.code, CLOSE.backpressure);
+  assertEquals(h.gateway.subscribers(GAME), 1);
+  fanOut(h);
+  assertEquals(gotLocs(di), 1);
+  await h.stop();
+});
+
 /** Moves time forward in 10 s steps, answering like a live client. */
 async function elapse(
   h: Harness,
