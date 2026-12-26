@@ -40,12 +40,14 @@ final class Courier: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private var backgroundCompletion: (@Sendable () -> Void)?
     /// Origin of the API, such as `https://api.example`. Nil without configuration.
     private let origin: URL?
+    private let policy: NativeUrlPolicy
 
     /// Called on an arbitrary queue when a request is delivered or has failed.
     var onDelivered: (@Sendable (_ id: String, _ receivedAt: String) -> Void)?
     var onFailed: (@Sendable (_ id: String, _ problemCode: String) -> Void)?
 
     init(bundle: Bundle = .main) {
+        policy = NativeUrlPolicy(bundle: bundle)
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         directory = base.appendingPathComponent("jetlag-courier", isDirectory: true)
         origin = (bundle.object(forInfoDictionaryKey: "JetlagApiHost") as? String).flatMap { URL(string: "https://\($0)") }
@@ -92,6 +94,9 @@ final class Courier: NSObject, URLSessionDataDelegate, @unchecked Sendable {
             let body = Data((request.body ?? "").utf8)
             guard body.count <= CourierRules.maxBodyBytes else { throw MediaError.failed("body too large") }
             guard let origin else { throw MediaError.unsupported("no api host configured") }
+            guard CourierRules.url(origin: origin.absoluteString, path: request.path, policy: policy) != nil else {
+                throw MediaError.failed("path not allowed")
+            }
             guard let notAfter = Self.parseInstant(request.notAfter) else { throw MediaError.failed("bad notAfter") }
 
             if let existing = load(request.id), !(existing.state == "failed" && existing.problemCode == Self.undelivered) {
@@ -141,7 +146,11 @@ final class Courier: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     // MARK: Sending
 
     private func send(_ record: CourierRecord, origin: URL) {
-        guard let url = URL(string: origin.absoluteString + record.path) else { return }
+        // A record stored before this route list existed is checked again.
+        guard let url = CourierRules.url(origin: origin.absoluteString, path: record.path, policy: policy) else {
+            var stale = record
+            return giveUp(&stale)
+        }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         for (name, value) in record.headers { request.setValue(value, forHTTPHeaderField: name) }

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A1B2C3D4E5F6A7B8C9D0D700 /* NativeUrlPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */; };
 		A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */; };
+		A1B2C3D4E5F6A7B8C9D0D712 /* CourierRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E410 /* VideoTranscoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E411 /* VideoTranscoder.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E400 /* MediaLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E401 /* MediaLibrary.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E402 /* MediaStripper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E403 /* MediaStripper.swift */; };
@@ -107,6 +108,7 @@
 		A1B2C3D4E5F6A7B8C9D0F813 /* CrashReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CrashReporter.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicy.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicyTests.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CourierRulesTests.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D720 /* AppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D4E5F6A7B8C9D0F831 /* SessionEnds.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionEnds.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F832 /* WebViewCrashLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WebViewCrashLog.swift"; sourceTree = "<group>"; };
@@ -307,6 +309,7 @@
 			children = (
 				A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */,
 				A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */,
+				A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -534,6 +537,7 @@
 			files = (
 				A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0F843 /* DiagnosticsTests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0D712 /* CourierRulesTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

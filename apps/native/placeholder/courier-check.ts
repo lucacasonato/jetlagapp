@@ -13,6 +13,12 @@
 //      answer to the shell) and, after ten seconds or so, opens it again;
 //   3. on resume the outbox settles the answer from the courier's result.
 //
+// The courier sends to `/v1/games/{id}/courier/intents`, the route that takes
+// a courier token. With the stand-in alone the page uses a fixed game and
+// token. With a real local api (`JETLAG_API_HOST` pointing at it), the
+// stand-in's `/__courier-config` gives a real game, a courier token for it
+// and an intent that the game takes.
+//
 // The stand-in server logs when the intent was applied and how often the key
 // was seen: once means no second send. `?` after the key in the log line
 // says the web layer sent it too.
@@ -25,9 +31,36 @@ import {
   ServerClock,
   systemLocalClock,
 } from "@jetlag/client";
-import type { CourierBody, SendResult } from "@jetlag/client";
+import type { CourierBody, JsonValue, SendResult } from "@jetlag/client";
 
 type Say = (line: string) => void;
+
+interface CourierConfig {
+  game: string;
+  token: string;
+  type: string;
+  payload: { [key: string]: JsonValue };
+  real: boolean;
+}
+
+/** A real game from the stand-in, or its own fixed one. */
+async function courierConfig(base: string): Promise<CourierConfig> {
+  try {
+    const response = await fetch(`${base}/__courier-config`);
+    if (response.ok) {
+      return { ...(await response.json() as CourierConfig), real: true };
+    }
+  } catch {
+    // No real game: the stand-in's own.
+  }
+  return {
+    game: "g1",
+    token: "courier-token",
+    type: "SendAnswer",
+    payload: { question: "q1", answer: "yes" },
+    real: false,
+  };
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -41,9 +74,13 @@ export async function runCourierCheck(
   const connectivity = new Connectivity();
   const durable = memoryDurable();
 
-  const body = (record: { payload: unknown }) => JSON.stringify(record.payload);
+  const config = await courierConfig(base);
+  say(`game ${config.game} (${config.real ? "real api" : "stand-in"})`);
+
+  const body = (record: { type: string; payload: unknown }) =>
+    JSON.stringify({ type: record.type, payload: record.payload });
   const headers = {
-    authorization: "Bearer courier-token",
+    authorization: `Bearer ${config.token}`,
     "content-type": "application/json",
   };
 
@@ -55,11 +92,14 @@ export async function runCourierCheck(
     // The web path. A line here means the web layer sent it.
     send: async (record, context): Promise<SendResult> => {
       say(`WEB SEND ${record.requestId}`);
-      const response = await fetch(`${base}/v1/games/g1/intents`, {
-        method: "POST",
-        headers: { ...headers, "idempotency-key": context.idempotencyKey },
-        body: body(record),
-      });
+      const response = await fetch(
+        `${base}/v1/games/${config.game}/courier/intents`,
+        {
+          method: "POST",
+          headers: { ...headers, "idempotency-key": context.idempotencyKey },
+          body: body(record),
+        },
+      );
       const answer = await response.json() as { receivedAt: string };
       return { ok: true, receivedAt: Temporal.Instant.from(answer.receivedAt) };
     },
@@ -81,7 +121,7 @@ export async function runCourierCheck(
     request: (record): Promise<CourierBody> =>
       Promise.resolve({
         method: "POST",
-        path: `/v1/games/${record.game}/intents`,
+        path: `/v1/games/${record.game}/courier/intents`,
         headers,
         body: body(record),
       }),
@@ -91,9 +131,9 @@ export async function runCourierCheck(
   // The web layer is offline: nothing leaves except through the courier.
   connectivity.setNetwork(false);
   const record = await outbox.submit({
-    game: "g1",
-    type: "SendAnswer",
-    payload: { question: "q1", answer: "yes" },
+    game: config.game,
+    type: config.type,
+    payload: config.payload,
     notAfter: clock.now().add({ minutes: 10 }),
   });
   say(`queued ${record.requestId}: ${outbox.get(record.requestId)?.status}`);

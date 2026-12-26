@@ -4,9 +4,10 @@ import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import dev.lcas.jetlagapp.BuildConfig
+import dev.lcas.jetlagapp.bridge.NativeUrlPolicy
+import dev.lcas.jetlagapp.bridge.media.MediaException
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -50,8 +51,13 @@ class CourierWorker(context: Context, params: WorkerParameters) : Worker(context
         record = record.copy(state = "sent")
         store.save(record)
 
+        // A record stored before this route list existed is checked again.
+        val url = CourierRules.url(BuildConfig.JETLAG_API_HOST, record.path, NativeUrlPolicy.main)
         val http = try {
-            URL("https://${BuildConfig.JETLAG_API_HOST}${record.path}").openConnection() as HttpURLConnection
+            NativeUrlPolicy.main.open(url ?: throw MediaException.failed("path not allowed"))
+        } catch (e: MediaException) {
+            store.fail(record, CourierStore.UNDELIVERED)
+            return Result.success()
         } catch (e: IOException) {
             store.fail(record, CourierStore.UNDELIVERED)
             return Result.success()

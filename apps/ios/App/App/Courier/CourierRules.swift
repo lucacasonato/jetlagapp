@@ -4,11 +4,24 @@ import Foundation
 /// app's own API, only on a short list of paths, with a short list of headers.
 /// The web layer is trusted to build requests, not to aim them.
 enum CourierRules {
-    /// `/v1/games/{id}/intents` and `/v1/media/{id}/complete`.
+    /// `/v1/games/{id}/courier/intents` (the route a courier token is accepted
+    /// on; `/intents` answers it with 403) and `/v1/media/{id}/complete`. No
+    /// query string. Scheme, host and port are `NativeUrlPolicy`'s to judge.
     static func isAllowedPath(_ path: String) -> Bool {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 5, parts[0].isEmpty, parts[1] == "v1", isId(parts[3]) else { return false }
-        return (parts[2] == "games" && parts[4] == "intents") || (parts[2] == "media" && parts[4] == "complete")
+        guard parts.count >= 5, parts[0].isEmpty, parts[1] == "v1", isId(parts[3]) else { return false }
+        switch parts[2] {
+        case "games": return parts.count == 6 && parts[4] == "courier" && parts[5] == "intents"
+        case "media": return parts.count == 5 && parts[4] == "complete"
+        default: return false
+        }
+    }
+
+    /// The URL to send a request to: the API origin plus the path, when the path
+    /// is on the list and the URL passes the native allow-list. Nil otherwise.
+    static func url(origin: String, path: String, policy: NativeUrlPolicy) -> URL? {
+        guard isAllowedPath(path), policy.allows(origin + path) else { return nil }
+        return URL(string: origin + path)
     }
 
     static func isId(_ text: String) -> Bool {
