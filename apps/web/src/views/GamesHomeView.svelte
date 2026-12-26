@@ -39,6 +39,7 @@
     seeking: "game.roleBanner.phase.seeking",
     endGame: "game.roleBanner.phase.endGame",
     paused: "game.roleBanner.phase.paused",
+    move: "game.roleBanner.phase.move",
   } as const;
 
   interface Props {
@@ -76,6 +77,8 @@
             <Text
               msg={game.phase === "betweenRuns"
               ? { key: "games.home.live.statusPhase", params: { phase: { key: PHASE_KEYS[game.phase] } } }
+              : game.phase === "move" && game.role === "hider"
+              ? { key: "games.home.live.moving" }
               : {
                 key: "games.home.live.status",
                 params: {
@@ -99,6 +102,13 @@
               kind="next"
               deadline={game.next.deadline}
               remainingAtPause={game.next.remainingAtPause}
+            />
+          {:else if game.move !== undefined}
+            <LiveHiding
+              role={game.role}
+              kind="move"
+              deadline={game.move.deadline}
+              remainingAtPause={game.move.remainingAtPause}
             />
           {:else if game.clock !== undefined}
             <div data-testid="live-clock">

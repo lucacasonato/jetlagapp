@@ -35,15 +35,21 @@ export interface LiveFacts {
     | "betweenRuns"
     | "seeking"
     | "endGame"
-    | "paused";
+    | "paused"
+    | "move";
   /** The hiding period's end, while it runs. */
   readonly hiding?: {
     readonly deadline: Temporal.Instant;
     /** Set while the game clock is stopped: what is left. */
     readonly remainingAtPause?: Temporal.Duration | undefined;
   } | undefined;
-  /** The planning break's end, between runs: when the next run's hiding period starts. */
   readonly next?: {
+    readonly deadline: Temporal.Instant;
+    /** Set while the game clock is stopped: what is left. */
+    readonly remainingAtPause?: Temporal.Duration | undefined;
+  } | undefined;
+  /** The Move window's end, while one is open: the hider is moving, the seekers frozen. */
+  readonly move?: {
     readonly deadline: Temporal.Instant;
     /** Set while the game clock is stopped: what is left. */
     readonly remainingAtPause?: Temporal.Duration | undefined;

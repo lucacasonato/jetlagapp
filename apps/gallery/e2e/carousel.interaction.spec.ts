@@ -342,11 +342,11 @@ test.describe("carousel height limit", () => {
     // 22rem is 352 px, and every card is as tall as the others.
     expect(Math.max(...heights)).toBeLessThanOrEqual(353);
     expect(new Set(heights).size).toBe(1);
-    // The dots sit close together, as on a phone.
+    // Each dot is a 24 px target (WCAG 2.5.8), with an 8 px pip.
     const widths = await page.locator(".dots .dot").evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().width)
     );
-    expect(Math.max(...widths)).toBeLessThanOrEqual(16);
+    expect(Math.max(...widths)).toBeLessThanOrEqual(24);
   });
 
   test("text that cannot fit at the smallest size scrolls inside a card of the limited height", async ({ page }) => {

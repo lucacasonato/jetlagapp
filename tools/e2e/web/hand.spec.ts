@@ -168,6 +168,13 @@ test.describe("the hand", () => {
       table.station,
     );
 
+    // The Games tab's live card says the hider is moving, with the window's time.
+    await table.hider.goto(e2eEnv().webUrl);
+    await expect(table.hider.getByTestId("live-status")).toBeVisible();
+    await expect(table.hider.getByTestId("live-move")).toBeVisible();
+    await table.hider.goBack();
+    await expect(table.hider.getByTestId("move-panel")).toBeVisible();
+
     const station = await declareOther(
       table.hider.getByTestId("move-panel"),
       table.station,

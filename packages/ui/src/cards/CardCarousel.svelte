@@ -528,7 +528,6 @@
   }
 
   .dots {
-    --wp-size-target-min: 1rem;
     display: inline-flex;
     align-items: center;
   }
@@ -537,7 +536,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    inline-size: 1rem;
+    inline-size: 1.5rem;
     block-size: 1.5rem;
   }
 
