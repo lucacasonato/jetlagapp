@@ -24,7 +24,7 @@ export function liveFactsOf(snapshot: GameSnapshot): LiveFacts | undefined {
   // A Move window shows its own time: the hider's clock waits during it.
   const move = phase === "move" ? run?.move?.timer : undefined;
   const clock = hiding === undefined && next === undefined &&
-    move === undefined &&
+      move === undefined &&
       run?.clock.state !== "notStarted"
     ? run?.clock
     : undefined;

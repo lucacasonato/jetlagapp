@@ -429,7 +429,6 @@ export class GameController {
         }),
         payload: reviveWire(item.data),
       }));
-
   }
 
   /** Tries a refused keep again. */
