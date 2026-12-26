@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Page,
+  TestInfo,
+} from "@playwright/test";
 import type { GalleryGlobals } from "../src/globals.ts";
 
 export interface StoryEntry {
@@ -119,4 +125,33 @@ export async function openStory(
     throw new Error(`Story ${story.id} failed to render: ${message}`);
   }
   await page.evaluate(() => document.fonts.ready);
+}
+
+/**
+ * A browser context with the options the config gives the `page` fixture, for
+ * a suite that keeps one page across tests.
+ */
+export function newGalleryContext(
+  browser: Browser,
+  project: TestInfo["project"],
+): Promise<BrowserContext> {
+  const { baseURL, colorScheme, reducedMotion, locale, timezoneId } =
+    project.use;
+  const options = Object.fromEntries(
+    Object.entries({ baseURL, colorScheme, reducedMotion, locale, timezoneId })
+      .filter(([, value]) => value !== undefined),
+  ) as BrowserContextOptions;
+  return browser.newContext({ ...options, deviceScaleFactor: 1 });
+}
+
+/**
+ * Keeps MapLibre from loading on this page, so a map stays in its loading
+ * state and costs nothing. Software GL spends seconds of CPU per map, and the
+ * tests that look at the controls, the legend or the summary around a map do
+ * not need the canvas. The request is never answered.
+ */
+export async function holdMapLibre(page: Page): Promise<void> {
+  await page.route(/\/assets\/maplibre-gl-(?!worker)[^/]+\.js$/, () => {
+    // Left open on purpose.
+  });
 }

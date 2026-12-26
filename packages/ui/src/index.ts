@@ -627,3 +627,26 @@ export {
   type CelebrationPlan,
   celebrationPlan,
 } from "./results/celebration.ts";
+
+export { default as MapView } from "./map/MapView.svelte";
+export { default as MapSymbol } from "./map/MapSymbol.svelte";
+export { default as MapLegend } from "./map/MapLegend.svelte";
+export { default as LayerToggle } from "./map/LayerToggle.svelte";
+export { default as MapControls } from "./map/MapControls.svelte";
+export { default as MapSummary } from "./map/MapSummary.svelte";
+export { default as MapAttribution } from "./map/MapAttribution.svelte";
+export {
+  defaultControls,
+  MAP_CONTROLS,
+  MAP_SOURCES,
+  MAP_STATES,
+  type MapAttributionEntry,
+  type MapControl,
+  type MapHandle,
+  type MapPlayer,
+  type MapSource,
+  type MapState,
+  mapTheme,
+  measuredAt,
+  playerInitial,
+} from "./map/map.ts";

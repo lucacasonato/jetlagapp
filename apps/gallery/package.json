@@ -9,7 +9,7 @@
     "dev": "pnpm run tokens && pnpm run messages && storybook dev -p 6006",
     "build": "pnpm run tokens && pnpm run messages && storybook build -o storybook-static",
     "test:a11y": "playwright test a11y.spec --project=chromium",
-    "test:interaction": "playwright test interaction.spec --project=chromium",
+    "test:interaction": "playwright test interaction.spec --project=chromium --project=chromium-map",
     "test:vr": "playwright test visual.spec",
     "test:vr:update": "playwright test visual.spec --update-snapshots=all",
     "typecheck": "pnpm run messages && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"

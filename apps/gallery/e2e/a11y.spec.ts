@@ -1,13 +1,15 @@
-import type {
-  BrowserContext,
-  BrowserContextOptions,
-  Page,
-} from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import axe from "axe-core";
+import type axe from "axe-core";
 import { DEFAULT_GLOBALS } from "../src/globals.ts";
+import { injectAxe, TAGS } from "./axe.ts";
 import type { StoryEntry, Variant } from "./stories.ts";
-import { readStories, VARIANTS } from "./stories.ts";
+import {
+  holdMapLibre,
+  newGalleryContext,
+  readStories,
+  VARIANTS,
+} from "./stories.ts";
 
 // axe over every story and variant, failing on any violation (04 §6.4).
 // One browser is enough: the rules run on the DOM and computed styles (the
@@ -17,8 +19,14 @@ import { readStories, VARIANTS } from "./stories.ts";
 // worker loads it once and then switches story and toolbar globals over
 // Storybook's channel, the way the manager does. axe runs in the page
 // directly: the Playwright wrapper opens a second page for every run.
-
-const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+//
+// The map stories never start MapLibre here (the request for its code is held
+// back). Axe reads the DOM and cannot see into a WebGL canvas, but a software
+// GL map costs seconds of CPU per story and variant, a triptych three maps at
+// once, and the stories switch faster than a map finishes. Without it a map
+// story is in its loading state, with the controls, legend, summary and
+// credits around it, and the same every run. The map with its canvas is
+// checked by axe in e2e/map.interaction.spec.ts, in several looks and themes.
 
 interface Channel {
   on(event: string, listener: (...args: never[]) => void): void;
@@ -42,14 +50,9 @@ let viewport = "";
 
 test.beforeAll(async ({ browser }, { project }) => {
   // The same context options as the config gives the other suites.
-  const { baseURL, colorScheme, reducedMotion, locale, timezoneId } =
-    project.use;
-  const options = Object.fromEntries(
-    Object.entries({ baseURL, colorScheme, reducedMotion, locale, timezoneId })
-      .filter(([, value]) => value !== undefined),
-  ) as BrowserContextOptions;
-  context = await browser.newContext({ ...options, deviceScaleFactor: 1 });
+  context = await newGalleryContext(browser, project);
   page = await context.newPage();
+  await holdMapLibre(page);
   const first = stories[0];
   if (first === undefined) {
     throw new Error("The Storybook build has no stories");
@@ -57,7 +60,7 @@ test.beforeAll(async ({ browser }, { project }) => {
   const params = new URLSearchParams({ id: first.id, viewMode: "story" });
   await page.goto(`/iframe.html?${params}`);
   await page.waitForSelector("body.sb-show-main", { state: "attached" });
-  await page.evaluate(axe.source);
+  await injectAxe(page);
 });
 
 test.afterAll(async () => {

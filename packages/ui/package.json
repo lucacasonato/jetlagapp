@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@jetlag/i18n": "workspace:*",
+    "@jetlag/map": "workspace:*",
     "@jetlag/rules": "workspace:*",
     "@jetlag/time": "workspace:*",
     "@jetlag/tokens": "workspace:*",
