@@ -3,9 +3,18 @@
 // will, with the api paths forwarded to the stack. Copy is draft and changes,
 // so the checks use landmarks and test ids, not wording.
 import { expect, type Page, test } from "@playwright/test";
+import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 
 const env = e2eEnv();
+const clock = new SimClockClient(env.apiUrl);
+
+// Every page load asks the api to refresh the session, and the api limits that
+// route per minute of the sim clock, which stands still unless a test moves it.
+// Moving it keeps a long run from being counted as one burst.
+test.beforeEach(async () => {
+  await clock.advance("PT2M");
+});
 
 /** Records every Content Security Policy violation the page reports. */
 async function watchCsp(page: Page): Promise<() => Promise<string[]>> {

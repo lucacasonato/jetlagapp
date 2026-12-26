@@ -128,6 +128,7 @@ async function main(): Promise<void> {
         offset,
         apiUrl: stack.apiUrl,
         fetch: stack.fetch,
+        mapsDir: stack.blobDir,
       });
       await runPlaywright(playwright, {
         E2E_API_URL: stack.apiUrl,
@@ -137,6 +138,9 @@ async function main(): Promise<void> {
         // For specs that give an account the base game (`src/provision.ts`).
         E2E_DATA_DIR: stack.dataDir,
         E2E_NATIVE: platforms.join(","),
+        // The suites seed games with the Deno helpers (`seed-game.ts`).
+        E2E_BLOB_DIR: stack.blobDir,
+        E2E_TLS_CA: TLS.ca,
         // Node's fetch in the specs trusts the stack's certificate.
         NODE_EXTRA_CA_CERTS: TLS.ca,
       }, [

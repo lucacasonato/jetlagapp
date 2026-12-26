@@ -42,6 +42,8 @@ export interface LocalStoreOptions {
   loadView: (gameId: string) => Promise<WireGameView>;
   classify?: IntentClassifier;
   lowBandwidth?: LowBandwidthSetting;
+  /** The app's own connectivity, so its banner and the outbox share one. */
+  connectivity?: Connectivity;
   local?: LocalClock;
   timers?: Timers;
   random?: Random;
@@ -106,7 +108,8 @@ export class LocalStore {
       serverClock.restore(Temporal.Duration.from(offset));
     }
 
-    const connectivity = new Connectivity({ local, timers });
+    const connectivity = options.connectivity ??
+      new Connectivity({ local, timers });
     const lowBandwidth = new LowBandwidth({
       local,
       timers,

@@ -1,6 +1,6 @@
 // The offline-first layer (CLI-02b): durable store, intent outbox, per-game
 // local copy with reconciliation, connectivity and low-bandwidth mode.
-export { memoryDurable } from "./durable.ts";
+export { keyOf, memoryDurable, prefixOf, TABLE } from "./durable.ts";
 export type { Durable, DurableEntry, DurableOp, JsonValue } from "./durable.ts";
 export { idbDurable, idbEnvFromGlobal } from "./durable-idb.ts";
 export type { IdbEnv, IdbFactory } from "./durable-idb.ts";
