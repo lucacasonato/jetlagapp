@@ -76,6 +76,9 @@ import ephemeral0004 from "../../migrations/ephemeral/0004_idempotency.sql" with
 import ephemeral0005 from "../../migrations/ephemeral/0005_idempotency_expiry.sql" with {
   type: "text",
 };
+import ephemeral0006 from "../../migrations/ephemeral/0006_bundle_health.sql" with {
+  type: "text",
+};
 
 export const mainMigrations: Migration[] = defineMigrations({
   "0001_identity": main0001,
@@ -105,4 +108,5 @@ export const ephemeralMigrations: Migration[] = defineMigrations({
   "0003_client_errors": ephemeral0003,
   "0004_idempotency": ephemeral0004,
   "0005_idempotency_expiry": ephemeral0005,
+  "0006_bundle_health": ephemeral0006,
 });

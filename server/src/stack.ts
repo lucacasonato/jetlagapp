@@ -16,6 +16,7 @@ import type {
   PlayIntent,
   PlayState,
 } from "@jetlag/rules";
+import type { FrozenRollout } from "./bundles/mod.ts";
 import { createAuth, EntitlementService, sessionVerifier } from "./auth/mod.ts";
 import type { Auth } from "./auth/mod.ts";
 import type { Config } from "./config.ts";
@@ -111,6 +112,8 @@ export interface Stack {
     locations: LocationUplinkService;
     adminGames: AdminGamesService;
     mapsStore: BlobStore;
+    /** Tells the admins who can resume a frozen live-update rollout. */
+    onBundleFrozen: (frozen: FrozenRollout) => void;
   };
   /** Stops what `start` started. The runtime is stopped by the drain. */
   stop(): void;
@@ -405,6 +408,15 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
       locations: locationUplink(locations, members),
       adminGames,
       mapsStore,
+      // The admins who can resume a frozen rollout are told on their phones.
+      onBundleFrozen: ({ channel, spike }: FrozenRollout) =>
+        push.notifyUsers(auth.admin.userIdsWith("release"), {
+          id: "bundle_frozen",
+          level: "push",
+          subject: `bundle_frozen:${spike.bundleId}`,
+          channel: "game",
+          args: { bundleId: spike.bundleId, channel },
+        }),
     },
     stop() {
       retention.stop();

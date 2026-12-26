@@ -7,7 +7,6 @@ import { defineConfig } from "vite";
 //
 // Live-update test builds set these:
 //   JETLAG_MANIFEST_URL  manifest endpoint, default the local api
-//   JETLAG_CHANNEL       live-update channel, default "internal"
 //   JETLAG_VARIANT       label shown on the page and in the log
 //   JETLAG_FAIL_BOOT=1   fail the boot self-check, to test rollback
 //   JETLAG_PUSH_DEMO=<s> register for push and schedule deadline reminders for
@@ -34,7 +33,6 @@ export default defineConfig({
     __JETLAG_BOOT__: JSON.stringify({
       manifestUrl: process.env["JETLAG_MANIFEST_URL"] ??
         "https://localhost:8443/v1/app/bundle",
-      channel: process.env["JETLAG_CHANNEL"] ?? "internal",
       variant: process.env["JETLAG_VARIANT"] ?? "built-in",
       failBoot: process.env["JETLAG_FAIL_BOOT"] === "1",
       pushDemoSeconds: Number(process.env["JETLAG_PUSH_DEMO"] ?? 0),

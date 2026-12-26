@@ -179,7 +179,9 @@ async function main(argv: string[]): Promise<void> {
         const health = e.health === undefined
           ? ""
           : ` new fingerprints ${e.health.newFingerprints}, ` +
-            `${e.health.events} reports/h`;
+            `${e.health.events} reports/h, ${
+              e.health.sessions ?? 0
+            } sessions/h`;
         console.log(
           `${e.bundleId}  ${e.rolloutPercent}%${frozen}${health}`,
         );

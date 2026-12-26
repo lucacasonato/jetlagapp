@@ -673,6 +673,38 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "ephemeral",
+    table: "bundle_health",
+    rows: "retain",
+    reason:
+      "Release health of a live-update bundle: when its first new error fingerprint was seen and how many reports followed. Counts only, no user id.",
+    columns: keep("bundle_id, first_at, first_window", "Not about a person."),
+  },
+  {
+    database: "ephemeral",
+    table: "bundle_health_fingerprints",
+    rows: "retain",
+    reason:
+      "The error fingerprints that were new while a bundle ran. No user id.",
+    columns: keep("bundle_id, fingerprint", "Not about a person."),
+  },
+  {
+    database: "ephemeral",
+    table: "bundle_health_events",
+    rows: "retain",
+    reason:
+      "Reports of new error fingerprints per bundle and second, kept two hours. No user id.",
+    columns: keep("bundle_id, fingerprint, at, count", "Not about a person."),
+  },
+  {
+    database: "ephemeral",
+    table: "bundle_health_sessions",
+    rows: "retain",
+    reason:
+      "How many app starts a bundle had per second, kept two hours. No device or user id.",
+    columns: keep("bundle_id, at, count", "Not about a person."),
+  },
+  {
+    database: "ephemeral",
     table: "heartbeat",
     rows: "retain",
     reason: "One row for the server.",

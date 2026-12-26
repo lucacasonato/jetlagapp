@@ -156,6 +156,22 @@ export class PushService {
     this.#enqueueFor(userId, gameId, game, notification);
   }
 
+  /**
+   * Sends one notification to every device of each user, outside any game
+   * (an operator alert such as a frozen rollout). The caller decides who may
+   * be told. A device with the app open gets it too: there is nothing in the
+   * app that would show it.
+   */
+  notifyUsers(userIds: Iterable<string>, notification: Notification): void {
+    if (this.#stopped) return;
+    const now = this.#o.clock.now();
+    for (const userId of userIds) {
+      for (const device of devicesOf(this.#o.main, userId)) {
+        this.#enqueueDevice(device, null, notification, {}, now);
+      }
+    }
+  }
+
   /** Enqueues one notification for every device of a user. */
   #enqueueFor(
     userId: string,
@@ -207,7 +223,7 @@ export class PushService {
 
   #enqueueDevice(
     device: PushDevice,
-    gameId: string,
+    gameId: string | null,
     notification: Notification,
     context: RoomContext,
     now: Temporal.Instant,
@@ -215,7 +231,7 @@ export class PushService {
     // Without the iOS permission a time-sensitive push is a normal one.
     const urgent = notification.level === "pushTimeSensitive" &&
       (device.platform !== "ios" || device.timeSensitiveEnabled);
-    const collapseKey = `${gameId}:${notification.subject}`;
+    const collapseKey = `${gameId ?? "system"}:${notification.subject}`;
     const row: Omit<OutboxRow, "status" | "attempts"> = {
       id: this.#o.newId?.() ?? crypto.randomUUID(),
       deviceId: device.deviceId,
@@ -228,7 +244,7 @@ export class PushService {
       urgency: urgent ? "high" : "normal",
       channel: notification.channel,
       context,
-      data: {
+      data: gameId === null ? { route: "/", subject: notification.subject } : {
         route: `/games/${gameId}`,
         gameId,
         subject: notification.subject,

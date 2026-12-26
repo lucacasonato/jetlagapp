@@ -21700,13 +21700,17 @@
                             },
                             "firstWindowEvents": {
                               "type": "integer"
+                            },
+                            "sessions": {
+                              "type": "integer"
                             }
                           },
                           "required": [
                             "bundleId",
                             "newFingerprints",
                             "events",
-                            "firstWindowEvents"
+                            "firstWindowEvents",
+                            "sessions"
                           ]
                         }
                       },
@@ -21944,13 +21948,17 @@
                               },
                               "firstWindowEvents": {
                                 "type": "integer"
+                              },
+                              "sessions": {
+                                "type": "integer"
                               }
                             },
                             "required": [
                               "bundleId",
                               "newFingerprints",
                               "events",
-                              "firstWindowEvents"
+                              "firstWindowEvents",
+                              "sessions"
                             ]
                           }
                         },
@@ -22193,13 +22201,17 @@
                         },
                         "firstWindowEvents": {
                           "type": "integer"
+                        },
+                        "sessions": {
+                          "type": "integer"
                         }
                       },
                       "required": [
                         "bundleId",
                         "newFingerprints",
                         "events",
-                        "firstWindowEvents"
+                        "firstWindowEvents",
+                        "sessions"
                       ]
                     }
                   },
@@ -22451,13 +22463,17 @@
                         },
                         "firstWindowEvents": {
                           "type": "integer"
+                        },
+                        "sessions": {
+                          "type": "integer"
                         }
                       },
                       "required": [
                         "bundleId",
                         "newFingerprints",
                         "events",
-                        "firstWindowEvents"
+                        "firstWindowEvents",
+                        "sessions"
                       ]
                     }
                   },
@@ -22693,13 +22709,17 @@
                         },
                         "firstWindowEvents": {
                           "type": "integer"
+                        },
+                        "sessions": {
+                          "type": "integer"
                         }
                       },
                       "required": [
                         "bundleId",
                         "newFingerprints",
                         "events",
-                        "firstWindowEvents"
+                        "firstWindowEvents",
+                        "sessions"
                       ]
                     }
                   },
@@ -29156,6 +29176,17 @@
             "schema": {
               "type": "string",
               "maxLength": 2000
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{1,64}$"
             },
             "allowEmptyValue": true,
             "allowReserved": true

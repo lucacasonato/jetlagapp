@@ -14,7 +14,6 @@ import { runPackCheck } from "./pack-check.ts";
 
 declare const __JETLAG_BOOT__: {
   manifestUrl: string;
-  channel: string;
   variant: string;
   failBoot: boolean;
   pushDemoSeconds: number;
@@ -50,7 +49,6 @@ function say(line: string): void {
 
 const result = await startNative({
   manifestUrl: config.manifestUrl,
-  channel: config.channel,
   // A forced boot failure for testing rollback: `ready()` is never called.
   checks: config.failBoot
     ? [() => Promise.reject(new Error("forced boot failure"))]

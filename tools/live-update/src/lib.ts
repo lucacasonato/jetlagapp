@@ -232,7 +232,7 @@ export interface ChannelEntryView {
   bundleId: string;
   rolloutPercent: number;
   frozen: { at: string; reason: string | null } | null;
-  health?: { newFingerprints: number; events: number };
+  health?: { newFingerprints: number; events: number; sessions?: number };
 }
 
 async function call(

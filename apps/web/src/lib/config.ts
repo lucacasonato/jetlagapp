@@ -9,7 +9,6 @@ export type { RuntimeConfig };
 export const DEV_CONFIG: RuntimeConfig = {
   apiUrl: "",
   bundleId: "dev",
-  channel: "internal",
 };
 
 /** The api of the local stack, for a shell that has no address of its own. */
@@ -18,8 +17,7 @@ export const LOCAL_API = "https://localhost:8443";
 function isConfig(value: unknown): value is RuntimeConfig {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v["apiUrl"] === "string" &&
-    typeof v["bundleId"] === "string" && typeof v["channel"] === "string";
+  return typeof v["apiUrl"] === "string" && typeof v["bundleId"] === "string";
 }
 
 /**

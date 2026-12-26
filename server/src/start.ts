@@ -7,7 +7,12 @@ import {
   type DrainOptions,
   drainServer,
 } from "./deploy/mod.ts";
-import { BundleService, BundleStore } from "./bundles/mod.ts";
+import {
+  BundleService,
+  BundleStore,
+  type FrozenRollout,
+  SqliteHealthStore,
+} from "./bundles/mod.ts";
 import type { Config } from "./config.ts";
 import type { GameApi } from "./game/api.ts";
 import { exportViewerStreams } from "./game/export-streams.ts";
@@ -50,13 +55,19 @@ import { type Scheduler, SystemScheduler } from "./game/scheduler.ts";
 import { type Sweep, Sweeper } from "./jobs/sweeper.ts";
 import type { App, ReadinessCheck } from "./server.ts";
 
-/** The retention sweeps `startServer` runs, by name (05 §13 P1, P4). */
+/**
+ * The sweeps `startServer` runs, by name: the retention sweeps (05 §13 P1, P4),
+ * the release-health counts, and the symbolication of new error fingerprints
+ * (05 §9.4).
+ */
 export type SweepName =
   | "securityAudit"
   | "adminAudit"
   | "clientErrors"
   | "idempotency"
-  | "pushOutbox";
+  | "pushOutbox"
+  | "bundleHealth"
+  | "symbolicate";
 
 /** Finished push rows are kept this long past their `not_after`, then pruned. */
 const PUSH_OUTBOX_GRACE = Temporal.Duration.from({ hours: 24 });
@@ -70,7 +81,12 @@ export const DEFAULT_SWEEP_EVERY: Readonly<
   clientErrors: Temporal.Duration.from({ hours: 6 }),
   idempotency: Temporal.Duration.from({ minutes: 15 }),
   pushOutbox: Temporal.Duration.from({ hours: 1 }),
+  bundleHealth: Temporal.Duration.from({ minutes: 15 }),
+  symbolicate: Temporal.Duration.from({ minutes: 5 }),
 };
+
+/** Fingerprints one symbolication sweep resolves at most. */
+const SYMBOLICATE_BATCH = 50;
 
 export interface RunningServer {
   app: App;
@@ -137,6 +153,11 @@ export function startServer(
     auth?: Auth | ((drivers: Drivers, logger: Logger) => Auth);
     /** CI credentials. Defaults to one on the databases, trusting `config.ciOidc`. */
     ci?: CiAuth;
+    /**
+     * Called after a bundle's rollout was frozen. The game stack tells the
+     * admins who can resume it (`stack.ts`).
+     */
+    onBundleFrozen?: (frozen: FrozenRollout) => void;
     /** The games the deploy gate looks at, and what the drain does to them. */
     deploy?: {
       games(): Iterable<DeadlineSource>;
@@ -227,6 +248,9 @@ export function startServer(
     clock,
     logger,
     publicKey: config.bundles?.publicKey,
+    // Release health survives a restart (`ephemeral.db`).
+    healthStore: new SqliteHealthStore(options.storage.ephemeral),
+    ...(options.onBundleFrozen && { onFrozen: options.onBundleFrozen }),
   });
   const mediaStore = options.storage && new MediaStore(options.storage.main);
   const media = s3 && mediaStore
@@ -363,6 +387,19 @@ export function startServer(
         name: "push_outbox",
         every: every.pushOutbox,
         run: () => pushOutbox.prune(clock.now().subtract(PUSH_OUTBOX_GRACE)),
+      },
+      ...(bundles
+        ? [{
+          name: "bundle_health",
+          every: every.bundleHealth,
+          run: () => bundles.purgeHealth(),
+        }]
+        : []),
+      {
+        // New fingerprints get readable stacks without an admin opening them.
+        name: "symbolicate_errors",
+        every: every.symbolicate,
+        run: () => errors.symbolicatePending(SYMBOLICATE_BATCH),
       },
     );
   }

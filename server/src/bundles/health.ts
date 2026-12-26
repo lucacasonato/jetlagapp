@@ -1,17 +1,26 @@
 // Release health (05 §9.2, §9.5): how many reports the fingerprints that are
-// new in a bundle produce, per bundle, in process. A new bundle whose new
-// fingerprints are loud, and much louder than the previous bundle's were
-// when it was new, freezes its rollout.
+// new in a bundle produce, per bundle. A new bundle whose new fingerprints are
+// loud, and much louder than the previous bundle's were when it was new,
+// freezes its rollout. A fingerprint is loud with 20 reports an hour, or with
+// reports that make up 1% of the bundle's sessions in that hour.
 //
-// The counts live in memory. A restart forgets them, which only delays a
-// freeze: the bundle's next new fingerprints start a fresh count.
+// The counts are in a `HealthStore`: memory for tests, `ephemeral.db` in the
+// server, so a restart keeps them. A session is a manifest request that names
+// the running bundle (one per app start).
 import type { Clock } from "@jetlag/time";
+import { type HealthStore, MemoryHealthStore } from "./health-store.ts";
 
 export interface HealthThresholds {
   /** The window the rates are counted in. */
   window: Temporal.Duration;
   /** Reports of one new fingerprint inside the window that make a spike. */
   perFingerprint: number;
+  /**
+   * Or this share of the bundle's sessions inside the window (0.01 is 1%).
+   * Needs `minShareReports` reports, so a handful of sessions cannot trip it.
+   */
+  sessionShare: number;
+  minShareReports: number;
   /**
    * The new fingerprints of the bundle must also produce this many times the
    * previous bundle's reports in its own first window. A previous bundle with
@@ -26,6 +35,8 @@ export interface HealthThresholds {
 export const DEFAULT_THRESHOLDS: HealthThresholds = {
   window: Temporal.Duration.from({ hours: 1 }),
   perFingerprint: 20,
+  sessionShare: 0.01,
+  minShareReports: 5,
   ratio: 3,
   observeFor: Temporal.Duration.from({ hours: 24 }),
 };
@@ -50,6 +61,10 @@ export interface Spike {
   events: number;
   /** The previous bundle's reports in its own first window. */
   baseline: number;
+  /** The bundle's sessions inside the window. */
+  sessions: number;
+  /** Which rule made the fingerprint loud. */
+  rule: "reports" | "sessions";
 }
 
 export interface BundleHealth {
@@ -59,86 +74,79 @@ export interface BundleHealth {
   events: number;
   /** Reports in the first window of the bundle. */
   firstWindowEvents: number;
-}
-
-interface Entry {
-  at: Temporal.Instant;
-  fingerprint: string;
-  count: number;
-}
-
-class BundleStats {
-  /** Fingerprints that were new when this bundle reported them. */
-  readonly fingerprints = new Set<string>();
-  /** Reports of those fingerprints, oldest first. */
-  entries: Entry[] = [];
-  firstAt: Temporal.Instant | null = null;
-  /** Reports inside the first window. Fixed once the window has passed. */
-  firstWindow = 0;
+  /** Sessions of the bundle inside the window. */
+  sessions: number;
 }
 
 /** Events older than this are dropped. The longest look-back is the window. */
 const KEEP_FACTOR = 2;
 
+/** Fingerprint sets of bundles older than this are dropped. */
+const FINGERPRINTS_KEPT = Temporal.Duration.from({ hours: 24 * 30 });
+
 export class ReleaseHealth {
   readonly #clock: Clock;
+  readonly #store: HealthStore;
   readonly thresholds: HealthThresholds;
-  readonly #bundles = new Map<string, BundleStats>();
 
   constructor(
     clock: Clock,
     thresholds: Partial<HealthThresholds> = {},
+    store: HealthStore = new MemoryHealthStore(),
   ) {
     this.#clock = clock;
+    this.#store = store;
     this.thresholds = { ...DEFAULT_THRESHOLDS, ...thresholds };
   }
 
-  /** Returns whether the report counts towards the bundle's new fingerprints. */
-  record(event: HealthEvent): boolean {
-    let stats = this.#bundles.get(event.bundleId);
-    if (stats === undefined) {
-      stats = new BundleStats();
-      this.#bundles.set(event.bundleId, stats);
-    }
-    if (event.isNew) stats.fingerprints.add(event.fingerprint);
-    if (!stats.fingerprints.has(event.fingerprint)) return false;
-    stats.firstAt ??= event.at;
-    if (
-      Temporal.Instant.compare(
-        event.at,
-        stats.firstAt.add(this.thresholds.window),
-      ) < 0
-    ) stats.firstWindow += event.count;
-    stats.entries.push({
-      at: event.at,
-      fingerprint: event.fingerprint,
-      count: event.count,
-    });
-    const keep = this.#clock.now().subtract(
+  #keepSince(): Temporal.Instant {
+    return this.#clock.now().subtract(
       Temporal.Duration.from({
         seconds: this.thresholds.window.total({ unit: "seconds" }) *
           KEEP_FACTOR,
       }),
     );
-    stats.entries = stats.entries.filter((e) =>
-      Temporal.Instant.compare(e.at, keep) >= 0
-    );
+  }
+
+  /** Returns whether the report counts towards the bundle's new fingerprints. */
+  record(event: HealthEvent): boolean {
+    const store = this.#store;
+    if (event.isNew) store.addFingerprint(event.bundleId, event.fingerprint);
+    if (!store.hasFingerprint(event.bundleId, event.fingerprint)) return false;
+    store.setFirst(event.bundleId, event.at);
+    const first = store.first(event.bundleId)!;
+    if (
+      Temporal.Instant.compare(
+        event.at,
+        first.at.add(this.thresholds.window),
+      ) < 0
+    ) store.addFirstWindow(event.bundleId, event.count);
+    store.addEvent(event.bundleId, event.fingerprint, event.at, event.count);
     return true;
   }
 
+  /** One session of the bundle: the shell asked for updates while running it. */
+  recordSession(bundleId: string, at: Temporal.Instant): void {
+    this.#store.addSessions(bundleId, at, 1);
+  }
+
   /** What the bundle's new fingerprints did inside the window. */
-  #window(stats: BundleStats): { events: number; loudest: [string, number] } {
+  #window(bundleId: string): { events: number; loudest: [string, number] } {
     const since = this.#clock.now().subtract(this.thresholds.window);
-    const per = new Map<string, number>();
     let events = 0;
-    for (const e of stats.entries) {
-      if (Temporal.Instant.compare(e.at, since) < 0) continue;
-      events += e.count;
-      per.set(e.fingerprint, (per.get(e.fingerprint) ?? 0) + e.count);
-    }
     let loudest: [string, number] = ["", 0];
-    for (const entry of per) if (entry[1] > loudest[1]) loudest = entry;
+    for (const row of this.#store.eventsSince(bundleId, since)) {
+      events += row.count;
+      if (row.count > loudest[1]) loudest = [row.fingerprint, row.count];
+    }
     return { events, loudest };
+  }
+
+  #sessions(bundleId: string): number {
+    return this.#store.sessionsSince(
+      bundleId,
+      this.#clock.now().subtract(this.thresholds.window),
+    );
   }
 
   /**
@@ -146,38 +154,44 @@ export class ReleaseHealth {
    * previous bundle on the same channel (`null`: there is none).
    */
   check(bundleId: string, previousId: string | null): Spike | null {
-    const stats = this.#bundles.get(bundleId);
-    if (stats === undefined) return null;
-    const { events, loudest } = this.#window(stats);
-    if (loudest[1] < this.thresholds.perFingerprint) return null;
+    const { events, loudest } = this.#window(bundleId);
+    const sessions = this.#sessions(bundleId);
+    const t = this.thresholds;
+    let rule: Spike["rule"];
+    if (loudest[1] >= t.perFingerprint) rule = "reports";
+    else if (
+      sessions > 0 && loudest[1] >= t.minShareReports &&
+      loudest[1] >= t.sessionShare * sessions
+    ) rule = "sessions";
+    else return null;
     const baseline = previousId === null
       ? 0
-      : this.#bundles.get(previousId)?.firstWindow ?? 0;
-    if (events < this.thresholds.ratio * Math.max(baseline, 1)) return null;
+      : this.#store.first(previousId)?.window ?? 0;
+    if (events < t.ratio * Math.max(baseline, 1)) return null;
     return {
       bundleId,
       fingerprint: loudest[0],
       fingerprintEvents: loudest[1],
       events,
       baseline,
+      sessions,
+      rule,
     };
   }
 
   snapshot(bundleId: string): BundleHealth {
-    const stats = this.#bundles.get(bundleId);
-    if (stats === undefined) {
-      return {
-        bundleId,
-        newFingerprints: 0,
-        events: 0,
-        firstWindowEvents: 0,
-      };
-    }
     return {
       bundleId,
-      newFingerprints: stats.fingerprints.size,
-      events: this.#window(stats).events,
-      firstWindowEvents: stats.firstWindow,
+      newFingerprints: this.#store.fingerprintCount(bundleId),
+      events: this.#window(bundleId).events,
+      firstWindowEvents: this.#store.first(bundleId)?.window ?? 0,
+      sessions: this.#sessions(bundleId),
     };
+  }
+
+  /** Drops counts nothing looks at any more. Returns how many rows went. */
+  purge(): number {
+    return this.#store.purgeCounts(this.#keepSince()) +
+      this.#store.purgeBundles(this.#clock.now().subtract(FINGERPRINTS_KEPT));
   }
 }
