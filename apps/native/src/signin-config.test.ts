@@ -47,15 +47,20 @@ describe("sign-in configuration (05 §5.3)", () => {
     );
   });
 
-  it("keeps the Google client ids as placeholders the apps recognise", () => {
-    // Neither ends in `.apps.googleusercontent.com`, so Google sign-in
-    // reports a missing client id instead of calling Google with a made-up one.
-    const ios = setting(
-      read("ios/App/Config/Base.xcconfig"),
-      "JETLAG_GOOGLE_IOS_CLIENT_ID",
+  it("has the iOS Google client id and its reversed URL scheme", () => {
+    const xcconfig = read("ios/App/Config/Base.xcconfig");
+    const id = setting(xcconfig, "JETLAG_GOOGLE_IOS_CLIENT_ID");
+    expect(id).toMatch(/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
+    expect(setting(xcconfig, "JETLAG_GOOGLE_IOS_REVERSED_CLIENT_ID")).toBe(
+      `com.googleusercontent.apps.${
+        id.replace(".apps.googleusercontent.com", "")
+      }`,
     );
-    const android = setting(gradleProperties, "jetlagGoogleServerClientId");
-    expect(ios).not.toMatch(/\.apps\.googleusercontent\.com$/);
-    expect(android).not.toMatch(/\.apps\.googleusercontent\.com$/);
+  });
+
+  it("has the Android Google server client id, the Web client", () => {
+    expect(setting(gradleProperties, "jetlagGoogleServerClientId")).toMatch(
+      /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/,
+    );
   });
 });
