@@ -156,3 +156,35 @@ the page shows both values on its first line (screenshot it with
 and `-jetlag-debug-exit` (posts `willTerminate`, then exits). Kill the
 `WebContentExtension` process of your simulator with `kill -9` for a lost web
 view process.
+
+## Sign-in (NAT-06, 05 §5.3)
+
+`bridge.auth` is in `App/Auth/`. Passkeys and Sign in with Apple use
+AuthenticationServices (`PlatformSignIn`); the sheet is always modal, and
+`autofill` mode is refused as `unsupported`. `PasskeyCodec` turns the server's
+WebAuthn options into provider requests and the answers back into the
+`RegistrationResponseJSON` / `AuthenticationResponseJSON` the server verifies.
+Apple returns the `authorizationCode` too, which the server trades for the
+refresh token it revokes on deletion. Google uses the GoogleSignIn-iOS package
+(pinned in the project, 9.2.0) with the nonce it is given.
+
+- **Entitlements:** `webcredentials:` and `applinks:` for `JETLAG_LINK_DOMAIN`
+  (a placeholder until the product owner picks the domain; the AASA file with
+  the team id is served by `apps/apex`), and Sign in with Apple.
+- **Product owner:** `JETLAG_GOOGLE_IOS_CLIENT_ID` and
+  `JETLAG_GOOGLE_IOS_REVERSED_CLIENT_ID` in `Base.xcconfig`, from an iOS OAuth
+  client in Google Cloud. The server lists the id in `GOOGLE_CLIENT_IDS_IOS`.
+  Until then the Google button reports a missing client id.
+- **Dev issuer (debug builds):** with `JETLAG_DEV_IDP_HOST` set (Debug.xcconfig
+  does, `localhost:8444`), Apple and Google open the dev issuer's account
+  chooser in an `ASWebAuthenticationSession` and redirect to
+  `jetlag-dev://auth`. Clear the setting to try the real providers in a debug
+  build. Release builds ignore it.
+- **Passkeys on a simulator:** they need the app to be associated with a real
+  domain. With the placeholder domain the call fails with an
+  `AuthorizationError 1004`. Test them on a device against staging.
+
+By hand and in UI tests: start the api and the dev issuer, build with
+`JETLAG_NATIVE_WEB=check JETLAG_AUTH_CHECK=<api url> pnpm native:build:ios Debug`
+and tap the buttons. `UITests/AuthUITests.swift` drives the Apple and Google
+chooser flows (`-scheme AppUITests -only-testing:AppUITests/AuthUITests`).

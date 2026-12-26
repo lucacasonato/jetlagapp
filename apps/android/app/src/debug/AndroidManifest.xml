@@ -4,6 +4,16 @@
   <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
   <application android:networkSecurityConfig="@xml/network_security_config">
+    <!-- Debug only: the dev OIDC issuer's chooser redirects here (05 §17.4). -->
+    <activity android:name=".MainActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="jetlag-dev" android:host="auth" />
+      </intent-filter>
+    </activity>
+
     <!-- Debug only: the local push driver's broadcast (05 §17.4). Sent with
          `adb shell am broadcast`, whose shell user may reach exported receivers. -->
     <receiver

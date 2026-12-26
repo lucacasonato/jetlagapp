@@ -27,6 +27,22 @@
 	     that uploads and pack downloads may use (05 §13 N1). Always https. -->
 	<key>JetlagBucketHosts</key>
 	<string>$(JETLAG_BUCKET_HOSTS)</string>
+	<!-- Google sign-in (05 §5.3): the app's iOS OAuth client, and the scheme Google
+	     redirects to. -->
+	<key>GIDClientID</key>
+	<string>$(JETLAG_GOOGLE_IOS_CLIENT_ID)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(JETLAG_GOOGLE_IOS_REVERSED_CLIENT_ID)</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Debug builds: host of the dev OIDC issuer (05 §17.4). Empty in release builds. -->
+	<key>JetlagDevIdpHost</key>
+	<string>$(JETLAG_DEV_IDP_HOST)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- Purpose strings. Localized text is in InfoPlist.xcstrings. The English
