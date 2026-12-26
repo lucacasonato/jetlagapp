@@ -1,6 +1,8 @@
 import { type Clock, FakeClock, systemClock } from "@jetlag/time";
 import { type Config, ConfigError } from "../config.ts";
 import { type BlobStore, FsBlobStore, MemoryBlobStore } from "./blob.ts";
+import { S3BlobStore } from "./s3-blob.ts";
+import { S3ObjectStorage } from "./s3.ts";
 import type { IdentityProvider } from "./identity.ts";
 import { devAppleClient, devIssuerConfigs } from "./identity-dev.ts";
 import {
@@ -31,6 +33,7 @@ export * from "./push-fcm.ts";
 export * from "./push-local.ts";
 export * from "./push-router.ts";
 export * from "./push-web.ts";
+export * from "./s3-blob.ts";
 
 export interface Drivers {
   clock: Clock;
@@ -71,6 +74,7 @@ export function createDrivers(
     blob: pick<BlobStore>("BLOB", drivers.blob, {
       memory: () => new MemoryBlobStore(),
       fs: () => new FsBlobStore(config.blobDir),
+      s3: () => createS3BlobStore(config, clock),
     }),
     mailer: pick<Mailer>("MAIL", drivers.mail, {
       memory: () => new MemoryMailer(now),
@@ -198,4 +202,29 @@ export function createBrevoMailer(
     hashAddress: async (address) =>
       (await hasher.hex("mail.addr", address.toLowerCase())).slice(0, 16),
   });
+}
+
+/** `BLOB=s3`: the general blob store, in the bucket of the `S3_*` variables. */
+export function createS3BlobStore(config: Config, clock: Clock): S3BlobStore {
+  const { s3 } = config;
+  if (s3 === undefined) {
+    throw new ConfigError(
+      ["S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"].map((
+        variable,
+      ) => ({
+        code: "config.invalid" as const,
+        variable,
+        message: "required when BLOB=s3",
+      })),
+    );
+  }
+  const { caFile, ...rest } = s3;
+  return new S3BlobStore(
+    new S3ObjectStorage({
+      ...rest,
+      ...(caFile === undefined
+        ? {}
+        : { caCert: Deno.readTextFileSync(caFile) }),
+    }, clock),
+  );
 }

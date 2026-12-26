@@ -152,6 +152,9 @@ Deno.test("config: staging and production need all sign-in settings or none", ()
     BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
+    S3_ENDPOINT: "https://storage.example",
+    S3_ACCESS_KEY_ID: "key",
+    S3_SECRET_ACCESS_KEY: "secret",
   };
   assertEquals(parseConfig(deployed).auth, undefined);
 
@@ -231,6 +234,9 @@ Deno.test("config: trusted proxy hops default to 1 when deployed and 0 locally",
     BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
+    S3_ENDPOINT: "https://storage.example",
+    S3_ACCESS_KEY_ID: "key",
+    S3_SECRET_ACCESS_KEY: "secret",
   };
   assertEquals(parseConfig(deployed).trustedProxyHops, 1);
   assertThrows(

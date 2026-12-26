@@ -757,6 +757,26 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       ...(parsed.S3_CA_FILE === undefined ? {} : { caFile: parsed.S3_CA_FILE }),
     }),
   );
+  // A partly set group gets its issue from `credentialGroup`.
+  if (
+    drivers.BLOB === "s3" && parsed.S3_ENDPOINT === undefined &&
+    parsed.S3_ACCESS_KEY_ID === undefined &&
+    parsed.S3_SECRET_ACCESS_KEY === undefined
+  ) {
+    for (
+      const variable of [
+        "S3_ENDPOINT",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
+      ]
+    ) {
+      issues.push({
+        code: "config.invalid",
+        variable,
+        message: "required when BLOB=s3",
+      });
+    }
+  }
   const mapsS3 = credentialGroup(
     ["MAPS_S3_ENDPOINT", "MAPS_S3_ACCESS_KEY_ID", "MAPS_S3_SECRET_ACCESS_KEY"],
     parsed,

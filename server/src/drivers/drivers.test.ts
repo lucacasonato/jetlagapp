@@ -7,7 +7,6 @@ import {
   createClock,
   createDrivers,
   createPushProvider,
-  DriverNotImplementedError,
   FsBlobStore,
   InvalidBlobKeyError,
   JoseIdentityProvider,
@@ -16,8 +15,10 @@ import {
   MemoryMailer,
   RecordingPushProvider,
   RoutingPushProvider,
+  S3BlobStore,
   SmtpMailer,
 } from "./mod.ts";
+import { FakeS3Server } from "./s3-testing.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const text = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -205,8 +206,64 @@ Deno.test("MAIL=brevo builds the Brevo mailer", () => {
   );
 });
 
-Deno.test("createDrivers fails clearly for drivers that don't exist yet", () => {
-  const config = parseConfig({
+Deno.test("BLOB=s3 is an S3BlobStore over the S3_* bucket", async () => {
+  const clock = new FakeClock(Temporal.Instant.from("2026-12-23T10:00:00Z"));
+  const server = FakeS3Server.start(clock, {
+    bucket: "media",
+    region: "us-east-1",
+    accessKeyId: "media-access",
+    secretAccessKey: "media-secret",
+  });
+  try {
+    const config = parseConfig({
+      APP_ENV: "staging",
+      IDP: "real",
+      PUSH: "sandbox",
+      MAIL: "brevo",
+      BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
+      MAIL_FROM: "noreply@mail.jetlag.example",
+      BLOB: "s3",
+      S3_ENDPOINT: server.config.endpoint,
+      S3_BUCKET: "media",
+      S3_REGION: "us-east-1",
+      S3_ACCESS_KEY_ID: "media-access",
+      S3_SECRET_ACCESS_KEY: "media-secret",
+    });
+    const { blob } = createDrivers(config, clock);
+    assertEquals(blob instanceof S3BlobStore, true);
+    assertEquals(await blob.get("a/b.txt"), null);
+    await blob.put("a/b.txt", bytes("hello world"), {
+      contentType: "text/plain",
+    });
+    await blob.put("a/c.bin", bytes("x"));
+    await blob.put("z.bin", bytes("y"));
+    assertEquals(text((await blob.get("a/b.txt"))!.bytes), "hello world");
+    assertEquals(
+      text((await blob.get("a/b.txt", { offset: 6, length: 5 }))!.bytes),
+      "world",
+    );
+    assertEquals((await blob.head("a/b.txt"))?.size, 11);
+    assertEquals((await blob.list("a/")).map((m) => m.key), [
+      "a/b.txt",
+      "a/c.bin",
+    ]);
+    await blob.delete("a/b.txt");
+    assertEquals(await blob.get("a/b.txt"), null);
+    await assertRejects(
+      () => blob.put("../x", bytes("x")),
+      InvalidBlobKeyError,
+    );
+    const url = await (blob as S3BlobStore).presignGet("a/b.txt", {
+      expires: Temporal.Duration.from({ minutes: 5 }),
+    });
+    assertEquals(new URL(url.url).pathname, "/media/a/b.txt");
+  } finally {
+    await server.close();
+  }
+});
+
+Deno.test("BLOB=s3 without the S3_* variables fails with each one named", () => {
+  const env = {
     APP_ENV: "production",
     IDP: "real",
     PUSH: "real",
@@ -214,12 +271,22 @@ Deno.test("createDrivers fails clearly for drivers that don't exist yet", () => 
     BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
-  });
-  const error = assertThrows(
-    () => createDrivers(config, systemClock),
-    DriverNotImplementedError,
+  };
+  const error = assertThrows(() => parseConfig(env), ConfigError);
+  assertEquals(
+    error.issues.map((i) => [i.variable, i.message]),
+    [
+      ["S3_ENDPOINT", "required when BLOB=s3"],
+      ["S3_ACCESS_KEY_ID", "required when BLOB=s3"],
+      ["S3_SECRET_ACCESS_KEY", "required when BLOB=s3"],
+    ],
   );
-  assertEquals(error.code, "config.driver_not_implemented");
+  const partial = assertThrows(
+    () => parseConfig({ ...env, S3_ENDPOINT: "https://storage.example" }),
+    ConfigError,
+  );
+  assertEquals(partial.issues.map((i) => i.variable), ["S3_ACCESS_KEY_ID"]);
+  assertEquals(parseConfig({ APP_ENV: "local", BLOB: "fs" }).s3, undefined);
 });
 
 Deno.test("PUSH=local outside tests delivers to simulators, not just records", () => {
@@ -239,6 +306,9 @@ Deno.test("PUSH=sandbox routes to the providers it has credentials for", async (
     BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
+    S3_ENDPOINT: "https://storage.example",
+    S3_ACCESS_KEY_ID: "key",
+    S3_SECRET_ACCESS_KEY: "secret",
     VAPID_PUBLIC_KEY: "pub",
     VAPID_PRIVATE_KEY: "priv",
     VAPID_SUBJECT: "mailto:ops@jetlag.example",
@@ -265,6 +335,9 @@ Deno.test("PUSH=real needs credentials for all three platforms", () => {
     BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
     MAIL_FROM: "noreply@mail.jetlag.example",
     BLOB: "s3",
+    S3_ENDPOINT: "https://storage.example",
+    S3_ACCESS_KEY_ID: "key",
+    S3_SECRET_ACCESS_KEY: "secret",
   });
   const error = assertThrows(
     () => createPushProvider(config, () => systemClock.now()),
