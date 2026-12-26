@@ -96,9 +96,18 @@ export async function seedGame(): Promise<
 
 /**
  * Signs the page's browser context in by email code, as the sign-in screen
- * will. The refresh cookie lands in the context, and the app picks it up.
+ * does. The refresh cookie lands in the context, and the app picks it up.
+ *
+ * An account without a display name is sent to the profile step by the app
+ * (SCR-01), so one that has none gets `name`. Pass `name: null` to keep it
+ * nameless, to test that step.
  */
-export async function signIn(page: Page, email: string): Promise<void> {
+export async function signIn(
+  page: Page,
+  email: string,
+  options: { name?: string | null } = {},
+): Promise<void> {
+  const name = options.name === undefined ? "E2E Player" : options.name;
   const env = e2eEnv();
   const mail = new MailpitClient(env.mailpitUrl);
   await page.goto(`${env.webUrl}/welcome`);
@@ -107,15 +116,22 @@ export async function signIn(page: Page, email: string): Promise<void> {
   // the next navigation cancels it, the api has already rotated the token and
   // the cookie holds the old one: the next page load is signed out.
   await page.getByRole("heading", { level: 1 }).waitFor();
-  const post = (path: string, body: unknown) =>
+  const post = (
+    path: string,
+    body: unknown,
+    options: { method?: string; token?: string } = {},
+  ) =>
     page.evaluate(
-      async ({ path, body, key }) => {
+      async ({ path, body, key, method, token }) => {
         const response = await fetch(path, {
-          method: "POST",
+          method,
           headers: {
             "content-type": "application/json",
             "idempotency-key": key,
             "x-client": "web/e2e (bundle e2e; bridge 1.0; os web; locale en)",
+            ...(token === undefined
+              ? {}
+              : { authorization: `Bearer ${token}` }),
           },
           body: JSON.stringify(body),
         });
@@ -126,7 +142,13 @@ export async function signIn(page: Page, email: string): Promise<void> {
         }
         return await response.json() as Record<string, unknown>;
       },
-      { path, body, key: uuidv7() },
+      {
+        path,
+        body,
+        key: uuidv7(),
+        method: options.method ?? "POST",
+        token: options.token,
+      },
     );
   const known = await mail.knownIds(email);
   const started = await post("/v1/auth/email/start", {
@@ -135,10 +157,26 @@ export async function signIn(page: Page, email: string): Promise<void> {
     locale: "en",
   });
   const { code } = await mail.waitForCode(email, { ignore: known });
-  await post("/v1/auth/email/verify", {
+  const session = await post("/v1/auth/email/verify", {
     challengeId: started["challengeId"],
     code,
   });
+  if (name === null) return;
+  // Only an account that has no name yet: seeded players keep theirs.
+  const token = session["accessToken"] as string;
+  const profile = await page.evaluate(
+    async ({ token }) =>
+      await (await fetch("/v1/me", {
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-client": "web/e2e (bundle e2e; bridge 1.0; os web; locale en)",
+        },
+      })).json() as { displayName: string | null },
+    { token },
+  );
+  if (profile.displayName === null) {
+    await post("/v1/me", { displayName: name }, { method: "PATCH", token });
+  }
 }
 
 /** Where a browser context stands, for the pages that ask the device for it. */
