@@ -1,0 +1,132 @@
+# Map components: MapView, MapSymbol, MapLegend, LayerToggle, MapControls, MapSummary, MapAttribution
+
+04 §5.7; 02 §7. Status: `beta`. Message keys: `maps.*` (all `draft`, in
+`messages/en/maps.json`; layer names are looked up as `maps.layer.*`, legend
+entries as `maps.legend.*`, `_dynamic.json` lists those patterns). The renderer
+is `@jetlag/map`: MapLibre GL JS with the PMTiles protocol, one style built from
+the DS-03 tokens (`map.*`, including the new `map.base.*` for the basemap).
+
+## Mapping to the 04 §5.7 table
+
+The GL layers are one surface, not one element each, so a map with 8,500
+stations and 20,000 places stays smooth. The table's components are:
+
+| Table                                                                     | Here                                                                                                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `MapView`                                                                 | `MapView`                                                                                                                |
+| `PlayerMarker`                                                            | the `players` layers of `MapView` (`MapPlayer[]`), with the five age looks; `MapSymbol` draws the same marks in the page |
+| `StationMarker`                                                           | the `stations` layer, states from `stationStates`                                                                        |
+| `ZoneCircle`                                                              | the zone layers (`zones`, `ZoneInput[]`; own and preview only as `HiderPrivate<…>`)                                      |
+| `POIMarker`                                                               | the `pois:*` layers (one icon per category)                                                                              |
+| `AdminDivisionLayer`, `TransitLineLayer`                                  | the `adminDivisions:1..4`, `transitLines`, `metroLines` layers                                                           |
+| `BorderLayer` (outside dimmed, exclusions hatched)                        | the `border` and `exclusions` layers (the layer is in; `BorderLayer`'s editor part is DS-11)                             |
+| `MapLegend`, `LayerToggle`, `MapControls`, `MapSummary`, `MapAttribution` | same names                                                                                                               |
+
+Not in this task: `QuestionGeometryOverlay`, `EliminationMask`, `CandidateArea`
+(DS-10b), `MeasureTool`, `PlayerTrail`, `PinMarker`, `CurseAidOverlay`,
+`AnnotationLayer`, `MiniMap`, the authoring tools (DS-11).
+
+## MapView
+
+`scene` (from `buildScene(MapIndex, layers)`), `basemap`, `source` (`online`,
+`offlinePack`, `offlineNoPack`), `visible` (layer ids that are on), `players`,
+`zones`, `stationStates`, `camera`, `interactive`, `now`, `label`,
+`describedBy`, `handle` (bindable `MapHandle`), `onCamera`, `onTap`,
+`onGesture`, `onState`, and `children` (drawn over the map).
+
+- One MapLibre surface per view; it is made when the component mounts and
+  MapLibre is loaded then (a separate chunk). A change of theme rebuilds the
+  style and puts the images and data back. Light, dark and sunlight follow the
+  provider; `system` follows the OS.
+- The map draws what it is given. Hider-only data (own zone, possible zones) has
+  the `HiderPrivate<T>` type, which only `hiderPrivate()` makes; the hider's
+  data store is meant to be its only caller (`TODO(CLI-*)` when the stores
+  exist). Role filtering is the caller's job (D6).
+- Players: tiers from the age of the fix against the clock (`ClockProvider`) or
+  `now`: **live** (up to 30 s, solid), **aging** (to 1 min, solid, the age on a
+  chip), **stale** (to 3 min, 40% fill and a dashed ring in the role colour,
+  chip), **lost** (older, hollow grey mark at the last place, "Seen 1:03 PM", no
+  heading). Heading cone and accuracy circle only for live and aging fixes. Role
+  is shape too: seekers are discs, the hider is a rounded square. Own marker has
+  an outer ring. The tiers are display only; whether a fix may feed an answer is
+  `FIX_MAX_AGE` in `@jetlag/geo`.
+- Players are sent to the GL source at most twice a second. Camera moves jump
+  with reduced motion.
+- States: `loading` (spinner), `ready`, `error`; a basemap that fails shows a
+  warning and the game layers stay; `offlineNoPack` shows a notice.
+  `data-map-state`, `data-tiles`, `data-zoom`, `data-bearing`,
+  `data-theme-drawn` are on the root.
+- Basemap labels come from the page's font (the `diagram` font token): the style
+  has no `glyphs` URL and MapLibre draws glyphs itself. The street-number and
+  minor-road label layers are dropped on purpose: the map is context for the
+  game layers.
+- Accessibility: the canvas is a region named "Game map", focusable, with
+  MapLibre's arrow keys (pan), plus and minus (zoom). `describedBy` points at
+  the `MapSummary`. Every marker's meaning is also in the summary and the
+  legend.
+
+## MapSymbol
+
+`symbol` (a `LegendSymbol`) and `heading`. Draws a station, player, place, zone,
+border, exclusion, division or transit mode in SVG from the same path data and
+the same tokens as the canvas. Decorative.
+
+## MapLegend
+
+`sections` (from `legendSections`), `expanded`, `toggle`, `placement`. Lists
+only what is on the map now, each entry a symbol and words. Over a map a phone
+look opens a sheet and the web look a card above the credits; `inline` keeps the
+card in the page. Transit line colours are the operator's and the legend says
+so.
+
+## LayerToggle
+
+`groups` (from `layerGroups`), `values`, `onChange`, `onGroup`, `open`,
+`anchor`, `inline`. Checkbox list in seven groups, a symbol and a count per
+layer, "Show all" and "Hide all" for groups with three or more layers. Sheet on
+phone looks, popover on the web (a sheet when narrow). Layers the viewer may not
+have are not in `groups`. POIs and divisions start off (`defaultVisible`, 02
+§7.3).
+
+## MapControls
+
+`controls`, `bearing`, `following`, `locateDisabled`, `canZoomIn`, `canZoomOut`,
+`layersOpen`, `legendOpen`, `placement` and the `on…` presses. iOS: one rounded
+group at the top trailing corner, no zoom buttons. Android: round buttons at the
+bottom end. Web: groups at the top end with zoom first. The compass shows when
+the map is turned (always on the web). Locate is a toggle and is disabled with a
+reason when there is no fix. All 48 px targets.
+
+## MapSummary, MapAttribution
+
+`MapSummary`: sentences for stations, remaining stations, layers on, each player
+with the age of the location, zones. `MapAttribution`: the OSM credit is always
+on the map, a button opens every credit with its licence; entries are bundle
+data.
+
+## Performance
+
+`LargeGame` loads the Japan-sized synthetic map (8,500 stations, 20,680 places,
+704 lines) with 12 players, and its button pans and zooms for 5 s and reports
+the frame rate (average, slowest 5%, longest frame). Stations and places are
+single GL symbol layers with icons from images, players are a small source
+flushed at 2 Hz. In the automated run WebGL is software (SwiftShader), which
+gives 4 to 5 frames per second and says nothing about a phone. Measure on a
+Pixel 6a and an iPhone 12 for spike S1.
+
+## What remains for `stable`
+
+All of 04 §6.7. Specific:
+
+- On-device frame rate (above), WebView with the PMTiles file from the pack
+  range-read API (spike S2): the surface takes any pmtiles `Source`.
+- Visual baselines (none committed here), VoiceOver and TalkBack passes, the
+  greyscale and CVD review (the eliminated station is `ink.400` and about 2:1 on
+  the light ground, by the token's design: it is meant to recede).
+- Animated interpolation of player positions between samples (02 §7.3).
+- Fonts for scripts the diagram font lacks (CJK, Arabic labels in the basemap).
+- Tap targets on the canvas are reported (`onTap`) but no detail sheets
+  (`StationDetailSheet`, `PoiDetailSheet`) yet.
+- Sunlight theme map tokens are the light ones with the mode overrides; check
+  outdoors.
+- Messages are `draft` until reviewed.

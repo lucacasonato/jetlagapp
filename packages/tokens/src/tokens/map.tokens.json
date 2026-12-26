@@ -27,8 +27,13 @@
         },
         "mask": {
           "$type": "color",
-          "$value": "#00000059",
-          "$description": "Outside-of-border mask, 35%"
+          "$value": "#2030402e",
+          "$description": "Outside-of-border mask: ink 18% on the light map, black 50% on the dark map",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#00000080"
+            }
+          }
         }
       },
       "exclusion": {
@@ -304,6 +309,153 @@
           "$extensions": {
             "app.jetlag.modes": {
               "dark": "{wp.ref.ink.800}"
+            }
+          }
+        }
+      },
+      "base": {
+        "$description": "Basemap colours (02 2.8). Muted on purpose: the game overlays carry the colour. The map style mixes these into the whole basemap palette, so a basemap has this many inputs and no more.",
+        "land": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.100}",
+          "$description": "Ground",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.900}",
+              "sunlight": "{wp.ref.white}"
+            }
+          }
+        },
+        "water": {
+          "$type": "color",
+          "$value": "{wp.ref.blue.100}",
+          "$description": "Sea, lakes, rivers",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.blue.900}",
+              "sunlight": "{wp.ref.blue.100}"
+            }
+          }
+        },
+        "green": {
+          "$type": "color",
+          "$value": "{wp.ref.green.100}",
+          "$description": "Parks, woods and other green ground (mixed into the ground)",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.green.900}",
+              "sunlight": "{wp.ref.green.100}"
+            }
+          }
+        },
+        "urban": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.200}",
+          "$description": "Hospital, industrial, school and other built-up ground",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.800}",
+              "sunlight": "{wp.ref.ink.200}"
+            }
+          }
+        },
+        "building": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.200}",
+          "$description": "Building footprints",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.800}",
+              "sunlight": "{wp.ref.ink.200}"
+            }
+          }
+        },
+        "road": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Road fill",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.750}",
+              "sunlight": "{wp.ref.white}"
+            }
+          }
+        },
+        "roadMajor": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Main road fill",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.700}",
+              "sunlight": "{wp.ref.white}"
+            }
+          }
+        },
+        "roadCasing": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.300}",
+          "$description": "Road outline",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.950}",
+              "sunlight": "{wp.ref.ink.400}"
+            }
+          }
+        },
+        "rail": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.400}",
+          "$description": "Rail and other track",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.600}",
+              "sunlight": "{wp.ref.ink.500}"
+            }
+          }
+        },
+        "boundary": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.500}",
+          "$description": "Basemap boundary lines",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.500}",
+              "sunlight": "{wp.ref.ink.600}"
+            }
+          }
+        },
+        "label": {
+          "$description": "Basemap place and street names",
+          "text": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.700}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.200}",
+                "sunlight": "{wp.ref.ink.900}"
+              }
+            }
+          },
+          "halo": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.100}",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.900}",
+                "sunlight": "{wp.ref.white}"
+              }
+            }
+          },
+          "water": {
+            "$type": "color",
+            "$value": "{wp.ref.blue.600}",
+            "$description": "Sea and lake names",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.blue.300}",
+                "sunlight": "{wp.ref.blue.700}"
+              }
             }
           }
         }

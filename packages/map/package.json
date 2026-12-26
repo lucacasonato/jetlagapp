@@ -4,9 +4,22 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./maplibre.css": "./src/maplibre.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@jetlag/geo": "workspace:*",
+    "@jetlag/time": "workspace:*",
+    "@jetlag/tokens": "workspace:*",
+    "@protomaps/basemaps": "5.7.2",
+    "maplibre-gl": "6.22.0",
+    "pmtiles": "4.5.0"
+  },
+  "devDependencies": {
+    "@jetlag/fixtures": "workspace:*",
+    "@maplibre/maplibre-gl-style-spec": "27.7.0"
   }
 }

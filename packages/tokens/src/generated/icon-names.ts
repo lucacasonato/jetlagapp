@@ -50,6 +50,12 @@ export const iconNames = [
   "game.share",
   "game.trophy",
   "game.user",
+  "map.compass",
+  "map.fit",
+  "map.layers",
+  "map.legend",
+  "map.locate",
+  "map.locateFollow",
   "nav.back",
   "nav.backArrow",
   "nav.cards",
@@ -150,6 +156,14 @@ export const iconGroups = {
     "game.share",
     "game.trophy",
     "game.user"
+  ],
+  "map": [
+    "map.compass",
+    "map.fit",
+    "map.layers",
+    "map.legend",
+    "map.locate",
+    "map.locateFollow"
   ],
   "nav": [
     "nav.back",
