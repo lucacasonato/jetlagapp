@@ -2,7 +2,8 @@
 // (05 §1.8, §10.2) and `config.json`, the runtime settings the page reads at
 // boot. The same files are zipped into the live-update bundle, so the api
 // address is data and not compiled in.
-import { apiOrigin, type CspEnv } from "./csp.ts";
+import { apiOrigin, contentSecurityPolicy, type CspEnv } from "./csp.ts";
+import { headerRule, securityHeaders, serializePolicy } from "./security.ts";
 
 export interface BuildEnv extends CspEnv {
   /** Names this build. Source maps and error reports use it (05 §9.4). */
@@ -28,27 +29,28 @@ export function runtimeConfig(env: BuildEnv): RuntimeConfig {
 }
 
 /**
- * The Website's `_headers`. The page policy lives in a `<meta>` (it has the
- * hashes of the inline bootstrap); a second policy can only narrow it, so the
- * header carries the one directive a meta tag cannot.
+ * The Website's `_headers`: the full page policy (the same directives as the
+ * `<meta>` tag that the shells rely on, without hashes because the page has no
+ * inline script), `frame-ancestors`, which a meta tag cannot carry, and the
+ * rest of the 05 §13 header set.
  */
-export function headersFile(): string {
-  const security = [
-    "Content-Security-Policy: frame-ancestors 'none'",
-    "Strict-Transport-Security: max-age=63072000; includeSubDomains; preload",
-    "Referrer-Policy: strict-origin-when-cross-origin",
-    "Permissions-Policy: camera=(self), geolocation=(self), microphone=(self)",
-    "X-Content-Type-Options: nosniff",
-  ];
+export function headersFile(env: CspEnv = {}): string {
+  const policy = serializePolicy({
+    ...contentSecurityPolicy(env),
+    "frame-ancestors": ["none"],
+  });
   return [
-    "/*",
-    ...security.map((line) => `  ${line}`),
-    // The page and the settings are revalidated on every load (an ETag per
-    // release). Hashed assets never change.
-    "  Cache-Control: no-cache",
-    "",
-    "/_app/immutable/*",
-    "  Cache-Control: public, max-age=31536000, immutable",
-    "",
+    headerRule("/*", [
+      ...securityHeaders(
+        policy,
+        "camera=(self), geolocation=(self), microphone=(self)",
+      ),
+      // The page and the settings are revalidated on every load (an ETag per
+      // release). Hashed assets never change.
+      ["Cache-Control", "no-cache"],
+    ]),
+    headerRule("/_app/immutable/*", [
+      ["Cache-Control", "public, max-age=31536000, immutable"],
+    ]),
   ].join("\n");
 }

@@ -2047,6 +2047,13 @@
       ]
     },
     "members": {
+      "apps/apex": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@types/node@26.6.12"
+          ]
+        }
+      },
       "apps/gallery": {
         "packageJson": {
           "dependencies": [

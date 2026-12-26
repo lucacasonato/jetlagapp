@@ -1,5 +1,7 @@
-// Runs after `vite build`: writes `_headers` and `config.json` into `build/`
-// (the adapter's output) and checks that the page carries its policy.
+// Runs after `vite build`: moves the page's inline bootstrap script into a
+// file, writes `_headers` and `config.json` into `build/` (the adapter's
+// output) and checks that the page carries its policy and has no inline script
+// (05 §13).
 //
 //   node scripts/finish-build.ts            after `vite build`
 //   node scripts/finish-build.ts --release  after the source maps were uploaded
@@ -20,7 +22,16 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import {
+  dropScriptHashes,
+  externalizeBootstrap,
+} from "../src/build/bootstrap.ts";
 import { headersFile, runtimeConfig } from "../src/build/deploy.ts";
+import {
+  inlineScripts,
+  metaPolicy,
+  scriptAllowances,
+} from "../src/build/security.ts";
 
 const out = fileURLToPath(new URL("../build/", import.meta.url));
 const release = process.argv.includes("--release");
@@ -49,15 +60,29 @@ if (release) {
   }
   console.log("web: no source maps in build/");
 } else {
-  await writeFile(`${out}_headers`, headersFile());
+  // The fallback page is the whole app. A build without its policy, or with an
+  // inline script, must not ship.
+  const indexPath = `${out}index.html`;
+  const boot = externalizeBootstrap(await readFile(indexPath, "utf8"));
+  await writeFile(`${out}${boot.path}`, boot.source);
+  const page = dropScriptHashes(boot.html);
+  await writeFile(indexPath, page);
+
+  const policy = metaPolicy(page);
+  if (policy === undefined) {
+    throw new Error("build/index.html has no Content-Security-Policy meta tag");
+  }
+  const bad = [...scriptAllowances(policy), ...inlineScripts(page)];
+  if (bad.length > 0) {
+    throw new Error(
+      `build/index.html allows inline script:\n${bad.join("\n")}`,
+    );
+  }
+
+  await writeFile(`${out}_headers`, headersFile(process.env));
   await writeFile(
     `${out}config.json`,
     `${JSON.stringify(runtimeConfig(process.env), null, 2)}\n`,
   );
-  // The fallback page is the whole app. A build without its policy must not ship.
-  const page = await readFile(`${out}index.html`, "utf8");
-  if (!page.includes('http-equiv="content-security-policy"')) {
-    throw new Error("build/index.html has no Content-Security-Policy meta tag");
-  }
   console.log("web: wrote build/_headers and build/config.json");
 }

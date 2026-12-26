@@ -62,9 +62,14 @@ Settings are environment variables at build time, and end up in
 | `JETLAG_BUNDLE_ID`      | Names the build: source maps and error reports use it                   |
 | `JETLAG_CHANNEL`        | Live-update channel, default `internal`                                 |
 
-`build/_headers` is the Website's header file. The page policy is a `<meta>` tag
-in `index.html` (SvelteKit hashes its one inline script), so it also applies in
-the shells. It allows `jetlag-pack:` in `connect-src` and `worker-src` (NAT-07b)
+`build/_headers` is the Website's header file (05 §13): the full policy plus
+`frame-ancestors 'none'`, HSTS with preload, `Referrer-Policy`,
+`Permissions-Policy` and `nosniff`. The same policy is a `<meta>` tag in
+`index.html`, so it also applies in the shells. SvelteKit starts the app with
+one inline script and allows it by hash. `scripts/finish-build.ts` moves it to
+`_app/immutable/boot.<hash>.js`, drops the hash and fails the build on any
+inline script or script allowance left in the page (`src/build/security.ts`).
+The policy allows `jetlag-pack:` in `connect-src` and `worker-src` (NAT-07b)
 and, besides our own files, only the api, its socket and the bucket origins. The
 one inline allowance is `style-src-attr 'unsafe-inline'`: the components set
 custom properties through `style` attributes. Scripts and stylesheets get none.

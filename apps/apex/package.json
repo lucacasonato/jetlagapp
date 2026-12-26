@@ -1,0 +1,15 @@
+{
+  "name": "@jetlag/apex",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "build:release": "node scripts/build.ts --release",
+    "apk-key-hash": "node scripts/apk-key-hash.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  }
+}

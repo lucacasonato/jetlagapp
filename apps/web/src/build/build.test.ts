@@ -73,7 +73,9 @@ test("config.json carries the api and the bundle", () => {
 test("the headers file sets the framing, transport and cache rules", () => {
   const rules = parseHeaders(headersFile());
   const page = headersFor(rules, "/rooms/abc");
-  expect(page.get("Content-Security-Policy")).toBe("frame-ancestors 'none'");
+  expect(page.get("Content-Security-Policy")).toContain(
+    "frame-ancestors 'none'",
+  );
   expect(page.get("Strict-Transport-Security")).toContain("preload");
   expect(page.get("Cache-Control")).toBe("no-cache");
   expect(page.get("Permissions-Policy")).toContain("geolocation=(self)");
