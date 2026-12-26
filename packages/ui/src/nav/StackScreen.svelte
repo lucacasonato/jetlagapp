@@ -76,7 +76,11 @@
     leading?: BarAction | undefined;
     trailing?: readonly BarAction[];
     largeTitle?: boolean;
-    /** Draws no bar, for a screen that brings its own (the map). */
+    /**
+     * Draws no bar, for a screen that brings its own (the map) or whose own
+     * heading is the title. The screen then pads for the top inset itself, and
+     * its background still runs edge to edge.
+     */
     bar?: boolean;
     animateEnter?: boolean;
     children: Snippet;
@@ -364,6 +368,7 @@
   data-presentation={presentation}
   data-look={theme.look}
   data-enter={animateEnter || undefined}
+  data-bar={bar || undefined}
   data-moving={offset > 0 || undefined}
   data-previewing={preview !== undefined || undefined}
   data-leaving={leaving || undefined}
@@ -390,6 +395,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     class="body"
+    data-safe-bottom={host?.safeBottom || undefined}
     bind:this={body}
     onscroll={onScroll}
     role={scrollable ? "group" : undefined}
@@ -458,6 +464,11 @@
       opacity var(--wp-motion-duration-base) var(--wp-motion-easing-exit);
   }
 
+  /* No bar to pad for the top inset: the screen does. */
+  .screen:not([data-bar]) {
+    padding-block-start: var(--wp-inset-top, env(safe-area-inset-top, 0px));
+  }
+
   .bar {
     position: relative;
     z-index: 2;
@@ -474,6 +485,10 @@
     outline: none;
     padding-inline-start: var(--wp-inset-start, env(safe-area-inset-left, 0px));
     padding-inline-end: var(--wp-inset-end, env(safe-area-inset-right, 0px));
+  }
+
+  .body[data-safe-bottom] {
+    padding-block-end: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
   }
 
   .body:focus-visible {

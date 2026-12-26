@@ -60,13 +60,19 @@ Android and web: arrow back, title at the start.
 
 `StackHost` clips the stack and shifts the screen below while the top one is
 dragged away. Covered screens are `visibility: hidden`. The router renders the
-whole stack in it.
+whole stack in it. `safeBottom` (default off): no tab bar sits below the stack
+(the screens outside both shells), so each screen pads its body by the bottom
+inset.
 
 `StackScreen`: `id`, `title`, `subtitle`, `presentation` (`push`, `modal`,
 `sheet`, `fullScreen`), `onBack`, `backBehaviour` (`default` | `confirm`),
 `confirm` (title, body, leave, stay), `backTitle`, `leading`, `trailing`,
 `largeTitle`, `bar`, `animateEnter`.
 
+- `bar={false}`: no top bar, so the screen pads itself by the top inset
+  (`--wp-inset-top`, which the app root zeroes while the connection banner
+  covers the status bar); the background runs under the inset. Side insets are
+  always padded.
 - No `onBack` means a root screen: no back button, no gesture, no back handler.
 - Back always goes through `handleBack()`. With `confirm` it asks first and
   calls `onBack` only on "leave".
