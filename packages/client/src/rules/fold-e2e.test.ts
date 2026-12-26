@@ -43,6 +43,26 @@ function foldStream(items: readonly StreamItem[]): PlayState {
   return state;
 }
 
+/**
+ * What one viewer folds: its game stream and its own `user_private` stream,
+ * in the order the local store keeps them (server time, stream, seq). A
+ * private stream has no `GameStarted`, so it never folds alone.
+ */
+function foldViewer(game: string, privateStream: string): PlayState {
+  const entries = [game, privateStream].flatMap((stream) =>
+    recorded.streams[stream]!.map((item) => ({ stream, item }))
+  ).sort((a, b) =>
+    (a.item.at < b.item.at ? -1 : a.item.at > b.item.at ? 1 : 0) ||
+    (a.stream < b.stream ? -1 : a.stream > b.stream ? 1 : 0) ||
+    a.item.seq - b.item.seq
+  );
+  return foldStream(entries.map((e) => e.item));
+}
+
+const GAME_STREAMS = ["hider_team", "seeker_side", "spectator"];
+const privateStreams = () =>
+  Object.keys(recorded.streams).filter((n) => n.startsWith("user_private:"));
+
 const dataOf = (item: StreamItem) => item.data as Record<string, unknown>;
 const of = (stream: string, type: string, view?: StreamItem["view"]) =>
   recorded.streams[stream]!.filter((i) =>
@@ -75,16 +95,48 @@ describe("the streams of a real game", () => {
     }
   });
 
-  test("every stream folds, whole, to a finished game with no holes", () => {
-    for (const [name, items] of Object.entries(recorded.streams)) {
-      const state = foldStream(items);
+  test("the hider team's items carry their log positions, redacted and private ones do not", () => {
+    for (const i of recorded.streams["hider_team"]!) {
+      expect(i.logSeq !== undefined, `${i.type} ${i.view}`)
+        .toBe(i.view !== "redacted");
+    }
+    for (const stream of privateStreams()) {
+      for (const i of recorded.streams[stream]!) {
+        expect(i.logSeq, stream).toBeUndefined();
+      }
+    }
+  });
+
+  test("every game stream folds, whole, to a finished game with no holes", () => {
+    for (const name of GAME_STREAMS) {
+      const state = foldStream(recorded.streams[name]!);
       expect(undefinedPaths(state).slice(0, 3), name).toEqual([]);
-      if (name.startsWith("user_private:")) continue;
       expect(state.game.status, name).toBe("completed");
       expect(state.runs.map((r) => r.phase), name).toEqual([
         "scored",
         "scored",
       ]);
+    }
+  });
+
+  test("a viewer folds its private stream with its game stream", () => {
+    expect(privateStreams().length).toBeGreaterThan(0);
+    const resumes = (state: PlayState) =>
+      state.game.days.flatMap((d) => d.resumePositions).length;
+    for (const game of GAME_STREAMS) {
+      const alone = foldStream(recorded.streams[game]!);
+      for (const stream of privateStreams()) {
+        const state = foldViewer(game, stream);
+        const name = `${game} + ${stream}`;
+        expect(undefinedPaths(state).slice(0, 3), name).toEqual([]);
+        expect(state.game.status, name).toBe("completed");
+        expect(state.runs.map((r) => r.phase), name).toEqual([
+          "scored",
+          "scored",
+        ]);
+        // The pinned position is the private stream's, and it is folded in.
+        expect(resumes(state), name).toBe(resumes(alone) + 1);
+      }
     }
   });
 
@@ -119,7 +171,7 @@ describe("the streams of a real game", () => {
     }
   });
 
-  test("the hider team reads its hand, and knows its pile's size", () => {
+  test("the hider team reads its hand, and has every card of the deck", () => {
     const stream = recorded.streams["hider_team"]!;
     const state = foldStream(stream);
     for (const run of state.runs) {
@@ -127,12 +179,17 @@ describe("the streams of a real game", () => {
       const shuffled = stream.find((i) =>
         i.type === "DeckShuffled" && i.runId === run.id
       )!;
-      const drawn = stream.filter((i) =>
-        i.runId === run.id && i.type === "DrawOfferCreated"
-      ).reduce((n, i) => n + (dataOf(i)["revealed"] as unknown[]).length, 0);
-      expect(deck.drawPile.length).toBe(
-        (dataOf(shuffled)["drawPileSize"] as number) - drawn,
-      );
+      // No card is lost or made up: the piles hold the deck the shuffle
+      // stated. The draw pile itself is what the offers and the reshuffles
+      // left of it, which the fold has already done.
+      const cards = [
+        deck.drawPile,
+        deck.hand,
+        deck.discardPile,
+        deck.inPlay,
+        deck.removedFromRun,
+      ].reduce((n, pile) => n + pile.length, 0);
+      expect(cards).toBe(dataOf(shuffled)["drawPileSize"]);
       const stated = stream.filter((i) =>
         i.runId === run.id && typeof dataOf(i)["handSize"] === "number"
       ).at(-1);
