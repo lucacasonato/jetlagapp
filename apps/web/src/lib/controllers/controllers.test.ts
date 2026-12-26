@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { socketExpected } from "./app.ts";
+import { bannerShown } from "./banner.ts";
 import { isLocalApi, reportProbe } from "./probe.ts";
 import {
   isReturnable,
@@ -221,4 +223,19 @@ test("the probe runs against a local api only", async () => {
     platform: "web",
     state: "api reachable",
   });
+});
+
+test("a socket is expected once a game starts it, until it stops or ends", () => {
+  const retryAt = Temporal.Instant.from("2026-12-25T10:00:05Z");
+  expect(socketExpected({ kind: "idle" })).toBe(false);
+  expect(socketExpected({ kind: "ended", reason: "signed_out" })).toBe(false);
+  expect(socketExpected({ kind: "connecting", attempt: 1 })).toBe(true);
+  expect(socketExpected({ kind: "live" })).toBe(true);
+  expect(socketExpected({ kind: "waiting", retryAt, attempt: 2 })).toBe(true);
+});
+
+test("the banner shows for an expected connection or waiting changes only", () => {
+  expect(bannerShown(false, 0)).toBe(false);
+  expect(bannerShown(true, 0)).toBe(true);
+  expect(bannerShown(false, 2)).toBe(true);
 });

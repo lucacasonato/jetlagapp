@@ -7,6 +7,7 @@ import {
   type JetlagBridge,
 } from "@jetlag/bridge";
 import {
+  type ConnectionState,
   Connectivity,
   createHttpClient,
   type Durable,
@@ -56,6 +57,12 @@ export interface App {
   readonly reporter: ErrorReporter;
   /** The WebSocket client. It connects when a game subscribes. */
   realtime(): RealtimeClient;
+  /**
+   * Whether a connection is expected: a game has started the socket and it
+   * has not been stopped. Everywhere else a missing socket is not a loss.
+   */
+  connectionExpected(): boolean;
+  onConnectionExpected(listener: (expected: boolean) => void): () => void;
   /** What is set while a screen is open: the pattern the reports name. */
   setRoute(pattern: string | undefined): void;
 }
@@ -78,6 +85,11 @@ async function restoreWebSession(http: HttpClient): Promise<void> {
   } catch {
     // No cookie, an expired session or no connection: signed out for now.
   }
+}
+
+/** A socket that is open or on its way back (not idle, not ended). */
+export function socketExpected(state: ConnectionState): boolean {
+  return state.kind !== "idle" && state.kind !== "ended";
 }
 
 let booted: Promise<App> | undefined;
@@ -174,6 +186,9 @@ async function build(): Promise<App> {
   void reportProbe(base, platform);
 
   let realtime: RealtimeClient | undefined;
+  const expectedListeners = new Set<(expected: boolean) => void>();
+  const expected = (): boolean =>
+    realtime !== undefined && socketExpected(realtime.state);
   return {
     config,
     apiBase: base,
@@ -188,12 +203,26 @@ async function build(): Promise<App> {
     durable,
     reporter,
     realtime() {
-      realtime ??= new RealtimeClient({
-        url: socketUrl(base),
-        client: socketClient(info),
-        http,
-      });
+      if (realtime === undefined) {
+        const created = new RealtimeClient({
+          url: socketUrl(base),
+          client: socketClient(info),
+          http,
+        });
+        realtime = created;
+        // The connection state follows the socket, and the banner follows it.
+        created.onState((state) => {
+          connectivity.setRealtime(state);
+          const now = socketExpected(state);
+          for (const listener of [...expectedListeners]) listener(now);
+        });
+      }
       return realtime;
+    },
+    connectionExpected: expected,
+    onConnectionExpected(listener) {
+      expectedListeners.add(listener);
+      return () => expectedListeners.delete(listener);
     },
     setRoute(pattern) {
       currentRoute = pattern;

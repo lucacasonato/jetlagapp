@@ -16,3 +16,13 @@ export function bannerState(
       return "maintenance";
   }
 }
+
+/**
+ * Whether the connection banner may show at all: a connection is expected, or
+ * changes wait in the outbox (the banner then says they are saved on the
+ * device). Otherwise it is not mounted, so leaving a game while offline does
+ * not flash "Back online".
+ */
+export function bannerShown(expected: boolean, pending: number): boolean {
+  return expected || pending > 0;
+}

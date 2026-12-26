@@ -6,6 +6,12 @@
   the red "Your answer has not been delivered" and is announced assertively,
   once. Each state has an icon and words, never colour alone. The state is
   given; this component does not measure the connection.
+
+  The banner is the top of the page when it shows: its background runs under
+  the status bar and the notch, and its text sits below them, padded by the
+  inset (`--wp-inset-top`, else `env(safe-area-inset-top)`) and, in landscape,
+  by the side insets. `covering` tells the shell that the banner has taken the
+  top inset, so the screen below must not pad for it a second time.
 -->
 <script lang="ts">
   import { getAnnouncer } from "../a11y/announcer.ts";
@@ -30,9 +36,11 @@
     /** How long "Back online" stays. Default two seconds. */
     confirmFor?: Temporal.Duration;
     now?: Temporal.Instant | undefined;
+    /** True while the banner shows and so covers the top inset. */
+    covering?: boolean;
   }
 
-  const {
+  let {
     state: phase,
     retryAt,
     pendingCount = 0,
@@ -41,6 +49,7 @@
     onOpenOutbox,
     confirmFor = Temporal.Duration.from({ seconds: 2 }),
     now: fixedNow,
+    covering = $bindable(false),
   }: Props = $props();
 
   const messages = getMessagesContext();
@@ -104,6 +113,11 @@
     },
   );
 
+  $effect.pre(() => {
+    covering = content !== undefined;
+    return () => (covering = false);
+  });
+
   const ago = $derived(
     lastSyncedAt === undefined
       ? undefined
@@ -146,7 +160,18 @@
     align-items: flex-start;
     gap: var(--wp-space-300);
     box-sizing: border-box;
-    padding: var(--wp-space-300) var(--wp-space-400);
+    padding-block: var(--wp-space-300);
+    padding-block-start: calc(
+      var(--wp-space-300) + var(--wp-inset-top, env(safe-area-inset-top, 0px))
+    );
+    padding-inline-start: max(
+      var(--wp-space-400),
+      var(--wp-inset-start, env(safe-area-inset-left, 0px))
+    );
+    padding-inline-end: max(
+      var(--wp-space-400),
+      var(--wp-inset-end, env(safe-area-inset-right, 0px))
+    );
     background: var(--wp-sys-status-offline-container);
     color: var(--wp-sys-status-offline-fg);
     border-block-end: var(--wp-border-frame-chip) solid currentColor;
