@@ -21,6 +21,8 @@
   "game.carousel.slide": "Card {$index :integer} of {$count :integer}",
   "game.carousel.dot": "Show card {$index :integer} of {$count :integer}",
   "game.carousel.position": "{$index :integer} of {$count :integer}",
+  "game.carousel.previous": "Previous card",
+  "game.carousel.next": "Next card",
   "game.hand.title": "Hand",
   "game.hand.count": "{$count :integer} / {$limit :integer}",
   "game.hand.countUnlimited": "{$count :integer}, no limit",
