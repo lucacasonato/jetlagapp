@@ -23,6 +23,7 @@
     "e2e:android": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/e2e/src/run/cli.ts android",
     "e2e:mixed": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/e2e/src/run/cli.ts mixed",
     "simbot": "deno run --allow-net --allow-read --allow-write=.local --allow-env tools/simbot/src/main.ts",
+    "load": "deno run --allow-net --allow-read --allow-write=.local --allow-env --allow-run --allow-sys tools/simbot/src/load/main.ts",
     "simbot:e2e": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/simbot/src/e2e.ts",
     "admin": "deno run --allow-net --allow-read --allow-env --allow-run=security,secret-tool --allow-write=$HOME/.config/jetlag-admin tools/admin-cli/src/main.ts",
     "live-update": "deno run --allow-net --allow-env --allow-read --allow-write --allow-run=zip tools/live-update/src/main.ts",

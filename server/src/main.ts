@@ -1,4 +1,5 @@
 import { runAdminOps } from "./admin-ops.ts";
+import { runLoadSeed } from "./load-seed.ts";
 import { ConfigError, parseConfig } from "./config.ts";
 import {
   durationToDb,
@@ -19,6 +20,16 @@ async function main(): Promise<void> {
   if (Deno.args[0] === "admin") {
     Deno.exit(
       await runAdminOps(Deno.args.slice(1), {
+        env: (name) => Deno.env.get(name),
+        out: (line) => console.log(line),
+        err: (line) => console.error(line),
+      }),
+    );
+  }
+  // `jetlag-server load-seed ...` makes accounts for the load tests (TEST-04).
+  if (Deno.args[0] === "load-seed") {
+    Deno.exit(
+      await runLoadSeed(Deno.args.slice(1), {
         env: (name) => Deno.env.get(name),
         out: (line) => console.log(line),
         err: (line) => console.error(line),

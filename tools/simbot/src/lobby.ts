@@ -19,7 +19,7 @@ export interface Lobby {
   /** Team of each bot, by index into the bot list. */
   teamOf: string[];
   hidingOrder: string[];
-  room: RoomView;
+  room: RoomView | null;
 }
 
 /** Splits `count` players over two teams, the first one the larger. */
@@ -52,6 +52,26 @@ export async function openLobby(
     "rooms.invites.create",
     () => host.api.rooms.invites.create({ roomId, reset: false }),
   );
+  for (const guest of bots.slice(1)) {
+    await guest.call(
+      "invites.accept",
+      () => guest.api.invites.accept({ token: invite.token }),
+    );
+  }
+  return await finishLobby(bots, room.id, mapVersionId, room);
+}
+
+/**
+ * Teams, readiness and the start, for a room that has all its members already
+ * (they accepted an invite, or the load seed put them in).
+ */
+export async function finishLobby(
+  bots: readonly Bot[],
+  roomId: string,
+  mapVersionId: string,
+  room: RoomView | null = null,
+): Promise<Lobby> {
+  const host = bots[0]!;
   const teams = [
     await host.call("rooms.teams.create", () =>
       host.api.rooms.teams.create({
@@ -65,12 +85,6 @@ export async function openLobby(
         host.api.rooms.teams.create({ roomId, name: "Blues", color: "blue" }),
     ),
   ];
-  for (const guest of bots.slice(1)) {
-    await guest.call(
-      "invites.accept",
-      () => guest.api.invites.accept({ token: invite.token }),
-    );
-  }
   const [first] = teamSizes(bots.length);
   const teamOf = bots.map((_, i) => teams[i < first ? 0 : 1]!.id);
   for (const [i, bot] of bots.entries()) {
