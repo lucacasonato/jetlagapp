@@ -85,6 +85,13 @@
       ? document.activeElement
       : null;
     const host = findHost(element);
+    // The layer moves to the outermost root, so it would lose the role of the
+    // screen it was opened from (the hider's orange). It keeps it as an attribute.
+    const origin = element.parentElement?.closest(".wp-root");
+    const role = origin?.getAttribute("data-role");
+    if (role !== null && role !== undefined && origin !== host) {
+      element.setAttribute("data-role", role);
+    }
     if (element.parentElement !== host) host.append(element);
     const remove = pushLayer({
       element,

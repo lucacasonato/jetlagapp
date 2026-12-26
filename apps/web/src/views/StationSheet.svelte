@@ -13,17 +13,27 @@
     open: boolean;
     stations: StationsView;
     declare: DeclareView;
+    /** The window of a Move ended without a station, not the hiding period. */
+    afterMove?: boolean;
     onDeclare: (stationId: string) => void;
     onRetryStations: () => void;
   }
 
-  const { open, stations, declare, onDeclare, onRetryStations }: Props =
-    $props();
+  const {
+    open,
+    stations,
+    declare,
+    afterMove = false,
+    onDeclare,
+    onRetryStations,
+  }: Props = $props();
 </script>
 
 <Sheet
   {open}
-  title={ref("game.station.confirm.title")}
+  title={ref(
+    afterMove ? "game.station.confirm.moveTitle" : "game.station.confirm.title",
+  )}
   size="large"
   blocking
   dismissible={false}
@@ -31,7 +41,11 @@
   <div data-testid="station-sheet">
     <Stack gap="300">
       <Text
-        msg={ref("game.station.confirm.body")}
+        msg={ref(
+          afterMove
+            ? "game.station.confirm.moveBody"
+            : "game.station.confirm.body",
+        )}
         role="body"
         tone="secondary"
       />

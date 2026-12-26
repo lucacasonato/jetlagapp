@@ -40,5 +40,8 @@
   "games.home.live.statusPhase": "{$phase}",
   "games.home.live.nextRun": "Next run in {$time}",
   "games.home.live.hideLeft": "{$time} left to hide",
-  "games.home.live.released": "Released in {$time}"
+  "games.home.live.released": "Released in {$time}",
+  "games.home.live.moving": "You're moving · Move window",
+  "games.home.live.moveLeft": "{$time} left to move",
+  "games.home.live.frozenFor": "Frozen for {$time}"
 }

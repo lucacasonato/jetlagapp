@@ -2,45 +2,19 @@
 // the local stack on the sim clock. Two browser contexts, a hider and a seeker,
 // play a game of the Monaco fixture map that bots started. Copy is draft, so
 // the checks use roles, landmarks and test ids, not wording.
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
-import { seedGame, signIn } from "../src/game-setup.ts";
+import { seedGame, signIn, storedText } from "../src/game-setup.ts";
 
 const env = e2eEnv();
 const clock = new SimClockClient(env.apiUrl);
 
-/** Everything the page keeps on this device: IndexedDB, local and session storage. */
-async function storedText(page: Page): Promise<string> {
-  return await page.evaluate(async () => {
-    const parts: string[] = [];
-    for (const area of [localStorage, sessionStorage]) {
-      for (let i = 0; i < area.length; i++) {
-        const key = area.key(i)!;
-        parts.push(key, area.getItem(key) ?? "");
-      }
-    }
-    const databases = await indexedDB.databases();
-    for (const info of databases) {
-      if (info.name === undefined) continue;
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open(info.name!);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      for (const name of Array.from(db.objectStoreNames)) {
-        const rows = await new Promise<unknown[]>((resolve, reject) => {
-          const request = db.transaction(name).objectStore(name).getAll();
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        parts.push(JSON.stringify(rows));
-      }
-      db.close();
-    }
-    return parts.join("\n");
-  });
-}
+/** The contexts of a test. A context made by hand is not closed with it. */
+const contexts: BrowserContext[] = [];
+test.afterEach(async () => {
+  for (const context of contexts.splice(0)) await context.close();
+});
 
 /**
  * Waits until the shell has opened the game: the role banner only draws from a
@@ -66,6 +40,7 @@ async function join(
   gameId: string,
 ): Promise<Page> {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  contexts.push(context);
   const page = await context.newPage();
   await signIn(page, email);
   await page.goto(`${env.webUrl}/games/${gameId}`);

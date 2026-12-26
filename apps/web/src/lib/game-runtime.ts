@@ -9,20 +9,31 @@
 import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
+import { HandUi, type HandUiState } from "./hand-ui.ts";
 
 export class GameRuntime {
   readonly controller: GameController;
+  /** Which card sheet is open, shared by the Hand tab and the overlays. */
+  readonly handUi = new HandUi();
   readonly #follow: () => void;
+  readonly #followUi: () => void;
 
   constructor(controller: GameController) {
     this.controller = controller;
     this.#follow = createSubscriber((update) => controller.onChange(update));
+    this.#followUi = createSubscriber((update) => this.handUi.onChange(update));
   }
 
   /** The game as it is now. Reading it in a template or an effect follows it. */
   get snapshot(): GameSnapshot {
     this.#follow();
     return this.controller.snapshot();
+  }
+
+  /** Which card sheet is open now. Reading it in a template follows it. */
+  get ui(): HandUiState {
+    this.#followUi();
+    return this.handUi.state;
   }
 
   dispose(): void {

@@ -10,6 +10,7 @@ import { solvePow } from "@jetlag/api/pow";
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import type { E2eEnv } from "./env.ts";
 import { SimClockClient } from "./clock.ts";
+import { sleep } from "./env.ts";
 import { MailpitClient } from "./mailpit.ts";
 import { dataDir } from "./provision.ts";
 
@@ -455,3 +456,83 @@ export const DEFAULT_MAPS: readonly MapSeed[] = [
     published: null,
   },
 ];
+
+// -- playing a game from the specs ------------------------------------------
+
+/** A position as the game's intents take it. Monaco's old town unless told. */
+export interface GameFix {
+  lat: number;
+  lon: number;
+  accuracyM: number;
+  fixAt: { $instant: string };
+}
+
+/** An instant in an intent's payload, from the sim clock's reading (05 §2.6). */
+export function fixAt(
+  reading: { now: string },
+  offsetSeconds = 0,
+): { $instant: string } {
+  return {
+    $instant: new Date(Date.parse(reading.now) + offsetSeconds * 1000)
+      .toISOString(),
+  };
+}
+
+export const MONACO = { lat: 43.7384, lon: 7.4246, accuracyM: 8 } as const;
+
+/** The events this account may read, oldest first in each stream. */
+async function gameItems(
+  session: Session,
+  gameId: string,
+): Promise<GameViewItems["streams"][number]["items"]> {
+  const view = await gameView(session, gameId);
+  return view.streams.flatMap((stream) => stream.items);
+}
+
+/**
+ * The seekers ask a question and the hider answers it, by the api, as two
+ * players do on a walk. It leaves the hider with a draw offer to pick from.
+ * The clock moves a little in between, as time passes in a game; the answer
+ * is on time.
+ */
+export async function askAndAnswer(
+  seeker: Session,
+  hider: Session,
+  gameId: string,
+  clock: SimClockClient,
+  catalogId: string,
+): Promise<void> {
+  const before =
+    (await gameItems(seeker, gameId)).filter((item) =>
+      item.type === "QuestionAsked"
+    ).length;
+  await sendIntent(seeker, gameId, "AskQuestion", {
+    catalogId,
+    askFix: { ...MONACO, fixAt: fixAt(await clock.now()) },
+    manualPin: false,
+  });
+  const asked = (await gameItems(seeker, gameId)).filter((item) =>
+    item.type === "QuestionAsked"
+  );
+  const question = asked[before]?.data?.["questionId"];
+  if (typeof question !== "string") {
+    throw new Error("the question was not asked");
+  }
+  await clock.advance("PT10S");
+  await sendIntent(hider, gameId, "SendAnswer", {
+    questionId: question,
+    how: "computed",
+    answerFix: {
+      lat: MONACO.lat + 0.001,
+      lon: MONACO.lon + 0.001,
+      accuracyM: MONACO.accuracyM,
+      fixAt: fixAt(await clock.now()),
+    },
+  });
+  // Time passes between questions, in small steps: the server pings by the
+  // sim clock, and a socket needs real time to answer between two pings.
+  for (let i = 0; i < 3; i++) {
+    await clock.advance("PT10S");
+    await sleep(100);
+  }
+}

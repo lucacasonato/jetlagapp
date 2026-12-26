@@ -58,6 +58,34 @@ test("in the hiding period the card counts down and shows no running time", () =
   expect(facts.clock).toBeUndefined();
 });
 
+test("in a Move window the card shows the window's time, not the running time", () => {
+  const game = (role: string): GameSnapshot =>
+    ({
+      kind: "ready",
+      model: {
+        role,
+        banner: "move",
+        run: {
+          move: {
+            timer: { deadline: Temporal.Instant.from("2026-12-21T10:20:00Z") },
+          },
+          clock: {
+            state: "paused",
+            elapsed: Temporal.Duration.from({ minutes: 42 }),
+          },
+        },
+      },
+      facts: { settings: { announceEndGameToSeekers: false } },
+    }) as unknown as GameSnapshot;
+  for (const role of ["hider", "seeker"]) {
+    const facts = liveFactsOf(game(role))!;
+    expect(facts.phase).toBe("move");
+    expect(facts.move?.deadline.toString()).toBe("2026-12-21T10:20:00Z");
+    expect(facts.hiding).toBeUndefined();
+    expect(facts.clock).toBeUndefined();
+  }
+});
+
 test("a seeker is not told about the end game unless the room announces it", () => {
   const game = (announce: boolean) =>
     ({

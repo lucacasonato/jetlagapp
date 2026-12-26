@@ -16,7 +16,7 @@
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
 
-  type Phase = "hidingPeriod" | "betweenRuns" | "seeking" | "endGame" | "paused";
+  type Phase = "hidingPeriod" | "betweenRuns" | "seeking" | "endGame" | "paused" | "move";
 
   interface Props {
     role: "hider" | "seeker" | "spectator";
@@ -40,6 +40,7 @@
     seeking: "game.roleBanner.phase.seeking",
     endGame: "game.roleBanner.phase.endGame",
     paused: "game.roleBanner.phase.paused",
+    move: "game.roleBanner.phase.move",
   };
 
   const messages = getMessagesContext();

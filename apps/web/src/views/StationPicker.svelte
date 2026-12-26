@@ -133,11 +133,9 @@
     white-space: nowrap;
   }
 
+  /* The radio group draws the grouped list itself; this only scrolls it. */
   .options {
     max-block-size: 16rem;
     overflow-y: auto;
-    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-subtle);
-    border-radius: var(--wp-radius-md);
-    padding: var(--wp-space-200);
   }
 </style>

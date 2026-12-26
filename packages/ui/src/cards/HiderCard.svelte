@@ -263,10 +263,11 @@
     --face-field: var(--wp-sys-card-face-field);
     --face-ink: var(--wp-sys-card-face-ink);
     --face-accent: var(--wp-sys-card-face-accent);
-    --pad: var(--wp-space-400);
-    --hex: 9rem;
-    --title-size: 1.5rem;
-    --body-size: 1rem;
+    /* A carousel that must fit a height sets --card-scale (CardCarousel). */
+    --pad: calc(var(--wp-space-400) * var(--card-scale, 1));
+    --hex: calc(9rem * var(--card-scale, 1));
+    --title-size: calc(1.5rem * var(--card-scale, 1));
+    --body-size: calc(1rem * var(--card-scale, 1));
     position: relative;
     display: flex;
     flex: 1 1 auto;
@@ -440,7 +441,7 @@
   }
 
   /* The heaviest weight the display face has. */
-  .title :global(.text) {
+  .face[data-density] .title :global(.text) {
     display: block;
     font-size: calc(var(--title-size) * var(--title-scale, 1));
     line-height: 1.08;
@@ -453,7 +454,7 @@
     min-inline-size: 0;
   }
 
-  .body :global(.text) {
+  .face[data-density] .body :global(.text) {
     font-size: var(--body-size);
     line-height: 1.4;
     font-weight: 300;
@@ -537,7 +538,7 @@
   }
 
   .face[data-density="full"] .amount :global(.text) {
-    font-size: 1rem;
+    font-size: calc(1rem * var(--card-scale, 1));
   }
 
   .face[data-density="hand"] .amount :global(.text) {
@@ -551,7 +552,7 @@
     margin-block-start: auto;
   }
 
-  .cost-text :global(.text) {
+  .face[data-density] .cost-text :global(.text) {
     font-size: var(--body-size);
     line-height: 1.3;
     font-weight: 800;

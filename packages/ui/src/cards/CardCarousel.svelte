@@ -21,6 +21,13 @@
 
   A carousel can run to the screen edges: set `--carousel-bleed` on a parent
   to the width of the gutter it sits in.
+
+  A carousel can also be told how tall its cards may be: set
+  `--carousel-max-height` on a parent to a length (for example
+  `min(28rem, 55svh)`). The cards keep their width and the text size shrinks
+  (down to 62%) until the tallest card fits, so every card is the same height
+  and the pager and actions stay on the screen. Without it the cards take the
+  height their text needs.
 -->
 <script lang="ts">
   import { type Snippet, tick } from "svelte";
@@ -59,7 +66,10 @@
   }: Props = $props();
 
   /** More cards than this and the dots would not fit a phone: only the count shows. */
-  const MAX_DOTS = 6;
+  const MAX_DOTS = 7;
+  const MIN_SCALE = 0.62;
+  /** Narrower than this the neighbours peek too close for the buttons: swipe and the dots do it. */
+  const ARROWS_REM = 26;
   /** Below this width, in rem, the row is a carousel. */
   const WIDE_REM = 40;
 
@@ -72,6 +82,12 @@
   let previousButton = $state<HTMLButtonElement>();
   let nextButton = $state<HTMLButtonElement>();
   let frame = 0;
+  let stage = $state<HTMLElement>();
+  /** Text size of the cards, 1 down to MIN_SCALE, so the tallest fits the limit. */
+  let scale = $state(1);
+  /** The text still does not fit at the smallest size: the cards scroll their text. */
+  let capped = $state(false);
+  let probe = $state<HTMLElement>();
 
   const carousel = $derived(
     mode === "carousel" || (mode === "auto" && width < WIDE_REM * remPixels),
@@ -170,6 +186,58 @@
     }
   });
 
+  // Fit the cards to --carousel-max-height. The size is looked for by
+  // measuring the tallest card, a few times, since text does not shrink in
+  // step with its size.
+  let fitting = 0;
+  async function fit(): Promise<void> {
+    const run = ++fitting;
+    if (probe === undefined) return;
+    const limit = carousel ? probe.getBoundingClientRect().height : 0;
+    capped = false;
+    for (const slide of slides()) slide.removeAttribute("data-scrolls");
+    if (limit <= 0) {
+      scale = 1;
+      return;
+    }
+    let next = 1;
+    for (let round = 0; round < 5; round++) {
+      scale = next;
+      await tick();
+      if (run !== fitting) return;
+      const tallest = Math.max(0, ...slides().map((slide) => slide.getBoundingClientRect().height));
+      if (tallest <= limit + 1) return;
+      if (next <= MIN_SCALE) {
+        // The text does not fit even at the smallest size: the cards keep the
+        // limit and the text scrolls inside them.
+        capped = true;
+        await tick();
+        if (run === fitting) markScrolling();
+        return;
+      }
+      next = Math.max(MIN_SCALE, next * (limit / tallest) * 0.98);
+    }
+    scale = next;
+    capped = next <= MIN_SCALE;
+    await tick();
+    if (run === fitting) markScrolling();
+  }
+
+  /** Only a card whose text overflows its frame gets the fade at the cut edge. */
+  function markScrolling(): void {
+    for (const slide of slides()) {
+      const face = slide.querySelector<HTMLElement>(".face");
+      slide.toggleAttribute("data-scrolls", capped && face !== null && face.scrollHeight > face.clientHeight + 1);
+    }
+  }
+
+  $effect(() => {
+    void width;
+    void count;
+    void stage;
+    void fit();
+  });
+
   const position = $derived<TextContent>({
     key: "game.carousel.position",
     params: { index: active + 1, count },
@@ -187,8 +255,9 @@
   bind:clientWidth={width}
   onkeydown={onKeydown}
 >
-  <div class="stage">
-    {#if carousel && count > 1}
+  <div class="stage" bind:this={stage} data-capped={capped || undefined} style:--card-scale={scale === 1 ? undefined : scale}>
+    <span class="probe" bind:this={probe} aria-hidden="true"></span>
+    {#if carousel && count > 1 && width >= ARROWS_REM * remPixels}
       <div class="arrows">
         <span class="arrow" data-dir="previous" data-hidden={active <= 0 ? "" : undefined}>
           <IconButton
@@ -288,10 +357,23 @@
   /* Every card in the carousel is as tall as the tallest, like a deck: the
      pager stays right under the card in the middle. */
   .carousel[data-mode="carousel"] .stage {
-    --slide: min(76cqi, 20rem);
+    /* A card is 5:7, so a height limit also limits the width. */
+    --slide: min(76cqi, 20rem, calc(var(--carousel-max-height, 99rem) / 1.4));
+  }
+
+  /* A selected card's shadow is 18 px down and 40 px wide: room below the
+     cards, taken back from the gap, so the clipped row shows no grey band. */
+  .carousel[data-mode="carousel"] .stage {
+    margin-block-end: calc(var(--wp-space-600) * -1);
+  }
+
+  .carousel[data-mode="carousel"] .pager {
+    position: relative;
+    z-index: 1;
   }
 
   .carousel[data-mode="carousel"] .track {
+    padding-block-end: calc(var(--wp-space-300) + var(--wp-space-600));
     align-items: stretch;
     overflow-x: auto;
     overscroll-behavior-x: contain;
@@ -302,6 +384,29 @@
 
   .carousel[data-mode="carousel"] .slide > :global(*) {
     flex: 1 1 auto;
+  }
+
+  /* A card whose text does not fit at the smallest size keeps the height
+     limit; its text scrolls inside the face, fading at the cut edge. */
+  .stage[data-capped] .slide {
+    max-block-size: var(--carousel-max-height);
+  }
+
+  .stage[data-capped] .slide :global(.card),
+  .stage[data-capped] .slide :global(.card > .pressable),
+  .stage[data-capped] .slide :global(.card > .static) {
+    min-block-size: 0;
+  }
+
+  .stage[data-capped] .slide :global(.face) {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .stage[data-capped] .slide:global([data-scrolls]) :global(.face) {
+    mask-image: linear-gradient(to bottom, CanvasText calc(100% - 1.75rem), transparent);
   }
 
   .carousel[data-mode="carousel"] .track::-webkit-scrollbar {
@@ -340,6 +445,16 @@
     position: relative;
   }
 
+  /* Measures --carousel-max-height, which may be a length or unset (zero). */
+  .probe {
+    position: absolute;
+    inset-block-start: 0;
+    inline-size: 0;
+    block-size: var(--carousel-max-height, 0px);
+    pointer-events: none;
+    visibility: hidden;
+  }
+
   /* Previous and next, for a mouse. The layer has the box of the track, so the
      buttons sit on the middle of the cards, and it lets the pointer through. */
   .arrows {
@@ -356,7 +471,7 @@
       align-items: center;
       justify-content: space-between;
       box-sizing: border-box;
-      padding-block: var(--wp-space-500) var(--wp-space-300);
+      padding-block: var(--wp-space-500) calc(var(--wp-space-300) + var(--wp-space-600));
       /* Next to the card in the middle, over the edge of the neighbour that
          peeks, but never off the row. */
       padding-inline: max(

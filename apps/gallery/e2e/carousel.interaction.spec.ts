@@ -7,6 +7,8 @@ import { openStory } from "./stories.ts";
 
 const PHONE = [390, 844] as const;
 const WIDE = [1000, 900] as const;
+// Wide enough for the mouse buttons: under 26rem the carousel has none.
+const ROOMY = [700, 900] as const;
 
 async function open(
   page: Page,
@@ -106,7 +108,7 @@ test.describe("previous and next buttons for a mouse", () => {
   const middle = (page: Page) => readout(page, "active").first();
 
   test("move one card at a time and hide at the ends", async ({ page }) => {
-    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    await open(page, "cards-cardcarousel--mouse-buttons", ROOMY);
     await expect(middle(page)).toHaveText("2");
     await expect(previous(page)).toBeVisible();
     await expect(next(page)).toBeVisible();
@@ -133,7 +135,7 @@ test.describe("previous and next buttons for a mouse", () => {
   });
 
   test("hiding a button moves nothing, and keeps keyboard focus on one that is left", async ({ page }) => {
-    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    await open(page, "cards-cardcarousel--mouse-buttons", ROOMY);
     const nextBox = await next(page).boundingBox();
     const trackBox = await page.locator(".track").boundingBox();
     await next(page).focus();
@@ -151,7 +153,7 @@ test.describe("previous and next buttons for a mouse", () => {
   });
 
   test("sit beside the card in the middle and do not cover it", async ({ page }) => {
-    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    await open(page, "cards-cardcarousel--mouse-buttons", ROOMY);
     const card = (await active(page).locator(".face").boundingBox())!;
     const before = (await previous(page).boundingBox())!;
     const after = (await next(page).boundingBox())!;
@@ -166,7 +168,7 @@ test.describe("previous and next buttons for a mouse", () => {
   });
 
   test("in right-to-left text previous is on the right and points right", async ({ page }) => {
-    await open(page, "cards-cardcarousel--mouse-buttons", PHONE, {
+    await open(page, "cards-cardcarousel--mouse-buttons", ROOMY, {
       locale: "ar",
     });
     const card = (await active(page).locator(".face").boundingBox())!;
@@ -195,11 +197,11 @@ test.describe("previous and next buttons for a mouse", () => {
     const context = await browser.newContext({
       hasTouch: true,
       isMobile: true,
-      viewport: { width: PHONE[0], height: PHONE[1] },
+      viewport: { width: ROOMY[0], height: ROOMY[1] },
       reducedMotion: "reduce",
     });
     const page = await context.newPage();
-    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    await open(page, "cards-cardcarousel--mouse-buttons", ROOMY);
     expect(
       await page.evaluate(() =>
         matchMedia("(hover: hover) and (pointer: fine)").matches
@@ -327,4 +329,55 @@ test.describe("German at phone width", () => {
       expect(phone.scroll).toBeLessThanOrEqual(phone.client);
     });
   }
+});
+
+test.describe("carousel height limit", () => {
+  test("--carousel-max-height makes every card the same height and fits the limit", async ({ page }) => {
+    await open(page, "cards-cardcarousel--fits-a-height");
+    const heights = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".slide")].map((el) =>
+        Math.round(el.getBoundingClientRect().height)
+      )
+    );
+    // 22rem is 352 px, and every card is as tall as the others.
+    expect(Math.max(...heights)).toBeLessThanOrEqual(353);
+    expect(new Set(heights).size).toBe(1);
+    // Each dot is a 24 px target (WCAG 2.5.8), with an 8 px pip.
+    const widths = await page.locator(".dots .dot").evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().width)
+    );
+    expect(Math.max(...widths)).toBeLessThanOrEqual(24);
+  });
+
+  test("text that cannot fit at the smallest size scrolls inside a card of the limited height", async ({ page }) => {
+    await open(page, "cards-cardcarousel--text-scrolls-when-it-cannot-fit");
+    await expect(page.locator(".stage[data-capped]")).toHaveCount(1);
+    const heights = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".slide")].map((el) =>
+        Math.round(el.getBoundingClientRect().height)
+      )
+    );
+    // 16rem is 256 px, and every card is the same height.
+    expect(Math.max(...heights)).toBeLessThanOrEqual(257);
+    expect(new Set(heights).size).toBe(1);
+    const scrolls = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".slide .face")].some((face) =>
+        face.scrollHeight > face.clientHeight + 1
+      )
+    );
+    expect(scrolls).toBe(true);
+    // The fade is only on a card whose text overflows, not on all of them.
+    await expect(page.locator(".slide[data-scrolls]")).not.toHaveCount(0);
+    const faded = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".slide")].map((slide) => {
+        const face = slide.querySelector<HTMLElement>(".face")!;
+        return [
+          face.scrollHeight > face.clientHeight + 1,
+          getComputedStyle(face).maskImage !== "none",
+        ];
+      })
+    );
+    for (const [overflows, fades] of faded) expect(fades).toBe(overflows);
+    expect(faded.some(([overflows]) => !overflows)).toBe(true);
+  });
 });

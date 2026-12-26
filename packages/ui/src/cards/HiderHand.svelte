@@ -34,6 +34,8 @@
     limit: HandLimit;
     layout?: "carousel" | "grid" | "list";
     display?: "docked" | "expanded";
+    /** The "Hand" heading. A screen that already has the title turns it off. */
+    showTitle?: boolean;
     size?: SizeName | undefined;
     playability?: Readonly<Record<string, CardPlayability>>;
     bonusTotal?: Temporal.Duration | undefined;
@@ -49,6 +51,7 @@
     limit,
     layout = "carousel",
     display = "expanded",
+    showTitle = true,
     size,
     playability = {},
     bonusTotal,
@@ -101,7 +104,9 @@
       });
     }
     if (over > 0 && onDiscard !== undefined) {
-      out.push({
+      // Over the limit Discard is the main action: first in this list is last
+      // in the carousel's row.
+      out.unshift({
         id: "discard",
         label: { key: "game.hand.discard" },
         variant: "destructive",
@@ -128,7 +133,7 @@
 </script>
 
 {#snippet slotsRow()}
-  <span class="slots" aria-hidden="true" data-limit={atLimit || over > 0 ? "warning" : undefined} data-over={over > 0 || undefined}>
+  <span class="slots" aria-hidden="true" data-limit={atLimit && over === 0 ? "warning" : undefined} data-over={over > 0 || undefined}>
     {#each Array.from({ length: slots }, (_, index) => index) as index (index)}
       <span class="slot" data-filled={index < cards.length || undefined} data-excess={limit !== "unlimited" && index >= limit || undefined}></span>
     {/each}
@@ -186,11 +191,13 @@
       </span>
     </Pressable>
     {#if over > 0}
-      <Banner tone="danger" title={{ key: "game.hand.over.title", params: { count: over } }} urgent />
+      <Banner tone="warning" title={{ key: "game.hand.over.title", params: { count: over } }} urgent />
     {/if}
   {:else}
     <header class="header">
-      <Heading level={2} msg={{ key: "game.hand.title" }} id={`${ids}-title`} />
+      {#if showTitle}
+        <Heading level={2} msg={{ key: "game.hand.title" }} id={`${ids}-title`} />
+      {/if}
       <span class="meta" aria-hidden="true">
         <Text msg={count} role="bodyStrong" numeric />
         {@render slotsRow()}
@@ -206,7 +213,7 @@
     </header>
 
     {#if over > 0}
-      <Banner tone="danger" title={{ key: "game.hand.over.title", params: { count: over } }} body={{ key: "game.hand.over.body" }} urgent />
+      <Banner tone="warning" title={{ key: "game.hand.over.title", params: { count: over } }} body={{ key: "game.hand.over.body" }} urgent />
     {:else if atLimit}
       <Banner tone="warning" title={{ key: "game.hand.full.title" }} />
     {/if}
