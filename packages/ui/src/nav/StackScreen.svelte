@@ -13,7 +13,13 @@
   screen below sliding in behind it. The drag is interruptible: pressing the
   screen while it settles takes it again from where it is. A release past 40%
   of the width, or a quick flick, goes back; otherwise the screen springs
-  back. The back button and the keyboard do the same without a gesture.
+  back. The back button slides the screen out the same way, and the keyboard
+  goes back without a slide.
+
+  The router may keep only this screen mounted. `backTo` is the path of the
+  screen below. The host then shows the ghost of it (`ghosts.ts`, a copy taken
+  before the push) under the dragged or leaving screen, and the screen that
+  mounts after the pop does not enter again.
 
   Android: the shell forwards predictive back progress (`backProgress`,
   `backCommit`, `backCancel`). The screen shrinks and moves towards the edge
@@ -39,6 +45,7 @@
     registerBackHandler,
     registerPredictiveTarget,
   } from "./back.ts";
+  import { findGhost, markPopArrival, takePopArrival } from "./ghosts.ts";
   import { prefersReducedMotion } from "./motion.ts";
   import { getStackHostContext } from "./stack-context.ts";
   import {
@@ -71,6 +78,8 @@
     backBehaviour?: BackBehaviour;
     /** The question `backBehaviour="confirm"` asks. */
     confirm?: BackConfirm | undefined;
+    /** The path of the screen below, to show it behind a swipe or a pop. */
+    backTo?: string | undefined;
     /** iOS: the previous screen's title. */
     backTitle?: TextContent | undefined;
     leading?: BarAction | undefined;
@@ -94,6 +103,7 @@
     onBack,
     backBehaviour = "default",
     confirm,
+    backTo,
     backTitle,
     leading,
     trailing = [],
@@ -106,6 +116,11 @@
   const theme = getThemeContext();
   const uid = $props.id();
   const titleId = `${uid}-title`;
+
+  // The screen that an animated pop returns to is already in place as a
+  // ghost: it does not enter again.
+  // svelte-ignore state_referenced_locally
+  const enters = animateEnter && !takePopArrival();
 
   let root = $state<HTMLElement>();
   let body = $state<HTMLElement>();
@@ -127,6 +142,7 @@
   let frame = 0;
   let velocity = 0; // px/ms of the last drag, towards leaving
   let gestureBack = false;
+  let buttonBack = false;
   let popped = false;
 
   function stopSettling(): void {
@@ -168,6 +184,18 @@
     onBack?.();
   }
 
+  /** The screen is gone: pops, and tells the screen below not to enter. */
+  function popOut(): void {
+    if (host?.ghostShown() === true) markPopArrival();
+    onBack?.();
+  }
+
+  /** Whether the back button can slide this screen out over a ghost. */
+  function slidesOut(): boolean {
+    return swipeable && width > 0 && !prefersReducedMotion(theme) &&
+      backTo !== undefined && findGhost(backTo) !== undefined;
+  }
+
   /** The exit of a predictive back preview: shrink away, then pop. */
   function leavePreview(): void {
     if (prefersReducedMotion(theme) || root === undefined) {
@@ -193,9 +221,23 @@
     if (gestureBack && preview !== undefined) leavePreview();
     else if (gestureBack && offset > 0) {
       popped = true;
-      settle(width, () => onBack?.());
+      settle(width, popOut);
+    } else if (buttonBack && slidesOut()) {
+      popped = true;
+      velocity = 0;
+      settle(width, popOut);
     } else pop();
     return "handled";
+  }
+
+  /** A press of the back button: the chain, with a slide out where it can. */
+  function pressBack(): void {
+    buttonBack = true;
+    try {
+      handleBack();
+    } finally {
+      buttonBack = false;
+    }
   }
 
   /** A back request that came from a gesture. Springs back if nobody popped. */
@@ -325,7 +367,10 @@
   // The screen below follows the drag through the host's variables.
   const host = getStackHostContext();
   $effect(() => {
-    host?.setDrag(offset > 0 || dragging ? progressOf(offset, width) : undefined);
+    host?.setDrag(
+      offset > 0 || dragging ? progressOf(offset, width) : undefined,
+      swipeable ? backTo : undefined,
+    );
   });
   $effect(() => () => host?.setDrag(undefined));
 
@@ -367,7 +412,7 @@
   data-screen-id={id}
   data-presentation={presentation}
   data-look={theme.look}
-  data-enter={animateEnter || undefined}
+  data-enter={enters || undefined}
   data-bar={bar || undefined}
   data-moving={offset > 0 || undefined}
   data-previewing={preview !== undefined || undefined}
@@ -387,7 +432,7 @@
         {largeTitle}
         {titleId}
         collapsed={scrolled}
-        onBack={onBack === undefined ? undefined : () => handleBack()}
+        onBack={onBack === undefined ? undefined : pressBack}
       />
     </div>
   {/if}
@@ -396,6 +441,7 @@
   <div
     class="body"
     data-safe-bottom={host?.safeBottom || undefined}
+    data-stack-body
     bind:this={body}
     onscroll={onScroll}
     role={scrollable ? "group" : undefined}

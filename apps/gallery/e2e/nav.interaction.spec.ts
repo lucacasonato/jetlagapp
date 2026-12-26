@@ -291,6 +291,148 @@ test.describe("StackScreen swipe-back (iOS look)", () => {
   });
 });
 
+// The router mounts one screen at a time. A push leaves a copy (a ghost) of the
+// screen it covers, and the host shows it below the screen that goes away.
+test.describe("StackScreen swipe-back with one screen mounted (iOS look)", () => {
+  const ghost = (page: Page) => page.locator("[data-stack-ghost]");
+
+  async function pushTwice(page: Page): Promise<void> {
+    await open(page, "navigation-stackscreen--routed", { look: "ios" }, PHONE);
+    for (const next of ["screen-2", "screen-3"]) {
+      await page.getByRole("button", { name: "Open next screen" }).click();
+      await expect(screen(page, next)).toBeVisible();
+    }
+    // Only the top screen is in the page.
+    await expect(screen(page, "screen-2")).toHaveCount(0);
+  }
+
+  /** How far the ghost is left of its resting place, and the page width. */
+  const ghostShift = (page: Page) =>
+    page.evaluate(() => {
+      const copy = document.querySelector("[data-stack-ghost]")!;
+      const host = document.querySelector("[data-stack-host]")!;
+      return {
+        shift: host.getBoundingClientRect().x - copy.getBoundingClientRect().x,
+        width: host.getBoundingClientRect().width,
+      };
+    });
+
+  test("the screen below is under the dragged one and follows it", async ({ page }) => {
+    await pushTwice(page);
+    await expect(ghost(page)).toHaveCount(0);
+    const box = (await screen(page, "screen-3").boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 300, { steps: 4 });
+
+    // Settings (screen 2), not Questions: the one the swipe goes back to.
+    await expect(ghost(page)).toBeVisible();
+    await expect(ghost(page)).toContainText("Settings");
+    await expect(ghost(page)).toHaveAttribute("aria-hidden", "true");
+    await expect(page.getByRole("heading", { name: "Settings" })).toHaveCount(
+      0,
+    );
+    const near = await ghostShift(page);
+    // 120 of 400 px dragged: the ghost is 70% of the way home, 30% of the
+    // width to the start side at rest.
+    expect(near.shift).toBeGreaterThan(near.width * 0.15);
+    expect(near.shift).toBeLessThan(near.width * 0.3);
+
+    await page.mouse.move(box.x + 300, box.y + 300, { steps: 4 });
+    const far = await ghostShift(page);
+    expect(far.shift).toBeLessThan(near.shift);
+    await page.mouse.up();
+
+    await expect(screen(page, "screen-3")).toHaveCount(0);
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await expect(ghost(page)).toHaveCount(0);
+    // The screen it returned to was already in place: it does not enter again.
+    await expect(screen(page, "screen-2")).not.toHaveAttribute(
+      "data-enter",
+      /^(|true)$/,
+    );
+  });
+
+  test("a release before 40% takes the screen below away again", async ({ page }) => {
+    await pushTwice(page);
+    const box = (await screen(page, "screen-3").boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 80, box.y + 300, { steps: 4 });
+    await expect(ghost(page)).toBeVisible();
+    await rest(page);
+    await page.mouse.up();
+
+    await expect(screen(page, "screen-3")).toBeVisible();
+    await expect(ghost(page)).toHaveCount(0);
+    await expect.poll(async () =>
+      (await screen(page, "screen-3").boundingBox())?.x
+    ).toBe(box.x);
+  });
+
+  test("the back button slides the screen out over the screen below", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await pushTwice(page);
+    await page.evaluate(() =>
+      Promise.allSettled(document.getAnimations().map((a) => a.finished))
+    );
+    // The slide is short: watch for the ghost instead of polling for it.
+    await page.evaluate(() => {
+      const seen = { ghost: false };
+      Object.assign(globalThis, { seen });
+      new MutationObserver(() => {
+        if (document.querySelector("[data-stack-ghost]") !== null) {
+          seen.ghost = true;
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("button", { name: /Back to/ }).click();
+
+    await expect(screen(page, "screen-3")).toHaveCount(0);
+    await expect(screen(page, "screen-2")).toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        (globalThis as unknown as { seen: { ghost: boolean } }).seen.ghost
+      ),
+    ).toBe(true);
+    await expect(ghost(page)).toHaveCount(0);
+    await expect(screen(page, "screen-2")).not.toHaveAttribute(
+      "data-enter",
+      /^(|true)$/,
+    );
+  });
+
+  test("with reduced motion the drag still shows it and the pop is instant", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await pushTwice(page);
+    const box = (await screen(page, "screen-3").boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 150, box.y + 300, { steps: 4 });
+    await expect(ghost(page)).toBeVisible();
+    await page.mouse.move(box.x + 300, box.y + 300, { steps: 4 });
+    await rest(page);
+    await page.mouse.up();
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await expect(ghost(page)).toHaveCount(0);
+  });
+
+  test("other looks show no ghost", async ({ page }) => {
+    await open(
+      page,
+      "navigation-stackscreen--routed",
+      { look: "android" },
+      PHONE,
+    );
+    await page.getByRole("button", { name: "Open next screen" }).click();
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await expect(ghost(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(screen(page, "screen-1")).toBeVisible();
+    await expect(ghost(page)).toHaveCount(0);
+  });
+});
+
 test.describe("StackScreen", () => {
   test("a large title collapses into the bar as the body scrolls", async ({ page }) => {
     await open(page, "navigation-stackscreen--default", { look: "ios" }, PHONE);

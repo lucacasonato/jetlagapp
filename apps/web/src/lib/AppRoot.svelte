@@ -8,6 +8,7 @@
   import { tapRoute } from "@jetlag/client";
   import {
     Announcer,
+    captureGhost,
     ClockProvider,
     ConnectionStatusBanner,
     handleBack,
@@ -46,6 +47,13 @@
   setAppContext({ app, back });
 
   beforeNavigate((navigation) => back.beforeNavigate(navigation));
+  // A push leaves the screen behind as a copy, so a swipe back has a screen
+  // to show below the one it drags away (the router mounts one at a time).
+  beforeNavigate((navigation) => {
+    if (navigation.type !== "link" && navigation.type !== "goto") return;
+    if (navigation.from === null) return;
+    captureGhost(navigation.from.url.pathname);
+  });
   afterNavigate((navigation) => back.afterNavigate(navigation));
 
   onMount(() => {
