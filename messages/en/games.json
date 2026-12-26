@@ -1,5 +1,22 @@
 {
   "games.home.title": "Games",
+  "games.home.live": "Live",
+  "games.home.upcoming": "Upcoming",
+  "games.home.past": "Past",
+  "games.home.create": "Create room",
+  "games.home.join": "Join with a code",
+  "games.home.emptyTitle": "No games yet.",
+  "games.home.emptyBody": "Create a room, or join one with a code.",
+  "games.home.emptyLockedBody": "Join a friend's room with a code.",
+  "games.home.unlockLink": "Have the game? Unlock creating rooms",
+  "games.home.return": "Return to game",
+  "games.home.more": "+{$count :integer}",
+  "games.home.row.start": ".input {$count :integer} .match $count one {{{$when} · {$size} · {$count} player}} * {{{$when} · {$size} · {$count} players}}",
+  "games.home.row.noStart": ".input {$count :integer} .match $count one {{No start time · {$size} · {$count} player}} * {{No start time · {$size} · {$count} players}}",
+  "games.home.row.ended": ".input {$count :integer} .match $count one {{Ended {$when} · {$size} · {$count} player}} * {{Ended {$when} · {$size} · {$count} players}}",
+  "games.home.errorTitle": "Games did not load",
+  "games.home.errorBody": "Check your connection and try again.",
+  "games.home.loading": "Loading games",
   "games.join.title": "Join a game",
   "games.join.code.label": "Join code",
   "games.join.code.intro": "Enter the six characters the host shows.",
@@ -18,5 +35,8 @@
   "games.join.landing.startedBody": "Nobody can join once the game has started.",
   "games.join.landing.fullTitle": "This room is full",
   "games.join.landing.fullBody": "The host has to make space first.",
-  "games.join.landing.failedTitle": "Could not open the invite"
+  "games.join.landing.failedTitle": "Could not open the invite",
+  "games.home.live.status": "{$role} · {$phase}",
+  "games.home.live.hideLeft": "{$time} left to hide",
+  "games.home.live.released": "Released in {$time}"
 }

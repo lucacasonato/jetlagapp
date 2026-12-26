@@ -1,5 +1,8 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import { page } from "$app/state";
+  import RuleChapterScreen from "#lib/RuleChapterScreen.svelte";
 </script>
 
-<Screen id="ruleArticle" />
+{#key page.params["slug"]}
+  <RuleChapterScreen slug={page.params["slug"] ?? ""} />
+{/key}

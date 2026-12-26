@@ -8,7 +8,7 @@
   },
   "scripts": {
     "tokens": "pnpm --filter @jetlag/tokens run build",
-    "messages": "deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --locales=en --out=apps/web/src/generated/messages && deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --locales=en --dir=content/en --out=apps/web/src/generated/content-messages",
+    "messages": "deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --locales=en --out=apps/web/src/generated/messages && deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --locales=en --dir=content/en --out=apps/web/src/generated/content-messages && deno task --cwd ../.. i18n build --runtime=@jetlag/i18n --locales=en --source-locale=en --dir=content/en/rules --out=apps/web/src/generated/rules-messages",
     "dev": "pnpm run tokens && pnpm run messages && vite dev",
     "build": "pnpm run tokens && pnpm run messages && vite build && node scripts/finish-build.ts",
     "preview": "node scripts/serve.ts",

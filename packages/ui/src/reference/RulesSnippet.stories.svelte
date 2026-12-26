@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
   import { flowMessages, rulesRadius } from "@jetlag/fixtures/messages";
+  import { userText } from "../msg.ts";
   import RulesSnippet from "./RulesSnippet.svelte";
   import type { RulesBlock } from "./rules.ts";
 
@@ -49,5 +50,32 @@
 <Story name="Imperial">
   {#snippet template()}
     <RulesSnippet title={flowMessages.rules.title} blocks={blocks()} units="imperial" />
+  {/snippet}
+</Story>
+
+<!-- A size table, a diagram, a quote and the note about the player map. -->
+<Story name="Rich blocks">
+  {#snippet template()}
+    <RulesSnippet
+      title={flowMessages.rules.title}
+      blocks={[
+        { type: "banner", text: userText("The game's player map decides what counts.") },
+        { type: "p", text: flowMessages.rules.paragraph },
+        {
+          type: "table",
+          rows: [
+            [{ type: "size", size: "small" }, { type: "text", text: userText("Spans a town; lasts 4 to 8 hours.") }],
+            [{ type: "size", size: "medium" }, { type: "text", text: userText("Spans a metro area; lasts about a day.") }],
+            [{ type: "size", size: "large" }, { type: "text", text: userText("Spans a country; lasts 2 to 4 days.") }],
+          ],
+        },
+        {
+          type: "image",
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='160'%3E%3Crect width='320' height='160' fill='%23c33'/%3E%3Ccircle cx='160' cy='80' r='60' fill='%23483'/%3E%3C/svg%3E",
+          alt: userText("A radar circle inside the hider's possible area"),
+        },
+        { type: "quote", items: [userText("First verse"), userText("Second verse")] },
+      ]}
+    />
   {/snippet}
 </Story>

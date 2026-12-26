@@ -78,7 +78,7 @@ test.describe("deep links", () => {
 
     await page.goto(`${env.webUrl}/rules/quickstart`);
     await expect(page).toHaveURL(`${env.webUrl}/rules/quickstart`);
-    await expect(page.getByTestId("screen-frame")).toContainText("quickstart");
+    await expect(page.getByTestId("rule-chapter-page")).toBeVisible();
     // Inside the app shell: one navigation landmark with the four tabs.
     await expect(page.getByRole("navigation")).toHaveCount(1);
   });
@@ -170,7 +170,7 @@ test.describe("page", () => {
 
   test("an error on the page is captured and sent to the api", async ({ page }) => {
     await page.goto(`${env.webUrl}/rules`);
-    await expect(page.getByTestId("screen-frame")).toBeVisible();
+    await expect(page.getByTestId("rules-home")).toBeVisible();
     const sent = page.waitForRequest((request) =>
       request.url().endsWith("/v1/telemetry/errors")
     );

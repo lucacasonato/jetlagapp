@@ -4,8 +4,10 @@
 
 ## RulesSnippet
 
-`title`, `blocks` (`heading`, `p`, `list` with `ordered` and `items`; every text
-is a message reference), `units` (`metric` or `imperial`), `level`.
+`title`, `blocks` (`heading`, `p`, `list` with `ordered` and `items`, `table`
+with rows of `size` and `text` cells, `image` with `src` and `alt`, `quote`,
+`banner`; every text is a message reference), `units` (`metric` or `imperial`),
+`level`. The Rules tab draws the rulebook chapters with it (SCR-03).
 
 - Headings stay headings: the title is level 2 (or 3) and block headings sit one
   below it. Lists are real lists. Bold, italic and other markup in the messages
@@ -30,6 +32,4 @@ Common list as in `flow.spec.md`, and:
   (`TODO(DS-06)` in the component). Until then that markup renders its text.
 - The `{#link}` markup (links to other articles) renders its text: no link
   component exists yet.
-- Rule images and diagrams between blocks (`content/rules/articles.json`) are
-  not part of the blocks yet.
 - A check with the real article content from the loader, in a sheet.

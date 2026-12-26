@@ -1,0 +1,117 @@
+<!--
+  The Games tab (controller): reads the player's rooms, sorts them into
+  sections and sends every press to the router. A live game is followed like
+  the game shell follows it, so its card can say what the viewer is doing and
+  show the run clock. Opening the tab again, or coming back to the window,
+  reads the rooms again.
+-->
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { Skeleton, Stack } from "@jetlag/ui";
+  import { onMount } from "svelte";
+  import ErrorFrame from "../views/ErrorFrame.svelte";
+  import GamesHomeView from "../views/GamesHomeView.svelte";
+  import type { HomeView } from "../views/games-home.ts";
+  import { getAppContext } from "./context.ts";
+  import { GameController } from "./controllers/game.ts";
+  import { homeViewOf, loadHome } from "./controllers/games-home.ts";
+  import { LiveGames } from "./controllers/live-games.ts";
+  import { roomCache } from "./controllers/room-cache.ts";
+  import Screen from "./Screen.svelte";
+  import { ref } from "./screens.ts";
+
+  const { app } = getAppContext();
+
+  type State =
+    | { readonly kind: "loading" }
+    | { readonly kind: "error" }
+    | { readonly kind: "ready"; readonly view: HomeView };
+
+  let shown = $state.raw<State>({ kind: "loading" });
+  let loading = false;
+  // Counts the changes of the live games, so the card draws what they know.
+  let seen = $state(0);
+
+  const live = new LiveGames((gameId) =>
+    new GameController({
+      gameId,
+      loadRoom: () => app.http.api.rooms.get({ roomId: gameId }),
+      cache: roomCache(app.durable, gameId),
+      store: () => app.store(),
+      realtime: () => app.realtime(),
+      stations: app.stations,
+      now: () => app.http.serverClock.now(),
+    })
+  );
+  live.onChange(() => (seen += 1));
+  const facts = (id: string) => {
+    void seen;
+    return live.facts(id);
+  };
+
+  async function load(): Promise<void> {
+    if (loading) return;
+    loading = true;
+    try {
+      const view = homeViewOf(await loadHome(app.http.api), {
+        locale: app.locale,
+        now: app.http.serverClock.now(),
+        zone: Temporal.Now.timeZoneId(),
+      });
+      shown = { kind: "ready", view };
+      live.follow(view.live.map((card) => card.id));
+    } catch (error) {
+      console.error(error);
+      // A list that is already on screen stays: it is out of date, not gone.
+      if (shown.kind !== "ready") shown = { kind: "error" };
+    } finally {
+      loading = false;
+    }
+  }
+
+  onMount(() => {
+    void load();
+    const visible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      document.removeEventListener("visibilitychange", visible);
+      live.dispose();
+    };
+  });
+</script>
+
+<Screen id="games">
+  {#if shown.kind === "ready"}
+    <GamesHomeView
+      view={shown.view}
+      {facts}
+      onOpen={(href) => void goto(href)}
+      onCreate={() => void goto("/rooms/new")}
+      onJoin={() => void goto("/join")}
+      onUnlock={() => void goto("/unlock")}
+    />
+  {:else if shown.kind === "error"}
+    <ErrorFrame
+      title={ref("games.home.errorTitle")}
+      body={ref("games.home.errorBody")}
+      onRetry={() => void load()}
+    />
+  {:else}
+    <div class="loading" data-testid="games-loading">
+      <Stack gap="300" padding="400">
+        <Skeleton shape="card" label={ref("games.home.loading")} />
+        <Skeleton shape="card" />
+      </Stack>
+    </div>
+  {/if}
+</Screen>
+
+<style>
+  .loading {
+    inline-size: 100%;
+    max-inline-size: 45rem;
+    margin-inline: auto;
+  }
+</style>

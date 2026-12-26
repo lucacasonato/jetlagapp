@@ -1,4 +1,25 @@
 {
   "rules.home.title": "Rules",
-  "rules.article.title": "Rule"
+  "rules.article.title": "Rule",
+  "rules.home.chapters": "Chapters",
+  "rules.home.articleCount": ".input {$count :integer} .match $count one {{{$count} article}} * {{{$count} articles}}",
+  "rules.home.lockedTag": "Locked",
+  "rules.home.expansionTag": "Locked",
+  "rules.home.lockedBanner": "The full rulebook needs your copy of the game.",
+  "rules.home.lockedBannerBody": "Quickstart is open. Inside a room, you can read every rule that game uses.",
+  "rules.home.unlock": "Unlock",
+  "rules.chapter.contents": "In this chapter",
+  "rules.chapter.options": "{$units} · {$size}",
+  "rules.chapter.optionsLabel": "Reading options",
+  "rules.chapter.unitsLabel": "Units",
+  "rules.chapter.sizeLabel": "Game size",
+  "rules.chapter.allSizes": "All sizes",
+  "rules.chapter.lockedTitle": "Unlock with your copy of the game to read this chapter",
+  "rules.chapter.lockedExpansionTitle": "Unlock Expansion Pack 1 to read this chapter",
+  "rules.chapter.lockedBody": "The titles are below. Inside a room, you can read every rule that game uses.",
+  "rules.chapter.unlock": "Unlock",
+  "rules.chapter.unlockExpansion": "Unlock the expansion",
+  "rules.chapter.missingTitle": "No such chapter",
+  "rules.chapter.missingBody": "It may have been renamed.",
+  "rules.chapter.toRules": "Back to the rulebook"
 }

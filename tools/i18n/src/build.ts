@@ -12,6 +12,8 @@ export interface BuildOptions {
   readonly out: string;
   /** Module specifier the compiled modules import the runtime from. */
   readonly runtime: string;
+  /** The source locale when `dir` is not named after it, such as `content/en/rules`. */
+  readonly sourceLocale?: string;
   /** Locales to build: the source locale and pseudo-locales. */
   readonly locales?: readonly string[];
 }
@@ -19,7 +21,8 @@ export interface BuildOptions {
 /** Writes the modules and returns the paths written. */
 export async function buildCatalogs(options: BuildOptions): Promise<string[]> {
   const catalog = await loadCatalogDir(options.dir);
-  const locales = options.locales ?? [catalog.locale, ...PSEUDO_LOCALES];
+  const source = options.sourceLocale ?? catalog.locale;
+  const locales = options.locales ?? [source, ...PSEUDO_LOCALES];
   const written: string[] = [];
   const byFile = new Map<string, Record<string, unknown>>();
   for (const entry of catalog.entries) {
@@ -29,9 +32,9 @@ export async function buildCatalogs(options: BuildOptions): Promise<string[]> {
   }
 
   for (const locale of locales) {
-    if (locale !== catalog.locale && !isPseudoLocale(locale)) {
+    if (locale !== source && !isPseudoLocale(locale)) {
       throw new Error(
-        `can't build ${locale}: only ${catalog.locale} and ${
+        `can't build ${locale}: only ${source} and ${
           PSEUDO_LOCALES.join(", ")
         } exist`,
       );
