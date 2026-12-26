@@ -11,10 +11,14 @@
 //          a bridge `PackManifest` with presigned URLs. `via=proxy` (default) sends
 //          the downloads through `/s3/...`, which throttles to `--rate` MB/s so a
 //          download can be interrupted by hand; `via=s3` goes to the bucket directly.
-//   POST /v1/games/{id}/intents
-//          the intent route of 05 §4.2 until the api has it: needs
+//   POST /v1/games/{id}/courier/intents
+//          the courier route of 05 §4.2 for a check without the api: needs
 //          `Authorization: Bearer courier-token` and an `Idempotency-Key`, applies
 //          each key once and answers a repeat with the first outcome.
+//   GET  /__courier-config
+//          for a check against the real local api: the contents of
+//          `.local/native-check/courier.json` (`game`, `token`, `type`,
+//          `payload`), or 404 when the file is not there.
 //   GET  /__intents   what the route received, with the number of attempts per key
 //   POST /__log       the check pages report their log lines here (the iOS web
 //                     view's console can't be read from tools)
@@ -36,6 +40,7 @@ import { ok, S3 } from "./s3.ts";
 const MiB = 1024 * 1024;
 const BUCKET = BUCKETS[1];
 const DESCRIPTORS = `${LOCAL_DIR}/native-check/packs.json`;
+const COURIER_CONFIG = `${LOCAL_DIR}/native-check/courier.json`;
 
 interface FileEntry {
   path: string;
@@ -168,7 +173,9 @@ const json = (body: unknown, status = 200) =>
 async function serve(): Promise<void> {
   const port = Number(flag("port") ?? 8453);
   const rate = Number(flag("rate") ?? 8) * 1e6;
-  const packs = JSON.parse(await Deno.readTextFile(DESCRIPTORS)) as Record<
+  // Without `build` there are no packs; the courier check needs none.
+  const descriptors = await Deno.readTextFile(DESCRIPTORS).catch(() => "{}");
+  const packs = JSON.parse(descriptors) as Record<
     string,
     PackDescriptor
   >;
@@ -306,7 +313,17 @@ async function serve(): Promise<void> {
         [...intents].map(([key, v]) => ({ key, attempts: v.attempts })),
       );
     }
-    const match = /^\/v1\/games\/([A-Za-z0-9_-]+)\/intents$/.exec(url.pathname);
+    if (url.pathname === "/__courier-config") {
+      const text = await Deno.readTextFile(COURIER_CONFIG).catch(() => null);
+      return text === null
+        ? json({ code: "route.not_found" }, 404)
+        : new Response(text, {
+          headers: { ...CORS, "content-type": "application/json" },
+        });
+    }
+    const match = /^\/v1\/games\/([A-Za-z0-9_-]+)\/courier\/intents$/.exec(
+      url.pathname,
+    );
     if (match && request.method === "POST") {
       return await intent(request, match[1]!);
     }

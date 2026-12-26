@@ -16,6 +16,7 @@ import dev.lcas.jetlagapp.bridge.CourierStatusDelivered
 import dev.lcas.jetlagapp.bridge.CourierStatusFailed
 import dev.lcas.jetlagapp.bridge.CourierStatusQueued
 import dev.lcas.jetlagapp.bridge.CourierStatusSent
+import dev.lcas.jetlagapp.bridge.NativeUrlPolicy
 import dev.lcas.jetlagapp.bridge.media.MediaException
 import java.io.File
 import java.time.Instant
@@ -31,7 +32,10 @@ import kotlinx.serialization.json.Json
  */
 object CourierRules {
     private val ID = Regex("^[A-Za-z0-9_-]{1,64}$")
-    private val PATH = Regex("^/v1/(?:games/[A-Za-z0-9_-]{1,64}/intents|media/[A-Za-z0-9_-]{1,64}/complete)$")
+    // `/v1/games/{id}/courier/intents` is the route a courier token is accepted
+    // on (`/intents` answers it with 403). Scheme, host and port are
+    // `NativeUrlPolicy`'s to judge; the path has no query string.
+    private val PATH = Regex("^/v1/(?:games/[A-Za-z0-9_-]{1,64}/courier/intents|media/[A-Za-z0-9_-]{1,64}/complete)$")
 
     /** Request headers the web layer may set. Lower case. */
     val ALLOWED_HEADERS = setOf(
@@ -43,6 +47,13 @@ object CourierRules {
     fun isId(text: String) = ID.matches(text)
 
     fun isAllowedPath(path: String) = PATH.matches(path)
+
+    /**
+     * The URL to send a request to: the API host plus the path, when the path is
+     * on the list and the URL passes the native allow-list. Null otherwise.
+     */
+    fun url(apiHost: String, path: String, policy: NativeUrlPolicy): String? =
+        "https://$apiHost$path".takeIf { isAllowedPath(path) && policy.allows(it) }
 
     /** Drops what is not allowed; null when the request must be refused. */
     fun headers(given: Map<String, String>, id: String): Map<String, String>? {
@@ -171,6 +182,9 @@ class Courier(private val context: Context) {
         val body = (request.body ?: "").toByteArray()
         if (body.size > CourierRules.MAX_BODY_BYTES) throw MediaException.failed("body too large")
         if (BuildConfig.JETLAG_API_HOST.isEmpty()) throw MediaException.unsupported("no api host configured")
+        if (CourierRules.url(BuildConfig.JETLAG_API_HOST, request.path, NativeUrlPolicy.main) == null) {
+            throw MediaException.failed("path not allowed")
+        }
         val notAfter = runCatching { Instant.parse(request.notAfter) }.getOrNull() ?: throw MediaException.failed("bad notAfter")
 
         val existing = store.load(request.id)
