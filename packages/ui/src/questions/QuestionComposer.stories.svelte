@@ -34,6 +34,23 @@
   {/snippet}
 </Story>
 
+<!-- Inside a sheet: no frame of its own, one full-width send button, and no map version. -->
+<Story name="Bare">
+  {#snippet template()}
+    <Grid columns={1} gap="400" minColumn="card">
+      <QuestionComposer
+        bare
+        question={storyRef("matching")}
+        state="valid"
+        costPreview={{ cost: { draw: 3, keep: 1 }, repetition: 1 }}
+        uses={{ features: storyFeatures(), total: 42, definition: storyDefinition("matching") }}
+        onShowOnMap={noop}
+        onSend={noop}
+      />
+    </Grid>
+  {/snippet}
+</Story>
+
 <!-- Draft, valid, blocked by a curse, queued offline and sending, with the "This question uses" block and a repeat cost. The visual baseline. -->
 <Story name="States">
   {#snippet template()}

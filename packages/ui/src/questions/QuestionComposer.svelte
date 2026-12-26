@@ -51,7 +51,12 @@
     } | undefined;
     pins?: readonly PinView[];
     costPreview: { readonly cost: CardCost; readonly repetition: number };
-    mapVersion: string;
+    /** Left out of a sheet, where a hash tells a player nothing. */
+    mapVersion?: string | undefined;
+    /** Inside a sheet, which has its own surface and title: no frame of its own, and the send button spans the width. */
+    bare?: boolean;
+    /** Replaces the pin rows: one line about where the question is asked from. */
+    location?: Snippet | undefined;
     /** The features the answer is computed from, nearest first. */
     uses?: {
       readonly features: readonly FeatureView[];
@@ -59,6 +64,8 @@
       readonly definition: CategoryDefinitionView;
     } | undefined;
     delivery?: Snippet | undefined;
+    /** The send button, when the step is not "Ask" (the first phase of a thermometer starts it). */
+    sendLabel?: TextContent | undefined;
     onDistanceChange?: ((value: number) => void) | undefined;
     /** Place a pin of this kind from the current fix, or by hand. */
     onPlacePin?: ((kind: PinView["kind"]) => void) | undefined;
@@ -76,8 +83,11 @@
     pins = [],
     costPreview,
     mapVersion,
+    bare = false,
+    location,
     uses,
     delivery,
+    sendLabel,
     onDistanceChange,
     onPlacePin,
     onShowOnMap,
@@ -114,7 +124,7 @@
   } as const;
 </script>
 
-<section class="composer" data-state={state} data-category={question.category} aria-label={messages.resolve({ key: "ask.composer.label" })}>
+<section class="composer" data-bare={bare || undefined} data-state={state} data-category={question.category} aria-label={messages.resolve({ key: "ask.composer.label" })}>
   <header class="head">
     <QuestionCategoryIcon category={question.category} size="md" />
     <Heading level={2} msg={{ key: CATEGORY_NAME_KEYS[question.category] }} />
@@ -135,6 +145,9 @@
     />
   {/if}
 
+  {#if location !== undefined}
+    {@render location()}
+  {:else}
   <ul class="pins">
     {#each needed as kind (kind)}
       <li class="pin" data-set={pinOf(kind) !== undefined || undefined}>
@@ -150,6 +163,7 @@
       </li>
     {/each}
   </ul>
+  {/if}
 
   {#if uses !== undefined}
     <div class="uses" role="group" aria-label={messages.resolve({ key: "ask.composer.uses" })}>
@@ -166,7 +180,9 @@
     {#if repeat !== undefined}
       <Text msg={repeat} role="label" tone="warning" numeric />
     {/if}
-    <Text msg={{ key: "ask.composer.mapVersion", params: { version: mapVersion } }} role="caption" tone="secondary" numeric />
+    {#if mapVersion !== undefined}
+      <Text msg={{ key: "ask.composer.mapVersion", params: { version: mapVersion } }} role="caption" tone="secondary" numeric />
+    {/if}
   </div>
 
   {#if state === "blocked" && blockedReason !== undefined}
@@ -179,8 +195,9 @@
 
   <div class="actions">
     <Button
-      label={{ key: "ask.composer.send" }}
+      label={sendLabel ?? { key: "ask.composer.send" }}
       size="lg"
+      fullWidth={bare}
       {disabled}
       disabledReason={reason}
       loading={state === "sending"}
@@ -203,6 +220,29 @@
     border-radius: var(--wp-shape-badge-outer-radius);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
+  }
+
+  .composer[data-bare] {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .composer[data-bare] .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .composer[data-bare] .uses {
+    padding: 0;
+    background: transparent;
+  }
+
+  /* The disclosure row lines up with the text above it. */
+  .composer[data-bare] .uses :global(.trigger),
+  .composer[data-bare] .uses :global(.content) {
+    padding-inline: 0;
   }
 
   .composer[data-state="queued"] {
@@ -236,7 +276,6 @@
     flex-direction: column;
     gap: var(--wp-space-200);
     padding: var(--wp-space-300);
-    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-default);
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-sunken);
   }

@@ -6,6 +6,7 @@ import {
   ApiProblemError,
   createRulesHost,
   type GameSync,
+  type IntentInput,
   type LocalStore,
   type OutboxRecord,
   type ProblemInfo,
@@ -49,6 +50,10 @@ export type DeclareState =
 export interface GameReady {
   readonly kind: "ready";
   readonly model: GameModel;
+  /** The viewer's folded state, for the screens that ask the rules about it. */
+  readonly state: PlayState;
+  /** This device's outbox records of the game. */
+  readonly records: readonly OutboxRecord[];
   readonly facts: RoomFacts;
   readonly hiderTeam: string;
   readonly stations: StationsState;
@@ -215,6 +220,29 @@ export class GameController {
     this.#recompute();
   }
 
+  /** The server's time, as this device estimates it. */
+  now(): Temporal.Instant {
+    return this.#o.now();
+  }
+
+  /** Puts an intent of this game in the outbox. Throws when the game is not open. */
+  async submit(input: Omit<IntentInput, "game">): Promise<OutboxRecord> {
+    if (this.#store === undefined) throw new Error("the game is not open");
+    return await this.#store.outbox.submit({ ...input, game: this.#o.gameId });
+  }
+
+  /** The outbox record of a request, as it is now. */
+  record(requestId: string): OutboxRecord | undefined {
+    return this.#store?.outbox.get(requestId);
+  }
+
+  /** Cancels an intent that was not delivered, or drops a rejected one. */
+  async cancel(requestId: string): Promise<void> {
+    const outbox = this.#store?.outbox;
+    if (outbox === undefined) return;
+    if (!await outbox.cancel(requestId)) await outbox.dismiss(requestId);
+  }
+
   /** Loads the station list once. */
   loadStations(): void {
     if (this.#stations.kind !== "idle" || this.#facts === undefined) return;
@@ -308,6 +336,8 @@ export class GameController {
     this.#set({
       kind: "ready",
       model,
+      state,
+      records,
       facts,
       hiderTeam: teamName(facts, run?.hiderTeamId),
       stations,

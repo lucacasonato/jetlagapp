@@ -29,7 +29,12 @@ import { pickLocale } from "../messages.ts";
 import { ConnectionExpectation } from "./expectation.ts";
 import { createWebShell, type WebShell } from "./web-shell.ts";
 import { createReporter } from "./errors.ts";
-import { fetchedStations, type StationSource } from "./stations.ts";
+import {
+  fetchedMaps,
+  type MapSource,
+  stationsOf,
+  type StationSource,
+} from "./stations.ts";
 import { reportProbe } from "./probe.ts";
 import {
   clientHeader,
@@ -80,6 +85,8 @@ export interface App {
    * game (05 §4.6.1). Opened on first use; throws when nobody is signed in.
    */
   store(): Promise<LocalStore>;
+  /** The map packs of the games' pinned versions. */
+  readonly maps: MapSource;
   /** The official stations of a map version. */
   readonly stations: StationSource;
   /** What is set while a screen is open: the pattern the reports name. */
@@ -230,6 +237,7 @@ async function build(): Promise<App> {
     }
     return realtime;
   };
+  const maps = fetchedMaps({ base: `${base}/_maps` });
   let opened: Promise<LocalStore> | undefined;
   const store = (): Promise<LocalStore> =>
     opened ??= (async () => {
@@ -273,7 +281,8 @@ async function build(): Promise<App> {
     followGame: () => expectation.follow(),
     onConnectionExpected: (listener) => expectation.onChange(listener),
     store,
-    stations: fetchedStations({ base: `${base}/_maps` }),
+    maps,
+    stations: stationsOf(maps),
     setRoute(pattern) {
       currentRoute = pattern;
     },
