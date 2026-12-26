@@ -69,7 +69,7 @@ const SHELL_CAPABILITIES = [
  * Sign in with Apple and the Live Activity are iOS only: Android uses the web flow for Apple
  * (a debug build with a dev issuer adds it in `AuthConfig`, outside the plugin).
  */
-const IOS_ONLY = ["nav.v1", "auth.apple.v1", "liveActivity.v1"];
+const IOS_ONLY = ["nav.v1", "liveActivity.v1", "auth.apple.v1"];
 const ANDROID_ONLY = ["nav.back.v1"];
 const PLATFORM_CAPABILITIES = [...IOS_ONLY, ...ANDROID_ONLY];
 
