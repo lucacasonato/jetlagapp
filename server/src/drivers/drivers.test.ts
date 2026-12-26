@@ -1,6 +1,7 @@
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { FakeClock, systemClock } from "@jetlag/time";
 import { ConfigError, parseConfig } from "../config.ts";
+import { Logger } from "../log.ts";
 import {
   type BlobStore,
   BrevoMailer,
@@ -297,55 +298,111 @@ Deno.test("PUSH=local outside tests delivers to simulators, not just records", (
   );
 });
 
+const pushBase = {
+  APP_ENV: "production",
+  IDP: "real",
+  PUSH: "real",
+  MAIL: "brevo",
+  BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
+  MAIL_FROM: "noreply@mail.jetlag.example",
+  BLOB: "s3",
+  S3_ENDPOINT: "https://storage.example",
+  S3_ACCESS_KEY_ID: "key",
+  S3_SECRET_ACCESS_KEY: "secret",
+};
+const pushVapid = {
+  VAPID_PUBLIC_KEY: "pub",
+  VAPID_PRIVATE_KEY: "priv",
+  VAPID_SUBJECT: "mailto:ops@jetlag.example",
+};
+const pushMessage = { title: "t", body: "b", urgency: "normal" } as const;
+const pushTargets = [
+  { platform: "ios", token: "t", bundleId: "b" },
+  { platform: "android", token: "t", bundleId: "b" },
+  { platform: "web", token: "https://x.example" },
+] as const;
+
+function warnLog() {
+  const lines: Record<string, unknown>[] = [];
+  const logger = new Logger({
+    clock: systemClock,
+    sink: (line) => lines.push(JSON.parse(line)),
+  });
+  return { logger, lines };
+}
+
 Deno.test("PUSH=sandbox routes to the providers it has credentials for", async () => {
   const config = parseConfig({
+    ...pushBase,
     APP_ENV: "staging",
-    IDP: "real",
     PUSH: "sandbox",
-    MAIL: "brevo",
-    BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
-    MAIL_FROM: "noreply@mail.jetlag.example",
-    BLOB: "s3",
-    S3_ENDPOINT: "https://storage.example",
-    S3_ACCESS_KEY_ID: "key",
-    S3_SECRET_ACCESS_KEY: "secret",
-    VAPID_PUBLIC_KEY: "pub",
-    VAPID_PRIVATE_KEY: "priv",
-    VAPID_SUBJECT: "mailto:ops@jetlag.example",
+    ...pushVapid,
   });
   const push = createPushProvider(config, () => systemClock.now());
   assertEquals(push instanceof RoutingPushProvider, true);
-  // No APNs credentials, so iOS pushes fail without a retry.
+  // No APNs credentials, so iOS pushes are skipped.
   assertEquals(
-    await push.send({ platform: "ios", token: "t", bundleId: "b" }, {
-      title: "t",
-      body: "b",
-      urgency: "normal",
-    }),
-    { status: "failed", retryable: false },
+    await push.send(pushTargets[0], pushMessage),
+    { status: "disabled" },
   );
 });
 
-Deno.test("PUSH=real needs credentials for all three platforms", () => {
-  const config = parseConfig({
-    APP_ENV: "production",
-    IDP: "real",
-    PUSH: "real",
-    MAIL: "brevo",
-    BREVO_API_KEY: "xkeysib-0000000000000000-AAAAAAAAAAAAAAAA",
-    MAIL_FROM: "noreply@mail.jetlag.example",
-    BLOB: "s3",
-    S3_ENDPOINT: "https://storage.example",
-    S3_ACCESS_KEY_ID: "key",
-    S3_SECRET_ACCESS_KEY: "secret",
-  });
+Deno.test("PUSH=real with no push credentials starts and skips every send", async () => {
+  const config = parseConfig(pushBase);
+  const { logger, lines } = warnLog();
+  const drivers = createDrivers(config, systemClock, logger);
+  for (const target of pushTargets) {
+    assertEquals(await drivers.push.send(target, pushMessage), {
+      status: "disabled",
+    });
+  }
+  const warnings = lines.filter((l) => l.event === "push.provider_disabled");
+  assertEquals(warnings.map((l) => [l.level, l.platform]), [
+    ["warn", "ios"],
+    ["warn", "android"],
+    ["warn", "web"],
+  ]);
+  assertEquals(warnings[0]!.variables, [
+    "APNS_KEY",
+    "APNS_KEY_ID",
+    "APNS_TEAM_ID",
+  ]);
+});
+
+Deno.test("PUSH=real with one provider configured sends only to it", async () => {
+  const config = parseConfig({ ...pushBase, ...pushVapid });
+  const { logger, lines } = warnLog();
+  const push = createPushProvider(config, () => systemClock.now(), logger);
+  assertEquals(
+    await push.send(pushTargets[0], pushMessage),
+    { status: "disabled" },
+  );
+  assertEquals(
+    await push.send(pushTargets[1], pushMessage),
+    { status: "disabled" },
+  );
+  // The web provider is built, so it tries to send (an invalid endpoint fails).
+  assertEquals(
+    (await push.send(pushTargets[2], pushMessage)).status === "disabled",
+    false,
+  );
+  assertEquals(
+    lines.filter((l) => l.event === "push.provider_disabled").map((l) =>
+      l.platform
+    ),
+    ["ios", "android"],
+  );
+});
+
+Deno.test("a partly set push provider is a config error naming the variable", () => {
   const error = assertThrows(
-    () => createPushProvider(config, () => systemClock.now()),
+    () => parseConfig({ ...pushBase, APNS_KEY: "pem", APNS_KEY_ID: "KEY1" }),
     ConfigError,
   );
-  assertEquals(error.issues.map((i) => i.variable), [
-    "APNS_KEY",
-    "FCM_SERVICE_ACCOUNT",
-    "VAPID_PUBLIC_KEY",
-  ]);
+  assertEquals(error.issues.map((i) => i.variable), ["APNS_TEAM_ID"]);
+  const web = assertThrows(
+    () => parseConfig({ ...pushBase, VAPID_PUBLIC_KEY: "pub" }),
+    ConfigError,
+  );
+  assertEquals(web.issues.map((i) => i.variable), ["VAPID_PRIVATE_KEY"]);
 });

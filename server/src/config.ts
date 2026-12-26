@@ -140,8 +140,10 @@ export interface Config {
    */
   mediaWorker?: { url: string; token: string };
   /**
-   * Push credentials (secrets) for `PUSH=sandbox|real`. A platform without
-   * credentials gets none, and `createDrivers` refuses that for `real`.
+   * Push credentials (secrets) for `PUSH=sandbox|real`. A group is all set or
+   * all unset (a partly set group is a config error). A platform without
+   * credentials gets none: its pushes are skipped and the server logs a
+   * warning at start.
    */
   push: {
     apns?: ApnsConfig;

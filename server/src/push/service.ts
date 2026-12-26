@@ -344,6 +344,10 @@ export class PushService {
         }
         this.#outbox.finish(id, "failed");
         return;
+      case "disabled":
+        // No credentials for this platform: skipped, never retried.
+        this.#outbox.finish(id, "failed");
+        return;
       case "failed": {
         if (!result.retryable || attempts >= MAX_ATTEMPTS) {
           this.#outbox.finish(id, "failed");

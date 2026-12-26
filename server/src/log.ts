@@ -80,6 +80,7 @@ export const LOG_EVENTS = {
   "push.token_removed": ["deviceId", "platform"],
   "push.render_failed": ["messageId", "locale"],
   "push.failed": ["deviceId", "errorName"],
+  "push.provider_disabled": ["platform", "variables"],
   "auth.session_created": ["userId", "sessionId", "deviceId", "platform"],
   "auth.session_revoked": ["userId", "sessionId", "reason"],
   // CI credentials from GitHub OIDC tokens (SEC-07). Never the token.

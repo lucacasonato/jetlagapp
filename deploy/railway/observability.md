@@ -114,6 +114,26 @@ staging deploy check that spans still show up
 lines. If the collector refuses JSON, no spans arrive until the plan owner picks
 a way forward: a relay that re-encodes to protobuf, or `OTLP_EXPORT=off`.
 
+## Push providers (SRV-20)
+
+With `PUSH=real` or `sandbox` the api starts with whichever push providers have
+credentials: APNs (`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`), FCM
+(`FCM_SERVICE_ACCOUNT`) and Web Push (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+`VAPID_SUBJECT`). A provider with some of its variables set is a config error
+that names the missing one (`parseConfig`, so a config dry run catches it). A
+provider with none set is disabled:
+
+- The api logs one `warn` line per disabled provider at start,
+  `@event=push.provider_disabled` with `platform` (`ios`, `android` or `web`)
+  and `variables`. Query it with
+  `logs{service=api @event=push.provider_disabled}`.
+- Pushes to that platform are not sent. Their `push_outbox` rows end as `failed`
+  after one attempt, and `push.result` logs `status=disabled` at debug level.
+  Nothing is retried.
+- `/readyz` does not depend on push providers.
+
+Set the variables and redeploy to enable a provider.
+
 ## Client errors (PLAT-09)
 
 - `POST /v1/telemetry/errors`: public, 64 KB body, 20 reports per batch, 30

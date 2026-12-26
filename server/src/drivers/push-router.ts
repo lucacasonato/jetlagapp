@@ -20,7 +20,7 @@ export class RoutingPushProvider implements PushProvider {
   send(target: PushTarget, message: PushMessage): Promise<PushResult> {
     const provider = this.#providers[target.platform];
     return provider === undefined
-      ? Promise.resolve({ status: "failed", retryable: false })
+      ? Promise.resolve({ status: "disabled" })
       : provider.send(target, message);
   }
 }

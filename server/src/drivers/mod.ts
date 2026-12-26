@@ -92,8 +92,8 @@ export function createDrivers(
         config.appEnv === "test"
           ? new RecordingPushProvider(now)
           : new LocalPushProvider({ now, run: denoCommandRunner }),
-      sandbox: () => createPushProvider(config, now),
-      real: () => createPushProvider(config, now),
+      sandbox: () => createPushProvider(config, now, logger),
+      real: () => createPushProvider(config, now, logger),
     }),
     identity: createIdentityProvider(config, clock),
   };
@@ -141,27 +141,23 @@ function pick<T>(
 }
 
 /**
- * APNs, FCM and Web Push from the credentials in the config. `real` needs all
- * three. `sandbox` uses what it has and sends APNs to the sandbox host.
+ * APNs, FCM and Web Push from the credentials in the config. A provider is
+ * built only when its credentials are set (`parseConfig` refuses a partly set
+ * group). A platform without one is disabled: the server logs one warning for
+ * it and its pushes are skipped. `sandbox` sends APNs to the sandbox host.
  */
 export function createPushProvider(
   config: Config,
   now: () => Temporal.Instant,
+  logger?: Logger,
 ): PushProvider {
   const { apns, fcm, vapid } = config.push;
-  if (config.drivers.push === "real") {
-    const missing = [
-      ["APNS_KEY", apns],
-      ["FCM_SERVICE_ACCOUNT", fcm],
-      ["VAPID_PUBLIC_KEY", vapid],
-    ].filter(([, group]) => group === undefined);
-    if (missing.length > 0) {
-      throw new ConfigError(missing.map(([variable]) => ({
-        code: "config.invalid" as const,
-        variable: variable as string,
-        message: "required when PUSH=real",
-      })));
-    }
+  const disabled = (platform: string, variables: string[]) =>
+    logger?.warn("push.provider_disabled", { platform, variables });
+  if (!apns) disabled("ios", ["APNS_KEY", "APNS_KEY_ID", "APNS_TEAM_ID"]);
+  if (!fcm) disabled("android", ["FCM_SERVICE_ACCOUNT"]);
+  if (!vapid) {
+    disabled("web", ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"]);
   }
   return new RoutingPushProvider({
     ...(apns && {

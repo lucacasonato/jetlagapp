@@ -32,11 +32,13 @@ export interface PushMessage {
 
 /**
  * `unregistered` means the token is dead and should be deleted (APNs 410,
- * FCM UNREGISTERED, Web Push 404/410).
+ * FCM UNREGISTERED, Web Push 404/410). `disabled` means the server has no
+ * credentials for the platform: nothing was sent and a retry won't help.
  */
 export type PushResult =
   | { status: "delivered" }
   | { status: "unregistered" }
+  | { status: "disabled" }
   | { status: "failed"; retryable: boolean };
 
 export interface PushProvider {
