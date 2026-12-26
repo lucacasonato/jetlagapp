@@ -39,6 +39,8 @@ export interface Stack {
   offset: number;
   /** `DATA_DIR` of the api: `main.db` (with the event log) and `ephemeral.db`. */
   dataDir: string;
+  /** `BLOB_DIR` of the api: the published map files and media. */
+  blobDir: string;
   /** Fetch that trusts the mkcert root. */
   fetch: typeof fetch;
   /** Stops the stack. Safe to call twice. */
@@ -189,6 +191,7 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     mailpitUrl: urls.mailpit,
     offset: options.offset,
     dataDir,
+    blobDir: `${runDir}/blobs`,
     fetch: await trustedFetch(),
     stop,
   };

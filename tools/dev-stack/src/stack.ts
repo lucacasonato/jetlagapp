@@ -303,6 +303,11 @@ export async function stack(options: StackOptions): Promise<void> {
         IDP: "dev",
         DEV_IDP_URL: URLS.devIdp,
         BLOB: "fs",
+        // The web app's own origins at this stack's ports (the cookie check).
+        WEB_ORIGINS: [
+          `https://localhost:${PORTS.webDev}`,
+          `https://localhost:${PORTS.webPreview}`,
+        ].join(","),
         MAIL: "mailpit",
         WEB_ORIGINS,
         PORT: String(PORTS.api),

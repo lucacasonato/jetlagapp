@@ -8,10 +8,14 @@ import {
 } from "@jetlag/bridge";
 import {
   type ConnectionState,
+  classifierFromRules,
   Connectivity,
   createHttpClient,
   type Durable,
+  gameIntentSender,
+  gameViewLoader,
   type HttpClient,
+  LocalStore,
   openDurable,
   RealtimeClient,
   startNative,
@@ -19,10 +23,12 @@ import {
   systemRandom,
   uuidv7,
 } from "@jetlag/client";
+import { intentClass } from "@jetlag/rules";
 import type { ErrorReporter } from "@jetlag/client/errors";
 import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
 import { pickLocale } from "../messages.ts";
 import { createReporter } from "./errors.ts";
+import { fetchedStations, type StationSource } from "./stations.ts";
 import { reportProbe } from "./probe.ts";
 import {
   clientHeader,
@@ -63,6 +69,13 @@ export interface App {
    */
   connectionExpected(): boolean;
   onConnectionExpected(listener: (expected: boolean) => void): () => void;
+  /**
+   * The signed-in account's offline store: the outbox and one local copy per
+   * game (05 §4.6.1). Opened on first use; throws when nobody is signed in.
+   */
+  store(): Promise<LocalStore>;
+  /** The official stations of a map version. */
+  readonly stations: StationSource;
   /** What is set while a screen is open: the pattern the reports name. */
   setRoute(pattern: string | undefined): void;
 }
@@ -189,6 +202,47 @@ async function build(): Promise<App> {
   const expectedListeners = new Set<(expected: boolean) => void>();
   const expected = (): boolean =>
     realtime !== undefined && socketExpected(realtime.state);
+  const realtimeClient = (): RealtimeClient => {
+    if (realtime === undefined) {
+      const created = new RealtimeClient({
+        url: socketUrl(base),
+        client: socketClient(info),
+        http,
+      });
+      realtime = created;
+      // The connection state follows the socket, and the banner follows it.
+      created.onState((state) => {
+        connectivity.setRealtime(state);
+        const now = socketExpected(state);
+        for (const listener of [...expectedListeners]) listener(now);
+      });
+    }
+    return realtime;
+  };
+  let opened: Promise<LocalStore> | undefined;
+  const store = (): Promise<LocalStore> =>
+    opened ??= (async () => {
+      const state = await http.auth.state();
+      if (state.kind !== "signed_in") throw new Error("not signed in");
+      const opening = await LocalStore.open({
+        durable,
+        owner: state.userId,
+        serverClock: http.serverClock,
+        connectivity,
+        send: gameIntentSender(http.api.games),
+        streamPage: (input) => http.api.games.streamPage(input),
+        loadView: gameViewLoader(http.api.games),
+        classify: classifierFromRules(intentClass),
+      });
+      const socket = realtimeClient();
+      opening.attach(socket);
+      // It keeps one connection for the account; games subscribe on it.
+      socket.start();
+      return opening;
+    })().catch((error: unknown) => {
+      opened = undefined;
+      throw error;
+    });
   return {
     config,
     apiBase: base,
@@ -202,28 +256,14 @@ async function build(): Promise<App> {
     connectivity,
     durable,
     reporter,
-    realtime() {
-      if (realtime === undefined) {
-        const created = new RealtimeClient({
-          url: socketUrl(base),
-          client: socketClient(info),
-          http,
-        });
-        realtime = created;
-        // The connection state follows the socket, and the banner follows it.
-        created.onState((state) => {
-          connectivity.setRealtime(state);
-          const now = socketExpected(state);
-          for (const listener of [...expectedListeners]) listener(now);
-        });
-      }
-      return realtime;
-    },
+    realtime: realtimeClient,
     connectionExpected: expected,
     onConnectionExpected(listener) {
       expectedListeners.add(listener);
       return () => expectedListeners.delete(listener);
     },
+    store,
+    stations: fetchedStations({ base: `${base}/_maps` }),
     setRoute(pattern) {
       currentRoute = pattern;
     },

@@ -1,0 +1,87 @@
+// Starts a game on the local stack for a browser suite (TEST-03's helpers):
+// bots make accounts, get the base game and the Monaco map, and take a room
+// through the lobby to its start. The browsers then sign in as the same
+// accounts. Runs under Deno because the helpers write the stack's database and
+// map files, which Playwright's Node process has no business doing.
+//
+//   deno run --allow-net --allow-read --allow-write --allow-env \
+//     tools/simbot/src/seed-game.ts --api <url> --mailpit <url> --data <dir> \
+//     --blobs <dir> --ca <rootCA.pem> --email a@x --email b@x
+//
+// It prints one JSON line: the game, the order teams hide in, and which team
+// each email is on.
+import { DatabaseSync } from "node:sqlite";
+import { Bot, type Failure } from "./bot.ts";
+import { openLobby } from "./lobby.ts";
+import { connectLocal, trusting } from "./stack.ts";
+
+function parse(args: readonly string[]): Map<string, string[]> {
+  const found = new Map<string, string[]>();
+  for (let i = 0; i < args.length; i += 2) {
+    const name = args[i]!.replace(/^--/, "");
+    const value = args[i + 1];
+    if (value === undefined) throw new Error(`--${name} needs a value`);
+    found.set(name, [...found.get(name) ?? [], value]);
+  }
+  return found;
+}
+
+const args = parse(Deno.args);
+const one = (name: string): string => {
+  const value = args.get(name)?.[0];
+  if (value === undefined) throw new Error(`missing --${name}`);
+  return value;
+};
+const emails = args.get("email") ?? [];
+if (emails.length < 2) throw new Error("a game needs two --email");
+
+const stack = connectLocal({
+  apiUrl: one("api"),
+  mailpitUrl: one("mailpit"),
+  dataDir: one("data"),
+  blobDir: one("blobs"),
+  transport: trusting(await Deno.readTextFile(one("ca"))),
+});
+
+const failures: Failure[] = [];
+const bots = emails.map((email, i) =>
+  new Bot({
+    name: `player${i + 1}`,
+    email,
+    apiUrl: stack.apiUrl,
+    fetch: stack.fetch,
+    inbox: stack.inbox,
+    onFailure: (failure) => failures.push(failure),
+  })
+);
+// One at a time: each sign-in reads the newest mail to its own address.
+for (const bot of bots) await bot.signIn();
+const { mapVersionId } = await stack.provision(bots.map((bot) => bot.userId));
+// `provision` gives the map to the first account that ever asked. A suite
+// plays several games on one stack, so this game's host takes it over.
+{
+  const db = new DatabaseSync(`${one("data")}/main.db`);
+  try {
+    db.exec("PRAGMA busy_timeout = 10000");
+    db.prepare("UPDATE player_maps SET owner_user_id = ? WHERE id = ?").run(
+      bots[0]!.userId,
+      `map_${mapVersionId}`,
+    );
+  } finally {
+    db.close();
+  }
+}
+const lobby = await openLobby(bots, mapVersionId);
+
+console.log(JSON.stringify({
+  gameId: lobby.gameId,
+  mapVersionId,
+  hidingOrder: lobby.hidingOrder,
+  players: bots.map((bot, i) => ({
+    email: bot.email,
+    userId: bot.userId,
+    teamId: lobby.teamOf[i],
+  })),
+  failures,
+}));
+Deno.exit(0);

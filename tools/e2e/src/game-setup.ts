@@ -1,0 +1,135 @@
+// What a browser suite needs to play a game against the local stack: a started
+// game made by bots (`tools/simbot/src/seed-game.ts`, under Deno) and browser contexts signed in
+// as two of its players. The sign-in uses the api like the app does; only the
+// UI for it (SCR-01) is not built yet, so the page calls the same routes.
+import { execFile } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import type { Page } from "@playwright/test";
+import { e2eEnv } from "./env.ts";
+import { MailpitClient } from "./mailpit.ts";
+
+const run = promisify(execFile);
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+export interface SeededPlayer {
+  email: string;
+  userId: string;
+  teamId: string;
+}
+
+export interface SeededGame {
+  gameId: string;
+  mapVersionId: string;
+  /** Team ids in the order they hide. */
+  hidingOrder: string[];
+  players: SeededPlayer[];
+}
+
+function need(name: string): string {
+  const value = process.env[name];
+  if (value === undefined) throw new Error(`${name} is not set`);
+  return value;
+}
+
+/** A UUIDv7, which the api requires for an `Idempotency-Key`. */
+function uuidv7(): string {
+  const bytes = randomBytes(16);
+  const now = BigInt(Date.now());
+  for (let i = 0; i < 6; i++) {
+    bytes[i] = Number((now >> BigInt(8 * (5 - i))) & 0xffn);
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${
+    hex.slice(16, 20)
+  }-${hex.slice(20)}`;
+}
+
+/** A fresh address: every game of a suite has its own players. */
+export const newEmail = (): string => `${randomUUID()}@jetlag.test`;
+
+/** Two players, one team each, and the room started. */
+export async function seedGame(): Promise<
+  SeededGame & { hider: SeededPlayer; seeker: SeededPlayer }
+> {
+  const env = e2eEnv();
+  const { stdout } = await run("deno", [
+    "run",
+    "--allow-net",
+    "--allow-read",
+    "--allow-write",
+    "--allow-env",
+    "tools/simbot/src/seed-game.ts",
+    "--api",
+    env.apiUrl,
+    "--mailpit",
+    env.mailpitUrl,
+    "--data",
+    need("E2E_DATA_DIR"),
+    "--blobs",
+    need("E2E_BLOB_DIR"),
+    "--ca",
+    need("E2E_TLS_CA"),
+    "--email",
+    newEmail(),
+    "--email",
+    newEmail(),
+  ], { cwd: ROOT, maxBuffer: 10_000_000 });
+  const line = stdout.trim().split("\n").at(-1) ?? "";
+  const seeded = JSON.parse(line) as SeededGame & { failures: unknown[] };
+  if (seeded.failures.length > 0) {
+    throw new Error(`seeding failed: ${JSON.stringify(seeded.failures)}`);
+  }
+  const first = seeded.hidingOrder[0];
+  const hider = seeded.players.find((p) => p.teamId === first);
+  const seeker = seeded.players.find((p) => p.teamId !== first);
+  if (hider === undefined || seeker === undefined) {
+    throw new Error("the first team to hide has no player");
+  }
+  return { ...seeded, hider, seeker };
+}
+
+/**
+ * Signs the page's browser context in by email code, as the sign-in screen
+ * will. The refresh cookie lands in the context, and the app picks it up.
+ */
+export async function signIn(page: Page, email: string): Promise<void> {
+  const env = e2eEnv();
+  const mail = new MailpitClient(env.mailpitUrl);
+  await page.goto(`${env.webUrl}/welcome`);
+  const post = (path: string, body: unknown) =>
+    page.evaluate(
+      async ({ path, body, key }) => {
+        const response = await fetch(path, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "idempotency-key": key,
+            "x-client": "web/e2e (bundle e2e; bridge 1.0; os web; locale en)",
+          },
+          body: JSON.stringify(body),
+        });
+        if (!response.ok) {
+          throw new Error(
+            `${path} ${response.status} ${await response.text()}`,
+          );
+        }
+        return await response.json() as Record<string, unknown>;
+      },
+      { path, body, key: uuidv7() },
+    );
+  const known = await mail.knownIds(email);
+  const started = await post("/v1/auth/email/start", {
+    email,
+    purpose: "signin",
+    locale: "en",
+  });
+  const { code } = await mail.waitForCode(email, { ignore: known });
+  await post("/v1/auth/email/verify", {
+    challengeId: started["challengeId"],
+    code,
+  });
+}

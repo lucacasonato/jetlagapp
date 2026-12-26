@@ -93,7 +93,6 @@ test("every title is a message in the catalog", () => {
       "common.placeholder.param",
       "common.action.reload",
       "common.action.goToGames",
-      "game.shell.exit",
       "a11y.nav.game",
       "error.web.boot.title",
       "error.web.boot.body",

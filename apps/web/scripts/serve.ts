@@ -9,11 +9,14 @@
 //   JETLAG_PORT_OFFSET   moves the port like the stack's (default 0: port 4173)
 //   JETLAG_API_URL       the api to forward to (default https://localhost:8443,
 //                        moved by the offset)
+//   JETLAG_MAPS_DIR      the stack's blob directory. When set, `/_maps/<version>/manifest`
+//                        and `/_maps/file/<key>` serve the published map files from it.
+//                        This stands in for the map access of 05 §4.6.6 (not built yet).
 //
 // It serves https when `.local/tls` has the stack's certificate, because the
 // api only accepts https origins for the refresh cookie.
 import { existsSync, readFileSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import {
   createServer as createHttp,
   type IncomingMessage,
@@ -43,6 +46,8 @@ const target = new URL(
 const ca = existsSync(`${tlsDir}rootCA.pem`)
   ? readFileSync(`${tlsDir}rootCA.pem`)
   : undefined;
+
+const mapsDir = process.env["JETLAG_MAPS_DIR"];
 
 const API_PATHS = ["/v1/", "/healthz", "/readyz", "/internal/dev/"];
 const isApi = (path: string) =>
@@ -135,12 +140,46 @@ function forwardUpgrade(
   upstream.end();
 }
 
+/** The published map files of the stack, for local runs (see `JETLAG_MAPS_DIR`). */
+async function serveMap(
+  path: string,
+  response: import("node:http").ServerResponse,
+): Promise<void> {
+  const notFound = (): void => void response.writeHead(404).end();
+  if (mapsDir === undefined) return notFound();
+  const manifest = /^\/_maps\/(mv_[A-Za-z0-9_-]+)\/manifest$/.exec(path);
+  let file: string | undefined;
+  if (manifest !== null) {
+    const dir = join(mapsDir, "maps", "pm", manifest[1]!);
+    const names = await readdir(dir).catch(() => [] as string[]);
+    const found = names.find((name) => name.endsWith(".manifest.json"));
+    file = found === undefined ? undefined : join(dir, found);
+  } else if (path.startsWith("/_maps/file/")) {
+    const key = normalize(
+      decodeURIComponent(path.slice("/_maps/file/".length)),
+    );
+    if (key.startsWith("maps/") && !key.includes("..")) {
+      file = join(mapsDir, key);
+    }
+  }
+  if (file === undefined) return notFound();
+  try {
+    response.writeHead(200, {
+      "content-type": "application/octet-stream",
+      "cache-control": "no-store",
+    }).end(await readFile(file));
+  } catch {
+    notFound();
+  }
+}
+
 async function handle(
   request: IncomingMessage,
   response: import("node:http").ServerResponse,
 ): Promise<void> {
   const path = new URL(request.url ?? "/", "http://localhost").pathname;
   if (isApi(path)) return forward(request, response);
+  if (path.startsWith("/_maps/")) return serveMap(path, response);
   const file = await fileFor(path);
   if (file === undefined) {
     response.writeHead(404, { "content-type": "text/plain" }).end("not found");

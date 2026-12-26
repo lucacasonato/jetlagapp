@@ -1,0 +1,165 @@
+<!--
+  The game shell (controller, 03 §1.1): four in-game tabs, the role banner and
+  the active strip above the content. It opens the game through the game
+  controller and shares it with the screens below. The third tab is Hand,
+  Questions or Next run by role and phase; until the game has loaded it is the
+  one the route names, else Questions. Leaving the shell never leaves the game.
+-->
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import {
+    ActiveStrip,
+    AppShell,
+    GameContextProvider,
+    type NavItem,
+    RoleBanner,
+    StackHost,
+    ThemeProvider,
+    UiMessagesProvider,
+  } from "@jetlag/ui";
+  import { onMount, type Snippet } from "svelte";
+  import Boundary from "./Boundary.svelte";
+  import { getAppContext } from "./context.ts";
+  import { GameController } from "./controllers/game.ts";
+  import { roomCache } from "./controllers/room-cache.ts";
+  import { GameRuntime, setGameRuntime } from "./game-runtime.ts";
+  import {
+    fill,
+    gameTabs,
+    ref,
+    screenForRoute,
+    type ThirdTab,
+    thirdTabOf,
+  } from "./screens.ts";
+  import GameStateFrame from "../views/GameStateFrame.svelte";
+
+  interface Props {
+    gameId: string;
+    children: Snippet;
+  }
+
+  const { gameId, children }: Props = $props();
+
+  const { app } = getAppContext();
+
+  // The shell is made again for another game (the layout keys it by id).
+  // svelte-ignore state_referenced_locally
+  const runtime = new GameRuntime(
+    new GameController({
+      gameId,
+      loadRoom: () => app.http.api.rooms.get({ roomId: gameId }),
+      cache: roomCache(app.durable, gameId),
+      store: () => app.store(),
+      realtime: () => app.realtime(),
+      stations: app.stations,
+      now: () => app.http.serverClock.now(),
+    }),
+  );
+  setGameRuntime(runtime);
+
+  onMount(() => {
+    void runtime.controller.start();
+    return () => runtime.dispose();
+  });
+
+  const snapshot = $derived(runtime.snapshot);
+  const ready = $derived(snapshot.kind === "ready" ? snapshot : undefined);
+  const screen = $derived(screenForRoute(page.route.id));
+
+  let remembered = $state<ThirdTab>("questions");
+  const named = $derived(thirdTabOf(screen));
+  $effect(() => {
+    if (named !== undefined) remembered = named;
+  });
+  const third = $derived<ThirdTab>(ready?.model.third ?? named ?? remembered);
+  const tabs = $derived(gameTabs(third));
+  const nav = $derived<NavItem[]>(
+    tabs.map((tab) => ({ id: tab.id, icon: tab.icon, label: tab.title })),
+  );
+
+  function open(id: string): void {
+    const tab = tabs.find((candidate) => candidate.id === id);
+    if (tab !== undefined) void goto(fill(tab.path, page.params));
+  }
+
+  function select(id: string): void {
+    // A question opens its card; the other items have no detail yet.
+    const item = ready?.strip.find((candidate) => candidate.id === id);
+    if (item?.kind === "question") {
+      void goto(fill("/games/:gameId/questions/:questionId", {
+        ...page.params,
+        questionId: id,
+      }));
+    }
+  }
+
+  const role = $derived(ready?.model.role);
+  const themeRole = $derived(
+    role === "hider" ? "hider" : role === "seeker" ? "seeker" : "neutral",
+  );
+</script>
+
+{#snippet strip()}
+  {#if ready !== undefined}
+    <RoleBanner
+      role={ready.model.role}
+      phase={ready.model.banner}
+      runIndex={ready.model.run === undefined
+      ? undefined
+      : ready.model.run.index + 1}
+      runCount={ready.model.run?.count}
+      announceEndGame={ready.facts.settings.announceEndGameToSeekers}
+    />
+    <ActiveStrip items={ready.strip} onSelect={select} />
+  {/if}
+{/snippet}
+
+{#snippet content()}
+  <StackHost>
+    <Boundary>
+      {#if snapshot.kind === "loading"}
+        <GameStateFrame state="loading" />
+      {:else if snapshot.kind === "failed"}
+        <GameStateFrame
+          state={snapshot.reason === "network" ? "failed" : "notMember"}
+          onRetry={() => void runtime.controller.start()}
+          onExit={() => void goto("/")}
+        />
+      {:else}
+        {@render children()}
+      {/if}
+    </Boundary>
+  </StackHost>
+{/snippet}
+
+{#snippet shell()}
+  <AppShell
+    {nav}
+    value={screen?.tab}
+    variant="game"
+    chrome={app.chrome}
+    navLabel={ref("a11y.nav.game")}
+    activeStripSlot={ready === undefined ? undefined : strip}
+    {content}
+    onChange={open}
+    onReselect={open}
+  />
+{/snippet}
+
+<ThemeProvider role={themeRole} look={app.look} locale={app.locale} fill>
+  {#if ready === undefined}
+    <UiMessagesProvider>{@render shell()}</UiMessagesProvider>
+  {:else}
+    <GameContextProvider
+      units={ready.facts.settings.units}
+      timeZone={ready.facts.settings.timeZone}
+      size={ready.facts.settings.size}
+      expansion={ready.facts.settings.expansion}
+      mapVersion={ready.facts.mapVersionId}
+      viewerRole={ready.model.role}
+    >
+      <UiMessagesProvider>{@render shell()}</UiMessagesProvider>
+    </GameContextProvider>
+  {/if}
+</ThemeProvider>
