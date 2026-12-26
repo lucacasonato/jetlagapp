@@ -13,7 +13,7 @@ import type {
 
 interface Row {
   fingerprint: string;
-  expires_at: string | null;
+  expires_at: string;
   pending_until: string;
   result_json: string | null;
 }
@@ -33,7 +33,7 @@ export class SqliteIdempotencyStore implements IdempotencyStore {
          FROM idempotency_keys WHERE scope = ? AND key = ?`,
       ).get(input.scope, input.key) as Row | undefined;
       if (row !== undefined) {
-        const expired = row.expires_at !== null && row.expires_at <= now;
+        const expired = row.expires_at <= now;
         const abandoned = row.result_json === null && row.pending_until <= now;
         if (!expired && !abandoned) {
           if (row.fingerprint !== input.fingerprint) {
@@ -53,7 +53,7 @@ export class SqliteIdempotencyStore implements IdempotencyStore {
         input.scope,
         input.key,
         input.fingerprint,
-        input.expiresAt === null ? null : instantToDb(input.expiresAt),
+        instantToDb(input.expiresAt),
         instantToDb(input.pendingUntil),
       );
       return { state: "new" };
@@ -82,7 +82,7 @@ export class SqliteIdempotencyStore implements IdempotencyStore {
     const at = instantToDb(now);
     const result = this.#db.prepare(
       `DELETE FROM idempotency_keys
-       WHERE (expires_at IS NOT NULL AND expires_at <= ?1)
+       WHERE (expires_at <= ?1)
           OR (result_json IS NULL AND pending_until <= ?1)`,
     ).run(at);
     return Number(result.changes);

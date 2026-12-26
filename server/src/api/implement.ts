@@ -117,7 +117,8 @@ const idempotencyMiddleware = base.middleware(
     const key = http.idempotencyKey;
     if (key === null) throw problem("idempotency.key_missing");
     if (!UUID_V7.test(key)) throw problem("idempotency.key_invalid");
-    // The handler keeps the answer itself (game intents: `intent_results`).
+    // The handler keeps the answer itself (game intents and the feed's
+    // writes: `intent_results`).
     if (meta.ownIdempotency === true) return await next();
 
     const now = services.clock.now();
@@ -128,9 +129,7 @@ const idempotencyMiddleware = base.middleware(
       key,
       fingerprint: http.fingerprint,
       now,
-      // TODO(SEC-01c): the feed's routes on a game are kept with no expiry
-      // and nothing sweeps them. Their intents are answered by `intent_results`.
-      expiresAt: meta.policy?.kind === "game" ? null : now.add(RESULT_TTL),
+      expiresAt: now.add(RESULT_TTL),
       pendingUntil: now.add(PENDING_TTL),
     });
 

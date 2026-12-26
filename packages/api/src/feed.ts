@@ -229,6 +229,7 @@ export const feedRoutes = {
     summary: "Send a message",
     tags,
     policy: gameMember,
+    ownIdempotency: true,
     input: z.object({
       gameId,
       channel: zChannelId,
@@ -272,6 +273,7 @@ export const feedRoutes = {
       "Edit a text message, or the caption of a media message, within five minutes",
     tags,
     policy: gameMember,
+    ownIdempotency: true,
     input: z.object({
       gameId,
       messageId: zMessageId,
@@ -301,6 +303,7 @@ export const feedRoutes = {
     summary: "Delete a message. The log keeps it, viewers see it as deleted.",
     tags,
     policy: gameMember,
+    ownIdempotency: true,
     input: z.object({ gameId, messageId: zMessageId }),
     output: zFeedReceipt,
     errors: problemErrors(
@@ -316,6 +319,7 @@ export const feedRoutes = {
     summary: "Set whether this member reacts to a message with an emoji",
     tags,
     policy: gameMember,
+    ownIdempotency: true,
     input: z.object({
       gameId,
       messageId: zMessageId,
@@ -339,6 +343,7 @@ export const feedRoutes = {
     summary: "Mark a channel as read up to a message",
     tags,
     policy: gameMember,
+    ownIdempotency: true,
     input: z.object({ gameId, channel: zChannelId, upTo: zMessageId }),
     output: zFeedReceipt,
     errors: problemErrors(
@@ -353,6 +358,7 @@ export const feedRoutes = {
     summary: "Mark a voice message as played by this member",
     tags,
     policy: gameMember,
+    ownIdempotency: true,
     input: z.object({ gameId, messageId: zMessageId }),
     output: zFeedReceipt,
     errors: problemErrors(

@@ -568,7 +568,7 @@ Deno.test("crashes are 500 server.internal, hide details and can be retried", as
   assertEquals(h.calls.count, 2);
 });
 
-Deno.test("results expire after 24 hours, game intents never", async () => {
+Deno.test("every stored result expires after 24 hours, on game routes too", async () => {
   const h = createHarness();
   const hider = verifiedUser("hider");
   const u = verifiedUser("u1");
@@ -591,10 +591,10 @@ Deno.test("results expire after 24 hours, game intents never", async () => {
   const again = await thing();
   assertEquals(again.headers.get("idempotency-replayed"), null);
   await again.body?.cancel();
-  const replayed = await intent();
-  assertEquals(replayed.headers.get("idempotency-replayed"), "true");
-  await replayed.body?.cancel();
-  assertEquals(h.calls.count, 3);
+  const again2 = await intent();
+  assertEquals(again2.headers.get("idempotency-replayed"), null);
+  await again2.body?.cancel();
+  assertEquals(h.calls.count, 4);
 });
 
 Deno.test("a request that is still running blocks a retry with 409", async () => {
@@ -622,7 +622,7 @@ Deno.test("a request that is still running blocks a retry with 409", async () =>
     key: key(88),
     fingerprint: await fingerprintOf(),
     now,
-    expiresAt: null,
+    expiresAt: now.add({ hours: 24 }),
     pendingUntil: now.add({ minutes: 2 }),
   });
   const res = await h.call("POST", "/v1/test/things", {

@@ -1,5 +1,7 @@
-import { assertEquals } from "@std/assert";
-import { openStorage } from "../db/open.ts";
+import { assert, assertEquals, assertThrows } from "@std/assert";
+import { migrate } from "../db/migrate.ts";
+import { ephemeralMigrations } from "../db/migrations.ts";
+import { openDatabase, openStorage } from "../db/open.ts";
 import type { BeginInput } from "./idempotency.ts";
 import { SqliteIdempotencyStore } from "./idempotency-sqlite.ts";
 
@@ -101,20 +103,52 @@ Deno.test("purge removes expired results and abandoned reservations only", async
   // Expires in 24 h.
   await store.begin(input({ key: "old" }));
   await store.complete("usr_a", "old", OK);
-  // Kept for good (game intents).
-  await store.begin(input({ key: "forever", expiresAt: null }));
-  await store.complete("usr_a", "forever", OK);
+  // Expires in 48 h.
+  await store.begin(input({ key: "later", expiresAt: T0.add(hours(48)) }));
+  await store.complete("usr_a", "later", OK);
   // Never completed.
   await store.begin(input({ key: "abandoned" }));
   // Still running at the purge.
   await store.begin(
-    input({ key: "running", expiresAt: null, pendingUntil: T0.add(hours(30)) }),
+    input({
+      key: "running",
+      expiresAt: T0.add(hours(48)),
+      pendingUntil: T0.add(hours(30)),
+    }),
   );
   assertEquals(store.purge(T0.add(hours(1))), 1);
   assertEquals(store.purge(T0.add(hours(25))), 1);
   const left = storage.ephemeral.prepare(
     "SELECT key FROM idempotency_keys ORDER BY key",
   ).all() as { key: string }[];
-  assertEquals(left.map((r) => r.key), ["forever", "running"]);
+  assertEquals(left.map((r) => r.key), ["later", "running"]);
+  // Nothing is kept for good: the store takes no row without an expiry.
+  assertThrows(() =>
+    storage.ephemeral.prepare(
+      `INSERT INTO idempotency_keys (scope, key, fingerprint, expires_at, pending_until)
+       VALUES ('usr_a', 'x', 'fp', NULL, '2026-12-23T10:02:00.000Z')`,
+    ).run()
+  );
   storage.close();
+});
+
+Deno.test("migration 0005 gives rows stored with no expiry a 24 hour one", () => {
+  const db = openDatabase(":memory:");
+  migrate(db, ephemeralMigrations.slice(0, 4));
+  const insert = db.prepare(
+    `INSERT INTO idempotency_keys
+       (scope, key, fingerprint, expires_at, pending_until, result_json)
+     VALUES (?, ?, 'fp', ?, '2026-12-23T10:02:00.000Z', '{}')`,
+  );
+  insert.run("usr_a", "forever", null);
+  insert.run("usr_a", "dated", "2026-12-24T10:00:00.000Z");
+  migrate(db, ephemeralMigrations);
+  const rows = db.prepare(
+    "SELECT key, expires_at FROM idempotency_keys ORDER BY key",
+  ).all() as { key: string; expires_at: string }[];
+  assertEquals(rows.map((r) => r.key), ["dated", "forever"]);
+  assertEquals(rows[0]!.expires_at, "2026-12-24T10:00:00.000Z");
+  // 24 hours from the migration run, in the stored format.
+  assert(/^20\d\d-\d\d-\d\dT[\d:.]+Z$/.test(rows[1]!.expires_at));
+  db.close();
 });

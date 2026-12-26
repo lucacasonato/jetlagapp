@@ -23,6 +23,7 @@ import {
 } from "@jetlag/rules";
 import { systemClock } from "@jetlag/time";
 import type { Authenticator } from "../api/context.ts";
+import { MemoryIdempotencyStore } from "../api/idempotency.ts";
 import type { Storage } from "../db/mod.ts";
 import { FakeS3Server } from "../drivers/s3-testing.ts";
 import { S3ObjectStorage } from "../drivers/s3.ts";
@@ -133,6 +134,8 @@ export interface FeedHarness {
   media: MediaService;
   mediaStore: MediaStore;
   feed: FeedService;
+  /** The shared idempotency store of the app. Feed writes must not use it. */
+  idempotency: MemoryIdempotencyStore;
   verifier: FakeVerifier;
   app: App;
   /** Starts the game: team A hides in run 1. */
@@ -150,6 +153,18 @@ export interface FeedHarness {
     path: string,
     body?: unknown,
   ): Promise<{ status: number; body: Json; text: string }>;
+  /** A write as `name` under a chosen `Idempotency-Key`, to repeat it. */
+  send(
+    name: string,
+    method: string,
+    path: string,
+    key: string,
+    body?: unknown,
+  ): Promise<
+    { status: number; body: Json; text: string; replayed: boolean }
+  >;
+  /** A fresh `Idempotency-Key`. */
+  nextKey(): string;
   /** The messages of a channel as `name` sees them. */
   history(name: string, channel: string): Promise<MessageView[]>;
   /** Posts text and returns the message id. */
@@ -216,6 +231,7 @@ export async function feedHarness(): Promise<FeedHarness> {
     media: { service: media, store: mediaStore },
   });
 
+  const idempotency = new MemoryIdempotencyStore();
   const authenticator: Authenticator = {
     async authenticate(request) {
       const token = request.headers.get("authorization")?.slice(7);
@@ -236,7 +252,7 @@ export async function feedHarness(): Promise<FeedHarness> {
   const app = createApp({
     logger: new Logger({ clock: sim.clock, sink: () => {} }),
     realtime: { gateway, catchup },
-    api: { clock: sim.clock, authenticator, media, feed },
+    api: { clock: sim.clock, authenticator, media, feed, idempotency },
   });
 
   let intents = 0;
@@ -248,6 +264,7 @@ export async function feedHarness(): Promise<FeedHarness> {
     media,
     mediaStore,
     feed,
+    idempotency,
     verifier,
     app,
     async start() {
@@ -280,7 +297,39 @@ export async function feedHarness(): Promise<FeedHarness> {
       });
       if (!result.ok) throw new Error(result.error.code);
     },
+    async send(name, method, path, key, body) {
+      const headers = new Headers({
+        authorization: `Bearer tok-${name}`,
+        "idempotency-key": key,
+      });
+      if (body !== undefined) headers.set("content-type", "application/json");
+      const response = await app.handler(
+        new Request(`http://localhost${path}`, {
+          method,
+          headers,
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+      );
+      const text = await response.text();
+      return {
+        status: response.status,
+        text,
+        body: text === "" ? undefined : JSON.parse(text),
+        replayed: response.headers.get("idempotency-replayed") === "true",
+      };
+    },
+    nextKey,
     async call(name, method, path, body) {
+      if (name !== null && method !== "GET") {
+        const { replayed: _, ...res } = await h.send(
+          name,
+          method,
+          path,
+          nextKey(),
+          body,
+        );
+        return res;
+      }
       const headers = new Headers();
       if (name !== null) headers.set("authorization", `Bearer tok-${name}`);
       if (method !== "GET") headers.set("idempotency-key", nextKey());

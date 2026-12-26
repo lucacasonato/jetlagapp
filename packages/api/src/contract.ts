@@ -31,8 +31,8 @@ export type RouteMeta = {
   noIdempotency?: boolean;
   /**
    * The route needs an `Idempotency-Key` but does not use the shared store:
-   * its handler keeps the durable answer itself and replays it. Game intents,
-   * whose results live in `intent_results`.
+   * its handler keeps the durable answer itself and replays it. Game intents
+   * and the feed's writes, whose results live in `intent_results`.
    */
   ownIdempotency?: boolean;
   maxBodyBytes?: number;

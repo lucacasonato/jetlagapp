@@ -14,6 +14,7 @@ function parts(context: ApiContext): {
   userId: string;
   key: string;
   feed: FeedService;
+  onReplay: () => void;
 } {
   const { principal, services, http } = context;
   if (principal?.kind !== "user") throw problem("server.internal");
@@ -23,6 +24,10 @@ function parts(context: ApiContext): {
     userId: principal.userId,
     key: http.idempotencyKey ?? "",
     feed: services.feed,
+    // The game's own record answered: say so, as the shared store would.
+    onReplay: () => {
+      context.state.replayed = true;
+    },
   };
 }
 
@@ -40,7 +45,7 @@ export const feedRouter = {
     });
   }),
   post: os.games.feed.post.handler(({ input, context }) => {
-    const { userId, key, feed } = parts(context);
+    const { userId, key, feed, onReplay } = parts(context);
     const { body } = input;
     return feed.post(userId, input.gameId, key, {
       channel: input.channel,
@@ -60,18 +65,25 @@ export const feedRouter = {
       replyTo: input.replyTo,
       mentions: input.mentions,
       overrideSoftBlock: input.overrideSoftBlock,
-    });
+    }, onReplay);
   }),
   edit: os.games.feed.edit.handler(({ input, context }) => {
-    const { userId, key, feed } = parts(context);
-    return feed.edit(userId, input.gameId, key, input.messageId, input.text);
+    const { userId, key, feed, onReplay } = parts(context);
+    return feed.edit(
+      userId,
+      input.gameId,
+      key,
+      input.messageId,
+      input.text,
+      onReplay,
+    );
   }),
   delete: os.games.feed.delete.handler(({ input, context }) => {
-    const { userId, key, feed } = parts(context);
-    return feed.delete(userId, input.gameId, key, input.messageId);
+    const { userId, key, feed, onReplay } = parts(context);
+    return feed.delete(userId, input.gameId, key, input.messageId, onReplay);
   }),
   react: os.games.feed.react.handler(({ input, context }) => {
-    const { userId, key, feed } = parts(context);
+    const { userId, key, feed, onReplay } = parts(context);
     return feed.react(
       userId,
       input.gameId,
@@ -79,14 +91,28 @@ export const feedRouter = {
       input.messageId,
       input.emoji,
       input.active,
+      onReplay,
     );
   }),
   read: os.games.feed.read.handler(({ input, context }) => {
-    const { userId, key, feed } = parts(context);
-    return feed.markRead(userId, input.gameId, key, input.channel, input.upTo);
+    const { userId, key, feed, onReplay } = parts(context);
+    return feed.markRead(
+      userId,
+      input.gameId,
+      key,
+      input.channel,
+      input.upTo,
+      onReplay,
+    );
   }),
   played: os.games.feed.played.handler(({ input, context }) => {
-    const { userId, key, feed } = parts(context);
-    return feed.markPlayed(userId, input.gameId, key, input.messageId);
+    const { userId, key, feed, onReplay } = parts(context);
+    return feed.markPlayed(
+      userId,
+      input.gameId,
+      key,
+      input.messageId,
+      onReplay,
+    );
   }),
 };
