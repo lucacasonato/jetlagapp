@@ -66,9 +66,9 @@ screen at a time, so a push first copies the screen it covers
 shows that copy (a ghost: inert, hidden from assistive technology, scroll
 position kept) below the top screen while it is swiped or slides out. The ghost
 is shifted 30% and dimmed like a covered screen. It is a static copy: canvases
-(the map) and form values are not in it. `safeBottom` (default off): no tab bar sits below the stack
-(the screens outside both shells), so each screen pads its body by the bottom
-inset.
+(the map) and form values are not in it. `safeBottom` (default off): no tab bar
+sits below the stack (the screens outside both shells), so each screen pads its
+body by the bottom inset.
 
 `StackScreen`: `id`, `title`, `subtitle`, `presentation` (`push`, `modal`,
 `sheet`, `fullScreen`), `onBack`, `backBehaviour` (`default` | `confirm`),
