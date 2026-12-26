@@ -174,7 +174,6 @@
     );
     background: var(--wp-sys-status-offline-container);
     color: var(--wp-sys-status-offline-fg);
-    border-block-end: var(--wp-border-frame-chip) solid currentColor;
   }
 
   /* The button is the banner's own text colour, so it reads on every tone,

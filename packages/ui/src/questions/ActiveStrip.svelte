@@ -196,11 +196,11 @@
   }
 
   .item[data-urgent] {
-    border: var(--wp-sys-border-frame-card) solid var(--wp-sys-status-danger-fg);
+    border: var(--wp-border-frame-card) solid var(--wp-sys-status-danger-fg);
   }
 
   .item[data-undelivered] {
-    border: var(--wp-sys-border-frame-card) solid var(--wp-sys-status-pending-urgent-outline);
+    border: var(--wp-border-frame-card) solid var(--wp-sys-status-pending-urgent-outline);
   }
 
   .body {

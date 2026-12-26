@@ -445,7 +445,7 @@
     --frame: var(--wp-sys-border-strong);
     position: relative;
     box-sizing: border-box;
-    border: var(--wp-sys-border-frame-card) solid var(--frame);
+    border: var(--wp-border-frame-card) solid var(--frame);
     border-radius: var(--wp-shape-badge-outer-radius);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
@@ -579,7 +579,7 @@
     align-self: flex-end;
     margin-block-start: calc(var(--wp-space-200) * -1);
     padding: var(--wp-space-100) var(--wp-space-300);
-    border: var(--wp-sys-border-frame-card) solid currentColor;
+    border: var(--wp-border-frame-card) solid currentColor;
     border-radius: var(--wp-shape-banner-radius);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-status-success-fg);

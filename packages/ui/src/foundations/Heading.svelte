@@ -15,7 +15,7 @@
     id?: string;
   }
 
-  const { msg, level, tone = "primary", balance = false, id }: Props = $props();
+  const { msg, level, tone = "primary", balance = true, id }: Props = $props();
 </script>
 
 <Text

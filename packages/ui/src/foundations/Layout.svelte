@@ -56,8 +56,14 @@
   .layout {
     box-sizing: border-box;
     min-inline-size: 0;
-    padding-inline: var(--wp-layout-pi, 0);
-    padding-block: var(--wp-layout-pb, 0);
+    /* Own defaults, so a Stack inside a padded Stack does not inherit its
+       padding, gap or columns. The inline style of a set prop wins. */
+    --wp-layout-pi: 0px;
+    --wp-layout-pb: 0px;
+    --wp-layout-gap: 0px;
+    --wp-layout-columns: 1;
+    padding-inline: var(--wp-layout-pi);
+    padding-block: var(--wp-layout-pb);
   }
 
   ul.layout,
@@ -73,7 +79,7 @@
   [data-display="stack"],
   [data-display="inline"] {
     display: flex;
-    gap: var(--wp-layout-gap, 0);
+    gap: var(--wp-layout-gap);
   }
 
   [data-display="stack"] {
@@ -90,15 +96,15 @@
 
   [data-display="grid"] {
     display: grid;
-    grid-template-columns: repeat(var(--wp-layout-columns, 1), minmax(0, 1fr));
-    gap: var(--wp-layout-gap, 0);
+    grid-template-columns: repeat(var(--wp-layout-columns), minmax(0, 1fr));
+    gap: var(--wp-layout-gap);
   }
 
   /* At most `columns` columns, each at least the minimum wide. */
   [data-display="grid"][data-min-column] {
     --wp-layout-share: calc(
-      (100% - (var(--wp-layout-columns, 1) - 1) * var(--wp-layout-gap, 0px)) /
-        var(--wp-layout-columns, 1)
+      (100% - (var(--wp-layout-columns) - 1) * var(--wp-layout-gap)) /
+        var(--wp-layout-columns)
     );
     grid-template-columns: repeat(
       auto-fill,

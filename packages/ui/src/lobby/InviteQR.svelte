@@ -84,7 +84,7 @@
       {#if code !== undefined}
         <div>
           <span class="row"><Text msg={{ key: "lobby.invite.code" }} role="caption" tone="secondary" /></span>
-          <span class="row"><Text msg={userText(code)} role="timerM" numeric /></span>
+          <span class="row code-text"><Text msg={userText(code)} role="timerM" numeric /></span>
         </div>
       {/if}
       <div>
@@ -120,7 +120,7 @@
     flex-direction: column;
     box-sizing: border-box;
     max-inline-size: 28rem;
-    border: var(--wp-sys-border-frame-card) solid var(--wp-sys-surface-badge-field);
+    border: var(--wp-border-frame-card) solid var(--wp-sys-surface-inverse);
     border-radius: var(--wp-radius-card);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
@@ -129,8 +129,10 @@
 
   .head {
     padding: var(--wp-space-300) var(--wp-space-400);
-    background: var(--wp-sys-surface-badge-field);
-    color: var(--wp-sys-surface-badge-frame);
+    /* The inverse pair, not the badge field: on a dark sheet the field is
+       the sheet colour and the band would disappear. */
+    background: var(--wp-sys-surface-inverse);
+    color: var(--wp-sys-text-inverse);
   }
 
   /* The tear line between the stub and the code. */
@@ -140,6 +142,9 @@
     align-items: center;
     gap: var(--wp-space-400);
     padding: var(--wp-space-400);
+  }
+
+  .body:not(:last-child) {
     border-block-end: var(--wp-border-frame-chip) dashed var(--wp-sys-border-default);
   }
 
@@ -201,8 +206,17 @@
     display: block;
   }
 
-  .url {
+  /* The link may break anywhere, and Text must not undo that: with its own
+     `break-word` the link's full length becomes the card's narrowest width,
+     which pushed the card past a phone screen. */
+  .url,
+  .url :global(.text) {
     overflow-wrap: anywhere;
+  }
+
+  /* The join code is read out: it stays on one line. */
+  .code-text :global(.text) {
+    white-space: nowrap;
   }
 
   .foot {

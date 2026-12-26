@@ -84,7 +84,7 @@
 <style>
   .tile {
     box-sizing: border-box;
-    border: var(--wp-sys-border-frame-card) solid var(--wp-sys-border-strong);
+    border: var(--wp-border-frame-card) solid var(--wp-sys-border-strong);
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);

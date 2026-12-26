@@ -88,7 +88,9 @@
     gap: var(--wp-space-100);
     padding-block: var(--wp-space-050);
     padding-inline: var(--wp-space-200);
-    border: var(--wp-border-frame-chip) solid var(--wp-sys-provenance-computed-frame);
+    /* A 1 px edge: solid when computed, dashed when asserted. The line style
+       carries the meaning; a heavier frame only adds noise inside a card. */
+    border: var(--wp-border-outline) solid var(--wp-sys-provenance-computed-frame);
     border-radius: var(--wp-radius-sm);
     color: var(--wp-sys-text-primary);
   }

@@ -204,6 +204,7 @@
   <section
     class="unassigned"
     data-over={over === null || undefined}
+    data-editable={editable || undefined}
     aria-labelledby="{uid}-unassigned"
     ondragover={(event) => allow(event, null)}
     ondragleave={() => (over = undefined)}
@@ -253,23 +254,24 @@
   .unassigned {
     display: flex;
     flex-direction: column;
-    gap: var(--wp-space-100);
-    min-inline-size: 0;
-    padding: var(--wp-space-200) var(--wp-space-400) var(--wp-space-100);
-    border: 1px solid var(--wp-sys-border-subtle);
+    gap: var(--wp-space-200);
+    padding: var(--wp-space-300);
+    /* Cards inside a section: a tonal fill and no frame, as grouped insets
+       on iOS and filled cards on Android. The frame is for the drop target. */
+    border: var(--wp-border-frame-chip) solid transparent;
     border-radius: var(--wp-radius-lg);
-    background: var(--wp-sys-surface-raised);
+    background: var(--wp-sys-surface-sunken);
   }
 
-  .unassigned {
-    border-color: transparent;
-    background: var(--wp-sys-surface-sunken);
+  /* Only an editable board has somewhere to drop, so only it shows the edge. */
+  .unassigned[data-editable] {
+    border-style: dashed;
+    border-color: var(--wp-sys-border-default);
   }
 
   .team[data-over],
   .unassigned[data-over] {
-    border-color: var(--wp-accent);
-    border-style: dashed;
+    border: var(--wp-border-frame-chip) solid var(--wp-accent);
     background: var(--wp-accent-container);
   }
 

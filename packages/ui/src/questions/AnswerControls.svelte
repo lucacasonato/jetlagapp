@@ -208,7 +208,7 @@
     gap: var(--wp-space-300);
     box-sizing: border-box;
     padding: var(--wp-space-400);
-    border: var(--wp-sys-border-frame-card) solid var(--wp-sys-border-strong);
+    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-strong);
     border-radius: var(--wp-shape-badge-outer-radius);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);

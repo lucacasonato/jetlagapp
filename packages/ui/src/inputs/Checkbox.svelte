@@ -222,25 +222,28 @@
     box-shadow: 0 0 0 calc(var(--wp-focus-offset) + var(--wp-focus-halo-width)) var(--wp-sys-focus-halo);
   }
 
+  /* Disabled reads as dimmed, not as gone: the disabled text token is too
+     faint on dark surfaces, so the secondary colour is dimmed instead. */
   .row[data-disabled] {
     cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .row[data-disabled] .text :global(.text) {
-    color: var(--wp-sys-text-disabled);
+    color: var(--wp-sys-text-secondary);
   }
 
   .row[data-disabled] .box,
   .row[data-disabled] .native:checked ~ .box,
   .row[data-disabled] .native:indeterminate ~ .box {
-    border-color: var(--wp-sys-text-disabled);
+    border-color: var(--wp-sys-text-secondary);
     background: transparent;
-    color: var(--wp-sys-text-disabled);
+    color: var(--wp-sys-text-secondary);
   }
 
   .row[data-disabled] .native:checked ~ .box,
   .row[data-disabled] .native:indeterminate ~ .box {
-    background: var(--wp-sys-text-disabled);
+    background: var(--wp-sys-text-secondary);
     color: var(--wp-sys-surface-raised);
   }
 
@@ -248,6 +251,6 @@
   .row[data-disabled][data-list] .native:indeterminate ~ .box {
     background: transparent;
     border-color: transparent;
-    color: var(--wp-sys-text-disabled);
+    color: var(--wp-sys-text-secondary);
   }
 </style>

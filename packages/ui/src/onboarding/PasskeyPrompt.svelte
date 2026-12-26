@@ -100,7 +100,9 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--wp-space-300);
+    inline-size: 100%;
     max-inline-size: 28rem;
+    container-type: inline-size;
   }
 
   .icon {
@@ -112,5 +114,16 @@
     display: inline-flex;
     flex-wrap: wrap;
     gap: var(--wp-space-200);
+  }
+
+  /* On a phone the buttons fill the width, one under the other. The prompt
+     is 28rem wide at most, so anything narrower is a phone. */
+  @container (width < 28rem) {
+    .actions {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      align-self: stretch;
+    }
   }
 </style>
