@@ -83,6 +83,16 @@ export const SCREENS: readonly Screen[] = [
     parent: "/",
   },
   {
+    id: "roomNew",
+    path: "/rooms/new",
+    route: "/(app)/rooms/new",
+    context: "app",
+    auth: true,
+    title: ref("rooms.create.title"),
+    tab: "games",
+    parent: "/",
+  },
+  {
     id: "lobby",
     path: "/rooms/:roomId",
     route: "/(app)/rooms/[roomId]",

@@ -96,10 +96,15 @@ function forward(
   }, (answer) => {
     response.writeHead(answer.statusCode ?? 502, answer.headers);
     answer.pipe(response);
+    answer.on("error", () => response.destroy());
   });
+  // A page that navigates away drops its requests, and the api may drop a
+  // reply half way. Neither stops the server.
   upstream.on("error", () => {
-    response.writeHead(502).end();
+    if (response.headersSent) response.destroy();
+    else response.writeHead(502).end();
   });
+  response.on("close", () => upstream.destroy());
   request.pipe(upstream);
 }
 

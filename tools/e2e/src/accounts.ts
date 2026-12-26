@@ -5,9 +5,12 @@
 // makes calls from the spec (a host's room, another player's join) with its
 // access token.
 import { randomBytes } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import type { E2eEnv } from "./env.ts";
-import type { MailpitClient } from "./mailpit.ts";
+import { SimClockClient } from "./clock.ts";
+import { MailpitClient } from "./mailpit.ts";
+import { dataDir } from "./provision.ts";
 
 /** What a web client puts in `X-Client` (05 §4.3). */
 export const WEB_CLIENT = "web/e2e (bundle e2e; bridge 1.0; os web; locale en)";
@@ -179,3 +182,158 @@ export async function signIn(
   }
   return signedIn;
 }
+
+function openDatabase(): DatabaseSync {
+  const db = new DatabaseSync(`${dataDir()}/main.db`);
+  db.exec("PRAGMA busy_timeout = 10000;");
+  return db;
+}
+
+/** The base game, and optionally the expansion. */
+export function grantProducts(
+  userId: string,
+  products: readonly ("base" | "exp1")[] = ["base"],
+  at = "2026-12-01T00:00:00.000Z",
+): void {
+  const db = openDatabase();
+  try {
+    for (const product of products) {
+      db.prepare(
+        `INSERT INTO entitlements (user_id, product_id, source, granted_at)
+         VALUES (?, ?, 'admin', ?) ON CONFLICT (user_id, product_id) DO NOTHING`,
+      ).run(userId, product, at);
+    }
+  } finally {
+    db.close();
+  }
+}
+
+export interface MapSeed {
+  id: string;
+  title: string;
+  stations: number;
+  /** `null`: not published. */
+  published: {
+    number: number;
+    at: string;
+    lifecycle?: "current" | "deprecated";
+  } | null;
+  visibility?: "private" | "public";
+  recommendedSize?: "S" | "M" | "L";
+}
+
+/** Maps owned by `ownerId`, with a content-addressed version each. */
+export function seedMaps(
+  ownerId: string,
+  maps: readonly MapSeed[],
+): Map<string, string> {
+  const db = openDatabase();
+  const versions = new Map<string, string>();
+  try {
+    for (const map of maps) {
+      db.prepare(
+        `INSERT OR IGNORE INTO player_maps
+           (id, owner_user_id, title, visibility, recommended_size, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')`,
+      ).run(
+        map.id,
+        ownerId,
+        map.title,
+        map.visibility ?? "private",
+        map.recommendedSize ?? null,
+      );
+      if (map.published === null) continue;
+      const id = `mv_${
+        Buffer.from(`${map.id}:${map.published.number}`).toString("hex").padEnd(
+          64,
+          "0",
+        )
+          .slice(0, 64)
+      }`;
+      versions.set(map.id, id);
+      const facts = {
+        report: {
+          entries: [],
+          errors: 0,
+          warnings: 0,
+          infos: 0,
+          blocksPublishing: false,
+        },
+        questionAvailability: {},
+        stats: {
+          stationCount: map.stations,
+          areaM2: 1_000_000,
+          featureCounts: {},
+        },
+        gameDataBytes: 1000,
+      };
+      db.prepare(
+        `INSERT OR IGNORE INTO player_map_versions
+           (id, map_id, version, definition_json, status, lifecycle, published_at, facts_json)
+         VALUES (?, ?, ?, '{}', 'ready', ?, ?, ?)`,
+      ).run(
+        id,
+        map.id,
+        map.published.number,
+        map.published.lifecycle ?? "current",
+        map.published.at,
+        JSON.stringify(facts),
+      );
+    }
+  } finally {
+    db.close();
+  }
+  return versions;
+}
+
+/**
+ * Everything a room-creation spec starts from: an account with the base game
+ * (and the expansion if asked) and some maps. The sim clock stands still, so
+ * the api's sign-in rate window never empties by itself: each sign-in moves it
+ * on.
+ */
+export async function signInWithMaps(
+  context: BrowserContext,
+  env: E2eEnv,
+  options: {
+    products?: readonly ("base" | "exp1")[];
+    maps?: readonly MapSeed[];
+  } = {},
+): Promise<Session & { versions: Map<string, string> }> {
+  await new SimClockClient(env.apiUrl).advance("PT2M");
+  const session = await signIn(
+    context,
+    env,
+    new MailpitClient(env.mailpitUrl),
+    "Host",
+  );
+  const userId = session.account.userId;
+  grantProducts(userId, options.products ?? ["base"]);
+  const prefix = userId.replace(/[^a-z0-9]/gi, "").slice(0, 12);
+  const maps = (options.maps ?? DEFAULT_MAPS).map((map) => ({
+    ...map,
+    id: `${map.id}_${prefix}`,
+  }));
+  return Object.assign(session, { versions: seedMaps(userId, maps) });
+}
+
+export const DEFAULT_MAPS: readonly MapSeed[] = [
+  {
+    id: "map_zurich",
+    title: "Zurich",
+    stations: 312,
+    published: { number: 3, at: "2026-12-12T10:00:00.000Z" },
+  },
+  {
+    id: "map_lausanne",
+    title: "Lausanne",
+    stations: 60,
+    published: { number: 1, at: "2026-12-05T10:00:00.000Z" },
+  },
+  {
+    id: "map_draft",
+    title: "Harbour draft",
+    stations: 0,
+    published: null,
+  },
+];
