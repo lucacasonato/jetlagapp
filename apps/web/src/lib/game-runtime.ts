@@ -1,27 +1,28 @@
 // Makes a game controller reactive and shares it with the screens of the game
 // shell. The snapshot is replaced as a whole on every change. Screens read
 // `snapshot` and call the controller's actions; views get neither.
+//
+// The snapshot is read straight from the controller and only the "it changed"
+// signal is reactive. A store that set its value when first read would change
+// state while a template or a derived value is being computed, which Svelte
+// refuses (`state_unsafe_mutation`), and the shell would fail to render.
 import { getContext, setContext } from "svelte";
-import { fromStore, readable } from "svelte/store";
+import { createSubscriber } from "svelte/reactivity";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
 
 export class GameRuntime {
   readonly controller: GameController;
-  readonly #current: { readonly current: GameSnapshot };
+  readonly #follow: () => void;
 
   constructor(controller: GameController) {
     this.controller = controller;
-    this.#current = fromStore(
-      readable(controller.snapshot(), (set) => {
-        set(controller.snapshot());
-        return controller.onChange(() => set(controller.snapshot()));
-      }),
-    );
+    this.#follow = createSubscriber((update) => controller.onChange(update));
   }
 
   /** The game as it is now. Reading it in a template or an effect follows it. */
   get snapshot(): GameSnapshot {
-    return this.#current.current;
+    this.#follow();
+    return this.controller.snapshot();
   }
 
   dispose(): void {
