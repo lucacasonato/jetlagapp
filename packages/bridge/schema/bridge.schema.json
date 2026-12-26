@@ -312,6 +312,10 @@
         },
         "until": {
           "$ref": "#/$defs/InstantString"
+        },
+        "clockOffset": {
+          "description": "Server time minus device time, as last measured. Added to each fix's capture time.",
+          "$ref": "#/$defs/DurationString"
         }
       },
       "required": [
@@ -341,6 +345,10 @@
         },
         "until": {
           "$ref": "#/$defs/InstantString"
+        },
+        "clockOffset": {
+          "description": "Server time minus device time, as last measured. Added to each fix's capture time.",
+          "$ref": "#/$defs/DurationString"
         }
       },
       "additionalProperties": false
@@ -386,6 +394,16 @@
       ],
       "additionalProperties": false
     },
+    "LocationStopReason": {
+      "type": "string",
+      "enum": [
+        "user",
+        "until",
+        "server",
+        "rejected",
+        "stopped"
+      ]
+    },
     "LocationSessionStatus": {
       "type": "object",
       "properties": {
@@ -397,6 +415,9 @@
             "paused",
             "stopped"
           ]
+        },
+        "reason": {
+          "$ref": "#/$defs/LocationStopReason"
         },
         "profile": {
           "anyOf": [
@@ -2586,6 +2607,12 @@
       "capability": "location.fix.v1",
       "payload": {
         "$ref": "#/$defs/Fix"
+      }
+    },
+    "location.status": {
+      "capability": "location.status.v1",
+      "payload": {
+        "$ref": "#/$defs/LocationSessionStatus"
       }
     },
     "courier.delivered": {

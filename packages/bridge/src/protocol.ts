@@ -347,6 +347,11 @@ export interface EventDef {
 /** Events delivered through each group's `addListener`. */
 export const BRIDGE_EVENTS = {
   "location.fix": { capability: "location.fix.v1", payload: s.Fix },
+  // The native session changed state without the web layer asking.
+  "location.status": {
+    capability: "location.status.v1",
+    payload: s.LocationSessionStatus,
+  },
   "courier.delivered": {
     capability: "courier.v1",
     payload: s.CourierDelivered,

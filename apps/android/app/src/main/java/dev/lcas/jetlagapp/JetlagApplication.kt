@@ -1,6 +1,7 @@
 package dev.lcas.jetlagapp
 
 import android.app.Application
+import dev.lcas.jetlagapp.bridge.location.AppForeground
 import dev.lcas.jetlagapp.diagnostics.CrashReporter
 import dev.lcas.jetlagapp.diagnostics.SessionEnds
 
@@ -12,5 +13,6 @@ class JetlagApplication : Application() {
         CrashReporter.install(this)
         // How the previous session ended, for `diagnostics.lastSessionEnd`.
         SessionEnds.start(this)
+        registerActivityLifecycleCallbacks(AppForeground)
     }
 }

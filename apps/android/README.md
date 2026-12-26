@@ -123,6 +123,58 @@ _Draft for the product owner. Check it before it goes into the Play Console form
   allow-listed paths only, with the allow-listed headers only, and
   `CourierStore` keeps each outcome until the web layer reads it.
 
+## Location sharing (NAT-04b, 05 §8.1)
+
+Code is in `bridge/location/`. `LocationControl` answers the bridge calls
+(`startSession`, `updateSession`, `stopSession`, `getStatus`) and keeps the
+session as one record in preferences (`SessionStore`).
+`LocationSessionService` is a foreground service of type `location` with the
+ongoing notification (channel `tracker`, actions Open and Stop for now). It is
+started by the web layer while the app is on screen and follows the record.
+
+- **Permissions.** `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` only.
+  There is no `ACCESS_BACKGROUND_LOCATION`: the service keeps the app "in use".
+- **Profiles.** The server picks them (`Sampling.of`): `active` is high
+  accuracy, 5 s, 15 m; `endgame-hider` is balanced, 10 s, 5 m; `paused`, `rest`
+  and `off` do not sample and stop the service. A 60 s heartbeat asks for one
+  fix when the provider sent none (a phone that stands still).
+- **Queue.** Every fix is written to SQLite (`jetlag-location.db`) before
+  anything is sent, and removed only after the server answered for it. The
+  queue keeps 24 h and at most 20 000 fixes.
+- **Upload.** Gzipped batches of at most 120 fixes with the session's bearer
+  token, straight to `https://${BuildConfig.JETLAG_API_HOST}/v1/games/<id>/locations`
+  (`UploadTarget` refuses any other address). While moving, a batch goes out
+  at most every 5 s; a fix taken standing still goes out at once. Failures back
+  off from 2 s to 60 s (`Retry-After` is the floor) and a new network connects
+  the retry at once. `{sharing: false}` in the answer ends the session (a pause
+  or rest). 401 keeps the queue, 403 and 404 clear it and end the session.
+  When the service is not running, `LocationFlushWorker` (WorkManager, network
+  constraint) sends what is left.
+- **Ends.** `until`, the server's `sharing: false`, "Stop for now", a refusal,
+  and a start the system does not allow. Each is written to the record (`reason`)
+  and sent to the page as a `location.status` event. Resuming needs the app
+  on screen: a `location` service cannot start from the background.
+
+Unit tests (`./gradlew testDebugUnitTest`) cover the queue, the profiles, the
+timing, the upload and its classification, and the session changes.
+
+Route E2E on an emulator (not part of CI): `tools/dev-stack/src/location-e2e.ts`
+plays `packages/fixtures/gpx/walking.gpx` into the emulator and runs the whole
+lifecycle against `location-check-server.ts`, which validates uploads with the
+API's own `zLocUpload`. The real route is not wired into the server yet (SRV-09
+follow-up). Build the shell for the stand-in's port, install it, and run:
+
+```
+JETLAG_LOCATION_CHECK=https://localhost:8465 \
+  apps/native/scripts/build-android.sh assembleDebug -PjetlagApiHostDebug=localhost:8465
+adb -s emulator-5660 install -r -t apps/android/app/build/outputs/apk/debug/app-debug.apk
+deno run --allow-run --allow-net --allow-read --allow-env \
+  tools/dev-stack/src/location-e2e.ts --serial emulator-5660 --port 8465
+```
+
+The emulator needs the mkcert root in its user CA store (`pnpm dev:stack
+--android` does it) and a `google_apis` image.
+
 ## Navigation chrome (NAT-03, 05 §1.4)
 
 The tab bar is drawn by the web layer on Android, so the shell has no `nav.v1`.

@@ -265,6 +265,50 @@
         }
       }
     },
+    "native.location.service.actionOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "native.location.service.actionStop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop for now"
+          }
+        }
+      }
+    },
+    "native.location.service.text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other players see your position only when the rules say so."
+          }
+        }
+      }
+    },
+    "native.location.service.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing location"
+          }
+        }
+      }
+    },
     "native.notification.action.review" : {
       "extractionState" : "manual",
       "localizations" : {

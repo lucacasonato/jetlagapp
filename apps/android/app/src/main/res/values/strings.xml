@@ -26,6 +26,10 @@
   <string name="native_channel_turn_name">Your turn</string>
   <string name="native_common_cancel">Cancel</string>
   <string name="native_common_ok">OK</string>
+  <string name="native_location_service_actionOpen">Open</string>
+  <string name="native_location_service_actionStop">Stop for now</string>
+  <string name="native_location_service_text">Other players see your position only when the rules say so.</string>
+  <string name="native_location_service_title">Sharing location</string>
   <string name="native_notification_action_review">Review</string>
   <string name="native_permission_camera">The camera takes the photos that answer questions.</string>
   <string name="native_permission_location">Your location is used to run the game. Other players see it only when the rules say so.</string>

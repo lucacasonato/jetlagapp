@@ -11,6 +11,7 @@ def kotlinxSerializationVersion = rootProject.ext.kotlinxSerializationVersion
 def firebaseBomVersion = rootProject.ext.firebaseBomVersion
 def cameraxVersion = rootProject.ext.cameraxVersion
 def workVersion = rootProject.ext.workVersion
+def playServicesLocationVersion = rootProject.ext.playServicesLocationVersion
 
 android {
     namespace = "dev.lcas.jetlagapp"
@@ -80,6 +81,8 @@ dependencies {
     implementation "androidx.camera:camera-video:$cameraxVersion"
     implementation "androidx.camera:camera-view:$cameraxVersion"
     implementation "androidx.work:work-runtime:$workVersion"
+    // FusedLocationProviderClient for the location session (05 §8.1).
+    implementation "com.google.android.gms:play-services-location:$playServicesLocationVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

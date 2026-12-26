@@ -13,6 +13,8 @@ import { createNativeCourierModule } from "./courier.ts";
 import type { NativeCourierPlugin } from "./courier.ts";
 import { createNativeDiagnosticsModule } from "./diagnostics.ts";
 import type { NativeDiagnosticsPlugin } from "./diagnostics.ts";
+import { createNativeLocationModule } from "./location.ts";
+import type { NativeLocationPlugin } from "./location.ts";
 import { createNativeMediaModule } from "./media.ts";
 import type { NativeMediaPlugin } from "./media.ts";
 import { createNativeNavModule } from "./nav.ts";
@@ -28,6 +30,7 @@ export const NATIVE_PLUGIN_NAME = "JetlagBridge";
 /** What the shell's plugin exposes to JavaScript. */
 export interface NativeBridgePlugin
   extends
+    NativeLocationPlugin,
     NativeMediaPlugin,
     NativePacksPlugin,
     NativeCourierPlugin,
@@ -56,6 +59,7 @@ export async function createNativeBridge(
   const hello = BridgeHello.parse(await options.plugin.hello());
   const advertised = new Set(hello.capabilities);
   return assembleBridge(hello, [
+    createNativeLocationModule(options.plugin, advertised),
     createNativeMediaModule(options.plugin, advertised),
     createNativePacksModule(options.plugin, advertised),
     createNativeCourierModule(options.plugin, advertised),
@@ -69,6 +73,8 @@ export async function createNativeBridge(
 
 export { createNativeMediaModule } from "./media.ts";
 export type { NativeMediaPlugin } from "./media.ts";
+export { createNativeLocationModule } from "./location.ts";
+export type { NativeLocationPlugin } from "./location.ts";
 export { createNativePacksModule } from "./packs.ts";
 export type { NativePacksPlugin } from "./packs.ts";
 export { createNativeCourierModule } from "./courier.ts";

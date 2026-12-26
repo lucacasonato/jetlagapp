@@ -387,6 +387,10 @@ data class LocationSessionConfig(
     val uploadToken: String,
     val profile: LocationProfile,
     val until: InstantString,
+    /**
+     * Server time minus device time, as last measured. Added to each fix's capture time.
+     */
+    val clockOffset: DurationString? = null,
 )
 
 @Serializable
@@ -396,11 +400,16 @@ data class LocationSessionConfigPatch(
     val uploadToken: String? = null,
     val profile: LocationProfile? = null,
     val until: InstantString? = null,
+    /**
+     * Server time minus device time, as last measured. Added to each fix's capture time.
+     */
+    val clockOffset: DurationString? = null,
 )
 
 @Serializable
 data class LocationSessionStatus(
     val state: LocationSessionStatusState,
+    val reason: LocationStopReason? = null,
     val profile: LocationProfile?,
     val lastFixAt: InstantString?,
     val lastUploadAt: InstantString?,
@@ -419,6 +428,15 @@ enum class LocationSessionStatusState {
     @SerialName("idle") Idle,
     @SerialName("running") Running,
     @SerialName("paused") Paused,
+    @SerialName("stopped") Stopped,
+}
+
+@Serializable
+enum class LocationStopReason {
+    @SerialName("user") User,
+    @SerialName("until") Until,
+    @SerialName("server") Server,
+    @SerialName("rejected") Rejected,
     @SerialName("stopped") Stopped,
 }
 
@@ -970,6 +988,7 @@ object BridgeProtocol {
         "location.fix.v1",
         "location.permission.v1",
         "location.session.v1",
+        "location.status.v1",
         "media.audio.v1",
         "media.audioLevel.v1",
         "media.library.v1",
@@ -1060,6 +1079,7 @@ object BridgeProtocol {
     /** Event name to capability id. */
     val EVENTS: Map<String, String> = mapOf(
         "location.fix" to "location.fix.v1",
+        "location.status" to "location.status.v1",
         "courier.delivered" to "courier.v1",
         "courier.failed" to "courier.v1",
         "push.tap" to "push.events.v1",

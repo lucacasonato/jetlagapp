@@ -25,6 +25,8 @@ import { defineConfig } from "vite";
 //                        NAT-08b)
 //   JETLAG_COURIER_CHECK base URL of the check server; runs the deadline courier
 //                        check on start (placeholder/courier-check.ts)
+//   JETLAG_LOCATION_CHECK base URL of the location check server; starts a location
+//                        session on launch (placeholder/location-check.ts, NAT-04b)
 export default defineConfig({
   root: fileURLToPath(new URL("./placeholder", import.meta.url)),
   base: "./",
@@ -39,6 +41,7 @@ export default defineConfig({
       mediaCheck: process.env["JETLAG_MEDIA_CHECK"] ?? null,
       packCheck: process.env["JETLAG_PACK_CHECK"] ?? null,
       courierCheck: process.env["JETLAG_COURIER_CHECK"] ?? null,
+      locationCheck: process.env["JETLAG_LOCATION_CHECK"] ?? null,
       navCheck: process.env["JETLAG_NAV_CHECK"] === "1",
       diagnosticsCheck: process.env["JETLAG_DIAGNOSTICS_CHECK"] === "1",
     }),
