@@ -10,15 +10,20 @@
 
   Screen readers always have the text: it is the control's description, in
   the page whether or not the bubble is showing, so the bubble itself is
-  hidden from them. The bubble shows on keyboard focus, on hover after a
-  short delay and on a long press. It stays while the pointer moves onto it,
-  and Escape closes it (WCAG 1.4.13). It is never the only way to reach the
-  information.
+  hidden from them. The bubble shows on keyboard focus and on hover after a
+  short delay, with a mouse or a pen. It never shows for a touch: a finger
+  covers the control, and a tap is a choice, not a question. It stays while
+  the pointer moves onto it, and Escape closes it (WCAG 1.4.13). It is never
+  the only way to reach the information.
+
+  The bubble is drawn in the app root's popup layer, so no container clips
+  it, and it keeps inside the safe area. `describe={false}` leaves out the
+  hidden description, for a control whose name already says the same.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { getMessagesContext } from "../context/messages.ts";
-  import { getThemeContext } from "../context/theme.ts";
+  import { getOptionalThemeContext } from "../context/theme.ts";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
@@ -29,20 +34,20 @@
   interface Props {
     content: TextContent;
     placement?: string;
-    children: Snippet<[{ describedby: string }]>;
+    /** Adds the text as the control's description. Off when it is its name. */
+    describe?: boolean;
+    children: Snippet<[{ describedby: string | undefined }]>;
   }
 
-  const { content, placement = "top", children }: Props = $props();
+  const { content, placement = "top", describe = true, children }: Props = $props();
 
-  const theme = getThemeContext();
+  const theme = getOptionalThemeContext();
   const messages = getMessagesContext();
   const uid = $props.id();
   const descriptionId = `${uid}-description`;
 
   const HOVER_DELAY = 400;
   const LEAVE_GRACE = 120;
-  const LONG_PRESS = 500;
-  const TOUCH_VISIBLE = 2500;
   const DISTANCE = 6;
   const CLEARANCE = 8;
 
@@ -74,7 +79,7 @@
       anchor,
       floating: bubble,
       placement: parsePlacement(placement),
-      rtl: theme.dir === "rtl",
+      rtl: theme?.dir === "rtl",
       distance: DISTANCE,
       clearance: CLEARANCE,
       onPosition: (result) => (position = result),
@@ -94,23 +99,20 @@
   }
 
   function pointerdown(event: PointerEvent): void {
-    if (event.pointerType !== "touch") {
-      // A press is a choice, not a question.
-      hide();
-      return;
-    }
-    later(LONG_PRESS, () => {
-      show();
-      later(TOUCH_VISIBLE, hide);
-    });
+    // A press is a choice, not a question. A touch never shows the bubble.
+    if (event.pointerType !== "touch") hide();
   }
 
-  function pointerup(event: PointerEvent): void {
-    if (event.pointerType === "touch" && !visible) clearTimeout(timer);
+  // Escape hides the bubble and carries on: whatever the person was closing
+  // (a dialog the control is in) closes too.
+  function keydown(event: KeyboardEvent): void {
+    if (event.key === "Escape") hide();
   }
 
   function focusin(event: FocusEvent): void {
-    // Only keyboard focus. A click that focuses the control stays quiet.
+    // Only keyboard focus. A click that focuses the control stays quiet, and
+    // so does focus the app moves itself (an overlay opening on a control).
+    if (document.documentElement.getAttribute("data-input") === "pointer") return;
     if (event.target instanceof Element && event.target.matches(":focus-visible")) {
       show();
     }
@@ -124,12 +126,14 @@
   onpointerenter={pointerenter}
   onpointerleave={pointerleave}
   onpointerdown={pointerdown}
-  onpointerup={pointerup}
+  onkeydown={keydown}
   onfocusin={focusin}
   onfocusout={hide}
 >
-  {@render children({ describedby: descriptionId })}
-  <VisuallyHidden id={descriptionId}>{messages.resolve(content)}</VisuallyHidden>
+  {@render children({ describedby: describe ? descriptionId : undefined })}
+  {#if describe}
+    <VisuallyHidden id={descriptionId}>{messages.resolve(content)}</VisuallyHidden>
+  {/if}
 </span>
 
 {#snippet bubbleContent(state: { closing: boolean })}
@@ -139,7 +143,7 @@
       class="bubble"
       bind:this={bubble}
       aria-hidden="true"
-      data-look={theme.look}
+      data-look={theme?.look ?? "web"}
       data-state={state.closing ? "closing" : "open"}
       data-placed={position !== undefined}
       onpointerenter={show}
@@ -156,7 +160,6 @@
   tier="popup"
   moveFocus={false}
   returnFocus={false}
-  onEscape={hide}
   onOutsidePress={hide}
   inside={() => [anchor]}
   content={bubbleContent}
@@ -164,6 +167,7 @@
 
 <style>
   .anchor {
+    border-radius: inherit;
     display: inline-flex;
   }
 

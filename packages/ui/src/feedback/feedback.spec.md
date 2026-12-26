@@ -19,9 +19,17 @@ toasts. `Toast` is one toast, for previews.
   (the oldest is dropped). `duration` is a `Temporal.Duration`.
 - The queue is plain logic (`toasts.ts`), unit tested with fake timers.
 - Every toast has a dismiss button. An action closes the toast.
-- iOS: a pill at the top centre. Android: along the bottom edge. Web: at the
-  bottom end.
-- Reduced motion: the slide-in is instant.
+- iOS: a rounded panel at the top centre, as wide as its text up to 26 rem (a
+  multi-line toast is a taller panel, not a bigger pill). Android: a Material
+  snackbar along the bottom edge, small corners, always the inverse (dark)
+  surface; the tone is its icon, never a tint. Web: a card 24 rem wide at the
+  bottom end; stacked toasts have the same width and line up at the end edge.
+  The lane keeps clear of the status bar and the home indicator.
+- The action is a text button with a tight inset and the dismiss button sits
+  next to it, so the two are a step apart, not a gap.
+- A toast comes in from its edge (top on iOS, bottom on Android, end on web),
+  the others move over, and it leaves the way it came. Reduced motion: all of it
+  is instant.
 
 ## Banner
 

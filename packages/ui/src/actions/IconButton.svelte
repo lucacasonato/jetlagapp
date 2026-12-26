@@ -1,7 +1,9 @@
 <!--
   An action with only an icon (04 §5.2). `label` is required: it is the
-  accessible name and, on devices with a pointer, a tooltip on hover and
-  focus (Escape hides it). With `selected` it is a toggle button. Variants:
+  accessible name and, for a mouse or a pen, a tooltip on hover and keyboard
+  focus (Escape hides it). The tooltip is the Tooltip component, drawn in the
+  popup layer, so no container clips it, and it never shows for a touch. With
+  `selected` it is a toggle button. Variants:
   standard (no container), filled, tonal and outlined. The target is 48 px
   (56 for `lg`) in every variant.
 
@@ -12,11 +14,11 @@
 -->
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
-  import { getMessagesContext } from "../context/messages.ts";
   import { useLook } from "../context/look.ts";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import type { TextContent } from "../msg.ts";
+  import Tooltip from "../overlays/Tooltip.svelte";
 
   interface Props {
     icon: IconName;
@@ -45,29 +47,7 @@
     element = $bindable(),
   }: Props = $props();
 
-  const messages = getMessagesContext();
   const look = useLook();
-  const name = $derived(messages.resolve(label));
-  let dismissed = $state(false);
-
-  $effect(() => {
-    const target = element;
-    if (target === undefined) return;
-    const key = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") dismissed = true;
-    };
-    const reset = (): void => {
-      dismissed = false;
-    };
-    target.addEventListener("keydown", key);
-    target.addEventListener("blur", reset);
-    target.addEventListener("pointerleave", reset);
-    return () => {
-      target.removeEventListener("keydown", key);
-      target.removeEventListener("blur", reset);
-      target.removeEventListener("pointerleave", reset);
-    };
-  });
 </script>
 
 <span
@@ -78,24 +58,26 @@
   data-toggle={selected !== undefined || undefined}
   data-selected={selected || undefined}
   data-disabled={disabled || undefined}
-  data-dismissed={dismissed || undefined}
 >
-  <Pressable
-    bind:element
-    {label}
-    radius="inherit"
-    morph
-    {disabled}
-    {disabledReason}
-    busy={loading}
-    pressed={selected}
-    {onPress}
-  >
-    <span class="box">
-      <Icon name={icon} size={size === "lg" ? "lg" : "md"} />
-    </span>
-  </Pressable>
-  <span class="tooltip" aria-hidden="true">{name}</span>
+  <Tooltip content={label} describe={false} placement="bottom">
+    {#snippet children()}
+      <Pressable
+        bind:element
+        {label}
+        radius="inherit"
+        morph
+        {disabled}
+        {disabledReason}
+        busy={loading}
+        pressed={selected}
+        {onPress}
+      >
+        <span class="box">
+          <Icon name={icon} size={size === "lg" ? "lg" : "md"} />
+        </span>
+      </Pressable>
+    {/snippet}
+  </Tooltip>
 </span>
 
 <style>
@@ -185,40 +167,5 @@
   .wp-icon-button[data-disabled][data-variant="filled"],
   .wp-icon-button[data-disabled][data-variant="tonal"] {
     --wp-button-bg: color-mix(in srgb, var(--wp-sys-text-primary) 10%, transparent);
-  }
-
-  .tooltip {
-    position: absolute;
-    inset-block-start: calc(100% + var(--wp-space-100));
-    inset-inline-start: 50%;
-    z-index: 1;
-    translate: -50% 0;
-    inline-size: max-content;
-    max-inline-size: 16rem;
-    padding: var(--wp-space-100) var(--wp-space-200);
-    border-radius: var(--wp-radius-sm);
-    background: var(--wp-sys-surface-inverse);
-    color: var(--wp-sys-text-inverse);
-    font: var(--wp-type-caption-size) / var(--wp-type-caption-line) var(--wp-type-caption-family);
-    pointer-events: none;
-    visibility: hidden;
-    opacity: 0;
-    transition: opacity var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
-  }
-
-  .tooltip:dir(rtl) {
-    translate: 50% 0;
-  }
-
-  .wp-icon-button:focus-within:has(:focus-visible):not([data-dismissed]) .tooltip {
-    visibility: visible;
-    opacity: 1;
-  }
-
-  @media (hover: hover) {
-    .wp-icon-button:hover:not([data-dismissed]) .tooltip {
-      visibility: visible;
-      opacity: 1;
-    }
   }
 </style>

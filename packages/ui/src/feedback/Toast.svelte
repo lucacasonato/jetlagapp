@@ -3,6 +3,14 @@
   draws these and runs their timers; use this directly only for a static
   preview. The tone has an icon as well as a colour. Hovering or focusing the
   toast holds its timer.
+
+  Each look draws it its own way:
+  - iOS: a rounded panel at the top of the screen, as wide as its text up to
+    a limit. Multiple lines make a taller panel, not a bigger pill.
+  - Android: a Material snackbar along the bottom, always the dark inverse
+    surface. The tone shows in the icon only, never as a tint.
+  - Web: a card of fixed width at the bottom end. Toasts stack at the same
+    width and line up at the end edge.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
@@ -57,7 +65,9 @@
     </span>
   {/if}
   {#if onDismiss !== undefined}
-    <IconButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss} />
+    <span class="dismiss">
+      <IconButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss} />
+    </span>
   {/if}
 </div>
 
@@ -65,12 +75,11 @@
   .toast {
     display: flex;
     align-items: center;
-    gap: var(--wp-space-200);
+    gap: var(--wp-space-300);
     box-sizing: border-box;
-    inline-size: fit-content;
-    max-inline-size: 100%;
-    padding-block: var(--wp-space-100);
-    padding-inline: var(--wp-space-400) var(--wp-space-100);
+    min-block-size: var(--wp-size-target-min);
+    padding-block: var(--wp-space-050);
+    padding-inline: var(--wp-space-400) var(--wp-space-200);
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-inverse);
     color: var(--wp-sys-text-inverse);
@@ -83,6 +92,12 @@
   .toast :global(.wp-button[data-variant="tertiary"]),
   .toast :global(.wp-icon-button) {
     --wp-button-fg: currentColor;
+  }
+
+  /* The action sits close to the dismiss button: a text button with a
+     tighter inset. */
+  .toast :global(.wp-button) {
+    --wp-button-pad: var(--wp-space-300);
   }
 
   .toast[data-tone="info"] {
@@ -109,12 +124,6 @@
     border: var(--wp-border-frame-chip) solid currentColor;
   }
 
-  /* iOS: a pill at the top, like a system HUD. */
-  .toast[data-look="ios"] {
-    border-radius: var(--wp-radius-pill);
-    padding-inline-start: var(--wp-space-500);
-  }
-
   .icon {
     display: inline-flex;
     flex: none;
@@ -123,10 +132,47 @@
   .text {
     flex: 1;
     min-inline-size: 0;
-    padding-block: var(--wp-space-100);
+    padding-block: var(--wp-space-200);
   }
 
   .action {
     flex: none;
+  }
+
+  /* The dismiss glyph sits 12 px inside its 48 px target: pull it in so the
+     space after the action is a step, not a gap. */
+  .dismiss {
+    display: inline-flex;
+    flex: none;
+    margin-inline-start: calc(var(--wp-space-100) * -1);
+  }
+
+  .toast :global(.wp-button),
+  .dismiss {
+    align-self: center;
+  }
+
+  /* iOS: a panel as wide as its text, with the corner of a card. */
+  .toast[data-look="ios"] {
+    inline-size: fit-content;
+    max-inline-size: min(100%, 26rem);
+    border-radius: var(--wp-radius-xl);
+    padding-inline-start: var(--wp-space-500);
+  }
+
+  /* Android: a snackbar, full width of its lane, small corners, and always
+     the dark inverse surface: the tone is the icon. */
+  .toast[data-look="android"] {
+    inline-size: 100%;
+    max-inline-size: 40rem;
+    border-radius: var(--wp-radius-xs);
+    background: var(--wp-sys-surface-inverse);
+    color: var(--wp-sys-text-inverse);
+    box-shadow: var(--wp-elevation-3-shadow);
+  }
+
+  /* Web: a card of fixed width. */
+  .toast[data-look="web"] {
+    inline-size: min(100%, 24rem);
   }
 </style>

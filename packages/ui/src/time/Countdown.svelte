@@ -18,6 +18,7 @@
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
+  import CountdownRing from "./CountdownRing.svelte";
   import type { TextRole } from "../foundations/text-roles.ts";
   import type { TextContent } from "../msg.ts";
   import {
@@ -64,6 +65,8 @@
     now?: Temporal.Instant | undefined;
     /** Hide the words under the digits (they stay in the accessible name). */
     compact?: boolean;
+    /** Show the label above the digits. It wraps. The accessible name has it either way. */
+    showLabel?: boolean;
     /**
      * For a wait nobody is racing, like a resend cooldown: the digits stay in
      * the normal state and nothing is announced on the way down.
@@ -90,6 +93,7 @@
     extendedBy,
     now: fixedNow,
     compact = false,
+    showLabel = false,
     calm = false,
   }: Props = $props();
 
@@ -157,6 +161,10 @@
   const leadWord = $derived(state === "scheduled" && size !== "chip" && !compact);
   const ring = $derived(showRing && (size === "l" || size === "xl") && view.progress !== undefined);
 
+  // The ring is drawn round the digits, whatever their width (CountdownRing
+  // measures its box); the stroke is a fixed width inside it.
+  const stroke = $derived(size === "xl" ? 4 : 3);
+
   // Announcements. The first run only records what has already passed.
   const fired = new Set<string>();
   let lastState: CountdownState | undefined;
@@ -213,6 +221,9 @@
   data-ring={ring || undefined}
   data-pending={deliveryPending || undefined}
 >
+  {#if showLabel && size !== "chip"}
+    <span class="name"><Text msg={label} role="callout" tone="inherit" /></span>
+  {/if}
   {#if leadWord && stateWord !== undefined}
     <span class="word lead">
       <Icon name={stateIcon(state)} size="sm" />
@@ -221,10 +232,7 @@
   {/if}
   <span class="numerals">
     {#if ring}
-      <svg class="ring" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style:--wp-progress={view.progress}>
-        <circle class="track" cx="12" cy="12" r="10.5" />
-        <circle class="arc" cx="12" cy="12" r="10.5" pathLength="100" />
-      </svg>
+      <CountdownRing progress={view.progress ?? 0} {stroke} />
     {/if}
     {#if size === "chip" || compact}
       <Icon name={stateIcon(state)} size="sm" />
@@ -270,14 +278,15 @@
     --bg: transparent;
     --frame: var(--wp-sys-border-subtle);
     --frame-width: 0px;
+    --arc: var(--wp-accent);
     display: inline-flex;
     flex-direction: column;
     align-items: center;
     gap: var(--wp-space-100);
     box-sizing: border-box;
-    padding: var(--wp-space-200);
+    padding: var(--wp-space-200) var(--wp-space-300);
     border-radius: var(--wp-radius-md);
-    background: var(--bg);
+    background-color: var(--bg);
     color: var(--fg);
     box-shadow: inset 0 0 0 var(--frame-width) var(--frame);
     max-inline-size: 100%;
@@ -285,8 +294,15 @@
 
   .countdown[data-size="chip"] {
     flex-direction: row;
-    padding: var(--wp-space-050) var(--wp-space-200);
+    padding: var(--wp-space-050) var(--wp-space-300);
     border-radius: var(--wp-radius-pill);
+  }
+
+  /* What is counted, when the screen shows it: centred, and it wraps. */
+  .name {
+    max-inline-size: 20rem;
+    text-align: center;
+    text-wrap: balance;
   }
 
   .numerals {
@@ -302,7 +318,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: center;
-    gap: var(--wp-space-100) var(--wp-space-300);
+    gap: var(--wp-space-050) var(--wp-space-300);
   }
 
   .word,
@@ -319,52 +335,37 @@
     color: var(--wp-sys-status-pending-urgent-on-solid);
   }
 
-  /* The ring surrounds the numerals of the large sizes. */
+  /* The ring is a circle round the digits: the box is square, as wide as
+     the digits and a step of air on each side, and the stroke is drawn
+     inside it. */
   .countdown[data-ring] .numerals {
-    padding: var(--wp-space-600);
-  }
-
-  .ring {
-    position: absolute;
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100%;
-    transform: rotate(-90deg);
-    fill: none;
-    stroke-width: 1.5;
-  }
-
-  .track {
-    stroke: color-mix(in srgb, currentColor 20%, transparent);
-  }
-
-  .arc {
-    stroke: var(--wp-accent);
-    stroke-linecap: round;
-    stroke-dasharray: calc(var(--wp-progress) * 100) 100;
+    box-sizing: border-box;
+    aspect-ratio: 1;
+    padding-inline: var(--wp-space-600);
   }
 
   /* Normal: ink numerals. Colour is never the only change from here on:
-     each state adds an icon, a word and a heavier frame. */
+     each state adds an icon, a word and a heavier frame. The warning inks
+     are the state colour pulled toward the text colour, so the numerals
+     read at 6:1 or better on their container. */
   .countdown[data-state="scheduled"] {
     --fg: var(--wp-sys-text-secondary);
   }
 
   .countdown[data-state="attention"] {
     --bg: var(--wp-sys-status-warning-container);
-    --fg: var(--wp-sys-status-warning-fg);
+    --fg: color-mix(in srgb, var(--wp-sys-status-warning-fg) 80%, var(--wp-sys-text-primary));
     --frame: var(--wp-sys-status-warning-fg);
     --frame-width: var(--wp-border-frame-chip);
+    --arc: var(--wp-sys-status-warning-fg);
   }
 
   .countdown[data-state="urgent"] {
     --bg: var(--wp-comp-countdown-urgent-bg);
-    --fg: var(--wp-comp-countdown-urgent-fg);
+    --fg: color-mix(in srgb, var(--wp-comp-countdown-urgent-fg) 70%, var(--wp-sys-text-primary));
     --frame: var(--wp-comp-countdown-urgent-fg);
     --frame-width: calc(var(--wp-border-frame-chip) * 2);
-  }
-
-  .countdown[data-state="urgent"] .digits {
+    --arc: var(--wp-comp-countdown-urgent-fg);
     animation: pulse calc(var(--wp-motion-duration-deliberate) * 2) ease-in-out infinite alternate;
   }
 
@@ -372,39 +373,41 @@
     --bg: var(--wp-sys-status-pending-urgent-solid);
     --fg: var(--wp-sys-status-pending-urgent-on-solid);
     --frame: var(--wp-sys-status-pending-urgent-outline);
-    --frame-width: calc(var(--wp-border-frame-chip) * 3);
+    --frame-width: var(--wp-border-frame-chip);
+    --arc: var(--wp-sys-status-pending-urgent-on-solid);
     animation: flash calc(var(--wp-motion-duration-deliberate) * 2) steps(1) infinite alternate;
   }
 
+  /* Overdue and paused carry a fine hatch besides the icon and the word. It is
+     faint on purpose: the numerals stay on a plain container. */
   .countdown[data-state="overdue"] {
-    --fg: var(--wp-comp-countdown-urgent-fg);
-    --frame: var(--wp-comp-countdown-urgent-fg);
+    --bg: var(--wp-sys-status-danger-container);
+    --fg: color-mix(in srgb, var(--wp-sys-status-danger-fg) 70%, var(--wp-sys-text-primary));
+    --frame: var(--wp-sys-status-danger-fg);
     --frame-width: calc(var(--wp-border-frame-chip) * 2);
-    background: repeating-linear-gradient(
+    background-image: repeating-linear-gradient(
       135deg,
-      var(--wp-sys-status-danger-container) 0 6px,
-      color-mix(in srgb, var(--wp-sys-status-danger-container) 70%, var(--wp-sys-status-danger-fg)) 6px 8px
+      color-mix(in srgb, var(--wp-sys-status-danger-fg) 12%, transparent) 0 1.5px,
+      transparent 1.5px 7px
     );
   }
 
-  /* Paused: hatched neutral, numerals at full ink contrast (never faded). */
+  /* Paused: the numerals at full ink contrast (never faded). */
   .countdown[data-state="paused"] {
+    --bg: var(--wp-sys-status-paused-container);
     --fg: var(--wp-sys-text-primary);
     --frame: var(--wp-sys-border-strong);
     --frame-width: var(--wp-border-frame-chip);
-    background: repeating-linear-gradient(
+    background-image: repeating-linear-gradient(
       135deg,
-      var(--wp-sys-status-paused-container) 0 6px,
-      color-mix(in srgb, var(--wp-sys-status-paused-container) 80%, var(--wp-sys-text-primary)) 6px 8px
+      color-mix(in srgb, var(--wp-sys-text-primary) 10%, transparent) 0 1.5px,
+      transparent 1.5px 7px
     );
-  }
-
-  .countdown[data-state="paused"] .track {
-    stroke-dasharray: 3 3;
   }
 
   .countdown[data-state="done"] {
     --fg: var(--wp-sys-status-success-fg);
+    --arc: var(--wp-sys-status-success-fg);
   }
 
   .countdown[data-pending] {
@@ -412,18 +415,19 @@
     --frame-width: calc(var(--wp-border-frame-chip) * 2);
   }
 
+  /* The frame breathes. The numerals stay at full strength. */
   @keyframes pulse {
     from {
-      opacity: 1;
+      box-shadow: inset 0 0 0 var(--frame-width) var(--frame);
     }
     to {
-      opacity: 0.7;
+      box-shadow: inset 0 0 0 var(--frame-width) color-mix(in srgb, var(--frame) 40%, transparent);
     }
   }
 
   @keyframes flash {
     from {
-      box-shadow: inset 0 0 0 calc(var(--wp-border-frame-chip) * 3) var(--frame);
+      box-shadow: inset 0 0 0 calc(var(--wp-border-frame-chip) * 2) var(--frame);
     }
     to {
       box-shadow: inset 0 0 0 var(--wp-border-frame-chip) var(--frame);

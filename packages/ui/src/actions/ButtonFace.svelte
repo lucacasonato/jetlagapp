@@ -11,6 +11,7 @@
   import type { Snippet } from "svelte";
   import type { IconName } from "@jetlag/tokens";
   import { useLook } from "../context/look.ts";
+  import Spinner from "../display/Spinner.svelte";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
@@ -86,7 +87,7 @@
       {#if icon !== undefined}
         <span class="slot" aria-hidden="true">
           {#if loading}
-            <span class="spinner"></span>
+            <Spinner size="md" tone="inherit" decorative />
           {:else}
             <Icon name={icon} size="md" />
           {/if}
@@ -94,7 +95,7 @@
       {/if}
       <Text msg={label} role="button" tone="inherit" />
       {#if loading && icon === undefined}
-        <span class="over" aria-hidden="true"><span class="spinner"></span></span>
+        <span class="over" aria-hidden="true"><Spinner size="md" tone="inherit" decorative /></span>
       {/if}
     </span>
   </Pressable>
@@ -276,23 +277,6 @@
   .wp-button[data-look="web"][data-disabled][data-variant="secondary"] {
     --wp-button-bg: transparent;
     --wp-button-edge: var(--wp-sys-border-subtle);
-  }
-
-  .spinner {
-    flex: none;
-    box-sizing: border-box;
-    inline-size: calc(var(--wp-size-icon-md) - 4px);
-    block-size: calc(var(--wp-size-icon-md) - 4px);
-    border: 2px solid currentColor;
-    border-inline-end-color: transparent;
-    border-radius: 50%;
-    animation: spin calc(var(--wp-motion-duration-deliberate) * 2) linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 
   @media (forced-colors: active) {

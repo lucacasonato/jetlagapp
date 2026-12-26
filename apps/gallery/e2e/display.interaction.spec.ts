@@ -75,6 +75,34 @@ test.describe("Dialog", () => {
     );
   });
 
+  test("a destructive dialog on the web has one filled button, the destructive one", async ({ page }) => {
+    await open(page, "overlays-dialog--destructive");
+    const filled = (name: string) =>
+      page.getByRole("button", { name }).evaluate((el) =>
+        getComputedStyle(el.closest(".wp-button")!).getPropertyValue(
+          "--wp-button-bg",
+        ).trim()
+      );
+    expect(await filled("Leave game")).toBe("#db3135");
+    expect(await filled("Keep playing")).toBe("transparent");
+    // The cancel action comes first.
+    const names = await page.getByRole("alertdialog").getByRole("button")
+      .allInnerTexts();
+    expect(names).toEqual(["Keep playing", "Leave game"]);
+  });
+
+  test("the iOS alert has text actions with hairlines and fades in without scaling", async ({ page }) => {
+    await open(page, "overlays-dialog--destructive", { look: "ios" }, PHONE);
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".wp-button")).toHaveCount(0);
+    expect(
+      await dialog.evaluate((el) => getComputedStyle(el).animationName),
+    ).toMatch(/panel-fade/);
+    await expect(page.getByRole("button", { name: "Keep playing" }))
+      .toBeFocused();
+  });
+
   test("an action runs and closes the dialog, focus returns to the opener", async ({ page }) => {
     await open(page, "overlays-dialog--trigger");
     const trigger = page.getByRole("button", { name: "Open", exact: true });
@@ -336,7 +364,7 @@ test.describe("Popover", () => {
       page.getByRole("button", { name: "Open", exact: true }),
     );
     const popover = page.getByRole("dialog");
-    await popover.getByRole("button", { name: "Cancel" }).focus();
+    await popover.getByRole("button", { name: "Share" }).focus();
     await page.keyboard.press("Tab");
     await expect(popover).toBeHidden();
   });
@@ -359,6 +387,8 @@ test.describe("Tooltip", () => {
     const button = page.getByRole("button", { name: "Share" });
     // The description is in the page before the bubble shows.
     await expect(button).toHaveAccessibleDescription("Share the invite link");
+    // Keyboard focus, not focus the app moved: a key press first.
+    await page.keyboard.press("Tab");
     await button.focus();
     await expect(button).toBeFocused();
     const bubble = page.locator(".bubble");
@@ -372,6 +402,46 @@ test.describe("Tooltip", () => {
     await open(page, "overlays-tooltip--default");
     await page.getByRole("button", { name: "Share" }).hover();
     await expect(page.locator(".bubble")).toBeVisible();
+  });
+
+  test("focus the app moves itself does not show it", async ({ page }) => {
+    await open(page, "overlays-tooltip--default");
+    await page.getByRole("button", { name: "Share" }).focus();
+    await expect(page.locator(".bubble")).toHaveCount(0);
+  });
+
+  test("a touch never shows it, not even a long press", async ({ page }) => {
+    await open(page, "overlays-tooltip--default");
+    const box =
+      (await page.getByRole("button", { name: "Share" }).boundingBox())!;
+    await page.evaluate(({ x, y }) => {
+      const target = document.elementFromPoint(x, y)!;
+      const init = {
+        pointerType: "touch",
+        pointerId: 7,
+        bubbles: true,
+        clientX: x,
+        clientY: y,
+      };
+      target.dispatchEvent(new PointerEvent("pointerenter", init));
+      target.dispatchEvent(new PointerEvent("pointerdown", init));
+    }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    await page.waitForTimeout(800);
+    await expect(page.locator(".bubble")).toHaveCount(0);
+  });
+
+  test("an icon button's tooltip is the popup layer's, not clipped by its container", async ({ page }) => {
+    await open(page, "feedback-toast--host");
+    await page.getByRole("button", { name: "Share" }).click();
+    const region = page.getByRole("status", { name: "Notifications" });
+    await region.getByRole("button", { name: "Dismiss" }).hover();
+    const bubble = page.locator("[data-wp-layer] .bubble");
+    await expect(bubble).toBeVisible();
+    await expect(bubble).toContainText("Dismiss");
+    const box = (await bubble.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(800);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
   });
 });
 
