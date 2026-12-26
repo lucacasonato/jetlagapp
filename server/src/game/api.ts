@@ -11,6 +11,7 @@ import type {
   IntentReceipt,
   IntentRequest as IntentBody,
   LiveRun,
+  RunReport,
   RunSummary,
 } from "@jetlag/api";
 import {
@@ -172,6 +173,33 @@ export class GameApi {
           items: streams.after(gameId, stream, floor, FAR_FUTURE_LIMIT),
         };
       }),
+    };
+  }
+
+  // -- the run report --------------------------------------------------------
+
+  /**
+   * A scored run's events as the public stream holds them, for any member.
+   * The spectator stream is the one every viewer class may read, so the
+   * report is the same for both teams and carries only what the rules open to
+   * everyone. A run that is not scored, or that does not exist, is refused the
+   * same way.
+   */
+  async runReport(
+    userId: string,
+    gameId: string,
+    runId: string,
+  ): Promise<RunReport> {
+    const { game } = await this.#open(userId, gameId);
+    const run = game.state().runs.find((r) => r.id === runId);
+    if (run === undefined || run.phase !== "scored") {
+      throw problem("game.run_not_found");
+    }
+    return {
+      runId: run.id,
+      index: run.index,
+      hiderTeamId: run.hiderTeamId,
+      items: this.#o.streams.ofRun(gameId, "spectator", run.id),
     };
   }
 

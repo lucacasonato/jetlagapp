@@ -128,6 +128,9 @@ export const PROBLEMS = {
   // The rules refused a game action. `params.rule` is the rules code, such as
   // `error.not_hider_team`; the client renders it from the game catalog.
   "game.rule_violation": { status: 409, type: "rule-violation" },
+  // The run has no report: it is not scored yet, or the game has no such run.
+  // The answer is the same for both, so it says nothing about a run in play.
+  "game.run_not_found": { status: 404, type: "not-found" },
   "feed.not_a_member": { status: 403, type: "auth" },
   "feed.read_only": { status: 403, type: "auth" },
   "feed.unavailable": { status: 409, type: "rule-violation" },

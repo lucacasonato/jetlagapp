@@ -32,6 +32,7 @@ import { RecordingPushProvider } from "../drivers/push.ts";
 import { FakeS3Server } from "../drivers/s3-testing.ts";
 import { S3ObjectStorage } from "../drivers/s3.ts";
 import type { Authenticator } from "../api/context.ts";
+import { GameApi } from "../game/api.ts";
 import type { GameDefinition } from "../game/definition.ts";
 import { GameRuntime } from "../game/runtime.ts";
 import { SimScheduler } from "../game/scheduler.ts";
@@ -144,6 +145,15 @@ export interface WorldOptions {
 export class World {
   readonly sim = new SimTime(Temporal.Instant.from("2026-12-23T10:00:00Z"));
   readonly observations: Observation[] = [];
+  /** Every run report a member asked for, as the server answered. */
+  readonly reports: {
+    user: Name;
+    label: string;
+    runId: string;
+    phase: string;
+    status: number;
+    text: string;
+  }[] = [];
   /** Every log line the server parts wrote, searched for canaries too. */
   readonly logs: string[] = [];
   /** `type`, `type#<run>` and `game_ended`, from the committed events. */
@@ -354,10 +364,34 @@ export class World {
         };
       },
     };
+    // The game routes the canary reads: the world's state is the play state
+    // plus its reveals. Actions go through `submit`, not through these.
+    const gameApi = new GameApi({
+      games: {
+        game: (gameId) => {
+          const loaded = this.runtime.loaded.get(gameId);
+          return Promise.resolve(
+            loaded === undefined ? undefined : {
+              state: () => this.runtime.loaded.get(gameId)!.state.play,
+              submit: () => Promise.reject(new Error("not used here")),
+            },
+          );
+        },
+      },
+      members: membersByName,
+      streams: this.streams,
+      clock: sim.clock,
+      logger,
+    });
     this.app = createApp({
       logger,
       realtime: { gateway: this.gateway, catchup: this.catchup },
-      api: { clock: sim.clock, authenticator, media: this.media },
+      api: {
+        clock: sim.clock,
+        authenticator,
+        media: this.media,
+        games: gameApi,
+      },
     });
   }
 
@@ -673,6 +707,30 @@ export class World {
           );
         }
       } else await view.body?.cancel();
+      // The report of each run. It is the public stream's items, so it is
+      // judged as that stream for every reader, the hider team included.
+      for (const run of this.play.runs) {
+        const response = await this.get(
+          name,
+          `/v1/games/${GAME}/runs/${run.id}/report`,
+        );
+        const text = await response.text();
+        this.reports.push({
+          user: name,
+          label,
+          runId: run.id,
+          phase: run.phase,
+          status: response.status,
+          text,
+        });
+        this.record(
+          name,
+          "http",
+          response.status === 200 ? "spectator" : "none",
+          `${label} GET report (${response.status})`,
+          text,
+        );
+      }
       // A client that resumes from nothing.
       const socket = new FakeSocket();
       socket.handle = this.gateway.accept(socket);

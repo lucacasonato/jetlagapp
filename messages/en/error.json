@@ -11,6 +11,7 @@
   "error.invite.invalid": "This invite does not work. It may have expired or been reset. Ask for a new one.",
   "error.invite.limit": "This room has too many active invites. Revoke one first.",
   "error.game.rule_violation": "The rules do not allow that right now ({$rule}).",
+  "error.game.run_not_found": "That run has no summary yet.",
   "error.map.build_not_found": "This build does not exist any more. Start a new one.",
   "error.map.build_not_ready": "The build is not finished, or it failed. Wait for it, or build again.",
   "error.map.build_stale": "The map changed after this build. Build it again first.",

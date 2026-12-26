@@ -442,12 +442,49 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   // The hider team does hold them (the search can find what is there).
   assert(textOf(hider1).includes(station1), "the hider's own stream has it");
 
+  // No report while the run is in play, for either side, and the answer is the
+  // same as for a run that does not exist.
+  const runId1 = run().id;
+  const reportPath = (id: string) => `/v1/games/${gameId}/runs/${id}/report`;
+  for (const name of [hider1, seeker1]) {
+    for (const id of [runId1, "run_nope"]) {
+      const early = await call(name, "GET", reportPath(id));
+      assertEquals(early.status, 404, `${name} ${id}`);
+      assertEquals(early.body.code, "game.run_not_found");
+    }
+  }
+
   // -- found, scored (run 1) -------------------------------------------------
   await must(seeker1, "ClaimFound");
   await must(hider1, "ConfirmFound");
   // The server scored the run by itself once settlement was done.
   assertEquals(play().runs[0]!.phase, "scored");
   assert(play().runs[0]!.scoring.score !== null);
+  // Both teams read the same report of the run now, spectators too.
+  const reports1 = new Map<Name, Awaited<ReturnType<typeof ok>>["body"]>();
+  for (const name of [...hiders1, ...seekers1]) {
+    reports1.set(name, (await ok(call(name, "GET", reportPath(runId1)))).body);
+  }
+  const report1 = reports1.get(hider1)!;
+  assertEquals(report1.runId, runId1);
+  assertEquals(report1.index, 0);
+  for (const body of reports1.values()) assertEquals(body, report1);
+  assert(report1.items.length > 0);
+  assert(report1.items.every((i: { runId?: string }) => i.runId === runId1));
+  const scored1 = report1.items.filter((i: { type: string }) =>
+    i.type === "RunScored"
+  );
+  assertEquals(scored1.length, 1);
+  assertEquals(scored1[0].view, "revealed");
+  assertEquals(scored1[0].revealedBy, "end_of_run");
+  assertEquals(typeof scored1[0].data.score.total, "string");
+  // What someone outside the game, or one who left, may read is nothing.
+  assertEquals(
+    (await call(hider1, "GET", `/v1/games/other/runs/${runId1}/report`))
+      .status,
+    403,
+  );
+  assertEquals((await call(null, "GET", reportPath(runId1))).status, 401);
   // Run 1 is revealed: the seekers may now read where the hider was.
   const view1 = await ok(call(seeker1, "GET", `/v1/games/${gameId}/view`));
   assertEquals(view1.body.runs[0].status, "done");
@@ -490,6 +527,26 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   );
   // The old seekers are the hiders now, and the old hiders must not learn it.
   assertEquals(leaks(seekers2, needles2), []);
+  // The hiders of run 2 read run 1's breakdown, with the correction's newer
+  // score, as the hiders of run 1 do. Run 2 has no report while it is in play.
+  const after = [];
+  for (const name of [...hiders2, ...seekers2]) {
+    after.push((await ok(call(name, "GET", reportPath(runId1)))).body);
+  }
+  for (const body of after) assertEquals(body, after[0]);
+  const versions = after[0].items.filter((i: { type: string }) =>
+    i.type === "RunScored"
+  ).map((i: { data: { version: number } }) => i.data.version);
+  assertEquals(versions, [1, 2]);
+  assertEquals(
+    after[0].items.length > report1.items.length,
+    true,
+    "the correction is part of the run's timeline",
+  );
+  for (const name of [...hiders2, ...seekers2]) {
+    const live = await call(name, "GET", reportPath(run().id));
+    assertEquals(live.status, 404, name);
+  }
   // A pause pins the last position of each player, whatever the client sent.
   await must(seeker2, "Pause", {
     reason: "comfort",
@@ -523,6 +580,7 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
     (await call(leaver, "GET", `/v1/games/${gameId}/view`)).status,
     403,
   );
+  assertEquals((await call(leaver, "GET", reportPath(runId1))).status, 403);
   await must(seeker2, "ClaimFound");
   await must(hider2, "ConfirmFound");
 
