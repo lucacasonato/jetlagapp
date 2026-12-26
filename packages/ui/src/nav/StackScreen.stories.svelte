@@ -27,6 +27,16 @@
   {/snippet}
 </Story>
 
+<!--
+  Only the top screen is mounted, as under the app's router. A swipe or the
+  back button still shows the screen below, from a copy taken at the push.
+-->
+<Story name="Routed">
+  {#snippet template()}
+    <StackDemo routed />
+  {/snippet}
+</Story>
+
 <!-- The buttons send the events the Android shell forwards from predictive back. -->
 <Story name="PredictiveBack">
   {#snippet template()}

@@ -2,7 +2,8 @@
   Story harness for StackScreen: a small router. The stack lives here, a push
   button adds a screen and `onBack` removes it. Buttons above the stage send
   the predictive back events the Android shell would send, for the tests and
-  for trying the preview by hand.
+  for trying the preview by hand. With `routed` only the top screen is mounted,
+  as under the app's router: a push leaves a ghost of the screen it covers.
 -->
 <script lang="ts">
   import {
@@ -16,6 +17,7 @@
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
   import { backCancel, backCommit, backProgress } from "./back.ts";
+  import { captureGhost } from "./ghosts.ts";
   import StackHost from "./StackHost.svelte";
   import StackScreen from "./StackScreen.svelte";
 
@@ -25,13 +27,24 @@
     /** Shows the buttons that send predictive back events. */
     predictive?: boolean;
     rows?: number;
+    /** Mounts only the top screen, like the router does. */
+    routed?: boolean;
   }
 
-  const { kind = "plain", predictive = false, rows = 40 }: Props = $props();
+  const { kind = "plain", predictive = false, rows = 40, routed = false }: Props = $props();
 
   let stack = $state([1]);
+  const shown = $derived(routed ? stack.slice(-1) : stack);
+
+  const pathOf = (depth: number): string => `/screen-${depth}`;
+
+  // Routed screens have names of their own, so a ghost is told from the top.
+  const titles = [navMessages.title.questions, navMessages.title.settings, navMessages.title.detail];
+  const titleOf = (depth: number) =>
+    routed && depth <= titles.length ? titles[depth - 1]! : depth === 1 ? navMessages.title.questions : navDepth(depth);
 
   function push(): void {
+    if (routed) captureGhost(pathOf(stack.length));
     stack = [...stack, stack.length + 1];
   }
 
@@ -54,15 +67,16 @@
 
 <div class="stage">
   <StackHost>
-    {#each stack as depth (depth)}
+    {#each shown as depth (depth)}
       <StackScreen
         id={`screen-${depth}`}
-        title={depth === 1 ? navMessages.title.questions : navDepth(depth)}
+        title={titleOf(depth)}
         subtitle={depth === 1 ? undefined : navMessages.subtitle}
         largeTitle={depth === 1}
         animateEnter={depth !== 1}
-        backTitle={depth === 2 ? navMessages.title.questions : navDepth(depth - 1)}
+        backTitle={depth === 2 ? navMessages.title.questions : titleOf(depth - 1)}
         onBack={depth === 1 ? undefined : pop}
+        backTo={routed && depth > 1 ? pathOf(depth - 1) : undefined}
         backBehaviour={kind === "confirm" && depth > 1 ? "confirm" : "default"}
         confirm={kind === "confirm" ? navMessages.confirm : undefined}
         trailing={depth === 1
