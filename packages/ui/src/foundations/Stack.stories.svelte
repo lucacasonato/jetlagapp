@@ -73,3 +73,21 @@
     </Stack>
   {/snippet}
 </Story>
+
+<!-- A Stack inside a padded Stack has no padding or gap of its own: the layout props do not inherit. The inner column sits flush against the tinted box. -->
+<Story name="NestedPadding">
+  {#snippet template()}
+    <Stack padding="600" gap="600">
+      <div data-testid="nested-outer">
+        <Surface tone="accentContainer">
+          <Stack>
+            <div data-testid="nested-inner">
+              <Text msg={fixtureMessages.text.short} />
+            </div>
+            <Text msg={fixtureMessages.text.short} />
+          </Stack>
+        </Surface>
+      </div>
+    </Stack>
+  {/snippet}
+</Story>

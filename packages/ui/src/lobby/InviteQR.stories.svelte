@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
   import Stack from "../foundations/Stack.svelte";
+  import Surface from "../foundations/Surface.svelte";
   import { storyInvite } from "../storydata-game.ts";
   import InviteQR from "./InviteQR.svelte";
 
@@ -35,5 +36,15 @@
   {#snippet template()}
     {@const invite = storyInvite()}
     <InviteQR url={invite.url} roomName={invite.roomName} size="lg" />
+  {/snippet}
+</Story>
+
+<!-- On a raised surface, as in a sheet. The header band keeps its own colour in every theme instead of taking the sheet colour. -->
+<Story name="OnSheet">
+  {#snippet template()}
+    {@const invite = storyInvite()}
+    <Surface tone="raised" padding="400" radius="lg">
+      <InviteQR url={invite.url} roomName={invite.roomName} code={invite.code} expiresAt={invite.expiresAt} />
+    </Surface>
   {/snippet}
 </Story>

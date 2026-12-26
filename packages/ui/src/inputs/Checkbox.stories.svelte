@@ -37,6 +37,7 @@
         <Checkbox inList label={controlMessages.label.alerts} checked={false} />
         <Checkbox inList label={controlMessages.label.alerts} checked={true} />
         <Checkbox inList label={controlMessages.label.alerts} indeterminate />
+        <Checkbox inList label={controlMessages.label.alerts} disabled checked={true} />
       </Stack>
     </Stack>
   {/snippet}

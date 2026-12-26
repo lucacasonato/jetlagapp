@@ -249,7 +249,7 @@
     gap: var(--wp-space-300);
     box-sizing: border-box;
     padding: var(--wp-space-400);
-    border: var(--wp-sys-border-frame-card) solid var(--wp-sys-border-strong);
+    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-strong);
     border-radius: var(--wp-shape-badge-outer-radius);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
@@ -266,7 +266,7 @@
     flex-direction: column;
     gap: var(--wp-space-100);
     padding: var(--wp-space-300) var(--wp-space-400);
-    border: var(--wp-sys-border-frame-card) solid var(--wp-sys-provenance-computed-frame);
+    border: var(--wp-border-outline) solid var(--wp-sys-provenance-computed-frame);
     border-radius: var(--wp-shape-banner-radius);
     background: var(--wp-sys-surface-sunken);
   }

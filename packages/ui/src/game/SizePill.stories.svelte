@@ -1,8 +1,10 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
   import { gameMessages } from "@jetlag/fixtures/messages";
+  import Card from "../containers/Card.svelte";
   import Inline from "../foundations/Inline.svelte";
   import Stack from "../foundations/Stack.svelte";
+  import Surface from "../foundations/Surface.svelte";
   import { SIZE_NAMES } from "./game.ts";
   import SizePill from "./SizePill.svelte";
   import SizePillPicker from "./SizePillPicker.svelte";
@@ -45,6 +47,29 @@
           <SizePill size="large" {display} onPress={() => {}} disabled disabledReason={gameMessages.reason.notOffered} />
         </Inline>
       {/each}
+    </Stack>
+  {/snippet}
+</Story>
+
+<!-- The solid pill on raised surfaces: a card and a sheet. In dark themes both are the colour of the pill field, so the badge frame keeps the pill visible. -->
+<Story name="OnRaised">
+  {#snippet template()}
+    <Stack gap="300">
+      <Card variant="elevated">
+        <Inline gap="200" wrap>
+          {#each SIZE_NAMES as size (size)}
+            <SizePill {size} display="long" />
+          {/each}
+        </Inline>
+      </Card>
+      <Surface tone="raised" padding="400" radius="lg">
+        <Inline gap="200" wrap>
+          {#each SIZE_NAMES as size (size)}
+            <SizePill {size} display="letter" />
+            <SizePill {size} display="short" />
+          {/each}
+        </Inline>
+      </Surface>
     </Stack>
   {/snippet}
 </Story>

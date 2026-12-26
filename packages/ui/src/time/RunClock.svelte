@@ -142,7 +142,7 @@
   /* The hero sits on the badge field: navy with an off-white frame. */
   .clock[data-variant="hero"] {
     padding: var(--wp-space-400);
-    border: var(--wp-sys-border-frame-badge) solid var(--wp-sys-surface-badge-frame);
+    border: var(--wp-border-frame-card) solid var(--wp-sys-surface-badge-frame);
     border-radius: var(--wp-shape-badge-outer-radius);
     background: var(--wp-sys-surface-badge-field);
     color: var(--wp-sys-surface-badge-frame);

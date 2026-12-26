@@ -89,7 +89,9 @@
     min-block-size: 2rem;
     padding-inline: var(--wp-space-300);
     border-radius: var(--wp-radius-pill);
-    border: var(--wp-border-frame-chip) solid var(--wp-sys-surface-badge-field);
+    /* The off-white frame of the badge keeps the navy field visible on a
+       dark raised surface, where the field and the surface are one colour. */
+    border: var(--wp-border-frame-chip) solid var(--wp-sys-surface-badge-frame);
     background: var(--wp-sys-surface-badge-field);
     color: var(--wp-sys-surface-badge-frame);
   }

@@ -65,3 +65,10 @@
     </Stack>
   {/snippet}
 </Story>
+
+<!-- The screen has its own title: the heading stays for screen readers only. -->
+<Story name="HiddenTitle">
+  {#snippet template()}
+    <PermissionPrimer kind="locationWhileUsing" platform="ios" hideTitle onContinue={none} onSkip={none} />
+  {/snippet}
+</Story>

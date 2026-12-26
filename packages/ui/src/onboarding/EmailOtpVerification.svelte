@@ -38,9 +38,11 @@
     onOpenMail?: (() => void) | undefined;
     /** A fixed server time instead of the clock, for pictures and tests. */
     now?: Temporal.Instant | undefined;
+    /** The "Use a different address" button, so a screen can move focus to it. */
+    changeAddressButton?: HTMLButtonElement | undefined;
   }
 
-  const {
+  let {
     email,
     length = 6,
     resendAvailableAt,
@@ -51,6 +53,7 @@
     onChangeAddress,
     onOpenMail,
     now: fixedNow,
+    changeAddressButton = $bindable(),
   }: Props = $props();
 
   const messages = getMessagesContext();
@@ -128,7 +131,14 @@
         {#if onOpenMail !== undefined && look.value !== "web"}
           <Button label={{ key: "onboarding.otp.openMail" }} variant="tertiary" onPress={onOpenMail} />
         {/if}
-        <Button label={{ key: "onboarding.otp.changeAddress" }} variant="tertiary" onPress={onChangeAddress} />
+        <span class="flush">
+          <Button
+            bind:element={changeAddressButton}
+            label={{ key: "onboarding.otp.changeAddress" }}
+            variant="ghost"
+            onPress={onChangeAddress}
+          />
+        </span>
       </span>
     </Stack>
   {/if}
@@ -147,5 +157,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wp-space-200);
+  }
+
+  /* The text lines up with the content edge: the button's own inline
+     padding hangs into the margin. */
+  .flush {
+    display: inline-flex;
+    margin-inline-start: calc(-1 * var(--wp-space-400));
   }
 </style>
