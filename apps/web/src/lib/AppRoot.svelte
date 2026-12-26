@@ -13,6 +13,7 @@
     handleBack,
     ThemeProvider,
     UiMessagesProvider,
+    watchKeyboardInset,
   } from "@jetlag/ui";
   import { onMount, type Snippet } from "svelte";
   import type { App } from "./controllers/app.ts";
@@ -48,8 +49,13 @@
   beforeNavigate((navigation) => back.beforeNavigate(navigation));
   afterNavigate((navigation) => back.afterNavigate(navigation));
 
+  /** The keyboard's height measured in the page; the iOS shell sets its own. */
+  let keyboard = $state<number | undefined>(undefined);
+
   onMount(() => {
     const stops = [
+      // Screens lay out above the keyboard; the page never scrolls for it.
+      watchKeyboardInset((inset) => (keyboard = inset)),
       app.connectivity.onChange((next) => (sync = next)),
       app.onConnectionExpected((next) => (expected = next)),
       app.appearance.onChange((next) => (appearance = next)),
@@ -99,7 +105,12 @@
               : undefined}
           />
         {/if}
-        <div class="screen" data-covered={covering || undefined}>
+        <div
+          class="screen"
+          data-covered={covering || undefined}
+          data-keyboard-measured={keyboard !== undefined || undefined}
+          style:--keyboard-measured={keyboard}
+        >
           {@render children()}
         </div>
         <PrimerHost />
@@ -112,6 +123,11 @@
   /* The banner above has taken the top inset. */
   .screen[data-covered] {
     --wp-inset-top: 0px;
+  }
+
+  /* Measured in the page (`watchKeyboardInset`), in CSS pixels. */
+  .screen[data-keyboard-measured] {
+    --wp-keyboard-inset: calc(var(--keyboard-measured) * 1px);
   }
 
   .screen {

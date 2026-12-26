@@ -485,10 +485,19 @@
     outline: none;
     padding-inline-start: var(--wp-inset-start, env(safe-area-inset-left, 0px));
     padding-inline-end: var(--wp-inset-end, env(safe-area-inset-right, 0px));
+    /* An open keyboard (`watchKeyboardInset`): the content lays out above it
+       and a focused field scrolls into view above it, inside this body. */
+    padding-block-end: var(--wp-keyboard-inset, 0px);
+    scroll-padding-block-end: var(--wp-keyboard-inset, 0px);
+    transition: padding-block-end var(--wp-keyboard-duration, 0s) ease-out;
   }
 
+  /* The keyboard covers the home indicator. */
   .body[data-safe-bottom] {
-    padding-block-end: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
+    padding-block-end: max(
+      var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)),
+      var(--wp-keyboard-inset, 0px)
+    );
   }
 
   .body:focus-visible {

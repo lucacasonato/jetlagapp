@@ -23,6 +23,7 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
     private var barHidden = false
     private var keyboardCovering = false
     private var lastPublishedInset: CGFloat?
+    private var keyboardInset: CGFloat = 0
     /// False until the page has said what tabs it wants (an empty list counts).
     /// Until then the page keeps the inset it started with, the one remembered
     /// from the last run, rather than being told 0 and then the real value.
@@ -161,10 +162,17 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
         let frame = view.convert(end, from: nil)
         let hiding = note.name == UIResponder.keyboardWillHideNotification
         let covering = !hiding && frame.height > 0 && frame.intersects(tabBar.frame)
-        guard covering != keyboardCovering else { return }
-        keyboardCovering = covering
         var duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
         if duration == 0 { duration = 0.25 }
+        // How far the keyboard reaches up into the page from its bottom edge.
+        let inset = hiding || frame.height == 0 ? 0 : max(0, view.bounds.maxY - frame.minY).rounded()
+        if inset != keyboardInset {
+            keyboardInset = inset
+            let script = KeyboardInset.script(inset: inset, duration: duration, dispatch: true)
+            content.webView?.evaluateJavaScript(script, completionHandler: nil)
+        }
+        guard covering != keyboardCovering else { return }
+        keyboardCovering = covering
         publishInset(duration: duration)
     }
 }

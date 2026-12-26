@@ -73,6 +73,13 @@ inset.
   (`--wp-inset-top`, which the app root zeroes while the connection banner
   covers the status bar); the background runs under the inset. Side insets are
   always padded.
+- An open keyboard: the body pads its end by `--wp-keyboard-inset` (and uses it
+  as `scroll-padding`), so content lays out above the keyboard and scrolls
+  inside the body; the page itself never scrolls. The iOS shell publishes the
+  variable (and `--wp-keyboard-duration`) and locks the web view's scroll view;
+  elsewhere `watchKeyboardInset()` (`keyboard.ts`, started by the app root)
+  measures it from the visual viewport. It also scrolls a focused field the
+  keyboard covers into view.
 - No `onBack` means a root screen: no back button, no gesture, no back handler.
 - Back always goes through `handleBack()`. With `confirm` it asks first and
   calls `onBack` only on "leave".

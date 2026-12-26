@@ -384,6 +384,7 @@ export {
   registerPredictiveTarget,
 } from "./nav/back.ts";
 export { type NativeTabModel, toNativeTabs } from "./nav/native-tabs.ts";
+export { watchKeyboardInset } from "./nav/keyboard.ts";
 export {
   connectNativeBack,
   connectNativeTabs,

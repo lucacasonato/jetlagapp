@@ -57,6 +57,11 @@ const config: CapacitorConfig = {
     : "../web/build",
   ios: {
     path: "../ios",
+    // The page never scrolls as a whole: each screen scrolls its own body. The
+    // web view's scroll view is locked (`ScrollLock` in the shell), and the
+    // keyboard's height reaches the page as `--wp-keyboard-inset`.
+    scrollEnabled: false,
+    contentInset: "never",
   },
   experimental: {
     ios: {
