@@ -7,7 +7,13 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { type BarAction, getMessagesContext, StackScreen } from "@jetlag/ui";
+  import {
+    type BarAction,
+    getMessagesContext,
+    StackScreen,
+    type TextContent,
+  } from "@jetlag/ui";
+  import type { Snippet } from "svelte";
   import { getAppContext } from "./context.ts";
   import {
     parentPath,
@@ -19,9 +25,13 @@
 
   interface Props {
     id: string;
+    /** A title of the screen's own, such as the name of a room. */
+    title?: TextContent | undefined;
+    /** The body, once the screen has one. Without it, the placeholder shows. */
+    children?: Snippet | undefined;
   }
 
-  const { id }: Props = $props();
+  const { id, title: titleOverride, children }: Props = $props();
 
   const { app, back } = getAppContext();
   const messages = getMessagesContext();
@@ -29,7 +39,7 @@
   const screen = $derived(screenById(id));
   const parent = $derived(parentPath(screen, page.params));
   const root = $derived(screen.parent === undefined);
-  const title = $derived(screen.title);
+  const title = $derived(titleOverride ?? screen.title);
 
   const details = $derived([
     ...Object.entries(page.params).flatMap(([name, value]) =>
@@ -78,5 +88,9 @@
   largeTitle={root && app.look !== "web"}
   animateEnter={!root}
 >
-  <ScreenFrame body={ref("common.placeholder.body")} {details} />
+  {#if children !== undefined}
+    {@render children()}
+  {:else}
+    <ScreenFrame body={ref("common.placeholder.body")} {details} />
+  {/if}
 </StackScreen>

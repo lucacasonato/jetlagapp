@@ -21,8 +21,17 @@ error reporter, the router.
 Route groups: `(app)` is the app context with four tabs, `(plain)` has no shell
 (Welcome and the sign-in link), `games/[gameId]` is the game shell with its own
 four tabs. Each group has its own `+error.svelte` and a `<svelte:boundary>`, so
-a failing screen keeps the tabs around it. Screens are placeholders (a title and
-a catalog message) until their SCR-* task.
+a failing screen keeps the tabs around it. A screen without its SCR-* task is a
+placeholder (a title and a catalog message). `Screen.svelte` takes the body of a
+built one as its children.
+
+Built so far: the invite landing (`/join/:token`), join with a code (`/join`)
+and the lobby (`/rooms/:roomId`, SCR-06). Each has a controller in `src/lib/`
+(`LobbyScreen.svelte`, `JoinInviteScreen.svelte`, `JoinCodeScreen.svelte`) over
+plain classes in `src/lib/controllers/` (`lobby.ts`, `rooms.ts`, `join.ts`) that
+a test can drive with a fake api, and views in `src/views/` that take props
+only. The lobby reads the room again every three seconds, because rooms have no
+realtime stream yet.
 
 The copy is in `messages/en` (draft, `messages/VOICE.md`). `pnpm messages`
 compiles it into `src/generated/` (not committed).

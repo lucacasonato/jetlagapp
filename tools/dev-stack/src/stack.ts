@@ -13,6 +13,7 @@ import {
   SMTP,
   TLS,
   URLS,
+  WEB_ORIGINS,
 } from "./config.ts";
 import { capture, run, waitFor } from "./proc.ts";
 import { assertPortsFree } from "./ports.ts";
@@ -303,6 +304,7 @@ export async function stack(options: StackOptions): Promise<void> {
         DEV_IDP_URL: URLS.devIdp,
         BLOB: "fs",
         MAIL: "mailpit",
+        WEB_ORIGINS,
         PORT: String(PORTS.api),
         TLS_CERT_FILE: TLS.cert,
         TLS_KEY_FILE: TLS.key,

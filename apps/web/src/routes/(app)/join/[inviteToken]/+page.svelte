@@ -1,5 +1,8 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import { page } from "$app/state";
+  import JoinInviteScreen from "#lib/JoinInviteScreen.svelte";
 </script>
 
-<Screen id="joinInvite" />
+{#key page.params["inviteToken"]}
+  <JoinInviteScreen token={page.params["inviteToken"] ?? ""} />
+{/key}

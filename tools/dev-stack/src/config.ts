@@ -210,3 +210,16 @@ export const APP_ORIGINS = [
   `https://localhost:${PORTS.api}`,
   "https://localhost",
 ] as const;
+
+/**
+ * Origins the api accepts the web refresh cookie from (`WEB_ORIGINS`, the CSRF
+ * check of 05 §5.6): the web app's dev and preview servers. The first is the
+ * origin of invite and sign-in links. They move with `JETLAG_PORT_OFFSET`, so
+ * the e2e suites' own web app can sign in.
+ */
+export const WEB_ORIGINS = [
+  `https://localhost:${PORTS.webDev}`,
+  `https://localhost:${PORTS.webPreview}`,
+  `http://localhost:${PORTS.webDev}`,
+  `http://localhost:${PORTS.webPreview}`,
+].join(",");

@@ -134,6 +134,8 @@ async function main(): Promise<void> {
         E2E_WEB_URL: web.url,
         E2E_MAILPIT_URL: stack.mailpitUrl,
         E2E_ARTIFACTS_DIR: artifactsDir,
+        // For specs that give an account the base game (`src/provision.ts`).
+        E2E_DATA_DIR: stack.dataDir,
         E2E_NATIVE: platforms.join(","),
         // Node's fetch in the specs trusts the stack's certificate.
         NODE_EXTRA_CA_CERTS: TLS.ca,
