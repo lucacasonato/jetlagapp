@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
   import { controlMessages, rotations } from "@jetlag/fixtures/controls-messages";
-  import Grid from "../foundations/Grid.svelte";
+  import Stack from "../foundations/Stack.svelte";
   import Stateful from "../harness/Stateful.svelte";
   import Stepper from "./Stepper.svelte";
 
@@ -34,11 +34,11 @@
 <!-- At the minimum, in the middle, at the maximum, disabled. -->
 <Story name="Matrix">
   {#snippet template()}
-    <Grid columns={2} gap="500">
+    <Stack gap="500">
       <Stepper label={controlMessages.label.rotations} min={0} max={5} value={0} />
       <Stepper label={controlMessages.label.rotations} min={0} max={5} value={3} format={(n) => rotations(n)} />
       <Stepper label={controlMessages.label.rotations} min={0} max={5} value={5} />
       <Stepper label={controlMessages.label.rotations} value={2} disabled />
-    </Grid>
+    </Stack>
   {/snippet}
 </Story>

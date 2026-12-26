@@ -3,11 +3,13 @@
   the group label as its legend, so the arrow keys move through the options
   and assistive technology reads "n of m". The whole row is the target.
 
-  iOS: checkmark rows with no circle, as in a settings list. Android and web:
-  Material radios.
+  iOS: checkmark rows with no circle in an inset grouped list, as a picker
+  in a settings form; a press highlights the row. Android and web: radios with a halo (the state layer)
+  around them on hover and press, and on Android a ripple.
 -->
 <script lang="ts">
   import { useLook } from "../context/look.ts";
+  import StateLayer from "../foundations/StateLayer.svelte";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
   import ControlGlyph from "./ControlGlyph.svelte";
@@ -31,13 +33,21 @@
 
   const look = useLook();
   const name = $props.id();
+
+  const isOff = (option: ChoiceOption): boolean => option.disabled === true || disabled;
 </script>
 
 <fieldset class="group" data-look={look.value} {disabled}>
   <legend class="legend"><Text msg={label} role="label" tone="secondary" /></legend>
   {#each options as option (option.value)}
-    <label class="row" data-disabled={option.disabled || disabled || undefined}>
+    <label class="row" data-disabled={isOff(option) || undefined}>
+      {#if look.value === "ios"}
+        <StateLayer look="ios" inert={isOff(option)} ios="highlight" />
+      {/if}
       <span class="control">
+        {#if look.value !== "ios"}
+          <StateLayer look={look.value} inert={isOff(option)} />
+        {/if}
         <input
           class="native"
           type="radio"
@@ -70,6 +80,7 @@
 <style>
   .group {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin: 0;
     padding: 0;
     border: 0;
@@ -82,30 +93,93 @@
   }
 
   .row {
+    position: relative;
     display: flex;
+    min-inline-size: 0;
     align-items: center;
     gap: var(--wp-space-300);
     box-sizing: border-box;
     min-block-size: var(--wp-size-target-min);
     padding-block: var(--wp-space-100);
+    border-radius: var(--wp-radius-sm);
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  /* iOS: the check mark sits at the end of the row. */
+  /* iOS: an inset grouped list, as a picker in a settings form. The legend is
+     the section header, the check mark sits at the end of the row and a
+     hairline separates the rows from the text start to the end. */
+  .group[data-look="ios"] .legend {
+    padding-inline: var(--wp-space-400);
+    margin-block-end: var(--wp-space-200);
+  }
+
   .group[data-look="ios"] .row {
     flex-direction: row-reverse;
     justify-content: space-between;
+    gap: var(--wp-space-200);
+    min-block-size: 44px;
+    padding-block: var(--wp-space-200);
+    padding-inline: var(--wp-space-400);
+    border-radius: 0;
+    background: var(--wp-sys-surface-raised);
+  }
+
+  .group[data-look="ios"] .legend + .row {
+    border-start-start-radius: var(--wp-radius-lg);
+    border-start-end-radius: var(--wp-radius-lg);
+  }
+
+  .group[data-look="ios"] .row:last-child {
+    border-end-start-radius: var(--wp-radius-lg);
+    border-end-end-radius: var(--wp-radius-lg);
+  }
+
+  .group[data-look="ios"] .row + .row::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: var(--wp-space-400) 0;
+    block-size: var(--wp-border-outline);
+    background: color-mix(in srgb, var(--wp-sys-border-default) 30%, transparent);
   }
 
   .text {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
     min-inline-size: 0;
+    overflow-wrap: break-word;
   }
 
+  /* A 24 px slot in the layout. The control is a 40 px circle (36 px on the
+     web) centred on it: the host of the halo and the ripple. */
   .control {
     position: relative;
-    display: inline-flex;
+    display: inline-grid;
     flex: none;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
+    margin: -8px;
+    border-radius: 50%;
+    --wp-state-layer-color: var(--wp-sys-text-secondary);
+  }
+
+  .control:has(.native:checked) {
+    --wp-state-layer-color: var(--wp-accent-solid);
+  }
+
+  .group[data-look="web"] .control {
+    inline-size: 36px;
+    block-size: 36px;
+    margin: -6px;
+  }
+
+  .group[data-look="ios"] .control {
+    inline-size: 24px;
+    block-size: 24px;
+    margin: 0;
   }
 
   .native {
@@ -119,22 +193,24 @@
   }
 
   .mark {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    inline-size: 24px;
-    block-size: 24px;
+    inline-size: 20px;
+    block-size: 20px;
     border: 2px solid var(--wp-sys-border-default);
     border-radius: 50%;
     color: var(--wp-accent);
+    pointer-events: none;
     transition: border-color var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
   }
 
   .mark::after {
     content: "";
-    inline-size: 12px;
-    block-size: 12px;
+    inline-size: 10px;
+    block-size: 10px;
     border-radius: 50%;
     background: var(--wp-accent-solid);
     transform: scale(0);
@@ -149,8 +225,16 @@
     transform: scale(1);
   }
 
+  .group[data-look="android"] .mark {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+
   .group[data-look="ios"] .mark {
+    inline-size: 24px;
+    block-size: 24px;
     border-color: transparent;
+    --wp-glyph-size: 20px;
   }
 
   .group[data-look="ios"] .mark::after {
@@ -175,7 +259,17 @@
     color: var(--wp-sys-text-disabled);
   }
 
-  .row[data-disabled] .mark {
-    border-color: var(--wp-sys-border-subtle);
+  .row[data-disabled] .mark,
+  .row[data-disabled] .native:checked + .mark {
+    border-color: var(--wp-sys-text-disabled);
+    color: var(--wp-sys-text-disabled);
+  }
+
+  .row[data-disabled] .mark::after {
+    background: var(--wp-sys-text-disabled);
+  }
+
+  .group[data-look="ios"] .row[data-disabled] .mark {
+    border-color: transparent;
   }
 </style>

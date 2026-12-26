@@ -62,7 +62,7 @@
     <ul class="points">
       {#each copy.points as point (point)}
         <li>
-          <Icon name="ui.check" size="sm" />
+          <span class="tick"><Icon name="ui.check" size="sm" /></span>
           <Text msg={{ key: point }} role="callout" />
         </li>
       {/each}
@@ -119,6 +119,14 @@
     display: flex;
     align-items: flex-start;
     gap: var(--wp-space-200);
+  }
+
+  /* The check is centred on the first line of its text. */
+  .tick {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    block-size: var(--wp-type-callout-line);
   }
 
   .actions {

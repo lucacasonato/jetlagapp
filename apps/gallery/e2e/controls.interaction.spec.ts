@@ -651,9 +651,14 @@ test.describe("Targets", () => {
         .locator("input:not([type=hidden]):not([disabled])")
         .evaluateAll((els) =>
           els.map((el) => {
-            const r = (el.closest("label, .frame") ?? el)
-              .getBoundingClientRect();
-            return Math.round(r.height);
+            const box = el.closest("label, .frame") ?? el;
+            const r = box.getBoundingClientRect();
+            // A control drawn shorter than the target (a segment) extends its
+            // hit area with a ::before box.
+            const before = parseFloat(getComputedStyle(box, "::before").height);
+            return Math.round(
+              Number.isFinite(before) ? Math.max(r.height, before) : r.height,
+            );
           })
         );
       for (const size of sizes) expect(size, id).toBeGreaterThanOrEqual(47);

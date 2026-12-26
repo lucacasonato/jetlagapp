@@ -11,7 +11,8 @@
 `onPress`.
 
 - Static, it is an image named "Small game" with the letter hidden. With
-  `onPress` it is a toggle button; `selected` adds a check and a heavier frame,
+  `onPress` it is a toggle button; `selected` fills the pill with the accent and
+  adds a check (not on the letter display), without changing its size,
   `disabled` with a reason stays focusable and dashed.
 - A button's name is its text ("Small"). With the letter display the long form
   is added as hidden text.

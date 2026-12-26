@@ -28,9 +28,13 @@
 `label`, `variant` (`filter`, `input`, `suggestion`), `selected`, `icon`,
 `disabled`, `onPress`, `onRemove`.
 
-- Filter: a toggle (`aria-pressed`); selected adds a check, not just a colour.
-  Input: a remove button named "Remove <chip text>". Suggestion: acts on press.
-- 32 px chip, 48 px hit area. iOS capsule; Android and web small radius.
+- Filter: a toggle (`aria-pressed`); selected adds a check, not just a colour
+  (Android and web, in a slot that is always there, so the chip keeps its size).
+  iOS has no check: the selected chip is solid. Input: a remove button named
+  "Remove <chip text>". Suggestion: acts on press.
+- 32 px chip, 48 px hit area. iOS: tinted capsule, no outline. Android and web:
+  small radius, 1 px outline (`border.outline`); selected chips are filled and
+  drop the outline.
 
 ## Tag
 

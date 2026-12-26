@@ -2,9 +2,11 @@
   The game size marker S, M or L (04 §5.4), modelled on the printed pill.
   `display` picks the letter, the short word or the long form. Assistive
   technology always reads the long form ("Small game"); the letter is hidden.
-  With `onPress` it is a toggle button (room creation); `selected` adds a
-  check and a heavier frame, and `disabled` with `disabledReason` says why a
-  size is not offered. `tone` is `solid` (navy field) or `outline`.
+  With `onPress` it is a toggle button (room creation); `selected` fills the
+  pill with the accent and adds a check (the letter display has no room for
+  one), and `disabled` with `disabledReason` says why a size is not offered.
+  The check has a slot of its own, so the pill does not change size when it
+  is selected, and the frame has the same width in every state. `tone` is `solid` (navy field) or `outline`.
 -->
 <script lang="ts">
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
@@ -48,8 +50,10 @@
 </script>
 
 {#snippet face()}
-  <span class="pill" data-tone={tone} data-selected={selected || undefined} data-disabled={disabled || undefined} data-display={display}>
-    {#if selected}<Icon name="ui.check" size="sm" />{/if}
+  <span class="pill" data-slot={(onPress !== undefined && display !== "letter") || undefined} data-tone={tone} data-selected={selected || undefined} data-disabled={disabled || undefined} data-display={display}>
+    {#if onPress !== undefined && display !== "letter"}
+      <span class="tick" data-on={selected || undefined}><Icon name="ui.check" size="sm" /></span>
+    {/if}
     <span aria-hidden={onPress === undefined || display === "letter" ? "true" : undefined}>
       <Text msg={{ key: keys[size] }} role="label" tone="inherit" />
     </span>
@@ -101,15 +105,30 @@
     border-color: var(--wp-sys-border-strong);
   }
 
-  /* Selected: a check, a heavier frame and the accent. */
-  .pill[data-selected] {
-    box-shadow: 0 0 0 var(--wp-border-frame-chip) var(--wp-accent);
-    border-color: var(--wp-accent);
+  /* Selected: the accent fill and a check. The frame keeps its width. */
+  .pill[data-selected],
+  .pill[data-tone="outline"][data-selected] {
+    background: var(--wp-accent-solid);
+    border-color: var(--wp-accent-solid);
+    color: var(--wp-on-accent-solid);
   }
 
-  .pill[data-tone="outline"][data-selected] {
-    background: var(--wp-accent-container);
-    color: var(--wp-on-accent-container);
+  /* The label stays centred: the room of the check is mirrored at the end. */
+  .pill[data-slot] {
+    padding-inline-end: calc(var(--wp-space-300) + var(--wp-size-icon-sm));
+  }
+
+  /* The slot of the check: always there on a button, so nothing moves. */
+  .tick {
+    display: inline-flex;
+    flex: none;
+    margin-inline-start: calc(var(--wp-space-100) * -1);
+    opacity: 0;
+    transition: opacity var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
+  }
+
+  .tick[data-on] {
+    opacity: 1;
   }
 
   .pill[data-disabled] {
