@@ -38,6 +38,8 @@ export type RouteMeta = {
   maxBodyBytes?: number;
   /** The output may be `null`, which goes out as `204 No Content`. */
   nullAs204?: boolean;
+  /** A `Cache-Control` value the server sets on successful responses. */
+  cacheControl?: string;
 };
 
 /** Marks the schema a wire output was built from (see `wireOutput`). */
@@ -116,6 +118,8 @@ export interface RouteDef<
   maxBodyBytes?: number;
   /** The output is nullable and `null` is answered with `204 No Content`. */
   nullAs204?: boolean;
+  /** See `RouteMeta.cacheControl`. */
+  cacheControl?: string;
 }
 
 type InputSchema<I> = I extends z.ZodType ? I : Schema<unknown, unknown>;
@@ -155,6 +159,9 @@ export function route<
       ? {}
       : { maxBodyBytes: def.maxBodyBytes }),
     ...(def.nullAs204 === true ? { nullAs204: true } : {}),
+    ...(def.cacheControl === undefined
+      ? {}
+      : { cacheControl: def.cacheControl }),
   }).errors(def.errors ?? {});
   if (def.input !== undefined) {
     builder = builder.input(

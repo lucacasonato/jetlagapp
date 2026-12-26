@@ -12,7 +12,7 @@ import {
   fixtureText,
   physicalManifest,
 } from "../../../packages/geo/src/test-support/files.ts";
-import type { MemoryBlobStore } from "../drivers/blob.ts";
+import type { BlobStore } from "../drivers/blob.ts";
 import {
   buildGoldenMap,
   type GoldenMap,
@@ -30,7 +30,7 @@ async function gzip(bytes: Uint8Array): Promise<Uint8Array> {
 
 /** Writes the bundle and its manifest under `maps/pm/{id}/`. Returns the manifest key. */
 export async function publishBundle(
-  store: MemoryBlobStore,
+  store: Pick<BlobStore, "put">,
   bundle: MapBundle,
 ): Promise<string> {
   const bytes = await gzip(
@@ -95,7 +95,7 @@ export function otherVersion(bundle: MapBundle, letter: string): MapBundle {
  * DEM of a made-up place), published as the pipeline does. Returns its id.
  */
 export async function publishPipelineMap(
-  store: MemoryBlobStore,
+  store: Pick<BlobStore, "put">,
 ): Promise<string> {
   const manifest = physicalManifest();
   for (const file of manifest.files) {

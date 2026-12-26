@@ -11,8 +11,10 @@ import type {
 } from "@jetlag/maps-protocol";
 import type { MapBundle, ValidationEntry } from "@jetlag/geo/format";
 import type { Problem } from "@jetlag/api";
+import type { Clock } from "@jetlag/time";
 import { zMapBuildEvent } from "@jetlag/api/realtime";
 import { MemoryBlobStore } from "../drivers/blob.ts";
+import { S3ObjectStorage } from "../drivers/s3.ts";
 import { RoomService } from "../rooms/mod.ts";
 import { createApp } from "../server.ts";
 import { createTestAuth } from "../auth/testing.ts";
@@ -26,6 +28,30 @@ import {
   MAX_UNDO_OPS,
   progressEventOf,
 } from "./mod.ts";
+
+/**
+ * A store that signs URLs like the maps bucket does. Signing is local: the
+ * bytes are in memory and no request goes out.
+ */
+class SigningMemoryStore extends MemoryBlobStore {
+  readonly #signer: S3ObjectStorage;
+  constructor(clock: Clock) {
+    super();
+    this.#signer = new S3ObjectStorage({
+      endpoint: "https://maps.storage.test",
+      bucket: "maps",
+      region: "us-east-1",
+      accessKeyId: "maps-access",
+      secretAccessKey: "maps-secret",
+    }, clock);
+  }
+  presignGet(
+    key: string,
+    options: { expires: Temporal.Duration; signedAt?: Temporal.Instant },
+  ) {
+    return this.#signer.presignGet(key, options);
+  }
+}
 
 let counter = 0;
 const key = () =>
@@ -102,11 +128,16 @@ function fakePipeline(
 }
 
 async function setup(
-  options: { progress?: (userId: string, progress: BuildProgress) => void } =
-    {},
+  options: {
+    progress?: (userId: string, progress: BuildProgress) => void;
+    /** A store that cannot sign, like the local files one. */
+    unsigned?: boolean;
+  } = {},
 ) {
   const t = createTestAuth();
-  const store = new MemoryBlobStore();
+  const store = options.unsigned === true
+    ? new MemoryBlobStore()
+    : new SigningMemoryStore(t.clock);
   const golden = await buildGoldenMap();
   const state = {
     validation: [
@@ -1600,4 +1631,193 @@ Deno.test("builds and publishing answer 503 without a pipeline", async () => {
     }),
   );
   assertEquals(build.status, 503);
+});
+
+// ---- Access to a version's files ----
+
+Deno.test("a version's file URLs go to its owner, to the members of a room that pins it and to anyone once it is shared", async () => {
+  const s = await setup();
+  const author = s.user("Author");
+  const host = s.user("Host");
+  const guest = s.user("Guest");
+  const stranger = s.user("Stranger");
+  const map = await s.readyMap(author);
+  const built = await s.build(author, map.id);
+  const warnings = built["result"].report.entries
+    .map((e: { severity: string }, i: number) =>
+      e.severity === "warning" ? i : -1
+    )
+    .filter((i: number) => i >= 0);
+  const v1 = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", `/v1/maps/${map.id}/publish`, {
+      buildId: built["id"],
+      changelog: "First",
+      acknowledgedWarnings: warnings,
+    }),
+  );
+  const access = (who: string | null, query = "") =>
+    s.call(who, "GET", `/v1/map-versions/${v1["id"]}/access${query}`);
+
+  // The owner reads it. A private map is closed to others and to anonymous callers.
+  const own = await s.ok<Record<string, any>>(await access(author));
+  assertEquals(own["mapVersionId"], v1["id"]);
+  assertEquals(own["files"].map((f: any) => f.id), ["bundle"]);
+  assertEquals(own["files"][0].role, "bundle");
+  const url = new URL(own["files"][0].url);
+  assertEquals(url.host, "maps.storage.test");
+  assertEquals(url.pathname.startsWith(`/maps/maps/pm/${v1["id"]}/`), true);
+  assertEquals(url.searchParams.get("X-Amz-Expires"), String(48 * 3600));
+  await s.refused(await access(host), 404, "map.version_not_found");
+  await s.refused(await access(stranger), 404, "map.version_not_found");
+  assertEquals((await access(null)).status, 401);
+
+  // A room that pins the version lets its members in, whatever the sharing.
+  const room = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", "/v1/rooms", {
+      name: "Game",
+      size: "M",
+      units: "metric",
+      timeZone: "Europe/Monaco",
+      mapVersionId: v1["id"],
+    }),
+  );
+  const invite = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", `/v1/rooms/${room["id"]}/invites`, {}),
+  );
+  await s.ok(
+    await s.call(guest, "POST", `/v1/invites/${invite["token"]}/accept`),
+  );
+  // Without the room the private map is still closed to the guest.
+  await s.refused(await access(guest), 404, "map.version_not_found");
+  const member = await s.ok<Record<string, any>>(
+    await access(guest, `?roomId=${room["id"]}`),
+  );
+  // Members get the same URLs as the owner, so their caches are shared.
+  assertEquals(member, own);
+  // Not a member, or another room: closed.
+  await s.refused(
+    await access(stranger, `?roomId=${room["id"]}`),
+    404,
+    "map.version_not_found",
+  );
+  await s.refused(
+    await access(guest, "?roomId=gam_other"),
+    404,
+    "map.version_not_found",
+  );
+
+  // Shared: any signed-in user.
+  await s.ok(
+    await s.call(author, "PATCH", `/v1/maps/${map.id}`, {
+      visibility: "unlisted",
+    }),
+  );
+  await s.ok(await access(stranger));
+  await s.ok(await access(host));
+
+  // The answer may be kept briefly by the client, and one part can be asked for.
+  const res = await access(stranger, "?part=basemap");
+  assertEquals(res.headers.get("cache-control"), "private, max-age=300");
+  assertEquals((await res.json()).files, []);
+  assertEquals((await access(stranger, "?part=other")).status, 422);
+});
+
+Deno.test("a room reads the version it pinned and no other, and a missing version is a 404", async () => {
+  const s = await setup();
+  const author = s.user("Author");
+  const guest = s.user("Guest");
+  const map = await s.readyMap(author);
+  const built = await s.build(author, map.id);
+  const warnings = built["result"].report.entries
+    .map((e: { severity: string }, i: number) =>
+      e.severity === "warning" ? i : -1
+    )
+    .filter((i: number) => i >= 0);
+  const publish = async (b: Record<string, any>) =>
+    await s.ok<Record<string, any>>(
+      await s.call(author, "POST", `/v1/maps/${map.id}/publish`, {
+        buildId: b["id"],
+        changelog: "x",
+        acknowledgedWarnings: warnings,
+      }),
+    );
+  const v1 = await publish(built);
+  const room = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", "/v1/rooms", {
+      name: "Game",
+      size: "M",
+      units: "metric",
+      timeZone: "Europe/Monaco",
+      mapVersionId: v1["id"],
+    }),
+  );
+  const invite = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", `/v1/rooms/${room["id"]}/invites`, {}),
+  );
+  await s.ok(
+    await s.call(guest, "POST", `/v1/invites/${invite["token"]}/accept`),
+  );
+
+  // A newer version is not the one the room pinned.
+  await s.ok(
+    await s.call(author, "POST", `/v1/maps/${map.id}/draft/edits`, {
+      baseRevision: map.revision,
+      patch: [{ op: "replace", path: "/region", value: "europe/malta" }],
+    }),
+  );
+  const v2 = await publish(await s.build(author, map.id));
+  await s.ok(
+    await s.call(
+      guest,
+      "GET",
+      `/v1/map-versions/${v1["id"]}/access?roomId=${room["id"]}`,
+    ),
+  );
+  await s.refused(
+    await s.call(
+      guest,
+      "GET",
+      `/v1/map-versions/${v2["id"]}/access?roomId=${room["id"]}`,
+    ),
+    404,
+    "map.version_not_found",
+  );
+
+  // A version that does not exist, and an id that is not one.
+  await s.refused(
+    await s.call(
+      author,
+      "GET",
+      `/v1/map-versions/mv_${"0".repeat(64)}/access`,
+    ),
+    404,
+    "map.version_not_found",
+  );
+  assertEquals(
+    (await s.call(author, "GET", "/v1/map-versions/nope/access")).status,
+    422,
+  );
+});
+
+Deno.test("file URLs need a maps bucket that can sign", async () => {
+  const s = await setup({ unsigned: true });
+  const author = s.user("Author");
+  const map = await s.readyMap(author);
+  const built = await s.build(author, map.id);
+  const version = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", `/v1/maps/${map.id}/publish`, {
+      buildId: built["id"],
+      changelog: "First",
+      acknowledgedWarnings: built["result"].report.entries
+        .map((e: { severity: string }, i: number) =>
+          e.severity === "warning" ? i : -1
+        )
+        .filter((i: number) => i >= 0),
+    }),
+  );
+  await s.refused(
+    await s.call(author, "GET", `/v1/map-versions/${version["id"]}/access`),
+    503,
+    "server.unavailable",
+  );
 });

@@ -579,6 +579,59 @@ export const mapRoutes = {
   },
 };
 
+// ---- Access to the files of a version (05 §3.5, §4.6.6) ----
+
+export const MAP_ACCESS_PARTS = ["gameData", "basemap"] as const;
+
+/** What a file is, as in the version's manifest. The server's geo index is not offered. */
+export const MAP_ACCESS_ROLES = [
+  "bundle",
+  "layer",
+  "streets",
+  "overlay_tiles",
+  "dem",
+  "basemap",
+] as const;
+
+export const zMapAccessFile = z.object({
+  /** The manifest id: `bundle`, `layer:coastline`, ... */
+  id: z.string().min(1),
+  role: z.enum(MAP_ACCESS_ROLES),
+  /** The layer key of a `layer` file. */
+  layer: z.string().optional(),
+  /** Offline pack part. Game data is required before a player is ready. */
+  part: z.enum(MAP_ACCESS_PARTS),
+  /** The object key in the maps bucket, which is also the name in an offline pack. */
+  path: z.string().min(1),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  bytes: z.number().int().min(0),
+  /** A GET with Range support. Sent as it is: the signature covers nothing else. */
+  url: z.string().min(1),
+}).strict();
+
+export const zMapAccess = z.object({
+  mapVersionId: zMapVersionId,
+  /**
+   * When the URLs stop working: the UTC midnight after the next one. Every
+   * caller gets the same URLs for the whole UTC day, so caches are shared.
+   */
+  expiresAt: zInstant,
+  /** The version's manifest file, with the hashes and chunk hashes of the pack. */
+  manifest: z.object({
+    path: z.string().min(1),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    bytes: z.number().int().min(0),
+    url: z.string().min(1),
+  }).strict(),
+  /** Every file the pipeline produced for the clients, in manifest order. */
+  files: z.array(zMapAccessFile),
+  sizes: z.object({
+    gameDataBytes: z.number().int().min(0),
+    basemapBytes: z.number().int().min(0),
+  }).strict(),
+}).strict();
+export type MapAccess = z.infer<typeof zMapAccess>;
+
 export const mapVersionRoutes = {
   get: route({
     method: "GET",
@@ -593,6 +646,27 @@ export const mapVersionRoutes = {
     }).strict(),
     output: zMapVersionDetail,
     errors: problemErrors("map.version_not_found"),
+  }),
+  access: route({
+    method: "GET",
+    path: "/v1/map-versions/{versionId}/access",
+    summary: "Short-lived URLs for the files of a version",
+    tags: ["maps"],
+    policy: userPolicy,
+    input: z.object({
+      versionId: zMapVersionId,
+      /** A room that pins the version: its members may read it whatever the map's sharing. */
+      roomId: z.string().min(1).optional(),
+      /** Only the files of one pack part. */
+      part: z.enum(MAP_ACCESS_PARTS).optional(),
+    }).strict(),
+    output: zMapAccess,
+    cacheControl: "private, max-age=300",
+    errors: problemErrors(
+      "map.version_not_found",
+      "map.version_unusable",
+      "server.unavailable",
+    ),
   }),
   fork: route({
     method: "POST",

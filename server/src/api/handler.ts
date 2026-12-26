@@ -181,6 +181,12 @@ export function createApiHandler(options: {
       (r.procedure["~orpc"].meta as RouteMeta).nullAs204 === true
     ).map((r) => r.path.join(".")),
   );
+  const cacheControl = new Map(
+    routes.flatMap((r) => {
+      const value = (r.procedure["~orpc"].meta as RouteMeta).cacheControl;
+      return value === undefined ? [] : [[r.path.join("."), value] as const];
+    }),
+  );
   const matchers = routes.map((r) => ({
     method: r.method,
     pattern: pathMatcher(r.httpPath),
@@ -325,6 +331,8 @@ export function createApiHandler(options: {
     }
     if (secretRoutes.has(route)) {
       response.headers.set("cache-control", "no-store");
+    } else if (response.status === 200 && cacheControl.has(route)) {
+      response.headers.set("cache-control", cacheControl.get(route)!);
     }
     return Object.assign(finish(response, route, userIdOf(principal)), {
       internalError: state.internalError,

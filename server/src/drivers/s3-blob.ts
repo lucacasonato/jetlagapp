@@ -5,8 +5,8 @@ import {
   type Blob,
   type BlobMetadata,
   type BlobRange,
-  type BlobStore,
   InvalidBlobKeyError,
+  type PresigningBlobStore,
 } from "./blob.ts";
 import type { ObjectStorage } from "./s3.ts";
 
@@ -16,11 +16,20 @@ async function readAll(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(body).arrayBuffer());
 }
 
-export class S3BlobStore implements BlobStore {
+export class S3BlobStore implements PresigningBlobStore {
   readonly #storage: ObjectStorage;
 
   constructor(storage: ObjectStorage) {
     this.#storage = storage;
+  }
+
+  async presignGet(
+    key: string,
+    options: { expires: Temporal.Duration; signedAt?: Temporal.Instant },
+  ): Promise<{ url: string; expiresAt: Temporal.Instant }> {
+    checkKey(key);
+    const { url, expiresAt } = await this.#storage.presignGet(key, options);
+    return { url, expiresAt };
   }
 
   async put(

@@ -173,10 +173,11 @@ export function startServer(
     db: options.storage.main,
     clock,
     logger,
+    // Versions are read and signed from the maps bucket without the pipeline.
+    store: options.mapsStore ?? drivers.blob,
     ...(pipelineBuilds && options.rooms &&
       {
         builds: pipelineBuilds,
-        store: options.mapsStore ?? drivers.blob,
         rooms: options.rooms,
         ...(options.realtime && {
           progress: (userId: string, progress: BuildProgress) =>

@@ -10,10 +10,12 @@ import {
   type SandboxRooms,
 } from "./authoring.ts";
 import type { MapBuilds } from "./builds.ts";
+import { MapAccessSigner } from "./access.ts";
 import { MapCuration } from "./curation.ts";
 import { DraftStore } from "./drafts.ts";
 import { MapLibrary } from "./library.ts";
 
+export * from "./access.ts";
 export * from "./authoring.ts";
 export * from "./builds.ts";
 export * from "./curation.ts";
@@ -29,6 +31,8 @@ export interface Maps {
   drafts: DraftStore;
   /** Review queues, decisions and category definitions. The queues need the maps bucket. */
   curation: MapCuration;
+  /** Signed URLs for a version's files. Needs a maps bucket that can sign. */
+  access?: MapAccessSigner;
   /** Needs the map pipeline and the maps bucket. Without them the build, publish and sandbox routes answer 503. */
   authoring?: MapAuthoring;
   /** Deletes expired sandbox rooms and previews, and collects old versions. */
@@ -80,6 +84,9 @@ export function createMaps(options: {
     library,
     drafts,
     curation,
+    ...(options.store === undefined
+      ? {}
+      : { access: new MapAccessSigner({ store: options.store, clock }) }),
     ...(authoring === undefined ? {} : { authoring }),
     sweep: () =>
       authoring === undefined
