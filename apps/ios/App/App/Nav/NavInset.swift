@@ -23,6 +23,38 @@ enum NavInset {
     }
 }
 
+/// The height of the on-screen keyboard over the web view, as the CSS
+/// variables `--wp-keyboard-inset` and `--wp-keyboard-duration` on `<html>`.
+/// The web view neither resizes nor scrolls for the keyboard (`ScrollLock`):
+/// the page lays out above it with this inset.
+enum KeyboardInset {
+    /// JavaScript that sets both variables. With `dispatch` it also fires a
+    /// `keyboardinset` event on `window`.
+    static func script(inset: CGFloat, duration: TimeInterval, dispatch: Bool) -> String {
+        let event = dispatch
+            ? "window.dispatchEvent(new CustomEvent('keyboardinset',{detail:{bottom:\(inset),duration:\(duration)}}));"
+            : ""
+        return """
+        (function(){\
+        function apply(){var r=document.documentElement;if(!r)return false;\
+        r.style.setProperty('--wp-keyboard-duration','\(duration)s');\
+        r.style.setProperty('--wp-keyboard-inset','\(inset)px');\
+        \(event)return true;}\
+        if(!apply()){new MutationObserver(function(_,o){if(apply())o.disconnect();}).observe(document,{childList:true});}\
+        })();
+        """
+    }
+
+    /// Runs at document start: no keyboard yet, and the page learns that the
+    /// shell reports it, so it does not measure the visual viewport itself.
+    static var userScript: WKUserScript {
+        WKUserScript(
+            source: script(inset: 0, duration: 0, dispatch: false),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true)
+    }
+}
+
 /// Keeps the last inset the shell published and puts it in front of every page
 /// load as a user script at document start. A page that loads (or reloads
 /// after a live update) therefore starts with the right padding and has no

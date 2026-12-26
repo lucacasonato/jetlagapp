@@ -4,9 +4,9 @@
 
   - `stack` (iOS and Android looks on a phone): the screen's height, content
     at the top and the actions at the bottom, above the home indicator. With
-    the keyboard open the actions sit just above it and the page does not
-    scroll: iOS keeps the layout viewport full height and only the visual
-    viewport shrinks, so the keyboard's height is read from it. The actions
+    the keyboard open the actions sit just above it: the screen's body pads
+    by `--wp-keyboard-inset` (`StackScreen`) and the page fills the rest.
+    Content too tall for that scrolls inside the body. The actions
     are full width, the filled primary first and text buttons under it.
   - `inline` (web look on a phone): the actions follow the content.
   - `panel` (any look, wide window): a centred panel. The title and the way
@@ -36,49 +36,6 @@
   const layout = $derived(
     wide.current ? "panel" : look.value === "web" ? "inline" : "stack",
   );
-
-  /** How much of the page the keyboard covers, in CSS pixels. */
-  let keyboard = $state(0);
-  /** Less than this is a toolbar or the address bar, not a keyboard. */
-  const KEYBOARD_MIN = 120;
-
-  $effect(() => {
-    if (layout !== "stack") {
-      keyboard = 0;
-      return;
-    }
-    const viewport = globalThis.visualViewport;
-    if (viewport === null || viewport === undefined) return;
-    let frame = 0;
-    const update = (): void => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const active = document.activeElement;
-        const editing = active instanceof HTMLTextAreaElement ||
-          (active instanceof HTMLInputElement &&
-            !["button", "checkbox", "radio", "submit"].includes(active.type));
-        const covered = Math.round(globalThis.innerHeight - viewport.height);
-        keyboard = editing && covered > KEYBOARD_MIN ? covered : 0;
-        // The page fits above the keyboard: undo the browser's own scroll to
-        // the field, which would push the screen's top out of view.
-        if (keyboard > 0 && (globalThis.scrollY !== 0 || viewport.offsetTop !== 0)) {
-          globalThis.scrollTo(0, 0);
-        }
-      });
-    };
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    document.addEventListener("focusin", update);
-    document.addEventListener("focusout", update);
-    update();
-    return () => {
-      cancelAnimationFrame(frame);
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-      document.removeEventListener("focusin", update);
-      document.removeEventListener("focusout", update);
-    };
-  });
 </script>
 
 <div
@@ -86,9 +43,7 @@
   data-testid={name}
   data-layout={layout}
   data-look={look.value}
-  data-keyboard={keyboard > 0 || undefined}
   data-barless={header?.bar === false || undefined}
-  style:--onboarding-keyboard="{keyboard}px"
 >
   <div class="column" data-fill={fill || undefined}>
     {#if header?.own}
@@ -183,17 +138,10 @@
      body already pads for the home indicator (StackHost `safeBottom`). */
   .page[data-layout="stack"] .column {
     flex: 1;
-    padding-block-end: var(--wp-space-400);
-  }
-
-  /* The keyboard covers the home indicator too: take its padding back. */
-  .page[data-layout="stack"][data-keyboard] .column {
+    /* Over the keyboard the actions sit a little closer to its edge. */
     padding-block-end: max(
       var(--wp-space-300),
-      calc(
-        var(--onboarding-keyboard) + var(--wp-space-300) -
-          var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px))
-      )
+      calc(var(--wp-space-400) - var(--wp-keyboard-inset, 0px))
     );
   }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { keyboardCovers } from "./keyboard.ts";
+import { keyboardCovers, keyboardInset } from "./keyboard.ts";
 import { toNativeTabs } from "./native-tabs.ts";
 import { windowClassFor } from "./types.ts";
 
@@ -7,6 +7,15 @@ test("a keyboard needs a focused text field and a much shorter visual viewport",
   expect(keyboardCovers(800, 500, true)).toBe(true);
   expect(keyboardCovers(800, 500, false)).toBe(false);
   expect(keyboardCovers(800, 760, true)).toBe(false);
+});
+
+test("the keyboard inset is the layout viewport below the visual one", () => {
+  expect(keyboardInset(800, 460, 0)).toBe(340);
+  // The browser panned the visual viewport down to the field.
+  expect(keyboardInset(800, 460, 100)).toBe(240);
+  // Android `adjustResize`: both viewports shrank.
+  expect(keyboardInset(460, 460, 0)).toBe(0);
+  expect(keyboardInset(800, 460.4, 0.2)).toBe(339);
 });
 
 test("window classes start at 600 and 840 px", () => {

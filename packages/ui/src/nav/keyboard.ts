@@ -89,3 +89,121 @@ export function watchKeyboard(onChange: (open: boolean) => void): () => void {
     document.removeEventListener("focusout", evaluate);
   };
 }
+
+/** How far a keyboard reaches into the layout viewport from its bottom edge. */
+export function keyboardInset(
+  layoutHeight: number,
+  visualHeight: number,
+  visualTop: number,
+): number {
+  return Math.max(0, Math.round(layoutHeight - visualHeight - visualTop));
+}
+
+/**
+ * Tracks `--wp-keyboard-inset`: how far an on-screen keyboard reaches into
+ * the page from its bottom edge. A screen's scrolling body pads by it
+ * (`StackScreen`), so its content and actions sit above the keyboard and the
+ * page itself never scrolls.
+ *
+ * The iOS shell sets the variable on `<html>` itself, with
+ * `--wp-keyboard-duration`, and keeps the web view from scrolling for the
+ * keyboard; `onMeasure` is not called then. Elsewhere the inset is read from
+ * the visual viewport and handed to `onMeasure`, which sets the variable on an
+ * element around the screens: on iOS Safari and Chrome on Android only the
+ * visual viewport shrinks; with `adjustResize` (the Android shell) both do,
+ * which leaves the inset at 0.
+ *
+ * A focused field the keyboard covers is scrolled into view inside its own
+ * container (the body's `scroll-padding` keeps it above the keyboard).
+ * Returns the function that stops.
+ */
+export function watchKeyboardInset(
+  onMeasure: (inset: number) => void,
+): () => void {
+  if (typeof document === "undefined") return () => {};
+  const root = document.documentElement;
+  let inset = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const reveal = (delay: number): void => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const active = document.activeElement;
+      if (inset > 0 && active !== null && isEditable(active)) {
+        active.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }, delay);
+  };
+  // Another field while the keyboard stays open.
+  const onFocus = (): void => {
+    if (inset > 0) reveal(0);
+  };
+  document.addEventListener("focusin", onFocus);
+
+  if (root.style.getPropertyValue("--wp-keyboard-inset") !== "") {
+    const onInset = (event: Event): void => {
+      const { bottom, duration } =
+        (event as CustomEvent<{ bottom: number; duration: number }>).detail;
+      inset = bottom;
+      // Once the body's padding has grown with the keyboard.
+      if (inset > 0) reveal(duration * 1000);
+    };
+    globalThis.addEventListener("keyboardinset", onInset);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("focusin", onFocus);
+      globalThis.removeEventListener("keyboardinset", onInset);
+    };
+  }
+
+  const viewport = globalThis.visualViewport;
+  if (
+    viewport === null || viewport === undefined ||
+    !matchMedia("(pointer: coarse)").matches
+  ) {
+    return () => document.removeEventListener("focusin", onFocus);
+  }
+  let width = globalThis.innerWidth;
+  let baseline = Math.max(globalThis.innerHeight, viewport.height);
+  let frame = 0;
+  const evaluate = (): void => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      if (globalThis.innerWidth !== width) {
+        width = globalThis.innerWidth;
+        baseline = Math.max(globalThis.innerHeight, viewport.height);
+      } else {
+        baseline = Math.max(baseline, globalThis.innerHeight, viewport.height);
+      }
+      const open = keyboardCovers(
+        baseline,
+        viewport.height,
+        isEditable(document.activeElement),
+      );
+      const next = open
+        ? keyboardInset(
+          globalThis.innerHeight,
+          viewport.height,
+          viewport.offsetTop,
+        )
+        : 0;
+      if (next === inset) return;
+      inset = next;
+      onMeasure(inset);
+      if (inset > 0) reveal(0);
+    });
+  };
+  viewport.addEventListener("resize", evaluate);
+  viewport.addEventListener("scroll", evaluate);
+  document.addEventListener("focusin", evaluate);
+  document.addEventListener("focusout", evaluate);
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    viewport.removeEventListener("resize", evaluate);
+    viewport.removeEventListener("scroll", evaluate);
+    document.removeEventListener("focusin", onFocus);
+    document.removeEventListener("focusin", evaluate);
+    document.removeEventListener("focusout", evaluate);
+  };
+}
