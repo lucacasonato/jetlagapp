@@ -4,6 +4,9 @@
   clips them, and shifts the screen below while the one above is dragged away
   (a slower slide, as on iOS). Covered screens are hidden from the page and
   from assistive technology, except while a swipe shows them.
+
+  `safeBottom`: no tab bar sits below the stack, so its screens pad their
+  bodies for the bottom inset (the home indicator).
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -11,10 +14,11 @@
   import { setStackHostContext } from "./stack-context.ts";
 
   interface Props {
+    safeBottom?: boolean;
     children: Snippet;
   }
 
-  const { children }: Props = $props();
+  const { safeBottom = false, children }: Props = $props();
   const theme = getThemeContext();
 
   let progress = $state<number>();
@@ -22,6 +26,9 @@
   setStackHostContext({
     setDrag(value) {
       progress = value;
+    },
+    get safeBottom() {
+      return safeBottom;
     },
   });
 </script>

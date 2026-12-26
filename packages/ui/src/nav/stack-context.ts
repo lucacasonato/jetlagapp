@@ -7,6 +7,11 @@ export interface StackHostContext {
    * dragged or settling. `undefined` when it is at rest.
    */
   setDrag(progress: number | undefined): void;
+  /**
+   * True when nothing below the stack covers the bottom inset (no tab bar), so
+   * a screen pads its body for the home indicator itself.
+   */
+  readonly safeBottom: boolean;
 }
 
 const KEY = Symbol("jetlag.stack");

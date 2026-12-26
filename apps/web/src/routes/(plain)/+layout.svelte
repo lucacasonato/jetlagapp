@@ -13,7 +13,7 @@
   const { children }: Props = $props();
 </script>
 
-<StackHost>
+<StackHost safeBottom>
   <Boundary>
     {@render children()}
   </Boundary>
