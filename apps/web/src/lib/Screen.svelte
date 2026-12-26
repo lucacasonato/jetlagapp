@@ -5,10 +5,8 @@
   the route and the router; the views it draws know neither.
 -->
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import {
-    type BarAction,
     getMessagesContext,
     StackScreen,
     type TextContent,
@@ -58,14 +56,6 @@
     return () => app.setRoute(undefined);
   });
 
-  // Leaving the game shell never leaves the game (03 §1.1).
-  const exit: BarAction = {
-    id: "exit",
-    icon: "nav.backArrow",
-    label: ref("game.shell.exit"),
-    onPress: () => void goto("/"),
-  };
-
   const pageTitle = $derived(
     messages.resolve(
       ref("common.title.page", {
@@ -84,7 +74,6 @@
   id={screen.id}
   {title}
   onBack={parent === undefined ? undefined : () => back.pop(parent)}
-  leading={screen.context === "game" && root ? exit : undefined}
   largeTitle={root && app.look !== "web"}
   animateEnter={!root}
 >

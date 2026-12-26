@@ -7,7 +7,6 @@ import {
   type JetlagBridge,
 } from "@jetlag/bridge";
 import {
-  type ConnectionState,
   classifierFromRules,
   Connectivity,
   createHttpClient,
@@ -27,6 +26,7 @@ import { intentClass } from "@jetlag/rules";
 import type { ErrorReporter } from "@jetlag/client/errors";
 import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
 import { pickLocale } from "../messages.ts";
+import { ConnectionExpectation } from "./expectation.ts";
 import { createReporter } from "./errors.ts";
 import { fetchedStations, type StationSource } from "./stations.ts";
 import { reportProbe } from "./probe.ts";
@@ -64,10 +64,13 @@ export interface App {
   /** The WebSocket client. It connects when a game subscribes. */
   realtime(): RealtimeClient;
   /**
-   * Whether a connection is expected: a game has started the socket and it
-   * has not been stopped. Everywhere else a missing socket is not a loss.
+   * Whether a connection is expected: a game screen is open and following a
+   * game, and the account's socket is up or coming back. Everywhere else a
+   * missing socket is not a loss, though the store keeps the socket running.
    */
   connectionExpected(): boolean;
+  /** A game screen is open. Call the result when it closes. */
+  followGame(): () => void;
   onConnectionExpected(listener: (expected: boolean) => void): () => void;
   /**
    * The signed-in account's offline store: the outbox and one local copy per
@@ -98,11 +101,6 @@ async function restoreWebSession(http: HttpClient): Promise<void> {
   } catch {
     // No cookie, an expired session or no connection: signed out for now.
   }
-}
-
-/** A socket that is open or on its way back (not idle, not ended). */
-export function socketExpected(state: ConnectionState): boolean {
-  return state.kind !== "idle" && state.kind !== "ended";
 }
 
 let booted: Promise<App> | undefined;
@@ -199,9 +197,7 @@ async function build(): Promise<App> {
   void reportProbe(base, platform);
 
   let realtime: RealtimeClient | undefined;
-  const expectedListeners = new Set<(expected: boolean) => void>();
-  const expected = (): boolean =>
-    realtime !== undefined && socketExpected(realtime.state);
+  const expectation = new ConnectionExpectation();
   const realtimeClient = (): RealtimeClient => {
     if (realtime === undefined) {
       const created = new RealtimeClient({
@@ -213,8 +209,7 @@ async function build(): Promise<App> {
       // The connection state follows the socket, and the banner follows it.
       created.onState((state) => {
         connectivity.setRealtime(state);
-        const now = socketExpected(state);
-        for (const listener of [...expectedListeners]) listener(now);
+        expectation.socket(state);
       });
     }
     return realtime;
@@ -257,11 +252,9 @@ async function build(): Promise<App> {
     durable,
     reporter,
     realtime: realtimeClient,
-    connectionExpected: expected,
-    onConnectionExpected(listener) {
-      expectedListeners.add(listener);
-      return () => expectedListeners.delete(listener);
-    },
+    connectionExpected: () => expectation.expected(),
+    followGame: () => expectation.follow(),
+    onConnectionExpected: (listener) => expectation.onChange(listener),
     store,
     stations: fetchedStations({ base: `${base}/_maps` }),
     setRoute(pattern) {

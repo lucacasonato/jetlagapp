@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { socketExpected } from "./app.ts";
+import { ConnectionExpectation, socketExpected } from "./expectation.ts";
 import { bannerShown } from "./banner.ts";
 import { isLocalApi, reportProbe } from "./probe.ts";
 import {
@@ -238,4 +238,31 @@ test("the banner shows for an expected connection or waiting changes only", () =
   expect(bannerShown(false, 0)).toBe(false);
   expect(bannerShown(true, 0)).toBe(true);
   expect(bannerShown(false, 2)).toBe(true);
+});
+
+test("opening the store outside a game shows no banner", () => {
+  const expectation = new ConnectionExpectation();
+  const seen: boolean[] = [];
+  expectation.onChange((expected) => seen.push(expected));
+  // The store starts the account's socket and it connects.
+  expectation.socket({ kind: "connecting", attempt: 1 });
+  expectation.socket({ kind: "live" });
+  expect(expectation.expected()).toBe(false);
+  expect(bannerShown(expectation.expected(), 0)).toBe(false);
+  expect(seen).toEqual([]);
+  // A game screen opens: the connection is now expected.
+  const release = expectation.follow();
+  expect(expectation.expected()).toBe(true);
+  expect(seen).toEqual([true]);
+  // It closes: the socket stays up, the banner goes.
+  release();
+  release();
+  expect(expectation.expected()).toBe(false);
+  expect(seen).toEqual([true, false]);
+  // A game that opens before the socket is up waits for it.
+  const again = new ConnectionExpectation();
+  again.follow();
+  expect(again.expected()).toBe(false);
+  again.socket({ kind: "connecting", attempt: 1 });
+  expect(again.expected()).toBe(true);
 });

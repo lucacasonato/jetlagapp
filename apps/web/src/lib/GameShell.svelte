@@ -59,8 +59,13 @@
   setGameRuntime(runtime);
 
   onMount(() => {
+    // Only while a game is open does a lost connection matter to the banner.
+    const unfollow = app.followGame();
     void runtime.controller.start();
-    return () => runtime.dispose();
+    return () => {
+      unfollow();
+      runtime.dispose();
+    };
   });
 
   const snapshot = $derived(runtime.snapshot);

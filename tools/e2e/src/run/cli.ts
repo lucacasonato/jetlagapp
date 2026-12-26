@@ -139,7 +139,6 @@ async function main(): Promise<void> {
         E2E_DATA_DIR: stack.dataDir,
         E2E_NATIVE: platforms.join(","),
         // The suites seed games with the Deno helpers (`seed-game.ts`).
-        E2E_DATA_DIR: stack.dataDir,
         E2E_BLOB_DIR: stack.blobDir,
         E2E_TLS_CA: TLS.ca,
         // Node's fetch in the specs trusts the stack's certificate.
