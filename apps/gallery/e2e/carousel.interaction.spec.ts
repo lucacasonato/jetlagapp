@@ -185,7 +185,13 @@ test.describe("previous and next buttons for a mouse", () => {
     expect(await flip("next")).toBe("none|matrix(-1, 0, 0, 1, 0, 0)");
   });
 
-  test("a mouse that does not hover, or a coarse pointer, gets none", async ({ browser }) => {
+  test("a mouse that does not hover, or a coarse pointer, gets none", async ({ browser, browserName }) => {
+    // Firefox cannot emulate a touch device (no isMobile), so the media query
+    // stays hover and fine there and the page hangs on a mobile context.
+    test.skip(
+      browserName === "firefox",
+      "Firefox cannot emulate a coarse pointer",
+    );
     const context = await browser.newContext({
       hasTouch: true,
       isMobile: true,
