@@ -50,6 +50,9 @@ export default defineConfig(({ command }) => ({
     sveltekit({
       // A single-page app (05 §1.8): one fallback page serves every route.
       adapter: adapter({ fallback: "index.html", strict: true }),
+      // the page registers `src/service-worker.ts` itself, at a time it chooses
+      // and without an inline script (`controllers/service-worker.ts`).
+      serviceWorker: { register: false },
       // Not in `vite dev`: HMR injects styles and scripts the policy refuses.
       ...(command === "build"
         ? {
