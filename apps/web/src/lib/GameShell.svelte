@@ -20,6 +20,7 @@
   } from "@jetlag/ui";
   import { onMount, type Snippet } from "svelte";
   import Boundary from "./Boundary.svelte";
+  import NativeTabs from "./NativeTabs.svelte";
   import { getAppContext } from "./context.ts";
   import { GameController } from "./controllers/game.ts";
   import { roomCache } from "./controllers/room-cache.ts";
@@ -83,6 +84,10 @@
     tabs.map((tab) => ({ id: tab.id, icon: tab.icon, label: tab.title })),
   );
 
+  const nativeNav = $derived<NavItem[]>(
+    tabs.map((tab) => ({ id: tab.id, icon: tab.icon, label: tab.native })),
+  );
+
   function open(id: string): void {
     const tab = tabs.find((candidate) => candidate.id === id);
     if (tab !== undefined) void goto(fill(tab.path, page.params));
@@ -139,6 +144,12 @@
 {/snippet}
 
 {#snippet shell()}
+  <NativeTabs
+    items={nativeNav}
+    value={screen?.tab}
+    onSelect={open}
+    onReselect={open}
+  />
   <AppShell
     {nav}
     value={screen?.tab}

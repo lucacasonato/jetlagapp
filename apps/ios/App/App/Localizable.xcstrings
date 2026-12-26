@@ -606,6 +606,17 @@
         }
       }
     },
+    "native.tab.games" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Games"
+          }
+        }
+      }
+    },
     "native.tab.hand" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -624,6 +635,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Map"
+          }
+        }
+      }
+    },
+    "native.tab.maps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maps"
           }
         }
       }
@@ -650,6 +672,17 @@
         }
       }
     },
+    "native.tab.profile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile"
+          }
+        }
+      }
+    },
     "native.tab.questions" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -657,6 +690,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Questions"
+          }
+        }
+      }
+    },
+    "native.tab.rules" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rules"
           }
         }
       }

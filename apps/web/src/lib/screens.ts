@@ -433,29 +433,40 @@ export interface TabSpec<Id extends string> {
     | "nav.me"
     | "ui.locationPin";
   readonly title: MsgRef;
+  /** The label of the native tab bar: a key of `messages/en/native.json`. */
+  readonly native: MsgRef;
   readonly path: string;
 }
 
 // There are no `games` or `rules` icons yet (a design system task). These are
 // the closest existing ones.
 export const APP_TABS: readonly TabSpec<AppTab>[] = [
-  { id: "games", icon: "nav.map", title: ref("games.home.title"), path: "/" },
+  {
+    id: "games",
+    icon: "nav.map",
+    title: ref("games.home.title"),
+    native: ref("native.tab.games"),
+    path: "/",
+  },
   {
     id: "maps",
     icon: "ui.locationPin",
     title: ref("maps.home.title"),
+    native: ref("native.tab.maps"),
     path: "/maps",
   },
   {
     id: "rules",
     icon: "nav.cards",
     title: ref("rules.home.title"),
+    native: ref("native.tab.rules"),
     path: "/rules",
   },
   {
     id: "profile",
     icon: "nav.me",
     title: ref("profile.home.title"),
+    native: ref("native.tab.profile"),
     path: "/profile",
   },
 ];
@@ -463,19 +474,40 @@ export const APP_TABS: readonly TabSpec<AppTab>[] = [
 /** What the third in-game tab is. It follows the role (03 §1.1). */
 export type ThirdTab = "hand" | "questions" | "nextRun";
 
-const THIRD: Readonly<Record<ThirdTab, { title: MsgRef; path: string }>> = {
-  hand: { title: ref("game.hand.title"), path: `${g}/hand` },
-  questions: { title: ref("game.questions.title"), path: `${g}/questions` },
-  nextRun: { title: ref("game.nextRun.title"), path: `${g}/next-run` },
+const THIRD: Readonly<
+  Record<ThirdTab, { title: MsgRef; native: MsgRef; path: string }>
+> = {
+  hand: {
+    title: ref("game.hand.title"),
+    native: ref("native.tab.hand"),
+    path: `${g}/hand`,
+  },
+  questions: {
+    title: ref("game.questions.title"),
+    native: ref("native.tab.questions"),
+    path: `${g}/questions`,
+  },
+  nextRun: {
+    title: ref("game.nextRun.title"),
+    native: ref("native.tab.nextRun"),
+    path: `${g}/next-run`,
+  },
 };
 
 export function gameTabs(third: ThirdTab): readonly TabSpec<GameTab>[] {
   return [
-    { id: "map", icon: "nav.map", title: ref("game.map.title"), path: g },
+    {
+      id: "map",
+      icon: "nav.map",
+      title: ref("game.map.title"),
+      native: ref("native.tab.map"),
+      path: g,
+    },
     {
       id: "feed",
       icon: "nav.chat",
       title: ref("game.feed.title"),
+      native: ref("native.tab.feed"),
       path: `${g}/feed`,
     },
     { id: "third", icon: "nav.cards", ...THIRD[third] },
@@ -483,6 +515,7 @@ export function gameTabs(third: ThirdTab): readonly TabSpec<GameTab>[] {
       id: "game",
       icon: "nav.me",
       title: ref("game.score.title"),
+      native: ref("native.tab.game"),
       path: `${g}/score`,
     },
   ];

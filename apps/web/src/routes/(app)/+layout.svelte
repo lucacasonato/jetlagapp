@@ -8,6 +8,7 @@
   import { AppShell, type NavItem, StackHost } from "@jetlag/ui";
   import type { Snippet } from "svelte";
   import Boundary from "#lib/Boundary.svelte";
+  import NativeTabs from "#lib/NativeTabs.svelte";
   import { getAppContext } from "#lib/context.ts";
   import { APP_TABS, screenForRoute } from "#lib/screens.ts";
 
@@ -23,6 +24,13 @@
     id: tab.id,
     icon: tab.icon,
     label: tab.title,
+  }));
+
+  // The native bar takes message keys of the native catalog.
+  const nativeNav: NavItem[] = APP_TABS.map((tab) => ({
+    id: tab.id,
+    icon: tab.icon,
+    label: tab.native,
   }));
 
   const value = $derived(screenForRoute(page.route.id)?.tab);
@@ -41,6 +49,12 @@
   </StackHost>
 {/snippet}
 
+<NativeTabs
+  items={nativeNav}
+  {value}
+  onSelect={open}
+  onReselect={open}
+/>
 <AppShell
   {nav}
   {value}

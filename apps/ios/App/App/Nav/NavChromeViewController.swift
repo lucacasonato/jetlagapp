@@ -178,6 +178,7 @@ enum NavIcons {
         "nav.cards": "rectangle.stack",
         "nav.chat": "bubble.left.and.bubble.right",
         "nav.me": "person.crop.circle",
+        "ui.locationPin": "mappin.and.ellipse",
     ]
 
     static func image(for icon: String) -> UIImage? {

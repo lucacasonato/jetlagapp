@@ -59,9 +59,13 @@
   "native.reminder.answer.twoMinutes.title": "Answer due soon",
   "native.tab.feed": "Feed",
   "native.tab.game": "Game",
+  "native.tab.games": "Games",
   "native.tab.hand": "Hand",
   "native.tab.map": "Map",
+  "native.tab.maps": "Maps",
   "native.tab.newActivity": "New activity",
   "native.tab.nextRun": "Next run",
-  "native.tab.questions": "Questions"
+  "native.tab.profile": "Profile",
+  "native.tab.questions": "Questions",
+  "native.tab.rules": "Rules"
 }
