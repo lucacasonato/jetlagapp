@@ -137,10 +137,12 @@ export async function requestEmailCode(
   prove: SendProver,
   options?: EmailCallOptions,
 ): Promise<Awaited<ReturnType<EmailApi["start"]>>> {
+  // Passed on only when given, so a plain call stays a one-argument call.
+  const extra = options === undefined ? [] : [options] as const;
   const attempt = async () => {
     const { challenge, difficulty } = await api.challenge({
       email: request.email,
-    }, options);
+    }, ...extra);
     const proof = await prove({ challenge, difficulty });
     return await api.start({
       email: request.email,
@@ -148,7 +150,7 @@ export async function requestEmailCode(
       ...(request.locale === undefined ? {} : { locale: request.locale }),
       ...(request.deviceId === undefined ? {} : { deviceId: request.deviceId }),
       proof,
-    }, options);
+    }, ...extra);
   };
   try {
     return await attempt();
