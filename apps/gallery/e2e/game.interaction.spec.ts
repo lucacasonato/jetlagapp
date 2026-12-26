@@ -390,14 +390,21 @@ test.describe("EmailOtpVerification", () => {
 
   test("the resend button waits out the cooldown on the server clock", async ({ page }) => {
     await open(page, "onboarding-emailotpverification--interactive");
-    const resend = page.getByRole("button", { name: "Send a new code" });
-    await expect(resend).toBeDisabled();
-    await expect(page.getByRole("timer")).toContainText("0:45");
+    await expect(
+      page.getByRole("button", { name: /^Send a new code in \W?0:45\W?$/ }),
+    ).toBeDisabled();
     const forward = page.getByRole("button", { name: "Forward 30s" });
     await press(forward);
     await press(forward);
-    await expect(resend).toBeEnabled();
-    await expect(page.getByRole("timer")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Send a new code", exact: true }),
+    ).toBeEnabled();
+  });
+
+  test("a limit on sending is said next to the resend button", async ({ page }) => {
+    await open(page, "onboarding-emailotpverification--states");
+    await expect(page.getByText("Too many codes sent to this address."))
+      .toBeVisible();
   });
 });
 
@@ -435,6 +442,18 @@ test.describe("PasskeyPrompt", () => {
     await expect(page.getByText("Nothing was changed.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Use email code instead" }))
       .not.toHaveCount(0);
+  });
+
+  test("after sign-in a passkey is optional and never offers the code", async ({ page }) => {
+    await open(page, "onboarding-passkeyprompt--modes");
+    const upgrade = page.getByRole("region", { name: "Add a passkey" });
+    await expect(upgrade.getByRole("button", { name: "Add a passkey" }))
+      .toHaveCount(1);
+    await expect(upgrade.getByRole("button", { name: "Not now" }))
+      .toHaveCount(1);
+    await expect(
+      upgrade.getByRole("button", { name: "Use email code instead" }),
+    ).toHaveCount(0);
   });
 });
 

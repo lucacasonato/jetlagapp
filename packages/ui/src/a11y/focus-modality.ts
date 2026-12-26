@@ -86,3 +86,18 @@ function release(doc: Document): void {
   entry.stop();
   installed.delete(doc);
 }
+
+/**
+ * Focuses an element for the person, as a screen does with its field on
+ * arrival: like other focus the app moves, it shows no focus ring until they
+ * navigate with the keyboard.
+ */
+export function focusWithoutRing(element: HTMLElement | undefined): void {
+  if (element === undefined) return;
+  const root = element.ownerDocument.documentElement;
+  if (root.hasAttribute("data-input")) {
+    root.setAttribute("data-input", "pointer");
+  }
+  // Not in every lib.dom yet. A browser without it ignores the option.
+  element.focus({ focusVisible: false } as FocusOptions);
+}

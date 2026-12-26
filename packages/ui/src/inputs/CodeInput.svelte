@@ -9,8 +9,13 @@
 
   States: empty, partial, complete, error, verifying (the field is read-only
   and says so in text).
+
+  Focus: the cell the next character goes into is outlined and shows a caret.
+  Focus from the keyboard also rings that cell (the last one when the code is
+  full); a tap or the app's own focus does not (04 §2.11).
 -->
 <script lang="ts">
+  import { installFocusModality } from "../a11y/focus-modality.ts";
   import { controlRef } from "../context/control-messages.ts";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Text from "../foundations/Text.svelte";
@@ -49,12 +54,28 @@
   const baseId = $props.id();
   const ids = fieldIds(baseId);
   let focused = $state(false);
+  // Focus came from the keyboard: the focus ring shows.
+  let ring = $state(false);
+  $effect(() => installFocusModality(document));
   // The position just typed, spoken once. Backspace and focus say nothing.
   let spoken = $state<number | undefined>();
 
   const cells = $derived(codeCells(value, length));
   const complete = $derived(isComplete(value, length));
   const activeIndex = $derived(focused && !complete ? value.length : -1);
+  const ringIndex = $derived(
+    focused && ring ? Math.min(value.length, length - 1) : -1,
+  );
+
+  function focus(): void {
+    focused = true;
+    ring = document.documentElement.getAttribute("data-input") === "keyboard";
+  }
+
+  function blur(): void {
+    focused = false;
+    ring = false;
+  }
   const failed = $derived(status === "error" && error !== undefined);
   const verifying = $derived(status === "verifying");
 
@@ -95,14 +116,31 @@
       aria-invalid={failed || undefined}
       aria-busy={verifying || undefined}
       aria-describedby={failed ? ids.error : undefined}
-      onfocus={() => (focused = true)}
-      onblur={() => (focused = false)}
+      onfocus={focus}
+      onblur={blur}
       oninput={input}
-      onkeydown={keydown}
+      onkeydown={(event) => {
+        // Tab, arrows: the person is using the keyboard.
+        if (focused && event.key !== "Enter") {
+          ring = document.documentElement.getAttribute("data-input") ===
+            "keyboard";
+        }
+        keydown(event);
+      }}
     />
     {#each cells as char, index (index)}
-      <span class="cell" aria-hidden="true" data-filled={char !== "" || undefined} data-active={index === activeIndex || undefined}>
-        {#if char !== ""}<Text msg={userText(char)} role="title2" tone="inherit" numeric />{/if}
+      <span
+        class="cell"
+        aria-hidden="true"
+        data-filled={char !== "" || undefined}
+        data-active={index === activeIndex || undefined}
+        data-ring={index === ringIndex || undefined}
+      >
+        {#if char !== ""}
+          <Text msg={userText(char)} role="title2" tone="inherit" numeric />
+        {:else if index === activeIndex && !verifying}
+          <span class="caret"></span>
+        {/if}
       </span>
     {/each}
   </div>
@@ -170,11 +208,6 @@
     cursor: text;
   }
 
-  .cells:has(.real:focus-visible) {
-    outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
-    outline-offset: var(--wp-focus-offset);
-    box-shadow: 0 0 0 calc(var(--wp-focus-offset) + var(--wp-focus-halo-width)) var(--wp-sys-focus-halo);
-  }
 
   .cell {
     display: flex;
@@ -191,6 +224,32 @@
   .cell[data-active] {
     border-color: var(--wp-accent);
     box-shadow: inset 0 0 0 1px var(--wp-accent);
+  }
+
+  /* Keyboard focus: the ring goes round the cell being typed into. */
+  .cell[data-ring] {
+    outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
+    outline-offset: var(--wp-focus-offset);
+  }
+
+  .caret {
+    inline-size: 2px;
+    block-size: 1.4em;
+    border-radius: 1px;
+    background: var(--wp-accent);
+    animation: blink 1.06s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .caret {
+      animation: none;
+    }
   }
 
   .cell[data-filled] {

@@ -299,9 +299,12 @@
     --wp-edge-focus-extra: 0px;
   }
 
-  /* Android: an outlined field with a floating label on the border. */
+  /* Android: an outlined field with a floating label on the border. Material 3
+     outlined fields have no container fill: the outline is the field. */
   .field[data-look="android"] {
     --wp-field-radius: var(--wp-radius-xs);
+    --wp-field-fill: transparent;
+    --wp-field-fill-hover: transparent;
   }
 
   .field[data-look="android"] .box {

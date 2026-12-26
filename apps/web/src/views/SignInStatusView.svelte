@@ -5,7 +5,7 @@
   for the code, 05 §5.3), or failed with a way back.
 -->
 <script lang="ts">
-  import { Button, EmptyState, ErrorState, Spinner, Stack, Text, type TextContent } from "@jetlag/ui";
+  import { Button, EmptyState, ErrorState, Spinner, Stack, Text, type TextContent, useLook } from "@jetlag/ui";
   import OnboardingFrame from "./OnboardingFrame.svelte";
 
   interface Props {
@@ -18,6 +18,8 @@
   }
 
   const { state, error, onConfirm, onCancel, onBack }: Props = $props();
+
+  const look = useLook();
 </script>
 
 <OnboardingFrame name="sign-in-status">
@@ -27,29 +29,11 @@
       <Text msg={{ key: "onboarding.link.title" }} role="headline" as="p" />
     </Stack>
   {:else if state === "confirm"}
-    <Stack gap="400">
-      <EmptyState
-        icon="auth.key"
-        title={{ key: "onboarding.link.confirm.title" }}
-        body={{ key: "onboarding.link.confirm.body" }}
-      />
-      <Stack gap="200">
-        <Button
-          label={{ key: "onboarding.link.confirm.accept" }}
-          variant="primary"
-          size="lg"
-          fullWidth
-          onPress={() => onConfirm?.()}
-        />
-        <Button
-          label={{ key: "common.action.cancel" }}
-          variant="secondary"
-          size="lg"
-          fullWidth
-          onPress={() => onCancel?.()}
-        />
-      </Stack>
-    </Stack>
+    <EmptyState
+      icon="auth.key"
+      title={{ key: "onboarding.link.confirm.title" }}
+      body={{ key: "onboarding.link.confirm.body" }}
+    />
   {:else}
     <ErrorState
       title={{ key: "onboarding.link.failed" }}
@@ -58,4 +42,23 @@
       onRetry={onBack}
     />
   {/if}
+
+  {#snippet actions()}
+    {#if state === "confirm"}
+      <Button
+        label={{ key: "onboarding.link.confirm.accept" }}
+        variant="primary"
+        size="lg"
+        fullWidth
+        onPress={() => onConfirm?.()}
+      />
+      <Button
+        label={{ key: "common.action.cancel" }}
+        variant={look.value === "web" ? "secondary" : "tertiary"}
+        size="lg"
+        fullWidth
+        onPress={() => onCancel?.()}
+      />
+    {/if}
+  {/snippet}
 </OnboardingFrame>

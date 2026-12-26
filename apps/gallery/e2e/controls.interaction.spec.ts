@@ -471,6 +471,16 @@ test.describe("CodeInput", () => {
     await value(page).toHaveValueText("1234");
   });
 
+  test("focus marks the cell being typed into, the ring only from the keyboard", async ({ page }) => {
+    await open(page, "primitives-codeinput--default");
+    const input = page.getByLabel("Verification code");
+    await input.click();
+    await expect(page.locator(".cell[data-active]")).toHaveCount(1);
+    await expect(page.locator(".cell[data-ring]")).toHaveCount(0);
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(".cell[data-ring]")).toHaveCount(1);
+  });
+
   test("an error is linked to the input", async ({ page }) => {
     await open(page, "primitives-codeinput--matrix");
     const failed = page.locator('input[aria-invalid="true"]');

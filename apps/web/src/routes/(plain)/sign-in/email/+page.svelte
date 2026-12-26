@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { focusWithoutRing } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "#lib/context.ts";
   import { failureMessage } from "#lib/controllers/failure.ts";
@@ -35,13 +36,17 @@
     if (outcome.kind === "sent") await goto("/sign-in/code");
     else if (outcome.kind === "invalid") {
       error = { key: "onboarding.email.invalid" };
+    } else if (outcome.kind === "rateLimited") {
+      error = outcome.wait === undefined
+        ? { key: "error.rate_limit.exceeded" }
+        : { key: "onboarding.email.rateLimited", params: { wait: outcome.wait } };
     } else {
       error = failureMessage(outcome.failure, (key) => catalog.has(key));
     }
   }
 
   onMount(() => {
-    field?.focus();
+    focusWithoutRing(field);
     // A passkey picked from the autofill list ends the wait with a session.
     void (async () => {
       if (!(await flow.autofillSupported())) return;
@@ -60,7 +65,7 @@
   });
 </script>
 
-<Screen id="signInEmail">
+<Screen id="signInEmail" onboarding>
   <EmailView
     bind:email
     bind:element={field}

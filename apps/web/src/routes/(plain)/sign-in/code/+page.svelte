@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { focusWithoutRing } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "#lib/context.ts";
   import { failureMessage } from "#lib/controllers/failure.ts";
@@ -33,6 +34,8 @@
   >("awaiting");
   let attemptsLeft = $state<number | undefined>();
   let error = $state<ReturnType<typeof failureMessage> | undefined>();
+  let resendNotice = $state<ReturnType<typeof failureMessage> | undefined>();
+  let codeInput = $state<HTMLInputElement | undefined>();
 
   onMount(() => {
     if (start === undefined) {
@@ -40,8 +43,8 @@
       return;
     }
     // Ready to type, and to take the code the browser or the keyboard offers.
-    document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')
-      ?.focus();
+    // The app moved the focus, so there is no focus ring.
+    focusWithoutRing(codeInput);
   });
 
   async function submit(code: string): Promise<void> {
@@ -77,12 +80,20 @@
 
   async function resend(): Promise<void> {
     error = undefined;
+    resendNotice = undefined;
     const outcome = await flow.resend();
     if (outcome.kind === "sent") {
       resendAvailableAt = Temporal.Instant.from(
         outcome.pending.resendAvailableAt,
       );
       phase = "awaiting";
+    } else if (outcome.kind === "rateLimited") {
+      // Said at once, and the button waits until the api allows another.
+      if (outcome.retryAt !== undefined) resendAvailableAt = outcome.retryAt;
+      // The button counts down to it, so the note gives no second time.
+      resendNotice = outcome.retryAt === undefined
+        ? { key: "onboarding.otp.resendLimitedPlain" }
+        : { key: "onboarding.otp.resendLimited" };
     } else if (outcome.kind === "failed") {
       error = failureMessage(outcome.failure, (key) => catalog.has(key));
     }
@@ -94,7 +105,7 @@
   }
 </script>
 
-<Screen id="signInCode">
+<Screen id="signInCode" onboarding>
   {#if start !== undefined}
     <CodeView
       {email}
@@ -102,6 +113,8 @@
       state={phase}
       {attemptsLeft}
       {error}
+      {resendNotice}
+      bind:codeInput
       onSubmit={(code) => void submit(code)}
       onResend={() => void resend()}
       onChangeAddress={changeAddress}

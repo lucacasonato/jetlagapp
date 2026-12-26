@@ -63,7 +63,7 @@
   });
 </script>
 
-<Screen id="authLink">
+<Screen id="authLink" onboarding>
   <SignInStatusView
     state={phase}
     {error}

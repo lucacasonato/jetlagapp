@@ -101,6 +101,7 @@ export {
 export { default as VisuallyHidden } from "./a11y/VisuallyHidden.svelte";
 export { default as LiveRegion } from "./a11y/LiveRegion.svelte";
 export { default as Announcer } from "./a11y/Announcer.svelte";
+export { focusWithoutRing } from "./a11y/focus-modality.ts";
 export {
   type AnnounceOptions,
   type Announcer as AnnouncerService,

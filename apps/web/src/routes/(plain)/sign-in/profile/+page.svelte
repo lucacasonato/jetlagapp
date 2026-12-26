@@ -1,9 +1,11 @@
 <!--
   A10 Profile setup (controller): the display name, prefilled when the provider
-  gave one. The name goes to `PATCH /v1/me`.
+  gave one. The name goes to `PATCH /v1/me`. "Use a different account" signs
+  out and goes back to Welcome.
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { focusWithoutRing } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "#lib/context.ts";
   import { checkName, NAME_MAX } from "#lib/controllers/account.ts";
@@ -22,7 +24,7 @@
   let error = $state<ReturnType<typeof failureMessage> | undefined>();
 
   onMount(() => {
-    field?.focus();
+    focusWithoutRing(field);
     // Apple and Google may have given a name already.
     void app.account.profile().then((profile) => {
       if (name === "" && profile.displayName !== null) {
@@ -30,6 +32,15 @@
       }
     }).catch(() => {});
   });
+
+  let leaving = false;
+  async function otherAccount(): Promise<void> {
+    if (saving || leaving) return;
+    leaving = true;
+    app.signIn.profileStepDone();
+    await app.http.signOut();
+    await goto("/welcome", { replaceState: true });
+  }
 
   async function save(text: string): Promise<void> {
     if (saving) return;
@@ -60,7 +71,7 @@
   }
 </script>
 
-<Screen id="signInProfile">
+<Screen id="signInProfile" onboarding>
   <ProfileView
     bind:name
     bind:element={field}
@@ -68,6 +79,7 @@
     {error}
     maxLength={NAME_MAX}
     onSubmit={(text) => void save(text)}
+    onOtherAccount={() => void otherAccount()}
     onInput={() => (error = undefined)}
   />
 </Screen>

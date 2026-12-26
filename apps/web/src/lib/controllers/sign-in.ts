@@ -76,7 +76,37 @@ export type PasskeyCreation = "success" | "cancelled" | "unsupported" | "error";
 export type SendOutcome =
   | { kind: "sent"; pending: PendingCode }
   | { kind: "invalid" }
+  /**
+   * Too many codes. `retryAt` (server time) is when the next one can go, and
+   * `wait` how long that is from now, when the api said.
+   */
+  | {
+    kind: "rateLimited";
+    retryAt: Temporal.Instant | undefined;
+    wait: Temporal.Duration | undefined;
+  }
   | { kind: "failed"; failure: Failure };
+
+/**
+ * A person is waiting on these calls: a rate limit comes back at once, to be
+ * shown, instead of being waited out by the client's retries.
+ */
+const NOW_OR_NEVER = { context: { retryRateLimit: false } } as const;
+
+/** When a rate-limited call may be tried again, by the server's clock. */
+export function retryAtOf(
+  failure: Failure,
+  now: Temporal.Instant,
+): Temporal.Instant | undefined {
+  if (failure.kind !== "problem") return undefined;
+  const seconds = failure.params["retryAfter"];
+  if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0) {
+    return now.add({ seconds: Math.ceil(seconds) });
+  }
+  return failure.retryAfter === undefined
+    ? undefined
+    : now.add(failure.retryAfter);
+}
 
 export interface SignInDeps {
   api: Pick<Api, "auth">;
@@ -162,7 +192,7 @@ export class SignInFlow {
         purpose: "signin",
         locale: this.#d.locale,
         ...this.#device(),
-      });
+      }, NOW_OR_NEVER);
       const pending: PendingCode = {
         email: address,
         challengeId: started.challengeId,
@@ -172,16 +202,41 @@ export class SignInFlow {
       this.#write(PENDING_KEY, JSON.stringify(pending));
       return { kind: "sent", pending };
     } catch (error) {
-      return { kind: "failed", failure: failureOf(error) };
+      const failure = failureOf(error);
+      if (isCode(failure, "rate_limit.exceeded")) {
+        const now = this.#d.now();
+        const retryAt = retryAtOf(failure, now);
+        return {
+          kind: "rateLimited",
+          retryAt,
+          wait: retryAt === undefined
+            ? undefined
+            : retryAt.since(now, { largestUnit: "minutes" }),
+        };
+      }
+      return { kind: "failed", failure };
     }
   }
 
   /** Sends a new code to the address of the pending one. */
   async resend(): Promise<SendOutcome> {
     const pending = this.pending();
-    return pending === undefined
-      ? { kind: "invalid" }
-      : await this.sendCode(pending.email);
+    if (pending === undefined) return { kind: "invalid" };
+    const outcome = await this.sendCode(pending.email);
+    if (outcome.kind === "rateLimited" && outcome.retryAt !== undefined) {
+      // The code that was sent still works. Only the next one has to wait,
+      // also after a reload.
+      this.#write(
+        PENDING_KEY,
+        JSON.stringify(
+          {
+            ...pending,
+            resendAvailableAt: outcome.retryAt.toString(),
+          } satisfies PendingCode,
+        ),
+      );
+    }
+    return outcome;
   }
 
   async verifyCode(code: string): Promise<CodeOutcome> {
@@ -192,7 +247,7 @@ export class SignInFlow {
         challengeId: pending.challengeId,
         code,
         ...this.#device(),
-      });
+      }, NOW_OR_NEVER);
       return await this.#arrive(signedIn, "email");
     } catch (error) {
       const failure = failureOf(error);

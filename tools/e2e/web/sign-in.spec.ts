@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { uuidv7, WEB_CLIENT } from "../src/accounts.ts";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
@@ -40,6 +41,11 @@ const exact = (key: string) => new RegExp(`^${escape(t(key))}$`);
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+/** "Send a new code in 0:30": the resend button while it counts down. */
+const counting = new RegExp(
+  `^${escape(t("onboarding.otp.resendIn").split("{")[0]!)}\\W?\\d+:\\d\\d\\W?$`,
+);
 
 // The api limits sensitive routes to 30 a minute for one address, counted on
 // the sim clock, which stands still. Every test starts a minute later. The Apple
@@ -213,10 +219,8 @@ test.describe("email code", () => {
     await field.fill(wrong);
     await expect(field).toHaveAttribute("aria-invalid", "true");
     await expect(page.getByTestId("sign-in-code")).toBeVisible();
-    // A new code cannot be asked for at once.
-    await expect(
-      page.getByRole("button", { name: exact("onboarding.otp.resend") }),
-    ).toBeDisabled();
+    // A new code cannot be asked for at once: the button counts down.
+    await expect(page.getByRole("button", { name: counting })).toBeDisabled();
   });
 
   test("a new address verifies, skips the passkey and gives a name", async ({ page }) => {
@@ -227,7 +231,7 @@ test.describe("email code", () => {
     // Passkeys are offered once, after the code (A6). Skipping is allowed.
     await expect(page.getByTestId("sign-in-passkey")).toBeVisible();
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.useEmail"),
+      name: exact("onboarding.passkey.skip"),
     })
       .click();
 
@@ -256,7 +260,7 @@ test.describe("email code, more cases", () => {
     const known = await startEmailSignIn(page, to);
     await enterMailedCode(page, to, known);
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.useEmail"),
+      name: exact("onboarding.passkey.skip"),
     })
       .click();
     await giveName(page, "   ");
@@ -273,7 +277,7 @@ test.describe("email code, more cases", () => {
     const known = await startEmailSignIn(page, to);
     await enterMailedCode(page, to, known);
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.useEmail"),
+      name: exact("onboarding.passkey.skip"),
     })
       .click();
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();
@@ -282,13 +286,72 @@ test.describe("email code, more cases", () => {
     await expect(page).toHaveURL(`${env.webUrl}/sign-in/profile`);
   });
 
+  test("the name step can sign out, to use another account", async ({ page }) => {
+    const to = address("wrongaccount");
+    const known = await startEmailSignIn(page, to);
+    await enterMailedCode(page, to, known);
+    await page.getByRole("button", { name: exact("onboarding.passkey.skip") })
+      .click();
+    await expect(page.getByTestId("sign-in-profile")).toBeVisible();
+    await page.getByRole("button", {
+      name: exact("onboarding.profile.otherAccount"),
+    })
+      .click();
+    await expect(page.getByTestId("welcome")).toBeVisible();
+    // Signed out: the app is closed until someone signs in again.
+    await page.goto(`${env.webUrl}/`);
+    await expect(page).toHaveURL(`${env.webUrl}/welcome`);
+  });
+
+  test("a new code over the limit says so at once and counts down", async ({ page }) => {
+    const to = address("limit");
+    await startEmailSignIn(page, to);
+    // Two more codes to the same address use up its three per 15 minutes.
+    for (let i = 0; i < 2; i++) {
+      const sent = await page.request.post(
+        `${env.webUrl}/v1/auth/email/start`,
+        {
+          headers: {
+            origin: env.webUrl,
+            "x-client": WEB_CLIENT,
+            "idempotency-key": uuidv7(),
+          },
+          data: { email: to, purpose: "signin", locale: "en" },
+        },
+      );
+      expect(sent.ok()).toBe(true);
+    }
+    // The page's own cooldown is over.
+    await page.evaluate(() => {
+      for (const store of [localStorage, sessionStorage]) {
+        const text = store.getItem("jl.signIn.pending");
+        if (text === null) continue;
+        const pending = JSON.parse(text) as Record<string, string>;
+        pending["resendAvailableAt"] = "2000-01-01T00:00:00Z";
+        store.setItem("jl.signIn.pending", JSON.stringify(pending));
+      }
+    });
+    await page.reload();
+    const resend = page.getByRole("button", {
+      name: exact("onboarding.otp.resend"),
+    });
+    await expect(resend).toBeEnabled();
+    await resend.click();
+    // No waiting out the client's retries: the limit shows straight away,
+    // and the button counts down to when it works again.
+    await expect(page.getByText(exact("onboarding.otp.resendLimited")))
+      .toBeVisible({ timeout: 3_000 });
+    await expect(page.getByRole("button", { name: counting })).toBeDisabled();
+  });
+
   test("a deep link is kept through sign-in and used after the name", async ({ page }) => {
     const to = address("invited");
     const known = await mail.knownIds(to);
     await page.goto(`${env.webUrl}/join/abc123`);
     await expect(page).toHaveURL(`${env.webUrl}/welcome`);
     // Welcome says why the person is here.
-    await expect(page.getByText(t("onboarding.welcome.invited"))).toBeVisible();
+    await expect(page.getByText(t("onboarding.welcome.invitedTitle")))
+      .toBeVisible();
     await page.getByRole("button", {
       name: exact("onboarding.welcome.getStarted"),
     })
@@ -300,7 +363,7 @@ test.describe("email code, more cases", () => {
       .click();
     await enterMailedCode(page, to, known);
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.useEmail"),
+      name: exact("onboarding.passkey.skip"),
     })
       .click();
     await giveName(page, "Grace");
@@ -329,7 +392,7 @@ test.describe("magic link", () => {
     await tab.goto(`${env.webUrl}${path}`);
     await expect(tab.getByTestId("sign-in-passkey")).toBeVisible();
     await tab.getByRole("button", {
-      name: exact("onboarding.passkey.useEmail"),
+      name: exact("onboarding.passkey.skip"),
     })
       .click();
     await giveName(tab, "Linus");
@@ -396,7 +459,7 @@ test.describe("passkeys", () => {
     // A6: the device makes the passkey, the page confirms and moves on.
     await expect(page.getByTestId("sign-in-passkey")).toBeVisible();
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.continue"),
+      name: exact("onboarding.passkey.add"),
     })
       .click();
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();
@@ -444,15 +507,15 @@ test.describe("passkeys that cannot be made", () => {
     await expect(page.getByTestId("sign-in-passkey")).toBeVisible();
 
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.continue"),
+      name: exact("onboarding.passkey.add"),
     })
       .click();
     await expect(page.getByText(t("onboarding.passkey.cancelled")))
       .toBeVisible();
     await expect(page).not.toHaveURL(/profile/);
-    // "Use email code instead" still carries on.
+    // "Not now" still carries on, with the same account.
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.useEmail"),
+      name: exact("onboarding.passkey.skip"),
     })
       .click();
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();
@@ -474,13 +537,13 @@ test.describe("passkeys that cannot be made", () => {
     const to = address("nopasskey");
     const known = await startEmailSignIn(page, to);
     await enterMailedCode(page, to, known);
-    await expect(page.getByText(t("onboarding.passkey.unsupported")))
+    await expect(page.getByText(t("onboarding.passkey.unsupportedUpgrade")))
       .toBeVisible();
     await expect(
-      page.getByRole("button", { name: exact("onboarding.passkey.continue") }),
+      page.getByRole("button", { name: exact("onboarding.passkey.add") }),
     ).toHaveCount(0);
     await page.getByRole("button", {
-      name: exact("onboarding.passkey.useEmail"),
+      name: exact("onboarding.passkey.continueWithout"),
     })
       .click();
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();

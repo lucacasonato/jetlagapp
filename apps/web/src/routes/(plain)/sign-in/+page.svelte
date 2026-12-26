@@ -86,7 +86,7 @@
   }
 </script>
 
-<Screen id="signIn">
+<Screen id="signIn" onboarding>
   <SignInMethodsView
     {providers}
     {passkey}

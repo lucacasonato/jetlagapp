@@ -56,7 +56,7 @@
   });
 </script>
 
-<Screen id="socialCallback">
+<Screen id="socialCallback" onboarding>
   <SignInStatusView
     state={phase}
     {error}

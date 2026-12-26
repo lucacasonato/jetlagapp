@@ -2,7 +2,9 @@
   A5 Verify email code (view): `EmailOtpVerification` in the page. The component
   needs the server's time for the resend cooldown, which the app's
   `ClockProvider` gives it. A failure that is not about the code (no
-  connection, a limit on sending) shows above it.
+  connection) shows above it; a limit on sending shows with the resend button.
+  The screen's title says "Check your email", so the component's own heading is
+  for screen readers only.
 -->
 <script lang="ts">
   import { Banner, EmailOtpVerification, userText, type TextContent } from "@jetlag/ui";
@@ -15,44 +17,44 @@
     attemptsLeft?: number | undefined;
     /** Why a send or a check failed, when it is not one of the states. */
     error?: TextContent | undefined;
+    /** Why the last resend did not go out: a limit, said in the warning tone. */
+    resendNotice?: TextContent | undefined;
     onSubmit: (code: string) => void;
     onResend: () => void;
     onChangeAddress: () => void;
+    /** The code field, for the controller to focus. */
+    codeInput?: HTMLInputElement | undefined;
   }
 
-  const {
+  let {
     email,
     resendAvailableAt,
     state,
     attemptsLeft,
     error,
+    resendNotice,
     onSubmit,
     onResend,
     onChangeAddress,
+    codeInput = $bindable(),
   }: Props = $props();
 </script>
 
-<OnboardingFrame name="sign-in-code">
+<OnboardingFrame name="sign-in-code" fill>
   {#if error !== undefined}
     <Banner tone="danger" title={error} />
   {/if}
-  <div class="otp">
-    <EmailOtpVerification
-      email={userText(email)}
-      {resendAvailableAt}
-      {state}
-      {attemptsLeft}
-      {onSubmit}
-      {onResend}
-      {onChangeAddress}
-    />
-  </div>
+  <EmailOtpVerification
+    email={userText(email)}
+    {resendAvailableAt}
+    {state}
+    {attemptsLeft}
+    {resendNotice}
+    {onSubmit}
+    {onResend}
+    {onChangeAddress}
+    bind:codeInput
+    fill
+    titleHidden
+  />
 </OnboardingFrame>
-
-<style>
-  /* The ghost button's label starts one padding in; pull it back so the text
-     lines up with the content edge. */
-  .otp :global(.row:last-of-type) {
-    margin-inline-start: calc(-1 * var(--wp-space-400));
-  }
-</style>
