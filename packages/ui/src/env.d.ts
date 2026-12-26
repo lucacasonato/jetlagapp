@@ -11,4 +11,18 @@ interface ImportMeta {
     pattern: string,
     options: { eager: true; query: string; import: string },
   ): Record<string, T>;
+  /** Lazy form: each entry loads its module (or, with `?url`, its URL) on demand. */
+  glob<T = unknown>(
+    pattern: string | readonly string[],
+    options?: { query?: string; import?: string },
+  ): Record<string, () => Promise<T>>;
+}
+
+// The map's own stylesheet, imported for its side effect by `MapView`.
+declare module "@jetlag/map/maplibre.css";
+
+// The surface (`@jetlag/map`) asks the bundler for MapLibre's worker file.
+declare module "maplibre-gl/dist/maplibre-gl-worker.mjs?url" {
+  const url: string;
+  export default url;
 }

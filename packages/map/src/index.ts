@@ -1,2 +1,121 @@
-// @jetlag/map is empty. First filled in by DS-10a.
-export {};
+// @jetlag/map: the map renderer behind the design system's map components
+// (04 §5.7, 02 §7). The data builders are plain TypeScript. `MapSurface` is
+// the only part that touches MapLibre, and it loads MapLibre when first used.
+
+export {
+  defaultVisible,
+  LAYER_GROUP_IDS,
+  type LayerAvailability,
+  type LayerGroup,
+  type LayerGroupId,
+  layerGroups,
+  type LayerItem,
+  layerMessageKey,
+  ZONE_LAYERS,
+} from "./catalog.ts";
+export { bestContrast, contrast, fade, mix, withAlpha } from "./colour.ts";
+export {
+  boundsAround,
+  circlePolygon,
+  northOf,
+  outsideMask,
+} from "./geometry.ts";
+export type { PointCategoryKey } from "@jetlag/geo/format";
+export { imageNames } from "./images.ts";
+export {
+  DIVISION_LAYER_IDS,
+  DIVISION_LEVELS,
+  type DivisionLevel,
+  type MapLayerId,
+  MODE_STYLES,
+  type ModeStyle,
+  modeStyle,
+  PLAYER_LAYER_IDS,
+  POI_LAYER_IDS,
+  ZONE_LAYER_IDS,
+} from "./layers.ts";
+export {
+  type LegendEntry,
+  type LegendInput,
+  type LegendSection,
+  legendSections,
+  type LegendSymbol,
+} from "./legend.ts";
+export {
+  basemapFlavor,
+  type MapFonts,
+  type MapPalette,
+  mapPalette,
+  type MapTheme,
+} from "./palette.ts";
+export {
+  type PlayerData,
+  playerData,
+  type PlayerGroup,
+  playerIconName,
+  type PlayerInput,
+  type PlayerOptions,
+  type PlayerRole,
+} from "./players.ts";
+export { type HiderPrivate, hiderPrivate } from "./private.ts";
+export {
+  buildScene,
+  type MapScene,
+  type Position,
+  type SceneLayers,
+  type SceneLine,
+  STATION_STATES,
+  type StationState,
+  withStationStates,
+} from "./scene.ts";
+export {
+  cone,
+  disc,
+  GLYPH_BOX,
+  hexagon,
+  PIN_PATH,
+  POI_CATEGORY_KEYS,
+  POI_GLYPHS,
+  SHAPE_BOX,
+  squircle,
+} from "./shapes.ts";
+export {
+  ageMinutes,
+  defaultThresholds,
+  fixAge,
+  STALENESS_TIERS,
+  type StalenessThresholds,
+  type StalenessTier,
+  stalenessTier,
+  TIER_OPACITY,
+} from "./staleness.ts";
+export {
+  type BasemapSource,
+  buildStyle,
+  mapFontFamily,
+  type StyleOptions,
+} from "./style.ts";
+export {
+  type Bbox,
+  type BenchmarkResult,
+  bytesSource,
+  type CameraState,
+  type CameraTarget,
+  FIT_PADDING,
+  type MapHit,
+  MapSurface,
+  type MapSurfaceOptions,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  type SurfaceLabels,
+} from "./surface.ts";
+export {
+  type HiderZone,
+  type RevealedZone,
+  ZONE_VARIANTS,
+  type ZoneData,
+  zoneData,
+  type ZoneInput,
+  zoneLayerId,
+  type ZoneVariant,
+} from "./zones.ts";

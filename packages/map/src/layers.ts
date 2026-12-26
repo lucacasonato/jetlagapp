@@ -1,0 +1,734 @@
+// The game's layers (02 §3.1) as MapLibre layers over the surface's sources.
+// A layer id of the plan (`stations`, `pois:museum`, `players:team`...) is the
+// toggle a player sees. Several ids share one GL layer where the data carries
+// a `layerId` property, so the layer count stays small: visibility is a
+// filter on that property, not one GL layer per id.
+
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  LayerSpecification,
+} from "maplibre-gl";
+import type { PointCategoryKey } from "@jetlag/geo/format";
+import { fade, mix } from "./colour.ts";
+import type { MapPalette } from "./palette.ts";
+import { POI_CATEGORY_KEYS } from "./shapes.ts";
+
+export const DIVISION_LEVELS = [1, 2, 3, 4] as const;
+export type DivisionLevel = (typeof DIVISION_LEVELS)[number];
+
+export type MapLayerId =
+  | "border"
+  | "exclusions"
+  | "stations"
+  | "transitLines"
+  | "metroLines"
+  | `pois:${PointCategoryKey}`
+  | `adminDivisions:${DivisionLevel}`
+  | "players:self"
+  | "players:team"
+  | "players:seekers"
+  | "hider:zone"
+  | "hider:candidates"
+  | "revealed";
+
+export const POI_LAYER_IDS: readonly MapLayerId[] = POI_CATEGORY_KEYS.map(
+  (key): MapLayerId => `pois:${key}`,
+);
+export const DIVISION_LAYER_IDS: readonly MapLayerId[] = DIVISION_LEVELS.map(
+  (level): MapLayerId => `adminDivisions:${level}`,
+);
+export const PLAYER_LAYER_IDS: readonly MapLayerId[] = [
+  "players:self",
+  "players:team",
+  "players:seekers",
+];
+export const ZONE_LAYER_IDS: readonly MapLayerId[] = [
+  "hider:zone",
+  "hider:candidates",
+  "revealed",
+];
+
+/** Source names. */
+export const SOURCES = {
+  basemap: "basemap",
+  border: "border",
+  mask: "mask",
+  exclusions: "exclusions",
+  stations: "stations",
+  pois: "pois",
+  divisions: "divisions",
+  transit: "transit",
+  metro: "metro",
+  players: "players",
+  halos: "halos",
+  zones: "zones",
+  zoneLabels: "zone-labels",
+} as const;
+
+/** GL layer ids the surface switches by id. Basemap layers have their own. */
+export const GL = {
+  mask: "overlay-mask",
+  exclusionsFill: "overlay-exclusions-fill",
+  exclusionsLine: "overlay-exclusions-line",
+  borderCasing: "overlay-border-casing",
+  borderLine: "overlay-border-line",
+  transitCasing: "overlay-transit-casing",
+  transitLine: "overlay-transit-line",
+  transitLabel: "overlay-transit-label",
+  metroCasing: "overlay-metro-casing",
+  metroLine: "overlay-metro-line",
+  metroLabel: "overlay-metro-label",
+  zonesFill: "overlay-zones-fill",
+  zonesLine: "overlay-zones-line",
+  zonesLabel: "overlay-zones-label",
+  pois: "overlay-pois",
+  poiLabels: "overlay-poi-labels",
+  stations: "overlay-stations",
+  stationLabels: "overlay-station-labels",
+  halosFill: "overlay-halos-fill",
+  halosLine: "overlay-halos-line",
+  cones: "overlay-player-cones",
+  players: "overlay-players",
+  ages: "overlay-player-ages",
+} as const;
+
+export const divisionLine = (level: DivisionLevel) =>
+  `overlay-divisions-line-${level}`;
+export const divisionLabel = (level: DivisionLevel) =>
+  `overlay-divisions-label-${level}`;
+
+/** `["in", layerId, [...ids]]` over the `layerId` property. */
+export function layerFilter(ids: readonly string[]): ExpressionSpecification {
+  return ["in", ["get", "layerId"], ["literal", [...ids]]];
+}
+
+/** How a transit mode is drawn. The dash and width carry the mode without colour. */
+export interface ModeStyle {
+  readonly width: number;
+  readonly dash: readonly number[] | undefined;
+}
+
+export const MODE_STYLES: Readonly<Record<string, ModeStyle>> = {
+  rail: { width: 2.5, dash: undefined },
+  metro: { width: 3, dash: undefined },
+  light_rail: { width: 2, dash: undefined },
+  tram: { width: 1.75, dash: undefined },
+  monorail: { width: 2, dash: [4, 1.5] },
+  funicular: { width: 2, dash: [1, 1.5] },
+  bus: { width: 1.5, dash: [2.5, 1.5] },
+  ferry: { width: 1.75, dash: [0.4, 2.2] },
+};
+
+const MODE_FALLBACK: ModeStyle = { width: 2, dash: undefined };
+
+/** How a mode is drawn; modes the map does not know get a plain line. */
+export function modeStyle(mode: string): ModeStyle {
+  return MODE_STYLES[mode] ?? MODE_FALLBACK;
+}
+
+/** Pixel ratio of every image the surface registers. */
+export const IMAGE_RATIO = 2;
+
+/**
+ * The filter of every GL layer whose visibility depends on several toggles
+ * (zones, POIs, players). A layer that one toggle owns uses `visibility`.
+ */
+export function filtersFor(
+  visible: ReadonlySet<MapLayerId>,
+): Readonly<Record<string, FilterSpecification>> {
+  const idsIn = (ids: readonly MapLayerId[]) =>
+    layerFilter(ids.filter((id) => visible.has(id)));
+  const zones = idsIn(ZONE_LAYER_IDS);
+  const pois = idsIn(POI_LAYER_IDS);
+  const players = idsIn(PLAYER_LAYER_IDS);
+  return {
+    [GL.zonesFill]: zones,
+    [GL.zonesLine]: zones,
+    [GL.zonesLabel]: zones,
+    [GL.pois]: pois,
+    [GL.poiLabels]: ["all", pois, ["!=", ["get", "name"], ""]],
+    [GL.halosFill]: players,
+    [GL.halosLine]: players,
+    [GL.cones]: ["all", players, [">=", ["get", "heading"], 0]],
+    [GL.players]: players,
+    [GL.ages]: ["all", players, ["!=", ["get", "ageLabel"], ""]],
+  };
+}
+
+export interface OverlayOptions {
+  readonly palette: MapPalette;
+  /** Text font stacks for the overlay labels. */
+  readonly fonts: {
+    readonly regular: readonly string[];
+    readonly medium: readonly string[];
+  };
+  /** Whether the basemap is dark. */
+  readonly dark: boolean;
+}
+
+/**
+ * The overlay layers in drawing order, from under the stations to the
+ * players on top. `visible` is the set of toggles that start on.
+ */
+export function overlayLayers(
+  o: OverlayOptions,
+  visible: ReadonlySet<MapLayerId>,
+): LayerSpecification[] {
+  const p = o.palette;
+  const text = p.base.label.text;
+  const halo = p.base.label.halo;
+  // Lines are cased in the ground colour, so a line reads as cut into the map
+  // and lines that cross or run side by side stay apart (Citymapper, Google).
+  const casing = p.base.land;
+  const on = (id: MapLayerId) => visible.has(id) ? "visible" : "none";
+  const filters = filtersFor(visible);
+  const byMode = (
+    pick: (m: ModeStyle) => number,
+  ): ExpressionSpecification =>
+    [
+      "match",
+      ["get", "mode"],
+      ...Object.entries(MODE_STYLES).flatMap((
+        [mode, style],
+      ) => [mode, pick(style)]),
+      pick(MODE_FALLBACK),
+    ] as unknown as ExpressionSpecification;
+  const labelLayout = {
+    "text-font": [...o.fonts.medium],
+    "text-size": 12,
+    "text-max-width": 8,
+    "text-padding": 4,
+  };
+
+  const layers: LayerSpecification[] = [];
+
+  // Outside of the border is dimmed.
+  layers.push({
+    id: GL.mask,
+    type: "fill",
+    source: SOURCES.mask,
+    layout: { visibility: on("border") },
+    paint: { "fill-color": p.border.mask, "fill-antialias": false },
+  });
+
+  // Administrative divisions, one line layer per level so the dash can differ.
+  const levelPaint: Readonly<
+    Record<DivisionLevel, { width: number; dash: number[] | undefined }>
+  > = {
+    1: { width: 2.5, dash: undefined },
+    2: { width: 2, dash: [5, 3] },
+    3: { width: 1.5, dash: [2.5, 2.5] },
+    4: { width: 1.25, dash: [1, 2.5] },
+  };
+  const levelMinZoom: Record<DivisionLevel, number> = {
+    1: 8,
+    2: 11,
+    3: 12,
+    4: 13,
+  };
+  const levelTextSize: Record<DivisionLevel, number> = {
+    1: 13,
+    2: 12,
+    3: 11,
+    4: 10,
+  };
+  // Division names go on top of the lines drawn later (transit, zones), so no
+  // line cuts through a name; they are added after those layers.
+  const divisionLabels: LayerSpecification[] = [];
+  for (const level of DIVISION_LEVELS) {
+    const style = levelPaint[level];
+    layers.push({
+      id: divisionLine(level),
+      type: "line",
+      source: SOURCES.divisions,
+      filter: ["==", ["get", "level"], level],
+      layout: {
+        visibility: on(`adminDivisions:${level}`),
+        "line-join": "round",
+      },
+      paint: {
+        "line-color": mix(text, p.base.land, 0.25),
+        "line-width": style.width,
+        "line-opacity": 0.85,
+        ...(style.dash === undefined ? {} : { "line-dasharray": style.dash }),
+      },
+    });
+    divisionLabels.push({
+      id: divisionLabel(level),
+      type: "symbol",
+      source: SOURCES.divisions,
+      minzoom: levelMinZoom[level],
+      filter: ["==", ["get", "level"], level],
+      layout: {
+        visibility: on(`adminDivisions:${level}`),
+        ...labelLayout,
+        "text-field": ["get", "name"],
+        "text-size": levelTextSize[level],
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.12,
+        "text-max-width": 7,
+      },
+      paint: {
+        "text-color": mix(text, p.base.land, 0.15),
+        "text-halo-color": halo,
+        "text-halo-width": 1.8,
+        "text-opacity": 0.9,
+      },
+    });
+  }
+
+  // Exclusion zones: hatched, with a red edge.
+  layers.push({
+    id: GL.exclusionsFill,
+    type: "fill",
+    source: SOURCES.exclusions,
+    layout: { visibility: on("exclusions") },
+    paint: { "fill-pattern": "hatch", "fill-opacity": 1 },
+  }, {
+    id: GL.exclusionsLine,
+    type: "line",
+    source: SOURCES.exclusions,
+    layout: { visibility: on("exclusions"), "line-join": "round" },
+    paint: { "line-color": p.exclusion, "line-width": 2 },
+  });
+
+  // The game border: a quiet line, the dimmed outside does most of the work.
+  // A thin casing in the ground colour keeps it clear of what runs under it.
+  // A zoom curve has to be the top-level expression, so the casing has its own.
+  const borderWidth = (extra: number): ExpressionSpecification => [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    8,
+    1.25 + extra,
+    13,
+    2 + extra,
+    17,
+    3 + extra,
+  ];
+  layers.push({
+    id: GL.borderCasing,
+    type: "line",
+    source: SOURCES.border,
+    layout: { visibility: on("border"), "line-join": "round" },
+    paint: {
+      "line-color": casing,
+      "line-width": borderWidth(2.5),
+      "line-opacity": 0.7,
+    },
+  }, {
+    id: GL.borderLine,
+    type: "line",
+    source: SOURCES.border,
+    layout: { visibility: on("border"), "line-join": "round" },
+    paint: {
+      "line-color": p.border.game,
+      "line-width": borderWidth(0),
+      "line-opacity": 0.7,
+    },
+  });
+
+  // Transit. Operator colours are data; mode is dash and width as well.
+  for (
+    const [casingId, lineId, labelId, source, id] of [
+      [
+        GL.transitCasing,
+        GL.transitLine,
+        GL.transitLabel,
+        SOURCES.transit,
+        "transitLines",
+      ],
+      [
+        GL.metroCasing,
+        GL.metroLine,
+        GL.metroLabel,
+        SOURCES.metro,
+        "metroLines",
+      ],
+    ] as const
+  ) {
+    layers.push({
+      id: casingId,
+      type: "line",
+      source,
+      layout: {
+        visibility: on(id),
+        "line-join": "round",
+        "line-cap": "round",
+      },
+      paint: {
+        "line-color": casing,
+        "line-width": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          9,
+          ["+", ["*", byMode((m) => m.width), 0.35], 1],
+          13,
+          ["+", ["*", byMode((m) => m.width), 0.7], 2],
+          16,
+          ["+", ["*", byMode((m) => m.width), 1.2], 2.5],
+        ],
+      },
+    }, {
+      id: lineId,
+      type: "line",
+      source,
+      layout: {
+        visibility: on(id),
+        "line-join": "round",
+        "line-cap": [
+          "match",
+          ["get", "mode"],
+          ["bus", "ferry", "monorail", "funicular"],
+          "butt",
+          "round",
+        ],
+      },
+      paint: {
+        "line-color": [
+          "case",
+          ["==", ["get", "color"], ""],
+          p.border.game,
+          ["get", "color"],
+        ],
+        "line-width": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          9,
+          ["*", byMode((m) => m.width), 0.35],
+          13,
+          ["*", byMode((m) => m.width), 0.7],
+          16,
+          ["*", byMode((m) => m.width), 1.2],
+        ],
+        // Operator colours are loud next to each other; a touch of the
+        // ground colour calms them without changing the hue.
+        "line-opacity": 0.85,
+      },
+    }, {
+      id: labelId,
+      type: "symbol",
+      source,
+      minzoom: 13,
+      layout: {
+        visibility: on(id),
+        "symbol-placement": "line",
+        "symbol-spacing": 320,
+        "text-field": ["get", "name"],
+        ...labelLayout,
+        "text-keep-upright": true,
+        "text-letter-spacing": 0.04,
+      },
+      paint: {
+        "text-color": text,
+        "text-halo-color": halo,
+        "text-halo-width": 1.8,
+      },
+    });
+  }
+
+  // Hiding zones.
+  layers.push({
+    id: GL.zonesFill,
+    type: "fill",
+    source: SOURCES.zones,
+    filter: filters[GL.zonesFill]!,
+    paint: {
+      "fill-color": p.zone.hider.fill,
+      "fill-opacity": [
+        "match",
+        ["get", "variant"],
+        "own",
+        1,
+        "preview",
+        0.5,
+        0,
+      ],
+    },
+  }, {
+    id: GL.zonesLine,
+    type: "line",
+    source: SOURCES.zones,
+    filter: filters[GL.zonesLine]!,
+    layout: { "line-join": "round" },
+    paint: {
+      "line-color": [
+        "match",
+        ["get", "variant"],
+        "revealed",
+        p.zone.revealed,
+        p.zone.hider.stroke,
+      ],
+      "line-width": ["match", ["get", "variant"], "own", 3, 2],
+      "line-dasharray": ["literal", [2, 1.4]],
+    },
+  }, {
+    id: GL.zonesLabel,
+    type: "symbol",
+    source: SOURCES.zoneLabels,
+    filter: filters[GL.zonesLabel]!,
+    layout: {
+      ...labelLayout,
+      "text-field": ["get", "label"],
+      "text-anchor": "bottom",
+      "text-offset": [0, -0.4],
+      "text-allow-overlap": true,
+    },
+    paint: {
+      "text-color": p.zone.hider.stroke,
+      "text-halo-color": halo,
+      "text-halo-width": 2,
+    },
+  });
+
+  layers.push(...divisionLabels);
+
+  // POIs, one layer with the category in the image name.
+  layers.push({
+    id: GL.pois,
+    type: "symbol",
+    source: SOURCES.pois,
+    // Below city scale places are noise and cost collisions.
+    minzoom: 11,
+    filter: filters[GL.pois]!,
+    layout: {
+      "icon-image": ["concat", "poi:", ["get", "category"]],
+      "icon-anchor": "bottom",
+      "icon-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        10,
+        0.7,
+        14,
+        0.95,
+        17,
+        1.15,
+      ],
+      "icon-padding": 3,
+      "symbol-sort-key": ["case", ["==", ["get", "name"], ""], 1, 0],
+    },
+    paint: {},
+  }, {
+    id: GL.poiLabels,
+    type: "symbol",
+    source: SOURCES.pois,
+    minzoom: 15,
+    filter: filters[GL.poiLabels]!,
+    layout: {
+      ...labelLayout,
+      "text-field": ["get", "name"],
+      "text-anchor": "top",
+      "text-offset": [0, 0.3],
+      "text-optional": true,
+    },
+    paint: {
+      "text-color": text,
+      "text-halo-color": halo,
+      "text-halo-width": 1.8,
+    },
+  });
+
+  // Stations.
+  layers.push({
+    id: GL.stations,
+    type: "symbol",
+    source: SOURCES.stations,
+    layout: {
+      visibility: on("stations"),
+      "icon-image": ["concat", "station:", ["get", "state"]],
+      "icon-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        8,
+        0.14,
+        11,
+        0.22,
+        13,
+        0.36,
+        15,
+        0.62,
+        17,
+        0.85,
+      ],
+      // Every station is drawn (they are the game), but they take their
+      // place in the collision index, so basemap labels move out of the way
+      // or drop instead of being covered.
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": false,
+      "symbol-sort-key": [
+        "match",
+        ["get", "state"],
+        "selected",
+        3,
+        "timeTrap",
+        2,
+        "revealed",
+        2,
+        "eliminated",
+        0,
+        1,
+      ],
+    },
+    paint: {},
+  }, {
+    id: GL.stationLabels,
+    type: "symbol",
+    source: SOURCES.stations,
+    minzoom: 13,
+    layout: {
+      visibility: on("stations"),
+      ...labelLayout,
+      "text-field": ["get", "name"],
+      "text-anchor": "top",
+      "text-offset": [0, 0.9],
+      "text-optional": true,
+      "text-padding": 6,
+      "text-size": ["interpolate", ["linear"], ["zoom"], 12, 11, 16, 13],
+    },
+    paint: {
+      "text-color": [
+        "match",
+        ["get", "state"],
+        "eliminated",
+        mix(text, p.base.land, 0.45),
+        text,
+      ],
+      "text-halo-color": halo,
+      "text-halo-width": 1.8,
+    },
+  });
+
+  // Players.
+  const roleFill = (hider: string, seeker: string) =>
+    [
+      "match",
+      ["get", "role"],
+      "hider",
+      hider,
+      seeker,
+    ] as ExpressionSpecification;
+  layers.push({
+    id: GL.halosFill,
+    type: "fill",
+    source: SOURCES.halos,
+    filter: filters[GL.halosFill]!,
+    paint: {
+      "fill-color": roleFill(
+        fade(p.player.hider.disc, 0.14),
+        fade(p.player.seeker.disc, 0.14),
+      ),
+    },
+  }, {
+    id: GL.halosLine,
+    type: "line",
+    source: SOURCES.halos,
+    filter: filters[GL.halosLine]!,
+    paint: {
+      "line-color": roleFill(
+        fade(p.player.hider.disc, 0.5),
+        fade(p.player.seeker.disc, 0.5),
+      ),
+      "line-width": 1,
+    },
+  }, {
+    id: GL.cones,
+    type: "symbol",
+    source: SOURCES.players,
+    filter: filters[GL.cones]!,
+    layout: {
+      "icon-image": ["concat", "cone:", ["get", "role"]],
+      "icon-rotate": ["get", "heading"],
+      "icon-rotation-alignment": "map",
+      "icon-pitch-alignment": "map",
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+    paint: {},
+  }, {
+    id: GL.players,
+    type: "symbol",
+    source: SOURCES.players,
+    filter: filters[GL.players]!,
+    layout: {
+      "icon-image": ["get", "icon"],
+      // Players and their age chips always draw, and keep labels below them
+      // out of the way instead of covering them.
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": false,
+      "icon-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        9,
+        0.8,
+        14,
+        1,
+        17,
+        1.15,
+      ],
+      "text-field": ["get", "initial"],
+      "text-font": [...o.fonts.medium],
+      "text-size": 12,
+      "text-allow-overlap": true,
+      "text-ignore-placement": false,
+      "symbol-sort-key": ["case", ["==", ["get", "group"], "self"], 2, 1],
+    },
+    paint: {
+      // On a faint stale fill neither the ring colour (white) nor the role
+      // colour reads; the label ink does, in both themes.
+      "text-color": [
+        "case",
+        ["==", ["get", "tier"], "stale"],
+        text,
+        roleFill(p.player.hider.ring, p.player.seeker.ring),
+      ],
+      "icon-opacity": ["get", "opacity"],
+      "text-opacity": ["get", "opacity"],
+    },
+  }, {
+    id: GL.ages,
+    type: "symbol",
+    source: SOURCES.players,
+    filter: filters[GL.ages]!,
+    layout: {
+      "icon-image": "chip",
+      "icon-text-fit": "both",
+      "icon-text-fit-padding": [1, 5, 1, 5],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": false,
+      "text-field": ["get", "ageLabel"],
+      "text-font": [...o.fonts.medium],
+      "text-size": 11,
+      "text-anchor": "top",
+      "text-offset": [0, 1.35],
+      "text-allow-overlap": true,
+      "text-ignore-placement": false,
+    },
+    paint: {
+      "text-color": text,
+      "icon-opacity": 1,
+    },
+  });
+
+  return layers;
+}
+
+/** Layer ids that a toggle switches through `visibility` (the rest use filters). */
+export const VISIBILITY_LAYERS: Readonly<
+  Partial<Record<MapLayerId, readonly string[]>>
+> = {
+  border: [GL.mask, GL.borderCasing, GL.borderLine],
+  exclusions: [GL.exclusionsFill, GL.exclusionsLine],
+  stations: [GL.stations, GL.stationLabels],
+  transitLines: [GL.transitCasing, GL.transitLine, GL.transitLabel],
+  metroLines: [GL.metroCasing, GL.metroLine, GL.metroLabel],
+  "adminDivisions:1": [divisionLine(1), divisionLabel(1)],
+  "adminDivisions:2": [divisionLine(2), divisionLabel(2)],
+  "adminDivisions:3": [divisionLine(3), divisionLabel(3)],
+  "adminDivisions:4": [divisionLine(4), divisionLabel(4)],
+};
