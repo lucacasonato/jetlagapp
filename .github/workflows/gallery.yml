@@ -51,7 +51,7 @@ concurrency:
 # on its own: a shard of axe plus interaction tests in one run would put all
 # the interaction tests in the last shard. The counts come from the test steps
 # of the runs of 2026-12-25, slowest first: axe and the Chromium interaction
-# tests about 420 seconds together, split in 5; WebKit about 300, in 3;
+# tests about 420 seconds together, split in 5; WebKit about 300, in 4;
 # Firefox about 380, in 4. That keeps the tests at about 100 seconds per job
 # and the jobs at about 160 seconds. The Chromium visual and WebKit and
 # Firefox jobs read their shard from `matrix.shard` in `run` and `fallback`.
@@ -139,8 +139,8 @@ jobs:
               pnpm --filter @jetlag/gallery run test:vr
               --project=chromium --shard=$SHARD
           - id: webkit-1
-            name: webkit 1/3
-            shard: 1/3
+            name: webkit 1/4
+            shard: 1/4
             browser: webkit
             # No baselines yet: the interaction tests still run.
             fallback: >-
@@ -150,8 +150,8 @@ jobs:
               pnpm --filter @jetlag/gallery exec playwright test
               --project=webkit --shard=$SHARD
           - id: webkit-2
-            name: webkit 2/3
-            shard: 2/3
+            name: webkit 2/4
+            shard: 2/4
             browser: webkit
             # No baselines yet: the interaction tests still run.
             fallback: >-
@@ -161,8 +161,19 @@ jobs:
               pnpm --filter @jetlag/gallery exec playwright test
               --project=webkit --shard=$SHARD
           - id: webkit-3
-            name: webkit 3/3
-            shard: 3/3
+            name: webkit 3/4
+            shard: 3/4
+            browser: webkit
+            # No baselines yet: the interaction tests still run.
+            fallback: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              interaction.spec --project=webkit --shard=$SHARD
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=webkit --shard=$SHARD
+          - id: webkit-4
+            name: webkit 4/4
+            shard: 4/4
             browser: webkit
             # No baselines yet: the interaction tests still run.
             fallback: >-
