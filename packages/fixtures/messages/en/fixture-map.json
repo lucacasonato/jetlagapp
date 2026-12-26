@@ -1,0 +1,18 @@
+{
+  "fixture.map.advance": "Move the clock on by half a minute",
+  "fixture.map.reset": "Back to the fixes as taken",
+  "fixture.map.measure": "Measure the frame rate",
+  "fixture.map.measuring": "Measuring",
+  "fixture.map.result": "{$fps :number maximumFractionDigits=0} frames per second on average, {$worst :number maximumFractionDigits=0} for the slowest 5%, longest frame {$longest :number maximumFractionDigits=0} ms",
+  "fixture.map.scale": "{$stations :integer} stations, {$pois :integer} places, {$lines :integer} lines, {$players :integer} players",
+  "fixture.map.hiderView": "Show as the hider",
+  "fixture.map.seekerView": "Show as a seeker",
+  "fixture.map.offline": "Go offline without a pack",
+  "fixture.map.online": "Back online",
+  "fixture.map.noBasemap": "Show without a basemap",
+  "fixture.map.basemap": "Show the basemap",
+  "fixture.map.following": "Following is on",
+  "fixture.map.notFollowing": "Following is off",
+  "fixture.map.tapped": "You tapped {$kind} {$id}",
+  "fixture.map.tapNone": "Tap a marker on the map"
+}

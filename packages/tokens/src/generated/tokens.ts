@@ -245,7 +245,7 @@ export const themes = {
       },
       "border": {
         "game": "#202F40",
-        "mask": "#00000059"
+        "mask": "#2030402e"
       },
       "exclusion": "#C42A2E",
       "eliminated": {
@@ -304,6 +304,23 @@ export const themes = {
       "poi": {
         "glyph": "#202F40",
         "pin": "#FFFFFF"
+      },
+      "base": {
+        "land": "#F0F0F0",
+        "water": "#D6E2FF",
+        "green": "#D5EDC4",
+        "urban": "#E2E5EA",
+        "building": "#E2E5EA",
+        "road": "#FFFFFF",
+        "roadMajor": "#FFFFFF",
+        "roadCasing": "#C9CFD7",
+        "rail": "#AEB8C4",
+        "boundary": "#8A96A6",
+        "label": {
+          "text": "#3C4A5C",
+          "halo": "#F0F0F0",
+          "water": "#1D4FB8"
+        }
       }
     },
     "motion": {
@@ -1230,7 +1247,7 @@ export const themes = {
       },
       "border": {
         "game": "#F0F0F0",
-        "mask": "#00000059"
+        "mask": "#00000080"
       },
       "exclusion": "#FF7A7C",
       "eliminated": {
@@ -1289,6 +1306,23 @@ export const themes = {
       "poi": {
         "glyph": "#F0F0F0",
         "pin": "#202F40"
+      },
+      "base": {
+        "land": "#18232F",
+        "water": "#0A1D47",
+        "green": "#152B0A",
+        "urban": "#202F40",
+        "building": "#202F40",
+        "road": "#2A3A4D",
+        "roadMajor": "#3C4A5C",
+        "roadCasing": "#141D28",
+        "rail": "#5B6878",
+        "boundary": "#8A96A6",
+        "label": {
+          "text": "#E2E5EA",
+          "halo": "#18232F",
+          "water": "#8AB4FF"
+        }
       }
     },
     "motion": {
@@ -2215,7 +2249,7 @@ export const themes = {
       },
       "border": {
         "game": "#202F40",
-        "mask": "#00000059"
+        "mask": "#2030402e"
       },
       "exclusion": "#C42A2E",
       "eliminated": {
@@ -2274,6 +2308,23 @@ export const themes = {
       "poi": {
         "glyph": "#202F40",
         "pin": "#FFFFFF"
+      },
+      "base": {
+        "land": "#FFFFFF",
+        "water": "#D6E2FF",
+        "green": "#D5EDC4",
+        "urban": "#E2E5EA",
+        "building": "#E2E5EA",
+        "road": "#FFFFFF",
+        "roadMajor": "#FFFFFF",
+        "roadCasing": "#AEB8C4",
+        "rail": "#8A96A6",
+        "boundary": "#5B6878",
+        "label": {
+          "text": "#18232F",
+          "halo": "#FFFFFF",
+          "water": "#173F94"
+        }
       }
     },
     "motion": {

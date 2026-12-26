@@ -1,1 +1,10 @@
-["error.*", "unlock.*", "lobby.readiness.*"]
+[
+  "error.*",
+  "unlock.*",
+  "lobby.readiness.*",
+  "maps.layer.*",
+  "maps.legend.*",
+  "maps.player.label.*",
+  "maps.summary.zone.*",
+  "maps.controls.*"
+]
