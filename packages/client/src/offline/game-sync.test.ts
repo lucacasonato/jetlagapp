@@ -73,7 +73,7 @@ interface Rig extends OutboxRig {
   ): Promise<GameSync<Toy, ToyEvent>>;
 }
 
-async function rig(): Promise<Rig> {
+async function rig(fold: GameFold<Toy, ToyEvent> = toy): Promise<Rig> {
   const base = await outboxRig();
   const pages = new Map<string, StreamItem[]>();
   const pageCalls: { stream: string; from: number }[] = [];
@@ -87,7 +87,7 @@ async function rig(): Promise<Rig> {
         game: "g1",
         durable: base.durable,
         outbox: base.outbox,
-        fold: toy,
+        fold,
         connectivity: base.connectivity,
         loadView: () => {
           r.viewCalls++;
@@ -112,6 +112,40 @@ async function rig(): Promise<Rig> {
   };
   return r;
 }
+
+describe("an event that needs the whole log", () => {
+  // "Drop" takes back the line before it: a toy of a correction. Folding it
+  // step by step cannot do that, so it asks for the log.
+  type Logged = ToyEvent | { type: "Drop" };
+  const logFold: GameFold<Toy, ToyEvent> = {
+    ...toy,
+    decode: (item) =>
+      item.type === "Drop" ? { type: "Drop" } as never : toy.decode(item, ""),
+    needsLog: (event) => (event as Logged).type === "Drop",
+    foldLog: (events) => {
+      const lines: string[] = [];
+      for (const e of events as Logged[]) {
+        if (e.type === "Chat") lines.push(e.text);
+        if (e.type === "Drop") lines.pop();
+      }
+      return { lines, answers: 0 };
+    },
+  };
+
+  test("is folded from the whole log, and later events follow it", async () => {
+    const r = await rig(logFold);
+    const sync = await r.open();
+    await sync.apply({ stream: "s", items: [chat(1, "a"), chat(2, "b")] });
+    expect(sync.confirmed().lines).toEqual(["a", "b"]);
+    await sync.apply({ stream: "s", items: [item(3, { type: "Drop" })] });
+    expect(sync.confirmed().lines).toEqual(["a"]);
+    await sync.apply({ stream: "s", items: [chat(4, "c")] });
+    expect(sync.confirmed().lines).toEqual(["a", "c"]);
+    // A restart folds the stored log the same way.
+    const again = await r.open();
+    expect(again.confirmed().lines).toEqual(["a", "c"]);
+  });
+});
 
 describe("applying events", () => {
   test("stores events and the cursor, and a restart restores both", async () => {

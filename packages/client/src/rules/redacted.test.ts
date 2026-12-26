@@ -8,7 +8,7 @@ import {
   HIDDEN_CARD_DEF,
   REDACTED_EVENT_TYPES,
 } from "./redacted.ts";
-import { streamOf, undefinedPaths, VIEWERS } from "./testing.ts";
+import { foldAsSynced, streamOf, undefinedPaths, VIEWERS } from "./testing.ts";
 
 const ids = (cards: readonly { id: string }[]) => cards.map((c) => c.id).sort();
 
@@ -101,14 +101,16 @@ describe("redacted items", () => {
   test("every viewer's stream of a simulated game folds, whole", () => {
     const seen = new Set<string>();
     let adjusted = 0;
+    let refolded = 0;
     for (let seed = FROM; seed < FROM + GAMES; seed++) {
       const world = createWorld(seed);
       const report = playGame(seed);
       // What the server's state is: its log re-folded with the corrections.
       // A correction with targets supersedes events by their position in the
-      // game's log, which no stream item carries (the wire numbers each
-      // stream on its own). The client cannot supersede them, so a game with
-      // such a correction does not have its hands and piles compared.
+      // game's log. Only the hider team's items carry it (`logSeq`), so only
+      // its fold can match the targets. What the others cannot see of such a
+      // correction they cannot refold (see `corrections.ts`), so their hand
+      // sizes are only compared in games without one.
       const targeted = report.events.some((e) =>
         e.type === "CorrectionApplied" &&
         e.payload.targetSeqs.length > 0
@@ -125,13 +127,14 @@ describe("redacted items", () => {
           initial: () => world.initial,
           machine: world.machine,
         });
-        let state: PlayState = fold.initial();
-        for (const item of streamOf(report.events, viewer)) {
-          const event = fold.decode(item, viewer.class);
-          if (event === undefined) continue;
-          state = fold.evolve(state, event);
-          if (item.view === "redacted") seen.add(item.type);
-        }
+        const state = foldAsSynced(
+          fold,
+          streamOf(report.events, viewer),
+          viewer.class,
+          (item) => {
+            if (item.view === "redacted") seen.add(item.type);
+          },
+        );
         // Nothing the viewer was not sent is a hole in the state.
         expect(undefinedPaths(state).slice(0, 3), where).toEqual([]);
         expect(state.game.status, where).toBe(full.game.status);
@@ -140,7 +143,11 @@ describe("redacted items", () => {
         );
         // The hider team is sent every correction in full, so the replacements
         // of the untargeted ones are folded in as the server does.
-        if (viewer.class === "hider_team" && !targeted) {
+        if (viewer.class === "hider_team") {
+          if (targeted) refolded++;
+          expect(state.corrections, `${where} corrections`).toEqual(
+            full.corrections,
+          );
           expect(
             state.corrections.clockAdjustments,
             `${where} clock adjustments`,
@@ -150,7 +157,7 @@ describe("redacted items", () => {
           }
         }
         // The hider team reads its own hand and knows its draw pile's size.
-        if (viewer.class === "hider_team" && !targeted) {
+        if (viewer.class === "hider_team") {
           for (const [i, run] of state.runs.entries()) {
             const want = full.runs[i]!.deck;
             // Cards picked from the pile by a search come in the order the
@@ -171,6 +178,13 @@ describe("redacted items", () => {
             // Same cards. The pile's order is not known here.
             expect(ids(run.deck.discardPile), `${where} run ${i} discard`)
               .toEqual(ids(want.discardPile));
+            // The score, and what a correction did to the run, are the server's.
+            expect(run.scoring, `${where} run ${i} scoring`).toEqual(
+              full.runs[i]!.scoring,
+            );
+            expect(run.phase, `${where} run ${i} phase`).toBe(
+              full.runs[i]!.phase,
+            );
           }
         }
         // A hand a viewer cannot read is still as big as the hand.
@@ -188,6 +202,7 @@ describe("redacted items", () => {
       }
     }
     expect(adjusted, "games with a clock adjustment").toBeGreaterThan(0);
+    expect(refolded, "games with a targeted correction").toBeGreaterThan(0);
     // The games play the deck, the questions, corrections and scoring.
     for (
       const type of [
