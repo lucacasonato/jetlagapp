@@ -42,6 +42,23 @@ async function storedText(page: Page): Promise<string> {
   });
 }
 
+/**
+ * Waits until the shell has opened the game: the role banner only draws from a
+ * loaded game. The app has traded the refresh cookie for a session by then, and
+ * leaving earlier would abandon a rotated token. A frame that says the game
+ * did not open (or the page's error frame) ends the wait at once, with that
+ * said, instead of after a timeout.
+ */
+async function gameReady(page: Page): Promise<void> {
+  const banner = page.locator("[data-role][data-phase]");
+  const stopped = page.locator(
+    "[data-testid=error-frame], [data-testid=game-state]:not([data-state=loading])",
+  );
+  await expect(banner.or(stopped).first()).toBeVisible({ timeout: 30_000 });
+  expect(await stopped.count(), "the game did not open").toBe(0);
+  await expect(banner).toBeVisible();
+}
+
 /** Opens the game in a fresh context of the same browser, signed in. */
 async function join(
   browser: import("@playwright/test").Browser,
@@ -50,23 +67,9 @@ async function join(
 ): Promise<Page> {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  page.on(
-    "console",
-    (m) => console.log(`[page ${email.slice(0, 4)}] ${m.text()}`),
-  );
-  page.on("websocket", (ws) => {
-    console.log(`[ws ${email.slice(0, 4)}] open ${ws.url()}`);
-    ws.on("close", () => console.log(`[ws ${email.slice(0, 4)}] close`));
-    ws.on(
-      "socketerror",
-      (e) => console.log(`[ws ${email.slice(0, 4)}] error ${e}`),
-    );
-  });
   await signIn(page, email);
   await page.goto(`${env.webUrl}/games/${gameId}`);
-  // The app has traded the refresh cookie for a session once the shell shows.
-  // Leaving before that would abandon a rotated token.
-  await expect(page.getByRole("navigation")).toBeVisible();
+  await gameReady(page);
   return page;
 }
 
