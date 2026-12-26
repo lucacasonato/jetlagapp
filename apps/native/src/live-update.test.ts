@@ -63,13 +63,9 @@ const SHELL_CAPABILITIES = [
 ];
 
 /** The tab bar is the iOS shell's; Android has the web layer draw it and sends back events. */
-const PLATFORM_CAPABILITIES = ["nav.v1", "nav.back.v1"];
-
-// TODO(NAT-04a): the iOS shell gets location sharing; then remove this list.
-/** Location sharing is on Android first (NAT-04b). */
-const NOT_YET_ON_IOS = SHELL_CAPABILITIES.filter((id) =>
-  id.startsWith("location.")
-);
+const IOS_ONLY = ["nav.v1", "liveActivity.v1"];
+const ANDROID_ONLY = ["nav.back.v1"];
+const PLATFORM_CAPABILITIES = [...IOS_ONLY, ...ANDROID_ONLY];
 
 describe("the bridge plugin", () => {
   it("is registered by name in both shells", () => {
@@ -87,18 +83,18 @@ describe("the bridge plugin", () => {
 
   it("reports only capabilities the bridge defines, the same in both shells", () => {
     const shells = [
-      { text: read(SWIFT_PLUGIN), own: "nav.v1", missing: NOT_YET_ON_IOS },
-      { text: read(KOTLIN_PLUGIN), own: "nav.back.v1", missing: [] },
+      { text: read(SWIFT_PLUGIN), own: IOS_ONLY },
+      { text: read(KOTLIN_PLUGIN), own: ANDROID_ONLY },
     ];
-    for (const { text, own, missing } of shells) {
+    for (const { text, own } of shells) {
       const ids = [...text.matchAll(/"([a-zA-Z]+(?:\.[a-zA-Z]+)*\.v\d+)"/g)]
         .map((m) => m[1]!);
       expect(ids.filter((id) => !PLATFORM_CAPABILITIES.includes(id))).toEqual(
-        SHELL_CAPABILITIES.filter((id) => !missing.includes(id)),
+        SHELL_CAPABILITIES,
       );
-      expect(ids.filter((id) => PLATFORM_CAPABILITIES.includes(id))).toEqual([
+      expect(ids.filter((id) => PLATFORM_CAPABILITIES.includes(id))).toEqual(
         own,
-      ]);
+      );
       for (const id of ids) expect(ALL_CAPABILITIES).toContain(id);
     }
   });

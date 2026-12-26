@@ -167,6 +167,16 @@ export const LocationProfile = named(
 );
 export type LocationProfile = z.infer<typeof LocationProfile>;
 
+/** Server clock minus device clock. It can be negative, which a duration cannot. */
+export const ClockOffset = named(
+  "ClockOffset",
+  z.string().regex(/^-?PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?$/).meta({
+    description:
+      "Signed ISO 8601 duration with exact units, such as PT1.5S or -PT2S.",
+  }),
+);
+export type ClockOffset = z.infer<typeof ClockOffset>;
+
 export const LocationSessionConfig = named(
   "LocationSessionConfig",
   z.object({
@@ -175,7 +185,7 @@ export const LocationSessionConfig = named(
     uploadToken: z.string(),
     profile: LocationProfile,
     until: InstantString,
-    clockOffset: DurationString.optional().meta({
+    clockOffset: ClockOffset.optional().meta({
       description:
         "Server time minus device time, as last measured. Added to each fix's capture time.",
     }),
@@ -371,15 +381,25 @@ export type PushReceived = z.infer<typeof PushReceived>;
 
 // --- Live Activity and widget (05 §8.1) -----------------------------------
 
-// TODO(NAT-04): the activity and widget payloads are provisional. The Live
-// Activity task fixes the final shape together with the 03 §7.3 layouts.
+// The run Live Activity (NAT-04a, 03 §7.3): role, the run clock, the pending
+// deadline and the sharing state. The widget payload below is still provisional.
 export const GameActivityState = named(
   "GameActivityState",
   z.object({
     gameId: z.string(),
     role: z.enum(["hider", "seeker"]),
     phase: z.enum(["hiding", "seeking", "endgame", "paused", "rest"]),
-    clockEndsAt: InstantString.nullable(),
+    clock: z.object({
+      direction: z.enum(["up", "down"]).meta({
+        description:
+          '"down" counts down to `at` (the hiding period). "up" counts up from `at` (the run).',
+      }),
+      at: InstantString,
+    }).nullable(),
+    until: InstantString.meta({
+      description:
+        "End of the run or game day. The activity goes stale there and the shell ends it.",
+    }),
     pendingDeadline: z.object({
       messageKey: z.string(),
       args: MessageArgs,

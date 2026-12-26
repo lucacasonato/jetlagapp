@@ -35,15 +35,31 @@
 	<string>The camera takes the photos that answer questions.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is used to run the game. Other players see it only when the rules say so.</string>
+	<!-- Only the prompt of the run session asks for location, and only for *When
+	     In Use*: there is no *Always* string (05 §8.1). The temporary string is
+	     the reason for precise location, asked through the session. -->
+	<key>NSLocationRequireExplicitServiceSession</key>
+	<true/>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>GamePrecise</key>
+		<string>Precise location lets the game place you on the map and check where you are.</string>
+	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone records sound when you film an answer.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photos are used to send an existing photo as an answer.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>

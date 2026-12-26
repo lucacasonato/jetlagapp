@@ -215,6 +215,9 @@ public struct CaptureVideoOptions: Codable, Sendable, Equatable {
     }
 }
 
+/// Signed ISO 8601 duration with exact units, such as PT1.5S or -PT2S.
+public typealias ClockOffset = String
+
 public struct CourierDelivered: Codable, Sendable, Equatable {
     public var id: String
     public var receivedAt: InstantString
@@ -396,15 +399,18 @@ public struct GameActivityState: Codable, Sendable, Equatable {
     public var gameId: String
     public var role: GameActivityStateRole
     public var phase: GameActivityStatePhase
-    public var clockEndsAt: InstantString?
+    public var clock: GameActivityStateClock?
+    /// End of the run or game day. The activity goes stale there and the shell ends it.
+    public var until: InstantString
     public var pendingDeadline: GameActivityStatePendingDeadline?
     public var sharing: GameActivityStateSharing
 
-    public init(gameId: String, role: GameActivityStateRole, phase: GameActivityStatePhase, clockEndsAt: InstantString?, pendingDeadline: GameActivityStatePendingDeadline?, sharing: GameActivityStateSharing) {
+    public init(gameId: String, role: GameActivityStateRole, phase: GameActivityStatePhase, clock: GameActivityStateClock?, until: InstantString, pendingDeadline: GameActivityStatePendingDeadline?, sharing: GameActivityStateSharing) {
         self.gameId = gameId
         self.role = role
         self.phase = phase
-        self.clockEndsAt = clockEndsAt
+        self.clock = clock
+        self.until = until
         self.pendingDeadline = pendingDeadline
         self.sharing = sharing
     }
@@ -413,7 +419,8 @@ public struct GameActivityState: Codable, Sendable, Equatable {
         case gameId = "gameId"
         case role = "role"
         case phase = "phase"
-        case clockEndsAt = "clockEndsAt"
+        case clock = "clock"
+        case until = "until"
         case pendingDeadline = "pendingDeadline"
         case sharing = "sharing"
     }
@@ -423,10 +430,28 @@ public struct GameActivityState: Codable, Sendable, Equatable {
         try container.encode(gameId, forKey: .gameId)
         try container.encode(role, forKey: .role)
         try container.encode(phase, forKey: .phase)
-        try container.encode(clockEndsAt, forKey: .clockEndsAt)
+        try container.encode(clock, forKey: .clock)
+        try container.encode(until, forKey: .until)
         try container.encode(pendingDeadline, forKey: .pendingDeadline)
         try container.encode(sharing, forKey: .sharing)
     }
+}
+
+public struct GameActivityStateClock: Codable, Sendable, Equatable {
+    /// "down" counts down to `at` (the hiding period). "up" counts up from `at` (the run).
+    public var direction: GameActivityStateClockDirection
+    public var at: InstantString
+
+    public init(direction: GameActivityStateClockDirection, at: InstantString) {
+        self.direction = direction
+        self.at = at
+    }
+}
+
+/// "down" counts down to `at` (the hiding period). "up" counts up from `at` (the run).
+public enum GameActivityStateClockDirection: String, Codable, Sendable, Equatable, CaseIterable {
+    case up = "up"
+    case down = "down"
 }
 
 public struct GameActivityStatePendingDeadline: Codable, Sendable, Equatable {
@@ -555,9 +580,9 @@ public struct LocationSessionConfig: Codable, Sendable, Equatable {
     public var profile: LocationProfile
     public var until: InstantString
     /// Server time minus device time, as last measured. Added to each fix's capture time.
-    public var clockOffset: DurationString?
+    public var clockOffset: ClockOffset?
 
-    public init(gameId: String, uploadUrl: String, uploadToken: String, profile: LocationProfile, until: InstantString, clockOffset: DurationString? = nil) {
+    public init(gameId: String, uploadUrl: String, uploadToken: String, profile: LocationProfile, until: InstantString, clockOffset: ClockOffset? = nil) {
         self.gameId = gameId
         self.uploadUrl = uploadUrl
         self.uploadToken = uploadToken
@@ -574,9 +599,9 @@ public struct LocationSessionConfigPatch: Codable, Sendable, Equatable {
     public var profile: LocationProfile?
     public var until: InstantString?
     /// Server time minus device time, as last measured. Added to each fix's capture time.
-    public var clockOffset: DurationString?
+    public var clockOffset: ClockOffset?
 
-    public init(gameId: String? = nil, uploadUrl: String? = nil, uploadToken: String? = nil, profile: LocationProfile? = nil, until: InstantString? = nil, clockOffset: DurationString? = nil) {
+    public init(gameId: String? = nil, uploadUrl: String? = nil, uploadToken: String? = nil, profile: LocationProfile? = nil, until: InstantString? = nil, clockOffset: ClockOffset? = nil) {
         self.gameId = gameId
         self.uploadUrl = uploadUrl
         self.uploadToken = uploadToken

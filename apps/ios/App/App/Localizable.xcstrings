@@ -265,6 +265,171 @@
         }
       }
     },
+    "native.liveActivity.clock.down" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time left"
+          }
+        }
+      }
+    },
+    "native.liveActivity.clock.up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run time"
+          }
+        }
+      }
+    },
+    "native.liveActivity.deadline.answer.hider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer due"
+          }
+        }
+      }
+    },
+    "native.liveActivity.deadline.answer.seeker" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer expected"
+          }
+        }
+      }
+    },
+    "native.liveActivity.phase.endgame" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End game"
+          }
+        }
+      }
+    },
+    "native.liveActivity.phase.hiding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiding period"
+          }
+        }
+      }
+    },
+    "native.liveActivity.phase.paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        }
+      }
+    },
+    "native.liveActivity.phase.rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rest period"
+          }
+        }
+      }
+    },
+    "native.liveActivity.phase.seeking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seeking"
+          }
+        }
+      }
+    },
+    "native.liveActivity.resume" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Jet Lag to resume"
+          }
+        }
+      }
+    },
+    "native.liveActivity.role.hider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hider"
+          }
+        }
+      }
+    },
+    "native.liveActivity.role.seeker" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seeker"
+          }
+        }
+      }
+    },
+    "native.liveActivity.sharing.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Location off"
+          }
+        }
+      }
+    },
+    "native.liveActivity.sharing.sharing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing location"
+          }
+        }
+      }
+    },
+    "native.liveActivity.sharing.stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing stopped"
+          }
+        }
+      }
+    },
     "native.location.service.actionOpen" : {
       "extractionState" : "manual",
       "localizations" : {
