@@ -12,6 +12,7 @@ import { REFRESH_GRACE } from "./sessions.ts";
 import {
   newKey,
   problemOf,
+  sendBody,
   setup,
   startEmail,
   WEB_CLIENT,
@@ -263,12 +264,14 @@ Deno.test("codes and addresses are never logged or audited in clear text", async
 
 Deno.test("sends are limited per address, per network and per device", async () => {
   const h = setup();
-  const start = (email: string, o: { ip?: string; deviceId?: string } = {}) =>
+  const start = async (
+    email: string,
+    o: { ip?: string; deviceId?: string } = {},
+  ) =>
     h.call("POST", "/v1/auth/email/start", {
       ip: o.ip ?? "192.0.2.10",
       body: {
-        email,
-        purpose: "signin",
+        ...await sendBody(h, email, { ip: o.ip ?? "192.0.2.10" }),
         ...(o.deviceId ? { deviceId: o.deviceId } : {}),
       },
     });
@@ -291,10 +294,10 @@ Deno.test("sends are limited per address, per network and per device", async () 
 
   // 30 per network (/24) in an hour.
   const h2 = setup();
-  const ipStart = (n: number, ip: string) =>
+  const ipStart = async (n: number, ip: string) =>
     h2.call("POST", "/v1/auth/email/start", {
       ip,
-      body: { email: `user${n}@example.com`, purpose: "signin" },
+      body: await sendBody(h2, `user${n}@example.com`, { ip }),
     });
   for (let i = 0; i < 30; i++) {
     assertEquals((await ipStart(i, `198.51.100.${i % 200}`)).status, 200);
@@ -306,11 +309,11 @@ Deno.test("sends are limited per address, per network and per device", async () 
   const h3 = setup();
   const device = "dev_AAAAAAAAAAAAAAAAAAAAAA";
   for (let i = 0; i < 10; i++) {
+    const ip = `203.0.${i}.1`;
     const res = await h3.call("POST", "/v1/auth/email/start", {
-      ip: `203.0.${i}.1`,
+      ip,
       body: {
-        email: `user${i}@example.com`,
-        purpose: "signin",
+        ...await sendBody(h3, `user${i}@example.com`, { ip }),
         deviceId: device,
       },
     });
@@ -318,7 +321,10 @@ Deno.test("sends are limited per address, per network and per device", async () 
   }
   const res = await h3.call("POST", "/v1/auth/email/start", {
     ip: "203.0.99.1",
-    body: { email: "user99@example.com", purpose: "signin", deviceId: device },
+    body: {
+      ...await sendBody(h3, "user99@example.com", { ip: "203.0.99.1" }),
+      deviceId: device,
+    },
   });
   assertEquals(res.status, 429);
 });
@@ -368,7 +374,7 @@ Deno.test("a mailer that fails gives 503 and leaves no challenge behind", async 
   const mailer = h.t.mailer as MemoryMailer;
   mailer.send = () => Promise.reject(new Error("smtp down"));
   const res = await h.call("POST", "/v1/auth/email/start", {
-    body: { email: "ada@example.com", purpose: "signin" },
+    body: await sendBody(h, "ada@example.com"),
   });
   assertEquals(res.status, 503);
   assertEquals((await problemOf(res)).code, "server.unavailable");

@@ -4,6 +4,7 @@ import { type BrevoConfig, parseSender } from "./drivers/mailer-brevo.ts";
 import type { ApnsConfig } from "./drivers/push-apns.ts";
 import type { FcmConfig } from "./drivers/push-fcm.ts";
 import type { VapidConfig } from "./drivers/push-web.ts";
+import { DEFAULT_SEND_GUARD, type SendGuardConfig } from "./auth/send-guard.ts";
 
 export const APP_ENVS = ["local", "test", "staging", "production"] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
@@ -157,6 +158,8 @@ export interface Config {
    * 503.
    */
   auth?: AuthConfig;
+  /** Credentials for device attestation on native email sends. Unset: none. */
+  attestation?: AttestationConfig;
   /**
    * How CI runs prove themselves to the deploy gate and release routes
    * (SEC-07). Unset: no CI credential can be issued, and only interactive
@@ -338,6 +341,21 @@ export interface AuthConfig {
   webOrigins: readonly string[];
   /** More WebAuthn origins, such as `android:apk-key-hash:...`. */
   passkeyOrigins: readonly string[];
+  /** Proof of work, challenge lifetime and the global send breaker (SEC-02). */
+  sendGuard: SendGuardConfig;
+}
+
+/**
+ * Credentials for App Attest and Play Integrity (SEC-02), given by the
+ * product owner. Each half is optional. No verifier uses them yet.
+ */
+export interface AttestationConfig {
+  /** `<team id>.<bundle id>` of the iOS app. */
+  appleAppId?: string;
+  /** Package name of the Android app. */
+  googlePackage?: string;
+  /** Service account JSON of the Google Cloud project with Play Integrity on. */
+  googleCredentials?: string;
 }
 
 /** Values for `APP_ENV=local` and `test`. Never used elsewhere. */
@@ -352,6 +370,8 @@ export const DEV_AUTH: AuthConfig = {
     "http://localhost:4173",
   ],
   passkeyOrigins: [],
+  // Low, so local runs and tests solve a proof in a few milliseconds.
+  sendGuard: { ...DEFAULT_SEND_GUARD, powBits: 10 },
 };
 
 /** Secret keys by id. `current` signs new hashes, the others still verify. */
@@ -438,6 +458,10 @@ const clientIds = z.string().min(1).transform((text) =>
   text.split(",").map((id) => id.trim()).filter((id) => id !== "")
 ).optional();
 
+const intVar = (min: number, max: number) =>
+  z.string().regex(/^\d+$/, "must be an integer").transform(Number)
+    .pipe(z.number().int().min(min).max(max));
+
 const envSchema = z.object({
   APP_ENV: z.enum(APP_ENVS),
   HOST: z.string().min(1).default("0.0.0.0"),
@@ -509,6 +533,14 @@ const envSchema = z.object({
   RP_NAME: z.string().min(1).default("Jet Lag"),
   WEB_ORIGINS: z.string().min(1).optional(),
   PASSKEY_ORIGINS: z.string().min(1).optional(),
+  EMAIL_POW_BITS: intVar(0, 28).optional(),
+  EMAIL_POW_TTL_SECONDS: intVar(10, 600).optional(),
+  EMAIL_BREAKER_MAX: intVar(1, 1_000_000).optional(),
+  EMAIL_BREAKER_WINDOW_MINUTES: intVar(1, 24 * 60).optional(),
+  EMAIL_BREAKER_COOLDOWN_MINUTES: intVar(1, 24 * 60).optional(),
+  APP_ATTEST_APP_ID: z.string().min(1).optional(),
+  PLAY_INTEGRITY_PACKAGE: z.string().min(1).optional(),
+  PLAY_INTEGRITY_CREDENTIALS: z.string().min(1).optional(),
   TRUSTED_PROXY_HOPS: z.string().regex(/^\d+$/, "must be an integer")
     .transform(Number).pipe(z.number().int().min(0).max(10)).optional(),
   CI_OIDC_AUDIENCE: z.string().min(1).max(200).optional(),
@@ -582,17 +614,41 @@ function authConfig(
     RP_NAME: string;
     WEB_ORIGINS?: string | undefined;
     PASSKEY_ORIGINS?: string | undefined;
+    EMAIL_POW_BITS?: number | undefined;
+    EMAIL_POW_TTL_SECONDS?: number | undefined;
+    EMAIL_BREAKER_MAX?: number | undefined;
+    EMAIL_BREAKER_WINDOW_MINUTES?: number | undefined;
+    EMAIL_BREAKER_COOLDOWN_MINUTES?: number | undefined;
   },
   issues: ConfigIssue[],
 ): AuthConfig | undefined {
   const local = parsed.APP_ENV === "local" || parsed.APP_ENV === "test";
+  const base = local ? DEV_AUTH.sendGuard : DEFAULT_SEND_GUARD;
+  const minutes = (n: number) => Temporal.Duration.from({ minutes: n });
+  const sendGuard: SendGuardConfig = {
+    powBits: parsed.EMAIL_POW_BITS ?? base.powBits,
+    challengeTtl: parsed.EMAIL_POW_TTL_SECONDS === undefined
+      ? base.challengeTtl
+      : Temporal.Duration.from({ seconds: parsed.EMAIL_POW_TTL_SECONDS }),
+    breaker: {
+      max: parsed.EMAIL_BREAKER_MAX ?? base.breaker.max,
+      window: parsed.EMAIL_BREAKER_WINDOW_MINUTES === undefined
+        ? base.breaker.window
+        : minutes(parsed.EMAIL_BREAKER_WINDOW_MINUTES),
+      cooldown: parsed.EMAIL_BREAKER_COOLDOWN_MINUTES === undefined
+        ? base.breaker.cooldown
+        : minutes(parsed.EMAIL_BREAKER_COOLDOWN_MINUTES),
+    },
+  };
   const given = {
     AUTH_SECRET: parsed.AUTH_SECRET,
     RP_ID: parsed.RP_ID,
     WEB_ORIGINS: parsed.WEB_ORIGINS,
   };
   const present = Object.entries(given).filter(([, v]) => v !== undefined);
-  if (present.length === 0) return local ? DEV_AUTH : undefined;
+  if (present.length === 0) {
+    return local ? { ...DEV_AUTH, sendGuard } : undefined;
+  }
   if (present.length < 3 && !local) {
     for (const [variable, value] of Object.entries(given)) {
       if (value === undefined) {
@@ -624,6 +680,7 @@ function authConfig(
     rpName: parsed.RP_NAME,
     webOrigins,
     passkeyOrigins: listOf(parsed.PASSKEY_ORIGINS),
+    sendGuard,
   };
 }
 
@@ -880,6 +937,14 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   );
   if (vapid) push.vapid = vapid;
   const auth = authConfig(parsed, issues);
+  const attestation: AttestationConfig = {
+    ...(parsed.APP_ATTEST_APP_ID !== undefined &&
+      { appleAppId: parsed.APP_ATTEST_APP_ID }),
+    ...(parsed.PLAY_INTEGRITY_PACKAGE !== undefined &&
+      { googlePackage: parsed.PLAY_INTEGRITY_PACKAGE }),
+    ...(parsed.PLAY_INTEGRITY_CREDENTIALS !== undefined &&
+      { googleCredentials: parsed.PLAY_INTEGRITY_CREDENTIALS }),
+  };
   const ciOidc = ciOidcConfig(parsed, issues);
   let unlock: UnlockPeppers | undefined;
   if (parsed.UNLOCK_PEPPERS !== undefined) {
@@ -966,6 +1031,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     maxRoomPlayers: parsed.ROOM_MAX_PLAYERS,
     push,
     ...(auth && { auth }),
+    ...(Object.keys(attestation).length > 0 && { attestation }),
     ...(unlock && { unlock }),
     otelEnabled: parsed.OTEL_DENO === "true",
   };

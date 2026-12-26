@@ -53,6 +53,15 @@ memory, disk, network egress) for `api`, then add a monitor to each. Starting
 thresholds: CPU above 0.8 vCPU, memory above 80% of the limit, disk above 80%
 used, egress to be set after the first measurements.
 
+## Email send breaker (SEC-02)
+
+When too many sign-in mails go out, the api stops sending and logs
+`auth.send_breaker_open{count, max, window, cooldown}` at level `error`, once
+per trip: `logs{service=api @event=auth.send_breaker_open}`. Page on it. The
+breaker closes after the cooldown. `auth.proof_refused` (warn) counts sends
+without a valid proof, `auth.rate_limited` the per-address limits. See
+`docs/email-send-abuse.md`.
+
 ## Webhook to the pager relay (manual until the destination is chosen)
 
 Webhooks are project-wide. Events: `Deployment.failed`, `Deployment.crashed`,

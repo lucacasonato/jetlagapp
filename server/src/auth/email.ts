@@ -6,10 +6,10 @@
 // New and known addresses take the same path: a challenge row and an email.
 // Whether an account exists shows only when the challenge is verified.
 //
-// TODO(AUTH-02 follow-up): the proof-of-work check before sends from the web
-// and the App Attest / Play Integrity signal on native (05 §5.5), and the
-// global send-rate circuit breaker. They need a client counterpart first.
+// A send also needs a proof (proof of work on the web, device attestation on
+// native) and passes the global circuit breaker (`send-guard.ts`, SEC-02).
 import type { DatabaseSync } from "node:sqlite";
+import type { SendProof } from "@jetlag/api";
 import type { Clock } from "@jetlag/time";
 import type { Mailer } from "../drivers/mailer.ts";
 import { instantFromDb, instantToDb } from "../db/time.ts";
@@ -19,6 +19,11 @@ import type { AccountService } from "./accounts.ts";
 import { writeAudit } from "./audit.ts";
 import type { KeyedHasher } from "./keyed.ts";
 import type { Bucket, RateWindows } from "./rate.ts";
+import type {
+  ClientPlatform,
+  IssuedChallenge,
+  SendGuard,
+} from "./send-guard.ts";
 import type {
   ClientInfo,
   DeviceInfo,
@@ -79,6 +84,7 @@ export interface EmailSignInOptions {
   mailer: Mailer;
   hasher: KeyedHasher;
   windows: RateWindows;
+  guard: SendGuard;
   accounts: AccountService;
   sessions: SessionService;
   /** Origin of the web app. Magic links point there. */
@@ -91,6 +97,9 @@ export interface StartInput {
   locale?: string | undefined;
   deviceId?: string | undefined;
   ipPrefix: string | null;
+  /** What kind of client asks: the kind of proof depends on it. */
+  platform: ClientPlatform;
+  proof?: SendProof | undefined;
 }
 
 export interface Started {
@@ -145,11 +154,17 @@ export class EmailSignIn {
     this.#o = options;
   }
 
+  /** The challenge to answer before `start`, bound to the address. */
+  challenge(email: string): Promise<IssuedChallenge> {
+    return this.#o.guard.issue(normalizeEmail(email));
+  }
+
   /** Sends a code and a link. Identical for addresses with and without an account. */
   async start(input: StartInput): Promise<Started> {
-    const { db, clock, hasher } = this.#o;
+    const { db, clock, hasher, guard } = this.#o;
     const email = normalizeEmail(input.email);
     const addr = await hasher.hex("addr", email);
+    const proof = await guard.verify(email, input.platform, input.proof);
     const buckets: Bucket[] = [
       [`send15:${addr}`, { count: 3, window: minutes(15) }],
       [`sendday:${addr}`, { count: 10, window: hours(24) }],
@@ -164,6 +179,9 @@ export class EmailSignIn {
         { count: 10, window: hours(1) },
       ]);
     }
+    // Nothing is awaited between `admit` and the limits, so two sends with
+    // one proof cannot both pass.
+    buckets.push(...guard.admit(proof, input.ipPrefix));
     this.#limit(buckets, input.ipPrefix, { scope: "email_send", addr });
 
     const now = clock.now();

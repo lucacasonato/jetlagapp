@@ -10,6 +10,11 @@ import {
   GOOGLE_ISSUER,
   JoseIdentityProvider,
 } from "./identity-jose.ts";
+import {
+  type AttestationVerifier,
+  DevAttestationVerifier,
+  rejectingAttestationVerifier,
+} from "../auth/attestation.ts";
 import { KeyedHasher } from "../auth/keyed.ts";
 import type { Logger } from "../log.ts";
 import { type Mailer, MemoryMailer, SmtpMailer } from "./mailer.ts";
@@ -41,6 +46,8 @@ export interface Drivers {
   mailer: Mailer;
   push: PushProvider;
   identity: IdentityProvider;
+  /** Checks App Attest and Play Integrity tokens on native email sends. */
+  attestation: AttestationVerifier;
 }
 
 /** The config names a driver that this build doesn't have yet. */
@@ -96,7 +103,20 @@ export function createDrivers(
       real: () => createPushProvider(config, now, logger),
     }),
     identity: createIdentityProvider(config, clock),
+    attestation: createAttestationVerifier(config),
   };
+}
+
+/**
+ * Local and test runs accept the dev token. Anywhere else the verifier
+ * refuses everything until the real ones exist (native clients send a proof of
+ * work meanwhile). `config.attestation` holds the credentials they will use.
+ * TODO(SEC-02b): App Attest and Play Integrity verifiers.
+ */
+export function createAttestationVerifier(config: Config): AttestationVerifier {
+  return config.appEnv === "local" || config.appEnv === "test"
+    ? new DevAttestationVerifier()
+    : rejectingAttestationVerifier;
 }
 
 /**

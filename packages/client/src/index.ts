@@ -19,6 +19,23 @@ export type {
   HttpClient,
   HttpClientOptions,
 } from "./http.ts";
+export {
+  createWorkerPowSolver,
+  devAttestationProver,
+  inlinePowSolver,
+  powProver,
+  requestEmailCode,
+  spawnPowWorker,
+} from "./email-proof.ts";
+export type {
+  EmailCodeRequest,
+  PowSolver,
+  PowWorkerLike,
+  PowWorkerReply,
+  PowWorkerRequest,
+  SendChallenge,
+  SendProver,
+} from "./email-proof.ts";
 export { UUID_V7, uuidv7 } from "./ids.ts";
 export {
   ApiProblemError,

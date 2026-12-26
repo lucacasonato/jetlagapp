@@ -10,7 +10,9 @@ import {
   CiError,
   MailFailedError,
   PasskeyError,
+  ProofError,
   RateLimitedError,
+  SendsPausedError,
   type SignedInUser,
   SignInError,
   SocialError,
@@ -311,6 +313,18 @@ function signInProblem(error: unknown): never {
     }
     if (error.code === "link_invalid") throw problem("auth.link_invalid");
     throw problem("auth.code_expired");
+  }
+  if (error instanceof ProofError) {
+    throw problem(
+      error.code === "proof_required"
+        ? "auth.proof_required"
+        : "auth.proof_invalid",
+    );
+  }
+  if (error instanceof SendsPausedError) {
+    throw problem("auth.sends_paused", {
+      params: { retryAfter: Math.ceil(error.retryAfter.total("seconds")) },
+    });
   }
   if (error instanceof MailFailedError) throw problem("server.unavailable");
   if (error instanceof PasskeyError) throw problem("auth.passkey_invalid");
@@ -684,6 +698,15 @@ export const router = os.router({
       }),
     },
     email: {
+      challenge: os.auth.email.challenge.handler(
+        async ({ context, input }) => {
+          try {
+            return await emailOf(context).challenge(input.email);
+          } catch (error) {
+            signInProblem(error);
+          }
+        },
+      ),
       start: os.auth.email.start.handler(async ({ context, input }) => {
         try {
           return await emailOf(context).start({
@@ -691,6 +714,10 @@ export const router = os.router({
             locale: input.locale,
             deviceId: input.deviceId,
             ipPrefix: networkOf(context),
+            // A missing or odd header counts as the web: the stricter proof.
+            platform: parseClientHeader(context.http.headers)?.platform ??
+              "web",
+            proof: input.proof,
           });
         } catch (error) {
           signInProblem(error);

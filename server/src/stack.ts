@@ -146,7 +146,11 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     identity: drivers.identity,
     ...(config.unlock && { unlock: config.unlock }),
     ...(config.auth && {
-      signIn: { mailer: drivers.mailer, config: config.auth },
+      signIn: {
+        mailer: drivers.mailer,
+        config: config.auth,
+        attestation: drivers.attestation,
+      },
       scopedSecret: config.auth.secret,
     }),
   });

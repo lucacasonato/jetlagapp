@@ -10,10 +10,52 @@ export const PASSKEY_NAME_MAX = 50;
 export const zEmail = z.email().max(EMAIL_MAX);
 export const zEmailCode = z.string().regex(/^\d{6}$/);
 
+/**
+ * What a client shows to send a code (SEC-02). Both kinds answer a challenge
+ * from `POST /v1/auth/email/challenge`. The web solves the proof of work.
+ * Native shells send the token of App Attest (iOS) or Play Integrity
+ * (Android) that covers the challenge text.
+ */
+export const zSendProof = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("pow"),
+    challenge: z.string().max(512),
+    /** The counter that solves the challenge, in decimal. */
+    answer: z.string().max(20),
+  }),
+  z.object({
+    kind: z.literal("attestation"),
+    challenge: z.string().max(512),
+    platform: z.enum(["ios", "android"]),
+    token: z.string().min(1).max(16384),
+    /** The App Attest key id. Not used on Android. */
+    keyId: z.string().max(256).optional(),
+  }),
+]);
+export type SendProof = z.infer<typeof zSendProof>;
+
 /** WebAuthn JSON from `@simplewebauthn`. The server validates its shape. */
 const zWebAuthnJson = z.record(z.string(), z.unknown());
 
 export const emailRoutes = {
+  challenge: route({
+    method: "POST",
+    path: "/v1/auth/email/challenge",
+    summary: "Get a challenge to answer before a sign-in code is sent",
+    tags: ["auth"],
+    // The same for every address. It only binds the challenge to the address.
+    policy: { kind: "public", rateLimit: "public.sensitive" },
+    noIdempotency: true,
+    input: z.object({ email: zEmail }),
+    output: z.object({
+      /** Opaque. Valid once, for this address, until `expiresAt`. */
+      challenge: z.string(),
+      /** Leading zero bits that a proof of work needs. */
+      difficulty: z.number().int().min(0).max(32),
+      expiresAt: zInstant,
+    }),
+    errors: problemErrors("rate_limit.exceeded", "server.unavailable"),
+  }),
   start: route({
     method: "POST",
     path: "/v1/auth/email/start",
@@ -27,13 +69,21 @@ export const emailRoutes = {
       /** Language of the email and of a new account. */
       locale: zLocale.optional(),
       deviceId: zDeviceId.optional(),
+      /** Required: the web answers with a proof of work, native with an attestation. */
+      proof: zSendProof.optional(),
     }),
     output: z.object({
       challengeId: z.string(),
       /** When the code stops working. The link lasts five minutes longer. */
       expiresAt: zInstant,
     }),
-    errors: problemErrors("rate_limit.exceeded", "server.unavailable"),
+    errors: problemErrors(
+      "auth.proof_required",
+      "auth.proof_invalid",
+      "auth.sends_paused",
+      "rate_limit.exceeded",
+      "server.unavailable",
+    ),
   }),
   verify: route({
     method: "POST",

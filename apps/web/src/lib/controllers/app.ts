@@ -10,12 +10,14 @@ import {
   classifierFromRules,
   Connectivity,
   createHttpClient,
+  createWorkerPowSolver,
   type Durable,
   gameIntentSender,
   gameViewLoader,
   type HttpClient,
   LocalStore,
   openDurable,
+  powProver,
   RealtimeClient,
   startNative,
   systemLocalClock,
@@ -236,6 +238,7 @@ async function build(): Promise<App> {
   });
   const signIn = new SignInFlow({
     api: http.api,
+    prove: powProver(createWorkerPowSolver()),
     adopt: (wire) => http.auth.adopt(wire),
     signOut: () => http.signOut(),
     passkeys: passkeysFor(bridge, native),

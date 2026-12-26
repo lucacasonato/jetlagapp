@@ -47,6 +47,7 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
     "/v1/auth/admin/device/approve",
     "/v1/auth/admin/device/token",
     "/v1/auth/apple",
+    "/v1/auth/email/challenge",
     "/v1/auth/email/link/{token}",
     "/v1/auth/email/start",
     "/v1/auth/email/verify",

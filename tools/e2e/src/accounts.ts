@@ -6,6 +6,7 @@
 // access token.
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { solvePow } from "@jetlag/api";
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import type { E2eEnv } from "./env.ts";
 import { SimClockClient } from "./clock.ts";
@@ -192,11 +193,31 @@ export async function signIn(
     ...(write ? { "idempotency-key": uuidv7() } : {}),
   });
   const known = await mail.knownIds(email);
+  // The api sends no code without a proof of work (SEC-02).
+  const asked = await context.request.post(
+    `${env.webUrl}/v1/auth/email/challenge`,
+    { headers: headers(false), data: { email } },
+  );
+  if (!asked.ok()) {
+    throw new ApiError(asked.status(), await asked.text(), "email challenge");
+  }
+  const { challenge, difficulty } = await asked.json() as {
+    challenge: string;
+    difficulty: number;
+  };
   const started = await context.request.post(
     `${env.webUrl}/v1/auth/email/start`,
     {
       headers: headers(true),
-      data: { email, purpose: "signin" },
+      data: {
+        email,
+        purpose: "signin",
+        proof: {
+          kind: "pow",
+          challenge,
+          answer: solvePow(challenge, difficulty),
+        },
+      },
     },
   );
   if (!started.ok()) {

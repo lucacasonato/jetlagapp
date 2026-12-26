@@ -6,6 +6,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@jetlag/api": "workspace:*"
+  },
   "devDependencies": {
     "@playwright/test": "1.66.1",
     "vite": "8.4.5"

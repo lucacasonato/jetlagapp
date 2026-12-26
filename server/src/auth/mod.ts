@@ -8,6 +8,7 @@ import type { Mailer } from "../drivers/mailer.ts";
 import type { Logger } from "../log.ts";
 import { AccountService } from "./accounts.ts";
 import { AdminService } from "./admin.ts";
+import type { AttestationVerifier } from "./attestation.ts";
 import { EmailSignIn } from "./email.ts";
 import { EntitlementService } from "./entitlements.ts";
 import { KeyedHasher } from "./keyed.ts";
@@ -18,6 +19,7 @@ import {
   RateWindows,
   WindowRateLimiter,
 } from "./rate.ts";
+import { SendGuard } from "./send-guard.ts";
 import { SessionService } from "./sessions.ts";
 import { ScopedTokens } from "./scoped.ts";
 import { SocialService } from "./social.ts";
@@ -41,7 +43,20 @@ export {
 export type { AdminSummary, AdminToken, DeviceStart } from "./admin.ts";
 export { CI_TOKEN_TTL, CiAuth, CiError } from "./ci.ts";
 export type { CiCall, IssuedCiToken } from "./ci.ts";
+export {
+  devAttestationToken,
+  DevAttestationVerifier,
+  rejectingAttestationVerifier,
+} from "./attestation.ts";
+export type { AttestationInput, AttestationVerifier } from "./attestation.ts";
 export { normalizeEmail } from "./email.ts";
+export {
+  DEFAULT_SEND_GUARD,
+  ProofError,
+  SendGuard,
+  SendsPausedError,
+} from "./send-guard.ts";
+export type { BreakerConfig, SendGuardConfig } from "./send-guard.ts";
 export { NONCE_TTL, SocialError, SocialService } from "./social.ts";
 export type { SocialSignInResult } from "./social.ts";
 export {
@@ -110,6 +125,8 @@ export interface Auth {
 export interface SignInOptions {
   mailer: Mailer;
   config: AuthConfig;
+  /** Checks the tokens of App Attest and Play Integrity (SEC-02). */
+  attestation: AttestationVerifier;
   /** Limits of the route policies. `"off"` lets everything through (tests). */
   policyLimits?: Record<RateLimitKey, Limit> | "off";
 }
@@ -181,6 +198,15 @@ export function createAuth(
     const { config } = signIn;
     const hasher = new KeyedHasher(config.secret);
     const windows = new RateWindows(options.db, options.clock);
+    const guard = new SendGuard({
+      db: options.db,
+      clock: options.clock,
+      logger: options.logger,
+      hasher,
+      windows,
+      attestation: signIn.attestation,
+      config: config.sendGuard,
+    });
     auth.email = new EmailSignIn({
       db: options.db,
       clock: options.clock,
@@ -188,6 +214,7 @@ export function createAuth(
       mailer: signIn.mailer,
       hasher,
       windows,
+      guard,
       accounts,
       sessions,
       linkOrigin: config.webOrigins[0]!,

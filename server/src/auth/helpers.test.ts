@@ -2,6 +2,7 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import { FakeClock } from "@jetlag/time";
 import { ConfigError, DEV_AUTH, parseConfig } from "../config.ts";
+import { DEFAULT_SEND_GUARD } from "./send-guard.ts";
 import { openStorage } from "../db/open.ts";
 import { deviceOf, parseClientHeader } from "./client.ts";
 import {
@@ -183,6 +184,7 @@ Deno.test("config: staging and production need all sign-in settings or none", ()
       "https://staging.jetlag.example",
     ],
     passkeyOrigins: ["android:apk-key-hash:abc"],
+    sendGuard: DEFAULT_SEND_GUARD,
   });
 
   for (

@@ -13,6 +13,12 @@ export * from "./media.ts";
 export * from "./openapi.ts";
 export * from "./pagination.ts";
 export * from "./policy.ts";
+export {
+  devAttestationToken,
+  POW_MAX_BITS,
+  solvePow,
+  verifyPow,
+} from "./pow.ts";
 export * from "./problems.ts";
 export * from "./rooms.ts";
 export * from "./unlock-bank.ts";
