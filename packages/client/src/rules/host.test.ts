@@ -4,7 +4,9 @@ import { questionsForSize } from "@jetlag/rules";
 import { beforeAll, describe, expect, test } from "vitest";
 import { monacoPackSource, now } from "../geo/cases.ts";
 import { loadMapPack, type MapPack } from "../geo/pack.ts";
-import { createRulesHost } from "./host.ts";
+import { type CardId, type PlayState, step } from "@jetlag/rules";
+import { HIDDEN_CARD_DEF } from "./redacted.ts";
+import { createRulesHost, HIDDEN_CARDS_REJECTION } from "./host.ts";
 
 let pack: MapPack;
 beforeAll(async () => {
@@ -87,5 +89,67 @@ describe("the rules host", () => {
       initial: () => fixture.state,
     });
     expect(fold.initial()).toBe(fixture.state);
+  });
+
+  describe("with cards the viewer cannot see", () => {
+    const hiddenCards = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `hidden:draw:${i + 1}` as CardId,
+        defId: HIDDEN_CARD_DEF,
+      }));
+    /** The fixture's live run with a hidden draw pile and the given overrides. */
+    function withDeck(phase: "seeking" | "settlement", deck: object) {
+      const fixture = gameState("seeking");
+      const run = fixture.state.runs.at(-1)!;
+      const state = {
+        ...fixture.state,
+        runs: [
+          ...fixture.state.runs.slice(0, -1),
+          {
+            ...run,
+            phase,
+            deck: { ...run.deck, drawPile: hiddenCards(6), ...deck },
+          },
+        ],
+      } as PlayState;
+      return { state, runId: run.id, now: fixture.now, game: fixture.gameId };
+    }
+
+    test("a score preview that would read a hidden hand is refused, not thrown", () => {
+      const f = withDeck("settlement", {
+        hand: [{ id: "hidden:hand:1" as CardId, defId: HIDDEN_CARD_DEF }],
+        offer: null,
+      });
+      const result = host().preview(
+        f.state,
+        { type: "ScoreRun", payload: {}, intentId: "preview-score" },
+        { game: f.game, now: f.now, actor: "system" },
+      );
+      expect(result).toEqual({ ok: false, error: HIDDEN_CARDS_REJECTION });
+      // The rules themselves throw on it, which is what the host catches.
+      expect(() =>
+        step(
+          host().machine,
+          f.state,
+          { type: "ScoreRun", payload: {}, intentId: "preview-score" },
+          { now: f.now, actor: "system" },
+          { gameId: f.game as never, nextSeq: 1 },
+        )
+      ).toThrow(RangeError);
+    });
+
+    test("the same preview with a readable hand still scores", () => {
+      const f = withDeck("settlement", {
+        hand: [{ id: "c1" as CardId, defId: "veto" }],
+        offer: null,
+        drawPile: [],
+      });
+      const result = host().preview(
+        f.state,
+        { type: "ScoreRun", payload: {}, intentId: "preview-score" },
+        { game: f.game, now: f.now, actor: "system" },
+      );
+      expect(result.ok).toBe(true);
+    });
   });
 });

@@ -16,7 +16,7 @@ import { stationPort } from "@jetlag/fixtures";
 import { describe, expect, test } from "vitest";
 import { playFold } from "./fold.ts";
 import { HIDDEN_CARD_DEF } from "./redacted.ts";
-import { undefinedPaths } from "./testing.ts";
+import { decode, undefinedPaths } from "./testing.ts";
 
 interface Recorded {
   initial: unknown;
@@ -26,22 +26,6 @@ interface Recorded {
 const recorded: Recorded = JSON.parse(
   readFileSync(new URL("./fixtures/e2e-streams.json", import.meta.url), "utf8"),
 );
-
-/** The server's JSON codec: Temporal values are one-key objects. */
-function decode(json: unknown): unknown {
-  if (Array.isArray(json)) return json.map(decode);
-  if (json === null || typeof json !== "object") return json;
-  const entries = Object.entries(json);
-  if (entries.length === 1) {
-    const [key, text] = entries[0]!;
-    if (typeof text === "string") {
-      if (key === "$instant") return Temporal.Instant.from(text);
-      if (key === "$zoned") return Temporal.ZonedDateTime.from(text);
-      if (key === "$duration") return Temporal.Duration.from(text);
-    }
-  }
-  return Object.fromEntries(entries.map(([k, v]) => [k, decode(v)]));
-}
 
 const machine = createPlayMachine(stationPort());
 
@@ -159,6 +143,20 @@ describe("the streams of a real game", () => {
       for (const card of [...deck.hand, ...deck.discardPile]) {
         expect(card.defId).not.toBe(HIDDEN_CARD_DEF);
       }
+    }
+  });
+
+  test("an applied correction's replacements are folded in", () => {
+    // The game corrects run 1's clock by five minutes. The replacement event
+    // is not in any stream: the fold adds it when the correction is applied.
+    for (const stream of ["hider_team", "seeker_side", "spectator"]) {
+      const state = foldStream(recorded.streams[stream]!);
+      expect(
+        state.corrections.clockAdjustments["run-1"]?.toString(),
+        stream,
+      ).toBe("PT5M");
+      expect(state.corrections.corrections.map((c) => c.status), stream)
+        .toEqual(["applied"]);
     }
   });
 });

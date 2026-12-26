@@ -6,6 +6,8 @@ export {
   isHiddenCard,
   REDACTED_EVENT_TYPES,
 } from "./redacted.ts";
-export { createRulesHost } from "./host.ts";
+export { hasHiddenCards, knownCardDef, splitCards } from "./cards.ts";
+export type { SplitCards } from "./cards.ts";
+export { createRulesHost, HIDDEN_CARDS_REJECTION } from "./host.ts";
 export type { RulesHost, RulesHostOptions } from "./host.ts";
 export { reviveString, reviveWire } from "./revive.ts";
