@@ -788,7 +788,7 @@ export class Connection {
         t: "ev",
         game: gameId,
         s: entry.stream,
-        ...itemOfProjected(entry.seq, entry.event),
+        ...itemOfProjected(entry.stream, entry.seq, entry.event),
       });
       this.#gw.frames.set(entry, frame);
     }

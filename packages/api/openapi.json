@@ -25608,6 +25608,10 @@
                                 "revealedBy": {
                                   "type": "string"
                                 },
+                                "logSeq": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
                                 "data": {
                                   "$ref": "#/$defs/__schema0"
                                 }
@@ -28262,6 +28266,10 @@
                           },
                           "revealedBy": {
                             "type": "string"
+                          },
+                          "logSeq": {
+                            "type": "integer",
+                            "minimum": 1
                           },
                           "data": {
                             "$ref": "#/$defs/__schema0"

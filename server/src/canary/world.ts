@@ -128,6 +128,10 @@ export interface Observation {
   view?: string;
   /** For a revealed item: the D6 exception that opened it. */
   revealedBy?: string;
+  /** For a stream item: its game log position, when the item carried one. */
+  logSeq?: number;
+  /** For a stream item: its position in the stream. */
+  streamSeq?: number;
   /** The facts the world had recorded when this was read. */
   facts: ReadonlySet<string>;
 }
@@ -652,6 +656,23 @@ export class World {
         const served = response.status === 200 ? stream : "none";
         this.record(name, "http", served, `${label} GET ${stream}`, text);
       }
+      // The resync view carries the same streams. Only its stream items are
+      // observed here; the rest of the view is not part of this search yet.
+      const view = await this.get(name, `/v1/games/${GAME}/view`);
+      if (view.status === 200) {
+        const body = await view.json() as {
+          streams: { stream: string; items: unknown[] }[];
+        };
+        for (const s of body.streams) {
+          this.record(
+            name,
+            "http",
+            s.stream,
+            `${label} GET view`,
+            JSON.stringify({ items: s.items }),
+          );
+        }
+      } else await view.body?.cancel();
       // A client that resumes from nothing.
       const socket = new FakeSocket();
       socket.handle = this.gateway.accept(socket);
@@ -686,10 +707,17 @@ export class World {
 }
 
 function itemFacts(item: unknown): Partial<Observation> {
-  const { view, revealedBy } = item as { view?: string; revealedBy?: string };
+  const { view, revealedBy, logSeq, seq } = item as {
+    view?: string;
+    revealedBy?: string;
+    logSeq?: number;
+    seq?: number;
+  };
   return {
     ...(view === undefined ? {} : { view }),
     ...(revealedBy === undefined ? {} : { revealedBy }),
+    ...(logSeq === undefined ? {} : { logSeq }),
+    ...(seq === undefined ? {} : { streamSeq: seq }),
   };
 }
 

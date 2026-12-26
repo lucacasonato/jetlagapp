@@ -38,9 +38,38 @@ interface StoredBody {
   payload: Json;
 }
 
-/** The item for one stored row. `body` is the parsed `payload_json`. */
+/**
+ * Whether an item of `stream` may carry its game log position (`logSeq`).
+ * The position is what `CorrectionApplied.targetSeqs` refer to, so only a
+ * viewer who gets non-redacted targets may have it:
+ *
+ * - the hider team stream, on items it gets in full or revealed;
+ * - the seeker and spectator streams, only on items revealed at the end of a
+ *   run (the reveal that opens the targets).
+ *
+ * Never on redacted items and never on `user_private` streams. Gaps between
+ * positions would otherwise count events the viewer cannot see.
+ */
+export function carriesLogSeq(
+  stream: string,
+  view: StreamItem["view"],
+  revealedBy: string | undefined,
+): boolean {
+  if (stream === "hider_team") return view !== "redacted";
+  if (stream === "seeker_side" || stream === "spectator") {
+    return view === "revealed" && revealedBy === "end_of_run";
+  }
+  return false;
+}
+
+/**
+ * The item for one stored row of `stream`. `body` is the parsed
+ * `payload_json`, `sourceSeq` the event's position in the game log.
+ */
 export function itemOfStored(
+  stream: string,
   seq: number,
+  sourceSeq: number,
   type: string,
   body: Json,
 ): StreamItem {
@@ -55,15 +84,19 @@ export function itemOfStored(
     ...(stored.revealedBy === undefined
       ? {}
       : { revealedBy: stored.revealedBy }),
+    ...(carriesLogSeq(stream, stored.view, stored.revealedBy)
+      ? { logSeq: sourceSeq }
+      : {}),
     data: toWire(stored.payload) as StreamItem["data"],
   };
 }
 
 /** The item for a projected event the actor just committed at stream position `seq`. */
 export function itemOfProjected(
+  stream: string,
   seq: number,
   projected: ProjectedEvent,
 ): StreamItem {
-  const { seq: _seq, gameId: _game, type, ...rest } = projected;
-  return itemOfStored(seq, type, encodeJson(rest));
+  const { seq: sourceSeq, gameId: _game, type, ...rest } = projected;
+  return itemOfStored(stream, seq, sourceSeq, type, encodeJson(rest));
 }

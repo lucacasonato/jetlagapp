@@ -74,6 +74,15 @@ export const zStreamItem = z.object({
   runId: zId.optional(),
   actor: zId.optional(),
   revealedBy: z.string().optional(),
+  /**
+   * The event's position in the game log. It is what `CorrectionApplied`'s
+   * `targetSeqs` refer to. Only items a viewer may match to those targets
+   * carry it: every non-redacted item of the hider team stream, and items
+   * revealed at the end of a run on the other streams. Never set on redacted
+   * items or on `user_private` streams, so gaps between positions cannot
+   * count events the viewer never sees.
+   */
+  logSeq: z.number().int().min(1).optional(),
   data: z.json(),
 });
 export type StreamItem = z.infer<typeof zStreamItem>;

@@ -367,6 +367,49 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
       assert(o.label.includes("(404)"), `${o.user}: ${o.label}`);
     }
 
+    // Log positions (SRV-13c). They are the targets of corrections, so only a
+    // viewer who gets non-redacted targets may have them. Seekers and
+    // spectators get them on items revealed at the end of a run and nowhere
+    // else, so the gaps between positions never count hidden events.
+    const items = w.observations.filter((o) => o.streamSeq !== undefined);
+    const withPos = (stream: string) =>
+      items.filter((o) => o.stream === stream && o.logSeq !== undefined);
+    for (const o of items) {
+      const where = `${o.user} ${o.stream} ${o.label} seq ${o.streamSeq}`;
+      if (o.stream === "hider_team") {
+        assertEquals(o.logSeq !== undefined, o.view !== "redacted", where);
+      } else if (o.stream === "seeker_side" || o.stream === "spectator") {
+        assertEquals(
+          o.logSeq !== undefined,
+          o.view === "revealed" && o.revealedBy === "end_of_run",
+          where,
+        );
+      } else assertEquals(o.logSeq, undefined, where);
+    }
+    // The controls: the field does reach the hider stream, and the seekers
+    // and spectators do see revealed items with it, over every channel.
+    assert(withPos("hider_team").length > 0, "no log position on hider items");
+    for (const stream of ["seeker_side", "spectator"]) {
+      assert(withPos(stream).length > 0, `no revealed item on ${stream}`);
+      assert(
+        items.some((o) => o.stream === stream && o.logSeq === undefined),
+        `${stream} has only positions`,
+      );
+    }
+    for (const channel of ["ws", "http"] as const) {
+      assert(
+        items.some((o) => o.channel === channel && o.logSeq !== undefined),
+        `no log position over ${channel}`,
+      );
+    }
+    // Before the first reveal a seeker's stream carries no position at all.
+    const early = items.filter((o) =>
+      (o.stream === "seeker_side" || o.stream === "spectator") &&
+      !o.facts.has("RunRevealed")
+    );
+    assert(early.length > 0, "no early seeker item observed");
+    for (const o of early) assertEquals(o.logSeq, undefined, o.label);
+
     // The search is not blind: what the hider team got, handed to a spectator,
     // is found, canary by canary.
     const handedOver = w.observations
