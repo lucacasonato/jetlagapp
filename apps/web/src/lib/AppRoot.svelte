@@ -16,7 +16,7 @@
   import { onMount, type Snippet } from "svelte";
   import type { App } from "./controllers/app.ts";
   import { RouterBack } from "./controllers/router-back.ts";
-  import { bannerState } from "./controllers/banner.ts";
+  import { bannerShown, bannerState } from "./controllers/banner.ts";
   import { setAppContext } from "./context.ts";
   import { catalog } from "./messages.ts";
 
@@ -31,6 +31,8 @@
   let sync = $state(app.connectivity.state());
   // svelte-ignore state_referenced_locally
   let offset = $state(app.http.serverClock.offset());
+  // svelte-ignore state_referenced_locally
+  let expected = $state(app.connectionExpected());
   const back = new RouterBack({
     back: () => history.back(),
     replace: (path) => void goto(path, { replaceState: true }),
@@ -45,6 +47,7 @@
   onMount(() => {
     const stops = [
       app.connectivity.onChange((next) => (sync = next)),
+      app.onConnectionExpected((next) => (expected = next)),
       app.http.serverClock.onChange(() => {
         offset = app.http.serverClock.offset();
       }),
@@ -55,20 +58,32 @@
     return () => stops.forEach((stop) => stop());
   });
 
-  const online = $derived(bannerState(sync) === "online");
+  // TODO(SCR-07a): the number of changes waiting in the outbox. Nothing opens
+  // the outbox in the app yet.
+  const pending = 0;
+  const showBanner = $derived(bannerShown(expected, pending));
+  // No connection expected is not offline: countdowns keep their plain form.
+  const online = $derived(!showBanner || bannerState(sync) === "online");
+  // While the banner shows it covers the status bar, so the screen below
+  // starts at zero instead of padding for the same inset again.
+  let covering = $state(false);
 </script>
 
 <ThemeProvider look={app.look} locale={app.locale} fill>
   <UiMessagesProvider {catalog}>
     <Announcer>
       <ClockProvider {offset} {online}>
-        <ConnectionStatusBanner
-          state={bannerState(sync)}
-          retryAt={sync.kind === "server_unavailable"
-            ? sync.expectedBack
-            : undefined}
-        />
-        <div class="screen">
+        {#if showBanner}
+          <ConnectionStatusBanner
+            bind:covering
+            state={bannerState(sync)}
+            pendingCount={pending}
+            retryAt={sync.kind === "server_unavailable"
+              ? sync.expectedBack
+              : undefined}
+          />
+        {/if}
+        <div class="screen" data-covered={covering || undefined}>
           {@render children()}
         </div>
       </ClockProvider>
@@ -77,6 +92,11 @@
 </ThemeProvider>
 
 <style>
+  /* The banner above has taken the top inset. */
+  .screen[data-covered] {
+    --wp-inset-top: 0px;
+  }
+
   .screen {
     display: flex;
     flex: 1;
