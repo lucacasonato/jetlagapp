@@ -104,6 +104,7 @@ const PUBLIC_ROUTES = [
   "POST /v1/auth/admin/device",
   "POST /v1/auth/admin/device/token",
   "POST /v1/auth/apple",
+  "POST /v1/auth/email/challenge",
   "POST /v1/auth/email/start",
   "POST /v1/auth/email/verify",
   "POST /v1/auth/google",

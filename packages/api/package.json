@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./pow": "./src/pow.ts",
     "./problems": "./src/problems.ts",
     "./realtime": "./src/realtime.ts",
     "./scrub": "./src/scrub.ts",

@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { solvePow } from "@jetlag/api/pow";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { gameView, sendIntent, sessionOf } from "./accounts.ts";
 import { SimClockClient } from "./clock.ts";
@@ -151,10 +152,20 @@ export async function signIn(
       },
     );
   const known = await mail.knownIds(email);
+  // The api sends no code without a proof of work (SEC-02).
+  const asked = await post("/v1/auth/email/challenge", { email }) as {
+    challenge: string;
+    difficulty: number;
+  };
   const started = await post("/v1/auth/email/start", {
     email,
     purpose: "signin",
     locale: "en",
+    proof: {
+      kind: "pow",
+      challenge: asked.challenge,
+      answer: solvePow(asked.challenge, asked.difficulty),
+    },
   });
   const { code } = await mail.waitForCode(email, { ignore: known });
   const session = await post("/v1/auth/email/verify", {

@@ -8,6 +8,9 @@ import { ref } from "../screens.ts";
 export const ROOM_PROBLEMS = [
   "invite.invalid",
   "invite.limit",
+  "auth.proof_invalid",
+  "auth.proof_required",
+  "auth.sends_paused",
   "rate_limit.exceeded",
   "room.already_started",
   "room.expansion_locked",

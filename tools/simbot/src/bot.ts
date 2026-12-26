@@ -7,7 +7,10 @@ import {
   ApiProblemError,
   createHttpClient,
   type HttpClient,
+  inlinePowSolver,
   NetworkError,
+  powProver,
+  requestEmailCode,
 } from "@jetlag/client";
 import type { Inbox } from "./inbox.ts";
 import type { TimedFix } from "./routes.ts";
@@ -77,11 +80,11 @@ export class Bot {
     const started = await this.call(
       "auth.email.start",
       () =>
-        this.api.auth.email.start({
-          email: this.email,
-          purpose: "signin",
-          locale: "en",
-        }),
+        requestEmailCode(
+          this.api.auth.email,
+          { email: this.email, locale: "en" },
+          powProver(inlinePowSolver),
+        ),
     );
     const code = await this.#inbox.codeFor(this.email, known);
     const session = await this.call(

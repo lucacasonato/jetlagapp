@@ -2,10 +2,11 @@
 // database, a fake clock, a logger that keeps its lines, and `signIn`, which
 // stands in for the sign-in methods of AUTH-02 and AUTH-03.
 import { FakeClock } from "@jetlag/time";
-import { DEV_AUTH } from "../config.ts";
+import { type AuthConfig, DEV_AUTH } from "../config.ts";
 import { openStorage, type Storage } from "../db/open.ts";
 import type { IdentityProvider } from "../drivers/identity.ts";
 import { MemoryMailer } from "../drivers/mailer.ts";
+import { DevAttestationVerifier } from "./attestation.ts";
 import { Logger } from "../log.ts";
 import { type Auth, createAuth, type SignInOptions } from "./mod.ts";
 import type { StepUpMethod } from "@jetlag/api";
@@ -37,6 +38,9 @@ export function createTestAuth(
   options: {
     policyLimits?: SignInOptions["policyLimits"];
     identity?: (clock: FakeClock) => IdentityProvider;
+    /** Replaces `DEV_AUTH`, for tests of the send guard's settings. */
+    config?: AuthConfig;
+    attestation?: SignInOptions["attestation"];
   } = {},
 ): TestAuth {
   const storage = openStorage(":memory:");
@@ -55,7 +59,8 @@ export function createTestAuth(
     unlock: TEST_PEPPERS,
     signIn: {
       mailer,
-      config: DEV_AUTH,
+      config: options.config ?? DEV_AUTH,
+      attestation: options.attestation ?? new DevAttestationVerifier(),
       // Tests of other routes fire many requests at one frozen instant.
       policyLimits: options.policyLimits ?? "off",
     },

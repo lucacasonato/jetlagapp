@@ -33,6 +33,27 @@ export class RateWindows {
     this.#clock = clock;
   }
 
+  /** Events in the bucket inside `window`, and the oldest one's time. */
+  count(
+    name: string,
+    window: Temporal.Duration,
+  ): { n: number; oldest: Temporal.Instant | null } {
+    const since = instantToDb(this.#clock.now().subtract(window));
+    const row = this.#db.prepare(
+      `SELECT COUNT(*) AS n, MIN(at) AS oldest FROM rate_events
+       WHERE bucket = ? AND at > ?`,
+    ).get(name, since) as { n: number; oldest: string | null };
+    return {
+      n: row.n,
+      oldest: row.oldest === null ? null : instantFromDb(row.oldest),
+    };
+  }
+
+  /** Forgets every event of a bucket. */
+  clear(name: string): void {
+    this.#db.prepare("DELETE FROM rate_events WHERE bucket = ?").run(name);
+  }
+
   /**
    * Counts one event in every bucket, or in none if any bucket is full. The
    * answer says how long until the fullest bucket has room again.

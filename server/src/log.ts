@@ -108,6 +108,9 @@ export const LOG_EVENTS = {
   "mail.retry": ["reason", "status", "errorCode", "attempt"],
   "mail.failed": ["errorName", "reason", "status", "errorCode", "attempts"],
   "auth.rate_limited": ["scope"],
+  // `auth.send_breaker_open` is the alert: too many mails went out too fast.
+  "auth.send_breaker_open": ["count", "max", "window", "cooldown"],
+  "auth.proof_refused": ["reason", "platform"],
   "auth.sign_in": ["userId", "method", "isNewUser"],
   "auth.passkey_registered": ["userId"],
   "auth.social_sign_in": ["provider", "userId", "created", "emailVerified"],

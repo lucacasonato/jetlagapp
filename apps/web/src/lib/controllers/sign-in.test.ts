@@ -83,8 +83,23 @@ function setup(
   const store = memoryStore();
   const adopted: WireSession[] = [];
   const signOut = vi.fn(() => Promise.resolve());
+  // The send asks for a challenge first (SEC-02).
+  const email = api["email"] as Record<string, unknown> | undefined;
+  const withChallenge = email === undefined ? api : {
+    ...api,
+    email: {
+      challenge: () =>
+        Promise.resolve({
+          challenge: "c",
+          difficulty: 0,
+          expiresAt: "2026-12-25T10:02:00Z",
+        }),
+      ...email,
+    },
+  };
   const deps: SignInDeps = {
-    api: { auth: api } as unknown as Pick<Api, "auth">,
+    api: { auth: withChallenge } as unknown as Pick<Api, "auth">,
+    prove: () => Promise.resolve({ kind: "pow", challenge: "c", answer: "0" }),
     adopt: (wire) => {
       adopted.push(wire);
       return Promise.resolve();
@@ -121,6 +136,7 @@ test("a code is asked for with the trimmed address and the locale", async () => 
     purpose: "signin",
     locale: "en",
     deviceId: DEVICE,
+    proof: { kind: "pow", challenge: "c", answer: "0" },
   }, { context: { retryRateLimit: false } });
   expect(outcome.kind).toBe("sent");
   // The cooldown starts now, by the server's clock.
@@ -592,5 +608,30 @@ test("failures become catalog keys, with a fallback for codes without text", () 
   ).toEqual({ key: "error.offline.needs_connection" });
   expect(failureMessage(failureOf(new Error("x")), has)).toEqual({
     key: "error.web.unknown.body",
+  });
+});
+
+test("the code is only sent with a proof that answers the challenge", async () => {
+  const challenge = vi.fn(() =>
+    Promise.resolve({
+      challenge: "chal-1",
+      difficulty: 7,
+      expiresAt: "2026-12-25T10:02:00Z",
+    })
+  );
+  const start = vi.fn((_input: unknown) =>
+    Promise.resolve({
+      challengeId: "vch_1",
+      expiresAt: "2026-12-25T10:10:00Z",
+    })
+  );
+  const prove = vi.fn(({ challenge }: { challenge: string }) =>
+    Promise.resolve({ kind: "pow" as const, challenge, answer: "42" })
+  );
+  const { flow } = setup({ email: { challenge, start } }, { prove });
+  expect((await flow.sendCode("ada@example.test")).kind).toBe("sent");
+  expect(prove).toHaveBeenCalledWith({ challenge: "chal-1", difficulty: 7 });
+  expect(start.mock.calls[0]![0]).toMatchObject({
+    proof: { kind: "pow", challenge: "chal-1", answer: "42" },
   });
 });

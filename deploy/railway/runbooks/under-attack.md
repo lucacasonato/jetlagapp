@@ -50,21 +50,27 @@ These are built in and need no action. Know them so you can tell if they hold.
 | Control                 | Setting                                                                                                                                                                     | Where                                       |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | Route rate limits       | `public.default` 120/min, `public.sensitive` 30/min, `user.default` 240/min. Per user, or per client address when signed out.                                               | `server/src/auth/rate.ts` (SRV-02, AUTH-02) |
-| Email code sends        | Per address 3 per 15 min and 10 per day; per /24 30 per hour; per device 10 per hour.                                                                                       | `server/src/auth/email.ts` (AUTH-02)        |
+| Email code sends        | Per address 3 per 15 min and 10 per day; per /24 30 per hour; per device 10 per hour. A proof of work or attestation per send. Global breaker (default 600 per hour).       | `server/src/auth/email.ts`, `send-guard.ts` |
 | Email verify attempts   | Per address 10 per hour; per network 30 per hour.                                                                                                                           | `server/src/auth/email.ts`                  |
 | Client error reports    | 30/min per device, 300/min per /24, 64 KB body, sampling above 1000/min per fingerprint.                                                                                    | `observability.md`, PLAT-09                 |
 | Client address          | Taken from `X-Forwarded-For`, `TRUSTED_PROXY_HOPS` entries from the right (default 1 behind Railway). Wrong value = every client shares one limit, or limits can be dodged. | `server/src/api/handler.ts`, `config.ts`    |
 | Limits survive restarts | Windows are kept in SQLite, so a restart does not reset them.                                                                                                               | `server/src/auth/rate.ts`                   |
 
-**There is no global send-rate circuit breaker yet.** It is open work
-(`TODO(AUTH-02 follow-up)`, security review F-06). Until it exists, a spread-out
-email flood (many addresses, many networks) stays under every limit above. The
-manual breaker is: in the Postmark dashboard, deactivate the server token of
-that environment (sign-in codes stop, nothing else does). Do not rotate it as a
+Email sends also need a proof of work (web) or a device attestation (native),
+and a global circuit breaker stops all sends when too many mails go out: by
+default 600 in an hour, then 30 minutes closed. When it trips, the api logs
+`auth.send_breaker_open` at level `error` (alert on it) and answers
+`auth.sends_paused` (503). It closes by itself. Details, variables and how to
+close it early: `docs/email-send-abuse.md`. A flood that stays below the
+breaker's threshold is not stopped by it: lower `EMAIL_BREAKER_MAX`, or as the
+manual stop deactivate the server token of that environment in the Postmark
+dashboard (sign-in codes stop, nothing else does). Do not rotate the token as a
 variable during an incident: that redeploys `api`, which is an outage.
 
-The limits are constants. Tightening them needs a code change and a deploy
-through the deploy gate. There is no variable for it.
+The per-address, network and device limits are constants. Tightening them needs
+a code change and a deploy through the deploy gate. The breaker and the
+proof-of-work difficulty are variables (`docs/email-send-abuse.md`), and
+changing a variable redeploys `api` too.
 
 ## Steps
 

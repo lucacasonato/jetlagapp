@@ -8,6 +8,7 @@ export type AuditKind =
   | "email.code_sent"
   | "email.code_wrong"
   | "email.locked"
+  | "email.breaker_tripped"
   | "email.verified"
   | "user.created"
   | "passkey.registered"

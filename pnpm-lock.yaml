@@ -740,6 +740,10 @@ importers:
         version: 1.0.20
 
   tools/e2e:
+    dependencies:
+      '@jetlag/api':
+        specifier: workspace:*
+        version: link:../../packages/api
     devDependencies:
       '@playwright/test':
         specifier: 1.66.1

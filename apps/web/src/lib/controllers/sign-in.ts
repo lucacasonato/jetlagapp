@@ -5,7 +5,12 @@
 //
 // Every method that signs the user in takes the session (`adopt`) before it
 // answers, so the next screen already has a user.
-import type { Api, WireSession } from "@jetlag/client";
+import {
+  type Api,
+  requestEmailCode,
+  type SendProver,
+  type WireSession,
+} from "@jetlag/client";
 import { type Failure, failureOf, isCode } from "./failure.ts";
 import { PasskeyFailure, type Passkeys } from "./passkeys.ts";
 import {
@@ -110,6 +115,12 @@ export function retryAtOf(
 
 export interface SignInDeps {
   api: Pick<Api, "auth">;
+  /**
+   * Answers the challenge that comes before a code (SEC-02): a proof of work
+   * in a Web Worker, on the web and in the native shells alike.
+   * TODO(SEC-02b): native attestation instead, once the bridge has it.
+   */
+  prove: SendProver;
   /** Keeps the session the api returned. */
   adopt: (wire: WireSession) => Promise<void>;
   /** Ends the session on this device and, best effort, on the server. */
@@ -187,12 +198,12 @@ export class SignInFlow {
     const address = email.trim();
     if (!looksLikeEmail(address)) return { kind: "invalid" };
     try {
-      const started = await this.#d.api.auth.email.start({
-        email: address,
-        purpose: "signin",
-        locale: this.#d.locale,
-        ...this.#device(),
-      }, NOW_OR_NEVER);
+      const started = await requestEmailCode(
+        this.#d.api.auth.email,
+        { email: address, locale: this.#d.locale, ...this.#device() },
+        this.#d.prove,
+        NOW_OR_NEVER,
+      );
       const pending: PendingCode = {
         email: address,
         challengeId: started.challengeId,

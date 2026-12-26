@@ -9,6 +9,7 @@ import { SmtpMailer } from "../drivers/mailer.ts";
 import { Logger } from "../log.ts";
 import { createApp } from "../server.ts";
 import { createAuth } from "./mod.ts";
+import { devAttestationToken, DevAttestationVerifier } from "./attestation.ts";
 import {
   clearMailpit,
   MAILPIT_SMTP,
@@ -34,6 +35,7 @@ function stack() {
     signIn: {
       mailer: new SmtpMailer({ ...MAILPIT_SMTP, now: () => clock.now() }),
       config: DEV_AUTH,
+      attestation: new DevAttestationVerifier(),
       policyLimits: "off",
     },
   });
@@ -51,7 +53,25 @@ function stack() {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
-  return { call };
+  // The app's own client sends an attestation: the dev verifier takes it.
+  const send = async (email: string) => {
+    const { challenge } = await (await call(
+      "POST",
+      "/v1/auth/email/challenge",
+      { email },
+    )).json();
+    return call("POST", "/v1/auth/email/start", {
+      email,
+      purpose: "signin",
+      proof: {
+        kind: "attestation",
+        challenge,
+        platform: "ios",
+        token: await devAttestationToken("ios", challenge),
+      },
+    });
+  };
+  return { call, send };
 }
 
 Deno.test({
@@ -59,12 +79,9 @@ Deno.test({
   ignore: !available,
   async fn() {
     await clearMailpit();
-    const { call } = stack();
+    const { call, send } = stack();
     const email = "ada.mailpit@example.com";
-    const started = await call("POST", "/v1/auth/email/start", {
-      email,
-      purpose: "signin",
-    });
+    const started = await send(email);
     assertEquals(started.status, 200);
     const { challengeId } = await started.json();
 
@@ -94,12 +111,9 @@ Deno.test({
   ignore: !available,
   async fn() {
     await clearMailpit();
-    const { call } = stack();
+    const { call, send } = stack();
     const email = "grace.mailpit@example.com";
-    await (await call("POST", "/v1/auth/email/start", {
-      email,
-      purpose: "signin",
-    })).body?.cancel();
+    await (await send(email)).body?.cancel();
 
     const mail = await waitForMail(email);
     const link = /https:\/\/localhost:5173\/auth\/link\/(vch_[\w-]+\.[\w-]+)/

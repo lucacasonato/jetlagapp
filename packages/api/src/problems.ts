@@ -27,6 +27,12 @@ export const PROBLEMS = {
   "auth.passkey_invalid": { status: 422, type: "auth" },
   "auth.identity_invalid": { status: 401, type: "auth" },
   "auth.email_in_use": { status: 409, type: "auth" },
+  // A code is only sent with a proof (SEC-02): none came, or it was wrong,
+  // expired or used before. The client asks for a new challenge and retries.
+  "auth.proof_required": { status: 422, type: "auth" },
+  "auth.proof_invalid": { status: 422, type: "auth" },
+  // The global send breaker is open. Param: `retryAfter` in seconds.
+  "auth.sends_paused": { status: 503, type: "server" },
   // The action needs a passkey or email-code sign-in from the last 5 minutes.
   // Params: `maxAge` (a duration) and `methods`. Re-authenticate, then retry
   // with the same idempotency key.

@@ -1,7 +1,8 @@
 // Test harness for the sign-in routes: the whole HTTP stack on a fake clock
 // with an in-memory mailer, plus readers for the emails it keeps.
 import { assertEquals } from "@std/assert";
-import type { Problem } from "@jetlag/api";
+import { type Problem, solvePow } from "@jetlag/api";
+import type { AuthConfig } from "../config.ts";
 import { createApp } from "../server.ts";
 import { createTestAuth, type TestAuth } from "./testing.ts";
 import type { SignInOptions } from "./mod.ts";
@@ -25,7 +26,11 @@ export interface CallOptions {
 }
 
 export function setup(
-  options: { policyLimits?: SignInOptions["policyLimits"] } = {},
+  options: {
+    policyLimits?: SignInOptions["policyLimits"];
+    config?: AuthConfig;
+    attestation?: SignInOptions["attestation"];
+  } = {},
 ) {
   const t = createTestAuth(options);
   const app = createApp({
@@ -95,6 +100,31 @@ export function lastMail(t: TestAuth, to: string): {
   };
 }
 
+/** The body of a send to `email` with a valid proof for the client's kind. */
+export async function sendBody(
+  h: Harness,
+  email: string,
+  o: CallOptions = {},
+): Promise<Record<string, unknown>> {
+  const res = await h.call("POST", "/v1/auth/email/challenge", {
+    ...o,
+    key: null,
+    body: { email },
+  });
+  assertEquals(res.status, 200, await res.clone().text());
+  const { challenge, difficulty } = await res.json() as {
+    challenge: string;
+    difficulty: number;
+  };
+  // A proof of work works for every client.
+  const proof = {
+    kind: "pow",
+    challenge,
+    answer: solvePow(challenge, difficulty),
+  };
+  return { email, purpose: "signin", proof };
+}
+
 /** Starts a sign-in and returns what the email holds. */
 export async function startEmail(
   h: Harness,
@@ -103,7 +133,10 @@ export async function startEmail(
 ) {
   const res = await h.call("POST", "/v1/auth/email/start", {
     ...o,
-    body: { email, purpose: "signin", ...(o.body as object | undefined) },
+    body: {
+      ...await sendBody(h, email, o),
+      ...(o.body as object | undefined),
+    },
   });
   assertEquals(res.status, 200, await res.clone().text());
   const body = await res.json() as { challengeId: string; expiresAt: string };
