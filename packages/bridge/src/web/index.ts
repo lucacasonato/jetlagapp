@@ -34,6 +34,12 @@ export interface WebBridgeOptions {
    * native catalog, so without this only URLs are shared.
    */
   formatMessage?: FormatMessage;
+  /**
+   * More modules, for what only the app can provide on the web: push events
+   * and offline packs both go through its service worker (CLI-05). They are
+   * added after the built-in ones.
+   */
+  modules?: WebModule[];
 }
 
 export function createWebBridge(options: WebBridgeOptions = {}): JetlagBridge {
@@ -46,6 +52,7 @@ export function createWebBridge(options: WebBridgeOptions = {}): JetlagBridge {
     createHapticsModule(env),
     createAppModule(env),
     createDiagnosticsModule(),
+    ...(options.modules ?? []),
   ];
 
   const capabilities = new Set(modules.flatMap((m) => m.capabilities));

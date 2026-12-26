@@ -12,7 +12,7 @@
     "dev": "pnpm run tokens && pnpm run messages && vite dev",
     "build": "pnpm run tokens && pnpm run messages && vite build && node scripts/finish-build.ts",
     "preview": "node scripts/serve.ts",
-    "typecheck": "pnpm run messages && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "typecheck": "pnpm run messages && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit -p tsconfig.service-worker.json",
     "build:release": "pnpm run build && deno task --cwd ../.. symbols:upload-js --dir apps/web/build --bundle-id \"$JETLAG_BUNDLE_ID\" && node scripts/finish-build.ts --release"
   },
   "dependencies": {

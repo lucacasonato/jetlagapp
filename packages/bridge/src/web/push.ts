@@ -1,7 +1,7 @@
 // Web Push subscription (05 §7.1, §1.8). The service worker that shows
-// notifications and reports taps is a separate task.
-// TODO(unassigned): `push.events.v1` and `push.local.v1` on the web need the
-// service worker, which has no task in 06 yet.
+// notifications lives in `apps/web` (CLI-05). It reports taps and received
+// pushes as `push.events.v1` through a module the app adds with
+// `WebBridgeOptions.modules`. `push.local.v1` has no web implementation.
 import { BridgeError } from "../errors.ts";
 import type { NotifPermission, PushRegistration } from "../schemas.ts";
 import type { ServiceWorkerRegistrationLike, WebEnv } from "./env.ts";
