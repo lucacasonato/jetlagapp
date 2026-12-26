@@ -515,8 +515,7 @@ export function pathAfterSignIn(
   if (arrival.method === "email" && arrival.isNewUser && !arrival.hasPasskey) {
     return "/sign-in/passkey";
   }
-  // TODO(SCR-02): "Do you own the game?" (03 A11) comes after the name, unless
-  // the person came from an invite.
+  // The name step ends in "Do you own the game?" (`afterProfilePath`).
   return arrival.isNewUser ? "/sign-in/profile" : returnTo() ?? "/";
 }
 

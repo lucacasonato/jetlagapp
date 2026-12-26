@@ -141,6 +141,13 @@ test("a library without the base unlock locks the screen", async () => {
   expect(controller.model.locked).toBe(true);
 });
 
+test("the lock state sends the host to the unlock and back here", async () => {
+  const { controller, calls } = setup({ products: [] });
+  await controller.start();
+  controller.actions.onUnlock();
+  expect(calls.navigated).toEqual(["/unlock?next=%2Frooms%2Fnew"]);
+});
+
 test("owning the expansion turns it on to start with", async () => {
   const { controller } = setup({ products: ["base", "exp1"] });
   await controller.start();

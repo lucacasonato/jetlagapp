@@ -44,3 +44,40 @@
     </ClockStage>
   {/snippet}
 </Story>
+
+<!-- On a phone the buttons stay at the foot of the screen. A block that starts before any question was issued has no prompt. -->
+<Story name="Pinned">
+  {#snippet template()}
+    <ClockStage start={storyClockStart()} scrub={false}>
+      <div class="phone">
+        <UnlockChallenge product="base" {challenge} skipsRemaining={2} pinned onSubmit={() => {}} onNewQuestion={() => {}} />
+      </div>
+      <div class="phone">
+        <UnlockChallenge
+          product="base"
+          state="lockedOut"
+          pinned
+          blockedUntil={storyClockStart().add({ minutes: 15 })}
+          onSubmit={() => {}}
+          onLeave={() => {}}
+        />
+      </div>
+    </ClockStage>
+  {/snippet}
+</Story>
+
+<style>
+  .phone {
+    --wp-unlock-gutter: var(--wp-space-400);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    inline-size: 24rem;
+    block-size: 36rem;
+    margin-block-end: var(--wp-space-400);
+    padding: var(--wp-space-400) var(--wp-space-400) 0;
+    overflow: auto;
+    border: 1px solid var(--wp-sys-border-subtle);
+    background: var(--wp-sys-surface-base);
+  }
+</style>

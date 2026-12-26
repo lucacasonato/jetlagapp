@@ -320,7 +320,9 @@ test.describe("UnlockChallenge", () => {
 
     await field.fill("tentacle");
     await press(check);
-    await expect(page.getByText("That is not it.").first()).toBeVisible();
+    await expect(page.getByText("That was not it.").first()).toBeVisible();
+    // The word stays, selected, so it can be fixed.
+    await expect(field).toHaveValue("tentacle");
     await expect(page.getByText("2 tries left")).toBeVisible();
 
     await field.fill("matching");
@@ -359,7 +361,11 @@ test.describe("UnlockChallenge", () => {
     await expect(page.getByText("Count body text only.")).toBeVisible();
     await press(page.getByRole("button", { name: "Get a different question" }));
     await expect(page.getByText(/to page 13\. Count to line 7/)).toBeVisible();
-    await expect(page.getByText("2 swaps left today")).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: "Get a different question (2 left today)",
+      }),
+    ).toBeVisible();
   });
 });
 
