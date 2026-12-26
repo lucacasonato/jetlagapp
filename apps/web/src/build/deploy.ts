@@ -1,7 +1,9 @@
 // Files that `scripts/finish-build.ts` writes next to the build output: `_headers` for the Railway Website
 // (05 §1.8, §10.2) and `config.json`, the runtime settings the page reads at
 // boot. The same files are zipped into the live-update bundle, so the api
-// address is data and not compiled in.
+// address is data and not compiled in. The update channel is not here: the
+// shell knows it (`@jetlag/client` `shellChannel`), so a bundle that moves
+// from `beta` to `production` follows the installs it reaches.
 import {
   apiOrigin,
   contentSecurityPolicy,
@@ -13,8 +15,6 @@ import { headerRule, securityHeaders, serializePolicy } from "./security.ts";
 export interface BuildEnv extends CspEnv {
   /** Names this build. Source maps and error reports use it (05 §9.4). */
   JETLAG_BUNDLE_ID?: string | undefined;
-  /** `production`, `beta` or `internal`: the live-update channel (05 §1.5). */
-  JETLAG_CHANNEL?: string | undefined;
   /**
    * Local and staging only: the origin of the dev OIDC issuer that stands in
    * for Apple and Google (05 §17.4).
@@ -37,7 +37,6 @@ export interface RuntimeConfig {
   /** Origin of the api. Empty: the page's own origin (a dev or preview proxy). */
   apiUrl: string;
   bundleId: string;
-  channel: string;
   /** Left out when no sign-in provider is configured. */
   social?: SocialConfig;
 }
@@ -59,7 +58,6 @@ export function runtimeConfig(env: BuildEnv): RuntimeConfig {
   return {
     apiUrl: apiOrigin(env) ?? "",
     bundleId: env.JETLAG_BUNDLE_ID || "dev",
-    channel: env.JETLAG_CHANNEL || "internal",
     ...(Object.keys(social).length > 0 ? { social } : {}),
   };
 }

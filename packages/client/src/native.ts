@@ -6,6 +6,7 @@ import { createNativeBridge, NATIVE_PLUGIN_NAME } from "@jetlag/bridge";
 import type { JetlagBridge, NativeBridgePlugin } from "@jetlag/bridge";
 import { runBootSelfCheck } from "./live-update/boot.ts";
 import type { BootOutcome } from "./live-update/boot.ts";
+import { shellChannel } from "./live-update/channel.ts";
 import { checkForUpdate } from "./live-update/check.ts";
 import type { FetchLike, UpdateCheckResult } from "./live-update/check.ts";
 import { createLiveUpdateModule } from "./live-update/module.ts";
@@ -20,8 +21,6 @@ import type { PushPort } from "./notifications/port.ts";
 export interface NativeStartOptions {
   /** `https://api.example/v1/app/bundle` */
   manifestUrl: string;
-  /** `production`, `beta` or `internal`. */
-  channel: string;
   /** More boot checks that must pass before `ready()`; see `BootDeps.checks`. */
   checks?: readonly (() => Promise<void>)[];
   /** Called with the result of the background update check. */
@@ -47,6 +46,9 @@ export async function startNative(
   const plugin = registerPlugin<NativeBridgePlugin>(NATIVE_PLUGIN_NAME);
   const pushPort = registerPlugin<PushPort>(PUSH_PLUGIN_NAME);
 
+  // The shell says which channel it follows (`production`, `beta`, `internal`).
+  const channel = await shellChannel(port);
+
   let settle!: (outcome: BootOutcome) => void;
   const booted = new Promise<BootOutcome>((resolve) => (settle = resolve));
   // `bridge.liveUpdate.ready()` rejects when boot fails. Nobody may be
@@ -60,7 +62,7 @@ export async function startNative(
       modules: [
         createLiveUpdateModule({
           port,
-          channel: options.channel,
+          channel,
           booted,
         }),
         createNativePushModule({ port: pushPort }),
@@ -91,16 +93,17 @@ export async function startNative(
 
   if (boot.status === "ready") {
     // Not awaited: the app starts now, the update applies on a later cold start.
-    void bridge.hello().then((hello) =>
-      checkForUpdate({
+    void bridge.hello().then((hello) => {
+      if (channel === null) throw new Error("the shell has no update channel");
+      return checkForUpdate({
         port,
         state,
         hello,
         manifestUrl: options.manifestUrl,
-        channel: options.channel,
+        channel,
         fetch: globals.fetch.bind(globalThis),
-      })
-    ).then(
+      });
+    }).then(
       (result) => options.onUpdateCheck?.(result),
       (error: unknown) => options.onUpdateCheck?.({ error }),
     );

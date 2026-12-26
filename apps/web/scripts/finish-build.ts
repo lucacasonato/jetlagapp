@@ -15,7 +15,6 @@
 //                           and `pnpm preview` proxy `/v1` to the local api).
 //   JETLAG_BUCKET_ORIGINS   comma separated bucket origins, for the CSP.
 //   JETLAG_BUNDLE_ID        names the build (source maps, error reports).
-//   JETLAG_CHANNEL          live-update channel, default `internal`.
 //   JETLAG_DEV_IDP_URL      local and staging: the dev issuer behind the Apple
 //                           and Google buttons (05 §17.4).
 //   JETLAG_APPLE_CLIENT_ID, JETLAG_GOOGLE_CLIENT_ID

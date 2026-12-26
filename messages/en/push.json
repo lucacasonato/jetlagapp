@@ -46,5 +46,7 @@
   "push.run_aborted.title": "Run aborted",
   "push.run_aborted.body": ".input {$reason :string} .match $reason hard_out_void {{The hard out came before the run could be scored.}} did_not_hide {{The hiders did not hide in time.}} host {{The host aborted the run.}} * {{The run was aborted.}}",
   "push.tracker_stale.title": "Location sharing stopped",
-  "push.tracker_stale.body": ".input {$side :string} .match $side seeker_side {{Tap to resume. The hider can't see you while sharing is off.}} * {{Tap to resume.}}"
+  "push.tracker_stale.body": ".input {$side :string} .match $side seeker_side {{Tap to resume. The hider can't see you while sharing is off.}} * {{Tap to resume.}}",
+  "push.bundle_frozen.title": "Rollout frozen",
+  "push.bundle_frozen.body": "Bundle {$bundleId} on {$channel} has a spike of new errors. Resume it or withdraw it."
 }

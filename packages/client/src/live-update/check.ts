@@ -64,6 +64,8 @@ export function manifestQuery(
   channel: string,
   deviceId: string,
   exclude: readonly string[],
+  /** The bundle that runs now, or `null` for the built-in one. */
+  current: string | null = null,
 ): string {
   const params: [string, string][] = [
     ["platform", hello.platform],
@@ -72,6 +74,7 @@ export function manifestQuery(
     ["channel", channel],
     ["device", deviceId],
     ["exclude", exclude.join(",")],
+    ...(current === null ? [] : [["current", current] as [string, string]]),
   ];
   return params
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
@@ -83,11 +86,13 @@ export async function checkForUpdate(
 ): Promise<UpdateCheckResult> {
   const { port, state } = deps;
   const { deviceId } = await port.getDeviceId();
+  const current = (await port.getCurrentBundle()).bundleId;
   const query = manifestQuery(
     deps.hello,
     deps.channel,
     deviceId,
     state.badBundles(),
+    current,
   );
   const response = await deps.fetch(`${deps.manifestUrl}?${query}`);
   if (response.status === 204) return { status: "none" };
@@ -100,7 +105,6 @@ export async function checkForUpdate(
   // are bad.
   if (state.badBundles().includes(offer.bundleId)) return { status: "none" };
 
-  const current = (await port.getCurrentBundle()).bundleId;
   const next = (await port.getNextBundle()).bundleId;
   if (offer.bundleId === current || offer.bundleId === next) {
     return { status: "current", bundleId: offer.bundleId };

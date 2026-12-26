@@ -28,12 +28,22 @@ lower never get the bundle; they keep the newest older bundle that fits.
 
 ## The manifest
 
-`GET /v1/app/bundle?platform&native&bridge&channel&device&exclude` answers with
-the newest bundle on the channel that this shell can run, that the install has
-not rolled back from (`exclude`) and whose rollout bucket includes it
-(`sha256(device:bundleId) mod 100 < rolloutPercent`), or `204`. Web clients
+`GET /v1/app/bundle?platform&native&bridge&channel&device&exclude&current`
+answers with the newest bundle on the channel that this shell can run, that the
+install has not rolled back from (`exclude`) and whose rollout bucket includes
+it (`sha256(device:bundleId) mod 100 < rolloutPercent`), or `204`. Web clients
 always get `204`: the Website is the web release. Channels, rollout and freeze
 state are in `bundle_channels`, release rows in `app_bundles` (main.db).
+
+`channel` is the channel of the binary: the native shell holds it
+(`defaultChannel` of the live-update plugin, from `JETLAG_CHANNEL` when
+`cap sync` runs; default `internal`; the native release workflow takes it from
+the repository variable `NATIVE_UPDATE_CHANNEL`), and `startNative` reads it
+with `getChannel()`. The web bundle does not carry it, so a bundle promoted from
+`beta` to `production` is asked for by the production installs. A shell without
+a channel does not check for updates. `current` is the bundle that runs now (not
+sent by the built-in bundle). The shell asks once per start, so the api counts a
+request that names a released bundle as one session of that bundle.
 
 ## Rollout and the freeze
 
@@ -52,13 +62,16 @@ that is the job's OIDC token, traded at the api (`id-token: write` and
 The api counts client error reports per bundle (05 §9.4). A fingerprint that is
 new in a bundle (first seen while the bundle ran) is counted. A bundle that is
 at most 24 h on its channel is frozen when one such fingerprint has 20 or more
-reports in the last hour and all its new fingerprints together have at least 3
+reports in the last hour, or at least 5 reports that are 1% of the bundle's
+sessions in that hour, and all its new fingerprints together have at least 3
 times the reports the previous bundle's new fingerprints had in the previous
 bundle's own first hour (at least 1). A frozen rollout keeps its percentage,
 cannot be widened (`resume` first), and logs `bundle.rollout_frozen`. The counts
-are in memory, so an api restart starts counting again. Not done: the "1% of
-sessions" part of the 05 §9.2 threshold (the api has no session counts) and the
-push to admins (TODO(AUTH-05): admin devices).
+are in `ephemeral.db` (`bundle_health*`), so an api restart keeps them; a sweep
+drops what is older than two hours (fingerprints after 30 days). On a freeze the
+api pushes "Rollout frozen" to every device of the active admins with the
+`release` scope (`admin grant --scopes release`). Sessions only exist for shells
+that send `current`, so the 1% rule starts working with the next native build.
 
 ## What the product owner has to do
 
@@ -113,12 +126,6 @@ The workflow builds `apps/web` when `apps/web/package.json` exists and the
 placeholder web layer of `apps/native` otherwise (the `Build the web app` step).
 The web build has to read `JETLAG_BUNDLE_ID`, write hidden source maps and put
 its output in `apps/web/build`. Remove the placeholder branch then.
-
-## Known limit
-
-The placeholder bakes the update channel into the bundle at build time
-(`JETLAG_CHANNEL`). A bundle promoted from `beta` to `production` would keep
-asking `beta`. The web app should read the channel from the shell instead.
 
 ## Trying it on the local stack
 

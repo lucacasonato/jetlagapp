@@ -54,6 +54,10 @@ const MAIN_TABLES = [
 ];
 
 const EPHEMERAL_TABLES = [
+  "bundle_health",
+  "bundle_health_events",
+  "bundle_health_fingerprints",
+  "bundle_health_sessions",
   "client_errors",
   "email_outbox",
   "heartbeat",

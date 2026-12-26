@@ -1,7 +1,8 @@
-// Retention sweeps (05 §13 P1, P4). Each sweep is a named function that
-// deletes what is past its retention and returns how many rows it removed.
-// The sweeper runs every sweep once at start, then each on its own interval,
-// on the injected clock and scheduler. Logs carry names and counts only.
+// Background sweeps (05 §13 P1, P4, §9.4). Each sweep is a named function that
+// deletes what is past its retention, or does a bounded piece of upkeep, and
+// returns how many rows or items it handled. The sweeper runs every sweep once
+// at start, then each on its own interval, on the injected clock and
+// scheduler. Logs carry names and counts only.
 import type { Clock } from "@jetlag/time";
 import type { Cancel, Scheduler } from "../game/scheduler.ts";
 import type { Logger } from "../log.ts";

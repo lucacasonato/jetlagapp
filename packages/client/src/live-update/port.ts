@@ -31,6 +31,11 @@ export interface LiveUpdatePort {
   /** Loads the next bundle and reloads the web view. */
   reload(): Promise<void>;
   getDeviceId(): Promise<{ deviceId: string }>;
+  /**
+   * The update channel the shell was built for: the plugin's native setting
+   * (`defaultChannel`), `null` if there is none.
+   */
+  getChannel(): Promise<{ channel: string | null }>;
 }
 
 /** Name the plugin registers under. */

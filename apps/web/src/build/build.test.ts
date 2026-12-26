@@ -52,21 +52,19 @@ test("origins must be https origins without a path", () => {
 });
 
 test("config.json carries the api and the bundle", () => {
-  expect(runtimeConfig({})).toEqual({
-    apiUrl: "",
-    bundleId: "dev",
-    channel: "internal",
-  });
+  expect(runtimeConfig({})).toEqual({ apiUrl: "", bundleId: "dev" });
   expect(
-    runtimeConfig({
-      JETLAG_PUBLIC_API_URL: "https://api.example.com",
-      JETLAG_BUNDLE_ID: "2026.12.25-1",
-      JETLAG_CHANNEL: "beta",
-    }),
+    runtimeConfig(
+      {
+        JETLAG_PUBLIC_API_URL: "https://api.example.com",
+        JETLAG_BUNDLE_ID: "2026.12.25-1",
+        // The update channel comes from the shell, not from the build.
+        JETLAG_CHANNEL: "beta",
+      } as Parameters<typeof runtimeConfig>[0],
+    ),
   ).toEqual({
     apiUrl: "https://api.example.com",
     bundleId: "2026.12.25-1",
-    channel: "beta",
   });
 });
 

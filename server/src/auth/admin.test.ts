@@ -161,12 +161,16 @@ Deno.test("the operator makes, changes and switches off admins, and every change
     0,
   );
   assertEquals(h.t.auth.admin.scopesOf(userId), ["unlock", "deploy"]);
+  // Who an alert for a scope goes to.
+  assertEquals(h.t.auth.admin.userIdsWith("deploy"), [userId]);
+  assertEquals(h.t.auth.admin.userIdsWith("release"), []);
   const listed = await ops(h, ["list"]);
   assertMatch(listed.out.join("\n"), /active unlock,deploy/);
   assertFalse(listed.out.join("\n").includes("example.com"));
 
   assertEquals((await ops(h, ["disable", "--email", ADMIN_EMAIL])).code, 0);
   assertEquals(h.t.auth.admin.scopesOf(userId), []);
+  assertEquals(h.t.auth.admin.userIdsWith("deploy"), []);
   assertEquals((await ops(h, ["disable", "--email", ADMIN_EMAIL])).code, 1);
   assertMatch((await ops(h, ["list"])).out.join("\n"), /disabled/);
   // Granting again switches the same row back on.
