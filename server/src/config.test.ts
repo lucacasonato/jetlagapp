@@ -9,6 +9,9 @@ const productionEnv = {
   PUSH: "real",
   MAIL: "brevo",
   BLOB: "s3",
+  S3_ENDPOINT: "https://storage.example",
+  S3_ACCESS_KEY_ID: "key",
+  S3_SECRET_ACCESS_KEY: "secret",
   BREVO_API_KEY: BREVO_KEY,
   MAIL_FROM: "JetLag <noreply@mail.jetlag.example>",
 };
