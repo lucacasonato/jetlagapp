@@ -42,7 +42,8 @@ const PUSH = {
 
 /** Waits until the worker controls the page, which is when it can answer offline. */
 async function controlled(page: Page): Promise<void> {
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Not `evaluate`: a page that is about to reload would destroy its context
+  // in the middle of the call. `waitForFunction` asks again in the new page.
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
 
@@ -209,6 +210,10 @@ test.describe("update", () => {
     // start; seeing another bundle id makes the worker look for its new script,
     // which the app then installs and applies on its own outside a game.
     const second = await site.deploy({ marker: "second", bundleId: "e2e-2" });
+    // A mark on this document: it is gone once the swap has reloaded the page.
+    await page.evaluate(() => {
+      (globalThis as unknown as { __beforeSwap: boolean }).__beforeSwap = true;
+    });
     await page.evaluate(() => fetch("/config.json", { cache: "no-store" }));
     // The page reloads in the middle of this: a read that lands in the reload
     // counts as "not yet".
@@ -218,7 +223,12 @@ test.describe("update", () => {
     ).toEqual([
       `jl-shell-${second}`,
     ]);
-    // The swap reloaded the page onto the new build's shell.
+    // The swap reloads the page onto the new build's shell.
+    await page.waitForFunction(
+      () => !(globalThis as unknown as { __beforeSwap?: boolean }).__beforeSwap,
+      undefined,
+      { timeout: 20_000 },
+    );
     await controlled(page);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const cached = await page.evaluate(
