@@ -813,15 +813,12 @@ Deno.test("local driver records web pushes and fails quietly without a device", 
   );
 });
 
-Deno.test("the router sends by platform and fails without a provider", async () => {
+Deno.test("the router sends by platform and skips a platform without a provider", async () => {
   const rec = recorder();
   const local = new LocalPushProvider({ now: () => NOW, run: rec.run });
   const router = new RoutingPushProvider({ android: local });
   assertEquals(await router.send(android, message), { status: "delivered" });
-  assertEquals(
-    await router.send(ios, message),
-    { status: "failed", retryable: false },
-  );
+  assertEquals(await router.send(ios, message), { status: "disabled" });
 });
 
 Deno.test("PEM bodies decode to their DER bytes", () => {

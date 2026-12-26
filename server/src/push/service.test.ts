@@ -296,6 +296,17 @@ Deno.test("retries stop at not_after and on a non-retryable failure", async () =
   assertEquals(t.service.outbox.pending().length, 0);
 });
 
+Deno.test("a push to a disabled platform is recorded as failed and not retried", async () => {
+  const s = setup();
+  s.provider.script = [{ status: "disabled" }];
+  commit(s, [hidingStarted()]);
+  await s.service.idle();
+  const failed = s.service.outbox.all().filter((r) => r.status === "failed");
+  assertEquals(failed.length, 1);
+  assertEquals(failed[0]!.attempts, 1);
+  assertEquals(s.service.outbox.pending().length, 0);
+});
+
 Deno.test("an unregistered token is removed from the registry", async () => {
   const s = setup();
   s.provider.script = [{ status: "unregistered" }];
