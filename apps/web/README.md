@@ -33,6 +33,26 @@ a test can drive with a fake api, and views in `src/views/` that take props
 only. The lobby reads the room again every three seconds, because rooms have no
 realtime stream yet.
 
+## Sign-in (SCR-01)
+
+`/welcome`, `/sign-in`, `/sign-in/email`, `/sign-in/code`, `/sign-in/passkey`,
+`/sign-in/profile`, `/auth/link/:token` and `/auth/social/callback` are the
+screens of 03 §3. The controllers are `SignInFlow` (email code, magic link,
+passkeys, Apple and Google, `lib/controllers/sign-in.ts`), `Account` (the
+profile) and `Primers` (the permission primer:
+`app.primers.ask("notifications")` shows the sheet and answers when the person
+has decided). The session is the api's: an HttpOnly refresh cookie, traded for
+tokens at boot.
+
+- Apple and Google go through `lib/controllers/social.ts`. With
+  `JETLAG_DEV_IDP_URL` both buttons open the dev issuer's account chooser and
+  come back to `/auth/social/callback`. Without it, Google uses its own endpoint
+  and Apple its JS script, each only when its client id is set.
+- A build with a dev issuer also sets `globalThis.__jetlagDev.askPrimer(kind)`
+  so the E2E suite can open a primer before a screen does.
+- The shells will run passkeys and the provider sheets through the bridge
+  (`TODO(NAT-06)` in `passkeys.ts`, `social.ts`, `app.ts`).
+
 The copy is in `messages/en` (draft, `messages/VOICE.md`). `pnpm messages`
 compiles it into `src/generated/` (not committed).
 
@@ -64,12 +84,15 @@ pnpm --filter @jetlag/web build     # build/: static files, SPA fallback in inde
 Settings are environment variables at build time, and end up in
 `build/config.json` and in the policy:
 
-| Variable                | Meaning                                                                 |
-| ----------------------- | ----------------------------------------------------------------------- |
-| `JETLAG_PUBLIC_API_URL` | Origin of the api. Unset: the page's own origin (dev and preview proxy) |
-| `JETLAG_BUCKET_ORIGINS` | Comma separated bucket origins that clients upload to and read from     |
-| `JETLAG_BUNDLE_ID`      | Names the build: source maps and error reports use it                   |
-| `JETLAG_CHANNEL`        | Live-update channel, default `internal`                                 |
+| Variable                  | Meaning                                                                       |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `JETLAG_PUBLIC_API_URL`   | Origin of the api. Unset: the page's own origin (dev and preview proxy)       |
+| `JETLAG_BUCKET_ORIGINS`   | Comma separated bucket origins that clients upload to and read from           |
+| `JETLAG_BUNDLE_ID`        | Names the build: source maps and error reports use it                         |
+| `JETLAG_CHANNEL`          | Live-update channel, default `internal`                                       |
+| `JETLAG_DEV_IDP_URL`      | Local and staging: the dev issuer behind Sign in with Apple and Google        |
+| `JETLAG_APPLE_CLIENT_ID`  | The Apple Services ID. Set, it adds Apple's script and endpoint to the policy |
+| `JETLAG_GOOGLE_CLIENT_ID` | The Google OAuth client id for the web                                        |
 
 `build/_headers` is the Website's header file (05 §13): the full policy plus
 `frame-ancestors 'none'`, HSTS with preload, `Referrer-Policy`,

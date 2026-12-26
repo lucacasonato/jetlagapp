@@ -1,0 +1,58 @@
+<!--
+  A10 Profile setup (view): the name other players see.
+  The photo is not here yet.
+  TODO(SCR-03): the optional photo (`MediaPicker`) needs the media upload
+  client, which does not exist yet.
+-->
+<script lang="ts">
+  import { Button, Text, TextField, type TextContent } from "@jetlag/ui";
+  import OnboardingFrame from "./OnboardingFrame.svelte";
+
+  interface Props {
+    name?: string;
+    saving?: boolean;
+    error?: TextContent | undefined;
+    maxLength: number;
+    onSubmit: (name: string) => void;
+    onInput?: (() => void) | undefined;
+    /** The input, for the controller to focus. */
+    element?: HTMLInputElement | undefined;
+  }
+
+  let {
+    name = $bindable(""),
+    saving = false,
+    error,
+    maxLength,
+    onSubmit,
+    onInput,
+    element = $bindable(),
+  }: Props = $props();
+</script>
+
+<OnboardingFrame name="sign-in-profile">
+  <Text msg={{ key: "onboarding.profile.intro" }} role="body" tone="secondary" as="p" />
+
+  <TextField
+    label={{ key: "onboarding.profile.label" }}
+    bind:value={name}
+    bind:element
+    autocomplete="nickname"
+    enterkeyhint="done"
+    maxlength={maxLength}
+    {error}
+    disabled={saving}
+    {onInput}
+    onSubmit={() => onSubmit(name)}
+  />
+
+  <Button
+    label={{ key: "onboarding.profile.continue" }}
+    variant="primary"
+    size="lg"
+    fullWidth
+    loading={saving}
+    onPress={() => onSubmit(name)}
+  />
+</OnboardingFrame>
+

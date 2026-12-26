@@ -2,7 +2,12 @@
 // (05 §1.8, §10.2) and `config.json`, the runtime settings the page reads at
 // boot. The same files are zipped into the live-update bundle, so the api
 // address is data and not compiled in.
-import { apiOrigin, contentSecurityPolicy, type CspEnv } from "./csp.ts";
+import {
+  apiOrigin,
+  contentSecurityPolicy,
+  type CspEnv,
+  parseOrigin,
+} from "./csp.ts";
 import { headerRule, securityHeaders, serializePolicy } from "./security.ts";
 
 export interface BuildEnv extends CspEnv {
@@ -10,6 +15,21 @@ export interface BuildEnv extends CspEnv {
   JETLAG_BUNDLE_ID?: string | undefined;
   /** `production`, `beta` or `internal`: the live-update channel (05 §1.5). */
   JETLAG_CHANNEL?: string | undefined;
+  /**
+   * Local and staging only: the origin of the dev OIDC issuer that stands in
+   * for Apple and Google (05 §17.4).
+   */
+  JETLAG_DEV_IDP_URL?: string | undefined;
+  /** The Google OAuth client id of the web app. */
+  JETLAG_GOOGLE_CLIENT_ID?: string | undefined;
+}
+
+/** Where Apple and Google sign-in go on the web. Every part is optional. */
+export interface SocialConfig {
+  /** The dev issuer's origin. When set, both buttons use it. */
+  devIssuerUrl?: string;
+  appleClientId?: string;
+  googleClientId?: string;
 }
 
 /** What `config.json` holds. `src/lib/config.ts` reads it. */
@@ -18,13 +38,29 @@ export interface RuntimeConfig {
   apiUrl: string;
   bundleId: string;
   channel: string;
+  /** Left out when no sign-in provider is configured. */
+  social?: SocialConfig;
 }
 
 export function runtimeConfig(env: BuildEnv): RuntimeConfig {
+  const social: SocialConfig = {
+    ...(env.JETLAG_DEV_IDP_URL
+      ? {
+        devIssuerUrl: parseOrigin(env.JETLAG_DEV_IDP_URL, "JETLAG_DEV_IDP_URL"),
+      }
+      : {}),
+    ...(env.JETLAG_APPLE_CLIENT_ID
+      ? { appleClientId: env.JETLAG_APPLE_CLIENT_ID }
+      : {}),
+    ...(env.JETLAG_GOOGLE_CLIENT_ID
+      ? { googleClientId: env.JETLAG_GOOGLE_CLIENT_ID }
+      : {}),
+  };
   return {
     apiUrl: apiOrigin(env) ?? "",
     bundleId: env.JETLAG_BUNDLE_ID || "dev",
     channel: env.JETLAG_CHANNEL || "internal",
+    ...(Object.keys(social).length > 0 ? { social } : {}),
   };
 }
 

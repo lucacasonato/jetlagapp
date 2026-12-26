@@ -17,7 +17,16 @@ export interface CspEnv {
   JETLAG_PUBLIC_API_URL?: string | undefined;
   /** Comma separated origins of the buckets clients read and write. */
   JETLAG_BUCKET_ORIGINS?: string | undefined;
+  /**
+   * The Apple Services ID of the web app. Sign in with Apple loads Apple's
+   * script, so a build that has one allows that script and Apple's endpoint.
+   */
+  JETLAG_APPLE_CLIENT_ID?: string | undefined;
 }
+
+/** Where Apple's sign-in script and endpoint live. */
+export const APPLE_SCRIPT_ORIGIN = "https://appleid.cdn-apple.com";
+export const APPLE_ID_ORIGIN = "https://appleid.apple.com";
 
 export type Directives = Record<string, string[]>;
 
@@ -63,9 +72,11 @@ export function apiOrigin(env: CspEnv): string | undefined {
 export function contentSecurityPolicy(env: CspEnv): Directives {
   const api = apiOrigin(env);
   const buckets = bucketOrigins(env);
+  const withApple = env.JETLAG_APPLE_CLIENT_ID !== undefined &&
+    env.JETLAG_APPLE_CLIENT_ID !== "";
   return {
     "default-src": ["self"],
-    "script-src": ["self"],
+    "script-src": ["self", ...(withApple ? [APPLE_SCRIPT_ORIGIN] : [])],
     "style-src": ["self"],
     // The components set CSS custom properties and sizes through `style`
     // attributes. This allows attributes only: no `<style>` element and no
@@ -75,6 +86,7 @@ export function contentSecurityPolicy(env: CspEnv): Directives {
       "self",
       ...(api === undefined ? [] : [api, socketOrigin(api)]),
       ...buckets,
+      ...(withApple ? [APPLE_ID_ORIGIN] : []),
       "jetlag-pack:",
     ],
     "img-src": ["self", "blob:", "data:", ...buckets],
