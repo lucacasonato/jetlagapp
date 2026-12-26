@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { uuidv7, WEB_CLIENT } from "../src/accounts.ts";
+import { sendCode } from "../src/accounts.ts";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
@@ -326,20 +326,7 @@ test.describe("email code, more cases", () => {
     const to = address("limit");
     await startEmailSignIn(page, to);
     // Two more codes to the same address use up its three per 15 minutes.
-    for (let i = 0; i < 2; i++) {
-      const sent = await page.request.post(
-        `${env.webUrl}/v1/auth/email/start`,
-        {
-          headers: {
-            origin: env.webUrl,
-            "x-client": WEB_CLIENT,
-            "idempotency-key": uuidv7(),
-          },
-          data: { email: to, purpose: "signin", locale: "en" },
-        },
-      );
-      expect(sent.ok()).toBe(true);
-    }
+    for (let i = 0; i < 2; i++) await sendCode(page.request, env, to);
     // The page's own cooldown is over.
     await page.evaluate(() => {
       for (const store of [localStorage, sessionStorage]) {

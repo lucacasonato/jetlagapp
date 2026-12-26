@@ -177,6 +177,50 @@ export async function gameView(
  * Signs `name` in with an email code and gives a new account its display
  * name. The browser context keeps the refresh cookie.
  */
+/**
+ * Asks the api to send a sign-in code, with the proof of work it needs
+ * (SEC-02), as the web app does. Returns the answer of `email/start`.
+ */
+export async function sendCode(
+  request: Pick<APIRequestContext, "post">,
+  env: E2eEnv,
+  email: string,
+): Promise<{ challengeId: string }> {
+  const headers = (write: boolean) => ({
+    origin: env.webUrl,
+    "x-client": WEB_CLIENT,
+    ...(write ? { "idempotency-key": uuidv7() } : {}),
+  });
+  const asked = await request.post(`${env.webUrl}/v1/auth/email/challenge`, {
+    headers: headers(false),
+    data: { email },
+  });
+  if (!asked.ok()) {
+    throw new ApiError(asked.status(), await asked.text(), "email challenge");
+  }
+  const { challenge, difficulty } = await asked.json() as {
+    challenge: string;
+    difficulty: number;
+  };
+  const started = await request.post(`${env.webUrl}/v1/auth/email/start`, {
+    headers: headers(true),
+    data: {
+      email,
+      purpose: "signin",
+      locale: "en",
+      proof: {
+        kind: "pow",
+        challenge,
+        answer: solvePow(challenge, difficulty),
+      },
+    },
+  });
+  if (!started.ok()) {
+    throw new ApiError(started.status(), await started.text(), "email start");
+  }
+  return await started.json() as { challengeId: string };
+}
+
 export async function signIn(
   context: Pick<BrowserContext, "request">,
   env: E2eEnv,
@@ -193,37 +237,7 @@ export async function signIn(
     ...(write ? { "idempotency-key": uuidv7() } : {}),
   });
   const known = await mail.knownIds(email);
-  // The api sends no code without a proof of work (SEC-02).
-  const asked = await context.request.post(
-    `${env.webUrl}/v1/auth/email/challenge`,
-    { headers: headers(false), data: { email } },
-  );
-  if (!asked.ok()) {
-    throw new ApiError(asked.status(), await asked.text(), "email challenge");
-  }
-  const { challenge, difficulty } = await asked.json() as {
-    challenge: string;
-    difficulty: number;
-  };
-  const started = await context.request.post(
-    `${env.webUrl}/v1/auth/email/start`,
-    {
-      headers: headers(true),
-      data: {
-        email,
-        purpose: "signin",
-        proof: {
-          kind: "pow",
-          challenge,
-          answer: solvePow(challenge, difficulty),
-        },
-      },
-    },
-  );
-  if (!started.ok()) {
-    throw new ApiError(started.status(), await started.text(), "email start");
-  }
-  const { challengeId } = await started.json() as { challengeId: string };
+  const { challengeId } = await sendCode(context.request, env, email);
   const { code } = await mail.waitForCode(email, { ignore: known });
   const verified = await context.request.post(
     `${env.webUrl}/v1/auth/email/verify`,
