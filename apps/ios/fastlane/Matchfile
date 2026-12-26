@@ -4,7 +4,6 @@
 git_url(ENV["MATCH_GIT_URL"])
 storage_mode("git")
 type("appstore")
-# TODO(NAT-04a): add the Live Activity and widget extension bundle ids.
-app_identifier(["dev.lcas.jetlagapp"])
+app_identifier(["dev.lcas.jetlagapp", "dev.lcas.jetlagapp.widgets"])
 # CI never creates or renews certificates; `fastlane certificates` does.
 readonly(ENV["CI"] == "true")

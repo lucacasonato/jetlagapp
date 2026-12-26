@@ -151,6 +151,18 @@ final class LocationUploaderTests: XCTestCase {
         XCTAssertEqual(sent.last?.request.value(forHTTPHeaderField: "Authorization"), "Bearer new")
     }
 
+    func testRejectedTokenIsReportedOnce() async throws {
+        let queue = try LocationQueue(url: URL(fileURLWithPath: ":memory:"))
+        try fill(queue, 2)
+        let transport = ScriptedTransport([status(403)])
+        let uploader = uploader(queue, transport)
+        let flags = Flags()
+        await uploader.configure(target: target, token: "old", offsetMs: 0, onRejected: { flags.add(true) })
+        _ = await uploader.flush()
+        _ = await uploader.flush()
+        XCTAssertEqual(flags.all, [true])
+    }
+
     func testBatchTheServerWillNeverTakeIsDropped() async throws {
         let queue = try LocationQueue(url: URL(fileURLWithPath: ":memory:"))
         try fill(queue, 2)

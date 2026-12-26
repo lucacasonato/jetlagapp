@@ -26,6 +26,16 @@ class SamplingTest {
     }
 
     @Test
+    fun clockOffsetIsSigned() {
+        assertEquals(-2_000L, parseOffsetMs("-PT2S"))
+        assertEquals(1_500L, parseOffsetMs("PT1.5S"))
+        assertEquals(-90_000L, parseOffsetMs("-PT1M30S"))
+        assertEquals(0L, parseOffsetMs("PT0S"))
+        assertNull(parseOffsetMs("soon"))
+        assertNull(parseOffsetMs(null))
+    }
+
+    @Test
     fun pausesRestsAndOffDoNotSample() {
         for (p in listOf(LocationProfile.Paused, LocationProfile.Rest, LocationProfile.Off)) assertNull(Sampling.of(p))
         assertEquals(SessionRecord.RUNNING, stateFor(LocationProfile.Active))
