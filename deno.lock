@@ -2135,6 +2135,7 @@
             "npm:@vitest/browser-playwright@5.1.2",
             "npm:fake-indexeddb@6.2.9",
             "npm:playwright@1.66.1",
+            "npm:vite@8.4.5",
             "npm:zod@4.6.7"
           ]
         }

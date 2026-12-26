@@ -10,7 +10,8 @@
 // A proof works once. When the server says it is no good (`auth.proof_invalid`:
 // expired, used, or the mail failed after it was spent), one new challenge is
 // fetched and the send is tried again.
-import { devAttestationToken, type SendProof, solvePow } from "@jetlag/api";
+import type { SendProof } from "@jetlag/api";
+import { devAttestationToken, solvePow } from "@jetlag/api/pow";
 import type { Api } from "./http.ts";
 import { isApiProblem } from "./problems.ts";
 
