@@ -53,6 +53,11 @@ commits it and merges it. Follow these rules strictly.
   `index.ts`.
 - **Worktrees:** never copy a worktree directory; its `.git` file points at
   the shared git directory, so git commands in the copy change the original.
+- **Simulators and emulators:** start one only if your task needs a device
+  run, never for CI-only or docs work. Name it after your task and give an
+  Android emulator a port no one else uses (pick an even number between 5600
+  and 5680 and check `adb devices` first). Shut down and delete every device
+  you started before you report, and never touch another worker's device.
 - **Code rules from the plan:** TypeScript strict. Temporal for time, no
   `Date`/`Date.now`/epoch numbers in `packages/` or `server/`. No
   `Math.random` in rules code. No visible string literals in UI code (message
@@ -105,7 +110,10 @@ component looks right. If your task changes anything visible (`packages/ui`,
 
 An Opus design reviewer then reviews the same stories before anything merges.
 
-## Report (your final message, at most 30 lines)
+## Report (your final message, at most 12 lines)
+
+Keep it short: the coordinator's context is shared by many workers. No pasted
+command output, no file-by-file lists; summarise.
 
 - Task ID and whether "Done when" is fully met (yes/no; if no, what's missing).
 - Files created or changed (grouped, not every file if there are many).
