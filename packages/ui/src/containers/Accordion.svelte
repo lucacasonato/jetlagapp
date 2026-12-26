@@ -35,7 +35,7 @@
 
 <div class="accordion">
   {#each items as item, index (item.id)}
-    {#if index > 0}<Divider />{/if}
+    {#if index > 0}<Divider inset />{/if}
     <Disclosure
       title={item.title}
       {level}

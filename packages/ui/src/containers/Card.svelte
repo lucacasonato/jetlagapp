@@ -47,7 +47,8 @@
 
   .card[data-variant="elevated"] {
     box-shadow: var(--wp-elevation-1-shadow);
-    border: var(--wp-elevation-1-border) solid var(--wp-sys-border-default);
+    /* Dark and sunlight draw the edge; one hairline is enough for a card. */
+    border: min(1px, var(--wp-elevation-1-border)) solid var(--wp-sys-border-subtle);
   }
 
   .card[data-variant="filled"] {
@@ -55,7 +56,16 @@
   }
 
   .card[data-variant="outlined"] {
-    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-default);
+    border: 1px solid var(--wp-sys-border-default);
+  }
+
+  /* Sunlight keeps the strong frame. */
+  :global([data-theme="sunlight"]) .card[data-variant="outlined"] {
+    border-width: var(--wp-border-frame-chip);
+  }
+
+  :global([data-theme="sunlight"]) .card[data-variant="elevated"] {
+    border: var(--wp-elevation-1-border) solid var(--wp-sys-border-default);
   }
 
   .card[data-look="ios"] {

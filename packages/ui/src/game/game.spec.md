@@ -40,13 +40,19 @@ outside a game. Visible short ("¼ mi"), spoken long ("a quarter mile").
 - `PlayerAvatarStack`: `players`, `max`, `size`, `team`. Overflow is "+N". One
   image named "Team Blue: Ana, Ben and 2 more" (locale list format).
 - `PlayerRow` (a `List` row): `player`, `host`, `you`, `owner`, `ready`,
-  `offline`, `locationSharing`, `onPress`, `actions`. Every state is a tag with
-  an icon and a word.
+  `offline`, `locationSharing`, `onPress`, `actions`. Every state has an icon
+  and a word, in three places: a chip at the end for the state that matters most
+  (offline, else ready or not ready), a small line under the name for the rest
+  (you, host, has the game, location, in that order) that wraps from the start
+  edge, and the presence on the avatar. The name starts next to the avatar in
+  either direction.
 
 ## RoleBanner
 
 `role`, `phase` (`hidingPeriod`, `seeking`, `endGame`, `paused`), `runIndex`,
-`runCount`, `announceEndGame`, `compact`. The hider gets the private mark. A
+`runCount`, `announceEndGame`, `compact`. The first line is the icon and the
+role. The second is the phase as a pill (paused has a pause icon), the run and
+the hider's private mark, aligned under the role and wrapping from the start. A
 seeker's end game phase shows as "Seeking" unless `announceEndGame` is on.
 Region named "You are hiding. Seeking. Run 3 of 6."
 

@@ -1,6 +1,8 @@
 <!--
   A bar to get back into a game that is running while the player is elsewhere
-  in the app (04 §5.3, 03 §3). The whole bar is one button. Its name is its
+  in the app (04 §5.3, 03 §3). The whole bar is one button. The game's name is
+  on the first line; the state, the clock and what waits are on the second,
+  from the same start edge, so the bar stays narrow enough for a phone. Its name is its
   content in reading order: "Return to game", the game, its state (live,
   paused, resting), the run clock, a waiting question and an undelivered
   answer. A screen reader hears the full summary, and nobody has to find the
@@ -48,23 +50,28 @@
 </script>
 
 <div class="bar" data-state={state} data-look={look.value}>
-  <Pressable {onPress} radius="none">
+  <Pressable {onPress} radius="inherit" hitSlop="none">
     <span class="row">
       <VisuallyHidden><Text msg={sessionRef("returnOpen")} /></VisuallyHidden>
       <span class="dot" aria-hidden="true"></span>
-      <span class="game"><Text msg={game} role="bodyStrong" tone="inherit" /></span>
-      <span class="state"><Text msg={sessionRef(RETURN_STATE_MESSAGES[state])} role="label" tone="inherit" /></span>
-      {#if clock !== undefined}
-        <Text msg={clock} role="label" tone="inherit" numeric />
-      {/if}
-      {#if pendingQuestion}
-        <span class="flag"><Text msg={sessionRef("returnPendingQuestion")} role="caption" tone="inherit" /></span>
-      {/if}
-      {#if pendingDelivery}
-        <span class="flag">
-          <Badge dot tone="danger" label={sessionRef("returnNotDelivered")} />
+      <span class="lines">
+        <span class="game"><Text msg={game} role="bodyStrong" tone="inherit" /></span>
+        <span class="meta">
+          <Text msg={sessionRef(RETURN_STATE_MESSAGES[state])} role="footnote" tone="inherit" />
+          {#if clock !== undefined}
+            <Text msg={clock} role="footnote" tone="inherit" numeric />
+          {/if}
+          {#if pendingQuestion}
+            <Text msg={sessionRef("returnPendingQuestion")} role="footnote" tone="inherit" />
+          {/if}
+          {#if pendingDelivery}
+            <span class="flag">
+              <Badge dot tone="danger" />
+              <Text msg={sessionRef("returnNotDelivered")} role="footnote" tone="inherit" />
+            </span>
+          {/if}
         </span>
-      {/if}
+      </span>
       <span class="chevron"><Icon name="ui.chevronRight" size="md" /></span>
     </span>
   </Pressable>
@@ -91,7 +98,6 @@
     border: 0;
     border-radius: var(--wp-radius-lg);
     box-shadow: var(--wp-elevation-2-shadow);
-    overflow: hidden;
   }
 
   .bar :global(.pressable) {
@@ -104,18 +110,36 @@
     display: flex;
     flex: 1;
     align-items: center;
-    gap: var(--wp-space-200);
+    gap: var(--wp-space-300);
     box-sizing: border-box;
     min-block-size: var(--wp-size-target-min);
     padding-inline: var(--wp-space-400);
-    padding-block: var(--wp-space-100);
+    padding-block: var(--wp-space-200);
     min-inline-size: 0;
   }
 
+  .lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--wp-space-300);
+  }
+
+  /* Level with the first line, the game's name. */
   .dot {
     flex: none;
+    align-self: flex-start;
     inline-size: 0.5rem;
     block-size: 0.5rem;
+    margin-block-start: calc((var(--wp-type-body-strong-line, 1.5rem) - 0.5rem) / 2);
     border-radius: 50%;
     background: var(--wp-sys-status-success-fg);
   }
@@ -127,26 +151,26 @@
   }
 
   .game {
+    max-inline-size: 100%;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .state {
-    flex: none;
-    opacity: 0.85;
-  }
-
   .flag {
     display: inline-flex;
     flex: none;
     align-items: center;
+    gap: var(--wp-space-100);
+  }
+
+  .meta > :global(.text) {
+    opacity: 0.85;
   }
 
   .chevron {
     display: inline-flex;
     flex: none;
-    margin-inline-start: auto;
   }
 </style>

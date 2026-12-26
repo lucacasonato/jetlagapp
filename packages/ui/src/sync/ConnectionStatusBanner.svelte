@@ -177,6 +177,12 @@
     border-block-end: var(--wp-border-frame-chip) solid currentColor;
   }
 
+  /* The button is the banner's own text colour, so it reads on every tone,
+     the red one included. */
+  .banner :global(.wp-button) {
+    --wp-button-fg: currentColor;
+  }
+
   .banner[data-tone="reconnecting"] {
     background: var(--wp-sys-status-pending-container);
     color: var(--wp-sys-status-pending-fg);
@@ -197,7 +203,8 @@
   .banner[data-tone="urgent"] {
     background: var(--wp-sys-status-pending-urgent-solid);
     color: var(--wp-sys-status-pending-urgent-on-solid);
-    border-block-end-width: calc(var(--wp-border-frame-chip) * 3);
+    border-block-end: 0;
+    box-shadow: inset 0 calc(var(--wp-border-frame-chip) * -3) 0 color-mix(in srgb, black 32%, transparent);
   }
 
   .icon {
@@ -213,7 +220,10 @@
     min-inline-size: 0;
   }
 
+  /* The button label lines up with the text above it, not the button edge. */
   .action {
     align-self: flex-start;
+    margin-block-start: var(--wp-space-100);
+    margin-inline-start: calc(var(--wp-space-400) * -1);
   }
 </style>

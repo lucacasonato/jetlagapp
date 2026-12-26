@@ -37,6 +37,7 @@ export const SESSION_KEYS = {
   flowStep: "a11y.flow.step",
   flowSteps: "a11y.flow.steps",
   flowStepLabel: "a11y.flow.stepLabel",
+  flowGoToStep: "a11y.flow.goToStep",
   coachStep: "a11y.coach.step",
   mediaPosition: "a11y.media.position",
   mediaViewer: "a11y.media.viewer",

@@ -111,12 +111,17 @@
     display: inline-flex;
   }
 
+  /* Every state is the same pill, so quiet and loud states line up. Synced
+     and syncing have a quiet fill. */
   .status {
     display: inline-flex;
     align-items: center;
     gap: var(--wp-space-100);
-    padding: var(--wp-space-050) var(--wp-space-200);
+    box-sizing: border-box;
+    min-block-size: 1.75rem;
+    padding: var(--wp-space-050) var(--wp-space-300);
     border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-surface-sunken);
     color: var(--wp-sys-text-secondary);
   }
 

@@ -1,6 +1,6 @@
 <!--
   Story harness for FlowStepper: a next button that moves the flow on, so the
-  tests can see the markers and the step text change. Back goes one step.
+  tests can see the markers and the step text change. Back goes one step, and a marker of an earlier step goes to it.
 -->
 <script lang="ts">
   import { flowMessages, value } from "@jetlag/fixtures/messages";
@@ -14,9 +14,11 @@
     start?: number;
     errorAt?: number | undefined;
     withBack?: boolean;
+    /** False: the screen's top bar has the back button, so no slot. */
+    backSlot?: boolean;
   }
 
-  const { start = 0, errorAt, withBack = true }: Props = $props();
+  const { start = 0, errorAt, withBack = true, backSlot = true }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let current = $state(start);
@@ -33,7 +35,9 @@
   <FlowStepper
     {steps}
     {current}
+    {backSlot}
     onBack={withBack && current > 0 ? () => (current -= 1) : undefined}
+    onStep={(index) => (current = index)}
   />
   <Stack gap="200" align="start">
     <Button

@@ -480,19 +480,48 @@ test.describe("ConnectionStatusBanner", () => {
 });
 
 test.describe("PlayerRow at phone width", () => {
-  test("names stay whole: the tags move to their own line", async ({ page }) => {
+  test("a right-to-left name starts next to the avatar, and nothing runs off the row", async ({ page }) => {
     for (const look of ["ios", "android"] as const) {
       await openStory(
         page,
         { id: "game-playerrow--matrix", title: "PlayerRow", name: "Matrix" },
         { name: "phone", globals: { look }, viewport: [390, 844] },
       );
+      // The second player's name is Arabic.
+      const row = page.locator("li.item").nth(1);
+      const avatar = await row.locator(".leading").boundingBox();
+      // The first match is the name; user text nests an isolate inside it.
+      const name = await row.locator(".text > :first-child").first()
+        .boundingBox();
+      expect(name!.x - (avatar!.x + avatar!.width)).toBeLessThan(24);
+      const overflow = await page.evaluate(() => {
+        const item = document.querySelector("li.item")!.getBoundingClientRect();
+        return [...document.querySelectorAll("li.item *")].some((el) =>
+          el.getBoundingClientRect().right > item.right + 1
+        );
+      });
+      expect(overflow).toBe(false);
+    }
+  });
+
+  test("names stay whole: the status line goes under the name", async ({ page }) => {
+    for (const look of ["ios", "android"] as const) {
+      await openStory(
+        page,
+        { id: "game-playerrow--matrix", title: "PlayerRow", name: "Matrix" },
+        { name: "phone", globals: { look }, viewport: [390, 844] },
+      );
+      // The name is as wide as its text, so the width that must stay is its
+      // column's.
       const names = await page.locator(".item .content > .text > :first-child")
         .evaluateAll((els) =>
           els.map((el) => {
             const r = el.getBoundingClientRect();
             const line = parseFloat(getComputedStyle(el).lineHeight);
-            return { lines: Math.round(r.height / line), width: r.width };
+            return {
+              lines: Math.round(r.height / line),
+              width: el.parentElement!.getBoundingClientRect().width,
+            };
           })
         );
       expect(names.length).toBeGreaterThan(0);

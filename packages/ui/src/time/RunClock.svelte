@@ -183,10 +183,15 @@
     gap: var(--wp-space-200);
   }
 
+  /* "Paused" and its reason share one line height, so they line up. */
   .note {
     display: inline-flex;
     align-items: center;
     gap: var(--wp-space-100);
+  }
+
+  .note > :global(.text) {
+    line-height: 1.25rem;
   }
 
   /* Paused numerals stay at full contrast; the hatch marks the state. */
