@@ -22,7 +22,7 @@ const messageDir = fileURLToPath(
   new URL("../../../messages/en/", import.meta.url),
 );
 const catalog: Record<string, string> = {};
-for (const file of ["onboarding", "primer", "common"]) {
+for (const file of ["onboarding", "primer", "common", "unlock"]) {
   Object.assign(
     catalog,
     JSON.parse(readFileSync(`${messageDir}${file}.json`, "utf8")),
@@ -108,6 +108,13 @@ async function giveName(page: Page, name: string) {
     .click();
 }
 
+/** After the name: "no" to "Do you own the game?" and on past the explanation. */
+async function skipUnlock(page: Page) {
+  await page.getByRole("button", { name: exact("unlock.own.no") }).click();
+  await page.getByRole("button", { name: exact("unlock.skipped.done") })
+    .click();
+}
+
 /** Home is where a finished sign-in ends: the app shell with its tabs. */
 async function expectHome(page: Page) {
   await expect(page).toHaveURL(`${env.webUrl}/`);
@@ -187,7 +194,10 @@ test.describe("Apple and Google", () => {
     // The token was in the address once, and is not any more.
     expect(page.url()).not.toContain("id_token");
 
-    if (next === "profile") await giveName(page, "Grace Hopper");
+    if (next === "profile") {
+      await giveName(page, "Grace Hopper");
+      await skipUnlock(page);
+    }
     await expectHome(page);
     await page.reload();
     await expectHome(page);
@@ -203,6 +213,7 @@ test.describe("Apple and Google", () => {
         name: exact("onboarding.profile.continue"),
       })
         .click();
+      await skipUnlock(page);
     }
     await expectHome(page);
   });
@@ -250,6 +261,7 @@ test.describe("email code", () => {
     await skipPasskey(page);
 
     await giveName(page, "Ada Lovelace");
+    await skipUnlock(page);
     await expectHome(page);
 
     // The session survives a reload: the refresh cookie is traded for tokens.
@@ -397,6 +409,7 @@ test.describe("magic link", () => {
     await expect(tab.getByTestId("sign-in-passkey")).toBeVisible();
     await skipPasskey(tab);
     await giveName(tab, "Linus");
+    await skipUnlock(tab);
     await expectHome(tab);
   });
 
@@ -466,6 +479,7 @@ test.describe("passkeys", () => {
     await expect(page.getByTestId("sign-in-profile")).toBeVisible();
     expect(await authenticator.credentials()).toHaveLength(1);
     await giveName(page, "Passkey Pat");
+    await skipUnlock(page);
     await expectHome(page);
 
     // Signed out (no cookie), the passkey alone signs in again.

@@ -56,6 +56,15 @@ device log and a screen recording. CI uploads that directory.
   writing the stack's database (`E2E_DATA_DIR`, set by `pnpm e2e:web`), as the
   bots do; the stack's seed will replace it. `web/lobby.spec.ts` uses all three.
 
+- **Unlock bank.** `web/unlock.spec.ts` needs unlock questions with known
+  answers. `src/unlock-bank.ts` holds made-up words at made-up positions (never
+  text from the game), and `src/unlock.ts` (`seedBank`) imports them through the
+  server's own unlock service (`tools/simbot/src/seed-bank.ts`, under Deno) and
+  switches the editions on. The server picks the question at random, so a spec
+  reads the page off the screen and looks the word up in the bank.
+  `web/unlock-shots.spec.ts` takes the design-review pictures when
+  `E2E_SHOTS_DIR` is set.
+
 `web/sign-in.spec.ts` runs the web sign-in flows: the email code, the magic
 link, passkeys (Chromium), Apple and Google through the dev issuer, the profile
 step and the permission primer. The game flows are marked `TODO` in

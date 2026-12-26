@@ -43,6 +43,7 @@ import {
   type Units,
 } from "./room-draft.ts";
 import { nextDay } from "./room-schedule.ts";
+import { unlockPath } from "./unlock.ts";
 
 /** The part of the API client this screen calls. */
 export type RoomCreateApi = Pick<Api, "rooms" | "maps" | "mapVersions" | "me">;
@@ -402,8 +403,17 @@ export class RoomCreateController {
     onNext: () => this.#next(),
     onCreate: () => void this.#create(),
     onExit: () => this.#deps.navigate("/"),
-    onUnlock: () => this.#deps.navigate("/unlock"),
+    onUnlock: () => this.#deps.navigate(this.#unlockPath()),
   };
+
+  /** The unlock flow, which returns here (with the map, if one was asked for). */
+  #unlockPath(): string {
+    const initial = this.#deps.initialMapId;
+    const here = initial === undefined
+      ? "/rooms/new"
+      : `/rooms/new?mapId=${encodeURIComponent(initial)}`;
+    return unlockPath("base", here);
+  }
 
   #patch(change: Partial<RoomCreateState>): void {
     if (this.#disposed) return;

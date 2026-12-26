@@ -21,6 +21,7 @@
   let phase = $state<"idle" | "verifying" | "wrong" | "lockedOut" | "success">("idle");
   let blockedUntil = $state<Temporal.Instant | undefined>(undefined);
   let asked = $state(0);
+  let page = $state(12);
 
   function submit(answer: string): void {
     if (answer.toLowerCase() === ANSWER) {
@@ -32,7 +33,9 @@
       phase = "lockedOut";
       blockedUntil = start.add({ minutes: 15 });
     } else {
+      // One answer per question: a wrong word brings a new one.
       phase = "wrong";
+      page += 1;
     }
   }
 </script>
@@ -40,14 +43,16 @@
 <ClockStage {start} scrub={false}>
   <UnlockChallenge
     {product}
-    challenge={{ component: "rulebook", page: 12 + asked, line: 7, word: 3, lineRule: "body_text_only" }}
+    challenge={{ component: "rulebook", page, line: 7, word: 3, lineRule: "body_text_only" }}
     attemptsLeft={attempts}
     skipsRemaining={3 - asked}
     state={phase}
     {blockedUntil}
     onSubmit={submit}
+    onLeave={() => {}}
     onNewQuestion={() => {
       asked += 1;
+      page += 1;
       phase = "idle";
     }}
   />

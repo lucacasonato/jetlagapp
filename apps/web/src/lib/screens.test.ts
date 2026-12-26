@@ -62,6 +62,9 @@ const SPEC_PATHS = [
   "/sign-in/code",
   "/sign-in/passkey",
   "/sign-in/profile",
+  // SCR-02: the unlock questions of 03 §3.3.
+  "/sign-in/own",
+  "/sign-in/skipped",
   "/auth/social/callback",
 ];
 

@@ -12,6 +12,7 @@
   import { failureMessage, failureOf } from "#lib/controllers/failure.ts";
   import { storageOrUndefined } from "#lib/controllers/identity.ts";
   import { takeReturn } from "#lib/controllers/return-to.ts";
+  import { afterProfilePath } from "#lib/controllers/unlock.ts";
   import { catalog } from "#lib/messages.ts";
   import Screen from "#lib/Screen.svelte";
   import ProfileView from "../../../../views/ProfileView.svelte";
@@ -61,11 +62,15 @@
       return;
     }
     app.signIn.profileStepDone();
-    // TODO(SCR-02): "Do you own the game?" (03 A11) follows, unless the person
-    // came from an invite.
+    // "Do you own the game?" (03 A11) follows, unless the person came from an
+    // invite.
     await goto(
-      takeReturn(Temporal.Now.instant(), storageOrUndefined("sessionStorage")) ??
-        "/",
+      afterProfilePath(
+        takeReturn(
+          Temporal.Now.instant(),
+          storageOrUndefined("sessionStorage"),
+        ),
+      ),
       { replaceState: true },
     );
   }
