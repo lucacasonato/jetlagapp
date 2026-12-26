@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { startWorker } from "./worker.ts";
-import { shellFiles } from "./shell.ts";
+import { pageFiles, shellFiles } from "./shell.ts";
 import { FakeScope, navigation, ORIGIN } from "./testing.ts";
 
 const FILES = ["/_app/immutable/entry/start.a1.js", "/_app/immutable/a/b.css"];
@@ -45,6 +45,37 @@ test("the manifest becomes absolute paths without maps or duplicate fonts", () =
     "/_app/immutable/f.woff2",
     "/_app/immutable/g.woff",
   ]);
+});
+
+test("the files the page names are cached even if the manifest lacks them", async () => {
+  expect(
+    pageFiles(
+      `<link rel="modulepreload" href="/_app/immutable/a.js">` +
+        `<script type="module" src="/_app/immutable/boot.x1.js"></script>` +
+        `<a href="/rooms/r1">x</a><script src="https://cdn.example/x.js"></script>` +
+        `<link href="/_app/immutable/a.js?v=1#x">`,
+    ),
+  ).toEqual(["/_app/immutable/a.js", "/_app/immutable/boot.x1.js"]);
+
+  const scope = new FakeScope();
+  deploy(scope, "v1");
+  // `finish-build.ts` writes the bootstrap script after the manifest is made.
+  scope.network.files.set(
+    "/index.html",
+    `<script type="module" src="/_app/immutable/boot.x1.js"></script>`,
+  );
+  scope.network.files.set("/_app/immutable/boot.x1.js", "boot");
+  worker(scope, "v1");
+  await scope.dispatch("install");
+  await scope.dispatch("activate");
+  scope.network.online = false;
+  expect(
+    await text(
+      await scope.fetchEvent(
+        new Request(`${ORIGIN}/_app/immutable/boot.x1.js`),
+      ),
+    ),
+  ).toBe("boot");
 });
 
 test("install caches the page, the files and the config under the version", async () => {

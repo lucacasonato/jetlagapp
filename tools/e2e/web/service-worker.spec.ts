@@ -21,6 +21,8 @@ import { e2eEnv } from "../src/env.ts";
 import { packsBundle } from "./packs-bundle.ts";
 
 const env = e2eEnv();
+/** Chromium needs this for a service worker on the stack's certificate. */
+const CERTIFICATES = ["--ignore-certificate-errors"];
 const BUILD = fileURLToPath(
   new URL("../../../apps/web/build/", import.meta.url),
 );
@@ -242,8 +244,14 @@ test.describe("web push", () => {
   test("shows the server's payload while no page is open", async () => {
     // The headless shell can't be granted notification permission. The new
     // headless mode of the full Chromium can.
-    const browser = await chromium.launch({ channel: "chromium" });
-    const context = await browser.newContext({ baseURL: env.webUrl });
+    const browser = await chromium.launch({
+      channel: "chromium",
+      args: CERTIFICATES,
+    });
+    const context = await browser.newContext({
+      baseURL: env.webUrl,
+      ignoreHTTPSErrors: true,
+    });
     const origin = new URL(env.webUrl).origin;
     await context.grantPermissions(["notifications"], { origin });
     const reader = await context.newPage();
@@ -258,26 +266,33 @@ test.describe("web push", () => {
     await expect.poll(() => registrations.length).toBeGreaterThan(0);
     const registrationId = registrations.at(-1)!;
 
+    const deliver = (data: string) =>
+      cdpReader.send("ServiceWorker.deliverPushMessage", {
+        origin,
+        registrationId,
+        data,
+      });
+    const payload = JSON.stringify({
+      ...PUSH,
+      // Fields the worker must not show, even if a payload carried them.
+      image: "https://example.invalid/hider.jpg",
+      data: { ...PUSH.data, station: "Zurich HB" },
+    });
     // No page of the app is open: only the worker receives the push.
     await reader.goto("about:blank");
-    await cdpReader.send("ServiceWorker.deliverPushMessage", {
-      origin,
-      registrationId,
-      data: JSON.stringify({
-        ...PUSH,
-        // Fields the worker must not show, even if a payload carried them.
-        image: "https://example.invalid/hider.jpg",
-        data: { ...PUSH.data, station: "Zurich HB" },
-      }),
-    });
+    await deliver(payload);
     await reader.goto(`${env.webUrl}/welcome`);
     await controlled(reader);
 
-    await expect.poll(() =>
-      reader.evaluate(async () => {
+    // Chromium sometimes drops a push that the DevTools protocol hands to a
+    // worker that was just stopped, so an empty list asks for it again. The
+    // tag makes a repeat replace the notification instead of adding one.
+    let attempts = 0;
+    await expect.poll(async () => {
+      const shown = await reader.evaluate(async () => {
         const registration = await navigator.serviceWorker.ready;
-        const shown = await registration.getNotifications();
-        return shown.map((n) => ({
+        const list = await registration.getNotifications();
+        return list.map((n) => ({
           title: n.title,
           body: n.body,
           tag: n.tag,
@@ -285,8 +300,10 @@ test.describe("web push", () => {
           data: n.data,
           image: (n as unknown as { image?: string }).image ?? "",
         }));
-      })
-    ).toEqual([{
+      });
+      if (shown.length === 0 && attempts++ < 8) await deliver(payload);
+      return shown;
+    }, { timeout: 20_000, intervals: [500] }).toEqual([{
       title: PUSH.title,
       body: PUSH.body,
       tag: PUSH.tag,
@@ -471,7 +488,10 @@ test.describe("offline map packs", () => {
     // private context that tests get by default.
     const profile = await mkdtemp(join(tmpdir(), "jl-profile-"));
     const context = await { chromium, firefox, webkit }[browserName]
-      .launchPersistentContext(profile, { ignoreHTTPSErrors: true });
+      .launchPersistentContext(profile, {
+        ignoreHTTPSErrors: true,
+        ...(browserName === "chromium" ? { args: CERTIFICATES } : {}),
+      });
     const page = await context.newPage();
     try {
       await download(page);

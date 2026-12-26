@@ -37,6 +37,20 @@ export function shellFiles(paths: readonly string[]): string[] {
   );
 }
 
+/**
+ * The same-origin files the page itself names (`src` and `href`). The build's
+ * manifest is made before `finish-build.ts` moves the bootstrap script out of
+ * the page into `/_app/immutable/boot.<hash>.js`, so only the page knows it.
+ */
+export function pageFiles(html: string): string[] {
+  const found = new Set<string>();
+  for (const match of html.matchAll(/\b(?:src|href)="(\/[^"#?]+)"/g)) {
+    const path = match[1]!;
+    if (path.startsWith("/_app/")) found.add(path);
+  }
+  return [...found];
+}
+
 export interface ShellBuild {
   /** `version` of the build (`$app/env`). Names the cache. */
   version: string;
@@ -100,7 +114,12 @@ export async function precacheShell(
   const name = shellCacheName(build.version);
   const cache = await env.caches.open(name);
   try {
-    const paths = [...new Set([SHELL_PAGE, ...build.files])];
+    // The page first: the files it names are cached with the manifest's.
+    const page = (await cache.match(SHELL_PAGE)) ??
+      await fetchFresh(env, SHELL_PAGE);
+    const html = await page.clone().text();
+    await cache.put(SHELL_PAGE, page);
+    const paths = [...new Set([...build.files, ...pageFiles(html)])];
     await mapLimit(paths, PRECACHE_PARALLEL, async (path) => {
       if (await cache.match(path)) return;
       await cache.put(path, await fetchFresh(env, path));
