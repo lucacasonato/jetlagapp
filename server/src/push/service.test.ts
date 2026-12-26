@@ -452,6 +452,39 @@ Deno.test("a message that can't be rendered is sent as the generic text", async 
   assert(warnings.every((w) => !w.includes("apns-token")));
 });
 
+Deno.test("an operator alert reaches every device of the named users, outside any game", async () => {
+  const s = setup();
+  // Even a device with the app open: nothing in the app shows the alert.
+  const open = setup({ foreground: () => true });
+  for (const t of [s, open]) {
+    t.service.notifyUsers(["usr_ada", "usr_bo"], {
+      id: "bundle_frozen",
+      level: "push",
+      subject: "bundle_frozen:web-1",
+      channel: "game",
+      args: { bundleId: "web-1", channel: "production" },
+    });
+    await t.service.idle();
+    assertEquals(
+      t.provider.sent.map((p) => p.target.token).sort(),
+      [
+        "apns-token-ada-ios",
+        "fcm-token-bo-and",
+        "https://push.example/send/ada-web",
+      ].sort(),
+    );
+  }
+  const sent = s.provider.to("bo-and")[0]!.message;
+  assertEquals(sent.title, "Rollout frozen");
+  assert(sent.body.includes("web-1"));
+  assert(sent.body.includes("production"));
+  assertEquals(sent.collapseId, "system:bundle_frozen:web-1");
+  assertEquals(sent.threadId, undefined);
+  assertEquals(sent.data?.["route"], "/");
+  // Nobody else is told.
+  assertEquals(s.provider.to("cy-ios"), []);
+});
+
 Deno.test("every notification the policy can produce has catalog text", () => {
   const catalogKeys = new Set(Object.keys(en));
   const declared = Object.values(PUSH_MESSAGES).flat();

@@ -1,5 +1,6 @@
 export { runBootSelfCheck } from "./boot.ts";
 export type { BootDeps, BootOutcome } from "./boot.ts";
+export { shellChannel } from "./channel.ts";
 export { checkForUpdate, manifestQuery, parseOffer } from "./check.ts";
 export type {
   BundleOffer,

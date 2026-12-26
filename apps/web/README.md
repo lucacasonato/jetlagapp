@@ -69,7 +69,9 @@ Settings are environment variables at build time, and end up in
 | `JETLAG_PUBLIC_API_URL` | Origin of the api. Unset: the page's own origin (dev and preview proxy) |
 | `JETLAG_BUCKET_ORIGINS` | Comma separated bucket origins that clients upload to and read from     |
 | `JETLAG_BUNDLE_ID`      | Names the build: source maps and error reports use it                   |
-| `JETLAG_CHANNEL`        | Live-update channel, default `internal`                                 |
+
+The live-update channel is not a build setting: the native shell holds it
+(`apps/native/capacitor.config.ts`), and `startNative` reads it from there.
 
 `build/_headers` is the Website's header file (05 §13): the full policy plus
 `frame-ancestors 'none'`, HSTS with preload, `Referrer-Policy`,

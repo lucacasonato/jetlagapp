@@ -59,6 +59,9 @@ const adminAuditKinds = (db: DatabaseSync) =>
   keys(db, "SELECT kind AS k FROM admin_audit ORDER BY kind");
 const pushIds = (db: DatabaseSync) =>
   keys(db, "SELECT id AS k FROM push_outbox ORDER BY id");
+const symbolication = (db: DatabaseSync, fingerprint: string) =>
+  (db.prepare("SELECT symbolication FROM client_errors WHERE fingerprint = ?")
+    .get(fingerprint) as { symbolication: string | null }).symbolication;
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -206,7 +209,20 @@ Deno.test("startServer sweeps old rows of every table now and on its schedule", 
       ["idempotency_keys", 1],
       ["push_outbox", 1],
       ["security_audit", 1],
+      // The one fingerprint that had no stack yet.
+      ["symbolicate_errors", 1],
     ],
+  );
+  assertEquals(symbolication(ephemeral, "b".repeat(16)) !== null, true);
+
+  // A fingerprint that arrives later is resolved by the next symbolication
+  // sweep, not only when an admin opens it.
+  record("c".repeat(16), sim.clock.now());
+  assertEquals(symbolication(ephemeral, "c".repeat(16)), null);
+  await sim.advance(Temporal.Duration.from({ minutes: 5 }));
+  assertEquals(symbolication(ephemeral, "c".repeat(16)) !== null, true);
+  ephemeral.prepare("DELETE FROM client_errors WHERE fingerprint = ?").run(
+    "c".repeat(16),
   );
 
   // Time passes. The idempotency sweep runs every 15 minutes, the others

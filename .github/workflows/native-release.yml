@@ -103,6 +103,9 @@ jobs:
         env:
           JETLAG_RELEASE: "1"
           JETLAG_PUBLIC_API_URL: ${{ vars.JETLAG_PUBLIC_API_URL }}
+          # The live-update channel of this binary. The store lanes will set
+          # the repository variable to `production`.
+          JETLAG_CHANNEL: ${{ vars.NATIVE_UPDATE_CHANNEL || 'internal' }}
         run: pnpm --filter @jetlag/native run sync ios
       - name: Build, sign and upload
         timeout-minutes: 40
@@ -174,6 +177,9 @@ jobs:
         env:
           JETLAG_RELEASE: "1"
           JETLAG_PUBLIC_API_URL: ${{ vars.JETLAG_PUBLIC_API_URL }}
+          # The live-update channel of this binary. The store lanes will set
+          # the repository variable to `production`.
+          JETLAG_CHANNEL: ${{ vars.NATIVE_UPDATE_CHANNEL || 'internal' }}
         run: pnpm --filter @jetlag/native run sync android
       - name: Write the upload keystore
         timeout-minutes: 1

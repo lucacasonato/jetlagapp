@@ -102,7 +102,6 @@ jobs:
         timeout-minutes: 10
         env:
           JETLAG_BUNDLE_ID: ${{ steps.bundle.outputs.id }}
-          JETLAG_CHANNEL: ${{ steps.bundle.outputs.channel }}
           JETLAG_MANIFEST_URL: ${{ vars.RELEASE_API_URL }}/v1/app/bundle
           JETLAG_VARIANT: ${{ steps.bundle.outputs.id }}
         run: |

@@ -15,7 +15,9 @@ import {
   bundleKey,
   BundleService,
   BundleStore,
+  type FrozenRollout,
   inRollout,
+  SqliteHealthStore,
 } from "./mod.ts";
 
 const START = Temporal.Instant.from("2026-12-24T10:00:00Z");
@@ -32,7 +34,14 @@ function sign(bytes: Uint8Array, key = privateKey): string {
 
 const COMPATIBLE = { bridgeMajor: 1, minBridgeMinor: 0, minBuild: 1 };
 
-async function setup(options: { publicKey?: string | null } = {}) {
+async function setup(
+  options: {
+    publicKey?: string | null;
+    /** Keep the health counts in `ephemeral.db`, like the server. */
+    persist?: boolean;
+    onFrozen?: (frozen: FrozenRollout) => void;
+  } = {},
+) {
   const clock = new FakeClock(START);
   const lines: Record<string, unknown>[] = [];
   const logger = new Logger({
@@ -53,6 +62,10 @@ async function setup(options: { publicKey?: string | null } = {}) {
     clock,
     logger,
     publicKey: options.publicKey === null ? undefined : publicKey,
+    ...(options.persist && {
+      healthStore: new SqliteHealthStore(storage.ephemeral),
+    }),
+    ...(options.onFrozen && { onFrozen: options.onFrozen }),
   });
   const github = await FakeGithub.create(clock);
   const app = createApp({
@@ -142,6 +155,9 @@ async function setup(options: { publicKey?: string | null } = {}) {
   return {
     clock,
     lines,
+    logger,
+    storage,
+    objects,
     bundles,
     app,
     s3,
@@ -627,6 +643,183 @@ Deno.test("reports that arrive over HTTP reach the health check", async () => {
     );
     assertEquals(response.status, 202);
     assertNotEquals(entryOf(t, "web-abc123").frozenAt, null);
+  } finally {
+    await t.close();
+  }
+});
+
+const sessionsOf = (t: Awaited<ReturnType<typeof setup>>, id: string) =>
+  t.bundles.list("production").find((e) => e.entry.bundle.bundleId === id)!
+    .health.sessions;
+
+Deno.test("a manifest request that names a released bundle is one session of it", async () => {
+  const t = await setup();
+  try {
+    await t.release("b1");
+    await t.release("b2");
+    for (let i = 0; i < 3; i++) await t.manifest({ current: "b1" });
+    await t.manifest({ current: "never-released" });
+    await t.manifest({});
+    // The Website is the web release: no session of a bundle.
+    await t.manifest({ platform: "web", current: "b2" });
+    assertEquals(sessionsOf(t, "b1"), 3);
+    assertEquals(sessionsOf(t, "b2"), 0);
+    // A malformed id is refused before it is counted.
+    assertEquals((await t.manifest({ current: "a b" })).status, 422);
+    // Sessions count for the window.
+    t.clock.advance(Temporal.Duration.from({ minutes: 61 }));
+    assertEquals(sessionsOf(t, "b1"), 0);
+  } finally {
+    await t.close();
+  }
+});
+
+Deno.test("reports that make up 1% of the sessions freeze the rollout, below 20 an hour", async () => {
+  const t = await setup();
+  try {
+    await t.release("b1");
+    await t.release("b2", { rolloutPercent: 10 });
+    for (let i = 0; i < 600; i++) {
+      t.bundles.health.recordSession("b2", t.clock.now());
+    }
+    // 5 reports are under 1% of 600 sessions.
+    observe(t, "b2", 5);
+    assertEquals(entryOf(t, "b2").frozenAt, null);
+    observe(t, "b2", 1, FINGERPRINT, false);
+    const frozen = entryOf(t, "b2");
+    assertNotEquals(frozen.frozenAt, null);
+    assert(frozen.frozenReason?.includes("600 sessions"));
+    const line = t.lines.find((l) => l["event"] === "bundle.rollout_frozen");
+    assertEquals(line?.["rule"], "sessions");
+    assertEquals(line?.["sessions"], 600);
+  } finally {
+    await t.close();
+  }
+});
+
+Deno.test("a few sessions, or the rule without reports to back it, do not freeze", async () => {
+  const t = await setup();
+  try {
+    await t.release("b1");
+    await t.release("b2", { rolloutPercent: 10 });
+    // 1% of 10 sessions is a tenth of a report, but 4 reports is a fluke.
+    for (let i = 0; i < 10; i++) {
+      t.bundles.health.recordSession("b2", t.clock.now());
+    }
+    observe(t, "b2", 4);
+    assertEquals(entryOf(t, "b2").frozenAt, null);
+    // Without any session counted the share rule does not apply at all.
+    await t.release("b3", { rolloutPercent: 10 });
+    observe(t, "b3", 19, "eeeeeeeeeeeeeeee");
+    assertEquals(entryOf(t, "b3").frozenAt, null);
+  } finally {
+    await t.close();
+  }
+});
+
+Deno.test("the counts survive a restart of the api", async () => {
+  const t = await setup({ persist: true });
+  try {
+    await t.release("b1");
+    await t.release("b2", { rolloutPercent: 10 });
+    observe(t, "b2", 12);
+    for (let i = 0; i < 7; i++) {
+      t.bundles.health.recordSession("b2", t.clock.now());
+    }
+    assertEquals(entryOf(t, "b2").frozenAt, null);
+
+    // A new process on the same databases.
+    const restarted = new BundleService({
+      store: new BundleStore(t.storage.main),
+      storage: t.objects,
+      clock: t.clock,
+      logger: t.logger,
+      healthStore: new SqliteHealthStore(t.storage.ephemeral),
+    });
+    assertEquals(
+      restarted.list("production").find((e) =>
+        e.entry.bundle.bundleId === "b2"
+      )!.health,
+      {
+        bundleId: "b2",
+        newFingerprints: 1,
+        events: 12,
+        firstWindowEvents: 12,
+        sessions: 7,
+      },
+    );
+    // 12 before and 12 after the restart are 20 or more in the hour.
+    t.clock.advance(Temporal.Duration.from({ minutes: 10 }));
+    restarted.observeError({
+      fingerprint: FINGERPRINT,
+      bundleId: "b2",
+      count: 12,
+      isNew: false,
+      now: t.clock.now(),
+    });
+    assertNotEquals(
+      restarted.list("production").find((e) =>
+        e.entry.bundle.bundleId === "b2"
+      )!.entry.frozenAt,
+      null,
+    );
+  } finally {
+    await t.close();
+  }
+});
+
+Deno.test("counts that nothing looks at any more are purged", async () => {
+  const t = await setup({ persist: true });
+  try {
+    await t.release("b1");
+    observe(t, "b1", 3);
+    t.bundles.health.recordSession("b1", t.clock.now());
+    assertEquals(t.bundles.purgeHealth(), 0);
+    // The first window of b1 stays: it is the baseline of the next bundle.
+    t.clock.advance(Temporal.Duration.from({ hours: 3 }));
+    assertEquals(t.bundles.purgeHealth(), 2);
+    assertEquals(
+      t.bundles.list("production")[0]!.health,
+      {
+        bundleId: "b1",
+        newFingerprints: 1,
+        events: 0,
+        firstWindowEvents: 3,
+        sessions: 0,
+      },
+    );
+  } finally {
+    await t.close();
+  }
+});
+
+Deno.test("a freeze is reported to the hook once, and a failing hook does not undo it", async () => {
+  const frozen: FrozenRollout[] = [];
+  let fail = false;
+  const t = await setup({
+    onFrozen: (f) => {
+      frozen.push(f);
+      if (fail) throw new Error("push is down");
+    },
+  });
+  try {
+    await t.release("b1");
+    await t.release("b2", { rolloutPercent: 10 });
+    observe(t, "b2", 25);
+    assertEquals(frozen.length, 1);
+    assertEquals(frozen[0]!.channel, "production");
+    assertEquals(frozen[0]!.spike.bundleId, "b2");
+    assertEquals(frozen[0]!.spike.fingerprint, FINGERPRINT);
+    // Later reports of a frozen rollout do not alert again.
+    observe(t, "b2", 25, FINGERPRINT, false);
+    assertEquals(frozen.length, 1);
+
+    fail = true;
+    await t.release("b3", { rolloutPercent: 10 });
+    observe(t, "b3", 400, "ffffffffffffffff");
+    assertEquals(frozen.length, 2);
+    assertNotEquals(entryOf(t, "b3").frozenAt, null);
+    assert(t.lines.some((l) => l["event"] === "bundle.freeze_alert_failed"));
   } finally {
     await t.close();
   }
