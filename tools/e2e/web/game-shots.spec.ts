@@ -43,7 +43,9 @@ async function seat(
   const page = await context.newPage();
   await signIn(page, email);
   await page.goto(`${env.webUrl}/games/${gameId}`);
-  await expect(page.getByRole("navigation")).toBeVisible();
+  await expect(page.locator("[data-role][data-phase]")).toBeVisible({
+    timeout: 30_000,
+  });
   return { role, page };
 }
 

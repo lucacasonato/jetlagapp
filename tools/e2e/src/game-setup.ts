@@ -100,6 +100,11 @@ export async function signIn(page: Page, email: string): Promise<void> {
   const env = e2eEnv();
   const mail = new MailpitClient(env.mailpitUrl);
   await page.goto(`${env.webUrl}/welcome`);
+  // Let the app finish starting before the sign-in. Its boot asks the api to
+  // refresh the session. If that request goes out after the cookie is set and
+  // the next navigation cancels it, the api has already rotated the token and
+  // the cookie holds the old one: the next page load is signed out.
+  await page.getByRole("heading", { level: 1 }).waitFor();
   const post = (path: string, body: unknown) =>
     page.evaluate(
       async ({ path, body, key }) => {
