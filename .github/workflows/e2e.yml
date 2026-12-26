@@ -91,9 +91,16 @@ env:
 
 jobs:
   web:
-    name: e2e:web (Chromium, WebKit, Firefox)
+    # One job per browser, side by side, so the suite fits in the step timeout
+    # however many specs it has. Each job has its own stack and service
+    # containers.
+    name: e2e:web (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
     # The official Playwright image has the browsers and their system
     # libraries, so the job needs no apt at run time. The tag must equal the
     # Playwright version in pnpm-lock.yaml; the check in tools/ci fails when
@@ -162,15 +169,15 @@ jobs:
       - name: Set up the stack
         timeout-minutes: 3
         run: pnpm dev:setup --skip-trust --skip-images
-      - name: e2e:web
+      - name: e2e:web (${{ matrix.browser }})
         timeout-minutes: 8
-        run: pnpm e2e:web
+        run: pnpm e2e:web -- --project=${{ matrix.browser }}
       - name: Upload artifacts
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         timeout-minutes: 3
         with:
-          name: e2e-web-artifacts
+          name: e2e-web-artifacts-${{ matrix.browser }}
           path: .local/e2e-artifacts/web
           if-no-files-found: ignore
 
