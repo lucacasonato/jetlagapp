@@ -99,6 +99,128 @@ test.describe("hand carousel on a phone", () => {
   });
 });
 
+test.describe("previous and next buttons for a mouse", () => {
+  const previous = (page: Page) =>
+    page.getByRole("button", { name: "Previous card" });
+  const next = (page: Page) => page.getByRole("button", { name: "Next card" });
+  const middle = (page: Page) => readout(page, "active").first();
+
+  test("move one card at a time and hide at the ends", async ({ page }) => {
+    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    await expect(middle(page)).toHaveText("2");
+    await expect(previous(page)).toBeVisible();
+    await expect(next(page)).toBeVisible();
+
+    await next(page).click();
+    await expect(middle(page)).toHaveText("3");
+    await expect(active(page)).toHaveAttribute("aria-label", "Card 4 of 5");
+    await previous(page).click();
+    await previous(page).click();
+    await expect(middle(page)).toHaveText("1");
+    await expect(active(page)).toHaveAttribute("aria-label", "Card 2 of 5");
+
+    // At the first card there is no previous button, and the next one stays.
+    await previous(page).click();
+    await expect(middle(page)).toHaveText("0");
+    await expect(previous(page)).toHaveCount(0);
+    await expect(next(page)).toBeVisible();
+
+    // At the last card the other way round.
+    for (let i = 0; i < 4; i++) await next(page).click();
+    await expect(middle(page)).toHaveText("4");
+    await expect(next(page)).toHaveCount(0);
+    await expect(previous(page)).toBeVisible();
+  });
+
+  test("hiding a button moves nothing, and keeps keyboard focus on one that is left", async ({ page }) => {
+    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    const nextBox = await next(page).boundingBox();
+    const trackBox = await page.locator(".track").boundingBox();
+    await next(page).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect(middle(page)).toHaveText("4");
+    await expect(next(page)).toHaveCount(0);
+    // Focus went to the previous button, not to the page.
+    await expect(previous(page)).toBeFocused();
+    expect(await page.locator(".track").boundingBox()).toEqual(trackBox);
+    await page.keyboard.press("Space");
+    await expect(middle(page)).toHaveText("3");
+    await expect(next(page)).toBeVisible();
+    expect(await next(page).boundingBox()).toEqual(nextBox);
+  });
+
+  test("sit beside the card in the middle and do not cover it", async ({ page }) => {
+    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    const card = (await active(page).locator(".face").boundingBox())!;
+    const before = (await previous(page).boundingBox())!;
+    const after = (await next(page).boundingBox())!;
+    // Level with the middle of the card, one on each side of it.
+    for (const box of [before, after]) {
+      expect(Math.abs(box.y + box.height / 2 - (card.y + card.height / 2)))
+        .toBeLessThan(2);
+      expect(box.width).toBeLessThan(48);
+    }
+    expect(before.x + before.width).toBeLessThanOrEqual(card.x + 1);
+    expect(after.x).toBeGreaterThanOrEqual(card.x + card.width - 1);
+  });
+
+  test("in right-to-left text previous is on the right and points right", async ({ page }) => {
+    await open(page, "cards-cardcarousel--mouse-buttons", PHONE, {
+      locale: "ar",
+    });
+    const card = (await active(page).locator(".face").boundingBox())!;
+    const before =
+      (await page.locator(".arrow[data-dir=previous]").boundingBox())!;
+    const after = (await page.locator(".arrow[data-dir=next]").boundingBox())!;
+    expect(before.x).toBeGreaterThan(card.x + card.width - 1);
+    expect(after.x + after.width).toBeLessThan(card.x + 1);
+    // One chevron for both: the previous one is turned round, the RTL mirror and the turn cancel.
+    const flip = (dir: string) =>
+      page.locator(`.arrow[data-dir=${dir}] .icon`).evaluate((icon) => {
+        const glyph = getComputedStyle(icon.querySelector(".glyph")!).transform;
+        return `${getComputedStyle(icon).scale}|${glyph}`;
+      });
+    expect(await flip("previous")).toBe("-1 1|matrix(-1, 0, 0, 1, 0, 0)");
+    expect(await flip("next")).toBe("none|matrix(-1, 0, 0, 1, 0, 0)");
+  });
+
+  test("a mouse that does not hover, or a coarse pointer, gets none", async ({ browser, browserName }) => {
+    // Firefox cannot emulate a touch device (no isMobile), so the media query
+    // stays hover and fine there and the page hangs on a mobile context.
+    test.skip(
+      browserName === "firefox",
+      "Firefox cannot emulate a coarse pointer",
+    );
+    const context = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: PHONE[0], height: PHONE[1] },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await open(page, "cards-cardcarousel--mouse-buttons", PHONE);
+    expect(
+      await page.evaluate(() =>
+        matchMedia("(hover: hover) and (pointer: fine)").matches
+      ),
+    ).toBe(false);
+    await expect(page.locator(".carousel[data-mode=carousel]")).toHaveCount(1);
+    await expect(previous(page)).toHaveCount(0);
+    await expect(next(page)).toHaveCount(0);
+    await expect(page.locator(".arrows")).toBeHidden();
+    // The dots still work.
+    await page.getByRole("button", { name: "Show card 5 of 5" }).click();
+    await expect(middle(page)).toHaveText("4");
+    await context.close();
+  });
+
+  test("a wrapping row on a wide screen has none", async ({ page }) => {
+    await open(page, "cards-handtray--hider", WIDE, { look: "web" });
+    await expect(page.locator(".arrows")).toHaveCount(0);
+  });
+});
+
 test.describe("draw and keep picker on a phone", () => {
   test("keeps the card in the middle; a card at the side has to be brought in first", async ({ page }) => {
     await open(page, "cards-drawkeeppicker--phone-carousel");
