@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import JoinCodeScreen from "#lib/JoinCodeScreen.svelte";
 </script>
 
-<Screen id="joinCode" />
+<JoinCodeScreen />

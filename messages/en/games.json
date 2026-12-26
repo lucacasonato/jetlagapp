@@ -1,4 +1,22 @@
 {
   "games.home.title": "Games",
-  "games.join.title": "Join a game"
+  "games.join.title": "Join a game",
+  "games.join.code.label": "Join code",
+  "games.join.code.intro": "Enter the six characters the host shows.",
+  "games.join.code.submit": "Join game",
+  "games.join.landing.host": "Host",
+  "games.join.landing.players": "Players",
+  "games.join.landing.playersValue": "{$count :integer} of {$max :integer}",
+  "games.join.landing.map": "Map",
+  "games.join.landing.starts": "Starts",
+  "games.join.landing.startsValue": "{$at :jl:datetime dateStyle=medium timeStyle=short}",
+  "games.join.landing.join": "Join room",
+  "games.join.landing.notNow": "Not now",
+  "games.join.landing.enterCode": "Enter a code",
+  "games.join.landing.invalidTitle": "Invite not valid",
+  "games.join.landing.startedTitle": "This game already started",
+  "games.join.landing.startedBody": "Nobody can join once the game has started.",
+  "games.join.landing.fullTitle": "This room is full",
+  "games.join.landing.fullBody": "The host has to make space first.",
+  "games.join.landing.failedTitle": "Could not open the invite"
 }
