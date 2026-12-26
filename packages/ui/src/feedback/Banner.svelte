@@ -63,7 +63,9 @@
     {/if}
   </div>
   {#if dismissible}
-    <IconButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss ?? noop} />
+    <span class="dismiss">
+      <IconButton icon="ui.close" label={messages.ui.dismiss} onPress={onDismiss ?? noop} />
+    </span>
   {/if}
 </div>
 
@@ -73,7 +75,7 @@
     align-items: flex-start;
     gap: var(--wp-space-300);
     box-sizing: border-box;
-    padding: var(--wp-space-300) var(--wp-space-300) var(--wp-space-300) var(--wp-space-400);
+    padding: var(--wp-space-300) var(--wp-space-400);
     border: var(--wp-border-frame-chip) solid var(--wp-sys-border-subtle);
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-raised);
@@ -85,6 +87,12 @@
   .banner :global(.wp-button[data-variant="tertiary"]),
   .banner :global(.wp-icon-button) {
     --wp-button-fg: currentColor;
+  }
+
+  /* The actions are 48 px targets with their own air: the banner needs less
+     below them. */
+  .banner:has(.actions) {
+    padding-block-end: var(--wp-space-100);
   }
 
   .banner[data-tone="info"] {
@@ -129,10 +137,26 @@
     min-inline-size: 0;
   }
 
+  /* A step of air between the text and the actions. */
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--wp-space-100);
+    margin-block-start: var(--wp-space-200);
+  }
+
+  /* A quiet first action lines its label up with the text above it. */
+  .actions > :global(.wp-button[data-variant="tertiary"]:first-child) {
     margin-inline-start: calc(var(--wp-space-400) * -1);
+  }
+
+  /* The dismiss button is 48 px: it centres on the first line of text (24 px)
+     and its glyph lines up with the banner's own padding. */
+  .dismiss {
+    display: inline-flex;
+    flex: none;
+    margin-block-start: calc((var(--wp-size-icon-md) - var(--wp-size-target-min)) / 2);
+    margin-inline-end: calc(var(--wp-space-200) * -1);
   }
 </style>

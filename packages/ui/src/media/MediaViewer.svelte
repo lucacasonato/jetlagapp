@@ -16,6 +16,11 @@
     viewer never hands out an address.
 
   Videos use the platform player, with its own controls and no download item.
+
+  Layout: the picture and its caption fill the screen on black. The close
+  button and the position sit in a bar under the status bar, previous and next
+  float over the edges of the picture, and zoom, share and save are one row
+  above the home indicator, which never wraps. The bars keep to the safe area.
 -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -214,6 +219,7 @@
         <span class="end"><IconButton icon="ui.close" label={sessionRef("close")} onPress={close} /></span>
       </div>
 
+      <div class="frame">
       <!-- A pointer surface for zoom and pan. The buttons do the same by keyboard. -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
@@ -263,50 +269,56 @@
           ></video>
         {/if}
       </div>
-
-      {#if shown && item?.caption !== undefined}
-        <div class="caption"><Text msg={item.caption} role="callout" tone="inherit" as="p" /></div>
-      {/if}
-
-      <div class="controls">
-        {#if items.length > 1}
-          <span class="flip">
-            <IconButton
-              icon="ui.chevronRight"
-              label={sessionRef("previous")}
-              disabled={index <= 0}
-              onPress={() => go(-1)}
-            />
-          </span>
-        {/if}
-        {#if zoomable}
+      {#if items.length > 1}
+        <!-- Over the picture, not in it, so a press on them is not a pan. -->
+        <span class="nav start flip">
           <IconButton
-            icon="ui.zoomOut"
-            label={sessionRef("zoomOut")}
-            disabled={view.scale <= 1}
-            onPress={() => zoomTo("out")}
+            icon="ui.chevronRight"
+            label={sessionRef("previous")}
+            disabled={index <= 0}
+            onPress={() => go(-1)}
           />
-          <IconButton
-            icon="ui.zoomIn"
-            label={sessionRef("zoomIn")}
-            disabled={view.scale >= 4}
-            onPress={() => zoomTo("in")}
-          />
-        {/if}
-        {#if shown && item !== undefined && onShare !== undefined}
-          <Button label={sessionRef("share")} variant="ghost" onPress={() => onShare(item.id)} />
-        {/if}
-        {#if shown && item !== undefined && onSave !== undefined}
-          <Button label={sessionRef("save")} variant="ghost" onPress={() => onSave(item.id)} />
-        {/if}
-        {#if items.length > 1}
+        </span>
+        <span class="nav end">
           <IconButton
             icon="ui.chevronRight"
             label={sessionRef("next")}
             disabled={index >= items.length - 1}
             onPress={() => go(1)}
           />
-        {/if}
+        </span>
+      {/if}
+      </div>
+
+      {#if shown && item?.caption !== undefined}
+        <div class="caption"><Text msg={item.caption} role="callout" tone="inherit" as="p" /></div>
+      {/if}
+
+      <div class="controls">
+        <span class="tools">
+          {#if zoomable}
+            <IconButton
+              icon="ui.zoomOut"
+              label={sessionRef("zoomOut")}
+              disabled={view.scale <= 1}
+              onPress={() => zoomTo("out")}
+            />
+            <IconButton
+              icon="ui.zoomIn"
+              label={sessionRef("zoomIn")}
+              disabled={view.scale >= 4}
+              onPress={() => zoomTo("in")}
+            />
+          {/if}
+        </span>
+        <span class="give">
+          {#if shown && item !== undefined && onShare !== undefined}
+            <Button label={sessionRef("share")} variant="ghost" onPress={() => onShare(item.id)} />
+          {/if}
+          {#if shown && item !== undefined && onSave !== undefined}
+            <Button label={sessionRef("save")} variant="ghost" onPress={() => onSave(item.id)} />
+          {/if}
+        </span>
       </div>
     </div>
   {/snippet}
@@ -314,41 +326,66 @@
 
 <style>
   .viewer {
+    --inset-top: var(--wp-inset-top, env(safe-area-inset-top, 0px));
+    --inset-bottom: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --inset-start: var(--wp-inset-start, env(safe-area-inset-left, 0px));
+    --inset-end: var(--wp-inset-end, env(safe-area-inset-right, 0px));
     position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    /* A dark ground in every theme: the picture is the content. */
-    background: var(--wp-sys-surface-inverse);
-    color: var(--wp-sys-text-inverse);
+    /* Black in every theme: the picture is the content. */
+    background: var(--wp-ref-black);
+    color: var(--wp-ref-white);
     outline: none;
     pointer-events: auto;
     animation: viewer-in var(--wp-motion-duration-base) var(--wp-motion-easing-out) both;
     --wp-button-fg: currentColor;
+    --wp-pressable-fg: currentColor;
   }
 
   .viewer[data-state="closing"] {
     animation: viewer-out var(--wp-motion-duration-fast) var(--wp-motion-easing-exit) both;
   }
 
+  /* The bar sits under the status bar: the close button's box starts at the
+     inset, and the position lines up with the picture's edge. */
   .bar {
     display: flex;
     align-items: center;
-    padding: var(--wp-space-200) var(--wp-space-200) var(--wp-space-200) var(--wp-space-400);
-    padding-block-start: max(var(--wp-space-200), env(safe-area-inset-top));
+    padding-block: calc(var(--inset-top) + var(--wp-space-100)) var(--wp-space-100);
+    padding-inline: max(var(--wp-space-400), var(--inset-start)) max(var(--wp-space-200), var(--inset-end));
   }
 
   .end {
     margin-inline-start: auto;
   }
 
-  .viewer :global(.wp-icon-button) {
+  /* iOS centres the title of a viewer, as Photos does: the position sits in
+     the middle of the bar, the close button stays at the end. */
+  .viewer[data-look="ios"] .bar {
+    position: relative;
+    justify-content: center;
+  }
+
+  .viewer[data-look="ios"] .bar > :global(.text) {
+    position: absolute;
+    inset-inline: 0;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .viewer :global(.wp-icon-button),
+  .viewer :global(.wp-button[data-variant="ghost"]) {
     --wp-button-fg: currentColor;
   }
 
-  .viewer :global(.wp-button[data-variant="ghost"]) {
-    --wp-button-fg: currentColor;
+  .frame {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-block-size: 0;
   }
 
   .stage {
@@ -389,24 +426,53 @@
     opacity: 0.8;
   }
 
-  .caption {
-    padding: var(--wp-space-200) var(--wp-space-400);
-    text-align: center;
+  /* Previous and next: a dark disc over the edge of the picture, so they
+     read on any picture and sit out of the way of the bars. */
+  .nav {
+    position: absolute;
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    display: inline-flex;
+    border-radius: var(--wp-radius-pill);
+    background: color-mix(in srgb, var(--wp-ref-black) 55%, transparent);
   }
 
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--wp-space-200);
-    padding: var(--wp-space-200);
-    padding-block-end: max(var(--wp-space-200), env(safe-area-inset-bottom));
+  .nav.start {
+    inset-inline-start: max(var(--wp-space-200), var(--inset-start));
+  }
+
+  .nav.end {
+    inset-inline-end: max(var(--wp-space-200), var(--inset-end));
   }
 
   .flip {
-    display: inline-flex;
     transform: scaleX(-1);
+  }
+
+  .caption {
+    padding: var(--wp-space-200) max(var(--wp-space-400), var(--inset-start));
+    text-align: center;
+  }
+
+  /* One row: zoom at the start, share and save at the end. */
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wp-space-200);
+    padding-block: var(--wp-space-100) calc(var(--inset-bottom) + var(--wp-space-100));
+    padding-inline: max(var(--wp-space-200), var(--inset-start)) max(var(--wp-space-200), var(--inset-end));
+  }
+
+  .tools,
+  .give {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wp-space-100);
+  }
+
+  .give {
+    margin-inline-start: auto;
   }
 
   @keyframes viewer-in {

@@ -76,9 +76,11 @@
     max-inline-size: 24rem;
   }
 
+  /* As wide as its own content, centred under the retry button, and no
+     wider than the text above. */
   .details {
-    inline-size: 100%;
-    max-inline-size: 24rem;
+    inline-size: fit-content;
+    max-inline-size: min(100%, 24rem);
     text-align: start;
   }
 </style>

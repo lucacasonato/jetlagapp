@@ -7,8 +7,11 @@
 `open`, `items` (`MediaItem`: `id`, `kind` image or video, `src`, `poster`,
 `alt`, `caption`, `withheld`), `index`, `onShare(id)`, `onSave(id)`, `onClose`.
 
-- Modal and full screen on a dark ground in every theme. Escape closes it and
-  focus returns to the opener.
+- Modal and full screen on black in every theme. Escape closes it and focus
+  returns to the opener. The close button and the position sit under the status
+  bar and the controls above the home indicator (shell insets); previous and
+  next float over the edges of the picture, and zoom, share and save are one row
+  that never wraps.
 - Zoom (images): pinch, wheel, double press, the zoom buttons and plus and
   minus, from 1x to 4x. A drag pans a zoomed picture and stops at its edge. The
   maths is `zoom.ts` (unit tested). A new item starts fitted.

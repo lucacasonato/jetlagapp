@@ -1,8 +1,10 @@
 // Keeps a floating element next to its anchor (popover, menu, tooltip). The
 // element sits at the top-left of its layer and is moved with a translation,
-// so the layer's own size decides the bounds.
+// so the layer's own size, less its padding (the safe area), decides the
+// bounds.
 
 import {
+  type Box,
   computePosition,
   type Placement,
   type PositionResult,
@@ -17,7 +19,8 @@ export interface TrackOptions {
   readonly distance: number;
   /** Space kept between the floating element and the layer edge. */
   readonly clearance: number;
-  readonly onPosition: (result: PositionResult) => void;
+  /** Called with the floating box's place and the anchor's box, both in the layer's space. */
+  readonly onPosition: (result: PositionResult, anchor: Box) => void;
 }
 
 /** Positions now and again whenever anything moves. Returns the stop function. */
@@ -29,22 +32,34 @@ export function trackPosition(options: TrackOptions): () => void {
   const update = () => {
     if (!anchor.isConnected) return;
     const bounds = layer.getBoundingClientRect();
+    const style = getComputedStyle(layer);
+    const top = Number.parseFloat(style.paddingTop) || 0;
+    const bottom = Number.parseFloat(style.paddingBottom) || 0;
+    const left = Number.parseFloat(style.paddingLeft) || 0;
+    const right = Number.parseFloat(style.paddingRight) || 0;
     const a = anchor.getBoundingClientRect();
+    const target: Box = {
+      x: a.x - bounds.x,
+      y: a.y - bounds.y,
+      width: a.width,
+      height: a.height,
+    };
     const result = computePosition({
-      anchor: {
-        x: a.x - bounds.x,
-        y: a.y - bounds.y,
-        width: a.width,
-        height: a.height,
-      },
+      anchor: target,
       floating: { width: floating.offsetWidth, height: floating.offsetHeight },
-      bounds: { x: 0, y: 0, width: bounds.width, height: bounds.height },
+      // The layer's padding is the safe area: floating boxes stay inside it.
+      bounds: {
+        x: left,
+        y: top,
+        width: bounds.width - left - right,
+        height: bounds.height - top - bottom,
+      },
       placement: options.placement,
       rtl: options.rtl,
       gap: options.distance,
       margin: options.clearance,
     });
-    options.onPosition(result);
+    options.onPosition(result, target);
   };
 
   update();

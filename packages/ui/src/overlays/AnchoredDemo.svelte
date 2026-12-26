@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { displayMessages, value } from "@jetlag/fixtures/messages";
+  import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
   import Button from "../actions/Button.svelte";
@@ -54,16 +55,19 @@
     <span bind:this={anchor} class="anchor">
       <Button label={displayMessages.action.open} onPress={() => (open = !open)} />
     </span>
-    <span data-testid="chosen"><Text msg={value(chosen)} /></span>
+    {#if kind === "menu"}
+      <span data-testid="chosen"><VisuallyHidden><Text msg={value(chosen)} /></VisuallyHidden></span>
+    {/if}
   {/if}
 </Stack>
 
 {#if kind === "popover"}
   <Popover bind:open {anchor} title={displayMessages.popover.title} placement={placement ?? "bottom-start"}>
-    <Stack gap="200">
-      <Text msg={displayMessages.popover.title} role="bodyStrong" as="p" />
+    <Stack gap="200" align="start">
       <Text msg={displayMessages.popover.body} role="callout" tone="secondary" as="p" />
-      <Button label={displayMessages.action.cancel} variant="tertiary" onPress={() => (open = false)} />
+      <span class="action">
+        <Button label={displayMessages.action.share} variant="tertiary" onPress={() => (open = false)} />
+      </span>
     </Stack>
   </Popover>
 {:else if kind === "menu"}
@@ -80,5 +84,10 @@
 <style>
   .anchor {
     display: inline-flex;
+  }
+
+  /* A text button's label lines up with the text above it. */
+  .action {
+    margin-inline-start: calc(var(--wp-space-400) * -1);
   }
 </style>

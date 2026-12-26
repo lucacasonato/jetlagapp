@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import { displayMessages, fixtureMessages, value } from "@jetlag/fixtures/messages";
+  import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
   import Button from "../actions/Button.svelte";
@@ -27,7 +28,7 @@
 <Stack gap="300" align="start">
   <Button label={displayMessages.action.open} onPress={() => (open = true)} />
   <Button label={fixtureMessages.action.ask} onPress={noop} />
-  <span data-testid="confirmed"><Text msg={value(String(confirmed))} numeric /></span>
+  <span data-testid="confirmed"><VisuallyHidden><Text msg={value(String(confirmed))} numeric /></VisuallyHidden></span>
 </Stack>
 
 <Dialog

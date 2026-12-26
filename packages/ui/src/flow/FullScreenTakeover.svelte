@@ -10,6 +10,10 @@
 
   iOS: a cover that rises from the bottom. Android: a full-screen dialog that
   fades and scales in. Web: a fade. Reduced motion shows it at once.
+
+  It covers the screen but not the system bars: the close button sits under
+  the status bar and the actions above the home indicator. The title takes
+  focus without a ring: it is not a control.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -130,8 +134,11 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    padding: var(--wp-space-600) var(--wp-space-500);
-    padding-block-end: max(var(--wp-space-600), env(safe-area-inset-bottom));
+    --inset-top: var(--wp-inset-top, env(safe-area-inset-top, 0px));
+    padding-block: calc(var(--inset-top) + var(--wp-space-600))
+      calc(var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)) + var(--wp-space-600));
+    padding-inline: max(var(--wp-space-500), var(--wp-inset-start, env(safe-area-inset-left, 0px)))
+      max(var(--wp-space-500), var(--wp-inset-end, env(safe-area-inset-right, 0px)));
     background: var(--wp-sys-surface-base);
     color: var(--wp-sys-text-primary);
     outline: none;
@@ -155,8 +162,8 @@
 
   .close {
     position: absolute;
-    inset-block-start: max(var(--wp-space-200), env(safe-area-inset-top));
-    inset-inline-end: var(--wp-space-200);
+    inset-block-start: calc(var(--inset-top) + var(--wp-space-200));
+    inset-inline-end: max(var(--wp-space-200), var(--wp-inset-end, env(safe-area-inset-right, 0px)));
   }
 
   .stage {
@@ -173,11 +180,6 @@
 
   .title {
     outline: none;
-  }
-
-  .title:focus-visible {
-    outline: var(--wp-focus-width) solid var(--wp-sys-focus-ring);
-    outline-offset: var(--wp-space-100);
   }
 
   .actions {
