@@ -112,6 +112,25 @@ export const zGameView = z.object({
 });
 export type GameView = z.infer<typeof zGameView>;
 
+// -- the run report ---------------------------------------------------------
+
+/**
+ * `GET /v1/games/{gameId}/runs/{runId}/report`: a scored run as every member
+ * may read it. The items are the run's events from the public (spectator)
+ * stream, so they are the same for every member whatever team they are on,
+ * and hold what the rules open at the end of the run and nothing more. The
+ * score breakdown is the data of the last `RunScored` item (corrections add a
+ * newer version), as in the streams.
+ */
+export const zRunReport = z.object({
+  runId: z.string(),
+  /** 0-based position in the game. */
+  index: z.int().min(0),
+  hiderTeamId: z.string(),
+  items: z.array(zStreamItem),
+});
+export type RunReport = z.infer<typeof zRunReport>;
+
 // -- intents ----------------------------------------------------------------
 
 /**
@@ -168,6 +187,20 @@ export const gameRoutes = {
     input: z.object({ gameId }),
     output: zGameView,
     errors: problemErrors("auth.forbidden", "server.unavailable"),
+  }),
+  runReport: route({
+    method: "GET",
+    path: "/v1/games/{gameId}/runs/{runId}/report",
+    summary: "The score breakdown and timeline of a scored run, for any member",
+    tags,
+    policy: gameMember,
+    input: z.object({ gameId, runId: z.string().min(1) }),
+    output: zRunReport,
+    errors: problemErrors(
+      "auth.forbidden",
+      "game.run_not_found",
+      "server.unavailable",
+    ),
   }),
   intent: route({
     method: "POST",

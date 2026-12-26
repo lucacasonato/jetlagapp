@@ -27,6 +27,15 @@ export const gamesRouter = {
     if (principal?.kind !== "user") throw problem("server.internal");
     return gamesOf(context).view(principal.userId, input.gameId);
   }),
+  runReport: os.games.runReport.handler(({ context, input }) => {
+    const { principal } = context;
+    if (principal?.kind !== "user") throw problem("server.internal");
+    return gamesOf(context).runReport(
+      principal.userId,
+      input.gameId,
+      input.runId,
+    );
+  }),
   intent: os.games.intent.handler(({ context, input }) => {
     // Taken first: the time spent in the middleware is not the player's.
     const receivedAt = context.services.clock.now();

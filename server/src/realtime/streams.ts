@@ -16,6 +16,7 @@ export class StreamStore {
   readonly #head: StatementSync;
   readonly #after: StatementSync;
   readonly #epoch: StatementSync;
+  readonly #ofRun: StatementSync;
   readonly #lastFor: StatementSync;
 
   constructor(db: DatabaseSync) {
@@ -32,6 +33,12 @@ export class StreamStore {
       `SELECT MAX(seq) AS seq FROM game_stream_events
        WHERE game_id = ? AND viewer_class = ?
          AND source_seq BETWEEN ? AND ?`,
+    );
+    this.#ofRun = db.prepare(
+      `SELECT seq, source_seq, type, payload_json FROM game_stream_events
+       WHERE game_id = ? AND viewer_class = ?
+         AND json_extract(payload_json, '$.runId') = ?
+       ORDER BY seq`,
     );
     this.#after = db.prepare(
       `SELECT seq, source_seq, type, payload_json FROM game_stream_events
@@ -72,6 +79,20 @@ export class StreamStore {
     if (stream !== "hider_team") return 0;
     const seq = (this.#epoch.get(gameId) as { seq: number }).seq;
     return Math.max(0, seq - 1);
+  }
+
+  /** Every item of `stream` that belongs to the run `runId`, in order. */
+  ofRun(gameId: string, stream: string, runId: string): StreamItem[] {
+    const rows = this.#ofRun.all(gameId, stream, runId) as unknown as Row[];
+    return rows.map((r) =>
+      itemOfStored(
+        stream,
+        r.seq,
+        r.source_seq,
+        r.type,
+        JSON.parse(r.payload_json),
+      )
+    );
   }
 
   /** Up to `limit` items with `seq > after`, in order. */

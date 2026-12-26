@@ -17,7 +17,7 @@ import type {
 } from "@jetlag/rules";
 import { CANARIES, heldCard, R1, R2, REVEAL_RULES } from "./canaries.ts";
 import { findLeaks, seen } from "./search.ts";
-import { type Name, World } from "./world.ts";
+import { GAME, type Name, World } from "./world.ts";
 
 const fix = (
   p: { lat: number; lon: number },
@@ -409,6 +409,61 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
     );
     assert(early.length > 0, "no early seeker item observed");
     for (const o of early) assertEquals(o.logSeq, undefined, o.label);
+
+    // Run reports (SRV-17). The same bytes for every member of the game, only
+    // once the run is scored, and judged as the public stream above.
+    for (const label of ["end of run 1", "end of game"]) {
+      for (const run of w.play.runs) {
+        const asked = w.reports.filter((r) =>
+          r.label === label && r.runId === run.id
+        );
+        assertEquals(asked.length, 5, `${label} ${run.id}`);
+        const scoredThen = label === "end of game" || run.index === 0;
+        for (const r of asked) {
+          assertEquals(r.status, scoredThen ? 200 : 404, `${r.user} ${label}`);
+        }
+        if (!scoredThen) continue;
+        const texts = new Set(asked.map((r) => r.text));
+        assertEquals(texts.size, 1, `${label} ${run.id}: same for everyone`);
+        const body = JSON.parse(asked[0]!.text) as { items: unknown[] };
+        assert(body.items.length > 0, `${run.id} has items`);
+        if (label !== "end of game") continue;
+        // It is the spectator stream's items of the run, and nothing else.
+        assertEquals(
+          body.items,
+          JSON.parse(
+            JSON.stringify(w.streams.ofRun(GAME, "spectator", run.id)),
+          ),
+        );
+      }
+    }
+    const reportItems = w.observations.filter((o) =>
+      o.label.includes("GET report (200)") && o.streamSeq !== undefined
+    );
+    assert(reportItems.length > 0, "no report item observed");
+    for (const o of reportItems) assertEquals(o.stream, "spectator");
+    // Hider-only values that no rule opens never reach a report, whoever asks:
+    // the leak search above judged every report item as a spectator's. The
+    // control is that what the end-of-run reveal does open is in them.
+    const inReports = seen(
+      w.observations,
+      (o) => o.label.includes("GET report"),
+      canaries,
+    );
+    assert(inReports.has("r1.spot"), "the revealed spot is in a report");
+    for (
+      const id of [
+        "r1.fix",
+        "r1.condition",
+        "r1.trickster",
+        "r1.soothsayer",
+        "r1.gilded",
+        "r1.hand",
+        "r1.address",
+        "r2.station",
+        "r2.fix",
+      ]
+    ) assert(!inReports.has(id), `${id} reached a report`);
 
     // The search is not blind: what the hider team got, handed to a spectator,
     // is found, canary by canary.
