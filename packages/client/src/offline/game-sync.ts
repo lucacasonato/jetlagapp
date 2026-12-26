@@ -49,6 +49,18 @@ export interface GameFold<S, E> {
    */
   decode(item: StreamItem, stream: string): E | undefined;
   /**
+   * Folds the whole decoded log, in order, instead of `evolve` step by step.
+   * Only needed when an event changes what earlier events count for (a
+   * correction that supersedes events). It must give the same state as
+   * folding with `evolve` wherever no such event is in the log.
+   */
+  foldLog?(events: readonly E[]): S;
+  /**
+   * Whether `event` can only be folded by `foldLog` (it needs the log before
+   * it). A batch with such an event is folded again from the start.
+   */
+  needsLog?(event: E): boolean;
+  /**
    * The events an optimistic intent would produce if the server accepted it.
    * Only called for the optimistic class. Without it nothing is overlaid.
    */
@@ -516,13 +528,19 @@ export class GameSync<S, E> implements GameHandler {
     this.#sort();
     if (appended) {
       const { fold } = this.#o;
+      const events: E[] = [];
       for (const item of fresh) {
         const event = fold.decode(item, stream);
-        if (event !== undefined) {
+        if (event !== undefined) events.push(event);
+      }
+      if (events.some((e) => fold.needsLog?.(e) === true)) {
+        this.#dirty = true;
+      } else {
+        for (const event of events) {
           this.#confirmed = fold.evolve(this.#confirmed, event);
         }
+        this.#version++;
       }
-      this.#version++;
     } else this.#dirty = true;
     if (intentIds.length > 0) await this.#o.outbox.confirm(intentIds);
     this.#o.connectivity?.setCatchingUp(this.catchingUp());
@@ -573,12 +591,14 @@ export class GameSync<S, E> implements GameHandler {
 
   #refold(): void {
     const { fold } = this.#o;
-    let state = fold.initial();
+    const events: E[] = [];
     for (const { stream, item } of this.#items) {
       const event = fold.decode(item, stream);
-      if (event !== undefined) state = fold.evolve(state, event);
+      if (event !== undefined) events.push(event);
     }
-    this.#confirmed = state;
+    this.#confirmed = fold.foldLog !== undefined
+      ? fold.foldLog(events)
+      : events.reduce((s, e) => fold.evolve(s, e), fold.initial());
     this.#dirty = false;
     this.#version++;
   }

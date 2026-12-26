@@ -16,7 +16,11 @@ import {
   type PlayState,
 } from "@jetlag/rules";
 import type { GameFold } from "../offline/game-sync.ts";
-import { withReplacements } from "./corrections.ts";
+import {
+  effectiveLog,
+  isTargetedCorrection,
+  withReplacements,
+} from "./corrections.ts";
 import { evolveHeld, evolveRedacted } from "./redacted.ts";
 import { reviveWire } from "./revive.ts";
 
@@ -25,8 +29,14 @@ export const PLAY_EVENT_TYPES: ReadonlySet<string> = new Set(
   Object.keys(gameVisibility.rules),
 );
 
-/** A play event and how this viewer was sent it (`StreamItem.view`). */
-export type ViewedPlayEvent = PlayEvent & { view: StreamItem["view"] };
+/**
+ * A play event, how this viewer was sent it (`StreamItem.view`) and, where the
+ * server said so, its position in the game's log (`StreamItem.logSeq`).
+ */
+export type ViewedPlayEvent = PlayEvent & {
+  view: StreamItem["view"];
+  logSeq?: number;
+};
 
 export interface PlayFoldOptions {
   /** The game's id. */
@@ -54,7 +64,11 @@ export function decodePlayEvent(
     visibility: "public",
     ...(item.runId === undefined ? {} : { runId: item.runId as Id<"Run"> }),
   };
-  return { ...event, view: item.view } as ViewedPlayEvent;
+  return {
+    ...event,
+    view: item.view,
+    ...(item.logSeq === undefined ? {} : { logSeq: item.logSeq }),
+  } as ViewedPlayEvent;
 }
 
 /** The `GameFold` for `GameSync` and `LocalStore.game`. */
@@ -62,18 +76,28 @@ export function playFold(
   options: PlayFoldOptions,
 ): GameFold<PlayState, ViewedPlayEvent> {
   const { evolve } = options.machine;
+  // One item, without any replacements of a correction.
+  const evolveItem = (state: PlayState, event: ViewedPlayEvent): PlayState =>
+    event.view === "redacted"
+      ? evolveRedacted(state, event, evolve)
+      : evolveHeld(state, event, evolve);
+  // A replacement is folded like any full event.
+  const evolveReplacement = (state: PlayState, event: PlayEvent): PlayState =>
+    evolveHeld(state, event, evolve);
   return {
     initial: options.initial,
     evolve: (state, event) => {
-      if (event.view === "redacted") {
-        return evolveRedacted(state, event, evolve);
-      }
-      const next = evolveHeld(state, event, evolve);
+      const next = evolveItem(state, event);
       // The replacements of a correction are not stream items (01 §8.3).
-      return event.type === "CorrectionApplied"
-        ? withReplacements(state, next, event, evolve)
+      return event.type === "CorrectionApplied" && event.view !== "redacted"
+        ? withReplacements(state, next, event, evolveReplacement)
         : next;
     },
     decode: (item) => decodePlayEvent(options.game, item),
+    // A correction with targets takes events out of the fold, so the fold is
+    // done again on the log without them (see `corrections.ts`).
+    needsLog: isTargetedCorrection,
+    foldLog: (events) =>
+      effectiveLog(events).reduce(evolveItem, options.initial()),
   };
 }
