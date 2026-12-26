@@ -3,7 +3,11 @@ import { assert, assertEquals, assertFalse } from "@std/assert";
 import type { Problem } from "@jetlag/api";
 import { base64urlEncode } from "../drivers/push-crypto.ts";
 import { createApp } from "../server.ts";
+import { REFRESH_GRACE } from "./sessions.ts";
 import { createTestAuth, signIn, type TestAuth } from "./testing.ts";
+
+/** Just past the grace for a rotated refresh token. */
+const PAST_GRACE = REFRESH_GRACE.add({ seconds: 1 });
 
 let counter = 0;
 const key = () =>
@@ -174,7 +178,9 @@ Deno.test("refresh answers a new pair and the old one stops working", async () =
     200,
   );
 
-  // The old token with another key is a reuse: 401, and the session is gone.
+  // The old token with another key is a reuse once the grace has passed:
+  // 401, and the session is gone.
+  t.clock.advance(PAST_GRACE);
   const replay = await call("POST", "/v1/auth/refresh", {
     body: { refreshToken: s.refreshToken },
     key: key(),
@@ -259,6 +265,32 @@ Deno.test("a retry with the same key gets the same tokens", async () => {
   );
 });
 
+Deno.test("a cancelled refresh is answered again with the same tokens, once", async () => {
+  const { t, call } = setup();
+  const s = await signIn(t);
+  const first = await call("POST", "/v1/auth/refresh", {
+    body: { refreshToken: s.refreshToken },
+  });
+  assertEquals(first.status, 200);
+  const tokens = await first.json();
+  // The client never saw that answer. Its next try has a new key.
+  t.clock.advance(Temporal.Duration.from({ seconds: 4 }));
+  const again = await call("POST", "/v1/auth/refresh", {
+    body: { refreshToken: s.refreshToken },
+  });
+  assertEquals(again.status, 200);
+  assertEquals(await again.json(), tokens);
+  // A third try is reuse.
+  const third = await call("POST", "/v1/auth/refresh", {
+    body: { refreshToken: s.refreshToken },
+  });
+  assertEquals(third.status, 401);
+  assertEquals(
+    (await call("GET", "/v1/me", { token: tokens.accessToken })).status,
+    401,
+  );
+});
+
 Deno.test("the same key after the window, or another key, is a reuse", async () => {
   const { t, call } = setup();
   const late = await signIn(t);
@@ -280,6 +312,7 @@ Deno.test("the same key after the window, or another key, is a reuse", async () 
     body: body2,
     key: key(),
   })).json();
+  t.clock.advance(PAST_GRACE);
   const res2 = await call("POST", "/v1/auth/refresh", {
     body: body2,
     key: key(),

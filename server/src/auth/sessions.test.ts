@@ -7,6 +7,7 @@ import {
 } from "@std/assert";
 import {
   ACCESS_TTL,
+  REFRESH_GRACE,
   REFRESH_TTL,
   SESSION_MAX_AGE,
   SessionError,
@@ -16,6 +17,8 @@ import { createTestAuth, signIn } from "./testing.ts";
 
 const days = (n: number) => Temporal.Duration.from({ hours: n * 24 });
 const minutes = (n: number) => Temporal.Duration.from({ minutes: n });
+/** Just past the grace for a rotated refresh token. */
+const PAST_GRACE = REFRESH_GRACE.add({ seconds: 1 });
 
 function allText(t: ReturnType<typeof createTestAuth>): string {
   const db = t.storage.main;
@@ -161,6 +164,7 @@ Deno.test("reuse of a refresh token on one device leaves other devices alone", a
   const b = await t.auth.sessions.createSession(a.userId, { platform: "web" });
   const next = (await t.auth.sessions.refresh(a.refreshToken))!;
   assert(next);
+  t.clock.advance(PAST_GRACE);
   assertEquals(await t.auth.sessions.refresh(a.refreshToken), null);
   assert(await t.auth.sessions.authenticateAccess(b.accessToken));
   assert(await t.auth.sessions.refresh(b.refreshToken));
@@ -384,6 +388,7 @@ Deno.test("logs and audit rows never carry tokens", async () => {
   const t = createTestAuth();
   const s = await signIn(t);
   const next = (await t.auth.sessions.refresh(s.refreshToken))!;
+  t.clock.advance(PAST_GRACE);
   await t.auth.sessions.refresh(s.refreshToken);
   t.auth.sessions.revokeAll(s.userId);
   assert(t.logs.length >= 3);
@@ -436,6 +441,8 @@ Deno.test("the sealed answer of a refresh cannot be read from the database", asy
   assertEquals(again.accessToken, next.accessToken);
   assertEquals(again.refreshToken, next.refreshToken);
   assertEquals(again.refreshExpiresAt, next.refreshExpiresAt);
+  // After the grace, another key is a reuse.
+  t.clock.advance(PAST_GRACE);
   assertEquals(await t.auth.sessions.refresh(s.refreshToken, {}, KEY_B), null);
 });
 
@@ -467,9 +474,107 @@ Deno.test("without a key there is no replay", async () => {
   const t = createTestAuth();
   const s = await signIn(t);
   const next = (await t.auth.sessions.refresh(s.refreshToken))!;
+  t.clock.advance(PAST_GRACE);
   assertEquals(await t.auth.sessions.refresh(s.refreshToken), null);
   assertEquals(
     await t.auth.sessions.authenticateAccess(next.accessToken),
     null,
   );
+});
+
+Deno.test("a rotated token presented again in the grace gets the same successor once", async () => {
+  const t = createTestAuth();
+  const s = await signIn(t);
+  // The first refresh was cancelled: its answer never reached the client, and
+  // the retry carries another key, or none.
+  const next = (await t.auth.sessions.refresh(s.refreshToken, {}, KEY_A))!;
+  t.clock.advance(Temporal.Duration.from({ seconds: 5 }));
+  const again = (await t.auth.sessions.refresh(s.refreshToken, {}, KEY_B))!;
+  assertEquals(again, next);
+  assert(await t.auth.sessions.authenticateAccess(again.accessToken));
+  // The grace is used up. The next repeat is reuse and ends the session.
+  assertEquals(await t.auth.sessions.refresh(s.refreshToken), null);
+  assertEquals(
+    await t.auth.sessions.authenticateAccess(again.accessToken),
+    null,
+  );
+  assertEquals(await t.auth.sessions.refresh(again.refreshToken), null);
+  assertEquals(
+    t.storage.main.prepare(
+      "SELECT count(*) AS n FROM security_audit WHERE kind = 'session.refresh_reuse'",
+    ).get(),
+    { n: 1 },
+  );
+});
+
+Deno.test("the grace works without keys, and the successor rotates on", async () => {
+  const t = createTestAuth();
+  const s = await signIn(t);
+  const next = (await t.auth.sessions.refresh(s.refreshToken))!;
+  const again = (await t.auth.sessions.refresh(s.refreshToken))!;
+  assertEquals(again, next);
+  const later = (await t.auth.sessions.refresh(again.refreshToken))!;
+  assert(later);
+  assertNotEquals(later.refreshToken, next.refreshToken);
+  // The token one rotation further back keeps no grace of its own after use.
+  assertEquals(await t.auth.sessions.refresh(s.refreshToken), null);
+});
+
+Deno.test("a rotated token presented after the grace is reuse", async () => {
+  const t = createTestAuth();
+  const s = await signIn(t);
+  const next = (await t.auth.sessions.refresh(s.refreshToken, {}, KEY_A))!;
+  t.clock.advance(PAST_GRACE);
+  assertEquals(await t.auth.sessions.refresh(s.refreshToken, {}, KEY_B), null);
+  assertEquals(
+    await t.auth.sessions.authenticateAccess(next.accessToken),
+    null,
+  );
+  assertEquals(await t.auth.sessions.refresh(next.refreshToken), null);
+});
+
+Deno.test("the grace is over at its limit", async () => {
+  const t = createTestAuth();
+  const s = await signIn(t);
+  await t.auth.sessions.refresh(s.refreshToken);
+  t.clock.advance(REFRESH_GRACE);
+  assertEquals(await t.auth.sessions.refresh(s.refreshToken), null);
+});
+
+Deno.test("the grace does not apply once the client moved on to newer tokens", async () => {
+  const t = createTestAuth();
+  const s = await signIn(t);
+  const next = (await t.auth.sessions.refresh(s.refreshToken))!;
+  const newest = (await t.auth.sessions.refresh(next.refreshToken))!;
+  // Still inside the grace of the first token, but its successor was used.
+  assertEquals(await t.auth.sessions.refresh(s.refreshToken), null);
+  assertEquals(
+    await t.auth.sessions.authenticateAccess(newest.accessToken),
+    null,
+  );
+});
+
+Deno.test("the grace answer is sealed and cleared after the grace", async () => {
+  const t = createTestAuth();
+  const a = await signIn(t);
+  const next = (await t.auth.sessions.refresh(a.refreshToken))!;
+  const row = t.storage.main.prepare(
+    "SELECT * FROM session_refresh_history WHERE session_id = ?",
+  ).get(a.sessionId) as Record<string, string>;
+  assert(row["grace_sealed"]);
+  const dump = JSON.stringify(row);
+  for (const text of [next.accessToken, next.refreshToken]) {
+    assertFalse(dump.includes(text));
+    assertFalse(dump.includes(parseToken("refresh", text)?.secret ?? "~"));
+    assertFalse(dump.includes(parseToken("access", text)?.secret ?? "~"));
+  }
+  t.clock.advance(PAST_GRACE);
+  // Another session's rotation sweeps the expired answers.
+  const b = await signIn(t);
+  await t.auth.sessions.refresh(b.refreshToken);
+  const left = t.storage.main.prepare(
+    "SELECT session_id FROM session_refresh_history WHERE grace_sealed IS NOT NULL",
+  ).all();
+  assertEquals(left.length, 1);
+  assertEquals(left[0]!["session_id"], b.sessionId);
 });

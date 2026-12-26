@@ -8,6 +8,7 @@ import {
 } from "@std/assert";
 import type { MemoryMailer } from "../drivers/mailer.ts";
 import { DEFAULT_POLICY_LIMITS } from "./rate.ts";
+import { REFRESH_GRACE } from "./sessions.ts";
 import {
   newKey,
   problemOf,
@@ -449,7 +450,9 @@ Deno.test("web clients get the refresh token as an HttpOnly cookie", async () =>
     200,
   );
 
-  // The old cookie is a reuse: refused, cookie cleared, session gone.
+  // The old cookie is a reuse once the grace has passed: refused, cookie
+  // cleared, session gone.
+  h.t.clock.advance(REFRESH_GRACE.add({ seconds: 1 }));
   const reuse = await h.call("POST", "/v1/auth/refresh", {
     client: WEB_CLIENT,
     origin: WEB_ORIGIN,
@@ -460,6 +463,50 @@ Deno.test("web clients get the refresh token as an HttpOnly cookie", async () =>
   assertStringIncludes(reuse.headers.get("set-cookie")!, "Max-Age=0");
   assertEquals(
     (await h.call("GET", "/v1/me", { token: next.accessToken })).status,
+    401,
+  );
+});
+
+Deno.test("a cancelled web refresh is answered again with the same cookie, once", async () => {
+  const h = setup();
+  const mail = await startEmail(h, "ada@example.com");
+  const res = await h.call("POST", "/v1/auth/email/verify", {
+    client: WEB_CLIENT,
+    origin: WEB_ORIGIN,
+    body: { challengeId: mail.challengeId, code: mail.code },
+  });
+  const pair = res.headers.get("set-cookie")!.split(";")[0]!;
+  await res.body?.cancel();
+  const refresh = () =>
+    h.call("POST", "/v1/auth/refresh", {
+      client: WEB_CLIENT,
+      origin: WEB_ORIGIN,
+      cookie: pair,
+      body: {},
+    });
+
+  h.t.clock.advance(minutes(20));
+  const first = await refresh();
+  assertEquals(first.status, 200);
+  const firstPair = first.headers.get("set-cookie")!.split(";")[0]!;
+  const firstBody = await first.json();
+  // The page was navigated away before it saw the answer. The next boot
+  // presents the cookie it still has.
+  h.t.clock.advance(Temporal.Duration.from({ seconds: 3 }));
+  const again = await refresh();
+  assertEquals(again.status, 200);
+  assertEquals(again.headers.get("set-cookie")!.split(";")[0], firstPair);
+  assertEquals(await again.json(), firstBody);
+  assertEquals(
+    (await h.call("GET", "/v1/me", { token: firstBody.accessToken })).status,
+    200,
+  );
+  // A third try with the same cookie is theft: the session ends.
+  const third = await refresh();
+  assertEquals(third.status, 401);
+  assertStringIncludes(third.headers.get("set-cookie")!, "Max-Age=0");
+  assertEquals(
+    (await h.call("GET", "/v1/me", { token: firstBody.accessToken })).status,
     401,
   );
 });

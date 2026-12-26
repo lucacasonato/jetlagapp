@@ -61,6 +61,9 @@ import main0018 from "../../migrations/main/0018_app_bundles.sql" with {
 import main0019 from "../../migrations/main/0019_ci_tokens.sql" with {
   type: "text",
 };
+import main0020 from "../../migrations/main/0020_refresh_grace.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -97,6 +100,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0017_apple_refresh_token": main0017,
   "0018_app_bundles": main0018,
   "0019_ci_tokens": main0019,
+  "0020_refresh_grace": main0020,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({
