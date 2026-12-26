@@ -55,6 +55,14 @@ const SPEC_PATHS = [
   "/unlock/expansion",
   // AUTH-02: the link in the sign-in email.
   "/auth/link/:token",
+  // SCR-01: the sign-in screens of 03 §3.
+  "/welcome",
+  "/sign-in",
+  "/sign-in/email",
+  "/sign-in/code",
+  "/sign-in/passkey",
+  "/sign-in/profile",
+  "/auth/social/callback",
 ];
 
 test("the table covers every route of 03 section 1.4", () => {
@@ -106,7 +114,27 @@ test("every title is a message in the catalog", () => {
 
 test("only sign-in, welcome and the rules are open to everyone", () => {
   const open = SCREENS.filter((screen) => !screen.auth).map((s) => s.id).sort();
-  expect(open).toEqual(["authLink", "ruleArticle", "rules", "welcome"]);
+  expect(open).toEqual([
+    "authLink",
+    "ruleArticle",
+    "rules",
+    "signIn",
+    "signInCode",
+    "signInEmail",
+    "socialCallback",
+    "welcome",
+  ]);
+});
+
+test("guest screens are open, and onboarding screens need a session", () => {
+  for (const screen of SCREENS) {
+    if (screen.guest === true) expect(screen.auth).toBe(false);
+    if (screen.onboarding === true) expect(screen.auth).toBe(true);
+  }
+  expect(SCREENS.filter((s) => s.onboarding).map((s) => s.id)).toEqual([
+    "signInPasskey",
+    "signInProfile",
+  ]);
 });
 
 test("every pushed screen has a parent that is a screen", () => {

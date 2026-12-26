@@ -24,6 +24,13 @@ export interface Screen {
   readonly context: Context;
   /** Needs a signed-in user. Others are open to everyone. */
   readonly auth: boolean;
+  /** Only for people who are not signed in: a signed-in visitor is sent on. */
+  readonly guest?: true;
+  /**
+   * Part of onboarding: it needs a session but is open before the profile is
+   * complete. Other screens send a person with no name to the profile step.
+   */
+  readonly onboarding?: true;
   /** The screen title. */
   readonly title: MsgRef;
   /** The tab that stays selected while this screen is open. */
@@ -42,7 +49,64 @@ export const SCREENS: readonly Screen[] = [
     route: "/(plain)/welcome",
     context: "plain",
     auth: false,
+    guest: true,
     title: ref("onboarding.welcome.title"),
+  },
+  {
+    id: "signIn",
+    path: "/sign-in",
+    route: "/(plain)/sign-in",
+    context: "plain",
+    auth: false,
+    guest: true,
+    title: ref("onboarding.signIn.title"),
+    parent: "/welcome",
+  },
+  {
+    id: "signInEmail",
+    path: "/sign-in/email",
+    route: "/(plain)/sign-in/email",
+    context: "plain",
+    auth: false,
+    guest: true,
+    title: ref("onboarding.email.title"),
+    parent: "/sign-in",
+  },
+  {
+    id: "signInCode",
+    path: "/sign-in/code",
+    route: "/(plain)/sign-in/code",
+    context: "plain",
+    auth: false,
+    guest: true,
+    title: ref("onboarding.code.title"),
+    parent: "/sign-in/email",
+  },
+  {
+    id: "signInPasskey",
+    path: "/sign-in/passkey",
+    route: "/(plain)/sign-in/passkey",
+    context: "plain",
+    auth: true,
+    onboarding: true,
+    title: ref("onboarding.passkeyStep.title"),
+  },
+  {
+    id: "signInProfile",
+    path: "/sign-in/profile",
+    route: "/(plain)/sign-in/profile",
+    context: "plain",
+    auth: true,
+    onboarding: true,
+    title: ref("onboarding.profile.title"),
+  },
+  {
+    id: "socialCallback",
+    path: "/auth/social/callback",
+    route: "/(plain)/auth/social/callback",
+    context: "plain",
+    auth: false,
+    title: ref("onboarding.link.title"),
   },
   {
     id: "authLink",

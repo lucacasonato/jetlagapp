@@ -26,10 +26,16 @@ import { intentClass } from "@jetlag/rules";
 import type { ErrorReporter } from "@jetlag/client/errors";
 import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
 import { pickLocale } from "../messages.ts";
+import { Account } from "./account.ts";
 import { ConnectionExpectation } from "./expectation.ts";
 import { createReporter } from "./errors.ts";
+import { passkeysFor } from "./passkeys.ts";
+import { Primers } from "./primers.ts";
 import { fetchedStations, type StationSource } from "./stations.ts";
 import { reportProbe } from "./probe.ts";
+import { SignInFlow } from "./sign-in.ts";
+import { socialFor, webSocial } from "./social.ts";
+import { browserEnv, webBackend } from "./web-permissions.ts";
 import {
   clientHeader,
   type ClientInfo,
@@ -61,6 +67,12 @@ export interface App {
   readonly connectivity: Connectivity;
   readonly durable: Durable;
   readonly reporter: ErrorReporter;
+  /** The signed-in user's profile. */
+  readonly account: Account;
+  /** Email code, passkeys, Apple and Google (SCR-01). */
+  readonly signIn: SignInFlow;
+  /** The permission primers: `primers.ask("notifications")` (03 §3.4). */
+  readonly primers: Primers;
   /** The WebSocket client. It connects when a game subscribes. */
   realtime(): RealtimeClient;
   /**
@@ -193,6 +205,41 @@ async function build(): Promise<App> {
 
   if (!native) await restoreWebSession(http);
 
+  const account = new Account(http.api);
+  http.auth.onChange((state) => {
+    if (state.kind === "signed_out") account.clear();
+  });
+  const signIn = new SignInFlow({
+    api: http.api,
+    adopt: (wire) => http.auth.adopt(wire),
+    signOut: () => http.signOut(),
+    passkeys: passkeysFor(bridge),
+    social: socialFor(
+      bridge,
+      webSocial({
+        config: config.social ?? {},
+        redirectUri: `${location.origin}/auth/social/callback`,
+        storage: storageOrUndefined("sessionStorage"),
+        navigate: (url) => location.assign(url),
+        now: () => Temporal.Now.instant(),
+        randomState: () => crypto.randomUUID(),
+      }),
+    ),
+    store: local,
+    now: () => http.serverClock.now(),
+    locale,
+  });
+  // TODO(NAT-06): in the shells the permission status and prompts come from the
+  // bridge (`location.permissionStatus`, `push.permissionStatus`).
+  const primers = new Primers(webBackend(browserEnv()), platform);
+  // Builds for local and staging name a dev issuer (05 §17.4). They also let
+  // the E2E suite open a primer, which no screen does until the lobby exists.
+  if (config.social?.devIssuerUrl !== undefined) {
+    (globalThis as { __jetlagDev?: unknown }).__jetlagDev = {
+      askPrimer: (kind: Parameters<Primers["ask"]>[0]) => primers.ask(kind),
+    };
+  }
+
   // Not awaited: the harness reads it from the api, the page does not need it.
   void reportProbe(base, platform);
 
@@ -251,6 +298,9 @@ async function build(): Promise<App> {
     connectivity,
     durable,
     reporter,
+    account,
+    signIn,
+    primers,
     realtime: realtimeClient,
     connectionExpected: () => expectation.expected(),
     followGame: () => expectation.follow(),

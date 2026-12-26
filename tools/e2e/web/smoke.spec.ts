@@ -78,7 +78,7 @@ test.describe("web app", () => {
     await page.goto(env.webUrl);
     // Nobody is signed in: the home screen sends the visitor to Welcome.
     await expect(page).toHaveURL(`${env.webUrl}/welcome`);
-    await expect(page.getByTestId("screen-frame")).toBeVisible();
+    await expect(page.getByTestId("welcome")).toBeVisible();
     // The api saw the page's own report too, which is how the shells are read.
     const probe = await probes.waitFor("web", "api reachable");
     expect(probe.seq).toBeGreaterThan(0);
@@ -126,9 +126,9 @@ test.describe("passkeys", () => {
   });
 });
 
-// TODO(SCR-01, AUTH-02): the full sign-in and game smoke. It needs the sign-in
-// screens (SCR-01) on top of the web app (`app.spec.ts`). Steps, with
-// the harness pieces each one uses:
+// TODO(AUTH-02): the full sign-in and game smoke. Steps 1 to 4 (sign-up with a
+// code, passkey, sign-in again) run in `sign-in.spec.ts`; the rest needs rooms
+// and games. Steps, with the harness pieces each one uses:
 //   1. `page.goto(<web app url>)` in a fresh context. Attach a
 //      `VirtualAuthenticator` to the page.
 //   2. Enter `${crypto.randomUUID()}@jetlag.test` on the sign-in screen. Take

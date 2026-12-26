@@ -73,7 +73,8 @@ test.describe("deep links", () => {
   test("sign-in links and rules articles are open to everyone", async ({ page }) => {
     await page.goto(`${env.webUrl}/auth/link/vch_abc.def`);
     await expect(page).toHaveURL(`${env.webUrl}/auth/link/vch_abc.def`);
-    await expect(page.getByTestId("screen-frame")).toContainText("token");
+    // The link screen looks the token up, which this one does not exist for.
+    await expect(page.getByTestId("sign-in-status")).toBeVisible();
 
     await page.goto(`${env.webUrl}/rules/quickstart`);
     await expect(page).toHaveURL(`${env.webUrl}/rules/quickstart`);
@@ -93,11 +94,20 @@ test.describe("page", () => {
     const violations = await watchCsp(page);
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
-    for (const path of ["/welcome", "/rules", "/rules/quickstart", "/nope"]) {
+    for (
+      const path of [
+        "/welcome",
+        "/sign-in",
+        "/sign-in/email",
+        "/rules",
+        "/rules/quickstart",
+        "/nope",
+      ]
+    ) {
       await page.goto(`${env.webUrl}${path}`);
       await expect(
         page.locator(
-          "main, [data-testid=screen-frame], [data-testid=error-frame]",
+          "main, [data-testid=screen-frame], [data-testid=welcome], [data-testid^=sign-in], [data-testid=error-frame]",
         )
           .first(),
       ).toBeVisible();
