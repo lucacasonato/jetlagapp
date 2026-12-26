@@ -536,6 +536,35 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
   assertEquals(final.body.status, "completed");
   assertNotEquals(final.body.winner, null);
   assertEquals(final.body.runs.length, 2);
+  // Log positions on /view (SRV-13c): the hider team's items carry the
+  // event's seq in the game log, seekers only on end-of-run reveals.
+  const logSeqs = new Map<string, number>(
+    (main.prepare(
+      "SELECT seq, type FROM game_events WHERE game_id = ? AND type = 'CorrectionApplied'",
+    ).all(gameId) as { seq: number; type: string }[]).map((
+      r,
+    ) => [r.type, r.seq]),
+  );
+  for (const name of [hider2, seeker2]) {
+    const v = await ok(call(name, "GET", `/v1/games/${gameId}/view`));
+    for (const s of v.body.streams) {
+      for (const item of s.items) {
+        const expect = s.stream === "hider_team"
+          ? item.view !== "redacted"
+          : s.stream.startsWith("user_private:")
+          ? false
+          : item.view === "revealed" && item.revealedBy === "end_of_run";
+        assertEquals(
+          item.logSeq !== undefined,
+          expect,
+          `${name} ${s.stream} ${item.seq} ${item.type}`,
+        );
+        if (item.type === "CorrectionApplied" && item.logSeq !== undefined) {
+          assertEquals(item.logSeq, logSeqs.get("CorrectionApplied"));
+        }
+      }
+    }
+  }
   const room = await ok(call("ada", "GET", `/v1/rooms/${gameId}`));
   assertEquals(room.body.status, "archived");
   assertEquals(typeof room.body.game.seed, "string");
@@ -666,18 +695,25 @@ Deno.test("a whole game: start, hide, ask, curse, find, score, reveal", async ()
  */
 function recordStreams(main: DatabaseSync, gameId: string): void {
   const rows = main.prepare(
-    `SELECT viewer_class, seq, type, payload_json FROM game_stream_events
+    `SELECT viewer_class, seq, source_seq, type, payload_json FROM game_stream_events
      WHERE game_id = ? ORDER BY viewer_class, seq`,
   ).all(gameId) as {
     viewer_class: string;
     seq: number;
+    source_seq: number;
     type: string;
     payload_json: string;
   }[];
   const streams: Record<string, unknown[]> = {};
   for (const r of rows) {
     (streams[r.viewer_class] ??= []).push(
-      itemOfStored(r.seq, r.type, JSON.parse(r.payload_json)),
+      itemOfStored(
+        r.viewer_class,
+        r.seq,
+        r.source_seq,
+        r.type,
+        JSON.parse(r.payload_json),
+      ),
     );
   }
   Deno.writeTextFileSync(

@@ -7,6 +7,7 @@ import { itemOfStored } from "./wire.ts";
 
 interface Row {
   seq: number;
+  source_seq: number;
   type: string;
   payload_json: string;
 }
@@ -33,7 +34,7 @@ export class StreamStore {
          AND source_seq BETWEEN ? AND ?`,
     );
     this.#after = db.prepare(
-      `SELECT seq, type, payload_json FROM game_stream_events
+      `SELECT seq, source_seq, type, payload_json FROM game_stream_events
        WHERE game_id = ? AND viewer_class = ? AND seq > ?
        ORDER BY seq LIMIT ?`,
     );
@@ -87,7 +88,13 @@ export class StreamStore {
       limit,
     ) as unknown as Row[];
     return rows.map((r) =>
-      itemOfStored(r.seq, r.type, JSON.parse(r.payload_json))
+      itemOfStored(
+        stream,
+        r.seq,
+        r.source_seq,
+        r.type,
+        JSON.parse(r.payload_json),
+      )
     );
   }
 }

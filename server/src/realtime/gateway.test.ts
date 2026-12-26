@@ -263,6 +263,55 @@ Deno.test("seekers see a dense stream: hider-only events leave no gap and no ext
   await h.stop();
 });
 
+Deno.test("log positions reach the hider team only: seekers and spectators cannot count hidden events", async () => {
+  const h = await harness();
+  const ada = await subscribed(h, "ada");
+  const cy = await subscribed(h, "cy");
+  const eve = await subscribed(h, "eve");
+  for (const s of [ada, cy, eve]) s.take();
+
+  await h.emit(...pause());
+  await h.emit(...hiderOnly());
+  await h.emit(...hiderOnly());
+  await h.emit("ZoneChanged", SAMPLES.ZoneChanged);
+  await h.emit(...pause());
+
+  // The hider team's items carry the event's place in the game log, which
+  // is not its place in the stream.
+  const hider = items(ada.take(), "hider_team");
+  assertEquals(hider.map((i) => i.logSeq), [1, 2, 3, 4, 5]);
+  // Seekers get no position on full or redacted items, so the two events
+  // they never see leave no trace in any number.
+  for (
+    const [socket, stream] of [[cy, "seeker_side"], [eve, "spectator"]] as const
+  ) {
+    for (const item of items(socket.take(), stream)) {
+      assertEquals("logSeq" in item, false, `${stream} ${item.seq}`);
+    }
+  }
+  // Catch-up over the socket and over HTTP gives the same items.
+  for (const [stream, name] of [["seeker_side", "cy"], ["spectator", "eve"]]) {
+    for (const item of h.streams.after(GAME, stream, 0, 50)) {
+      assertEquals("logSeq" in item, false, `${name} ${stream} ${item.seq}`);
+    }
+  }
+  const stored = h.streams.after(GAME, "hider_team", 0, 50);
+  assertEquals(stored.map((i) => i.logSeq), [1, 2, 3, 4, 5]);
+  assertEquals(
+    stored.map((i) => [i.seq, i.logSeq]),
+    hider.map((i) => [i.seq, i.logSeq]),
+  );
+  // A member's own stream never carries one.
+  for (const name of ["ada", "cy", "eve"]) {
+    for (
+      const item of h.streams.after(GAME, `user_private:mem_${name}`, 0, 50)
+    ) {
+      assertEquals("logSeq" in item, false);
+    }
+  }
+  await h.stop();
+});
+
 Deno.test("times on the wire are RFC 9557 strings, not storage wrappers", async () => {
   const h = await harness();
   const cy = await subscribed(h, "cy");
