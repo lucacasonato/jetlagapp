@@ -1,0 +1,61 @@
+{
+  "wp": {
+    "sys": {
+      "dice": {
+        "$description": "The die and the coin are physical objects: the same in every theme. Script shades them for light; these are the lit colours.",
+        "body": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Die faces"
+        },
+        "edge": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.200}",
+          "$description": "Die face edges, where the rounded corner turns away"
+        },
+        "pip": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Drilled pips"
+        },
+        "shade": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.950}",
+          "$description": "Shadow on the table and the dark side of a face, used with transparency"
+        },
+        "tray": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "The felt mat the die and coin land on"
+        },
+        "trayLight": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.700}",
+          "$description": "Where the lamp lights the mat"
+        },
+        "coin": {
+          "face": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.300}",
+            "$description": "Brass coin face, lit"
+          },
+          "rim": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.500}",
+            "$description": "Raised rim"
+          },
+          "edge": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.700}",
+            "$description": "Reeded edge"
+          },
+          "ink": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.900}",
+            "$description": "Struck emblem and lettering"
+          }
+        }
+      }
+    }
+  }
+}

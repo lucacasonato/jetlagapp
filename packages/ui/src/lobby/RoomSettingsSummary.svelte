@@ -164,18 +164,21 @@
     list-style: none;
   }
 
+  /* "Starts" and "Ends" in one column, the times lined up beside them. */
   .day {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wp-space-100);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--wp-space-100) var(--wp-space-300);
     padding-inline-start: var(--wp-space-300);
     border-inline-start: var(--wp-border-frame-chip) solid var(--wp-sys-border-default);
   }
 
+  .day > :global(:first-child) {
+    grid-column: 1 / -1;
+  }
+
   .when {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--wp-space-200);
+    display: contents;
   }
 </style>

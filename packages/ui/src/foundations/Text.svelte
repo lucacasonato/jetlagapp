@@ -109,11 +109,13 @@
   ]}
   data-type={role}
   data-tone={tone}
-  dir={user ? "auto" : numeric ? "ltr" : undefined}
+  dir={numeric ? "ltr" : undefined}
   style:--wp-text-lines={maxLines}
 >
   {#if tree !== undefined}
     {@render nodes(tree)}
+  {:else if user}
+    <span class="isolate" dir="auto">{plain}</span>
   {:else}
     {plain}
   {/if}
@@ -192,7 +194,9 @@
     text-wrap: balance;
   }
 
-  .user {
+  /* User text takes its direction from its own letters, inside the box, so
+     a right-to-left name still lines up with a left-to-right layout. */
+  .isolate {
     unicode-bidi: isolate;
   }
 

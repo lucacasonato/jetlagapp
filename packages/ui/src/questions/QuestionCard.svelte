@@ -498,9 +498,11 @@
   .cost {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--wp-space-100) var(--wp-space-200);
     margin-inline-start: auto;
     text-align: end;
+    white-space: nowrap;
   }
 
   .body {

@@ -38,6 +38,8 @@
     /** `failed`: the server's error as a catalog reference. */
     problem?: DeliveryInfo["problem"];
     variant?: "inline" | "badge" | "block";
+    /** `inline`: which side it lines up with, the side of its message. */
+    align?: "start" | "end";
     onRetry?: (() => void) | undefined;
     onDetails?: (() => void) | undefined;
     /** A fixed server time instead of the clock, for pictures and tests. */
@@ -53,6 +55,7 @@
     nextRetryAt,
     problem,
     variant = "inline",
+    align = "start",
     onRetry,
     onDetails,
     now: fixedNow,
@@ -187,7 +190,7 @@
       {#if shortText !== undefined}<Text msg={shortText} role="label" tone="inherit" />{/if}
     </span>
   {:else}
-    <div class="inline" data-tone={tone} data-urgent={view.kind === "sending" && view.urgent ? "" : undefined} role="status">
+    <div class="inline" data-align={align} data-tone={tone} data-urgent={view.kind === "sending" && view.urgent ? "" : undefined} role="status">
       <span class="line">
         {#if view.kind === "sending"}
           <Spinner size="sm" />
@@ -230,7 +233,19 @@
   .inline {
     display: grid;
     gap: var(--wp-space-050);
+    justify-items: start;
+    max-inline-size: 22rem;
     color: var(--wp-sys-text-secondary);
+  }
+
+  .inline[data-align="end"] {
+    justify-items: end;
+    text-align: end;
+  }
+
+  .inline[data-align="end"] .line,
+  .inline[data-align="end"] .links {
+    justify-content: flex-end;
   }
 
   .line {
@@ -240,10 +255,12 @@
     align-items: center;
   }
 
+  /* The text buttons sit on the text's edge: their padding hangs outside. */
   .links {
     display: inline-flex;
     flex-wrap: wrap;
     gap: var(--wp-space-100);
+    margin-inline: calc(var(--wp-space-300) * -1);
   }
 
   [data-tone="pending"] {

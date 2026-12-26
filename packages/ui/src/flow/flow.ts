@@ -42,6 +42,6 @@ export const TAKEOVER_ICONS: Readonly<Record<TakeoverKind, IconName>> = {
   role: "ui.info",
   start: "ui.check",
   gameOver: "ui.success",
-  pause: "ui.info",
-  rest: "ui.info",
+  pause: "time.pause",
+  rest: "rest.moon",
 };

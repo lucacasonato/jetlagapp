@@ -6,9 +6,9 @@
   has a retry.
 -->
 <script lang="ts">
-  import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
+  import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
   import type { AttachmentItem } from "./feed.ts";
   import UploadProgress from "./UploadProgress.svelte";
@@ -45,12 +45,14 @@
         </span>
         {#if onRemove !== undefined}
           <span class="remove">
-            <IconButton
-              icon="ui.close"
-              variant="filled"
+            <Pressable
               label={{ key: "feed.attachments.remove", params: { name: messages.resolve(item.name) } }}
+              radius="md"
+              hitSlop="none"
               onPress={() => onRemove(item.id)}
-            />
+            >
+              <span class="remove-face"><span class="glyph"><Icon name="ui.close" size="sm" /></span></span>
+            </Pressable>
           </span>
         {/if}
       </li>
@@ -59,11 +61,17 @@
 {/if}
 
 <style>
+  /* Takes the width it is given and scrolls; its thumbnails never widen the
+     page. The gap is as wide as a remove target reaches past its corner, so
+     a target never lies over the next thumbnail. */
   .tray {
     display: flex;
-    gap: var(--wp-space-200);
+    box-sizing: border-box;
+    inline-size: 100%;
+    contain: inline-size;
+    gap: var(--wp-space-400);
     margin: 0;
-    padding: var(--wp-space-100) 0;
+    padding: calc(var(--wp-size-target-min) / 2) var(--wp-space-400) var(--wp-space-100) 0;
     overflow-x: auto;
     list-style: none;
   }
@@ -76,8 +84,10 @@
   .thumb {
     position: relative;
     display: block;
-    inline-size: 5rem;
-    block-size: 5rem;
+    /* Two targets high: a remove target at the corner and a retry button in
+       the middle never overlap. */
+    inline-size: calc(var(--wp-size-target-min) * 2 + var(--wp-space-200));
+    block-size: calc(var(--wp-size-target-min) * 2 + var(--wp-space-200));
     overflow: hidden;
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-sunken);
@@ -93,7 +103,8 @@
   .placeholder {
     display: grid;
     gap: var(--wp-space-050);
-    place-items: center;
+    place-content: center;
+    justify-items: center;
     inline-size: 100%;
     block-size: 100%;
     padding: var(--wp-space-100);
@@ -108,9 +119,45 @@
     justify-content: center;
   }
 
+  /* A small × disc centred on the corner, as in Messages. Its full-size
+     target reaches half a target above the corner and only the gap past it,
+     so it stays clear of the next thumbnail and of a retry button in the
+     middle. */
   .remove {
+    --disc: calc(var(--wp-size-icon-md) + var(--wp-space-050) * 2);
+    --reach: var(--wp-space-400);
     position: absolute;
-    inset-block-start: calc(var(--wp-space-200) * -1);
-    inset-inline-end: calc(var(--wp-space-200) * -1);
+    inset-block-start: calc(var(--wp-size-target-min) / -2);
+    inset-inline-end: calc(var(--reach) * -1);
+  }
+
+  .remove-face {
+    position: relative;
+    display: block;
+    inline-size: var(--wp-size-target-min);
+    block-size: var(--wp-size-target-min);
+    color: var(--wp-sys-text-inverse);
+  }
+
+  .remove-face::before,
+  .glyph {
+    position: absolute;
+    inset-block: calc((var(--wp-size-target-min) - var(--disc)) / 2);
+    inset-inline-start: calc(var(--wp-size-target-min) - var(--reach) - var(--disc) / 2);
+    inset-inline-end: calc(var(--reach) - var(--disc) / 2);
+  }
+
+  .remove-face::before {
+    box-sizing: border-box;
+    border: var(--wp-space-050) solid var(--wp-sys-surface-base);
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-surface-inverse);
+    content: "";
+  }
+
+  .glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 </style>

@@ -13,6 +13,7 @@
 -->
 <script lang="ts">
   import Button from "../actions/Button.svelte";
+  import IconButton from "../actions/IconButton.svelte";
   import MediaPicker from "../actions/MediaPicker.svelte";
   import Tag from "../display/Tag.svelte";
   import ProgressBar from "../display/ProgressBar.svelte";
@@ -99,13 +100,13 @@
   <div class="pickers">
     {#if canAdd}
       {#if sources.includes("camera")}
-        <MediaPicker label={{ key: "game.evidence.takePhoto" }} accept={["image"]} capture="environment" {multiple} {disabled} onPick={(files) => onPick(files, "camera")} />
+        <MediaPicker label={{ key: "game.evidence.takePhoto" }} accept={["image"]} capture="environment" icon="permission.camera" fullWidth {multiple} {disabled} onPick={(files) => onPick(files, "camera")} />
       {/if}
       {#if sources.includes("video")}
-        <MediaPicker label={{ key: "game.evidence.recordVideo" }} accept={["video"]} capture="environment" icon="evidence.video" {disabled} onPick={(files) => onPick(files, "video")} />
+        <MediaPicker label={{ key: "game.evidence.recordVideo" }} accept={["video"]} capture="environment" icon="evidence.video" fullWidth {disabled} onPick={(files) => onPick(files, "video")} />
       {/if}
       {#if sources.includes("library")}
-        <MediaPicker label={{ key: "game.evidence.choose" }} accept={sources.includes("video") ? ["image", "video"] : ["image"]} {multiple} variant="tertiary" {disabled} onPick={(files) => onPick(files, "library")} />
+        <MediaPicker label={{ key: "game.evidence.choose" }} accept={sources.includes("video") ? ["image", "video"] : ["image"]} {multiple} icon="feed.image" fullWidth {disabled} onPick={(files) => onPick(files, "library")} />
       {/if}
     {/if}
   </div>
@@ -124,11 +125,11 @@
             {/if}
           </span>
           <span class="meta">
-            <Tag
+            <span class="status"><Tag
               tone={item.upload === "failed" ? "danger" : item.upload === "submitted" ? "success" : item.upload === "queued" ? "warning" : "neutral"}
               icon={UPLOAD_ICONS[item.upload]}
               label={{ key: UPLOAD_KEYS[item.upload] }}
-            />
+            /></span>
             {#if item.upload === "uploading" && item.progress !== undefined}
               <ProgressBar
                 value={Math.round(item.progress * 100)}
@@ -137,13 +138,13 @@
                 thickness="thin"
               />
             {/if}
+            {#if item.upload === "failed" && onRetry !== undefined}
+              <span class="status"><Button label={{ key: "game.evidence.retry" }} variant="secondary" icon="feed.retry" onPress={() => onRetry(item.id)} /></span>
+            {/if}
           </span>
           <span class="item-actions">
-            {#if item.upload === "failed" && onRetry !== undefined}
-              <Button label={{ key: "game.evidence.retry" }} variant="secondary" onPress={() => onRetry(item.id)} />
-            {/if}
             {#if onRemove !== undefined && item.upload !== "submitted"}
-              <Button label={{ key: "game.evidence.remove", params: { alt: messages.resolve(item.alt) } }} variant="tertiary" onPress={() => onRemove(item.id)} />
+              <IconButton icon="feed.trash" label={{ key: "game.evidence.remove", params: { alt: messages.resolve(item.alt) } }} onPress={() => onRemove(item.id)} />
             {/if}
           </span>
         </li>
@@ -188,19 +189,25 @@
     list-style: none;
   }
 
+  /* The ways to add evidence side by side, equal; stacked when narrow. */
   .pickers {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: var(--wp-space-200);
   }
 
+  .pickers:empty {
+    display: none;
+  }
+
   .item {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: var(--wp-space-200) var(--wp-space-300);
+    gap: var(--wp-space-300);
     padding: var(--wp-space-200);
-    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-default);
+    padding-inline-end: var(--wp-space-100);
+    border: 1px solid var(--wp-sys-border-default);
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-raised);
   }
@@ -239,15 +246,18 @@
 
   .meta {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    gap: var(--wp-space-100);
-    min-inline-size: 8rem;
+    gap: var(--wp-space-200);
+    min-inline-size: 0;
+  }
+
+  .status {
+    display: flex;
   }
 
   .item-actions {
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     gap: var(--wp-space-100);
   }
 </style>

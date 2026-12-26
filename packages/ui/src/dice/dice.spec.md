@@ -13,11 +13,14 @@ They render a `result` and say where it came from.
 `rolling`, `noEffectOn`, `outcomes`, `onRoll`, `onEnter`, `disabled`,
 `disabledReason`.
 
-- Idle: a blank die, "Roll for me" (when `onRoll` is given) and "Enter a
-  physical roll" (when `onEnter` is given). The entry is six face buttons and
-  "Use this result".
-- Rolling: the die turns and says so. It never shows a number that is not the
-  result.
+- Idle: a 3D die resting turned between two faces on a felt tray, "Roll for me"
+  (when `onRoll` is given) and "Enter a physical roll" (when `onEnter` is
+  given). The entry is six face buttons drawn as pips and "Use this result".
+- Rolling: the die is thrown and tumbles (`motion.ts`, `DieMotion`), and the
+  text says "Rolling". On a result it slows onto that face over its last bounces
+  and rocks still; only then do the number and the announcement appear. It never
+  comes to rest on, writes or announces a number that is not the result. With
+  reduced motion it does not move and the result fades in.
 - Result: the pips of the face, the number, who rolled, "No effect" for a face
   in `noEffectOn` (Endless Tumble, Jammed Door), or the outcome text of the
   face.
@@ -28,7 +31,10 @@ They render a `result` and say where it came from.
 
 `label`, `result` (`heads`, `tails`), `source`, `flipping`, `called`, `onFlip`,
 `onEnter`. The same states. With `called` and a result it says whether the call
-was right (Curse of the Oracle). Heads and tails differ by word and by glyph.
+was right (Curse of the Oracle). Heads and tails differ by word and by a struck
+emblem (sun, moon). The brass coin is tossed towards the viewer, spins end over
+end with its reeded edge showing, falls onto the result, bounces once and
+wobbles flat (`CoinMotion`). With reduced motion the side fades in.
 
 ## What remains for `stable`
 
@@ -36,7 +42,6 @@ All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
 - Dice with more than six sides (the rules need none yet).
-- The tumble is a rotation. A tumble with the real face landing (motion) and the
-  roll haptic are not built.
+- The roll haptic is not built.
 - The Jammed Door and Gambler's Feet re-rolls (repeated rolls with a history)
   are a screen concern on top of this component.

@@ -210,7 +210,7 @@
         onPress={() => (attachOpen = true)}
       />
     {/if}
-    <div class="field">
+    <div class="field" data-recording={recording || undefined}>
       <div class="grow" data-value={value}>
       <textarea
         bind:value
@@ -346,14 +346,22 @@
     gap: var(--wp-space-100);
     align-items: flex-end;
     min-inline-size: 0;
-    padding-inline-start: var(--wp-space-300);
-    border-radius: var(--wp-radius-lg);
+    padding-inline-start: var(--wp-space-400);
+    border-radius: calc(var(--wp-size-target-min) / 2);
     background: var(--wp-sys-surface-raised);
     box-shadow: inset 0 0 0 var(--wp-border-frame-chip) var(--wp-sys-border-default);
   }
 
   .field:focus-within {
     box-shadow: inset 0 0 0 var(--wp-focus-width) var(--wp-sys-focus-ring);
+  }
+
+  /* While recording the recorder panel replaces the field: no outline for
+     the swollen mic to cross. */
+  .field[data-recording],
+  .field[data-recording]:focus-within {
+    background: transparent;
+    box-shadow: none;
   }
 
   /* The field grows with its text: a hidden copy of the text sizes the box. */

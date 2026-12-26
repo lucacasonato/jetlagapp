@@ -23,6 +23,8 @@ export const iconNames = [
   "category.thermometer",
   "dice.coin",
   "dice.die",
+  "dice.heads",
+  "dice.tails",
   "evidence.note",
   "evidence.video",
   "feed.arrowDown",
@@ -114,7 +116,9 @@ export const iconGroups = {
   ],
   "dice": [
     "dice.coin",
-    "dice.die"
+    "dice.die",
+    "dice.heads",
+    "dice.tails"
   ],
   "evidence": [
     "evidence.note",

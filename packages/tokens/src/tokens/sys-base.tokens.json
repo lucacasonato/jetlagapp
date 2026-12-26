@@ -79,6 +79,11 @@
         }
       },
       "text": {
+        "onOverlay": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Text and marks on the scrim (surface.overlay) or over pictures"
+        },
         "primary": {
           "$type": "color",
           "$value": "{wp.ref.ink.800}",

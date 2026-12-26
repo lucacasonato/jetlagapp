@@ -14,7 +14,7 @@
 <!-- Available, selected, disabled by a curse with its reason, disabled by the game size, and all asked. The visual baseline. -->
 <Story name="States">
   {#snippet template()}
-    <Grid columns={3} gap="300">
+    <Grid columns={3} gap="300" minColumn="tile">
       <QuestionCategoryTile category="matching" cost={{ draw: 3, keep: 1 }} remaining={22} total={22} onPress={() => {}} />
       <QuestionCategoryTile category="measuring" cost={{ draw: 3, keep: 1 }} remaining={14} total={16} selected onPress={() => {}} />
       <QuestionCategoryTile category="radar" cost={{ draw: 2, keep: 1 }} remaining={1} total={7} onPress={() => {}} />

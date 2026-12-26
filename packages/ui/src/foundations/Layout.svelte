@@ -11,6 +11,7 @@
     display: "block" | "stack" | "inline" | "grid";
     wrap?: boolean;
     columns?: number | undefined;
+    minColumn?: "card" | "tile" | undefined;
   }
 
   const {
@@ -25,6 +26,7 @@
     grow = false,
     wrap = false,
     columns,
+    minColumn,
     role,
     id,
     labelledby,
@@ -41,6 +43,7 @@
   data-display={display}
   data-align={align}
   data-justify={justify}
+  data-min-column={minColumn}
   style:--wp-layout-pi={spaceVar(paddingInline ?? padding)}
   style:--wp-layout-pb={spaceVar(paddingBlock ?? padding)}
   style:--wp-layout-gap={spaceVar(gap)}
@@ -89,6 +92,26 @@
     display: grid;
     grid-template-columns: repeat(var(--wp-layout-columns, 1), minmax(0, 1fr));
     gap: var(--wp-layout-gap, 0);
+  }
+
+  /* At most `columns` columns, each at least the minimum wide. */
+  [data-display="grid"][data-min-column] {
+    --wp-layout-share: calc(
+      (100% - (var(--wp-layout-columns, 1) - 1) * var(--wp-layout-gap, 0px)) /
+        var(--wp-layout-columns, 1)
+    );
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(var(--wp-layout-min), var(--wp-layout-share))), 1fr)
+    );
+  }
+
+  [data-min-column="card"] {
+    --wp-layout-min: 20rem;
+  }
+
+  [data-min-column="tile"] {
+    --wp-layout-min: 7rem;
   }
 
   [data-align="start"] {

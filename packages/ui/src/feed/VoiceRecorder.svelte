@@ -197,7 +197,7 @@
         radius="pill"
         pressed={rec.phase === "holding" || rec.phase === "starting"}
       >
-        <span class="mic-face"><Icon name="feed.mic" size="lg" /></span>
+        <span class="mic-face"><Icon name="feed.mic" size="md" /></span>
       </Pressable>
     </span>
   {/if}
@@ -255,13 +255,17 @@
     min-inline-size: var(--wp-size-target-min);
     min-block-size: var(--wp-size-target-min);
     border-radius: var(--wp-radius-pill);
-    background: var(--wp-accent-container);
-    color: var(--wp-on-accent-container);
+    color: var(--wp-sys-text-secondary);
+    transition:
+      transform var(--wp-motion-duration-fast) var(--wp-motion-easing-standard),
+      background-color var(--wp-motion-duration-fast);
   }
 
+  /* Held: the mic swells into a red disc under the finger. */
   .mic[data-held] .mic-face {
     background: var(--wp-sys-status-danger-fg);
     color: var(--wp-sys-surface-base);
+    transform: scale(1.3);
   }
 
   .panel {

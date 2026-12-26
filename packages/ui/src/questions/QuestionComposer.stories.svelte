@@ -37,7 +37,7 @@
 <!-- Draft, valid, blocked by a curse, queued offline and sending, with the "This question uses" block and a repeat cost. The visual baseline. -->
 <Story name="States">
   {#snippet template()}
-    <Grid columns={2} gap="400">
+    <Grid columns={2} gap="400" minColumn="card">
       <QuestionComposer
         question={storyRef("matching")}
         state="valid"
