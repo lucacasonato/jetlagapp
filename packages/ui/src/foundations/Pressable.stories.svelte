@@ -22,6 +22,20 @@
   {/snippet}
 </Story>
 
+<!-- The press removes the control while it has focus. The interaction tests check that this raises no error. -->
+<Story name="Removed on press">
+  {#snippet template()}
+    <PressableCounter label={fixtureMessages.action.ask} vanishes />
+  {/snippet}
+</Story>
+
+<!-- The press makes the control busy while the pointer is on it. The interaction tests check that its hover layer goes. -->
+<Story name="Busy on press">
+  {#snippet template()}
+    <PressableCounter label={fixtureMessages.action.ask} busies />
+  {/snippet}
+</Story>
+
 <!-- Every state. The visual baseline. -->
 <Story name="States">
   {#snippet template()}

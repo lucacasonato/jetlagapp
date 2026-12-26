@@ -416,3 +416,27 @@ test.describe("Tiles and parts", () => {
       .toHaveAttribute("aria-pressed", "true");
   });
 });
+
+test.describe("QuestionCategoryTile", () => {
+  test("the press and hover layers are gone after a click", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    for (const look of ["web", "ios", "android"] as const) {
+      await open(page, "questions-questioncatalog--default", { look });
+      const tile = page.getByRole("button", { name: /Matching\W+Draw/ });
+      await tile.click();
+      // The tile is selected (frame and aria-pressed), but not grey.
+      await expect(tile).toHaveAttribute("aria-pressed", "true");
+      await page.mouse.move(2, 2);
+      await expect(tile).not.toHaveAttribute("data-held", "true");
+      await expect
+        .poll(() =>
+          tile.evaluate((el) =>
+            Number(
+              getComputedStyle(el.querySelector(".wp-state-overlay")!).opacity,
+            )
+          )
+        )
+        .toBe(0);
+    }
+  });
+});

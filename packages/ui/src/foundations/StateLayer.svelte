@@ -48,7 +48,6 @@
   }
 
   let layer = $state<HTMLSpanElement>();
-  let view = $state<StateLayerView>({ hover: false, press: false, focus: false });
   let ripples = $state<Ripple[]>([]);
   let nextId = 0;
 
@@ -66,13 +65,25 @@
 
   let controller: StateLayerController | undefined;
 
+  // The controller reports from event handlers, and from focus events that
+  // the browser fires while Svelte removes a focused host. Writing `$state`
+  // there throws `state_unsafe_mutation`, so the layer's attributes are set
+  // directly. The controller already leaves out what an inert host must not
+  // show.
+  function show(next: StateLayerView): void {
+    if (layer === undefined) return;
+    layer.toggleAttribute("data-hover", next.hover);
+    layer.toggleAttribute("data-press", next.press);
+    layer.toggleAttribute("data-focus", next.focus);
+  }
+
   $effect(() => {
     const host = layer?.parentElement;
     if (host === null || host === undefined) return;
     const created = createStateLayer(
       host,
       {
-        view: (next) => (view = next),
+        view: show,
         ripple: (geometry): RippleHandle => {
           const item: Ripple = {
             ...geometry,
@@ -103,6 +114,11 @@
 
   $effect(() => {
     controller?.update(options);
+    // An inert host (disabled or busy) shows nothing, also when it was
+    // hovered or focused at the moment it became inert.
+    if (options.inert === true) {
+      show({ hover: false, press: false, focus: false });
+    }
   });
 
   function ended(item: Ripple, event: AnimationEvent): void {
@@ -119,9 +135,6 @@
   class="layer wp-state-layer"
   bind:this={layer}
   aria-hidden="true"
-  data-hover={view.hover && !inert || undefined}
-  data-press={view.press && !inert || undefined}
-  data-focus={view.focus && !inert || undefined}
   data-selected={selected === true && !inert || undefined}
   data-ripple={(ripple ?? look === "android") || undefined}
 >
@@ -152,24 +165,26 @@
     pointer-events: none;
   }
 
+  /* Hover, press and focus are set from script (see `show`), so the
+     selectors are global to stay out of Svelte's unused-selector check. */
   .layer[data-selected] {
     --wp-layer-selected: var(--wp-state-selected, 0.16);
   }
 
-  .layer[data-focus] {
+  .layer:global([data-focus]) {
     --wp-layer-focus: var(--wp-state-focus, 0.1);
   }
 
-  .layer[data-hover] {
+  .layer:global([data-hover]) {
     --wp-layer-hover: var(--wp-state-hover, 0.08);
   }
 
-  .layer[data-press] {
+  .layer:global([data-press]) {
     --wp-layer-press: var(--wp-state-press, 0.12);
   }
 
   /* The ripple is the press on Android, so the overlay stays at hover level. */
-  .layer[data-press][data-ripple] {
+  .layer:global([data-press])[data-ripple] {
     --wp-layer-press: var(--wp-state-hover, 0.08);
   }
 

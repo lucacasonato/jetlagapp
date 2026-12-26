@@ -91,6 +91,8 @@
     min-inline-size: 0;
     overflow: hidden;
     container-type: inline-size;
+    /* A selected tile shows its frame, not a grey layer. */
+    --wp-state-selected: 0;
   }
 
   .tile[data-selected] {

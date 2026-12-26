@@ -254,3 +254,68 @@ test("the state layer fills the drawn shape of a host", async ({ page }) => {
   });
   expect(layer).toEqual(h);
 });
+
+// A control that is removed while it has focus: the focus event fires while
+// Svelte tears the block down, and the state layer must not write state then.
+test("removing a focused pressable raises no error", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  for (const look of ["ios", "android", "web"] as const) {
+    await open(page, "foundations-pressable--removed-on-press", { look });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    await button.focus();
+    await button.press("Enter");
+    await expect(button).toHaveCount(0);
+    await expect(page.getByTestId("count")).toContainText("1");
+  }
+  expect(errors).toEqual([]);
+});
+
+test("a control that turns busy under the pointer loses its hover layer", async ({ page }) => {
+  for (const look of ["web", "android"] as const) {
+    await open(page, "foundations-pressable--busy-on-press", { look });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 20);
+    await expect.poll(() => overlay(button)).toBeGreaterThan(0);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect.poll(() => overlay(button)).toBe(0);
+    await expect(button.locator(".wp-state-layer")).not.toHaveAttribute(
+      "data-hover",
+    );
+  }
+});
+
+test("hover and held press paint the layer, the Android press stays at hover level", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const look of ["web", "android", "ios"] as const) {
+    await open(page, "foundations-pressable--default", { look });
+    const button = page.getByRole("button", { name: "Ask a question" });
+    const box = (await button.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 20);
+    const layer = button.locator(".wp-state-layer");
+    if (look === "ios") {
+      await expect(layer).not.toHaveAttribute("data-hover");
+    } else {
+      await expect(layer).toHaveAttribute("data-hover", "");
+      await expect.poll(() => overlay(button)).toBeCloseTo(0.08, 2);
+    }
+    await page.mouse.down();
+    if (look !== "ios") await expect(layer).toHaveAttribute("data-press", "");
+    if (look === "web") {
+      await expect.poll(() => overlay(button)).toBeCloseTo(0.12, 2);
+    }
+    if (look === "android") {
+      await expect.poll(() => overlay(button)).toBeCloseTo(0.08, 2);
+    }
+    if (look === "ios") {
+      await expect(button).toHaveAttribute("data-held", "true");
+    }
+    await page.mouse.up();
+  }
+});
