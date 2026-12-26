@@ -94,6 +94,45 @@ SYMBOLS_ENDPOINT=… SYMBOLS_BUCKET=… SYMBOLS_ACCESS_KEY_ID=… SYMBOLS_SECRET
   pnpm --filter @jetlag/web run build:release
 ```
 
+## Service worker (CLI-05)
+
+`src/service-worker.ts` is bundled by SvelteKit to `build/service-worker.js`;
+the logic is in `src/worker/` (tested with fakes) and `src/lib/packs/`. The page
+registers it itself (`lib/controllers/web-shell.ts`, production builds only,
+never in a shell), so there is no inline registration script.
+
+- **Shell.** One cache per build (`jl-shell-<version>`), filled completely at
+  install from the build manifest plus `config.json`. A failed file fails the
+  install and the old build stays. Any route answers with the cached
+  `index.html`, so a deep link starts offline. The api, `/.well-known/` and
+  `_app/version.json` are never touched. `config.json` is read from the network
+  first; a different `bundleId` than the installed one makes the worker look for
+  its new script at once.
+- **Update.** A new worker waits. The page swaps it in (`jetlag.skip-waiting`,
+  then reload) when `canApply` allows, today outside `/games/`; otherwise the
+  browser swaps at the next cold start. A page that stays open checks every 30
+  minutes, and when it comes back to the front or online.
+- **Push.** The worker shows `title` and `body` of the server's payload and
+  reads only `tag`, `requireInteraction` and the ids `route`, `gameId`,
+  `subject`, `notification`. Images, icons, actions and other fields are
+  dropped; an unreadable payload shows the generic catalog text. A tap focuses
+  an open window and posts the route to it (the bridge's `push.tap`, handled in
+  `AppRoot`), or opens a new window at the route.
+- **Packs.** `bridge.packs` on the web (`lib/packs/`) downloads into OPFS,
+  verified per 8 MiB chunk and resumable (`seek()` then `write()`, no rename,
+  SPK-S2). The worker answers `GET /_packs/<mapVersionId>/<file>` from OPFS with
+  Range support, so `packSource` and GL JS work as in the shells. `baseUrl`
+  fails until the worker controls the page, and `packSource` then falls back to
+  the network.
+
+`tools/e2e/web/service-worker.spec.ts` covers install, offline start, update,
+push (Chromium, DevTools protocol) and packs in Chromium, Firefox and WebKit:
+
+```sh
+pnpm --filter @jetlag/web build && PORT=4990 node apps/web/scripts/serve.ts &
+E2E_WEB_URL=http://localhost:4990 pnpm --filter @jetlag/e2e exec playwright test web/service-worker.spec.ts
+```
+
 ## Deploy the preview (Railway Website, PLAT-05)
 
 Not done by this task: nothing in Railway was changed. To create the `web`

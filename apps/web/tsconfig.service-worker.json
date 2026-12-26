@@ -1,0 +1,9 @@
+{
+  "extends": ["../../tsconfig.base.json", "$app/tsconfig/service-worker"],
+  "compilerOptions": {
+    "lib": ["ES2024", "ESNext.Temporal", "WebWorker"],
+    "allowJs": false,
+    "checkJs": false
+  },
+  "include": ["src/service-worker.ts"]
+}

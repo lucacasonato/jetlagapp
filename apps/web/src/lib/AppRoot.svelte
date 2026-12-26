@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
+  import { tapRoute } from "@jetlag/client";
   import {
     Announcer,
     ClockProvider,
@@ -52,6 +53,17 @@
         offset = app.http.serverClock.offset();
       }),
     ];
+    // A tapped notification opens its route (03 §1.4, §7.1). On the web the
+    // service worker reports taps when a window is already open; a closed app
+    // is opened at the route instead.
+    // TODO(SCR-16): taps while signed out, and per-notification screens.
+    if (app.bridge.capabilities.has("push.events.v1")) {
+      const tap = app.bridge.push.addListener("tap", (event) => {
+        const route = tapRoute(event);
+        if (route !== null) void goto(route);
+      });
+      stops.push(() => tap.remove());
+    }
     // The offset the time components add to the device clock. A failure leaves
     // it at zero, and the connection state shows why.
     void app.http.syncClock().catch(() => {});

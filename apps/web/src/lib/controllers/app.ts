@@ -27,6 +27,7 @@ import type { ErrorReporter } from "@jetlag/client/errors";
 import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
 import { pickLocale } from "../messages.ts";
 import { ConnectionExpectation } from "./expectation.ts";
+import { createWebShell, type WebShell } from "./web-shell.ts";
 import { createReporter } from "./errors.ts";
 import { fetchedStations, type StationSource } from "./stations.ts";
 import { reportProbe } from "./probe.ts";
@@ -57,6 +58,8 @@ export interface App {
   readonly chrome: Chrome;
   readonly locale: string;
   readonly bridge: JetlagBridge;
+  /** The service worker's side of the page. `undefined` in the shells. */
+  readonly shell: WebShell["updater"];
   readonly http: HttpClient;
   readonly connectivity: Connectivity;
   readonly durable: Durable;
@@ -119,6 +122,7 @@ async function build(): Promise<App> {
   const locale = pickLocale(navigator.languages ?? [navigator.language]);
 
   let bridge: JetlagBridge;
+  let shell: WebShell["updater"];
   if (native) {
     const started = await startNative({
       manifestUrl: `${base}/v1/app/bundle`,
@@ -129,7 +133,19 @@ async function build(): Promise<App> {
     if (started.bridge === null) throw started.boot;
     bridge = started.bridge;
   } else {
-    bridge = createWebBridge();
+    const web = createWebShell({
+      navigator,
+      document,
+      window,
+      location,
+      fetch: (input, init) => fetch(input, init),
+      crypto,
+      now: () => performance.now(),
+      setInterval: (callback, ms) => setInterval(callback, ms),
+      production: import.meta.env.PROD,
+    });
+    shell = web.updater;
+    bridge = createWebBridge({ modules: web.modules });
   }
   const hello: BridgeHello = await bridge.hello();
 
@@ -247,6 +263,7 @@ async function build(): Promise<App> {
     chrome,
     locale,
     bridge,
+    shell,
     http,
     connectivity,
     durable,
