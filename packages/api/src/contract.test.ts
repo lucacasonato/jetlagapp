@@ -201,3 +201,22 @@ test("problem type URIs join base and slug", () => {
     "https://x.test/problems/validation",
   );
 });
+
+test("writes on a game keep their own answers or none, never the shared store", () => {
+  const stored = listRoutes(contract)
+    .filter((r) =>
+      r.policy?.kind === "game" || r.policy?.kind === "scopedToken"
+    )
+    .filter((r) => !["GET", "HEAD", "OPTIONS"].includes(r.method))
+    .filter((r) => {
+      const meta = r.procedure["~orpc"].meta as {
+        ownIdempotency?: boolean;
+        noIdempotency?: boolean;
+        secretOutput?: boolean;
+      };
+      return meta.ownIdempotency !== true && meta.noIdempotency !== true &&
+        meta.secretOutput !== true;
+    })
+    .map((r) => `${r.method} ${r.httpPath}`);
+  expect(stored).toEqual([]);
+});

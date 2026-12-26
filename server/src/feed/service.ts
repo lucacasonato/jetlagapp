@@ -226,17 +226,20 @@ export class FeedService {
     userId: string,
     gameId: string,
     intent: FeedIntent,
+    onReplay?: () => void,
   ): Promise<{ receivedAt: Temporal.Instant; result: SubmitResult }> {
     const { game, member } = await this.#open(userId, gameId);
-    const receivedAt = this.#o.clock.now();
     const result = await game.submit({
       intent,
       userId,
       actor: member.id,
-      receivedAt,
+      receivedAt: this.#o.clock.now(),
     });
+    if (result.replayed) onReplay?.();
     if (!result.ok) throw problemOfRejection(result.error);
-    return { receivedAt, result };
+    // The game's own record answers a retry: the first receipt time, and the
+    // first rejection, whatever the clock says now.
+    return { receivedAt: result.receivedAt, result };
   }
 
   /** Checks the files of a media or voice message and turns them into refs. */
@@ -278,12 +281,14 @@ export class FeedService {
       mentions?: readonly string[] | undefined;
       overrideSoftBlock?: boolean | undefined;
     },
+    onReplay?: () => void,
   ): Promise<Receipt> {
     const messageId = `msg_${key}` as MessageId;
     const { state } = await this.#open(userId, gameId);
     // A retry of a message that went through, after the answer was lost.
     const known = state.feed.messages[messageId];
     if (known !== undefined) {
+      onReplay?.();
       return { messageId, receivedAt: known.at };
     }
 
@@ -343,7 +348,7 @@ export class FeedService {
           ? { overrideSoftBlock: true }
           : {}),
       },
-    });
+    }, onReplay);
 
     // The message is in the log. Now the files are spent, and the ones the
     // worker already finished tell the members so.
@@ -360,12 +365,13 @@ export class FeedService {
     key: string,
     messageId: string,
     text: string,
+    onReplay?: () => void,
   ): Promise<Receipt> {
     const { receivedAt } = await this.#submit(userId, gameId, {
       type: "EditMessage",
       intentId: key,
       payload: { messageId: messageId as MessageId, text },
-    });
+    }, onReplay);
     return { messageId, receivedAt };
   }
 
@@ -374,12 +380,13 @@ export class FeedService {
     gameId: string,
     key: string,
     messageId: string,
+    onReplay?: () => void,
   ): Promise<Receipt> {
     const { receivedAt } = await this.#submit(userId, gameId, {
       type: "DeleteMessage",
       intentId: key,
       payload: { messageId: messageId as MessageId },
-    });
+    }, onReplay);
     return { messageId, receivedAt };
   }
 
@@ -390,12 +397,13 @@ export class FeedService {
     messageId: string,
     emoji: string,
     active: boolean,
+    onReplay?: () => void,
   ): Promise<Receipt> {
     const { receivedAt } = await this.#submit(userId, gameId, {
       type: active ? "AddReaction" : "RemoveReaction",
       intentId: key,
       payload: { messageId: messageId as MessageId, emoji },
-    });
+    }, onReplay);
     return { messageId, receivedAt };
   }
 
@@ -405,12 +413,13 @@ export class FeedService {
     key: string,
     channel: string,
     upTo: string,
+    onReplay?: () => void,
   ): Promise<Receipt> {
     const { receivedAt } = await this.#submit(userId, gameId, {
       type: "MarkChannelRead",
       intentId: key,
       payload: { channel: channel as FeedChannel, upTo: upTo as MessageId },
-    });
+    }, onReplay);
     return { messageId: upTo, receivedAt };
   }
 
@@ -419,12 +428,13 @@ export class FeedService {
     gameId: string,
     key: string,
     messageId: string,
+    onReplay?: () => void,
   ): Promise<Receipt> {
     const { receivedAt } = await this.#submit(userId, gameId, {
       type: "MarkVoicePlayed",
       intentId: key,
       payload: { messageId: messageId as MessageId },
-    });
+    }, onReplay);
     return { messageId, receivedAt };
   }
 

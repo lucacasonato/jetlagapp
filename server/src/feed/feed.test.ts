@@ -107,6 +107,88 @@ Deno.test("a retry with the same Idempotency-Key posts once", async () => {
   await h.stop();
 });
 
+Deno.test("feed writes answer a repeated key from the game's own record", async () => {
+  const h = await game();
+  const base = `/v1/games/${GAME}/feed`;
+  const events = () =>
+    (h.storage.main.prepare("SELECT count(*) AS n FROM game_events").get() as {
+      n: number;
+    }).n;
+  // Sends the write, waits a minute, sends it again: the same answer, marked
+  // as a repeat, with the first receipt time and no new events.
+  const twice = async (
+    name: string,
+    method: string,
+    path: string,
+    body?: unknown,
+  ) => {
+    const key = h.nextKey();
+    const first = await h.send(name, method, path, key, body);
+    assertEquals(first.status, 200, first.text);
+    assertEquals(first.replayed, false);
+    const before = events();
+    h.sim.advance(Temporal.Duration.from({ minutes: 1 }));
+    const again = await h.send(name, method, path, key, body);
+    assertEquals(again.status, 200, again.text);
+    assertEquals(again.replayed, true, path);
+    assertEquals(again.body, first.body);
+    assertEquals(events(), before);
+    return first.body;
+  };
+
+  const posted = await twice("cy", "POST", `${base}/messages`, {
+    channel: "everyone",
+    body: { kind: "text", text: "once" },
+  });
+  const message = `${base}/messages/${posted.messageId}`;
+  await twice("cy", "PATCH", message, { text: "twice" });
+  await twice("di", "PUT", `${message}/reaction`, {
+    emoji: "🔥",
+    active: true,
+  });
+  await twice("di", "POST", `${base}/read`, {
+    channel: "everyone",
+    upTo: posted.messageId,
+  });
+  const file = h.mediaFor("cy");
+  h.storage.main.prepare(
+    "UPDATE media_objects SET mime = 'audio/mp4' WHERE id = ?",
+  ).run(file);
+  const voice = await post(h, "cy", "everyone", {
+    kind: "voice",
+    mediaId: file,
+    duration: "PT12S",
+  });
+  await twice(
+    "di",
+    "POST",
+    `${base}/messages/${voice.body.messageId}/played`,
+  );
+  await twice("cy", "DELETE", message);
+  assertEquals((await h.history("di", "everyone")).length, 2);
+
+  // A refusal is repeated too, even when the clock has moved past what
+  // would make it succeed or fail.
+  const late = h.nextKey();
+  const fresh = await h.say("cy", "everyone", "late");
+  h.sim.advance(Temporal.Duration.from({ minutes: 6 }));
+  const path = `${base}/messages/${fresh}`;
+  const refused = await h.send("cy", "PATCH", path, late, { text: "x" });
+  assertEquals(code(refused), "feed.edit_window_over");
+  const refusedAgain = await h.send("cy", "PATCH", path, late, { text: "x" });
+  assertEquals(refusedAgain.status, refused.status);
+  // The request id belongs to each request, the rest is the first answer.
+  assertEquals(
+    { ...refusedAgain.body, requestId: null },
+    { ...refused.body, requestId: null },
+  );
+  assertEquals(refusedAgain.replayed, true);
+
+  // The shared store never held any of it.
+  assertEquals(h.idempotency.size, 0);
+  await h.stop();
+});
+
 Deno.test("hider-team chat never reaches seekers, spectators or their history", async () => {
   const h = await game();
   const sockets = {

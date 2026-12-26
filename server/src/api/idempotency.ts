@@ -20,16 +20,16 @@ export interface BeginInput {
   /** Hash of method, path and body. */
   fingerprint: string;
   now: Temporal.Instant;
-  /** `null` keeps the result for good (game intents, 05 §4.3). */
-  expiresAt: Temporal.Instant | null;
+  /** Every result goes after this. Nothing is kept for good. */
+  expiresAt: Temporal.Instant;
   /** A reservation that was never completed is free again after this. */
   pendingUntil: Temporal.Instant;
 }
 
 /**
  * Remembers results by `(scope, key)` so a retry gets the first answer.
- * `SqliteIdempotencyStore` is the durable one; game intents also keep their
- * own record in `intent_results`.
+ * `SqliteIdempotencyStore` is the durable one. Routes on a game (intents, feed
+ * writes) keep their own record in `intent_results` and skip it.
  */
 export interface IdempotencyStore {
   begin(input: BeginInput): Promise<BeginResult>;
@@ -40,7 +40,7 @@ export interface IdempotencyStore {
 
 interface Entry {
   fingerprint: string;
-  expiresAt: Temporal.Instant | null;
+  expiresAt: Temporal.Instant;
   pendingUntil: Temporal.Instant;
   result: StoredResult | null;
 }
@@ -53,8 +53,7 @@ export class MemoryIdempotencyStore implements IdempotencyStore {
     const id = `${input.scope}\n${input.key}`;
     const entry = this.#entries.get(id);
     if (entry !== undefined) {
-      const expired = entry.expiresAt !== null &&
-        Temporal.Instant.compare(entry.expiresAt, input.now) <= 0;
+      const expired = Temporal.Instant.compare(entry.expiresAt, input.now) <= 0;
       const abandoned = entry.result === null &&
         Temporal.Instant.compare(entry.pendingUntil, input.now) <= 0;
       if (!expired && !abandoned) {
