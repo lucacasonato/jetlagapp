@@ -236,7 +236,7 @@ async function build(): Promise<App> {
     api: http.api,
     adopt: (wire) => http.auth.adopt(wire),
     signOut: () => http.signOut(),
-    passkeys: passkeysFor(bridge),
+    passkeys: passkeysFor(bridge, native),
     social: socialFor(
       bridge,
       webSocial({

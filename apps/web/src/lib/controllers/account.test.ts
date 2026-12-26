@@ -1,3 +1,4 @@
+import { BridgeError } from "@jetlag/bridge";
 import type { Api } from "@jetlag/client";
 import { WebAuthnError } from "@simplewebauthn/browser";
 import { expect, test, vi } from "vitest";
@@ -91,4 +92,17 @@ test("a closed or timed out ceremony is a cancel, anything else an error", () =>
   expect(classifyCeremonyError(new Error("boom")).kind).toBe("error");
   const failure = new PasskeyFailure("unsupported");
   expect(classifyCeremonyError(failure)).toBe(failure);
+});
+
+test("a bridge error maps like the browser's", () => {
+  expect(
+    classifyCeremonyError(new BridgeError("cancelled", "passkey cancelled"))
+      .kind,
+  ).toBe("cancelled");
+  expect(
+    classifyCeremonyError(new BridgeError("unsupported", "no")).kind,
+  ).toBe("unsupported");
+  expect(
+    classifyCeremonyError(new BridgeError("failed", "x")).kind,
+  ).toBe("error");
 });

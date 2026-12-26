@@ -4,7 +4,7 @@
 // it for a refresh token that it needs to revoke on account deletion.
 //
 // - The shells: `bridge.auth.signInWithApple` and `signInWithGoogle`.
-//   TODO(NAT-06): no shell reports `auth.apple.v1` or `auth.google.v1` yet.
+//   NAT-06 provides them; the web bridge reports neither capability.
 // - The dev issuer (local and staging): a full-page trip to its account
 //   chooser, which comes back to `/auth/social/callback` with the token in the
 //   URL fragment.

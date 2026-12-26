@@ -2,10 +2,12 @@
 // WebAuthn options as JSON and takes the authenticator's answer as JSON, so
 // the page and the native shells differ only in who runs the ceremony.
 //
-// TODO(NAT-06): in the shells `bridge.auth.passkeyCreate` and `passkeyGet`
-// run the platform sheets. `bridgePasskeys` below is the seam: it is used when
-// the shell reports the `auth.passkey.v1` capability, which no shell does yet.
-import type { JetlagBridge } from "@jetlag/bridge";
+// In the shells `bridge.auth.passkeyCreate` and `passkeyGet` run the platform
+// sheets (NAT-06). On the web the bridge wraps the same browser API, but the
+// page uses SimpleWebAuthn directly: it also does the autofill (conditional)
+// sign-in on the email field, which the bridge's `passkeyGet` cannot wait for
+// as one call.
+import { BridgeError, type JetlagBridge } from "@jetlag/bridge";
 import {
   browserSupportsWebAuthn,
   browserSupportsWebAuthnAutofill,
@@ -46,6 +48,15 @@ export interface Passkeys {
 /** A thrown value of a ceremony as one of our failure kinds. */
 export function classifyCeremonyError(error: unknown): PasskeyFailure {
   if (error instanceof PasskeyFailure) return error;
+  if (error instanceof BridgeError) {
+    if (error.code === "cancelled") {
+      return new PasskeyFailure("cancelled", error);
+    }
+    if (error.code === "unsupported") {
+      return new PasskeyFailure("unsupported", error);
+    }
+    return new PasskeyFailure("error", error);
+  }
   if (error instanceof WebAuthnError) {
     if (error.code === "ERROR_CEREMONY_ABORTED") {
       return new PasskeyFailure("cancelled", error);
@@ -96,7 +107,7 @@ export const webPasskeys: Passkeys = {
   cancel: () => WebAuthnAbortService.cancelCeremony(),
 };
 
-/** The shell's passkey sheets, once NAT-06 provides them. */
+/** The shell's passkey sheets. */
 export function bridgePasskeys(bridge: JetlagBridge): Passkeys {
   const run = async <T>(call: () => Promise<T>): Promise<T> => {
     try {
@@ -114,9 +125,9 @@ export function bridgePasskeys(bridge: JetlagBridge): Passkeys {
   };
 }
 
-/** The shell's sheets when it has them, the browser's otherwise. */
-export function passkeysFor(bridge: JetlagBridge): Passkeys {
-  return bridge.capabilities.has("auth.passkey.v1")
+/** The shell's sheets in a shell that has them, the browser's otherwise. */
+export function passkeysFor(bridge: JetlagBridge, native: boolean): Passkeys {
+  return native && bridge.capabilities.has("auth.passkey.v1")
     ? bridgePasskeys(bridge)
     : webPasskeys;
 }
