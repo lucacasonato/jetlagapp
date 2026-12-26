@@ -14,7 +14,7 @@
   `decorative` hides it where the name is written next to it.
 - The ring is solid for seekers and dashed for the hider, so the two differ
   without colour. Presence is a dot whose shape changes (filled, half, hollow).
-- Team colour rings are not built: there are no team colour tokens yet.
+- Team colour rings are not built (the `sys.team.N.solid` tokens exist).
 
 ## Badge
 

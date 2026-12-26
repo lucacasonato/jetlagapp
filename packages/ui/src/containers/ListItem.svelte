@@ -244,7 +244,8 @@
     pointer-events: none;
   }
 
-  .item[data-look="android"] + :global(.item)::after {
+  /* Both ends stop at the row's content inset, on iOS and Android. */
+  .item:not([data-look="web"]) + :global(.item)::after {
     inset-inline-end: var(--wp-space-400);
   }
 

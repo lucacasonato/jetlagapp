@@ -40,6 +40,9 @@ add("border.default", SURFACES, LARGE, "WCAG 1.4.11");
 add("border.strong", ["surface.base", "surface.raised"], LARGE, "WCAG 1.4.11");
 add("focus.ring", ["surface.base", "surface.raised"], LARGE, "WCAG 1.4.11");
 add("brand.onHighlight", ["brand.highlight"], TEXT);
+for (const slot of [1, 2, 3, 4, 5, 6]) {
+  add(`team.${slot}.solid`, SURFACES, LARGE, "marks and swatches (1.4.11)");
+}
 
 for (const role of ["hider", "seeker", "neutral"]) {
   const p = `role.${role}`;

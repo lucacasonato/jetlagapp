@@ -34,8 +34,8 @@ outside a game. Visible short ("¼ mi"), spoken long ("a quarter mile").
 ## TeamBadge, PlayerAvatarStack, PlayerRow
 
 - `TeamBadge`: `name`, `slot`, `memberCount`, `role` (`hiding`, `seeking`,
-  `spectating`), `size`. There are no team colour tokens yet: the six slots have
-  six mark shapes, and the side is a dashed frame (hiding) or a solid one
+  `spectating`), `size`. The six slots have six mark shapes and six team colours
+  (`sys.team.N.solid`), and the side is a dashed frame (hiding) or a solid one
   (seeking) plus the word. One sentence names it.
 - `PlayerAvatarStack`: `players`, `max`, `size`, `team`. Overflow is "+N". One
   image named "Team Blue: Ana, Ben and 2 more" (locale list format).
@@ -61,8 +61,7 @@ Region named "You are hiding. Seeking. Run 3 of 6."
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
-- Team colour tokens (04 §2.2) to replace the mark-only identity in `TeamBadge`
-  and the avatar ring.
+- Team colour on the avatar ring (the tokens exist: `sys.team.N.solid`).
 - `SizePill`: artwork check against the printed pill (TC O3).
 - `RoleBanner`: wiring of phase changes to announcements in SCR-07a, and a
   privacy review of what a spectator sees.

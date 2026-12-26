@@ -1,5 +1,5 @@
 <!--
-  The mark of a team slot: six shapes, drawn with the current colour. Internal
+  The mark of a team slot: six shapes, each in the slot's team colour. Internal
   to the team components. Decoration: the name is always written next to it.
 -->
 <script lang="ts">
@@ -12,7 +12,7 @@
   const { slot }: Props = $props();
 </script>
 
-<svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+<svg class="mark" data-slot={slot} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
   {#if slot === "team.1"}
     <circle cx="12" cy="12" r="8" />
   {:else if slot === "team.2"}
@@ -32,9 +32,30 @@
   .mark {
     inline-size: var(--wp-size-icon-md);
     block-size: var(--wp-size-icon-md);
+    color: var(--wp-sys-team-1-solid);
     fill: currentColor;
     stroke: currentColor;
     stroke-width: 1;
     stroke-linejoin: round;
+  }
+
+  .mark[data-slot="team.2"] {
+    color: var(--wp-sys-team-2-solid);
+  }
+
+  .mark[data-slot="team.3"] {
+    color: var(--wp-sys-team-3-solid);
+  }
+
+  .mark[data-slot="team.4"] {
+    color: var(--wp-sys-team-4-solid);
+  }
+
+  .mark[data-slot="team.5"] {
+    color: var(--wp-sys-team-5-solid);
+  }
+
+  .mark[data-slot="team.6"] {
+    color: var(--wp-sys-team-6-solid);
   }
 </style>
