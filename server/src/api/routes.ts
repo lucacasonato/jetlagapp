@@ -616,6 +616,10 @@ export const router = os.router({
         const { games, id } = gamesAdminOf(context);
         return gameRefusals(() => games.geo(id, input.gameId));
       }),
+      endLoad: os.admin.games.endLoad.handler(({ context, input }) => {
+        const { games, id } = gamesAdminOf(context);
+        return gameRefusals(() => games.endLoad(id, input));
+      }),
     },
     // TODO(CLI-01): the `/admin/errors` page (list, resolved sample stack,
     // "resolved in release X" marker). There is no web app or admin area yet,

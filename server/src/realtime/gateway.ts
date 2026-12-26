@@ -126,6 +126,11 @@ export class RealtimeGateway {
   readonly #o: GatewayOptions;
   readonly #conns = new Set<Connection>();
   readonly #byDevice = new Map<string, Set<Connection>>();
+  /**
+   * The sockets that hold a subscription to a game. The location fan-out reads
+   * this instead of visiting every socket. A game with no sockets has no entry.
+   */
+  readonly #byGame = new Map<string, Set<Connection>>();
   #draining = false;
   /** Encoded `ev` frames, shared by every socket of one game that gets the entry. */
   readonly frames: WeakMap<FeedEntry, string> = new WeakMap();
@@ -233,7 +238,9 @@ export class RealtimeGateway {
     gameId: string,
     byView: Partial<Record<View, readonly LocItem[]>>,
   ): void {
-    for (const conn of this.#conns) conn.queueLocations(gameId, byView);
+    const sockets = this.#byGame.get(gameId);
+    if (sockets === undefined) return;
+    for (const conn of sockets) conn.queueLocations(gameId, byView);
   }
 
   /**
@@ -242,7 +249,19 @@ export class RealtimeGateway {
    * queued under the old rules is never sent under the new ones.
    */
   clearLocations(gameId: string): void {
-    for (const conn of this.#conns) conn.clearLocations(gameId);
+    const sockets = this.#byGame.get(gameId);
+    if (sockets === undefined) return;
+    for (const conn of sockets) conn.clearLocations(gameId);
+  }
+
+  /** How many sockets hold a subscription to the game. */
+  subscribers(gameId: string): number {
+    return this.#byGame.get(gameId)?.size ?? 0;
+  }
+
+  /** How many games have a subscribed socket. */
+  get subscribedGames(): number {
+    return this.#byGame.size;
   }
 
   /**
@@ -268,6 +287,24 @@ export class RealtimeGateway {
       this.#byDevice.set(session.deviceId, set);
     }
     set.add(conn);
+  }
+
+  /** Called by connections when they hold a subscription to `gameId`. */
+  watch(gameId: string, conn: Connection): void {
+    let set = this.#byGame.get(gameId);
+    if (set === undefined) {
+      set = new Set();
+      this.#byGame.set(gameId, set);
+    }
+    set.add(conn);
+  }
+
+  /** Called by connections when their subscription to `gameId` is gone. */
+  unwatch(gameId: string, conn: Connection): void {
+    const set = this.#byGame.get(gameId);
+    if (set === undefined) return;
+    set.delete(conn);
+    if (set.size === 0) this.#byGame.delete(gameId);
   }
 
   /** Called by connections. */
@@ -365,7 +402,10 @@ export class Connection {
     this.#heartbeatTimer?.();
     this.#reauthTimer?.();
     this.#expiryTimer?.();
-    for (const sub of this.#subs.values()) this.#endSub(sub);
+    for (const [gameId, sub] of this.#subs) {
+      this.#endSub(sub);
+      this.#gw.unwatch(gameId, this);
+    }
     this.#subs.clear();
     for (const waiter of [...this.#pongWaiters]) waiter(false);
     this.#gw.remove(this);
@@ -456,6 +496,7 @@ export class Connection {
         const sub = this.#subs.get(frame.game);
         if (sub !== undefined) {
           this.#subs.delete(frame.game);
+          this.#gw.unwatch(frame.game, this);
           this.#endSub(sub);
         }
         this.#send({ t: "ack", id: frame.id });
@@ -660,6 +701,7 @@ export class Connection {
       this.#onCommit(gameId, sub, commit)
     );
     this.#subs.set(gameId, sub);
+    this.#gw.watch(gameId, this);
   }
 
   /** Starts a stream at `cursor` (replay) or at its head when the client has none. */
@@ -742,6 +784,7 @@ export class Connection {
     const binding = bindViewer(sub.feed.game(), sub.membership);
     if (binding === null) {
       this.#subs.delete(gameId);
+      this.#gw.unwatch(gameId, this);
       this.#endSub(sub);
       this.#send({ t: "subEnd", game: gameId, reason: "left" });
       return;

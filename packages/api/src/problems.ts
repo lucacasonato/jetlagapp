@@ -75,6 +75,9 @@ export const PROBLEMS = {
   "admin.game_not_ended": { status: 409, type: "admin" },
   "admin.seed_unavailable": { status: 409, type: "admin" },
   "admin.geo_unavailable": { status: 503, type: "server" },
+  // Ending load test games (SRV-15).
+  "admin.production_refused": { status: 403, type: "admin" },
+  "admin.end_unavailable": { status: 503, type: "server" },
   // The release routes (05 §10.6).
   "bundle.object_missing": { status: 422, type: "validation" },
   "bundle.too_large": { status: 422, type: "validation" },

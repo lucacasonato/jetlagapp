@@ -239,17 +239,43 @@ drill's check, not this one.
 
 ### Clean up
 
-1. On the api container: `jetlag-server load-seed cleanup --run r1`. It deletes
+Do the steps in this order: the games are found through their owners' accounts,
+so end them before the accounts are deleted.
+
+1. **End the games.** From a machine with an admin session for staging
+   (`deno task admin login --env staging`, scope `games`):
+
+   ```
+   deno task admin game end-load --run r1 --env staging            # lists, ends nothing
+   deno task admin game end-load --run r1 --env staging --yes      # ends them
+   ```
+
+   `--run` is the name given to `load-seed seed --run`. It is the only selector:
+   the command ends the open games whose room owner is an account of that run
+   (`loadtest-r1-<n>`, no email address). Games of another run, a run whose name
+   starts the same (`r1-2`), and games of real accounts are never matched, and
+   there is no way to ask for all games. Without `--yes` it lists what it would
+   end. Each game is ended through its actor (`AbandonGame` as the host, the
+   same end a host can make in the app), 200 per call, and the command repeats
+   until the run is done. A game that cannot end (for instance one that never
+   started) is listed with the rules' reason and the exit code is 1.
+
+   Every call is written to `admin_audit` (kept two years): `game.end_load` with
+   the run and the counts, also for a dry run, and `game.end` for each game. A
+   production server answers `admin.production_refused` unless the request
+   carries `--allow-production`, and the CLI refuses `--env production` without
+   it as well. Do not use it on production without the product owner.
+
+2. On the api container: `jetlag-server load-seed cleanup --run r1`. It deletes
    the accounts of the run the way account deletion does (sessions end, the user
    becomes a tombstone, the deletion job is queued and the running server
    finishes it; without `--run` it deletes every load run). Nothing is mailed,
-   because these accounts have no address.
-2. The rooms and games stay (a game that nobody plays does not end). 2,000
-   running games stay loaded on the api, so **restore or reset the staging
-   volume** afterwards if staging is also used for anything else, or restart the
-   api only after the games have been dealt with. There is no admin command to
-   end a game yet (this is open: see the report of TEST-04).
-3. Delete `accounts.json` and `load-report.json` if they contain tokens (the
+   because these accounts have no address. After this the games can no longer be
+   found by run.
+3. The ended games stay in the database as past games, like any game that was
+   abandoned. Their actors stay loaded until the api restarts. If staging is
+   used for anything else, restore or reset the volume afterwards.
+4. Delete `accounts.json` and `load-report.json` if they contain tokens (the
    report does not; the accounts file does).
 
 ## Findings that shape any load test
@@ -259,8 +285,29 @@ drill's check, not this one.
   header. Behind Railway's proxy all clients may share one network, which would
   limit real invites too: worth checking on staging.
 - Refreshing is limited to 30 a minute per network, see above.
-- `RealtimeGateway.publishLocations` visits every connection for every batch
-  (`for (const conn of this.#conns) conn.queueLocations(...)`), which is
-  O(connections) per fix: 12,000 sockets x 2,400 fixes a second is 29 million
-  checks a second on one thread. This is the first place to look if the staging
-  run is slow. An index from game to sockets would make it O(members).
+- `RealtimeGateway.publishLocations` used to visit every connection for every
+  batch, which is O(connections) per fix: 12,000 sockets x 2,400 fixes a second
+  was 29 million checks a second on one thread (SRV-15). The gateway now keeps
+  an index from game to its subscribed sockets (`#byGame`), kept in step with
+  subscribe, unsubscribe, leaving a game and closing the socket, so a batch
+  visits the 6 sockets of its game.
+
+## Fan-out benchmark (SRV-15)
+
+`deno bench --allow-env server/src/realtime/gateway.bench.ts` fills a gateway
+with real subscribed connections (100 games of 6, and 2,000 games of 6) and
+times one `publishLocations` call for one uploaded fix (one position for each
+side). Only the socket, the clock and the timers are stubs. Run on an Apple M4
+Pro, Deno 2.9.5:
+
+| Sockets | Scan of every connection (before) | Index (after) | Gain |
+| ------- | --------------------------------- | ------------- | ---- |
+| 600     | 4.2 us                            | 0.21 us       | 20x  |
+| 12,000  | 92.7 us (p99 174 us)              | 0.28 us       | 330x |
+
+At 2,400 batches a second the scan costs about 0.22 s of CPU per second, 22% of
+one core at 12,000 sockets and growing with every socket. The index costs about
+0.0007 s and does not depend on the number of sockets. The "before" column is
+the same benchmark file run against the previous gateway. The call is a small
+part of the whole cost of a fix (parsing, the location write, the frames sent):
+the staging run measures that.

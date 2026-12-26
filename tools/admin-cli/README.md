@@ -1,9 +1,9 @@
 # Admin CLI
 
 `deno task admin <login|logout|unlock|game>`. Two command groups: `unlock` (05
-§6.6) and `game` (replay and verification). Both talk to the admin API of one
-server. Validation of bank files runs on this machine; everything else is a
-request.
+§6.6) and `game` (replay and verification, and ending load test games). Both
+talk to the admin API of one server. Validation of bank files runs on this
+machine; everything else is a request.
 
 ```
 deno task admin login  --env staging
@@ -93,9 +93,10 @@ and `admin_audit`.
 
 ## Games
 
-All three commands read only. Each call is written to `admin_audit` (kind
-`game.read`, `game.events`, `game.state`, `game.seed`, `game.geo_check`) with
-the game id and counts. Payloads, state, coordinates and the seed are not.
+`replay`, `verify-seed` and `verify-geo` read only. Each call is written to
+`admin_audit` (kind `game.read`, `game.events`, `game.state`, `game.seed`,
+`game.geo_check`) with the game id and counts. Payloads, state, coordinates and
+the seed are not.
 
 ```
 deno task admin game replay      gam_123 --env staging
@@ -120,6 +121,35 @@ deno task admin game verify-geo  gam_123 --env staging
   kind, subject, map and engine versions of each computation that differs, and
   exits 1 if there is one. Computations from an older engine version can differ
   legitimately: the output shows the versions.
+
+### Ending load test games
+
+```
+deno task admin game end-load --run r1 --env staging           # lists, ends nothing
+deno task admin game end-load --run r1 --env staging --yes     # ends them
+```
+
+For the cleanup after a load test (`docs/load-testing.md`), which leaves its
+games running. Needs the `games` scope.
+
+- `--run <name>` is required and is the only selector: the open games whose room
+  owner is an account of that `load-seed --run` (`loadtest-<run>-<n>` without an
+  email address). Another run, a run with a longer name that starts the same,
+  and real accounts never match. There is no way to select all games.
+- Without `--yes` it is a dry run: it prints `would end <game id>` for each game
+  and ends nothing. `--dry-run` says the same explicitly and cannot be combined
+  with `--yes`.
+- Each game is ended with `AbandonGame` through its actor, as its host, so the
+  log, the room and the streams see an ordinary end. 200 games a call, repeated
+  until done. A game the rules refuse to end (such as one that never started) is
+  listed with the code and makes the exit code 1.
+- A production server refuses unless the request has `allowProduction`. The CLI
+  sends it for `--allow-production` and also refuses `--env production` (or
+  `prod`) without it. Do not use it on production without the product owner.
+- Audit: `game.end_load` for every call (run, `dryRun`, `production`, counts),
+  `game.end` for every game that was ended or failed (game id, run, outcome),
+  and `game.end_load_refused` for a call a production server refused. They are
+  kept two years like the rest of `admin_audit`.
 
 The CLI folds with the machine the server names in `GET /admin/games/{id}`
 (`game` for the lifecycle, `play` for the play machine). A server that hosts a

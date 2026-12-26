@@ -25,6 +25,7 @@ import type { BlobStore } from "./drivers/blob.ts";
 import { S3BlobStore } from "./drivers/s3-blob.ts";
 import { S3ObjectStorage } from "./drivers/s3.ts";
 import { AdminGames } from "./game/admin.ts";
+import { runtimeGameEnder } from "./game/admin-end.ts";
 import { GameApi, runtimePlayGames } from "./game/api.ts";
 import { type BootReport, GameRuntime } from "./game/runtime.ts";
 import type { TimeSource } from "./game/time-source.ts";
@@ -348,6 +349,8 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
       (gameId) => initialPlayStateOf(main, gameId),
     ),
     machine: "play",
+    ender: runtimeGameEnder(games),
+    production: config.appEnv === "production",
     live: (gameId) => {
       const actor = games.loaded.get(gameId);
       return actor === undefined

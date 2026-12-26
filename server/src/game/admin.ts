@@ -8,6 +8,8 @@ import type {
   AdminGame,
   AdminSeed,
   AdminState,
+  EndLoadGamesInput,
+  EndLoadGamesReport,
   GeoReport,
   ProblemCode,
 } from "@jetlag/api";
@@ -20,6 +22,7 @@ import { instantFromDb } from "../db/time.ts";
 import type { ReplayCheck } from "../geo/replay.ts";
 import { GEO_ENGINE_VERSION } from "../geo/replay.ts";
 import { decodeJson, encodeJson } from "./codec.ts";
+import { type GameEnder, openLoadGames } from "./admin-end.ts";
 import { eventOf } from "./actor.ts";
 import type { GameDefinition } from "./definition.ts";
 
@@ -62,6 +65,10 @@ export interface AdminGamesOptions<
     stored: Uint8Array,
     gameId: string,
   ) => Uint8Array | Promise<Uint8Array>;
+  /** Ends a game (SRV-15). Without it `endLoad` can only list. */
+  ender?: GameEnder;
+  /** `APP_ENV=production`: `endLoad` then needs `allowProduction`. */
+  production?: boolean;
 }
 
 interface GameRow {
@@ -88,6 +95,10 @@ export interface AdminGamesService {
   state(adminId: string, gameId: string): AdminState;
   seed(adminId: string, gameId: string): Promise<AdminSeed>;
   geo(adminId: string, gameId: string): Promise<GeoReport>;
+  endLoad(
+    adminId: string,
+    request: EndLoadGamesInput,
+  ): Promise<EndLoadGamesReport>;
 }
 
 export class AdminGames<S, I extends Intent, E extends DomainEvent>
@@ -248,6 +259,69 @@ export class AdminGames<S, I extends Intent, E extends DomainEvent>
     };
   }
 
+  /**
+   * Ends the open games of one load run, or lists them (`dryRun`). Every call
+   * is audited, also a refused one, and so is every game that was ended.
+   */
+  async endLoad(
+    adminId: string,
+    request: EndLoadGamesInput,
+  ): Promise<EndLoadGamesReport> {
+    const { run, dryRun, limit } = request;
+    const production = this.#options.production === true;
+    if (production && !request.allowProduction) {
+      this.#audit(adminId, "game.end_load_refused", { run, dryRun });
+      throw new AdminGameError("admin.production_refused");
+    }
+    const { ender } = this.#options;
+    if (!dryRun && ender === undefined) {
+      throw new AdminGameError("admin.end_unavailable");
+    }
+    const open = openLoadGames(this.#options.db, run, request.after);
+    const page = open.slice(0, limit);
+    const games: EndLoadGamesReport["games"] = [];
+    let ended = 0;
+    let failed = 0;
+    for (const gameId of page) {
+      if (dryRun || ender === undefined) {
+        games.push({ gameId, outcome: "would_end" });
+        continue;
+      }
+      const result = await ender.end(gameId, `admin:end-load:${gameId}`);
+      if (result.outcome === "failed") {
+        failed++;
+        games.push({ gameId, outcome: "failed", code: result.code });
+      } else {
+        if (result.outcome === "ended") ended++;
+        games.push({ gameId, outcome: result.outcome });
+      }
+      this.#audit(adminId, "game.end", {
+        gameId,
+        run,
+        outcome: result.outcome,
+        ...(result.outcome === "failed" ? { code: result.code } : {}),
+      });
+    }
+    this.#audit(adminId, "game.end_load", {
+      run,
+      dryRun,
+      production,
+      matched: open.length,
+      listed: page.length,
+      ended,
+      failed,
+    });
+    return {
+      run,
+      dryRun,
+      matched: open.length,
+      games,
+      ended,
+      failed,
+      nextAfter: open.length > page.length ? page.at(-1)! : null,
+    };
+  }
+
   #row(gameId: string): GameRow {
     const row = this.#options.db.prepare(
       `SELECT id, rules_version, geo_engine_version, content_version,
@@ -261,7 +335,7 @@ export class AdminGames<S, I extends Intent, E extends DomainEvent>
   #audit(
     adminId: string,
     kind: string,
-    details: Record<string, string | number>,
+    details: Record<string, string | number | boolean>,
   ): void {
     adminAudit(this.#options.db, this.#options.clock.now(), {
       adminId,
