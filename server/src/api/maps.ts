@@ -63,6 +63,32 @@ async function mapped<T>(run: () => T | Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * The version the viewer may read: the owner of the map, anyone for a shared
+ * map, and a member of a room that pins it whatever the sharing says now.
+ */
+async function readableVersion(
+  context: ApiContext,
+  input: { versionId: string; roomId?: string | undefined },
+): Promise<VersionRecord> {
+  const maps = mapsOf(context);
+  const { userId } = userOf(context);
+  let asRoomMember = false;
+  if (input.roomId !== undefined) {
+    const role = await context.services.access.roomRole?.(
+      userId,
+      input.roomId,
+    );
+    asRoomMember = role !== undefined && role !== null &&
+      maps.library.pinnedBy(input.roomId) === input.versionId;
+  }
+  const version = maps.library.viewableVersion(userId, input.versionId, {
+    asRoomMember,
+  });
+  if (version === null) throw new MapError("map.version_not_found");
+  return version;
+}
+
 // ---- Wire shapes ----
 
 function mapView(maps: Maps, viewerId: string, map: MapRecord) {
@@ -520,24 +546,19 @@ export const mapsRouter = {
   mapVersions: {
     get: os.mapVersions.get.handler(({ context, input }) =>
       mapped(async () => {
-        const maps = mapsOf(context);
-        const { userId } = userOf(context);
-        // A member of a room that pins the version may read it, whatever the
-        // sharing of the map says now.
-        let asRoomMember = false;
-        if (input.roomId !== undefined) {
-          const role = await context.services.access.roomRole?.(
-            userId,
-            input.roomId,
-          );
-          asRoomMember = role !== undefined && role !== null &&
-            maps.library.pinnedBy(input.roomId) === input.versionId;
-        }
-        const version = maps.library.viewableVersion(userId, input.versionId, {
-          asRoomMember,
-        });
-        if (version === null) throw new MapError("map.version_not_found");
-        return versionDetail(maps, version);
+        const version = await readableVersion(context, input);
+        return versionDetail(mapsOf(context), version);
+      })
+    ),
+    access: os.mapVersions.access.handler(({ context, input }) =>
+      mapped(async () => {
+        const access = mapsOf(context).access;
+        if (access === undefined) throw new MapError("server.unavailable");
+        const version = await readableVersion(context, input);
+        return await access.access(
+          version,
+          input.part === undefined ? {} : { part: input.part },
+        );
       })
     ),
     fork: os.mapVersions.fork.handler(({ context, input }) =>

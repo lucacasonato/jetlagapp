@@ -31,6 +31,23 @@ export interface BlobStore {
   list(prefix?: string): Promise<BlobMetadata[]>;
 }
 
+/** A store that can hand out URLs the clients read from directly. */
+export interface PresigningBlobStore extends BlobStore {
+  /**
+   * A GET URL for one key. The signature is dated `signedAt` (default: now)
+   * and `expires` counts from then, so the same arguments give the same URL.
+   */
+  presignGet(
+    key: string,
+    options: { expires: Temporal.Duration; signedAt?: Temporal.Instant },
+  ): Promise<{ url: string; expiresAt: Temporal.Instant }>;
+}
+
+export function canPresign(store: BlobStore): store is PresigningBlobStore {
+  return typeof (store as Partial<PresigningBlobStore>).presignGet ===
+    "function";
+}
+
 export class InvalidBlobKeyError extends Error {
   readonly code = "blob.invalid_key";
   constructor(key: string) {

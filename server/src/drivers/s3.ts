@@ -55,9 +55,14 @@ export interface ObjectStorage {
     key: string,
     options: { expires: Temporal.Duration; sha256?: string },
   ): Promise<PresignedUrl>;
+  /**
+   * GET for one object. With `signedAt` the signature is dated then instead
+   * of now, so every call in the same period gives the same URL and caches
+   * can share it. `expires` counts from `signedAt`.
+   */
   presignGet(
     key: string,
-    options: { expires: Temporal.Duration },
+    options: { expires: Temporal.Duration; signedAt?: Temporal.Instant },
   ): Promise<PresignedUrl>;
   presignPart(
     key: string,
@@ -214,8 +219,12 @@ export class S3ObjectStorage implements ObjectStorage {
     query: Record<string, string>,
     expires: Temporal.Duration,
     headers: Record<string, string> = {},
+    signedAt?: Temporal.Instant,
   ): Promise<PresignedUrl> {
-    const now = this.#now();
+    const now = signedAt?.round({
+      smallestUnit: "second",
+      roundingMode: "floor",
+    }) ?? this.#now();
     const seconds = Math.min(
       MAX_PRESIGN_SECONDS,
       Math.max(1, Math.round(expires.total({ unit: "seconds" }))),
@@ -250,9 +259,9 @@ export class S3ObjectStorage implements ObjectStorage {
 
   presignGet(
     key: string,
-    options: { expires: Temporal.Duration },
+    options: { expires: Temporal.Duration; signedAt?: Temporal.Instant },
   ): Promise<PresignedUrl> {
-    return this.#presign("GET", key, {}, options.expires);
+    return this.#presign("GET", key, {}, options.expires, {}, options.signedAt);
   }
 
   presignPart(
