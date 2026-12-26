@@ -2088,6 +2088,7 @@
       "apps/web": {
         "packageJson": {
           "dependencies": [
+            "npm:@simplewebauthn/browser@14.2.0",
             "npm:@sveltejs/adapter-static@4.0.2",
             "npm:@sveltejs/kit@3.7.0",
             "npm:@sveltejs/ts-content-mapper@0.2.2",

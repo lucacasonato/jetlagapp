@@ -44,6 +44,8 @@ export async function startWebApp(
       // The CSP allows the stack's bucket endpoint, as production allows its own.
       JETLAG_BUCKET_ORIGINS: `https://localhost:${ports.s3}`,
       JETLAG_BUNDLE_ID: "e2e",
+      // Apple and Google sign-in go through the stack's dev issuer (05 §17.4).
+      JETLAG_DEV_IDP_URL: `http://localhost:${ports.devIdp}`,
     });
   }
   const url = `https://localhost:${ports.webPreview}`;

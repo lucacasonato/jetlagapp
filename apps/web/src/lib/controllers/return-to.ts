@@ -13,7 +13,8 @@ export function isReturnable(path: string): boolean {
     return false;
   }
   const pathname = path.split(/[?#]/)[0]!;
-  return pathname !== "/welcome" && !pathname.startsWith("/auth/");
+  return pathname !== "/welcome" && !pathname.startsWith("/auth/") &&
+    pathname !== "/sign-in" && !pathname.startsWith("/sign-in/");
 }
 
 export function saveReturn(
@@ -34,9 +35,25 @@ export function takeReturn(
   now: Temporal.Instant,
   store: Store | undefined,
 ): string | undefined {
+  return read(now, store, true);
+}
+
+/** The saved path if it is still fresh, and left in place. */
+export function peekReturn(
+  now: Temporal.Instant,
+  store: Store | undefined,
+): string | undefined {
+  return read(now, store, false);
+}
+
+function read(
+  now: Temporal.Instant,
+  store: Store | undefined,
+  remove: boolean,
+): string | undefined {
   try {
     const text = store?.getItem(KEY);
-    store?.removeItem(KEY);
+    if (remove) store?.removeItem(KEY);
     if (text === null || text === undefined) return undefined;
     const value: unknown = JSON.parse(text);
     if (typeof value !== "object" || value === null) return undefined;

@@ -24,6 +24,7 @@
     "@jetlag/time": "workspace:*",
     "@jetlag/tokens": "workspace:*",
     "@jetlag/ui": "workspace:*",
+    "@simplewebauthn/browser": "14.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

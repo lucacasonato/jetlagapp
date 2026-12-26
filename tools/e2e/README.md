@@ -47,16 +47,17 @@ database files in `data/`, `event-log.json` (the `game_events` table), and for
 web the Playwright report, traces and videos, for native a screenshot, the
 device log and a screen recording. CI uploads that directory.
 
-- **Accounts and rooms.** Until the sign-in screens exist (SCR-01), a spec signs
-  an account in through the web origin with `src/accounts.ts` (`signIn`): the
-  refresh cookie lands in the browser context and the page restores the session
-  from it, and the returned `Session` makes api calls for that account. The api
-  accepts that cookie from the suite's web origin because the stack sets
-  `WEB_ORIGINS` (`tools/dev-stack/src/config.ts`). `src/provision.ts` gives an
-  account the base game and a published map by writing the stack's database
-  (`E2E_DATA_DIR`, set by `pnpm e2e:web`), as the bots do; the stack's seed will
-  replace it. `web/lobby.spec.ts` uses all three.
+- **Accounts and rooms.** A spec signs an account in through the web origin with
+  `src/accounts.ts` (`signIn`): the refresh cookie lands in the browser context
+  and the page restores the session from it, and the returned `Session` makes
+  api calls for that account. The api accepts that cookie from the suite's web
+  origin because the stack sets `WEB_ORIGINS` (`tools/dev-stack/src/config.ts`).
+  `src/provision.ts` gives an account the base game and a published map by
+  writing the stack's database (`E2E_DATA_DIR`, set by `pnpm e2e:web`), as the
+  bots do; the stack's seed will replace it. `web/lobby.spec.ts` uses all three.
 
-The full sign-in and game flows are marked `TODO(SCR-01, AUTH-02)` in
+`web/sign-in.spec.ts` runs the web sign-in flows: the email code, the magic
+link, passkeys (Chromium), Apple and Google through the dev issuer, the profile
+step and the permission primer. The game flows are marked `TODO` in
 `web/smoke.spec.ts`, `mixed/mixed.spec.ts` and `maestro/smoke.yaml`, with the
 steps each one will take.

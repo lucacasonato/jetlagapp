@@ -13,10 +13,7 @@ export interface Mail extends MailSummary {
   html: string;
 }
 
-/**
- * Default pattern for a verification code: six digits standing alone.
- * TODO(AUTH-02): fix the pattern once the email template exists.
- */
+/** Default pattern for a verification code: six digits standing alone. */
 export const CODE_PATTERN = /\b(\d{6})\b/;
 
 export function extractCode(
