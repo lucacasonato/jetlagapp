@@ -45,7 +45,6 @@
        thin navy edge outside the frame keeps it visible on a light page. */
     border: var(--wp-border-frame-card) solid var(--wp-sys-surface-badge-frame);
     border-radius: var(--wp-shape-badge-outer-radius);
-    box-shadow: 0 0 0 2px var(--wp-sys-surface-badge-field);
     background: var(--wp-sys-surface-badge-field);
     color: var(--wp-sys-surface-badge-frame);
     text-align: center;

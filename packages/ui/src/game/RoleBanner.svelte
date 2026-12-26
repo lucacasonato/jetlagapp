@@ -16,7 +16,7 @@
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
 
-  type Phase = "hidingPeriod" | "seeking" | "endGame" | "paused";
+  type Phase = "hidingPeriod" | "betweenRuns" | "seeking" | "endGame" | "paused";
 
   interface Props {
     role: "hider" | "seeker" | "spectator";
@@ -36,6 +36,7 @@
   } as const;
   const PHASE_KEYS: Record<Phase, string> = {
     hidingPeriod: "game.roleBanner.phase.hidingPeriod",
+    betweenRuns: "game.roleBanner.phase.betweenRuns",
     seeking: "game.roleBanner.phase.seeking",
     endGame: "game.roleBanner.phase.endGame",
     paused: "game.roleBanner.phase.paused",

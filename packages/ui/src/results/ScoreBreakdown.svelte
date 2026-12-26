@@ -18,6 +18,7 @@
   there at once. Seat the table under a heading; it has a hidden caption.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import { getGameContext, type ViewerRole } from "../context/game.ts";
   import { getMessagesContext } from "../context/messages.ts";
@@ -62,6 +63,8 @@
     showAll?: boolean;
     celebrate?: boolean;
     onCelebrated?: (() => void) | undefined;
+    /** More rows under the total, in the same card (counts, for example). */
+    footer?: Snippet | undefined;
   }
 
   const {
@@ -75,6 +78,7 @@
     showAll = false,
     celebrate = false,
     onCelebrated,
+    footer,
   }: Props = $props();
 
   const messages = getMessagesContext();
@@ -286,6 +290,9 @@
       {/each}
     </tbody>
   </table>
+  {#if footer !== undefined}
+    <div class="footer">{@render footer()}</div>
+  {/if}
 </div>
 
 <style>
@@ -298,6 +305,11 @@
     border-radius: var(--wp-radius-lg);
     background: var(--wp-sys-surface-raised);
     overflow: hidden;
+  }
+
+  .footer {
+    padding: var(--wp-space-100) var(--wp-space-400) var(--wp-space-200);
+    border-block-start: 1px solid var(--wp-sys-border-default);
   }
 
   .breakdown {
@@ -358,12 +370,11 @@
     border-block-start: 1px solid var(--wp-sys-border-default);
   }
 
-  /* The total is the foot of the card, on a band of its own. */
+  /* The total is the last row: the same light rule as a subtotal, larger type. */
   .term[data-role="total"] th,
   .term[data-role="total"] td {
-    border-block-start: var(--wp-border-frame-chip) solid var(--wp-sys-border-strong);
+    border-block-start: 1px solid var(--wp-sys-border-default);
     padding-block: var(--wp-space-300);
-    background: var(--wp-sys-surface-sunken);
   }
 
   .term[data-role="total"] th {

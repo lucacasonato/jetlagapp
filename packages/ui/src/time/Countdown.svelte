@@ -234,7 +234,8 @@
     {#if ring}
       <CountdownRing progress={view.progress ?? 0} {stroke} />
     {/if}
-    {#if size === "chip" || (compact && !calm)}
+    {#if size === "chip" ||
+        (compact && !calm && !(size === "xl" && state === "normal"))}
       <Icon name={stateIcon(state)} size="sm" />
     {/if}
     <span class="digits" data-frozen={state === "paused" || undefined}>

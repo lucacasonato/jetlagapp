@@ -88,6 +88,11 @@
           </span>
 
           <span class="notes">
+            <Text
+              msg={{ key: "game.scoreBoard.runs", params: { played: row.runsPlayed, remaining: row.runsRemaining } }}
+              role="caption"
+              tone="secondary"
+            />
             {#if row.winner}
               <Tag
                 label={{ key: model.sharedWin ? "game.scoreBoard.sharedWin" : "game.scoreBoard.winner" }}
@@ -127,11 +132,6 @@
                 {/if}
               </span>
             {/if}
-            <Text
-              msg={{ key: "game.scoreBoard.runs", params: { played: row.runsPlayed, remaining: row.runsRemaining } }}
-              role="caption"
-              tone="secondary"
-            />
           </span>
         </li>
       {/each}
@@ -172,10 +172,9 @@
     color: var(--wp-sys-text-primary);
   }
 
-  /* The winner has a frame, drawn inside so nothing moves, and the trophy tag
-     says so in words. */
+  /* The winner is marked by the trophy tag, in words. */
   .row[data-winner] {
-    box-shadow: inset 0 0 0 var(--wp-border-frame-card) var(--wp-sys-status-success-fg);
+    background: var(--wp-sys-surface-raised);
   }
 
   /* The run that is going is dashed: not final. */
@@ -202,7 +201,9 @@
   .mark {
     flex: none;
     display: inline-flex;
-    color: var(--wp-accent);
+    /* Not the role's accent: a team keeps its mark on both sides. There are no
+       team colour tokens yet (04 §2.2); the shape tells teams apart. */
+    color: var(--wp-sys-text-primary);
   }
 
   .time {

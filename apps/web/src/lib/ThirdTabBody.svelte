@@ -6,10 +6,12 @@
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { getGameRuntime } from "./game-runtime.ts";
   import QuestionsTab from "./QuestionsTab.svelte";
-  import { ref } from "./screens.ts";
+  import { fill, ref } from "./screens.ts";
   import ErrorFrame from "../views/ErrorFrame.svelte";
+  import NextRunPanel from "../views/NextRunPanel.svelte";
   import ScreenFrame from "../views/ScreenFrame.svelte";
   import TabNote from "../views/TabNote.svelte";
 
@@ -32,6 +34,14 @@
       ? role !== "hider"
       : true,
   );
+
+  // The planning break is over once the hiding period has started: the run
+  // lives on the Map tab then.
+  $effect(() => {
+    if (tab === "nextRun" && run !== undefined && run.phase !== "planning") {
+      void goto(fill("/games/:gameId", page.params));
+    }
+  });
 </script>
 
 {#if ready === undefined}
@@ -43,6 +53,17 @@
     exitLabel={ref("common.action.goToGames")}
     onExit={() => void goto("/")}
   />
+{:else if tab === "nextRun"}
+  {#if ready.nextRun === undefined}
+    <TabNote body={ref("game.nextRun.over")} />
+  {:else}
+    <NextRunPanel
+      role={ready.model.role}
+      next={ready.nextRun}
+      starting={ready.starting}
+      onStart={() => void runtime.controller.startHiding()}
+    />
+  {/if}
 {:else if tab === "hand" && run?.phase !== "seeking"}
   <TabNote body={ref("game.hand.emptyBeforeDraw")} />
 {:else if tab === "questions" && run?.phase === "hiding_period"}
@@ -52,6 +73,6 @@
 {:else if tab === "questions"}
   <QuestionsTab />
 {:else}
-  <!-- TODO(SCR-12): the hand. TODO(SCR-07b): next run. -->
+  <!-- TODO(SCR-12): the hand. -->
   <ScreenFrame body={ref("common.placeholder.body")} />
 {/if}

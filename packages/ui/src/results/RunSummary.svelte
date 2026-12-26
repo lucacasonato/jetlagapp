@@ -138,6 +138,10 @@
   }
 </script>
 
+{#snippet counts()}
+  <KeyValue items={stats} />
+{/snippet}
+
 <section class="summary" aria-label={label} data-ending={ending} data-celebration={phase} data-partial={partial || undefined}>
   <RunEndCard {ending} {runIndex} {runCount} {team} animate={celebrate} />
 
@@ -180,12 +184,10 @@
       {revealed}
       {celebrate}
       onCelebrated={celebrated}
+      footer={stats.length > 0 ? counts : undefined}
     />
   </div>
 
-  {#if stats.length > 0}
-    <KeyValue items={stats} />
-  {/if}
 
   {#if showSpot && spot !== undefined}
     <div class="spot">

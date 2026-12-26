@@ -89,6 +89,7 @@
   "game.roleBanner.seeking": "You are seeking",
   "game.roleBanner.spectating": "You are watching",
   "game.roleBanner.phase.hidingPeriod": "Hiding period",
+  "game.roleBanner.phase.betweenRuns": "Between runs",
   "game.roleBanner.phase.seeking": "Seeking",
   "game.roleBanner.phase.endGame": "End game",
   "game.roleBanner.phase.paused": "Paused",

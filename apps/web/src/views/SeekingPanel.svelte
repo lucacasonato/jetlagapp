@@ -1,7 +1,9 @@
 <!--
   Seeking, before the end game (03 §5.2): the hider's zone is locked and the
   hider clock runs. Until the hider confirms a station the seekers wait, for
-  at most five minutes (01 E-1). A view: props in, callbacks out (V2-17).
+  at most five minutes (01 E-1). `quiet` is for once the run is ending (the end
+  game, a found claim): the introduction goes and both sides get the same
+  small clock. A view: props in, callbacks out (V2-17).
 -->
 <script lang="ts">
   import { Countdown, Heading, RunClock, Stack, Text } from "@jetlag/ui";
@@ -19,26 +21,37 @@
     startedAt: Temporal.Instant | undefined;
     /** The hider's zone, named. Only the hider's own state has it. */
     stationName: string | undefined;
+    /** The run is ending: no introduction, a small clock for both sides. */
+    quiet?: boolean;
   }
 
-  const { role, clock, confirming, confirmUntil, startedAt, stationName }:
-    Props = $props();
+  const {
+    role,
+    clock,
+    confirming,
+    confirmUntil,
+    startedAt,
+    stationName,
+    quiet = false,
+  }: Props = $props();
 </script>
 
 <div data-testid="seeking-panel" data-role={role}>
 <Stack gap="400" role="group">
   {#if role === "hider"}
-    <Stack gap="100">
-      <Heading msg={ref("game.seeking.hider.title")} level={2} />
-      <Text msg={ref("game.seeking.hider.body")} role="body" tone="secondary" />
-    </Stack>
+    {#if !quiet}
+      <Stack gap="100">
+        <Heading msg={ref("game.seeking.hider.title")} level={2} />
+        <Text msg={ref("game.seeking.hider.body")} role="body" tone="secondary" />
+      </Stack>
+    {/if}
     <RunClock
       state={clock.state}
       elapsed={clock.elapsed}
       runningSince={clock.runningSince}
-      variant="hero"
+      variant={quiet ? "compact" : "hero"}
     />
-    {#if stationName !== undefined}
+    {#if stationName !== undefined && !quiet}
       <div data-testid="zone-station">
         <Text
           msg={ref("game.station.confirm.locked", { name: stationName })}
@@ -52,31 +65,33 @@
       </div>
     {/if}
   {:else}
-    <Stack gap="100">
-      <Heading
-        msg={ref(
-          role === "seeker"
-            ? "game.seeking.seeker.title"
-            : "game.seeking.spectator.title",
-        )}
-        level={2}
-      />
-      {#if confirming}
-        <div data-testid="confirming">
+    {#if !quiet}
+      <Stack gap="100">
+        <Heading
+          msg={ref(
+            role === "seeker"
+              ? "game.seeking.seeker.title"
+              : "game.seeking.spectator.title",
+          )}
+          level={2}
+        />
+        {#if confirming}
+          <div data-testid="confirming">
+            <Text
+              msg={ref("game.seeking.seeker.confirming")}
+              role="body"
+              tone="secondary"
+            />
+          </div>
+        {:else if role === "seeker"}
           <Text
-            msg={ref("game.seeking.seeker.confirming")}
+            msg={ref("game.seeking.seeker.body")}
             role="body"
             tone="secondary"
           />
-        </div>
-      {:else if role === "seeker"}
-        <Text
-          msg={ref("game.seeking.seeker.body")}
-          role="body"
-          tone="secondary"
-        />
-      {/if}
-    </Stack>
+        {/if}
+      </Stack>
+    {/if}
     {#if confirming && confirmUntil !== undefined && role === "seeker"}
       <Countdown
         kind="generic"
@@ -91,7 +106,7 @@
       state={clock.state}
       elapsed={clock.elapsed}
       runningSince={clock.runningSince}
-      variant="seekerView"
+      variant={quiet ? "compact" : "seekerView"}
     />
   {/if}
 </Stack>
