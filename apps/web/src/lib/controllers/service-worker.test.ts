@@ -44,6 +44,10 @@ class FakeRegistration implements RegistrationLike {
   addEventListener(_type: "updatefound", listener: () => void): void {
     this.#found.push(listener);
   }
+  /** `updatefound` for the worker that is installing already. */
+  announce(): void {
+    for (const listener of this.#found) listener();
+  }
   /** A new worker was found by an update check. */
   found(): FakeWorker {
     this.installing = new FakeWorker();
@@ -131,6 +135,28 @@ test("a first install is ready, not an update, and does not reload", async () =>
   expect(t.updater.controlled()).toBe(true);
 });
 
+test("a first install heard after the page was claimed is still not an update", async () => {
+  const t = setup();
+  // The worker is installing when the page starts, and `updatefound` names it
+  // again once the page listens.
+  const worker = new FakeWorker();
+  t.registration.installing = worker;
+  await t.updater.start("/service-worker.js");
+  t.registration.announce();
+  // The claim came first: the page is controlled when "installed" arrives.
+  t.container.controller = {};
+  t.registration.active = worker;
+  worker.become("installed");
+  expect(t.updater.state()).toBe("ready");
+  t.container.emit("controllerchange");
+  expect(worker.posted).toEqual([]);
+  expect(t.reloads()).toBe(0);
+  // The next build is an update.
+  const next = t.registration.found();
+  next.become("installed");
+  expect(t.updater.state()).toBe("update-ready");
+});
+
 test("a newer build waits until the page allows the swap", async () => {
   let safe = false;
   const t = setup(() => safe);
@@ -164,6 +190,8 @@ test("a newer build waits until the page allows the swap", async () => {
 test("a build that was waiting when the page opened is update-ready", async () => {
   const t = setup(() => false);
   t.container.controller = {};
+  // A build can only wait behind one that runs.
+  t.registration.active = new FakeWorker();
   t.registration.waiting = new FakeWorker();
   await t.updater.start("/service-worker.js");
   expect(t.updater.state()).toBe("update-ready");

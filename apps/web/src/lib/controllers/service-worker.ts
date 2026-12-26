@@ -171,22 +171,34 @@ export class ShellUpdater {
   }
 
   #watch(registration: RegistrationLike): void {
+    // `updatefound` also fires for the worker that is already installing when
+    // the page starts, so a worker is tracked once.
+    const tracked = new WeakSet<WorkerLike>();
     const track = (worker: WorkerLike) => {
+      if (tracked.has(worker)) return;
+      tracked.add(worker);
+      // Decided when the worker is found, not when it finishes installing: one
+      // found while another runs is an update, and one found with none is the
+      // first, which the browser activates and claims on its own. The page's
+      // `controller` is no safe sign: the claim can come before the page hears
+      // "installed", and a first install taken for an update reloads the page
+      // under the person.
+      const update = registration.active !== null;
       worker.addEventListener("statechange", () => {
-        if (worker.state === "installed") this.#installed();
+        if (worker.state === "installed") this.#installed(update);
       });
     };
     if (registration.installing) track(registration.installing);
     registration.addEventListener("updatefound", () => {
       if (registration.installing) track(registration.installing);
     });
-    if (registration.waiting) this.#installed();
+    if (registration.waiting) this.#installed(registration.active !== null);
     else if (registration.active) this.#set("ready");
   }
 
-  /** A worker finished installing: a first one is ready, another one waits. */
-  #installed(): void {
-    this.#set(this.#o.container.controller === null ? "ready" : "update-ready");
+  /** A worker finished installing: a first one is ready, an update waits. */
+  #installed(update: boolean): void {
+    this.#set(update ? "update-ready" : "ready");
     this.#maybeApply();
   }
 

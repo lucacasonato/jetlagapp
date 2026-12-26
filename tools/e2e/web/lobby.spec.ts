@@ -13,7 +13,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { type Session, signIn } from "../src/accounts.ts";
+import { ownSession, type Session, signIn } from "../src/accounts.ts";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
@@ -36,14 +36,15 @@ interface Room {
 
 async function player(browser: Browser, name: string): Promise<Player> {
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  const session = await signIn(context, env, mail, name);
+  // The page holds this sign-in; the spec's calls use a session of their own.
+  const signedIn = await signIn(context, env, mail, name);
+  const session = await ownSession(context, env, mail, signedIn.account);
   return { context, session, page: await context.newPage() };
 }
 
 /** The host's room, made through the api: the stepper is SCR-05's. */
 async function createRoom(host: Player): Promise<Room> {
   const { mapVersionId } = provision(host.session.account.userId);
-  await host.session.refresh();
   const room = await host.session.call<{ id: string }>("POST", "/v1/rooms", {
     name: "Monaco weekend",
     mapVersionId,

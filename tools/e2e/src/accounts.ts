@@ -68,9 +68,10 @@ export class Session {
   }
 
   /**
-   * A new access token from the refresh cookie of the browser context. The
-   * page does the same when it boots, which ends the older token, so a spec
-   * that calls the api after opening a page asks for one first.
+   * A new access token from the refresh cookie of the request context. When
+   * that cookie is the browser context's, the page uses it too: each refresh
+   * ends the other's access token, so a spec that calls the api while a page
+   * is open takes its own session (`ownSession`).
    */
   async refresh(): Promise<void> {
     const response = await this.#request.post(
@@ -132,22 +133,22 @@ export interface GameViewItems {
 }
 
 /**
- * A session for an account that is already signed in on `context`, from its
- * refresh cookie (for a spec that acts as a player the page also plays).
+ * A session of its own for an account that is already signed in on `context`
+ * (for a spec that acts as a player the page also plays). The sim clock is not
+ * moved: a game may be running on it.
  */
 export async function sessionOf(
   context: BrowserContext,
   env: E2eEnv,
   email: string,
 ): Promise<Session> {
-  const session = new Session(
-    context.request,
+  return await ownSession(
+    context,
     env,
+    new MailpitClient(env.mailpitUrl),
     { name: email, email, userId: "" },
-    "",
+    null,
   );
-  await session.refresh();
-  return session;
 }
 
 /** Sends a game action as this account, as the app's outbox does. */
@@ -176,7 +177,7 @@ export async function gameView(
  * name. The browser context keeps the refresh cookie.
  */
 export async function signIn(
-  context: BrowserContext,
+  context: Pick<BrowserContext, "request">,
   env: E2eEnv,
   mail: MailpitClient,
   name: string,
@@ -229,6 +230,41 @@ export async function signIn(
     await signedIn.call("PATCH", "/v1/me", { displayName: name });
   }
   return signedIn;
+}
+
+/**
+ * Sim time before a sign-in. The api allows 30 mailed codes an hour from one
+ * network; a spec signs in twice, so this keeps it well under that.
+ */
+const SIGN_IN_GAP = "PT5M";
+
+/**
+ * The account of `page` signed in a second time, on a request context of its
+ * own, for the calls a spec makes while the page is open. A session has one
+ * access token, so a spec that shared the page's session and the page would
+ * each end the other's token on every refresh, and a spec's call could be
+ * refused again right after its refresh. It lives in a second browser context
+ * of the same browser, which the test runner closes with the others.
+ */
+export async function ownSession(
+  context: BrowserContext,
+  env: E2eEnv,
+  mail: MailpitClient,
+  page: Account,
+  /** Sim time to move on first; `null` where a game's clock must not move. */
+  gap: string | null = SIGN_IN_GAP,
+): Promise<Session> {
+  const own = await context.browser()!.newContext({ ignoreHTTPSErrors: true });
+  // The api limits mailed codes per address and network, and the sim clock
+  // stands still: each sign-in moves it on.
+  if (gap !== null) await new SimClockClient(env.apiUrl).advance(gap);
+  return await signIn(
+    own,
+    env,
+    mail,
+    page.name,
+    page.email,
+  );
 }
 
 function openDatabase(): DatabaseSync {
@@ -348,13 +384,12 @@ export async function signInWithMaps(
     maps?: readonly MapSeed[];
   } = {},
 ): Promise<Session & { versions: Map<string, string> }> {
-  await new SimClockClient(env.apiUrl).advance("PT2M");
-  const session = await signIn(
-    context,
-    env,
-    new MailpitClient(env.mailpitUrl),
-    "Host",
-  );
+  const mail = new MailpitClient(env.mailpitUrl);
+  await new SimClockClient(env.apiUrl).advance(SIGN_IN_GAP);
+  // The browser context holds this sign-in, for the page. The spec's own
+  // calls use a second session.
+  const signedIn = await signIn(context, env, mail, "Host");
+  const session = await ownSession(context, env, mail, signedIn.account);
   const userId = session.account.userId;
   grantProducts(userId, options.products ?? ["base"]);
   const prefix = userId.replace(/[^a-z0-9]/gi, "").slice(0, 12);
