@@ -44,6 +44,18 @@ export const ADMIN_SESSION_TTL: Temporal.Duration = hours(4);
 export const REPLAY_WINDOW: Temporal.Duration = Temporal.Duration.from({
   minutes: 2,
 });
+/**
+ * A rotated refresh token can be presented once more for this long and gets
+ * the same new tokens. It covers a refresh that a navigation cancelled or
+ * whose response was lost, where the next try is a page load or a retry away.
+ * It stays short because anyone holding the old token gets the new tokens
+ * in this window.
+ */
+export const REFRESH_GRACE: Temporal.Duration = Temporal.Duration.from({
+  seconds: 15,
+});
+/** Authenticates the sealed answer given during the grace. */
+const GRACE_AAD = "grace";
 /** Rotated refresh hashes older than this are forgotten. */
 const HISTORY_KEEP = hours(30 * 24);
 
@@ -476,9 +488,12 @@ export class SessionService {
    *
    * `key` is the client's idempotency key. For two minutes after a rotation,
    * the same old token with the same key gets the same answer again (the
-   * response may have been lost). Any other use of an old token is reuse and
-   * revokes the session: either the client or a thief holds the newer token,
-   * and the server can't tell which.
+   * response may have been lost). Without a matching key, the old token still
+   * gets the same answer once, for `REFRESH_GRACE` after the rotation, as long
+   * as the answer is still the newest pair: a cancelled request has no way to
+   * repeat its key. Any other use of an old token is reuse and revokes the
+   * session: either the client or a thief holds the newer token, and the
+   * server can't tell which.
    */
   async refresh(
     refreshToken: string,
@@ -507,6 +522,12 @@ export class SessionService {
       key,
       JSON.stringify({ accessToken, refreshToken: newRefreshToken }),
     );
+    const graceSealed = await seal(
+      parsed.secret,
+      parsed.sessionId,
+      GRACE_AAD,
+      JSON.stringify({ accessToken, refreshToken: newRefreshToken }),
+    );
     const now = this.#clock.now();
     const at = instantToDb(now);
     const accessExpiresAt = now.add(ACCESS_TTL);
@@ -514,6 +535,8 @@ export class SessionService {
 
     interface Replay {
       sealed: string;
+      /** What the sealed answer is bound to: the key, or the grace. */
+      aad: string;
       accessExpiresAt: string;
       refreshExpiresAt: string;
       sessionId: string;
@@ -532,7 +555,8 @@ export class SessionService {
       if (!current) {
         const old = this.#db.prepare(
           `SELECT replay_key_hash, replay_until, replay_sealed, replay_next_hash,
-                  replay_access_expires_at, replay_refresh_expires_at
+                  replay_access_expires_at, replay_refresh_expires_at,
+                  grace_until, grace_sealed, grace_next_hash
            FROM session_refresh_history WHERE session_id = ? AND hash = ?`,
         ).get(row.id, presented) as {
           replay_key_hash: string | null;
@@ -541,6 +565,9 @@ export class SessionService {
           replay_next_hash: string | null;
           replay_access_expires_at: string | null;
           replay_refresh_expires_at: string | null;
+          grace_until: string | null;
+          grace_sealed: string | null;
+          grace_next_hash: string | null;
         } | undefined;
         if (old === undefined) return null;
         if (
@@ -560,12 +587,40 @@ export class SessionService {
           }
           return {
             sealed: old.replay_sealed,
+            aad: key!,
             accessExpiresAt: old.replay_access_expires_at,
             refreshExpiresAt: old.replay_refresh_expires_at,
             sessionId: row.id,
             userId: row.user_id,
             deviceId: row.device_id,
           };
+        }
+        if (
+          old.grace_until !== null && old.grace_sealed !== null &&
+          old.grace_next_hash !== null && row.device_id !== null &&
+          row.access_expires_at !== null &&
+          Temporal.Instant.compare(instantFromDb(old.grace_until), now) > 0
+        ) {
+          // The first repeat inside the grace uses it up, so a second repeat
+          // is reuse.
+          this.#db.prepare(
+            `UPDATE session_refresh_history SET grace_until = NULL,
+               grace_sealed = NULL, grace_next_hash = NULL
+             WHERE session_id = ? AND hash = ?`,
+          ).run(row.id, presented);
+          // If the client already moved on to newer tokens, the holder of the
+          // old token is not that client: reuse.
+          if (constantTimeEqual(row.refresh_hash, old.grace_next_hash)) {
+            return {
+              sealed: old.grace_sealed,
+              aad: GRACE_AAD,
+              accessExpiresAt: row.access_expires_at,
+              refreshExpiresAt: row.expires_at,
+              sessionId: row.id,
+              userId: row.user_id,
+              deviceId: row.device_id,
+            };
+          }
         }
         revoked.push(
           ...this.#revokeWhere(
@@ -599,8 +654,9 @@ export class SessionService {
       this.#db.prepare(
         `INSERT OR IGNORE INTO session_refresh_history (session_id, hash,
            rotated_at, replay_key_hash, replay_until, replay_sealed,
-           replay_next_hash, replay_access_expires_at, replay_refresh_expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           replay_next_hash, replay_access_expires_at, replay_refresh_expires_at,
+           grace_until, grace_sealed, grace_next_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).run(
         row.id,
         row.refresh_hash,
@@ -611,6 +667,9 @@ export class SessionService {
         replayed ? refreshHash : null,
         replayed ? instantToDb(accessExpiresAt) : null,
         replayed ? instantToDb(newExpiry) : null,
+        instantToDb(now.add(REFRESH_GRACE)),
+        graceSealed,
+        refreshHash,
       );
       this.#db.prepare(
         "DELETE FROM session_refresh_history WHERE session_id = ? AND rotated_at < ?",
@@ -621,6 +680,11 @@ export class SessionService {
            replay_until = NULL, replay_sealed = NULL, replay_next_hash = NULL,
            replay_access_expires_at = NULL, replay_refresh_expires_at = NULL
          WHERE replay_until IS NOT NULL AND replay_until <= ?`,
+      ).run(at);
+      this.#db.prepare(
+        `UPDATE session_refresh_history SET grace_until = NULL,
+           grace_sealed = NULL, grace_next_hash = NULL
+         WHERE grace_until IS NOT NULL AND grace_until <= ?`,
       ).run(at);
       this.#db.prepare(
         `UPDATE sessions SET refresh_hash = ?, access_hash = ?,
@@ -652,11 +716,10 @@ export class SessionService {
     this.#notify(revoked);
     if (outcome === null) return null;
     if (!("sealed" in outcome)) return outcome;
-    if (key === undefined) return null;
     const plain = await unseal(
       parsed.secret,
       outcome.sessionId,
-      key,
+      outcome.aad,
       outcome.sealed,
     );
     if (plain === null) return null;
