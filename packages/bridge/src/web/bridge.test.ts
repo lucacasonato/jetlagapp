@@ -225,3 +225,26 @@ test("native-only groups stay unsupported even in a full browser", async () => {
     code: "unsupported",
   });
 });
+
+test("modules the app adds fill in what the browser can't provide alone", async () => {
+  const bridge = createWebBridge({
+    env: fullEnv(),
+    modules: [{
+      capabilities: ["packs.v1"],
+      groups: {
+        packs: {
+          baseUrl: (id) => Promise.resolve(`https://app.example/_packs/${id}/`),
+        },
+      },
+      events: {},
+    }],
+  });
+  expect(bridge.capabilities.has("packs.v1")).toBe(true);
+  expect(await bridge.packs.baseUrl("mv_1")).toBe(
+    "https://app.example/_packs/mv_1/",
+  );
+  // What the module leaves out is still unsupported.
+  await expect(bridge.packs.storage()).rejects.toMatchObject({
+    code: "unsupported",
+  });
+});
