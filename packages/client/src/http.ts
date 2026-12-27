@@ -3,7 +3,8 @@
 // adds what every request needs:
 //
 // - `Authorization` from the session, renewed before it expires and once
-//   after a 401;
+//   after a 401. A 401 on a token that a sibling caller has replaced since
+//   is sent again with the new one (no second refresh);
 // - an `Idempotency-Key` (UUIDv7) on every request that is not a read. The key
 //   is made once per call (or passed in, for the outbox) and every retry of
 //   that call, including the one after a token refresh, sends the same key;
@@ -91,6 +92,8 @@ const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const RETRY_STATUS = new Set([408, 429, 502, 503, 504]);
 /** A server that asks for a longer wait than this is treated as down. */
 const MAX_RETRY_AFTER = Temporal.Duration.from({ seconds: 30 });
+/** How often one call follows a token that siblings keep replacing. */
+const MAX_SUPERSEDED = 3;
 
 export function createHttpClient(options: HttpClientOptions): HttpClient {
   const local = options.local ?? systemLocalClock;
@@ -107,9 +110,10 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     local,
     random,
     // `api` is defined below, before the first call.
-    refresh: (refreshToken, idempotencyKey) =>
+    refresh: (refreshToken, idempotencyKey, signal) =>
       api.auth.refresh(refreshToken === null ? {} : { refreshToken }, {
         context: { auth: "none", idempotencyKey },
+        ...(signal === undefined ? {} : { signal }),
       }),
   });
 
@@ -125,6 +129,7 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
       : context.idempotencyKey ?? uuidv7(local, random);
     const signal = request.signal;
     let refreshedFor: string | undefined;
+    let superseded = 0;
     let lastError: unknown;
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -167,15 +172,26 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         return response;
       }
       const problem = await problemOfResponse(response);
-      if (
-        problem.status === 401 && token !== null && refreshedFor === undefined
-      ) {
-        // The token was refused: a revoked session, or a clock that ran ahead
-        // of ours. Refresh once and send the same call again, same key.
-        refreshedFor = token;
-        lastError = problem;
-        attempt--;
-        continue;
+      if (problem.status === 401 && token !== null) {
+        if (refreshedFor === undefined) {
+          // The token was refused: a revoked session, or a clock that ran
+          // ahead of ours. Refresh once and send the same call again, same key.
+          refreshedFor = token;
+          lastError = problem;
+          attempt--;
+          continue;
+        }
+        if (
+          superseded < MAX_SUPERSEDED &&
+          (await auth.accessToken()) !== token
+        ) {
+          // A sibling refreshed while this was on the way, which revokes the
+          // token it carried. Send it again with the newer one.
+          superseded++;
+          lastError = problem;
+          attempt--;
+          continue;
+        }
       }
       if (
         isRetryable(problem) &&

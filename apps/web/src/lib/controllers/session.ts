@@ -6,7 +6,8 @@
 //   not answered before the app died is retried with the stored
 //   `Idempotency-Key` (`AuthSession`).
 // - On the web the refresh token is an HttpOnly cookie. The page keeps the
-//   access token in memory, and boot trades the cookie for a new one.
+//   access token in memory, and boot trades the cookie for a new one through
+//   `AuthSession.restore`, the same single flight as every other refresh.
 //
 // A refresh the server refuses (the token was reused or revoked) ends the
 // session: `AuthSession` clears the store, and `leaveWhenSessionEnds` takes
@@ -14,13 +15,10 @@
 import type { JetlagBridge } from "@jetlag/bridge";
 import {
   type HttpClient,
-  isApiProblem,
   memoryTokenStore,
   secureTokenStore,
   type TokenStore,
-  uuidv7,
 } from "@jetlag/client";
-import type { LocalClock, Random } from "@jetlag/client";
 
 /** Boot does not wait longer than this for a server that is down. */
 export const RESTORE_TIMEOUT_MS = 3000;
@@ -37,8 +35,6 @@ export function tokenStoreFor(
 export interface RestoreOptions {
   /** The session is in `bridge.secureStore` (a shell); else a web cookie. */
   stored: boolean;
-  local: LocalClock;
-  random: Random;
   timeoutMs?: number;
 }
 
@@ -50,7 +46,7 @@ export interface RestoreOptions {
  * refusal, is `false`.
  */
 export async function restoreSession(
-  http: Pick<HttpClient, "auth" | "api">,
+  http: Pick<HttpClient, "auth">,
   options: RestoreOptions,
 ): Promise<boolean> {
   const timeoutMs = options.timeoutMs ?? RESTORE_TIMEOUT_MS;
@@ -63,22 +59,8 @@ export async function restoreSession(
     await race(http.auth.accessToken(), timeoutMs).catch(() => {});
     return false;
   }
-  if ((await http.auth.state()).kind === "signed_in") return false;
-  try {
-    const wire = await http.api.auth.refresh({}, {
-      context: {
-        auth: "none",
-        idempotencyKey: uuidv7(options.local, options.random),
-      },
-      // The client would retry for several seconds. The page starts signed out.
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    await http.auth.adopt(wire);
-  } catch (error) {
-    // No cookie, an expired session or no connection: signed out for now.
-    return !isApiProblem(error);
-  }
-  return false;
+  // The client would retry for several seconds. The page starts signed out.
+  return await http.auth.restore(AbortSignal.timeout(timeoutMs));
 }
 
 async function race<T>(work: Promise<T>, ms: number): Promise<T | void> {

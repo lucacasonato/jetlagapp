@@ -163,6 +163,7 @@ export class RealtimeClient {
   #fg = true;
   #low = false;
   #unwatchAuth: (() => void) | undefined;
+  #unwatchTokens: (() => void) | undefined;
 
   constructor(options: RealtimeOptions) {
     this.#o = options;
@@ -188,6 +189,9 @@ export class RealtimeClient {
     this.#unwatchAuth = this.#o.http.auth.onChange((auth) =>
       this.#authChanged(auth)
     );
+    this.#unwatchTokens = this.#o.http.auth.onTokens((token) =>
+      this.#tokensChanged(token)
+    );
     this.#connect();
   }
 
@@ -196,6 +200,8 @@ export class RealtimeClient {
     this.#started = false;
     this.#unwatchAuth?.();
     this.#unwatchAuth = undefined;
+    this.#unwatchTokens?.();
+    this.#unwatchTokens = undefined;
     this.#teardown(1000, "stop");
     this.#unavailable = undefined;
     this.#set({ kind: "idle" });
@@ -433,6 +439,17 @@ export class RealtimeClient {
     }
   }
 
+  /**
+   * Someone else refreshed (the outbox after a 401, say). That revokes the
+   * token this socket was opened with, so the new one is passed on before
+   * the server notices.
+   */
+  #tokensChanged(token: string): void {
+    if (this.#state.kind !== "live" || token === this.#usedToken) return;
+    this.#usedToken = token;
+    this.#send({ t: "auth", token });
+  }
+
   // -- frames ----------------------------------------------------------------
 
   #receive(gen: number, text: string): void {
@@ -517,8 +534,10 @@ export class RealtimeClient {
 
   async #reauth(gen: number): Promise<void> {
     try {
-      const session = await this.#o.http.auth.refresh();
-      if (gen === this.#gen) {
+      // A refresh someone else ran since this socket opened counts: a
+      // second rotation would revoke the token they were just handed.
+      const session = await this.#o.http.auth.refresh(this.#usedToken);
+      if (gen === this.#gen && session.accessToken !== this.#usedToken) {
         this.#usedToken = session.accessToken;
         this.#send({ t: "auth", token: session.accessToken });
       }

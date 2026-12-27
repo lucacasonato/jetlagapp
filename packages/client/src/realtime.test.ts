@@ -608,6 +608,22 @@ describe("session", () => {
     expect(socket.frames("auth")).toEqual([{ t: "auth", token: "t2" }]);
   });
 
+  test("a refresh someone else ran is passed on to the socket at once", async () => {
+    const r = rig();
+    r.client.start();
+    const socket = await r.live();
+    // The outbox refreshed after a 401, which revokes the socket's token.
+    r.http.rotate();
+    expect(socket.frames("auth")).toEqual([{ t: "auth", token: "t2" }]);
+    // A later reauth renews from t2, the current token, and sends it once.
+    socket.receive({ t: "reauth" });
+    await flush();
+    expect(socket.frames("auth")).toEqual([
+      { t: "auth", token: "t2" },
+      { t: "auth", token: "t3" },
+    ]);
+  });
+
   test("foreground and low-bandwidth reports", async () => {
     const r = rig();
     r.client.start();

@@ -18,6 +18,7 @@
     type TextTone,
     UPPERCASE_ROLES,
   } from "./text-roles.ts";
+  import { unitRuns } from "./unit-case.ts";
 
   type Element =
     | "span"
@@ -81,10 +82,19 @@
   const upper = $derived(uppercase ?? UPPERCASE_ROLES.has(role));
 </script>
 
+{#snippet cased(value: string)}
+  {#if upper}
+    <!-- One line: whitespace between the runs would show. -->
+    {#each unitRuns(value) as run}{#if run.unit}<span class="unit">{run.text}</span>{:else}{run.text}{/if}{/each}
+  {:else}
+    {value}
+  {/if}
+{/snippet}
+
 {#snippet nodes(list: readonly MarkupNode[])}
   {#each list as node}
     {#if node.type === "text"}
-      {node.value}
+      {@render cased(node.value)}
     {:else if node.name === "b"}
       <strong>{@render nodes(node.children)}</strong>
     {:else if node.name === "i"}
@@ -117,7 +127,7 @@
   {:else if user}
     <span class="isolate" dir="auto">{plain}</span>
   {:else}
-    {plain}
+    {@render cased(plain)}
   {/if}
 </svelte:element>
 
@@ -162,6 +172,11 @@
 
   .upper {
     text-transform: uppercase;
+  }
+
+  /* "500 m" is metres: a unit symbol keeps its case (unit-case.ts). */
+  .unit {
+    text-transform: none;
   }
 
   /* Scripts without case keep their text as written. */

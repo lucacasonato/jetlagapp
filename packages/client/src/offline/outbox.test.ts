@@ -346,6 +346,19 @@ describe("rejection", () => {
     await flush();
     expect(r.outbox.get(a.requestId)?.status).toBe("delivered");
   });
+
+  test("a 401 hold lifts when the session gets a new token", async () => {
+    const r = await outboxRig();
+    r.server.errors = [httpError(401, "auth.unauthenticated")];
+    const a = await r.outbox.submit({ game: "g1", type: "Ask", payload: {} });
+    await flush();
+    expect(r.outbox.get(a.requestId)?.status).toBe("queued");
+    // The realtime client refreshed: the record goes, same key.
+    r.outbox.tokensRenewed();
+    await flush();
+    expect(r.outbox.get(a.requestId)?.status).toBe("delivered");
+    expect(r.server.attempts).toEqual([a.requestId, a.requestId]);
+  });
 });
 
 describe("cancel and dismiss", () => {

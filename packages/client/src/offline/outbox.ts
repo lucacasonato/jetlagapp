@@ -454,6 +454,14 @@ export class Outbox {
   }
 
   /**
+   * The session has a new access token (a refresh, by anyone). A send that
+   * a 401 held may go now. Lanes waiting out a backoff keep waiting.
+   */
+  tokensRenewed(): void {
+    if (this.#authHold) this.flush();
+  }
+
+  /**
    * Removes a record that has not been sent yet. False when it already left
    * the device or may not be cancelled (a pause, 03 §9.3).
    */

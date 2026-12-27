@@ -21,8 +21,6 @@ import {
   powProver,
   RealtimeClient,
   startNative,
-  systemLocalClock,
-  systemRandom,
   withFeed,
 } from "@jetlag/client";
 import { intentClass } from "@jetlag/rules";
@@ -225,11 +223,7 @@ async function build(): Promise<App> {
   let unreachable = false;
   // A shell without a secure store (an old binary) starts signed out.
   if (storedSession || !native) {
-    unreachable = await restoreSession(http, {
-      stored: storedSession,
-      local: systemLocalClock,
-      random: systemRandom,
-    });
+    unreachable = await restoreSession(http, { stored: storedSession });
   }
 
   const account = new Account(http.api);
@@ -317,6 +311,7 @@ async function build(): Promise<App> {
         streamPage: (input) => http.api.games.streamPage(input),
         loadView: gameViewLoader(http.api.games),
         classify: classifierFromRules(intentClass),
+        onTokens: (listener) => http.auth.onTokens(listener),
       });
       const socket = realtimeClient();
       opening.attach(socket);
