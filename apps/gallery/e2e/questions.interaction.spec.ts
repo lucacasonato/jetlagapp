@@ -371,7 +371,7 @@ test.describe("ActiveStrip", () => {
       .toHaveCount(3);
     await expect(page.getByText("No question waiting. You can ask."))
       .toBeVisible();
-    await expect(page.getByText("Not delivered").first()).toBeVisible();
+    await expect(page.getByText("Not sent").first()).toBeVisible();
   });
 });
 

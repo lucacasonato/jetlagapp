@@ -504,11 +504,6 @@ export class GameController {
     this.#recompute();
   }
 
-  /** "Retry now": sends what waits in the outbox without the backoff. */
-  retryNow(): void {
-    this.#store?.outbox.flush();
-  }
-
   /** Every stream item the device holds for this game, oldest first. */
   items(): StreamItem[] {
     return this.#sync?.items() ?? [];
