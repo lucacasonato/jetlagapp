@@ -48,8 +48,32 @@ export interface CameraState {
   readonly bearing: number;
 }
 
+/**
+ * Space kept free around fitted bounds, in pixels: one number for every side,
+ * or one per side (to keep the area clear of the map's controls).
+ */
+export type CameraPadding =
+  | number
+  | {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+  };
+
+/**
+ * Fitted bounds clear of the map's control column at the end (with room for
+ * a region label at the area's edge) and of the credits at the bottom.
+ */
+export const CONTROLS_CLEAR_PADDING: CameraPadding = {
+  top: 24,
+  right: 128,
+  bottom: 48,
+  left: 24,
+};
+
 export type CameraTarget =
-  | { readonly bounds: Bbox; readonly padding?: number | undefined }
+  | { readonly bounds: Bbox; readonly padding?: CameraPadding | undefined }
   | {
     readonly center: Position;
     readonly zoom?: number | undefined;

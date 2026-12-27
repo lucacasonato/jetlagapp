@@ -37,7 +37,7 @@ import { createReporter } from "./errors.ts";
 import { passkeysFor } from "./passkeys.ts";
 import { Primers } from "./primers.ts";
 import {
-  fetchedMaps,
+  accessedMaps,
   type MapSource,
   stationsOf,
   type StationSource,
@@ -317,7 +317,11 @@ async function build(): Promise<App> {
     bridge: bridge.media,
     now: () => http.serverClock.now(),
   });
-  const maps = fetchedMaps({ base: `${base}/_maps` });
+  const maps = accessedMaps({
+    access: (input) => http.api.mapVersions.access(input),
+    apiBase: base,
+    now: () => http.serverClock.now(),
+  });
   let opened: Promise<LocalStore> | undefined;
   const store = (): Promise<LocalStore> =>
     opened ??= (async () => {

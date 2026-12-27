@@ -7,17 +7,24 @@
 //   POST   /internal/dev/probe   a client reports its state: `{ platform, state }`
 //   GET    /internal/dev/probe   the reports so far, oldest first
 //   DELETE /internal/dev/probe   forgets them
+//   GET    /internal/dev/maps/<key>  a file of the maps store, the target of
+//                                 the local map access links
+//                                 (`maps/dev-access.ts`), with `Range`
 //
 // Probes let tools read what a WebView shows when its console isn't readable
 // (the iOS simulator). The body may be `text/plain`, so the page can send it
 // with `fetch(..., { mode: "no-cors" })` and needs no CORS preflight.
 import { type Clock, isExactDuration } from "@jetlag/time";
+import type { BlobStore } from "./drivers/blob.ts";
 import type { SimTime } from "./game/time-source.ts";
+import { DEV_MAPS_PREFIX, serveDevMap } from "./maps/dev-access.ts";
 
 export interface DevRoutesOptions {
   clock: Clock;
   /** Present with `CLOCK=sim`. */
   sim?: SimTime | undefined;
+  /** The maps store the local access links point into. */
+  maps?: BlobStore | undefined;
 }
 
 export interface Probe {
@@ -46,12 +53,14 @@ const bad = (code: string, status = 400): Response => json({ code }, status);
 export class DevRoutes {
   readonly #clock: Clock;
   readonly #sim: SimTime | undefined;
+  readonly #maps: BlobStore | undefined;
   readonly #probes: Probe[] = [];
   #seq = 0;
 
   constructor(options: DevRoutesOptions) {
     this.#clock = options.clock;
     this.#sim = options.sim;
+    this.#maps = options.maps;
   }
 
   /** `null` when the path isn't a dev route. */
@@ -62,6 +71,9 @@ export class DevRoutes {
     }
     if (pathname === "/internal/dev/probe") {
       return await this.#probeRoute(request);
+    }
+    if (this.#maps !== undefined && pathname.startsWith(DEV_MAPS_PREFIX)) {
+      return await serveDevMap(this.#maps, request, pathname);
     }
     return null;
   }

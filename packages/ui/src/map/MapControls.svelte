@@ -4,8 +4,9 @@
   (`MapHandle`) and owns what is open.
 
   Each look places them as its maps do. iOS: one rounded group at the top
-  trailing corner, no zoom buttons (pinch). Android: round buttons stacked at
-  the bottom end, where the thumb is. Web: a group of square-cornered
+  trailing corner, no zoom buttons (pinch). Android: round buttons, the map
+  tools at the top end and my location at the bottom end, where the thumb
+  is. Web: a group of square-cornered
   buttons at the top end, with zoom on top. A button is 48 px at least and
   has a name; the north button points at north and shows only when the map is
   turned, except on the web.
@@ -141,14 +142,19 @@
   data-placement={placement}
 >
   {#if look.value === "android"}
-    <!-- Round buttons, each on its own, in the order given. -->
-    {#each order as control (control)}
-      {#if control === "zoom"}
-        <div class="cell">{@render button("zoom")}</div>
-      {:else}
+    <!-- Round buttons, each on its own. The map tools sit at the top end, as
+         in Google Maps; my location and zoom stay at the bottom end, by the
+         thumb. Five buttons in one stack covered too much of the map. -->
+    <div class="side top">
+      {#each order.filter((c) => c !== "locate" && c !== "zoom") as control (control)}
         <div class="cell">{@render button(control)}</div>
-      {/if}
-    {/each}
+      {/each}
+    </div>
+    <div class="side bottom">
+      {#each order.filter((c) => c === "locate" || c === "zoom") as control (control)}
+        <div class="cell">{@render button(control)}</div>
+      {/each}
+    </div>
   {:else}
     <div class="cell">
       {#each order.filter((c) => c === "zoom") as control (control)}
@@ -211,14 +217,24 @@
     border-radius: var(--wp-radius-lg);
   }
 
-  /* Android: round buttons at the bottom end, the thumb's corner. */
+  /* Android: tools at the top end, my location at the bottom end. */
   .controls[data-look="android"][data-placement="overlay"] {
+    inset-block-start: var(--wp-space-400);
     inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-400));
     inset-inline-end: var(--wp-space-400);
+    justify-content: space-between;
+    pointer-events: none;
   }
 
-  .controls[data-look="android"] {
-    flex-direction: column-reverse;
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
+    pointer-events: auto;
+  }
+
+  .side:empty {
+    display: none;
   }
 
   .controls[data-look="android"] .cell {

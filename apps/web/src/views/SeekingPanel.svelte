@@ -8,6 +8,8 @@
 <script lang="ts">
   import { Countdown, Heading, RunClock, Stack, Text } from "@jetlag/ui";
   import { ref } from "../lib/screens.ts";
+  import HistoryList from "./HistoryList.svelte";
+  import type { HistoryItem } from "./questions.ts";
   import type { RunClockProps } from "./types.ts";
 
   interface Props {
@@ -23,6 +25,13 @@
     stationName: string | undefined;
     /** The run is ending: no introduction, a small clock for both sides. */
     quiet?: boolean;
+    /**
+     * The run's newest question. Once there is one it replaces the
+     * introduction, so the panel says where the run stands.
+     */
+    latest?: HistoryItem | undefined;
+    now?: Temporal.Instant | undefined;
+    onOpenQuestion?: ((id: string) => void) | undefined;
   }
 
   const {
@@ -33,23 +42,34 @@
     startedAt,
     stationName,
     quiet = false,
+    latest,
+    now,
+    onOpenQuestion,
   }: Props = $props();
 </script>
+
+{#snippet question(item: HistoryItem, at: Temporal.Instant)}
+  <div data-testid="latest-question" data-state={item.state}>
+    <HistoryList
+      items={[item]}
+      now={at}
+      filter={undefined}
+      onFilter={() => {}}
+      onOpen={(id) => onOpenQuestion?.(id)}
+    />
+  </div>
+{/snippet}
 
 <div data-testid="seeking-panel" data-role={role}>
 <Stack gap="400" role="group">
   {#if role === "hider"}
-    {#if !quiet}
-      <Stack gap="100">
-        <Heading msg={ref("game.seeking.hider.title")} level={2} />
-        <Text msg={ref("game.seeking.hider.body")} role="body" tone="secondary" />
-      </Stack>
-    {/if}
+    <!-- What matters most first, compact: the map and the actions need the
+         height (03 §2.9.1). The clock, the zone, then the run's status. -->
     <RunClock
       state={clock.state}
       elapsed={clock.elapsed}
       runningSince={clock.runningSince}
-      variant={quiet ? "compact" : "hero"}
+      variant="compact"
     />
     {#if stationName !== undefined && !quiet}
       <div data-testid="zone-station">
@@ -64,8 +84,18 @@
         />
       </div>
     {/if}
+    {#if latest !== undefined && now !== undefined && !quiet}
+      {@render question(latest, now)}
+    {:else if !quiet}
+      <Stack gap="100">
+        <Heading msg={ref("game.seeking.hider.title")} level={3} />
+        <Text msg={ref("game.seeking.hider.body")} role="body" tone="secondary" />
+      </Stack>
+    {/if}
   {:else}
-    {#if !quiet}
+    {#if !quiet && latest !== undefined && now !== undefined && !confirming}
+      {@render question(latest, now)}
+    {:else if !quiet}
       <Stack gap="100">
         <Heading
           msg={ref(

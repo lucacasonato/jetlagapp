@@ -34,8 +34,6 @@ export async function startWebApp(
     offset: number;
     apiUrl: string;
     fetch: typeof fetch;
-    /** The stack's blob directory, served as the map files (`serve.ts`). */
-    mapsDir: string;
   },
 ): Promise<WebApp> {
   const ports = portsFor(options.offset);
@@ -55,7 +53,6 @@ export async function startWebApp(
     env: {
       JETLAG_PORT_OFFSET: String(options.offset),
       JETLAG_API_URL: options.apiUrl,
-      JETLAG_MAPS_DIR: options.mapsDir,
       NODE_EXTRA_CA_CERTS: TLS.ca,
     },
     stdin: "null",

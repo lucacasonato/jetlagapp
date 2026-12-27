@@ -108,7 +108,7 @@
           <div data-testid="start-end-game">
             <Button
               label={ref("game.end.hider.endGame")}
-              variant="secondary"
+              variant="primary"
               loading={endGame.pending}
               fullWidth
               onPress={onEndGame}
@@ -130,7 +130,7 @@
                 ? "game.end.hider.found"
                 : "game.end.seeker.found",
             )}
-            variant={role === "hider" ? "primary" : "secondary"}
+            variant={role === "hider" && state.endGameStarted ? "primary" : "secondary"}
             disabled={claim.pending}
             hint={role === "hider"
               ? gesture === "hold"

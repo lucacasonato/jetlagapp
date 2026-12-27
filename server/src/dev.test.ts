@@ -1,6 +1,8 @@
 import { assertEquals } from "@std/assert";
 import { FakeClock } from "@jetlag/time";
 import { DevRoutes } from "./dev.ts";
+import { MemoryBlobStore } from "./drivers/blob.ts";
+import { DevPresignedStore } from "./maps/dev-access.ts";
 import { SimTime } from "./game/time-source.ts";
 
 const START = Temporal.Instant.from("2026-06-01T12:00:00Z");
@@ -116,4 +118,40 @@ Deno.test("other paths are not dev routes", async () => {
     await routes.handle(new Request("http://localhost/internal/dev/other")),
     null,
   );
+});
+
+Deno.test("maps: the local access links read the maps store, with ranges", async () => {
+  const sim = new SimTime(START);
+  const inner = new MemoryBlobStore();
+  await inner.put("maps/v1/a b.bin", new Uint8Array([1, 2, 3, 4, 5]));
+  const store = new DevPresignedStore(inner, sim.clock);
+  const routes = new DevRoutes({ clock: sim.clock, sim, maps: store });
+  const { url, expiresAt } = await store.presignGet("maps/v1/a b.bin", {
+    expires: Temporal.Duration.from({ hours: 48 }),
+    signedAt: START,
+  });
+  assertEquals(url, "/internal/dev/maps/maps/v1/a%20b.bin");
+  assertEquals(expiresAt.toString(), "2026-06-03T12:00:00Z");
+  const whole = await routes.handle(new Request(`http://localhost${url}`));
+  assertEquals(whole?.status, 200);
+  assertEquals([...new Uint8Array(await whole!.arrayBuffer())], [
+    1,
+    2,
+    3,
+    4,
+    5,
+  ]);
+  const part = await routes.handle(
+    new Request(`http://localhost${url}`, { headers: { range: "bytes=1-2" } }),
+  );
+  assertEquals(part?.status, 206);
+  assertEquals(part?.headers.get("content-range"), "bytes 1-2/5");
+  assertEquals([...new Uint8Array(await part!.arrayBuffer())], [2, 3]);
+  const missing = await routes.handle(
+    new Request("http://localhost/internal/dev/maps/nope"),
+  );
+  assertEquals(missing?.status, 404);
+  // Without a maps store the route is not there.
+  const none = new DevRoutes({ clock: sim.clock, sim });
+  assertEquals(await none.handle(new Request(`http://localhost${url}`)), null);
 });

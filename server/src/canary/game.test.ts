@@ -39,6 +39,12 @@ const photo = (marker: string) =>
 /** Where the seekers stand. Public: seekers share their own positions. */
 const SEEKERS_AT = { lat: 47.0, lon: 8.0 };
 
+/** Positions the seekers' phones upload. Not canaries: their side may see them. */
+const SEEKER_UPLINK = {
+  cy: { lat: 47.3700123, lon: 8.5300456 },
+  ada: { lat: 47.3600789, lon: 8.5200321 },
+} as const;
+
 const card = (defs: readonly CardInstance[], defId: string) => {
   const found = defs.find((c) => c.defId === defId);
   if (found === undefined) throw new Error(`no ${defId} in the hand`);
@@ -80,6 +86,24 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
         hiderFix: fix(hider, now()),
       });
       return run().questions.at(-1)!;
+    };
+    // A phone's position upload over the WebSocket (SRV-09).
+    const uploads = new Map<Name, number>();
+    const upload = async (as: Name, p: { lat: number; lon: number }) => {
+      const batchSeq = uploads.get(as) ?? 0;
+      uploads.set(as, batchSeq + 1);
+      await w.say(as, {
+        t: "loc",
+        game: "gam_1",
+        batchSeq,
+        fixes: [{
+          at: now().toString({ fractionalSecondDigits: 3 }),
+          lat: p.lat,
+          lng: p.lon,
+          acc: 5,
+          src: "fg",
+        }],
+      });
     };
     // Rewards open themselves. The hider keeps the first cards of each offer,
     // so that the questions can close.
@@ -137,19 +161,36 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
     await w.advance(minutes(30));
     assertEquals(run().phase, "seeking");
 
-    // The hider's phone uploads its position.
-    await w.say("ada", {
-      t: "loc",
-      game: "gam_1",
-      batchSeq: 0,
-      fixes: [{
-        at: now().toString({ fractionalSecondDigits: 3 }),
-        lat: R1.uplink.lat,
-        lng: R1.uplink.lon,
-        acc: 5,
-        src: "fg",
-      }],
-    });
+    // The hider's phone uploads its position, and so do the seekers'. The
+    // fan-out sends positions in frames at most once a second, so the clock
+    // moves on before the frames are read.
+    await upload("ada", R1.uplink);
+    await upload("cy", SEEKER_UPLINK.cy);
+    await w.advance(Temporal.Duration.from({ seconds: 2 }));
+    // Positive controls: the fan-out ran. A seeker sees the other seeker, the
+    // hider's teammate sees the hider, and nobody else sees the hider.
+    const frames = (user: Name) =>
+      w.observations.filter((o) =>
+        o.user === user && o.label === "location frame"
+      );
+    assert(
+      frames("di").some((o) => o.text.includes(String(SEEKER_UPLINK.cy.lat))),
+      "a seeker got no position of a teammate",
+    );
+    assert(
+      frames("bo").some((o) => o.text.includes(String(R1.uplink.lat))),
+      "the hider's teammate got no position of the hider",
+    );
+    assert(
+      frames("ada").some((o) => o.text.includes(String(SEEKER_UPLINK.cy.lat))),
+      "the hider got no position of the seekers (tracker)",
+    );
+    for (const user of ["cy", "di", "eve"] as Name[]) {
+      assert(
+        !frames(user).some((o) => o.text.includes(String(R1.uplink.lat))),
+        `${user} got the hider's position`,
+      );
+    }
 
     // The seekers draw on the map (SRV-22): every kind, an edit and a delete.
     // The hider team and the spectator try to read and write, and are refused.
@@ -352,18 +393,24 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
       anchorFix: R2.station,
     });
     await w.advance(minutes(30));
-    await w.say("cy", {
-      t: "loc",
-      game: "gam_1",
-      batchSeq: 0,
-      fixes: [{
-        at: now().toString({ fractionalSecondDigits: 3 }),
-        lat: R2.uplink.lat,
-        lng: R2.uplink.lon,
-        acc: 5,
-        src: "fg",
-      }],
-    });
+    // The hiders of run 1 seek now: their positions go to their own side, and
+    // the new hider's to team B only.
+    await upload("cy", R2.uplink);
+    await upload("ada", SEEKER_UPLINK.ada);
+    await w.advance(Temporal.Duration.from({ seconds: 2 }));
+    assert(
+      frames("bo").some((o) =>
+        o.facts.has("RunPlanningStarted#1") &&
+        o.text.includes(String(SEEKER_UPLINK.ada.lat))
+      ),
+      "a run 2 seeker got no position of a teammate",
+    );
+    for (const user of ["ada", "bo", "eve"] as Name[]) {
+      assert(
+        !frames(user).some((o) => o.text.includes(String(R2.uplink.lat))),
+        `${user} got the run 2 hider's position`,
+      );
+    }
     // The new seekers draw. The new hiders, who drew in run 1, are refused.
     await annotate("ada", {
       kind: "pin",
