@@ -56,6 +56,7 @@ export const LOG_EVENTS = {
   "map.build.start_failed": ["mapId", "errorName"],
   "map.diff.unavailable": ["mapId", "errorName"],
   "map.published": ["mapId", "versionId", "warnings"],
+  "map.imported": ["mapId", "versionId", "outcome", "dryRun", "uploaded"],
   "map.sweep_failed": ["errorName"],
   "geo.map.loaded": ["mapVersionId", "bytes"],
   "geo.map.evicted": ["mapVersionId", "bytes"],

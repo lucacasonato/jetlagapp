@@ -1,9 +1,9 @@
 # Admin CLI
 
-`deno task admin <login|logout|unlock|game>`. Two command groups: `unlock` (05
-§6.6) and `game` (replay and verification, and ending load test games). Both
-talk to the admin API of one server. Validation of bank files runs on this
-machine; everything else is a request.
+`deno task admin <login|logout|unlock|game|maps>`. Three command groups:
+`unlock` (05 §6.6), `game` (replay and verification, and ending load test games)
+and `maps` (importing a prebuilt map). All talk to the admin API of one server.
+Validation of bank files runs on this machine; everything else is a request.
 
 ```
 deno task admin login  --env staging
@@ -38,10 +38,10 @@ A code lasts 10 minutes. Only 20 can wait at the same time.
 ## Admin roles
 
 Roles live in the `admin_users` table: one row per admin with the scopes it may
-use (`unlock`, `entitlements`, `deploy`, `release`, `games`, `errors`). Only
-active rows count, and they are read on every request, so switching an admin off
-works at once and also ends its CLI sessions. Grants, changes and sign-ins are
-written to `admin_audit`.
+use (`unlock`, `entitlements`, `deploy`, `release`, `games`, `maps`, `errors`).
+Only active rows count, and they are read on every request, so switching an
+admin off works at once and also ends its CLI sessions. Grants, changes and
+sign-ins are written to `admin_audit`.
 
 Roles are made by the operator on the server, never over the API:
 
@@ -155,6 +155,47 @@ The CLI folds with the machine the server names in `GET /admin/games/{id}`
 (`game` for the lifecycle, `play` for the play machine). A server that hosts a
 game with another machine adds its name to `src/game/machines.ts`.
 
+## Maps
+
+Staging has no map pipeline or editor yet, so no map is published and nobody can
+create a game there. `maps import-fixture` publishes a prebuilt map bundle as a
+public map. It needs the `maps` scope.
+
+```
+deno task admin maps import-fixture monaco --env staging --dry-run
+deno task admin maps import-fixture monaco --env staging
+deno task admin maps import-fixture monaco --env staging --owner you@example.com
+```
+
+- The CLI reads `packages/fixtures/maps/<name>` on this machine (the loader
+  checks it against the pinned manifest hash) and sends the manifest and every
+  file in it: the server image does not carry the fixtures. The only fixture
+  today is `monaco`.
+- The server checks every file against the manifest (size and SHA-256) and reads
+  the bundle. Then it puts the manifest and the files in the maps bucket under
+  `maps/pm/<mapVersionId>/`, the layout the pipeline uses, including the offline
+  basemap. The signed URLs of `GET /v1/map-versions/{id}/access` serve them.
+  Last, the map library creates the map and publishes the version. Files go
+  first, so a version row never points at missing files.
+- The map is `map_fixture_<name>`, `public`, titled `Monaco` (`--title` changes
+  it when it is created). It belongs to you, or to `--owner <email>`, who must
+  be an active admin with that verified address. A map that exists keeps its
+  owner, and another `--owner` is refused (`admin.import_conflict`).
+- Safe to repeat. The version is the one the manifest names, so the same content
+  is the same version: nothing changes, and files missing from the bucket are
+  put back. Changed content is published as the next version of the map.
+- `--dry-run` runs every check and the bucket lookups, and changes nothing.
+- A production server refuses unless the request has `allowProduction`. The CLI
+  sends it for `--allow-production` and also refuses `--env production` (or
+  `prod`) without it. Do not use it on production without the product owner.
+- Audit: `maps.import` for every call (fixture, map and version ids, outcome,
+  counts, `dryRun`, `production`) and `maps.import_refused` for a call a
+  production server refused. No file contents, no addresses.
+
+Errors: `admin.import_invalid` (a file is missing, extra or does not match the
+manifest, or the bundle does not read), `admin.owner_invalid`,
+`admin.import_conflict`, `admin.production_refused`.
+
 ## First admin on staging (product owner)
 
 Staging sends mail through Brevo (`MAIL=brevo`), but no app or web client exists
@@ -170,7 +211,7 @@ repo.
 
    ```
    /app/jetlag-server admin grant --data-dir /data \
-     --email you@example.com --scopes unlock,games --create
+     --email you@example.com --scopes unlock,games,maps --create
    ```
 
    It prints your admin id and user id. `admin list` shows the admins.
@@ -191,8 +232,8 @@ repo.
      --email you@example.com --code BCDF-GHJK
    ```
 
-5. The CLI prints `signed in with scopes unlock, games` and where it kept the
-   session. Now the unlock routes work:
+5. The CLI prints `signed in with scopes unlock, games, maps` and where it kept
+   the session. Now the unlock routes work:
 
    ```
    deno task admin unlock diff --env staging --edition base-en-1 bank.csv
@@ -227,6 +268,8 @@ Do not run these against production without the product owner.
 
 `server/src/auth/admin.test.ts` runs roles, step-up and the device-code sign-in
 against the real HTTP app. `server/src/game/admin.test.ts` runs the CLI against
-the real HTTP app with a real game actor. `src/auth/*.test.ts` cover the session
-store and the login loop. `src/game/*.test.ts` cover the fold, the codec and the
-seed check, including the play machine on a game with a correction.
+the real HTTP app with a real game actor. `server/src/maps/import.test.ts` runs
+`maps import-fixture` against the real HTTP app and a fake S3 server.
+`src/auth/*.test.ts` cover the session store and the login loop.
+`src/game/*.test.ts` cover the fold, the codec and the seed check, including the
+play machine on a game with a correction.

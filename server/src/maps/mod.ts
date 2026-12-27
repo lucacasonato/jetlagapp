@@ -13,6 +13,7 @@ import type { MapBuilds } from "./builds.ts";
 import { MapAccessSigner } from "./access.ts";
 import { MapCuration } from "./curation.ts";
 import { DraftStore } from "./drafts.ts";
+import { MapImporter } from "./import.ts";
 import { MapLibrary } from "./library.ts";
 
 export * from "./access.ts";
@@ -23,6 +24,7 @@ export * from "./draft-doc.ts";
 export * from "./drafts.ts";
 export * from "./errors.ts";
 export * from "./facts.ts";
+export * from "./import.ts";
 export * from "./library.ts";
 export * from "./patch.ts";
 
@@ -33,6 +35,8 @@ export interface Maps {
   curation: MapCuration;
   /** Signed URLs for a version's files. Needs a maps bucket that can sign. */
   access?: MapAccessSigner;
+  /** Imports a prebuilt map bundle (SRV-21). Needs the maps bucket. */
+  importer?: MapImporter;
   /** Needs the map pipeline and the maps bucket. Without them the build, publish and sandbox routes answer 503. */
   authoring?: MapAuthoring;
   /** Deletes expired sandbox rooms and previews, and collects old versions. */
@@ -47,6 +51,8 @@ export function createMaps(options: {
   store?: BlobStore;
   /** Creates sandbox rooms. Needed with `builds` and `store`. */
   rooms?: SandboxRooms;
+  /** `APP_ENV=production`: importing a map then needs `allowProduction`. */
+  production?: boolean;
   /** The relay of `map.build.progress` to the author. */
   progress?: (userId: string, progress: BuildProgress) => void;
   newId?: () => string;
@@ -87,6 +93,16 @@ export function createMaps(options: {
     ...(options.store === undefined
       ? {}
       : { access: new MapAccessSigner({ store: options.store, clock }) }),
+    ...(options.store === undefined ? {} : {
+      importer: new MapImporter({
+        db,
+        clock,
+        library,
+        store: options.store,
+        production: options.production === true,
+        ...(options.logger === undefined ? {} : { logger: options.logger }),
+      }),
+    }),
     ...(authoring === undefined ? {} : { authoring }),
     sweep: () =>
       authoring === undefined

@@ -169,9 +169,14 @@ export class MapLibrary {
       description?: string | undefined;
       visibility: MapVisibility;
     },
-    seed: { document?: Json; forkedFromVersionId?: string } = {},
+    seed: {
+      document?: Json;
+      forkedFromVersionId?: string;
+      /** A fixed id, for maps that are imported (SRV-21). */
+      id?: string;
+    } = {},
   ): MapRecord {
-    const id = this.#newId();
+    const id = seed.id ?? this.#newId();
     const now = instantToDb(this.#clock.now());
     return transaction(this.#db, () => {
       this.#db.prepare(
@@ -361,6 +366,66 @@ export class MapLibrary {
        ORDER BY version DESC LIMIT 1`,
     ).get(mapId) as VersionRow | undefined;
     return row === undefined ? null : versionOf(row);
+  }
+
+  /**
+   * Publishes a version that was built elsewhere as the next one of a map,
+   * with no draft or build behind it (SRV-21). The version it replaces becomes
+   * superseded. Throws `map.version_exists` when the id is taken.
+   */
+  addPublished(
+    mapId: string,
+    input: {
+      versionId: string;
+      publishedBy: string;
+      changelog: string;
+      summary: BuildSummary;
+      facts: VersionFacts;
+      diff: MapDiff | null;
+    },
+  ): VersionRecord {
+    this.#need(mapId);
+    if (this.version(input.versionId) !== null) {
+      throw new MapError("map.version_exists");
+    }
+    const now = instantToDb(this.#clock.now());
+    return transaction(this.#db, () => {
+      const last = this.#db.prepare(
+        `SELECT id, version FROM player_map_versions
+         WHERE map_id = ? AND lifecycle <> 'preview'
+         ORDER BY version DESC LIMIT 1`,
+      ).get(mapId) as { id: string; version: number } | undefined;
+      this.#db.prepare(
+        `UPDATE player_map_versions SET lifecycle = 'superseded'
+         WHERE map_id = ? AND lifecycle = 'current'`,
+      ).run(mapId);
+      this.#db.prepare(
+        `INSERT INTO player_map_versions
+           (id, map_id, version, definition_json, status, lifecycle,
+            source_snapshot_json, built_at, changelog, published_at,
+            published_by, previous_version_id, manifest_path, manifest_sha256,
+            summary_json, facts_json, diff_json)
+         VALUES (?, ?, ?, '{}', 'ready', 'current', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        input.versionId,
+        mapId,
+        (last?.version ?? 0) + 1,
+        JSON.stringify(input.facts.sourceSnapshot),
+        now,
+        input.changelog,
+        now,
+        input.publishedBy,
+        last?.id ?? null,
+        input.summary.manifestPath,
+        input.summary.manifestSha256,
+        JSON.stringify(input.summary),
+        JSON.stringify(input.facts),
+        input.diff === null ? null : JSON.stringify(input.diff),
+      );
+      this.#db.prepare("UPDATE player_maps SET updated_at = ? WHERE id = ?")
+        .run(now, mapId);
+      return this.version(input.versionId)!;
+    });
   }
 
   /**

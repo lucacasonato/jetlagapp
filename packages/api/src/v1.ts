@@ -16,6 +16,7 @@ import {
   zSocialSignIn,
 } from "./account.ts";
 import { adminGameRoutes } from "./admin-games.ts";
+import { adminMapRoutes } from "./admin-maps.ts";
 import { zBundleOffer, zBundleQuery } from "./bundle.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { curationRoutes } from "./curation.ts";
@@ -70,6 +71,7 @@ export const contract = defineContract({
   admin: {
     unlock: adminUnlockRoutes,
     games: adminGameRoutes,
+    maps: adminMapRoutes,
     deploy: adminDeployRoutes,
     app: adminAppRoutes,
     errors: {

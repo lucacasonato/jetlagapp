@@ -9,6 +9,8 @@ import type {
   EndLoadGamesReport,
   EndLoadGamesRequest,
   GeoReportWire,
+  ImportFixtureReport,
+  ImportFixtureRequest,
   ImportReport,
   ImportRow,
   Position,
@@ -242,6 +244,13 @@ export class AdminClient {
 
   geoCheck(gameId: string): Promise<GeoReportWire> {
     return this.#get(this.#game(gameId, "/geo-check"));
+  }
+
+  // -- maps ------------------------------------------------------------------
+
+  /** Publishes a prebuilt map bundle (or checks it, with `dryRun`). */
+  importFixture(request: ImportFixtureRequest): Promise<ImportFixtureReport> {
+    return this.#post("/admin/maps/import-fixture", request);
   }
 
   /** Lists (`dryRun`) or ends the open games of one load test run. */
