@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { AppearanceSetting } from "./appearance.ts";
-import { deviceRows, nameProblem } from "./profile.ts";
+import { deviceRows, hereOf, nameProblem } from "./profile.ts";
 import { signOutAndLeave } from "./sign-out.ts";
 
 function device(
@@ -108,4 +108,63 @@ test("signing out ends the session, drops the profile and goes to Welcome", asyn
     account: { clear: () => void calls.push("clear") },
   } as never, (path) => void calls.push(`go ${path}`));
   expect(calls).toEqual(["signOut", "clear", "go /welcome"]);
+});
+
+test("this device is named by its browser and system, the others by their kind", () => {
+  const safari =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+  const here = hereOf(safari);
+  expect(here).toEqual({ browser: "Safari", os: "macOS" });
+  const rows = deviceRows(
+    [
+      device("a", { current: true }),
+      device("b"),
+      device("c", { platform: "ios" }),
+    ],
+    NOW,
+    here,
+  );
+  expect(rows.find((row) => row.id === "a")?.title).toEqual({
+    key: "profile.platform.browserOn",
+    params: { browser: "Safari", os: "macOS" },
+  });
+  expect(rows.find((row) => row.id === "b")?.title).toEqual({
+    key: "profile.platform.web",
+  });
+  expect(rows.find((row) => row.id === "c")?.title).toEqual({
+    key: "profile.platform.ios",
+  });
+  // Without a user agent that is known, this device is a web browser too.
+  expect(deviceRows([device("a", { current: true })], NOW)[0]?.title).toEqual({
+    key: "profile.platform.web",
+  });
+});
+
+test("browsers and systems are told apart", () => {
+  const cases: [string, { browser: string; os: string }][] = [
+    [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+      { browser: "Chrome", os: "Windows" },
+    ],
+    [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0",
+      { browser: "Edge", os: "Windows" },
+    ],
+    [
+      "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0",
+      { browser: "Firefox", os: "Linux" },
+    ],
+    [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      { browser: "Safari", os: "iOS" },
+    ],
+    [
+      "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36",
+      { browser: "Chrome", os: "Android" },
+    ],
+  ];
+  for (const [agent, expected] of cases) {
+    expect(hereOf(agent)).toEqual(expected);
+  }
+  expect(hereOf("curl/8.0")).toBeUndefined();
 });

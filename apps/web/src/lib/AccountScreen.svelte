@@ -11,19 +11,22 @@
   import { getAppContext } from "./context.ts";
   import { checkName, NAME_MAX, type Profile } from "./controllers/account.ts";
   import { failureMessage, failureOf } from "./controllers/failure.ts";
-  import { deviceRows, nameProblem } from "./controllers/profile.ts";
+  import { deviceRows, hereOf, nameProblem } from "./controllers/profile.ts";
   import { signOutAndLeave } from "./controllers/sign-out.ts";
   import { catalog } from "./messages.ts";
+  import { getProfileLayout } from "./profile-layout.ts";
   import Screen from "./Screen.svelte";
   import { ref } from "./screens.ts";
 
   const { app } = getAppContext();
+  const layout = getProfileLayout();
 
   let profile = $state.raw<Profile | undefined>(undefined);
   let failed = $state(false);
   let name = $state("");
   let saving = $state(false);
   let saved = $state(false);
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
   let nameError = $state.raw<ReturnType<typeof ref> | undefined>(undefined);
   let devices = $state.raw<readonly DeviceRow[] | "loading" | "failed">(
     "loading",
@@ -45,7 +48,11 @@
   async function loadDevices(): Promise<void> {
     try {
       const page = await app.http.api.me.devices.list({ limit: 50 });
-      devices = deviceRows(page.items, app.http.serverClock.now());
+      devices = deviceRows(
+        page.items,
+        app.http.serverClock.now(),
+        hereOf(navigator.userAgent),
+      );
     } catch (error) {
       console.error(error);
       devices = "failed";
@@ -66,6 +73,9 @@
       profile = await app.account.saveName(text);
       name = profile.displayName ?? text.trim();
       saved = true;
+      // The check is a confirmation, not a state: it goes after a moment.
+      clearTimeout(savedTimer);
+      savedTimer = setTimeout(() => (saved = false), 2000);
     } catch (cause) {
       nameError = failureMessage(failureOf(cause), (key) => catalog.has(key));
     } finally {
@@ -82,10 +92,13 @@
     await loadDevices();
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    return () => clearTimeout(savedTimer);
+  });
 </script>
 
-<Screen id="profileAccount">
+<Screen id="profileAccount" bar={!layout.wide}>
   {#if profile !== undefined}
     <AccountView
       bind:name
@@ -96,6 +109,10 @@
       {nameError}
       {devices}
       onSave={(text) => void save(text)}
+      onRevert={() => {
+        name = profile?.displayName ?? "";
+        nameError = undefined;
+      }}
       onInput={() => {
         nameError = undefined;
         saved = false;

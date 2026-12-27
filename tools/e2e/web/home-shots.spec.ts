@@ -32,12 +32,12 @@ async function shoot(
   /** Runs after each resize, for a scroll position the resize would lose. */
   prepare?: () => Promise<void>,
 ): Promise<void> {
-  for (const width of [390, 1280]) {
+  for (const width of [390, 1280, 1600]) {
     for (const scheme of ["light", "dark"] as const) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: scheme });
       await prepare?.();
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(450);
       await page.screenshot({
         path: `${dir}/${state}-${look}-${width}-${scheme}.png`,
       });
@@ -62,7 +62,7 @@ async function context(browser: Browser, look: Look) {
 
 test.describe("pictures", () => {
   test.skip(dir === undefined, "set E2E_SHOTS_DIR to take pictures");
-  test.setTimeout(300_000);
+  test.setTimeout(900_000);
 
   for (const look of Object.keys(LOOKS) as Look[]) {
     test(`${look}: games, profile, rules`, async ({ browser }) => {

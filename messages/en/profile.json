@@ -45,5 +45,6 @@
   "profile.preferences.unitsHint": "Used when you author maps. Rooms and games use their own units.",
   "profile.about.version": "App version",
   "profile.about.platform": "Platform",
-  "profile.about.locale": "Language"
+  "profile.about.locale": "Language",
+  "profile.platform.browserOn": "{$browser} on {$os}"
 }

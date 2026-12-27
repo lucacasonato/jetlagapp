@@ -167,6 +167,7 @@ test.describe("games", () => {
 test.describe("profile", () => {
   test("shows who is signed in and where each setting is", async ({ page, context }) => {
     const session = await account(context, ["base"], "Grace");
+    await page.setViewportSize(PHONE);
     await page.goto(`${env.webUrl}/profile`);
     const card = page.getByTestId("profile-card");
     await expect(card).toContainText("Grace");
@@ -189,28 +190,83 @@ test.describe("profile", () => {
     await expect(page).toHaveURL(/\/unlock\/expansion$/);
   });
 
+  test("a wide window keeps the list beside the page", async ({ page, context }) => {
+    const session = await account(context, ["base"], "Grace");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${env.webUrl}/profile`);
+
+    // The tab opens on Account, with the list beside it.
+    const menu = page.getByTestId("profile-menu");
+    await expect(menu).toContainText("Grace");
+    await expect(menu).toContainText(session.account.email);
+    await expect(page.getByTestId("profile-account")).toBeVisible();
+    // Sign out is in the list: the page does not repeat it.
+    await expect(page.getByTestId("account-sign-out")).toBeHidden();
+    await expect(menu.getByRole("link", { name: "Account" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    // A page opens beside the list, which stays, with the page marked.
+    await menu.getByRole("link", { name: "Preferences" }).click();
+    await expect(page).toHaveURL(/\/profile\/preferences$/);
+    await expect(page.getByTestId("profile-preferences")).toBeVisible();
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Preferences" }))
+      .toHaveAttribute("aria-current", "page");
+
+    // The list is beside the page, not over it.
+    const list = await menu.boundingBox();
+    const detail = await page.getByTestId("profile-preferences").boundingBox();
+    expect(list!.x + list!.width).toBeLessThanOrEqual(detail!.x);
+
+    // Narrowing the window gives the phone's stack back.
+    await page.setViewportSize(PHONE);
+    await expect(page.getByTestId("profile-menu")).toHaveCount(0);
+  });
+
   test("the display name is checked and saved to the account", async ({ page, context }) => {
     const session = await account(context, ["base"], "Grace");
     await page.goto(`${env.webUrl}/profile/account`);
     const field = page.getByRole("textbox", { name: "Display name" });
     await expect(field).toHaveValue("Grace");
 
+    // Enter saves a name that was changed, and checks it first.
     await field.fill("   ");
-    await page.getByRole("button", { name: "Save" }).click();
+    await field.press("Enter");
     await expect(page.getByTestId("name-saved")).toHaveCount(0);
     await expect(field).toHaveAttribute("aria-invalid", "true");
 
+    // Leaving the field saves, with no button to press.
+    await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
     await field.fill("Grace Hopper");
-    await page.getByRole("button", { name: "Save" }).click();
+    await field.blur();
     await expect(page.getByTestId("name-saved")).toBeVisible();
     await session.refresh();
     const me = await session.call<{ displayName: string }>("GET", "/v1/me");
     expect(me.displayName).toBe("Grace Hopper");
 
-    // The one device is this one.
-    await expect(page.getByTestId("account-devices")).toContainText(
-      "This device",
+    // The one device is this one, named by its browser and system.
+    const devices = page.getByTestId("account-devices");
+    await expect(devices).toContainText("This device");
+    await expect(devices).toContainText(
+      /(Chrome|Safari|Firefox|Edge)\W+on\W+(macOS|Linux|Windows)/,
     );
+
+    // Escape gives the saved name back, with nothing sent.
+    await field.fill("Someone else");
+    await field.press("Escape");
+    await expect(field).toHaveValue("Grace Hopper");
+    await field.blur();
+    await expect(page.getByTestId("name-saved")).toHaveCount(0);
+
+    // The check is a confirmation: it is gone after a moment.
+    await field.fill("Grace B. Hopper");
+    await field.press("Enter");
+    await expect(page.getByTestId("name-saved")).toBeVisible();
+    await expect(page.getByTestId("name-saved")).toBeHidden({
+      timeout: 5000,
+    });
   });
 
   test("units are saved to the account and appearance to the device", async ({ page, context }) => {

@@ -12,6 +12,9 @@ export interface DeviceRow {
   readonly current: boolean;
 }
 
+/** The pages of the settings. */
+export type ProfileSection = "account" | "unlocks" | "preferences" | "about";
+
 export type Appearance = "system" | "light" | "dark";
 export type UnitsChoice = "metric" | "imperial";
 

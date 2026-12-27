@@ -12,10 +12,12 @@
   import type { Profile } from "./controllers/account.ts";
   import { failureMessage, failureOf } from "./controllers/failure.ts";
   import { catalog } from "./messages.ts";
+  import { getProfileLayout } from "./profile-layout.ts";
   import Screen from "./Screen.svelte";
   import { ref } from "./screens.ts";
 
   const { app } = getAppContext();
+  const layout = getProfileLayout();
 
   let profile = $state.raw<Profile | undefined>(undefined);
   let failed = $state(false);
@@ -62,7 +64,7 @@
   onMount(() => void load());
 </script>
 
-<Screen id="profilePreferences">
+<Screen id="profilePreferences" bar={!layout.wide}>
   {#if profile !== undefined}
     <PreferencesView
       {appearance}

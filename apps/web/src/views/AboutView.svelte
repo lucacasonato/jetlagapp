@@ -22,7 +22,7 @@
   ]);
 </script>
 
-<SettingsPage name="profile-about">
+<SettingsPage name="profile-about" title={{ key: "profile.about.title" }}>
   <List label={{ key: "profile.about.title" }}>
     <ListSection>
       {#each rows as row (row.label.key)}
