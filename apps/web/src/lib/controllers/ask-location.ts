@@ -25,8 +25,12 @@ export type LocationEvent =
 export interface LocationSource {
   /** Follows the position until the returned function is called. */
   watch(listener: (event: LocationEvent) => void): () => void;
-  /** One new position, asked for now. */
-  current(): Promise<LocationEvent>;
+  /**
+   * One position, asked for now. A held one up to `maxAgeMs` old will do
+   * (20 s by default); an answer needs one taken after the question, so it
+   * asks for `0`.
+   */
+  current(maxAgeMs?: number): Promise<LocationEvent>;
 }
 
 interface PositionLike {
@@ -100,12 +104,12 @@ export function browserLocation(options: {
       );
       return () => geolocation.clearWatch(id);
     },
-    current() {
+    current(maxAgeMs = 20_000) {
       return new Promise((resolve) => {
         geolocation.getCurrentPosition(
           (position) => resolve(fixOf(position)),
           (error) => resolve(failed(error)),
-          { ...OPTIONS, maximumAge: 20_000, timeout: 4_000 },
+          { ...OPTIONS, maximumAge: maxAgeMs, timeout: 4_000 },
         );
       });
     },

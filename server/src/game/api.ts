@@ -36,6 +36,7 @@ import {
 import type { Clock } from "@jetlag/time";
 import { problem } from "../api/problems.ts";
 import type { Json } from "../db/event-store.ts";
+import type { MediaStore } from "../media/store.ts";
 import type { MembershipLookup } from "../realtime/viewers.ts";
 import { bindViewer } from "../realtime/viewers.ts";
 import type { StreamStore } from "../realtime/streams.ts";
@@ -101,6 +102,33 @@ export interface GameApiOptions {
   resumeFixes?: (gameId: string, state: PlayState) => PinnedFix[];
   /** The member left the game: the room stops listing them. */
   onLeft?: (gameId: string, userId: string) => void;
+  /**
+   * The files of photo answers: checked before the answer goes to the rules,
+   * committed to the game once it is in the log (05 §3.4 step 3).
+   */
+  media?: Pick<MediaStore, "get" | "markCommitted">;
+}
+
+/** Statuses of a file that may still be an answer. */
+const ANSWER_FILE_STATUSES: ReadonlySet<string> = new Set([
+  "pending",
+  "uploading",
+  "uploaded",
+  "processing",
+  "ready",
+]);
+
+/** The files a `SendAnswer` names, when it answers with a photo. */
+function answerPhotoIds(
+  type: string,
+  payload: Record<string, unknown>,
+): readonly string[] {
+  if (type !== "SendAnswer") return [];
+  const answer = payload["answer"] as
+    | { kind?: unknown; mediaIds?: unknown }
+    | undefined;
+  if (answer?.kind !== "photo" || !Array.isArray(answer.mediaIds)) return [];
+  return answer.mediaIds.filter((id): id is string => typeof id === "string");
 }
 
 const FAR_FUTURE_LIMIT = 1_000_000;
@@ -141,6 +169,24 @@ export class GameApi {
     const binding = bindViewer(game.state().game, membership);
     if (binding === null) throw problem("auth.forbidden");
     return { game, membership, binding };
+  }
+
+  /** A photo answer names the sender's own files of this game, made for answers. */
+  #checkAnswerFiles(
+    userId: string,
+    gameId: string,
+    ids: readonly string[],
+  ): void {
+    for (const id of ids) {
+      const record = this.#o.media?.get(id);
+      if (
+        record === undefined || record.ownerUserId !== userId ||
+        record.gameId !== gameId || record.purpose !== "answer_photo" ||
+        !ANSWER_FILE_STATUSES.has(record.status)
+      ) {
+        throw violation({ code: "error.answer_file_unavailable" });
+      }
+    }
   }
 
   // -- the view --------------------------------------------------------------
@@ -255,6 +301,8 @@ export class GameApi {
         serverAnchorFix: this.#o.hiderFix?.(gameId, game.state()) ?? null,
       };
     }
+    const photos = answerPhotoIds(body.type, payload);
+    if (photos.length > 0) this.#checkAnswerFiles(userId, gameId, photos);
     const intent = {
       type: body.type,
       payload,
@@ -286,6 +334,11 @@ export class GameApi {
     if (!result.ok) throw violation(result.error);
 
     if (body.type === "LeaveGame") this.#o.onLeft?.(gameId, userId);
+    // The answer is in the log: its photos belong to the game now, and the
+    // hash they were committed with is the one they must match.
+    for (const id of photos) {
+      this.#o.media?.markCommitted(id, result.receivedAt);
+    }
 
     const stream = binding.streams[0];
     const first = result.seqs[0];

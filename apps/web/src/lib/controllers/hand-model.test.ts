@@ -44,6 +44,8 @@ function stateWith(
     phase: "seeking",
     zones: [{}],
     moveStationDue: false,
+    questions: [],
+    randomizePending: null,
     endGame: null,
     move: null,
     deck: { ...emptyDeck(), hand, ...deck },
@@ -104,6 +106,19 @@ test("Veto and Randomize are played from the answer sheet", () => {
   expect(hand.playability["v"]).toMatchObject({ playable: false });
   expect(hand.playability["r"]).toMatchObject({ playable: false });
   expect(hand.plans["v"]).toBeUndefined();
+  expect(hand.answerCards).toEqual([]);
+
+  // With a question waiting, Play goes to its page.
+  const waiting = deriveHand(
+    stateWith([card("v", "veto"), card("r", "randomize")], {
+      questions: [{ id: "q1", status: "pending" }] as never,
+    }),
+    ctx,
+  )!;
+  expect(waiting.pendingQuestionId).toBe("q1");
+  expect(waiting.answerCards).toEqual(["v", "r"]);
+  expect(waiting.playability["v"]).toEqual({ playable: true });
+  expect(waiting.plans["v"]).toBeUndefined();
 });
 
 test("Discard X, Draw Y needs X other cards", () => {

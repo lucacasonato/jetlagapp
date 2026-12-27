@@ -6,6 +6,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
   answerWaitingQuestion,
+  closeContexts,
   playUntilSeeking,
   type Position,
   SEEKERS,
@@ -23,6 +24,8 @@ async function openQuestions(seeker: Page): Promise<void> {
 }
 
 test.describe("asking questions", () => {
+  // A page left open keeps reconnecting while the sim clock jumps.
+  test.afterEach(closeContexts);
   test("a radar question: the catalog, the sheet, the answer", async ({ browser }) => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,

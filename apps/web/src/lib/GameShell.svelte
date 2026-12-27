@@ -26,6 +26,7 @@
   import { GameController } from "./controllers/game.ts";
   import { createFeedController } from "./controllers/feed-setup.ts";
   import { unreadTotal } from "./controllers/feed-model.ts";
+  import { PhotoUploads } from "./controllers/photo-uploads.ts";
   import { roomCache } from "./controllers/room-cache.ts";
   import { GameRuntime, setGameRuntime } from "./game-runtime.ts";
   import {
@@ -63,6 +64,7 @@
   const runtime = new GameRuntime(
     game,
     createFeedController(app, game, () => void goto(fill("/games/:gameId", { gameId }))),
+    new PhotoUploads(app.http.api),
   );
   setGameRuntime(runtime);
 
@@ -145,7 +147,10 @@
       runCount={ready.model.run?.count}
       announceEndGame={ready.facts.settings.announceEndGameToSeekers}
     />
-    <ActiveStrip items={ready.strip} onSelect={select} />
+    <!-- The question's own page says what the strip would. -->
+    {#if screen?.id !== "gameQuestion"}
+      <ActiveStrip items={ready.strip} onSelect={select} />
+    {/if}
   {/if}
 {/snippet}
 

@@ -11,6 +11,7 @@ import { createSubscriber } from "svelte/reactivity";
 import type { FeedController } from "./controllers/feed.ts";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
 import { HandUi, type HandUiState } from "./hand-ui.ts";
+import type { PhotoUploads } from "./controllers/photo-uploads.ts";
 
 export class GameRuntime {
   readonly controller: GameController;
@@ -18,12 +19,19 @@ export class GameRuntime {
   readonly handUi = new HandUi();
   /** The feed lives with the game, so a voice message plays across tabs. */
   readonly feed: FeedController;
+  /** The uploads of photo answers: they go on when the page is left. */
+  readonly photos: PhotoUploads;
   readonly #follow: () => void;
   readonly #followUi: () => void;
 
-  constructor(controller: GameController, feed: FeedController) {
+  constructor(
+    controller: GameController,
+    feed: FeedController,
+    photos: PhotoUploads,
+  ) {
     this.controller = controller;
     this.feed = feed;
+    this.photos = photos;
     this.#follow = createSubscriber((update) => controller.onChange(update));
     this.#followUi = createSubscriber((update) => this.handUi.onChange(update));
   }
@@ -42,6 +50,7 @@ export class GameRuntime {
 
   dispose(): void {
     this.feed.stop();
+    this.photos.stop();
     this.controller.stop();
   }
 }

@@ -37,6 +37,7 @@ import {
 } from "./game/play-games.ts";
 import { playDefinition, revealsOf } from "./game/play.ts";
 import { SystemChecks } from "./game/system-checks.ts";
+import { MediaStore } from "./media/store.ts";
 import { decodeSettings } from "./rooms/settings.ts";
 import {
   type ExtrasLoader,
@@ -337,6 +338,8 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
       return pinned;
     },
     onLeft: (gameId, userId) => rooms?.leaveGame(gameId, userId),
+    // Photo answers commit their files; the media routes share the table.
+    media: new MediaStore(main),
   });
   const checks = new SystemChecks({
     games: playGames,
