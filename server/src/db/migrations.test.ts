@@ -16,6 +16,7 @@ const MAIN_TABLES = [
   "devices",
   "editions",
   "entitlements",
+  "game_annotations",
   "game_events",
   "game_snapshots",
   "game_stream_events",

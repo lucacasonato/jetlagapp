@@ -34,6 +34,7 @@ import { PollLoop } from "./media/loop.ts";
 import { MediaRetention } from "./media/retention.ts";
 import { FeedReads, StreamMediaAudience } from "./feed/read.ts";
 import { FeedService } from "./feed/service.ts";
+import type { AnnotationService } from "./annotations/mod.ts";
 import type { FeedGames } from "./feed/service.ts";
 import { MediaService } from "./media/service.ts";
 import { MediaStore } from "./media/store.ts";
@@ -134,6 +135,8 @@ export function startServer(
     drivers?: Drivers;
     /** `GET /view` and `POST /intents` of games. Without it those routes answer 503. */
     games?: GameApi;
+    /** Seekers' map annotations. Without it those routes answer 503. */
+    annotations?: AnnotationService;
     /** `POST /locations`: the HTTP side of the position uplink. */
     locations?: LocationUplinkService;
     /** The game replay reads of the admin CLI. Without it those routes answer 503. */
@@ -454,6 +457,7 @@ export function startServer(
       ...(maps && { maps }),
       ...(feed && { feed }),
       ...(options.games && { games: options.games }),
+      ...(options.annotations && { annotations: options.annotations }),
       ...(options.locations && { locations: options.locations }),
       ...(options.adminGames && { adminGames: options.adminGames }),
     },

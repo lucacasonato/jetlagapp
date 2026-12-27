@@ -15,8 +15,17 @@ import type {
   QuestionDefId,
   StationId,
 } from "@jetlag/rules";
-import { CANARIES, heldCard, R1, R2, REVEAL_RULES } from "./canaries.ts";
-import { findLeaks, seen } from "./search.ts";
+import {
+  ANN1,
+  ANN2,
+  ANNOTATION_CANARIES,
+  CANARIES,
+  heldCard,
+  R1,
+  R2,
+  REVEAL_RULES,
+} from "./canaries.ts";
+import { findLeaks, findSeekerLeaks, seen } from "./search.ts";
 import { GAME, type Name, World } from "./world.ts";
 
 const fix = (
@@ -85,6 +94,35 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
       assertEquals(run().deck.offer, null);
     };
 
+    // Seekers' annotations of the run being played, over HTTP. Answers are
+    // observations like every other byte.
+    const annPath = () => `/v1/games/${GAME}/runs/${run().id}/annotations`;
+    const annotationWrite = async (
+      as: Name,
+      method: "POST" | "PATCH" | "DELETE",
+      path: string,
+      body: unknown,
+      status = 200,
+    ) => {
+      const response = await w.send(as, method, path, body);
+      const text = await response.text();
+      w.record(as, "http", "none", `annotation ${method} (${status})`, text);
+      assertEquals(response.status, status, text);
+      await w.drain();
+      return text;
+    };
+    const annotate = async (
+      as: Name,
+      shape: unknown,
+      then?: (id: string) => Promise<void>,
+    ) => {
+      const text = await annotationWrite(as, "POST", annPath(), { shape });
+      const id = (JSON.parse(text) as { annotation: { id: string } })
+        .annotation.id;
+      await then?.(id);
+      return id;
+    };
+
     // -- run 1: team A hides ---------------------------------------------------
     await w.submit("ada", "StartGame", {
       hidingOrder: [...w.game.config.roster.teams],
@@ -112,6 +150,61 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
         src: "fg",
       }],
     });
+
+    // The seekers draw on the map (SRV-22): every kind, an edit and a delete.
+    // The hider team and the spectator try to read and write, and are refused.
+    const pin1 = await annotate("cy", {
+      kind: "pin",
+      point: ANN1.pin,
+      note: ANN1.pinNote,
+    });
+    await annotate("di", {
+      kind: "area",
+      purpose: "eliminate",
+      ring: ANN1.ring,
+      note: null,
+    });
+    await annotate("cy", { kind: "label", point: ANN1.pin, text: ANN1.label });
+    await annotate("cy", {
+      kind: "station",
+      stationId: "stn_public_1",
+      mark: "cleared",
+      note: ANN1.stationNote,
+    });
+    await annotate("di", {
+      kind: "line",
+      points: [ANN1.pin, ANN1.pin],
+      note: ANN1.deletedNote,
+    }, async (id) => {
+      await annotationWrite("cy", "DELETE", `${annPath()}/${id}`, undefined);
+    });
+    await annotationWrite("di", "PATCH", `${annPath()}/${pin1}`, {
+      shape: { kind: "pin", point: ANN1.moved, note: ANN1.pinNote },
+    });
+    for (const outsider of ["ada", "bo", "eve"] as Name[]) {
+      await annotationWrite(outsider, "POST", annPath(), {
+        shape: { kind: "pin", point: ANN1.pin, note: null },
+      }, 403);
+      await annotationWrite(outsider, "PATCH", `${annPath()}/${pin1}`, {
+        shape: { kind: "pin", point: ANN1.pin, note: null },
+      }, 403);
+      await annotationWrite(
+        outsider,
+        "DELETE",
+        `${annPath()}/${pin1}`,
+        undefined,
+        403,
+      );
+      const list = await w.get(outsider, annPath());
+      w.record(
+        outsider,
+        "http",
+        "none",
+        `annotations list (${list.status})`,
+        await list.text(),
+      );
+      assertEquals(list.status, 403);
+    }
 
     // A pause and a resume.
     await w.submit("cy", "Pause", { reason: "safety", note: "stretch" });
@@ -271,6 +364,23 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
         src: "fg",
       }],
     });
+    // The new seekers draw. The new hiders, who drew in run 1, are refused.
+    await annotate("ada", {
+      kind: "pin",
+      point: ANN2.pin,
+      note: ANN2.pinNote,
+    });
+    for (const outsider of ["cy", "di", "eve"] as Name[]) {
+      const list = await w.get(outsider, annPath());
+      w.record(
+        outsider,
+        "http",
+        "none",
+        `run 2 annotations list (${list.status})`,
+        await list.text(),
+      );
+      assertEquals(list.status, 403);
+    }
     q = await ask("ada", "radar.r1", R2.fix);
     await w.submit("cy", "SendAnswer", {
       questionId: q.id,
@@ -295,6 +405,34 @@ Deno.test("canary: a scripted game leaks nothing to seekers, spectators or lock 
 
     // -- the search ---------------------------------------------------------
     assertEquals(findLeaks(w.observations, canaries), []);
+    // The seekers' annotations reach the seekers of their run and no one else.
+    assertEquals(findSeekerLeaks(w.observations), []);
+    for (const line of w.logs) {
+      for (const canary of ANNOTATION_CANARIES) {
+        for (const needle of canary.needles) {
+          assert(!line.includes(needle), `log line holds ${canary.id}`);
+        }
+      }
+    }
+    // The control: the other seeker of each run got them live, and the
+    // search finds them when they are handed to a hider.
+    const live = (user: Name) =>
+      seen(
+        w.observations,
+        (o) => o.user === user && o.channel === "ws",
+        ANNOTATION_CANARIES,
+      );
+    for (
+      const id of ["r1.ann_pin", "r1.ann_area", "r1.ann_label", "r1.ann_moved"]
+    ) assert(live("di").has(id) || live("cy").has(id), `${id} never went live`);
+    assert(live("bo").has("r2.ann_pin"), "run 2 annotation never went live");
+    const toHider = w.observations
+      .filter((o) => o.user === "di")
+      .map((o) => ({ ...o, user: "ada" as Name }));
+    assert(
+      findSeekerLeaks(toHider).some((l) => l.canary === "r1.ann_pin"),
+      "a leak of an annotation would not be found",
+    );
 
     // Logs go to nobody in the game, so no canary may be in them at all: no
     // coordinates, addresses or station ids (05 §13, "log-scan test").

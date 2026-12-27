@@ -72,6 +72,16 @@ export const LOG_EVENTS = {
   "media.processed": ["mediaId", "outcome", "reason"],
   "media.process_failed": ["mediaId", "errorName", "attempt", "willRetry"],
   "feed.media_ready_failed": ["mediaId", "errorName"],
+  // Never the shape: it holds coordinates and notes.
+  "annotation.write": [
+    "gameId",
+    "runId",
+    "annotationId",
+    "op",
+    "kind",
+    "membership",
+    "applied",
+  ],
   "media.purged": ["mediaId"],
   "media.purge_failed": ["mediaId", "errorName"],
   "media.worker.listening": ["host", "port"],

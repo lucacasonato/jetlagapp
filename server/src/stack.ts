@@ -25,6 +25,7 @@ import { createDrivers, type Drivers } from "./drivers/mod.ts";
 import type { BlobStore } from "./drivers/blob.ts";
 import { S3BlobStore } from "./drivers/s3-blob.ts";
 import { S3ObjectStorage } from "./drivers/s3.ts";
+import { AnnotationService } from "./annotations/mod.ts";
 import { AdminGames } from "./game/admin.ts";
 import { runtimeGameEnder } from "./game/admin-end.ts";
 import { GameApi, runtimePlayGames } from "./game/api.ts";
@@ -110,6 +111,7 @@ export interface Stack {
     realtime: { gateway: RealtimeGateway; catchup: StreamCatchup };
     feed: { games: FeedGames; members: MembershipLookup };
     games: GameApi;
+    annotations: AnnotationService;
     locations: LocationUplinkService;
     adminGames: AdminGamesService;
     mapsStore: BlobStore;
@@ -288,6 +290,14 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
   const catchup = new StreamCatchup({ games: directory, members, streams });
 
   const playGames = runtimePlayGames(games);
+  const annotations = new AnnotationService({
+    db: main,
+    games: playGames,
+    members,
+    clock,
+    sink: gateway,
+    logger,
+  });
   /** The anchor's newest sample with its accuracy and capture time. */
   const hiderFix = (gameId: string, state: PlayState): GeoFix | null => {
     const anchor = state.runs.at(-1)?.anchor;
@@ -412,6 +422,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
       realtime: { gateway, catchup },
       feed: { games: playGames, members },
       games: gameApi,
+      annotations,
       locations: locationUplink(locations, members),
       adminGames,
       mapsStore,

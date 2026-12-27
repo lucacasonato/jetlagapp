@@ -32,6 +32,7 @@ import { RecordingPushProvider } from "../drivers/push.ts";
 import { FakeS3Server } from "../drivers/s3-testing.ts";
 import { S3ObjectStorage } from "../drivers/s3.ts";
 import type { Authenticator } from "../api/context.ts";
+import { AnnotationService } from "../annotations/mod.ts";
 import { GameApi } from "../game/api.ts";
 import type { GameDefinition } from "../game/definition.ts";
 import { GameRuntime } from "../game/runtime.ts";
@@ -177,6 +178,7 @@ export class World {
   declare media: MediaService;
   declare s3: FakeS3Server;
   declare s3Storage: S3ObjectStorage;
+  declare annotations: AnnotationService;
   declare app: App;
 
   private constructor() {
@@ -366,21 +368,31 @@ export class World {
     };
     // The game routes the canary reads: the world's state is the play state
     // plus its reveals. Actions go through `submit`, not through these.
-    const gameApi = new GameApi({
-      games: {
-        game: (gameId) => {
-          const loaded = this.runtime.loaded.get(gameId);
-          return Promise.resolve(
-            loaded === undefined ? undefined : {
-              state: () => this.runtime.loaded.get(gameId)!.state.play,
-              submit: () => Promise.reject(new Error("not used here")),
-            },
-          );
-        },
+    const playGames = {
+      game: (gameId: string) => {
+        const loaded = this.runtime.loaded.get(gameId);
+        return Promise.resolve(
+          loaded === undefined ? undefined : {
+            state: () => this.runtime.loaded.get(gameId)!.state.play,
+            submit: () => Promise.reject(new Error("not used here")),
+          },
+        );
       },
+    };
+    const gameApi = new GameApi({
+      games: playGames,
       members: membersByName,
       streams: this.streams,
       clock: sim.clock,
+      logger,
+    });
+    // The seekers' annotations, written over HTTP like the app does.
+    this.annotations = new AnnotationService({
+      db: storage.main,
+      games: playGames,
+      members: membersByName,
+      clock: sim.clock,
+      sink: this.gateway,
       logger,
     });
     this.app = createApp({
@@ -391,6 +403,7 @@ export class World {
         authenticator,
         media: this.media,
         games: gameApi,
+        annotations: this.annotations,
       },
     });
   }
@@ -572,9 +585,20 @@ export class World {
     body: unknown,
     key = crypto.randomUUID(),
   ): Promise<Response> {
+    return await this.send(name, "POST", path, body, key);
+  }
+
+  /** A write as a member, with an idempotency key made from `key`. */
+  async send(
+    name: Name,
+    method: "POST" | "PATCH" | "DELETE",
+    path: string,
+    body: unknown,
+    key = crypto.randomUUID(),
+  ): Promise<Response> {
     return await this.app.handler(
       new Request(`http://localhost${path}`, {
-        method: "POST",
+        method,
         headers: {
           authorization: `Bearer tok-${name}`,
           "content-type": "application/json",
@@ -583,7 +607,7 @@ export class World {
             key.replaceAll("-", "").slice(0, 12)
           }`,
         },
-        body: JSON.stringify(body),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     );
   }
@@ -729,6 +753,21 @@ export class World {
           response.status === 200 ? "spectator" : "none",
           `${label} GET report (${response.status})`,
           text,
+        );
+      }
+      // The seekers' annotations of every run (SRV-22). Only the seeker side
+      // of the run being played gets an answer; the rest is searched too.
+      for (const run of this.play.runs) {
+        const response = await this.get(
+          name,
+          `/v1/games/${GAME}/runs/${run.id}/annotations`,
+        );
+        this.record(
+          name,
+          "http",
+          "none",
+          `${label} GET annotations ${run.index} (${response.status})`,
+          await response.text(),
         );
       }
       // A client that resumes from nothing.

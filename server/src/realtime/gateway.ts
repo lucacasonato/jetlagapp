@@ -6,7 +6,9 @@
 // Everything a socket receives about a game is one of:
 //   - a stream item read from, or identical to, a `game_stream_events` row of
 //     a stream in the socket's `ViewerBinding` (events), or
-//   - a `locs` frame that the location fan-out addressed to the socket's view.
+//   - a `locs` frame that the location fan-out addressed to the socket's view,
+//   - an `anns` frame that the annotation service addressed to the seeker
+//     side (`publishToGame`).
 import {
   type ClientFrame,
   CLOSE,
@@ -254,6 +256,22 @@ export class RealtimeGateway {
     for (const conn of sockets) conn.clearLocations(gameId);
   }
 
+  /**
+   * Sends a frame to the sockets subscribed to a game whose binding, taken
+   * from the game's state now, the caller `accept`s (the seekers'
+   * annotations). The caller decides who is entitled; others get nothing.
+   */
+  publishToGame(
+    gameId: string,
+    accept: (binding: ViewerBinding) => boolean,
+    frame: ServerFrame,
+  ): void {
+    const sockets = this.#byGame.get(gameId);
+    if (sockets === undefined) return;
+    const text = JSON.stringify(frame);
+    for (const conn of sockets) conn.sendGameFrame(gameId, accept, text);
+  }
+
   /** How many sockets hold a subscription to the game. */
   subscribers(gameId: string): number {
     return this.#byGame.get(gameId)?.size ?? 0;
@@ -439,6 +457,23 @@ export class Connection {
   /** A frame for the account, already encoded. Latest-wins data is dropped under backpressure. */
   sendUserFrame(text: string): void {
     if (this.#socket.bufferedAmount > LIMITS.queueBytes / 2) return;
+    this.#sendText(text);
+  }
+
+  /**
+   * A frame about one game for this socket's subscription, if its current
+   * binding is accepted. Not latest-wins: backpressure closes the socket and
+   * the client lists what it missed.
+   */
+  sendGameFrame(
+    gameId: string,
+    accept: (binding: ViewerBinding) => boolean,
+    text: string,
+  ): void {
+    const sub = this.#subs.get(gameId);
+    if (sub === undefined || this.#closed) return;
+    const binding = bindViewer(sub.feed.game(), sub.membership);
+    if (binding === null || !accept(binding)) return;
     this.#sendText(text);
   }
 

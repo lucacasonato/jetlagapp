@@ -145,6 +145,12 @@ export const PROBLEMS = {
   // The run has no report: it is not scored yet, or the game has no such run.
   // The answer is the same for both, so it says nothing about a run in play.
   "game.run_not_found": { status: 404, type: "not-found" },
+  // Seekers' annotations (02 §4.6). `limit`: the run has as many live
+  // annotations as it may hold. `id_conflict`: the id (from the
+  // Idempotency-Key) belongs to another member's or another run's annotation.
+  "annotation.not_found": { status: 404, type: "not-found" },
+  "annotation.limit": { status: 409, type: "rule-violation" },
+  "annotation.id_conflict": { status: 409, type: "rule-violation" },
   "feed.not_a_member": { status: 403, type: "auth" },
   "feed.read_only": { status: 403, type: "auth" },
   "feed.unavailable": { status: 409, type: "rule-violation" },

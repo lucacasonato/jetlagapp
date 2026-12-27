@@ -3,6 +3,7 @@
 // RFC 9557 / Temporal strings, never epoch numbers. The server parses client
 // frames with `zClientFrame`; clients may use `zServerFrame` to check theirs.
 import { z } from "zod";
+import { zAnnotationId, zAnnotationShape } from "./annotation-shape.ts";
 
 /** The protocol version this build speaks. The server accepts `PROTO_MIN` to `PROTO`. */
 export const PROTO = 2;
@@ -150,6 +151,25 @@ export const zLocItem = z.object({
   hdg: z.number().min(0).max(360).optional(),
 });
 export type LocItem = z.infer<typeof zLocItem>;
+
+// -- seekers' annotations ---------------------------------------------------
+
+/**
+ * One annotation as the `anns` frame carries it: the wire form of
+ * `Annotation` (`annotations.ts`). `shape` is `null` once it is deleted.
+ */
+export const zAnnotationItem = z.object({
+  id: zAnnotationId,
+  runId: zId,
+  shape: zAnnotationShape.nullable(),
+  createdBy: zId,
+  createdAt: zWireInstant,
+  updatedBy: zId,
+  editedAt: zWireInstant,
+  deletedAt: zWireInstant.nullable(),
+  rev: z.number().int().min(1),
+});
+export type AnnotationItem = z.infer<typeof zAnnotationItem>;
 
 // -- client to server -------------------------------------------------------
 
@@ -312,6 +332,18 @@ export const zServerFrame = z.discriminatedUnion("t", [
     t: z.literal("subEnd"),
     game: zId,
     reason: z.enum(["left", "unsub"]),
+  }),
+  /**
+   * Seekers' annotations that changed (02 §4.6). Only sockets on the seeker
+   * side of the run being played get it. Apply an item when its `rev` is
+   * newer than the one held; after a gap, list `?after=` the highest `rev`
+   * held.
+   */
+  z.object({
+    t: z.literal("anns"),
+    game: zId,
+    run: zId,
+    items: z.array(zAnnotationItem).min(1),
   }),
   z.object({ t: z.literal("ping"), serverNow: zWireInstant }),
   /** Latest-wins positions, at most one frame per second per game (15 s in low-bandwidth mode). */

@@ -301,3 +301,75 @@ export const HIDERS_OF_RUN: readonly (readonly string[])[] = [
   ["ada", "bo"],
   ["cy", "di"],
 ];
+
+// -- seekers' annotations (SRV-22) -------------------------------------------
+//
+// The other direction: values only the seeker side of a run may hold. The
+// seekers draw them, and they must never reach the hider team, a spectator,
+// or the seekers of another run (annotations are not shared after the run).
+
+/** Who seeks each run: the teams that do not hide it. Eve only watches. */
+export const SEEKERS_OF_RUN: readonly (readonly string[])[] = [
+  ["cy", "di"],
+  ["ada", "bo"],
+];
+
+export const ANN1 = {
+  pin: point(47.4123457, 8.6234561),
+  pinNote: "CNRY-ANN-R1-PIN-NOTE",
+  ring: [
+    point(47.4134561, 8.6245671),
+    point(47.4134562, 8.6256781),
+    point(47.4145673, 8.6256782),
+  ],
+  label: "CNRY-ANN-R1-LABEL",
+  stationNote: "CNRY-ANN-R1-STATION-NOTE",
+  /** Where an edit moves the pin. */
+  moved: point(47.4156784, 8.6267893),
+  /** The note of an annotation that is deleted. */
+  deletedNote: "CNRY-ANN-R1-DELETED",
+} as const;
+
+export const ANN2 = {
+  pin: point(47.4267891, 8.6378912),
+  pinNote: "CNRY-ANN-R2-PIN-NOTE",
+} as const;
+
+export const ANNOTATION_CANARIES: readonly Canary[] = [
+  {
+    id: "r1.ann_pin",
+    what: "a seekers' pin and its note in run 1",
+    run: 0,
+    needles: [...digitsOf(ANN1.pin), ANN1.pinNote],
+  },
+  {
+    id: "r1.ann_area",
+    what: "a seekers' eliminate area in run 1",
+    run: 0,
+    needles: ANN1.ring.flatMap(digitsOf),
+  },
+  {
+    id: "r1.ann_label",
+    what: "a seekers' label and a station note in run 1",
+    run: 0,
+    needles: [ANN1.label, ANN1.stationNote],
+  },
+  {
+    id: "r1.ann_moved",
+    what: "where an edit moved a pin in run 1",
+    run: 0,
+    needles: digitsOf(ANN1.moved),
+  },
+  {
+    id: "r1.ann_deleted",
+    what: "the note of a deleted annotation in run 1",
+    run: 0,
+    needles: [ANN1.deletedNote],
+  },
+  {
+    id: "r2.ann_pin",
+    what: "a seekers' pin and its note in run 2",
+    run: 1,
+    needles: [...digitsOf(ANN2.pin), ANN2.pinNote],
+  },
+];

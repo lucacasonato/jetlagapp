@@ -13,6 +13,7 @@
 // catch-up therefore finishes before the live events behind it are looked at,
 // and those are dropped as duplicates when they are already covered.
 import {
+  type AnnotationItem,
   CLOSE,
   type LocItem,
   PROTO,
@@ -71,6 +72,8 @@ export interface GameHandler {
   ): void;
   /** Latest-wins positions of other members. Not part of any stream. */
   locations?(items: readonly LocItem[]): void;
+  /** Seekers' annotations that changed in run `run` (seeker side only). Not part of any stream. */
+  annotations?(run: string, items: readonly AnnotationItem[]): void;
   /** The subscription ended without `close()`: the member left, or may not follow this game. */
   ended?(reason: "left" | "forbidden"): void;
 }
@@ -587,6 +590,9 @@ export class RealtimeClient {
       }
       case "locs":
         this.#live(frame.game)?.handler.locations?.(frame.items);
+        return;
+      case "anns":
+        this.#live(frame.game)?.handler.annotations?.(frame.run, frame.items);
         return;
       case "err": {
         const game = frame.id === undefined

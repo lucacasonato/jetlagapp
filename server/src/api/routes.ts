@@ -54,6 +54,7 @@ import {
 } from "./context.ts";
 import { implementApi, UUID_V7 } from "./implement.ts";
 import { mapsRouter } from "./maps.ts";
+import { annotationsRouter } from "./annotations.ts";
 import { feedRouter } from "./feed.ts";
 import { gamesRouter } from "./games.ts";
 import { mediaRouter } from "./media.ts";
@@ -891,6 +892,7 @@ export const router = os.router({
   games: {
     ...gamesRouter,
     feed: feedRouter,
+    annotations: annotationsRouter,
     streamPage: os.games.streamPage.handler(({ context, input }) => {
       const { principal, services } = context;
       // The policy guarantees a verified user. This only narrows the type.
