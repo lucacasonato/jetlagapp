@@ -22,7 +22,6 @@ import {
   startNative,
   systemLocalClock,
   systemRandom,
-  uuidv7,
 } from "@jetlag/client";
 import { intentClass } from "@jetlag/rules";
 import type { ErrorReporter } from "@jetlag/client/errors";
@@ -42,6 +41,7 @@ import {
   type StationSource,
 } from "./stations.ts";
 import { reportProbe } from "./probe.ts";
+import { restoreSession, tokenStoreFor } from "./session.ts";
 import { SignInFlow } from "./sign-in.ts";
 import { socialFor, webSocial } from "./social.ts";
 import { browserEnv, webBackend } from "./web-permissions.ts";
@@ -110,26 +110,6 @@ export interface App {
   setRoute(pattern: string | undefined): void;
 }
 
-const RESTORE_TIMEOUT_MS = 3000;
-
-async function restoreWebSession(http: HttpClient): Promise<void> {
-  if ((await http.auth.state()).kind === "signed_in") return;
-  try {
-    const wire = await http.api.auth.refresh({}, {
-      context: {
-        auth: "none",
-        idempotencyKey: uuidv7(systemLocalClock, systemRandom),
-      },
-      // Boot does not wait for a server that is down (the client would retry
-      // for several seconds). The page starts signed out.
-      signal: AbortSignal.timeout(RESTORE_TIMEOUT_MS),
-    });
-    await http.auth.adopt(wire);
-  } catch {
-    // No cookie, an expired session or no connection: signed out for now.
-  }
-}
-
 let booted: Promise<App> | undefined;
 
 /** Builds the app once. A second call returns the same one. */
@@ -192,8 +172,12 @@ async function build(): Promise<App> {
   addEventListener("offline", () => connectivity.setNetwork(false));
   connectivity.setNetwork(navigator.onLine);
 
+  // The shells keep the session in the Keychain or Keystore. The web keeps
+  // the access token in memory and the refresh token in a cookie.
+  const storedSession = bridge.capabilities.has("secureStore.v1");
   const http = createHttpClient({
     baseUrl: base,
+    tokens: tokenStoreFor(bridge),
     client: clientHeader(info),
     // The refresh cookie is sent on the web (same origin or the api's).
     credentials: native ? "omit" : "include",
@@ -207,8 +191,6 @@ async function build(): Promise<App> {
         throw error;
       }
     },
-    // TODO(SCR-01): the shells keep the session in `bridge.secureStore`. Until
-    // sign-in exists, a shell session lives in memory.
   });
 
   const durable = await openDurable({ bridge });
@@ -230,7 +212,14 @@ async function build(): Promise<App> {
       removeEventListener(type, listener as EventListener),
   });
 
-  if (!native) await restoreWebSession(http);
+  // A shell without a secure store (an old binary) starts signed out.
+  if (storedSession || !native) {
+    await restoreSession(http, {
+      stored: storedSession,
+      local: systemLocalClock,
+      random: systemRandom,
+    });
+  }
 
   const account = new Account(http.api);
   http.auth.onChange((state) => {

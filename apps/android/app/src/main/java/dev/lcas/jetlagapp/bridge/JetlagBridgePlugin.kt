@@ -40,6 +40,7 @@ import dev.lcas.jetlagapp.bridge.media.sha256
 import dev.lcas.jetlagapp.bridge.packs.PackDownloads
 import dev.lcas.jetlagapp.bridge.packs.PackStore
 import dev.lcas.jetlagapp.bridge.packs.PackWebViewClient
+import dev.lcas.jetlagapp.bridge.secure.SecureStore
 import dev.lcas.jetlagapp.bridge.ui.NativeDialogs
 import dev.lcas.jetlagapp.diagnostics.SessionEnds
 import dev.lcas.jetlagapp.diagnostics.WebViewCrashLog
@@ -78,6 +79,9 @@ val bridgeJson = Json {
 class JetlagBridgePlugin : Plugin() {
     private val input = Json { ignoreUnknownKeys = true }
     private val worker = Executors.newSingleThreadExecutor()
+
+    /** Its own thread, so boot never waits behind media work. One at a time keeps writes in order. */
+    private val secureWorker = Executors.newSingleThreadExecutor()
     private lateinit var library: MediaLibrary
     private lateinit var uploads: MediaUploads
     private lateinit var packs: PackDownloads
@@ -112,6 +116,41 @@ class JetlagBridgePlugin : Plugin() {
         } catch (e: Exception) {
             call.reject("hello failed", e)
         }
+    }
+
+    // --- Secure store (05 §4.6.2) ------------------------------------------
+
+    /** Runs a secure store call off the main thread: the Keystore blocks. */
+    private fun secure(call: PluginCall, body: (SecureStore, String) -> Unit) {
+        val key = call.getString("key")
+        if (key == null || !SecureStore.isKey(key)) return call.reject("invalid key", "failed")
+        secureWorker.execute {
+            try {
+                body(SecureStore.shared(context), key)
+            } catch (e: Exception) {
+                call.reject(e.message ?: "secure store failed", "failed", e)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun secureStoreGet(call: PluginCall) = secure(call) { store, key ->
+        call.resolve(JSObject().put("value", store.get(key) ?: JSONObject.NULL))
+    }
+
+    @PluginMethod
+    fun secureStoreSet(call: PluginCall) {
+        val value = call.getString("value") ?: return call.reject("value missing", "failed")
+        secure(call) { store, key ->
+            store.set(key, value)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun secureStoreDelete(call: PluginCall) = secure(call) { store, key ->
+        store.delete(key)
+        call.resolve()
     }
 
     // --- Capture -----------------------------------------------------------
@@ -754,6 +793,8 @@ object NativeCapabilities {
         // the page's web flow on Android; a debug build with a dev issuer adds `auth.apple.v1`.
         "auth.passkey.v1",
         "auth.google.v1",
+        // The session, sealed under a Keystore key (05 §4.6.2).
+        "secureStore.v1",
     )
 }
 
