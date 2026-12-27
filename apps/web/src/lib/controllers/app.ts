@@ -29,6 +29,7 @@ import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
 import { pickLocale } from "../messages.ts";
 import { Account } from "./account.ts";
 import { AppearanceSetting } from "./appearance.ts";
+import { UnlockStore } from "./unlocks.ts";
 import { ConnectionExpectation } from "./expectation.ts";
 import { createWebShell, type WebShell } from "./web-shell.ts";
 import { createReporter } from "./errors.ts";
@@ -80,6 +81,8 @@ export interface App {
   readonly reporter: ErrorReporter;
   /** The signed-in user's profile. */
   readonly account: Account;
+  /** What the account has unlocked, kept on the device (works offline). */
+  readonly unlocks: UnlockStore;
   /** Light, dark or the system's (Preferences). */
   readonly appearance: AppearanceSetting;
   /** Email code, passkeys, Apple and Google (SCR-01). */
@@ -212,9 +215,12 @@ async function build(): Promise<App> {
       removeEventListener(type, listener as EventListener),
   });
 
+  // Whether the api could not be reached, so it is not known if there is a
+  // session (the unlock badge waits for it). Only the web cookie path says so.
+  let unreachable = false;
   // A shell without a secure store (an old binary) starts signed out.
   if (storedSession || !native) {
-    await restoreSession(http, {
+    unreachable = await restoreSession(http, {
       stored: storedSession,
       local: systemLocalClock,
       random: systemRandom,
@@ -222,8 +228,13 @@ async function build(): Promise<App> {
   }
 
   const account = new Account(http.api);
+  // The grants come from the device's store before any request, so the first
+  // screen is right with no connection.
+  const unlocks = new UnlockStore({ api: http.api, auth: http.auth, durable });
+  await unlocks.prime({ unreachable });
   http.auth.onChange((state) => {
     if (state.kind === "signed_out") account.clear();
+    void unlocks.session(state);
   });
   const signIn = new SignInFlow({
     api: http.api,
@@ -318,6 +329,7 @@ async function build(): Promise<App> {
     durable,
     reporter,
     account,
+    unlocks,
     appearance: new AppearanceSetting(local),
     signIn,
     primers,

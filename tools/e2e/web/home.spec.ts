@@ -6,6 +6,7 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
   grantProducts,
+  revokeProducts,
   seedMaps,
   type Session,
   sessionOf,
@@ -29,7 +30,7 @@ async function account(
   name = "Ada",
 ): Promise<Session> {
   // The sign-in routes are rate limited on the sim clock.
-  await clock.advance("PT2M");
+  await clock.advance("PT6M");
   const session = await signIn(context, env, mail, name);
   grantProducts(session.account.userId, products);
   return session;
@@ -130,7 +131,7 @@ test.describe("games", () => {
   });
 
   test("a live game is a card with the way back in, a lobby is a row", async ({ browser }) => {
-    await clock.advance("PT2M");
+    await clock.advance("PT6M");
     const game = await seedGame();
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();
@@ -403,5 +404,167 @@ test.describe("rules", () => {
     await expect(page.getByTestId("error-frame")).toBeVisible();
     await page.getByTestId("error-frame").getByRole("button").click();
     await expect(page).toHaveURL(/\/rules$/);
+  });
+});
+
+// What a screen says before it knows what the account has unlocked, and when
+// the device cannot find out. A lock is only for an account that is known to
+// lack the product, and an unlock only for one that is known to have it.
+test.describe("unlock state", () => {
+  // The worker would answer for the api, past what a test blocks.
+  test.use({ serviceWorkers: "block" });
+
+  /** What the lock screens say. Any of it on screen is a lock. */
+  const LOCK_TEXT =
+    /Unlock with your copy|Unlock creating rooms|Not unlocked|Needs the game|Locked/;
+
+  /** Records, from before the app starts, whether lock text ever showed. */
+  async function watchForLocks(page: Page): Promise<() => Promise<string[]>> {
+    await page.addInitScript((source) => {
+      const pattern = new RegExp(source);
+      const seen: string[] = [];
+      (globalThis as unknown as { __locks: string[] }).__locks = seen;
+      const look = () => {
+        const text = document.body?.innerText ?? "";
+        const found = text.split("\n").filter((line) => pattern.test(line));
+        for (const line of found) if (!seen.includes(line)) seen.push(line);
+        if (
+          document.querySelector("[data-testid=rule-locked]") &&
+          !seen.includes("rule-locked")
+        ) seen.push("rule-locked");
+      };
+      new MutationObserver(look).observe(document, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      });
+    }, LOCK_TEXT.source);
+    return () =>
+      page.evaluate(() =>
+        (globalThis as unknown as { __locks: string[] }).__locks
+      );
+  }
+
+  const slow = (page: Page, ms: number) =>
+    page.route("**/v1/me/entitlements", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      await route.continue();
+    });
+
+  test("an unlocked account loading shows a placeholder, never a lock", async ({ page, context }) => {
+    await account(context, ["base", "exp1"]);
+    const locks = await watchForLocks(page);
+    await slow(page, 1200);
+
+    // Nothing is kept on this device yet: the chapter waits for the answer.
+    await page.goto(`${env.webUrl}/rules/expansion_pack_1`);
+    await expect(page.getByTestId("rule-loading")).toBeVisible();
+    await expect(page.getByTestId("rule-article").first()).toBeVisible();
+    expect(await locks()).toEqual([]);
+
+    await page.goto(`${env.webUrl}/rules`);
+    await expect(page.getByTestId("rules-home")).toBeVisible();
+    await page.goto(`${env.webUrl}/profile/unlocks`);
+    await expect(page.getByTestId("unlock-base")).toHaveAttribute(
+      "data-unlocked",
+      "true",
+    );
+    await page.goto(`${env.webUrl}/`);
+    await expect(page.getByTestId("games-home")).toBeVisible();
+    expect(await locks()).toEqual([]);
+  });
+
+  test("a returning account is right at once, whatever the api is doing", async ({ page, context }) => {
+    await account(context, ["base"]);
+    await page.goto(`${env.webUrl}/rules/hiding`);
+    await expect(page.getByTestId("rule-article").first()).toBeVisible();
+
+    // The second visit starts from what the device kept, with a slow answer.
+    const locks = await watchForLocks(page);
+    await slow(page, 3000);
+    await page.goto(`${env.webUrl}/rules/hiding`);
+    await expect(page.getByTestId("rule-article").first()).toBeVisible({
+      timeout: 2000,
+    });
+    await expect(page.getByTestId("rule-loading")).toHaveCount(0);
+    expect(await locks()).toEqual([]);
+  });
+
+  test("offline, what the device kept stands: chapters and the rules list stay as they were", async ({ page, context }) => {
+    await account(context, ["base", "exp1"]);
+    await page.goto(`${env.webUrl}/rules/hiding`);
+    await expect(page.getByTestId("rule-article").first()).toBeVisible();
+
+    const locks = await watchForLocks(page);
+    // The api is out of reach. The app's own files still load.
+    await context.route(
+      "**/v1/**",
+      (route) => route.abort("internetdisconnected"),
+    );
+    await page.reload();
+    await expect(page.getByTestId("rule-article").first()).toBeVisible();
+    await expect(page.getByTestId("rule-offline")).toHaveCount(0);
+
+    await page.goto(`${env.webUrl}/rules`);
+    await expect(page.getByTestId("rules-home")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Unlock" })).toHaveCount(0);
+    expect(await locks()).toEqual([]);
+  });
+
+  test("a game list that cannot load still offers what the account may do", async ({ page, context }) => {
+    test.setTimeout(60_000);
+    await account(context, ["base"]);
+    await page.goto(`${env.webUrl}/rules`);
+    await expect(page.getByTestId("rules-home")).toBeVisible();
+    // The session is in memory. The api goes away after the page started.
+    await context.route(
+      "**/v1/**",
+      (route) => route.abort("internetdisconnected"),
+    );
+    await page.getByRole("navigation").getByRole("button", { name: "Games" })
+      .click();
+    // The client retries a lost connection for a while before it gives up.
+    await expect(page.getByTestId("games-failed")).toBeVisible({
+      timeout: 25_000,
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const head = page.getByTestId("games-actions");
+    await expect(head.getByRole("button", { name: "Create room" }))
+      .toBeVisible();
+    await expect(page.getByText(LOCK_TEXT)).toHaveCount(0);
+  });
+
+  test("offline with nothing kept, nothing is locked and nothing is opened", async ({ page, context }) => {
+    // Signed in over the api, so the browser has the session cookie, but this
+    // device has never loaded the app for the account.
+    await account(context, ["base"]);
+    const locks = await watchForLocks(page);
+    await context.route(
+      "**/v1/**",
+      (route) => route.abort("internetdisconnected"),
+    );
+
+    await page.goto(`${env.webUrl}/rules/hiding`);
+    const offline = page.getByTestId("rule-offline");
+    await expect(offline).toBeVisible();
+    await expect(offline).toContainText("Connect to check your unlocks");
+    await expect(page.getByTestId("rule-article")).toHaveCount(0);
+    await expect(page.getByTestId("rule-locked")).toHaveCount(0);
+    expect(await locks()).toEqual([]);
+
+    // What is open to everyone still is.
+    await page.goto(`${env.webUrl}/rules/quickstart`);
+    await expect(page.getByTestId("rule-article").first()).toBeVisible();
+  });
+
+  test("a revoked unlock shows on the next successful read", async ({ page, context }) => {
+    const session = await account(context, ["base"]);
+    await page.goto(`${env.webUrl}/rules/hiding`);
+    await expect(page.getByTestId("rule-article").first()).toBeVisible();
+
+    revokeProducts(session.account.userId);
+    await page.reload();
+    // The kept copy shows first. The answer then replaces it.
+    await expect(page.getByTestId("rule-locked")).toBeVisible();
   });
 });

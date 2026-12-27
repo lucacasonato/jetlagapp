@@ -21,5 +21,7 @@
   "rules.chapter.unlockExpansion": "Unlock the expansion",
   "rules.chapter.missingTitle": "No such chapter",
   "rules.chapter.missingBody": "It may have been renamed.",
-  "rules.chapter.toRules": "Back to the rulebook"
+  "rules.chapter.toRules": "Back to the rulebook",
+  "rules.chapter.offlineTitle": "Connect to check your unlocks",
+  "rules.chapter.offlineBody": "This chapter opens once the app has read what you have unlocked."
 }

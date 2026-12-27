@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   badgeOf,
+  createGateOf,
   homeViewOf,
   loadHome,
   type RoomSummary,
@@ -8,6 +9,7 @@ import {
 } from "./games-home.ts";
 
 const CTX = {
+  create: "open" as const,
   locale: "en",
   now: Temporal.Instant.from("2026-12-26T12:00:00Z"),
   zone: "Europe/Zurich",
@@ -36,7 +38,6 @@ function room(
 
 test("rooms are sorted into live, upcoming and past", () => {
   const view = homeViewOf({
-    canCreate: true,
     rooms: [
       room("a", "started"),
       room("b", "lobby"),
@@ -46,12 +47,11 @@ test("rooms are sorted into live, upcoming and past", () => {
   expect(view.live.map((card) => card.id)).toEqual(["a"]);
   expect(view.upcoming.map((row) => row.id)).toEqual(["b"]);
   expect(view.past.map((row) => row.id)).toEqual(["c"]);
-  expect(view.canCreate).toBe(true);
+  expect(view.create).toBe("open");
 });
 
 test("a live game opens the game, a lobby opens the room", () => {
   const view = homeViewOf({
-    canCreate: true,
     rooms: [room("rom_a", "started"), room("rom_b", "lobby")],
   }, CTX);
   expect(view.live[0]?.href).toBe("/games/rom_a");
@@ -60,7 +60,6 @@ test("a live game opens the game, a lobby opens the room", () => {
 
 test("upcoming rooms come soonest first, and rooms without a start last", () => {
   const view = homeViewOf({
-    canCreate: true,
     rooms: [
       room("none", "lobby", { createdAt: "2026-12-22T10:00:00Z" }),
       room("late", "lobby", {
@@ -80,7 +79,6 @@ test("upcoming rooms come soonest first, and rooms without a start last", () => 
 
 test("a row says when, how big and how many, with the start in the game's zone", () => {
   const view = homeViewOf({
-    canCreate: true,
     rooms: [
       room("a", "lobby", {
         startsAt: "2027-01-16T09:00:00+01:00[Europe/Zurich]",
@@ -109,7 +107,6 @@ test("a row says when, how big and how many, with the start in the game's zone",
 
 test("past games come most recent first and say when they ended", () => {
   const view = homeViewOf({
-    canCreate: true,
     rooms: [
       room("old", "archived", { endedAt: "2026-11-01T12:00:00Z" }),
       room("new", "archived", { endedAt: "2026-12-01T12:00:00Z" }),
@@ -125,7 +122,6 @@ test("a row shows three avatars and counts the rest", () => {
     avatarMediaId: null,
   }));
   const [row] = homeViewOf({
-    canCreate: true,
     rooms: [room("x", "lobby", { players, memberCount: 6 })],
   }, CTX).upcoming;
   expect(row?.players).toHaveLength(3);
@@ -141,13 +137,12 @@ test("the badge is the map's initials", () => {
 
 test("a name that looks like markup stays user text", () => {
   const view = homeViewOf({
-    canCreate: true,
     rooms: [room("x", "lobby", { name: "{#b}Boom{/b}" })],
   }, CTX);
   expect(view.upcoming[0]?.title).toEqual({ userText: "{#b}Boom{/b}" });
 });
 
-test("loadHome follows the cursor and reads the base game", async () => {
+test("loadHome follows the cursor", async () => {
   const pages = [
     { items: [room("a", "lobby")], nextCursor: "next" },
     { items: [room("b", "lobby")], nextCursor: null },
@@ -160,36 +155,19 @@ test("loadHome follows the cursor and reads the base game", async () => {
         return Promise.resolve(pages.shift());
       },
     },
-    me: {
-      entitlements: {
-        list: () =>
-          Promise.resolve({
-            items: [{ product: "base", source: "admin", grantedAt: "x" }],
-          }),
-      },
-    },
   } as never);
   expect(home.rooms.map((r) => r.id)).toEqual(["a", "b"]);
-  expect(home.canCreate).toBe(true);
   expect(asked[1]).toEqual({ limit: 100, cursor: "next" });
 });
 
-test("without the base game creating is locked", async () => {
-  const home = await loadHome({
-    rooms: { list: () => Promise.resolve({ items: [], nextCursor: null }) },
-    me: { entitlements: { list: () => Promise.resolve({ items: [] }) } },
-  } as never);
-  expect(home.canCreate).toBe(false);
-});
-
-test("rooms still show when the entitlements cannot be read", async () => {
-  const home = await loadHome({
-    rooms: {
-      list: () =>
-        Promise.resolve({ items: [room("a", "lobby")], nextCursor: null }),
-    },
-    me: { entitlements: { list: () => Promise.reject(new Error("down")) } },
-  } as never);
-  expect(home.rooms).toHaveLength(1);
-  expect(home.canCreate).toBe(true);
+test("creating a room is offered, locked or hidden by what is known", () => {
+  const known = (base: boolean) => ({
+    kind: "known" as const,
+    unlocks: { base, exp1: false },
+  });
+  expect(createGateOf(known(true))).toBe("open");
+  expect(createGateOf(known(false))).toBe("locked");
+  // Not known yet, or not readable and nothing kept: neither offered nor locked.
+  expect(createGateOf({ kind: "unknown" })).toBe("hidden");
+  expect(createGateOf({ kind: "unavailable" })).toBe("hidden");
 });

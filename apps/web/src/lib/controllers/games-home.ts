@@ -5,6 +5,7 @@
 import type { Api } from "@jetlag/client";
 import type { PlayerView } from "@jetlag/ui";
 import type { HomeRow, HomeView, LiveCard } from "../../views/games-home.ts";
+import { gateOf, type UnlockState } from "./unlocks.ts";
 import { userText } from "./user-text.ts";
 
 export type RoomSummary = Awaited<ReturnType<Api["rooms"]["list"]>>["items"][
@@ -28,13 +29,11 @@ const AVATARS = 3;
 
 export interface Home {
   readonly rooms: readonly RoomSummary[];
-  /** The base game is unlocked: the player may create rooms. */
-  readonly canCreate: boolean;
 }
 
-/** Reads every room of the player, and whether the base game is unlocked. */
+/** Reads every room of the player. */
 export async function loadHome(
-  api: Pick<Api, "rooms" | "me">,
+  api: Pick<Api, "rooms">,
 ): Promise<Home> {
   const rooms: RoomSummary[] = [];
   let cursor: string | undefined;
@@ -46,14 +45,17 @@ export async function loadHome(
     if (result.nextCursor === null) break;
     cursor = result.nextCursor;
   }
-  // A failed read of the entitlements must not hide the rooms: the player
-  // finds out that creating is locked when they try.
-  const grants = await api.me.entitlements.list().catch(() => undefined);
-  return {
-    rooms,
-    canCreate: grants === undefined ||
-      grants.items.some((grant) => grant.product === "base"),
-  };
+  return { rooms };
+}
+
+/** Whether creating a room is offered, from what the unlocks are known to be. */
+export function createGateOf(state: UnlockState): HomeView["create"] {
+  const gate = gateOf("base", state);
+  return gate.kind === "open"
+    ? "open"
+    : gate.kind === "locked"
+    ? "locked"
+    : "hidden";
 }
 
 function playersOf(room: RoomSummary): PlayerView[] {
@@ -100,6 +102,8 @@ export function whenOf(
 }
 
 export interface HomeContext {
+  /** Whether creating a room is offered (`createGateOf`). */
+  readonly create: HomeView["create"];
   readonly locale: string;
   /** Server time. */
   readonly now: Temporal.Instant;
@@ -182,7 +186,7 @@ export function homeViewOf(home: Home, context: HomeContext): HomeView {
   const pick = (status: RoomSummary["status"]) =>
     home.rooms.filter((room) => room.status === status);
   return {
-    canCreate: home.canCreate,
+    create: context.create,
     live: pick("started").sort(byCreated).map(liveOf),
     upcoming: pick("lobby").sort(byStart).map((room) => rowOf(room, context)),
     past: pick("archived").sort(byEnd).map((room) => rowOf(room, context)),

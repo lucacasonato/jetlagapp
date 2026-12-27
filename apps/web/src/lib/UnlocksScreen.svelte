@@ -1,6 +1,7 @@
 <!--
-  Unlocks (controller): reads what the player has unlocked. The unlock itself
-  is the flow at `/unlock` (SCR-02).
+  Unlocks (controller): what the player has unlocked, from the device's kept
+  copy at once and from the api when it can be reached. The unlock itself is
+  the flow at `/unlock` (SCR-02).
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
@@ -10,7 +11,7 @@
   import type { UnlockRow } from "../views/profile.ts";
   import UnlocksView from "../views/UnlocksView.svelte";
   import { getAppContext } from "./context.ts";
-  import { loadUnlocks } from "./controllers/unlocks.ts";
+  import type { UnlockState } from "./controllers/unlocks.ts";
   import { getProfileLayout } from "./profile-layout.ts";
   import Screen from "./Screen.svelte";
   import { ref } from "./screens.ts";
@@ -18,39 +19,45 @@
   const { app } = getAppContext();
   const layout = getProfileLayout();
 
-  let rows = $state.raw<readonly UnlockRow[] | undefined>(undefined);
-  let failed = $state(false);
+  // svelte-ignore state_referenced_locally
+  let granted = $state.raw<UnlockState>(app.unlocks.state());
 
-  async function load(): Promise<void> {
-    failed = false;
-    try {
-      const unlocks = await loadUnlocks(app.http.api);
-      rows = [
-        { product: "base", unlocked: unlocks.base, path: "/unlock" },
+  const rows = $derived<readonly UnlockRow[] | undefined>(
+    granted.kind === "known"
+      ? [
+        { product: "base", unlocked: granted.unlocks.base, path: "/unlock" },
         {
           product: "exp1",
-          unlocked: unlocks.exp1,
+          unlocked: granted.unlocks.exp1,
           path: "/unlock/expansion",
         },
-      ];
-    } catch (error) {
-      console.error(error);
-      failed = true;
-    }
+      ]
+      : undefined,
+  );
+
+  function load(): void {
+    granted = app.unlocks.state();
+    void app.unlocks.refresh();
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    const stop = app.unlocks.onChange(() => (granted = app.unlocks.state()));
+    void app.unlocks.refresh();
+    return stop;
+  });
 </script>
 
 <Screen id="profileUnlocks" bar={!layout.wide}>
   {#if rows !== undefined}
     <UnlocksView {rows} onOpen={(path) => void goto(path)} />
-  {:else if failed}
-    <ErrorFrame
-      title={ref("profile.error.title")}
-      body={ref("profile.error.body")}
-      onRetry={() => void load()}
-    />
+  {:else if granted.kind === "unavailable"}
+    <div data-testid="unlocks-offline">
+      <ErrorFrame
+        title={ref("profile.unlocks.offlineTitle")}
+        body={ref("profile.unlocks.offlineBody")}
+        onRetry={load}
+      />
+    </div>
   {:else}
     <Stack gap="300" padding="400">
       <Skeleton shape="card" label={ref("common.state.loading")} />

@@ -12,7 +12,6 @@
   import type { ProfileSection } from "../views/profile.ts";
   import { getAppContext } from "./context.ts";
   import type { Profile } from "./controllers/account.ts";
-  import { loadUnlocks } from "./controllers/unlocks.ts";
   import { signOutAndLeave } from "./controllers/sign-out.ts";
   import { ref } from "./screens.ts";
 
@@ -38,12 +37,21 @@
       failed = true;
       return;
     }
-    // The unlock state is a badge. Without it the row has no badge.
-    base = await loadUnlocks(app.http.api).then((unlocks) => unlocks.base)
-      .catch(() => undefined);
   }
 
-  onMount(() => void load());
+  function known(): boolean | undefined {
+    const state = app.unlocks.state();
+    return state.kind === "known" ? state.unlocks.base : undefined;
+  }
+
+  onMount(() => {
+    // The unlock state is a badge. Without it the row has no badge.
+    base = known();
+    const stop = app.unlocks.onChange(() => (base = known()));
+    void app.unlocks.refresh();
+    void load();
+    return stop;
+  });
 
   // A full load, not a route change: the clients, the offline store and the
   // sockets of the account that left must not stay in memory for the next one.
