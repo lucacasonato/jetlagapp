@@ -371,7 +371,13 @@ export { default as TopBar } from "./nav/TopBar.svelte";
 export { default as StackHost } from "./nav/StackHost.svelte";
 export { default as StackScreen } from "./nav/StackScreen.svelte";
 export { default as BackHandler } from "./nav/BackHandler.svelte";
-export { captureGhost } from "./nav/ghosts.ts";
+export {
+  captureGhost,
+  currentGhost,
+  type Ghost,
+  GhostTrail,
+  setGhostSource,
+} from "./nav/ghosts.ts";
 export {
   backCancel,
   backCommit,

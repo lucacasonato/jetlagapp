@@ -431,6 +431,71 @@ test.describe("StackScreen swipe-back with one screen mounted (iOS look)", () =>
     await expect(screen(page, "screen-1")).toBeVisible();
     await expect(ghost(page)).toHaveCount(0);
   });
+
+  /** Drags the top screen from its start edge and stops part of the way. */
+  async function dragTop(page: Page, id: string): Promise<void> {
+    const box = (await screen(page, id).boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 300, { steps: 4 });
+  }
+
+  test("across a layout change the ghost is still the entry before", async ({ page }) => {
+    await open(page, "navigation-stackscreen--routed-across-layouts", {
+      look: "ios",
+    }, PHONE);
+    for (const next of ["screen-2", "screen-3"]) {
+      await page.getByRole("button", { name: "Open next screen" }).click();
+      await expect(screen(page, next)).toBeVisible();
+    }
+    // The third screen is in its own host: the ghost is in that one.
+    await expect(page.locator("[data-stack-host]")).toHaveCount(1);
+    await dragTop(page, "screen-3");
+    await expect(ghost(page)).toBeVisible();
+    await expect(ghost(page)).toContainText("Settings");
+    await page.mouse.move(400, 300, { steps: 4 });
+    await page.mouse.up();
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await expect(ghost(page)).toHaveCount(0);
+
+    // Going back again shows the first screen, not the one just left.
+    await dragTop(page, "screen-2");
+    await expect(ghost(page)).toContainText("Questions");
+    await expect(ghost(page)).not.toContainText("Settings");
+    await page.mouse.up();
+    await rest(page);
+  });
+
+  test("after going back and forward the ghost follows the history", async ({ page }) => {
+    await pushTwice(page);
+    await page.getByRole("button", { name: /Back to/ }).click();
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await dragTop(page, "screen-2");
+    await expect(ghost(page)).toContainText("Questions");
+    await expect(ghost(page)).not.toContainText("Settings");
+    await rest(page);
+    await page.mouse.up();
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await page.getByRole("button", { name: "Open next screen" }).click();
+    await expect(screen(page, "screen-3")).toBeVisible();
+    await dragTop(page, "screen-3");
+    await expect(ghost(page)).toContainText("Settings");
+    await rest(page);
+    await page.mouse.up();
+  });
+
+  test("a screen opened by a link has no ghost, so no wrong screen shows", async ({ page }) => {
+    await open(page, "navigation-stackscreen--routed-deep-link", {
+      look: "ios",
+    }, PHONE);
+    await expect(screen(page, "screen-2")).toBeVisible();
+    await dragTop(page, "screen-2");
+    await expect(page.locator("[data-stack-screen]")).toHaveCount(1);
+    await expect(ghost(page)).toHaveCount(0);
+    await page.mouse.move(400, 300, { steps: 4 });
+    await page.mouse.up();
+    await expect(screen(page, "screen-1")).toBeVisible();
+  });
 });
 
 test.describe("StackScreen", () => {

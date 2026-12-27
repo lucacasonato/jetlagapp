@@ -16,7 +16,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { getThemeContext } from "../context/theme.ts";
-  import { findGhost } from "./ghosts.ts";
+  import { currentGhost } from "./ghosts.ts";
   import { setStackHostContext } from "./stack-context.ts";
 
   interface Props {
@@ -31,17 +31,17 @@
   let host = $state<HTMLElement>();
   let ghostLayer = $state<HTMLElement>();
 
-  /** Shows the ghost of `path` below the top screen, or takes it away. */
-  function showGhost(path: string | undefined): void {
+  /** Shows the ghost of the screen below the top one, or takes it away. */
+  function showGhost(show: boolean): void {
     if (ghostLayer === undefined || host === undefined) return;
-    if (path === undefined) {
+    if (!show) {
       ghostLayer.replaceChildren();
       return;
     }
     if (ghostLayer.firstChild !== null) return;
     // A stack that keeps its screens mounted shows the real one.
     if (host.querySelectorAll(":scope > [data-stack-screen]").length > 1) return;
-    const ghost = findGhost(path);
+    const ghost = currentGhost();
     if (ghost === undefined) return;
     ghostLayer.append(ghost.node);
     const body = ghost.node.querySelector<HTMLElement>("[data-stack-body]");
@@ -49,9 +49,9 @@
   }
 
   setStackHostContext({
-    setDrag(value, backTo) {
+    setDrag(value, below) {
       progress = value;
-      showGhost(value === undefined ? undefined : backTo);
+      showGhost(value !== undefined && below === true);
     },
     ghostShown() {
       return ghostLayer?.firstChild != null;

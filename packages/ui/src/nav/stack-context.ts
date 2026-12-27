@@ -4,10 +4,10 @@ import { getContext, setContext } from "svelte";
 export interface StackHostContext {
   /**
    * The share of the width the top screen has moved away, 0 to 1, while it is being
-   * dragged or settling. `undefined` when it is at rest. `backTo` is the path
-   * of the screen below, for the ghost of it when the router has not kept it.
+   * dragged or settling. `undefined` when it is at rest. `below`: show the
+   * ghost of the screen below (`ghosts.ts`) while it moves.
    */
-  setDrag(progress: number | undefined, backTo?: string): void;
+  setDrag(progress: number | undefined, below?: boolean): void;
   /**
    * Whether the host shows the ghost of the screen below (`ghosts.ts`), which
    * a screen that is going away needs to know before the router pops it.

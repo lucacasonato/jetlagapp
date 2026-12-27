@@ -3,7 +3,10 @@
   button adds a screen and `onBack` removes it. Buttons above the stage send
   the predictive back events the Android shell would send, for the tests and
   for trying the preview by hand. With `routed` only the top screen is mounted,
-  as under the app's router: a push leaves a ghost of the screen it covers.
+  as under the app's router: each navigation leaves a ghost of the screen it
+  covers, per history entry. `layouts` puts the screens from the third on in a
+  host of their own, as the plain layout is for the app's. `start` opens the
+  stack that deep, as a deep link does: there is no ghost below it.
 -->
 <script lang="ts">
   import {
@@ -17,7 +20,7 @@
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
   import { backCancel, backCommit, backProgress } from "./back.ts";
-  import { captureGhost } from "./ghosts.ts";
+  import { GhostTrail, setGhostSource } from "./ghosts.ts";
   import StackHost from "./StackHost.svelte";
   import StackScreen from "./StackScreen.svelte";
 
@@ -29,14 +32,31 @@
     rows?: number;
     /** Mounts only the top screen, like the router does. */
     routed?: boolean;
+    /** With `routed`: the third screen on is in another `StackHost`. */
+    layouts?: boolean;
+    /** With `routed`: the number of screens the stack opens with. */
+    start?: number;
   }
 
-  const { kind = "plain", predictive = false, rows = 40, routed = false }: Props = $props();
+  const {
+    kind = "plain",
+    predictive = false,
+    rows = 40,
+    routed = false,
+    layouts = false,
+    start = 1,
+  }: Props = $props();
 
-  let stack = $state([1]);
+  // svelte-ignore state_referenced_locally
+  let stack = $state(Array.from({ length: routed ? start : 1 }, (_, i) => i + 1));
   const shown = $derived(routed ? stack.slice(-1) : stack);
+  const layout = $derived(layouts && routed && stack.length >= 3 ? "plain" : "app");
 
-  const pathOf = (depth: number): string => `/screen-${depth}`;
+  // The router's part: a copy of the screen left, per history entry.
+  const trail = new GhostTrail();
+  // svelte-ignore state_referenced_locally
+  trail.arrived(stack.length, false);
+  $effect(() => (routed ? setGhostSource(() => trail.below()) : undefined));
 
   // Routed screens have names of their own, so a ghost is told from the top.
   const titles = [navMessages.title.questions, navMessages.title.settings, navMessages.title.detail];
@@ -44,12 +64,15 @@
     routed && depth <= titles.length ? titles[depth - 1]! : depth === 1 ? navMessages.title.questions : navDepth(depth);
 
   function push(): void {
-    if (routed) captureGhost(pathOf(stack.length));
+    if (routed) trail.leaving();
     stack = [...stack, stack.length + 1];
+    if (routed) trail.arrived(stack.length, false);
   }
 
   function pop(): void {
+    if (routed) trail.leaving();
     stack = stack.slice(0, -1);
+    if (routed) trail.arrived(stack.length, true);
   }
 </script>
 
@@ -66,6 +89,7 @@
 {/if}
 
 <div class="stage">
+  {#key layout}
   <StackHost>
     {#each shown as depth (depth)}
       <StackScreen
@@ -76,7 +100,7 @@
         animateEnter={depth !== 1}
         backTitle={depth === 2 ? navMessages.title.questions : titleOf(depth - 1)}
         onBack={depth === 1 ? undefined : pop}
-        backTo={routed && depth > 1 ? pathOf(depth - 1) : undefined}
+        ghostBelow={routed && depth > 1}
         backBehaviour={kind === "confirm" && depth > 1 ? "confirm" : "default"}
         confirm={kind === "confirm" ? navMessages.confirm : undefined}
         trailing={depth === 1
@@ -95,6 +119,7 @@
       </StackScreen>
     {/each}
   </StackHost>
+  {/key}
 </div>
 
 <style>

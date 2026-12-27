@@ -37,6 +37,23 @@
   {/snippet}
 </Story>
 
+<!--
+  The third screen is in a host of its own, as the app's full-screen layout
+  is. The screen below the swipe is still the one the history returns to.
+-->
+<Story name="RoutedAcrossLayouts">
+  {#snippet template()}
+    <StackDemo routed layouts />
+  {/snippet}
+</Story>
+
+<!-- Opened deep, as a link does: no screen was left behind, so no ghost shows. -->
+<Story name="RoutedDeepLink">
+  {#snippet template()}
+    <StackDemo routed start={2} />
+  {/snippet}
+</Story>
+
 <!-- The buttons send the events the Android shell forwards from predictive back. -->
 <Story name="PredictiveBack">
   {#snippet template()}

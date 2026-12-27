@@ -61,20 +61,27 @@ Android and web: arrow back, title at the start.
 `StackHost` clips the stack and shifts the screen below while the top one is
 dragged away. Covered screens are `visibility: hidden`. A router that keeps the
 whole stack mounted shows the real screen below. The web app's router mounts one
-screen at a time, so a push first copies the screen it covers
-(`captureGhost(path)`, `ghosts.ts`, called from `beforeNavigate`), and the host
-shows that copy (a ghost: inert, hidden from assistive technology, scroll
-position kept) below the top screen while it is swiped or slides out. The ghost
-is shifted 30% and dimmed like a covered screen. It is a static copy: canvases
-(the map) and form values are not in it. `safeBottom` (default off): no tab bar
-sits below the stack (the screens outside both shells), so each screen pads its
-body by the bottom inset.
+screen at a time, so each navigation first copies the screen it leaves (a
+`GhostTrail` in `ghosts.ts`: `leaving()` from `beforeNavigate`,
+`arrived(index,
+traversal)` from `afterNavigate`), one copy per history entry,
+by the entry's position. The host shows the copy of the entry before the current
+one (a ghost: inert, hidden from assistive technology, scroll position kept)
+below the top screen while it is swiped or slides out, asking `setGhostSource`
+for it. Which screen it is comes from the history only, never from a screen's
+parent in the route table, so it is right across layouts, tabs and replaced
+entries; with no copy for that entry (a deep link, an entry too far back, a
+position the router cannot read) there is no ghost and no parallax. The ghost is
+shifted 30% and dimmed like a covered screen. It is a static copy: canvases (the
+map) and form values are not in it. `safeBottom` (default off): no tab bar sits
+below the stack (the screens outside both shells), so each screen pads its body
+by the bottom inset.
 
 `StackScreen`: `id`, `title`, `subtitle`, `presentation` (`push`, `modal`,
 `sheet`, `fullScreen`), `onBack`, `backBehaviour` (`default` | `confirm`),
 `confirm` (title, body, leave, stay), `backTitle`, `leading`, `trailing`,
-`largeTitle`, `bar`, `animateEnter`, `backTo` (the path of the screen below,
-which selects its ghost).
+`largeTitle`, `bar`, `animateEnter`, `ghostBelow` (`onBack` goes back in the
+history: show the ghost below).
 
 - `bar={false}`: no top bar, so the screen pads itself by the top inset
   (`--wp-inset-top`, which the app root zeroes while the connection banner
@@ -99,10 +106,10 @@ which selects its ghost).
   the drag continues from the current offset. A pointer that rested for 100 ms
   has no velocity. The release asks `handleBack()`; if a handler said no, the
   screen springs back.
-- **Pop animation:** a commit, and the back button (iOS look, with a ghost for
-  `backTo`, motion not reduced), slide the screen out over the screen below
-  before `onBack` runs. The screen that mounts afterwards does not play its
-  entrance (`markPopArrival`). Keyboard and browser back pop without a slide.
+- **Pop animation:** a commit, and the back button (iOS look, with a ghost
+  below, motion not reduced), slide the screen out over the screen below before
+  `onBack` runs. The screen that mounts afterwards does not play its entrance
+  (`markPopArrival`). Keyboard and browser back pop without a slide.
 - **Predictive back (Android):** `backProgress`, `backCommit`, `backCancel` from
   the shell drive a preview (scale to 0.9, a shift towards the edge, growing
   corner radius). Commit shrinks and fades out, then pops. Cancel returns.

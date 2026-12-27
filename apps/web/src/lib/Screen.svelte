@@ -109,7 +109,7 @@
   id={screen.id}
   {title}
   {onBack}
-  backTo={parent}
+  ghostBelow={parent !== undefined}
   largeTitle={root && app.look !== "web"}
   animateEnter={!root}
   bar={bar && !ownHeader}
