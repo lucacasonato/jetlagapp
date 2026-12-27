@@ -10,9 +10,8 @@
 <script lang="ts">
   import {
     Banner,
-    List,
-    ListSection,
     SegmentedControl,
+    Text,
     type TextContent,
   } from "@jetlag/ui";
   import SettingsPage from "./SettingsPage.svelte";
@@ -51,47 +50,50 @@
   ] as const;
 </script>
 
-<SettingsPage name="profile-preferences">
+<SettingsPage name="profile-preferences" title={{ key: "profile.preferences.title" }}>
   {#if error !== undefined}
     <Banner tone="danger" title={error} dismissible onDismiss={onDismissError} />
   {/if}
 
-  <div data-testid="pref-appearance">
-    <List label={{ key: "profile.preferences.appearance" }}>
-      <ListSection header={{ key: "profile.preferences.appearance" }}>
-        <li class="field">
-          <SegmentedControl
-            label={{ key: "profile.preferences.appearanceLabel" }}
-            options={appearanceOptions}
-            value={appearance}
-            onChange={(value) => onAppearance(value as Appearance)}
-          />
-        </li>
-      </ListSection>
-    </List>
-  </div>
+  <section class="group" data-testid="pref-appearance">
+    <div class="head"><Text msg={{ key: "profile.preferences.appearance" }} role="footnote" tone="secondary" /></div>
+    <SegmentedControl
+      label={{ key: "profile.preferences.appearanceLabel" }}
+      options={appearanceOptions}
+      value={appearance}
+      onChange={(value) => onAppearance(value as Appearance)}
+    />
+  </section>
 
-  <div data-testid="pref-units">
-    <List label={{ key: "profile.preferences.units" }}>
-      <ListSection header={{ key: "profile.preferences.units" }} footer={{ key: "profile.preferences.unitsHint" }}>
-        <li class="field">
-          <SegmentedControl
-            label={{ key: "profile.preferences.units" }}
-            options={unitOptions}
-            value={units}
-            disabled={saving}
-            onChange={(value) => onUnits(value as UnitsChoice)}
-          />
-        </li>
-      </ListSection>
-    </List>
-  </div>
+  <section class="group" data-testid="pref-units">
+    <div class="head"><Text msg={{ key: "profile.preferences.units" }} role="footnote" tone="secondary" /></div>
+    <SegmentedControl
+      label={{ key: "profile.preferences.units" }}
+      options={unitOptions}
+      value={units}
+      disabled={saving}
+      onChange={(value) => onUnits(value as UnitsChoice)}
+    />
+    <p class="hint"><Text msg={{ key: "profile.preferences.unitsHint" }} role="footnote" tone="secondary" /></p>
+  </section>
 </SettingsPage>
 
 <style>
-  .field {
-    padding: var(--wp-space-300) var(--wp-space-400);
-    background: var(--wp-sys-surface-raised);
-    list-style: none;
+  .group {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-end;
+    min-block-size: 2rem;
+    padding: 0 var(--wp-space-400) var(--wp-space-100);
+  }
+
+  .hint {
+    margin: 0;
+    padding: var(--wp-space-100) var(--wp-space-400) 0;
   }
 </style>

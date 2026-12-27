@@ -15,6 +15,47 @@ const PLATFORM_KEYS = {
   web: "profile.platform.web",
 } as const;
 
+/** The browser and system of a user agent, as the words for them. */
+export interface Here {
+  readonly browser: string;
+  readonly os: string;
+}
+
+/**
+ * The browser and system this page runs in, from its user agent, or
+ * `undefined` when either is not one it knows. The api does not name the other
+ * devices, so only this one can be named like this.
+ */
+export function hereOf(userAgent: string): Here | undefined {
+  const browser = /Edg\//.test(userAgent)
+    ? "Edge"
+    : /OPR\/|Opera/.test(userAgent)
+    ? "Opera"
+    : /Firefox\/|FxiOS/.test(userAgent)
+    ? "Firefox"
+    : /Chrome\/|CriOS/.test(userAgent)
+    ? "Chrome"
+    : /Safari\//.test(userAgent)
+    ? "Safari"
+    : undefined;
+  const os = /iPhone|iPad|iPod/.test(userAgent)
+    ? "iOS"
+    : /Android/.test(userAgent)
+    ? "Android"
+    : /Windows/.test(userAgent)
+    ? "Windows"
+    : /Mac OS X|Macintosh/.test(userAgent)
+    ? "macOS"
+    : /CrOS/.test(userAgent)
+    ? "ChromeOS"
+    : /Linux/.test(userAgent)
+    ? "Linux"
+    : undefined;
+  return browser === undefined || os === undefined
+    ? undefined
+    : { browser, os };
+}
+
 /** A device seen within this long is "active now". */
 const ACTIVE_NOW = Temporal.Duration.from({ minutes: 5 });
 
@@ -38,6 +79,7 @@ function activityOf(device: Device, now: Temporal.Instant) {
 export function deviceRows(
   devices: readonly Device[],
   now: Temporal.Instant,
+  here?: Here | undefined,
 ): DeviceRow[] {
   const seenOf = (device: Device) =>
     Temporal.Instant.from(device.lastSeenAt ?? device.signedInAt);
@@ -48,7 +90,9 @@ export function deviceRows(
     })
     .map((device) => ({
       id: device.deviceId,
-      title: ref(PLATFORM_KEYS[device.platform]),
+      title: device.current && device.platform === "web" && here !== undefined
+        ? ref("profile.platform.browserOn", { ...here })
+        : ref(PLATFORM_KEYS[device.platform]),
       activity: activityOf(device, now),
       current: device.current,
     }));

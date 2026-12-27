@@ -11,10 +11,12 @@
   import UnlocksView from "../views/UnlocksView.svelte";
   import { getAppContext } from "./context.ts";
   import { loadUnlocks } from "./controllers/unlocks.ts";
+  import { getProfileLayout } from "./profile-layout.ts";
   import Screen from "./Screen.svelte";
   import { ref } from "./screens.ts";
 
   const { app } = getAppContext();
+  const layout = getProfileLayout();
 
   let rows = $state.raw<readonly UnlockRow[] | undefined>(undefined);
   let failed = $state(false);
@@ -40,7 +42,7 @@
   onMount(() => void load());
 </script>
 
-<Screen id="profileUnlocks">
+<Screen id="profileUnlocks" bar={!layout.wide}>
   {#if rows !== undefined}
     <UnlocksView {rows} onOpen={(path) => void goto(path)} />
   {:else if failed}

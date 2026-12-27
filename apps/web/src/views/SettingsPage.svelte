@@ -1,32 +1,36 @@
 <!--
   The page of a settings screen (view): a padded column that stays a
-  comfortable width on a desktop and fills a phone. With `wide` the column
-  grows to two panes side by side from a wide window, so a page of two groups
-  is not one thin strip in the middle of a big window.
+  comfortable width and fills a phone. Beside the list of settings on a wide
+  window (the Profile layout marks it with `data-profile-wide`) the page is
+  the pane: it has no frame of its own and says its title, which a pushed
+  screen's bar says on a phone.
 -->
 <script lang="ts">
+  import { Heading, type TextContent } from "@jetlag/ui";
   import type { Snippet } from "svelte";
 
   interface Props {
     /** The test id of the screen. */
     name: string;
-    /** From a wide window the children sit side by side. */
-    wide?: boolean;
+    /** The page's title, for when it has no bar. */
+    title?: TextContent | undefined;
     children: Snippet;
   }
 
-  const { name, wide = false, children }: Props = $props();
+  const { name, title, children }: Props = $props();
 </script>
 
 <div class="frame" data-testid={name}>
-  <div class="page" data-wide={wide || undefined}>
+  <div class="page">
+    {#if title !== undefined}
+      <div class="title"><Heading msg={title} level={1} /></div>
+    {/if}
     {@render children()}
   </div>
 </div>
 
 <style>
   .frame {
-    container-type: inline-size;
     box-sizing: border-box;
     inline-size: 100%;
     min-block-size: 100%;
@@ -43,17 +47,20 @@
     padding: var(--wp-space-400);
   }
 
-  @container (min-width: 56rem) {
-    .page {
-      padding: var(--wp-space-600);
-    }
+  .title {
+    display: none;
+  }
 
-    .page[data-wide] {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      align-items: start;
-      gap: var(--wp-space-600);
-      max-inline-size: 64rem;
-    }
+  :global([data-profile-wide]) .page {
+    max-inline-size: none;
+    margin-inline: 0;
+    padding: var(--wp-space-600) 0;
+  }
+
+  /* The heading is as tall as the avatar beside it, so the two line up. */
+  :global([data-profile-wide]) .title {
+    display: flex;
+    align-items: center;
+    min-block-size: 3.5rem;
   }
 </style>

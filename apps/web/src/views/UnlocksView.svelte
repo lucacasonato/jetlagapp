@@ -16,7 +16,7 @@
   const { rows, onOpen }: Props = $props();
 </script>
 
-<SettingsPage name="profile-unlocks">
+<SettingsPage name="profile-unlocks" title={{ key: "profile.unlocks.title" }}>
   <List label={{ key: "profile.unlocks.title" }}>
     <ListSection>
       {#each rows as row (row.product)}

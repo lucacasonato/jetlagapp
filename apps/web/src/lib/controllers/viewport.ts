@@ -9,12 +9,14 @@ export const WIDE_FROM_REM = 56;
 export function watchWide(
   element: HTMLElement,
   onChange: (wide: boolean) => void,
+  /** The width in rem from which it is wide. */
+  fromRem: number = WIDE_FROM_REM,
 ): () => void {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) ||
     16;
   let last: boolean | undefined;
   const update = () => {
-    const wide = element.clientWidth / rem >= WIDE_FROM_REM;
+    const wide = element.clientWidth / rem >= fromRem;
     if (wide !== last) {
       last = wide;
       onChange(wide);
