@@ -91,11 +91,10 @@ env:
 
 jobs:
   web:
-    # One job per browser, and WebKit and Firefox in two shards each, side by
+    # One job per browser, each in two shards, side by
     # side, so the suite fits in the step timeout however many specs it has.
     # When a job gets slow, add a shard (do not raise the timeout). Each job has
-    # its own stack and service
-    # containers.
+    # its own stack and service containers.
     name: e2e:web (${{ matrix.browser }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -103,7 +102,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, shard: 1/1 }
+          - { browser: chromium, shard: 1/2 }
+          - { browser: chromium, shard: 2/2 }
           - { browser: webkit, shard: 1/2 }
           - { browser: webkit, shard: 2/2 }
           - { browser: firefox, shard: 1/2 }
