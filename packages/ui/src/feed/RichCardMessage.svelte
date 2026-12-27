@@ -30,6 +30,8 @@
     summary: TextContent;
     detail?: TextContent | undefined;
     delivery?: DeliveryInfo | undefined;
+    /** The children are a card of their own: no frame, header or label. */
+    bare?: boolean | undefined;
     /** The card's own view. */
     children?: Snippet | undefined;
     onOpen?: (() => void) | undefined;
@@ -38,12 +40,15 @@
     now?: Temporal.Instant | undefined;
   }
 
-  const { kind, at, title, summary, detail, delivery, children, onOpen, onRetry, onFailureDetails, now }: Props = $props();
+  const { kind, at, title, summary, detail, delivery, bare = false, children, onOpen, onRetry, onFailureDetails, now }: Props = $props();
 
   const messages = getMessagesContext();
   const time = $derived(formatInstant(messages.formatContext, at, { timeStyle: "short" }));
 </script>
 
+{#if bare && children !== undefined}
+  <section class="bare" data-kind={kind}>{@render children()}</section>
+{:else}
 <section class="card" data-kind={kind} aria-label={messages.resolve(summary)}>
   {#snippet head()}
     <span class="head">
@@ -87,8 +92,16 @@
     </div>
   {/if}
 </section>
+{/if}
 
 <style>
+  .bare {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 36rem;
+    margin-inline: auto;
+  }
+
   .card {
     box-sizing: border-box;
     inline-size: 100%;

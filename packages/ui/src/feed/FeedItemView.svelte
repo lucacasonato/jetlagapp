@@ -21,12 +21,13 @@
   interface Props {
     item: FeedItem;
     grouped?: boolean;
+    groupedWithNext?: boolean;
     actions: FeedActions;
     card?: Snippet<[RichCardItem]> | undefined;
     now?: Temporal.Instant | undefined;
   }
 
-  const { item, grouped = false, actions, card, now }: Props = $props();
+  const { item, grouped = false, groupedWithNext = false, actions, card, now }: Props = $props();
 
   const forItem = <A extends unknown[]>(
     fn: ((id: string, ...args: A) => void) | undefined,
@@ -40,6 +41,7 @@
       author: message.author,
       own: message.own,
       grouped,
+      groupedWithNext,
       sentAt: message.at,
       edited: message.edited,
       replyTo: message.replyTo,
@@ -119,6 +121,7 @@
       summary={item.summary}
       detail={item.detail}
       delivery={item.delivery}
+      bare={item.bare}
       onOpen={forItem(actions.onOpenCard, item.id)}
       onRetry={forItem(actions.onRetry, item.id)}
       onFailureDetails={forItem(actions.onFailureDetails, item.id)}
@@ -134,6 +137,7 @@
       summary={item.summary}
       detail={item.detail}
       delivery={item.delivery}
+      bare={item.bare}
       onOpen={forItem(actions.onOpenCard, item.id)}
       onRetry={forItem(actions.onRetry, item.id)}
       onFailureDetails={forItem(actions.onFailureDetails, item.id)}
@@ -142,7 +146,13 @@
   {/if}
 {:else if item.type === "unread"}
   <div class="unread" role="separator">
-    <Text msg={{ key: "feed.list.unread", params: { count: item.count } }} role="label" tone="inherit" />
+    <Text
+      msg={item.away === undefined
+        ? { key: "feed.list.unread", params: { count: item.count } }
+        : { key: "feed.list.unreadAway", params: { count: item.count, away: item.away } }}
+      role="label"
+      tone="inherit"
+    />
   </div>
 {/if}
 

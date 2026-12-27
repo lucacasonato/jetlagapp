@@ -478,6 +478,7 @@ export { default as AttachmentTray } from "./feed/AttachmentTray.svelte";
 export { default as UploadProgress } from "./feed/UploadProgress.svelte";
 export { default as DeliveryStatus } from "./feed/DeliveryStatus.svelte";
 export { default as OutboxSheet } from "./feed/OutboxSheet.svelte";
+export { default as OutboxList } from "./feed/OutboxList.svelte";
 export type {
   AttachmentItem,
   CatchUpCount,

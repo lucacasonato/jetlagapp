@@ -141,7 +141,8 @@
 
   $effect(() => {
     const target = button;
-    if (target === undefined) return;
+    // The button unmounts while the recording is locked, and then it is null.
+    if (target === undefined || target === null) return;
     const down = (event: PointerEvent): void => {
       if (event.button !== 0 || !begin("press")) return;
       target.setPointerCapture(event.pointerId);

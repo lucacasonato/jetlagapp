@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import OutboxBody from "#lib/OutboxBody.svelte";
 </script>
 
-<Screen id="gameOutbox" />
+<OutboxBody />

@@ -1,0 +1,53 @@
+// The props the Feed tab view takes (V2-17). The feed controller builds these
+// from the game's snapshot; the view knows nothing of where they come from.
+import type {
+  AttachmentItem,
+  FeedItem,
+  MediaItem,
+  ReplyPreview,
+  SeekerQuestion,
+  SoftBlock,
+  TextContent,
+} from "@jetlag/ui";
+
+export interface ChannelView {
+  readonly id: string;
+  readonly kind: "everyone" | "seekers" | "team";
+  readonly unread: number;
+}
+
+/** The media viewer's content: the pictures of one message. */
+export interface ViewerView {
+  readonly items: readonly MediaItem[];
+  readonly index: number;
+}
+
+export interface FeedViewState {
+  readonly channels: readonly ChannelView[];
+  readonly channel: string;
+  readonly items: readonly FeedItem[];
+  /** The question behind each question card, by item id. */
+  readonly questions: ReadonlyMap<string, SeekerQuestion>;
+  readonly canPost: boolean;
+  readonly disabledReason: TextContent | undefined;
+  readonly softBlock: SoftBlock | undefined;
+  readonly offline: boolean;
+  readonly replyTo: ReplyPreview | undefined;
+  /** The viewer is rewriting this message. */
+  readonly editing: { readonly id: string; readonly text: string } | undefined;
+  readonly attachments: readonly AttachmentItem[];
+  /** The first time a hider records into a channel seekers read. */
+  readonly voiceHint: boolean;
+  readonly viewer: ViewerView | undefined;
+  /** What the last action could not do, in words. */
+  readonly notice: TextContent | undefined;
+  /** The server's reason a message was not accepted, for its details. */
+  readonly failure:
+    | { readonly id: string; readonly text: TextContent }
+    | undefined;
+  /** Whether the viewer may share a place in this channel. */
+  readonly canShareLocation: boolean;
+}
+
+/** One entry of the outbox screen, with its server error worded. */
+export type { PendingIntent } from "@jetlag/ui";

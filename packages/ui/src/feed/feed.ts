@@ -234,6 +234,8 @@ export interface SystemItem extends ItemBase {
 
 export interface RichCardItem extends ItemBase {
   readonly type: "card";
+  /** The card is its own frame (a question): only the card is drawn. */
+  readonly bare?: boolean | undefined;
   readonly kind: RichCardKind;
   /** The one accessible summary of the card. */
   readonly summary: TextContent;
@@ -246,6 +248,8 @@ export interface UnreadItem {
   readonly type: "unread";
   readonly id: string;
   readonly count: number;
+  /** The viewer was offline for this long and these came meanwhile. */
+  readonly away?: Temporal.Duration | undefined;
 }
 
 export type FeedItem =

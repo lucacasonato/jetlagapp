@@ -177,6 +177,8 @@
         stuck = true;
       } else {
         scrollToItem(unread.id);
+        // The heights above it were guessed: place it again once they are measured.
+        requestAnimationFrame(() => scrollToItem(unread.id));
       }
       scrollTop = el.scrollTop;
       if (el.scrollTop < LOAD_DISTANCE) requestOlder();
@@ -258,9 +260,17 @@
           aria-setsize={hasOlder ? -1 : items.length}
           data-id={item.id}
           data-type={item.type}
+          data-grouped={continuesGroup(items[view.start + i - 1], item) || undefined}
           {@attach measure(item.id)}
         >
-          <FeedItemView {item} grouped={continuesGroup(items[view.start + i - 1], item)} {actions} {card} {now} />
+          <FeedItemView
+            {item}
+            grouped={continuesGroup(items[view.start + i - 1], item)}
+            groupedWithNext={continuesGroup(item, items[view.start + i + 1])}
+            {actions}
+            {card}
+            {now}
+          />
         </div>
       {/each}
       <div class="space" style:--space={view.after} aria-hidden="true"></div>
@@ -316,9 +326,14 @@
     block-size: calc(var(--space) * 1px);
   }
 
+  /* A run of messages from one author sits 2 pt apart; a new run gets more. */
   .item {
-    padding-block: var(--wp-space-050);
+    padding-block: var(--wp-space-100) var(--wp-space-050);
     min-inline-size: 0;
+  }
+
+  .item[data-grouped] {
+    padding-block-start: 0;
   }
 
   .item[data-type="system"],

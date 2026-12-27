@@ -12,6 +12,7 @@ import {
   createHttpClient,
   createWorkerPowSolver,
   type Durable,
+  feedIntentSender,
   gameIntentSender,
   gameViewLoader,
   type HttpClient,
@@ -22,6 +23,7 @@ import {
   startNative,
   systemLocalClock,
   systemRandom,
+  withFeed,
 } from "@jetlag/client";
 import { intentClass } from "@jetlag/rules";
 import type { ErrorReporter } from "@jetlag/client/errors";
@@ -30,6 +32,7 @@ import { pickLocale } from "../messages.ts";
 import { Account } from "./account.ts";
 import { AppearanceSetting } from "./appearance.ts";
 import { ConnectionExpectation } from "./expectation.ts";
+import { MediaService } from "./media-service.ts";
 import { createWebShell, type WebShell } from "./web-shell.ts";
 import { createReporter } from "./errors.ts";
 import { passkeysFor } from "./passkeys.ts";
@@ -77,6 +80,8 @@ export interface App {
   readonly http: HttpClient;
   readonly connectivity: Connectivity;
   readonly durable: Durable;
+  /** Files of messages: uploads and the addresses of what others sent. */
+  readonly media: MediaService;
   readonly reporter: ErrorReporter;
   /** The signed-in user's profile. */
   readonly account: Account;
@@ -278,6 +283,11 @@ async function build(): Promise<App> {
     }
     return realtime;
   };
+  const media = new MediaService({
+    api: http.api.media,
+    bridge: bridge.media,
+    now: () => http.serverClock.now(),
+  });
   const maps = fetchedMaps({ base: `${base}/_maps` });
   let opened: Promise<LocalStore> | undefined;
   const store = (): Promise<LocalStore> =>
@@ -289,7 +299,10 @@ async function build(): Promise<App> {
         owner: state.userId,
         serverClock: http.serverClock,
         connectivity,
-        send: gameIntentSender(http.api.games),
+        send: withFeed(
+          gameIntentSender(http.api.games),
+          feedIntentSender(http.api.games.feed, media),
+        ),
         streamPage: (input) => http.api.games.streamPage(input),
         loadView: gameViewLoader(http.api.games),
         classify: classifierFromRules(intentClass),
@@ -316,6 +329,7 @@ async function build(): Promise<App> {
     http,
     connectivity,
     durable,
+    media,
     reporter,
     account,
     appearance: new AppearanceSetting(local),

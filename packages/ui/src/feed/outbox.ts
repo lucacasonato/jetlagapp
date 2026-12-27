@@ -35,6 +35,8 @@ export interface PendingIntent {
   readonly kind: PendingKind;
   /** What it is, in a few words: "Message to Everyone". */
   readonly summary: TextContent;
+  /** What it holds: the words of a message, or "Photo". */
+  readonly preview?: TextContent | undefined;
   readonly queuedAt: Temporal.Instant;
   /** A running deadline pins it to the top. */
   readonly deadline?: Temporal.Instant | undefined;

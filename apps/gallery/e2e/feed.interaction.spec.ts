@@ -364,7 +364,7 @@ test.describe("Composer", () => {
     await press(page.getByRole("button", { name: "Attach" }));
     const menu = page.getByRole("menu", { name: "Attach" });
     await expect(menu.getByRole("menuitem")).toHaveText([
-      "Take a photo or video",
+      "Take a photo",
       "Choose from library",
       "Share my location",
     ]);

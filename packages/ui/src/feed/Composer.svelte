@@ -34,6 +34,8 @@
     value?: string;
     attachments?: readonly AttachmentItem[];
     replyTo?: ReplyPreview | undefined;
+    /** The field holds a message being rewritten, not a new one. */
+    editing?: boolean;
     softBlock?: SoftBlock | undefined;
     disabled?: boolean;
     /** Why it is disabled. */
@@ -48,10 +50,18 @@
     voiceHint?: boolean;
     onSend: (options: { readonly override: boolean }) => void;
     onAttach?: ((files: File[]) => void) | undefined;
+    /**
+     * The caller takes the pictures itself (the device bridge strips their
+     * metadata before they leave the device). They replace the file inputs of
+     * `onAttach`: the camera and library entries call these.
+     */
+    onCapture?: (() => void) | undefined;
+    onPick?: (() => void) | undefined;
     onAttachLocation?: (() => void) | undefined;
     onRemoveAttachment?: ((id: string) => void) | undefined;
     onRetryAttachment?: ((id: string) => void) | undefined;
     onClearReply?: (() => void) | undefined;
+    onCancelEdit?: (() => void) | undefined;
     onDismissVoiceHint?: (() => void) | undefined;
   }
 
@@ -59,6 +69,7 @@
     value = $bindable(""),
     attachments = [],
     replyTo,
+    editing = false,
     softBlock,
     disabled = false,
     disabledReason,
@@ -70,10 +81,13 @@
     voiceHint = false,
     onSend,
     onAttach,
+    onCapture,
+    onPick,
     onAttachLocation,
     onRemoveAttachment,
     onRetryAttachment,
     onClearReply,
+    onCancelEdit,
     onDismissVoiceHint,
   }: Props = $props();
 
@@ -119,10 +133,10 @@
   }
 
   const entries: readonly MenuEntry[] = $derived([
-    ...(onAttach === undefined
+    ...(onAttach === undefined && onCapture === undefined && onPick === undefined
       ? []
       : [
-        { id: "camera", label: { key: "feed.composer.camera" }, icon: "category.photo" } as const,
+        { id: "camera", label: { key: "feed.composer.camera" }, icon: "permission.camera" } as const,
         { id: "library", label: { key: "feed.composer.library" }, icon: "feed.image" } as const,
       ]),
     ...(onAttachLocation === undefined
@@ -132,9 +146,13 @@
 
   function choose(id: string): void {
     attachOpen = false;
-    if (id === "camera") camera?.click();
-    else if (id === "library") library?.click();
-    else if (id === "location") onAttachLocation?.();
+    if (id === "camera") {
+      if (onCapture !== undefined) onCapture();
+      else camera?.click();
+    } else if (id === "library") {
+      if (onPick !== undefined) onPick();
+      else library?.click();
+    } else if (id === "location") onAttachLocation?.();
   }
 
   function picked(event: Event): void {
@@ -161,6 +179,18 @@
       </span>
       {#if onClearReply !== undefined}
         <IconButton icon="ui.close" label={{ key: "feed.composer.cancelReply" }} onPress={onClearReply} />
+      {/if}
+    </div>
+  {/if}
+
+  {#if editing}
+    <div class="reply">
+      <Icon name="feed.edit" size="sm" />
+      <span class="reply-text">
+        <Text msg={{ key: "feed.composer.editing" }} role="label" tone="secondary" maxLines={1} />
+      </span>
+      {#if onCancelEdit !== undefined}
+        <IconButton icon="ui.close" label={{ key: "feed.composer.cancelEdit" }} onPress={onCancelEdit} />
       {/if}
     </div>
   {/if}

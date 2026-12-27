@@ -15,6 +15,8 @@ export interface MessageFrameProps {
   readonly own?: boolean | undefined;
   /** Continues the previous bubble of the same author. */
   readonly grouped?: boolean | undefined;
+  /** The next bubble continues this run: the avatar waits for the last one. */
+  readonly groupedWithNext?: boolean | undefined;
   readonly sentAt: Temporal.Instant;
   readonly edited?: boolean | undefined;
   readonly replyTo?: ReplyPreview | undefined;

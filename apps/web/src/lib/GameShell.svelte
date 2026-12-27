@@ -24,6 +24,8 @@
   import { getAppContext } from "./context.ts";
   import EndOfRun from "./EndOfRun.svelte";
   import { GameController } from "./controllers/game.ts";
+  import { createFeedController } from "./controllers/feed-setup.ts";
+  import { unreadTotal } from "./controllers/feed-model.ts";
   import { roomCache } from "./controllers/room-cache.ts";
   import { GameRuntime, setGameRuntime } from "./game-runtime.ts";
   import {
@@ -48,16 +50,19 @@
 
   // The shell is made again for another game (the layout keys it by id).
   // svelte-ignore state_referenced_locally
+  const game = new GameController({
+    gameId,
+    loadRoom: () => app.http.api.rooms.get({ roomId: gameId }),
+    cache: roomCache(app.durable, gameId),
+    store: () => app.store(),
+    realtime: () => app.realtime(),
+    stations: app.stations,
+    now: () => app.http.serverClock.now(),
+  });
+  // svelte-ignore state_referenced_locally
   const runtime = new GameRuntime(
-    new GameController({
-      gameId,
-      loadRoom: () => app.http.api.rooms.get({ roomId: gameId }),
-      cache: roomCache(app.durable, gameId),
-      store: () => app.store(),
-      realtime: () => app.realtime(),
-      stations: app.stations,
-      now: () => app.http.serverClock.now(),
-    }),
+    game,
+    createFeedController(app, game, () => void goto(fill("/games/:gameId", { gameId }))),
   );
   setGameRuntime(runtime);
 
@@ -65,6 +70,7 @@
     // Only while a game is open does a lost connection matter to the banner.
     const unfollow = app.followGame();
     void runtime.controller.start();
+    runtime.feed.start();
     return () => {
       unfollow();
       runtime.dispose();
@@ -82,8 +88,17 @@
   });
   const third = $derived<ThirdTab>(ready?.model.third ?? named ?? remembered);
   const tabs = $derived(gameTabs(third));
+  // The Feed tab counts what the viewer has not read.
+  const unread = $derived(
+    ready === undefined ? 0 : unreadTotal(ready.state, ready.facts.viewer),
+  );
   const nav = $derived<NavItem[]>(
-    tabs.map((tab) => ({ id: tab.id, icon: tab.icon, label: tab.title })),
+    tabs.map((tab) => ({
+      id: tab.id,
+      icon: tab.icon,
+      label: tab.title,
+      ...(tab.id === "feed" && unread > 0 ? { badge: unread } : {}),
+    })),
   );
 
   const nativeNav = $derived<NavItem[]>(

@@ -1,0 +1,1019 @@
+// The controller of the Feed tab (03 §6, §9.3, §9.9). It follows the open
+// game and the outbox, folds the chat in the viewer's streams into the items
+// the list draws, and sends what the viewer does through the outbox: messages,
+// edits, deletes, reactions and the read and played markers. Media goes with
+// the message record and uploads when the record is sent (`MediaService`).
+//
+// It belongs to the game shell, not to the tab: a voice message keeps playing
+// when the viewer goes to another tab, the "while you were offline" card is
+// kept, and the tab bar shows the unread count.
+import type { StreamItem } from "@jetlag/api/realtime";
+import type { AudioRecording, MediaFile } from "@jetlag/bridge";
+import type { SyncState } from "@jetlag/client";
+import {
+  chatSoftBlock,
+  type MembershipId,
+  parseChannel,
+  plainText,
+  type PlayState,
+} from "@jetlag/rules";
+import type {
+  AttachmentItem,
+  ComposerVoice,
+  FeedItem,
+  MediaItem,
+  RecordedVoice,
+  ReplyPreview,
+  SystemItem,
+  TextContent,
+} from "@jetlag/ui";
+import type { SeekerQuestion } from "@jetlag/ui";
+import { ref } from "../screens.ts";
+import { bridgeRecorder, type RecorderBridge } from "./bridge-recorder.ts";
+import {
+  awayFor,
+  CATCH_UP_AFTER,
+  catchUpOf,
+  channelsOf,
+  type ChatLog,
+  feedItemsOf,
+  isMarkerRecord,
+  isSoftBlock,
+  lastMessageOf,
+  nameOrUnknown,
+  type OfflineWindow,
+  parseChat,
+  type Participant,
+  pendingOf,
+  readMark,
+  type ShownMessage,
+  shownMessages,
+  systemLinesOf,
+  unreadByChannel,
+} from "./feed-model.ts";
+import type { GameController, GameReady } from "./game.ts";
+import type { MediaService } from "./media-service.ts";
+import { seekerView } from "./questions-model.ts";
+import { userText } from "./user-text.ts";
+import type { VoicePlayer } from "./voice-player.ts";
+import type { FeedViewState, ViewerView } from "../../views/feed.ts";
+
+export type FeedReady = FeedViewState & {
+  readonly kind: "ready";
+  /** This device's outbox items for this game. */
+  readonly waiting: number;
+};
+
+export type FeedSnapshot = { readonly kind: "loading" } | FeedReady;
+
+export interface FeedBridge extends RecorderBridge {
+  capturePhoto(options: {
+    lens: "default";
+    maxEdge: number;
+    quality: number;
+  }): Promise<MediaFile>;
+  pickFromLibrary(options: {
+    kinds: ("image" | "video")[];
+    multiple: boolean;
+    maxEdge: number;
+    quality: number;
+  }): Promise<MediaFile[]>;
+}
+
+export interface FeedControllerOptions {
+  game: GameController;
+  media: MediaService;
+  bridge: FeedBridge;
+  /** `media.audio.v1` is there. */
+  canRecord: boolean;
+  connectivity: {
+    state(): SyncState;
+    onChange(listener: (state: SyncState) => void): () => void;
+  };
+  now(): Temporal.Instant;
+  /** One clock sample from the server, so time after an outage is right. */
+  syncClock(): Promise<void>;
+  player: VoicePlayer;
+  /** The viewer's position, once. `undefined`: it cannot be had. */
+  locate(): Promise<{ lat: number; lon: number } | undefined>;
+  openExternal(url: string): void;
+  copy(text: string): Promise<void>;
+  mono(): number;
+  /** The hider's one-off voice hint. */
+  hint: { seen(): boolean; markSeen(): void };
+  /** Going to the Map tab. */
+  openMap(): void;
+  /** `true`: iOS maps links. */
+  appleMaps: boolean;
+}
+
+/** The largest edge of a picture sent in chat. */
+const MAX_EDGE = 1600;
+/** How long, after the connection is back, the length of the gap is judged. */
+const GAP_JUDGED_FOR_MS = 15_000;
+const QUALITY = 0.8;
+
+type Listener = () => void;
+
+export class FeedController {
+  readonly #o: FeedControllerOptions;
+  readonly #listeners = new Set<Listener>();
+  readonly #drafts = new Map<string, string>();
+  #channel = "everyone";
+  #unwatch: (() => void)[] = [];
+  #snapshot: FeedSnapshot = { kind: "loading" };
+  #log: ChatLog | undefined;
+  #logKey = "";
+  #replyTo: string | undefined;
+  #editing: string | undefined;
+  #attachments: MediaFile[] = [];
+  #viewer: { id: string; index: number } | undefined;
+  #notice: TextContent | undefined;
+  #failure: string | undefined;
+  #micDenied = false;
+  /** Where the unread line stays while the viewer is in a channel. */
+  #anchor: { channel: string; first: string } | undefined;
+  /** Channels the viewer has come into: the line was decided for them. */
+  readonly #decided = new Set<string>();
+  #lostAt: Temporal.Instant | undefined;
+  #window: OfflineWindow | undefined;
+  /** The connection came back and how long it was away is being judged. */
+  #gap: { readonly from: Temporal.Instant } | undefined;
+  #gapTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The `n` last sent as a read marker, by channel. */
+  readonly #marked = new Map<string, number>();
+  #stopped = false;
+  #outboxAttached = false;
+
+  constructor(options: FeedControllerOptions) {
+    this.#o = options;
+  }
+
+  snapshot(): FeedSnapshot {
+    return this.#snapshot;
+  }
+
+  onChange(listener: Listener): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  start(): void {
+    const { game, media, player, connectivity } = this.#o;
+    this.#unwatch.push(
+      game.onChange(() => this.#recompute()),
+      media.onChange(() => this.#recompute()),
+      player.onChange(() => this.#recompute()),
+      connectivity.onChange((state) => this.#connection(state)),
+    );
+    this.#recompute();
+  }
+
+  /** The outbox of the game exists once it is open: listen to it then. */
+  #attachOutbox(): void {
+    if (this.#outboxAttached) return;
+    this.#outboxAttached = true;
+    const { game } = this.#o;
+    this.#unwatch.push(
+      game.onOutboxEvent((event) => {
+        // A refused edit, delete or reaction rolls back. Say so once.
+        if (event.kind !== "rejected") return;
+        const type = event.record.type;
+        if (type === "PostMessage") return;
+        if (type === "EditMessage" || type === "DeleteMessage") {
+          this.#notice = ref("game.feed.notice.rolledBack");
+        }
+        void game.dismiss(event.record.requestId);
+        this.#recompute();
+      }),
+    );
+  }
+
+  stop(): void {
+    this.#stopped = true;
+    clearTimeout(this.#gapTimer);
+    for (const stop of this.#unwatch) stop();
+    this.#unwatch = [];
+    this.#o.player.dispose();
+    this.#listeners.clear();
+  }
+
+  // -- reading ---------------------------------------------------------------
+
+  /** Moves to another channel. An unknown one is Everyone. */
+  selectChannel(id: string): void {
+    const ready = this.#snapshot.kind === "ready" ? this.#snapshot : undefined;
+    const known = ready?.channels.some((c) => c.id === id) ?? id === "everyone";
+    const next = known ? id : "everyone";
+    if (next === this.#channel) return;
+    this.#channel = next;
+    this.#replyTo = undefined;
+    this.#editing = undefined;
+    this.#attachments = [];
+    this.#anchor = undefined;
+    this.#decided.delete(next);
+    this.#notice = undefined;
+    this.#recompute();
+  }
+
+  get channel(): string {
+    return this.#channel;
+  }
+
+  draftOf(channel: string): string {
+    return this.#drafts.get(channel) ?? "";
+  }
+
+  setDraft(channel: string, text: string): void {
+    if (text === "") this.#drafts.delete(channel);
+    else this.#drafts.set(channel, text);
+  }
+
+  /** The viewer reached the latest message of the channel. */
+  viewedLatest(): void {
+    const game = this.#game();
+    if (game === undefined) return;
+    const channel = this.#channel;
+    const last = lastMessageOf(game.state, channel);
+    if (last === undefined) return;
+    if (last.n <= readMark(game.state, game.facts.viewer, channel)) return;
+    if ((this.#marked.get(channel) ?? 0) >= last.n) return;
+    // Nobody waits for a marker: it is sent when there is a connection.
+    if (this.#o.connectivity.state().kind === "offline") return;
+    this.#marked.set(channel, last.n);
+    void this.#o.game.submit({
+      type: "MarkChannelRead",
+      payload: { channel, upTo: last.id },
+    }).catch((error: unknown) => console.error(error));
+  }
+
+  // -- writing ---------------------------------------------------------------
+
+  /** Sends the composer's text with what is attached. */
+  async send(text: string, options: { override: boolean }): Promise<void> {
+    const game = this.#game();
+    if (game === undefined) return;
+    const channel = this.#channel;
+    this.#notice = undefined;
+    if (this.#editing !== undefined) {
+      const messageId = this.#editing;
+      this.#editing = undefined;
+      this.#drafts.delete(channel);
+      await this.#o.game.submit({
+        type: "EditMessage",
+        payload: { messageId, text },
+      });
+      this.#recompute();
+      return;
+    }
+    const files = this.#attachments;
+    const body = files.length === 0 ? { kind: "text", text } : {
+      kind: "media",
+      files: files.map((f) => ({ id: f.id, kind: f.kind })),
+      ...(text.trim() === "" ? {} : { caption: text }),
+    };
+    this.#attachments = [];
+    this.#drafts.delete(channel);
+    const replyTo = this.#replyTo;
+    this.#replyTo = undefined;
+    await this.#o.game.submit({
+      type: "PostMessage",
+      payload: {
+        channel,
+        body,
+        ...(replyTo === undefined ? {} : { replyTo }),
+        ...(options.override ? { overrideSoftBlock: true } : {}),
+      },
+    });
+    this.#recompute();
+  }
+
+  /** A voice message the recorder finished. */
+  async sendVoice(voice: RecordedVoice): Promise<void> {
+    const uri = "uri" in voice.file ? voice.file.uri : undefined;
+    const file = uri === undefined ? undefined : this.#recordings.get(uri);
+    if (file === undefined) return;
+    this.#recordings.delete(file.id);
+    this.#o.media.remember(file);
+    const channel = this.#channel;
+    const replyTo = this.#replyTo;
+    this.#replyTo = undefined;
+    const block = this.#softBlockOf(channel);
+    await this.#o.game.submit({
+      type: "PostMessage",
+      payload: {
+        channel,
+        body: {
+          kind: "voice",
+          file: { id: file.id, kind: "audio" },
+          duration: voice.duration.toString(),
+        },
+        ...(replyTo === undefined ? {} : { replyTo }),
+        ...(block === undefined ? {} : { overrideSoftBlock: true }),
+      },
+    });
+    this.#recompute();
+  }
+
+  readonly #recordings = new Map<string, AudioRecording>();
+
+  /** The recorder source and what it needs from the composer. */
+  voice(): ComposerVoice | undefined {
+    if (!this.#o.canRecord) return undefined;
+    const source = bridgeRecorder({
+      bridge: this.#o.bridge,
+      maxDuration: Temporal.Duration.from({ minutes: 5 }),
+      mono: () => this.#o.mono(),
+      onFile: (file) => this.#recordings.set(file.id, file),
+    });
+    return {
+      source,
+      // The browser or the shell asks when recording starts. Once it has
+      // said no, pressing the mic says how to allow it.
+      permission: this.#micDenied ? "denied" : "granted",
+      onNeedPermission: () => {
+        this.#notice = ref("game.feed.notice.micDenied");
+        this.#recompute();
+      },
+      onRecorded: (voice) => void this.sendVoice(voice),
+      onError: () => {
+        this.#micDenied = true;
+        this.#notice = ref("game.feed.notice.micDenied");
+        this.#recompute();
+      },
+      onDiscard: (reason) => {
+        if (reason === "failed") {
+          this.#micDenied = true;
+          this.#notice = ref("game.feed.notice.micDenied");
+          this.#recompute();
+        }
+      },
+    };
+  }
+
+  /** The hider has seen the voice hint. */
+  dismissVoiceHint(): void {
+    this.#o.hint.markSeen();
+    this.#recompute();
+  }
+
+  // -- attachments -----------------------------------------------------------
+
+  async capture(): Promise<void> {
+    try {
+      const file = await this.#o.bridge.capturePhoto({
+        lens: "default",
+        maxEdge: MAX_EDGE,
+        quality: QUALITY,
+      });
+      this.#attach([file]);
+    } catch {
+      // Cancelling the camera is not a failure.
+    }
+  }
+
+  async pick(): Promise<void> {
+    try {
+      const files = await this.#o.bridge.pickFromLibrary({
+        kinds: ["image", "video"],
+        multiple: true,
+        maxEdge: MAX_EDGE,
+        quality: QUALITY,
+      });
+      this.#attach(files);
+    } catch {
+      // Cancelling the picker is not a failure.
+    }
+  }
+
+  #attach(files: readonly MediaFile[]): void {
+    for (const file of files) this.#o.media.remember(file);
+    this.#attachments = [...this.#attachments, ...files].slice(0, 10);
+    this.#recompute();
+  }
+
+  removeAttachment(id: string): void {
+    this.#attachments = this.#attachments.filter((f) => f.id !== id);
+    void this.#o.media.drop(id);
+    this.#recompute();
+  }
+
+  async shareLocation(): Promise<void> {
+    const fix = await this.#o.locate();
+    if (fix === undefined) {
+      this.#notice = ref("game.feed.notice.noLocation");
+      this.#recompute();
+      return;
+    }
+    const channel = this.#channel;
+    await this.#o.game.submit({
+      type: "PostMessage",
+      payload: {
+        channel,
+        body: { kind: "location", point: { lat: fix.lat, lon: fix.lon } },
+      },
+    });
+    this.#recompute();
+  }
+
+  // -- actions on messages ---------------------------------------------------
+
+  reply(id: string): void {
+    this.#editing = undefined;
+    this.#replyTo = id;
+    this.#recompute();
+  }
+
+  clearReply(): void {
+    this.#replyTo = undefined;
+    this.#recompute();
+  }
+
+  startEdit(id: string): void {
+    this.#replyTo = undefined;
+    this.#editing = id;
+    this.#recompute();
+  }
+
+  cancelEdit(): void {
+    this.#editing = undefined;
+    this.#recompute();
+  }
+
+  /** The text of a message as an editor shows it. */
+  #textOf(id: string): string | undefined {
+    const message = this.#message(id);
+    if (message === undefined) return undefined;
+    const { body } = message;
+    return body.kind === "text"
+      ? body.text
+      : body.kind === "media"
+      ? body.caption?.text ?? ""
+      : undefined;
+  }
+
+  async copy(id: string): Promise<void> {
+    const text = this.#textOf(id);
+    if (text !== undefined && text !== "") await this.#o.copy(text);
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.#o.game.submit({
+      type: "DeleteMessage",
+      payload: { messageId: id },
+    });
+    this.#recompute();
+  }
+
+  async react(id: string, emoji: string): Promise<void> {
+    const message = this.#message(id);
+    if (message === undefined) return;
+    const viewer = this.#game()?.facts.viewer;
+    const own = viewer !== undefined &&
+      (message.reactions.get(emoji) ?? []).includes(viewer);
+    await this.#o.game.submit({
+      type: own ? "RemoveReaction" : "AddReaction",
+      payload: { messageId: id, emoji },
+    });
+    this.#recompute();
+  }
+
+  /** "Retry now" on a message: sends again, with a new key if it was refused. */
+  async retry(id: string): Promise<void> {
+    const game = this.#o.game;
+    const requestId = this.#message(id)?.requestId;
+    if (requestId === undefined) return;
+    const record = game.record(requestId);
+    if (record === undefined) return;
+    if (record.status === "rejected") {
+      const payload = record.payload as Record<string, unknown>;
+      // After a soft block "send anyway" is a new message with a new key: the
+      // old key only repeats the refusal (SEC-01c).
+      await game.submit({
+        type: record.type,
+        payload: isSoftBlock(record)
+          ? { ...payload, overrideSoftBlock: true }
+          : payload as never,
+      });
+      await game.dismiss(requestId);
+    } else {
+      game.retryNow();
+    }
+    this.#recompute();
+  }
+
+  async discard(id: string): Promise<void> {
+    const requestId = this.#message(id)?.requestId;
+    if (requestId === undefined) return;
+    const game = this.#o.game;
+    // The files of a message that will not go are not kept.
+    const record = game.record(requestId);
+    const body = (record?.payload as {
+      body?: {
+        kind?: string;
+        files?: { id: string }[];
+        file?: { id: string };
+      };
+    } | undefined)?.body;
+    for (
+      const file of body?.files ?? (body?.file === undefined ? [] : [body.file])
+    ) {
+      void this.#o.media.drop(file.id);
+    }
+    await game.cancel(requestId);
+    this.#recompute();
+  }
+
+  showFailure(id: string): void {
+    this.#failure = id;
+    this.#recompute();
+  }
+
+  closeFailure(): void {
+    this.#failure = undefined;
+    this.#recompute();
+  }
+
+  dismissNotice(): void {
+    this.#notice = undefined;
+    this.#recompute();
+  }
+
+  // -- voice messages --------------------------------------------------------
+
+  play(id: string): void {
+    const message = this.#message(id);
+    if (message === undefined || message.body.kind !== "voice") return;
+    void this.#o.player.play(id, message.body.mediaId);
+  }
+
+  pause(): void {
+    this.#o.player.pause();
+  }
+
+  seek(id: string, position: Temporal.Duration): void {
+    this.#o.player.seek(id, position);
+  }
+
+  setRate(rate: 1 | 1.5 | 2): void {
+    this.#o.player.setRate(rate);
+  }
+
+  /** First play of a message from somebody else: the sender gets to know. */
+  played(messageId: string): void {
+    const game = this.#game();
+    const message = this.#message(messageId);
+    if (game === undefined || message === undefined) return;
+    if (message.author === game.facts.viewer) return;
+    if (this.#o.connectivity.state().kind === "offline") return;
+    void this.#o.game.submit({
+      type: "MarkVoicePlayed",
+      payload: { messageId },
+    }).catch((error: unknown) => console.error(error));
+  }
+
+  // -- media viewer, places --------------------------------------------------
+
+  openMedia(id: string, index: number): void {
+    this.#viewer = { id, index };
+    this.#recompute();
+    // The files themselves load now: the previews are what shows meanwhile.
+    for (const thumb of this.#mediaOf(id)) {
+      void this.#o.media.fetchDownload(thumb);
+    }
+  }
+
+  closeMedia(): void {
+    this.#viewer = undefined;
+    this.#recompute();
+  }
+
+  openLocation(): void {
+    this.#o.openMap();
+  }
+
+  directions(id: string): void {
+    const message = this.#message(id);
+    if (message === undefined || message.body.kind !== "location") return;
+    const { lat, lon } = message.body.point;
+    this.#o.openExternal(
+      this.#o.appleMaps
+        ? `https://maps.apple.com/?daddr=${lat},${lon}&dirflg=w`
+        : `geo:${lat},${lon}?q=${lat},${lon}`,
+    );
+  }
+
+  // -- the outbox ------------------------------------------------------------
+
+  /** Everything waiting on this device, as the outbox screen lists it. */
+  pending() {
+    const game = this.#game();
+    if (game === undefined) return [];
+    const name = (channel: string): TextContent =>
+      this.#channelLabel(channel, game);
+    // Delivered records are done; markers are nobody's business; a refused
+    // message stays until the viewer retries or drops it.
+    return game.records
+      .filter((r) =>
+        !isMarkerRecord(r) && r.status !== "delivered" &&
+        (r.status !== "rejected" || r.type === "PostMessage")
+      )
+      .map((r) => pendingOf(r, name, this.#o.now()));
+  }
+
+  // -- internals -------------------------------------------------------------
+
+  #game(): GameReady | undefined {
+    const snapshot = this.#o.game.snapshot();
+    return snapshot.kind === "ready" ? snapshot : undefined;
+  }
+
+  #message(id: string): ShownMessage | undefined {
+    const game = this.#game();
+    if (game === undefined || this.#log === undefined) return undefined;
+    return shownMessages(this.#log, game.records, game.facts.viewer)
+      .find((m) => m.id === id);
+  }
+
+  #mediaOf(messageId: string): string[] {
+    const message = this.#message(messageId);
+    return message?.body.kind === "media"
+      ? message.body.items.map((i) => i.mediaId)
+      : [];
+  }
+
+  #softBlockOf(
+    channel: string,
+  ): { until: Temporal.Instant | null } | undefined {
+    const game = this.#game();
+    const parsed = parseChannel(channel);
+    if (game === undefined || parsed === null) return undefined;
+    // Only seekers are held back from talking.
+    if (game.model.role !== "seeker") return undefined;
+    const me = game.state.game.config.roster.members.find((m) =>
+      m.id === (game.facts.viewer as MembershipId)
+    );
+    if (me === undefined) return undefined;
+    const block = chatSoftBlock(game.state, me, parsed);
+    return block === null ? undefined : { until: block.until };
+  }
+
+  #connection(state: SyncState): void {
+    const offline = state.kind === "offline";
+    if (offline && this.#lostAt === undefined) {
+      this.#lostAt = this.#o.now();
+    } else if (
+      !offline && this.#lostAt !== undefined &&
+      (state.kind === "live" || state.kind === "catching_up")
+    ) {
+      // How long the gap was is judged for a little while, as the server's
+      // time and the events of the gap come in (see `#judgeGap`).
+      this.#gap = { from: this.#lostAt };
+      this.#lostAt = undefined;
+      void this.#o.syncClock().catch(() => undefined).then(() => {
+        this.#judgeGap();
+        this.#recompute();
+      });
+      this.#gapTimer = setTimeout(() => {
+        this.#gap = undefined;
+      }, GAP_JUDGED_FOR_MS);
+    }
+    this.#recompute();
+  }
+
+  /**
+   * A gap counts once it is long enough: by the server's time after a clock
+   * sample, or by the newest event the device holds, which is at least as new
+   * as the server's clock. The card keeps its window once it is made.
+   */
+  #judgeGap(): void {
+    const gap = this.#gap;
+    if (gap === undefined || this.#window?.from.equals(gap.from) === true) {
+      return;
+    }
+    const newest = this.#o.game.items().at(-1);
+    let to = this.#o.now();
+    if (newest !== undefined) {
+      const at = Temporal.Instant.from(newest.at);
+      if (Temporal.Instant.compare(at, to) > 0) to = at;
+    }
+    if (Temporal.Duration.compare(gap.from.until(to), CATCH_UP_AFTER) >= 0) {
+      this.#window = { from: gap.from, to };
+    }
+  }
+
+  #channelLabel(channel: string, game: GameReady): TextContent {
+    const parsed = parseChannel(channel);
+    if (parsed?.kind === "seekers") return ref("game.feed.channel.seekers");
+    if (parsed?.kind === "team") return ref("game.feed.channel.team");
+    void game;
+    return ref("game.feed.channel.everyone");
+  }
+
+  #people(game: GameReady): Map<string, Participant> {
+    const people = new Map<string, Participant>();
+    const hiders = game.model.run?.hiderTeamId;
+    for (const member of game.facts.members) {
+      people.set(member.membershipId, {
+        id: member.membershipId,
+        name: nameOrUnknown(member.displayName),
+        teamId: member.teamId,
+        side: hiders === undefined || member.teamId === null
+          ? undefined
+          : member.teamId === hiders
+          ? "hider"
+          : "seeker",
+      });
+    }
+    return people;
+  }
+
+  #chat(items: readonly StreamItem[]): ChatLog {
+    const last = items.at(-1);
+    const key = `${items.length}:${last?.seq ?? 0}:${last?.at ?? ""}`;
+    if (this.#log === undefined || key !== this.#logKey) {
+      this.#log = parseChat(items);
+      this.#logKey = key;
+    }
+    return this.#log;
+  }
+
+  #recompute(): void {
+    if (this.#stopped) return;
+    const game = this.#game();
+    if (game === undefined) return;
+    this.#attachOutbox();
+    this.#judgeGap();
+    const viewer = game.facts.viewer;
+    const specs = channelsOf(game.state, viewer, game.model.role);
+    if (!specs.some((c) => c.id === this.#channel)) this.#channel = "everyone";
+    const channel = this.#channel;
+    const unread = unreadByChannel(game.state, viewer);
+    const items = this.#o.game.items();
+    const log = this.#chat(items);
+    // The line goes where the viewer was when they came into the channel, and
+    // stays there while they read. Messages that come while they are at the
+    // bottom are not "new" to them, so the line is decided once, on arrival.
+    if (!this.#decided.has(channel)) {
+      this.#decided.add(channel);
+      const found = unread.get(channel);
+      this.#anchor = found === undefined
+        ? undefined
+        : { channel, first: found.first };
+    } else if (this.#anchor !== undefined && this.#anchor.channel !== channel) {
+      this.#anchor = undefined;
+    }
+    // After a gap in the connection the line goes before the first message
+    // that came in it, whatever the read marker says by now.
+    if (this.#window !== undefined) {
+      const { from } = this.#window;
+      const current = this.#anchor?.channel === channel
+        ? log.byId.get(this.#anchor.first)
+        : undefined;
+      if (
+        current === undefined || Temporal.Instant.compare(current.at, from) <= 0
+      ) {
+        const first = log.messages.find((m) =>
+          m.channel === channel && m.author !== viewer && !m.deleted &&
+          Temporal.Instant.compare(m.at, from) > 0
+        );
+        if (first !== undefined) this.#anchor = { channel, first: first.id };
+      }
+    }
+    const messages = shownMessages(log, game.records, viewer);
+    const people = this.#people(game);
+    const questions = new Map<string, SeekerQuestion>();
+    const extras: FeedItem[] = [];
+    const ranks = new Map<string, number>();
+    // The "new messages" line says how long the viewer was away when what is
+    // new came in during the gap: one line, not a line and a card.
+    const firstUnread = this.#anchor === undefined
+      ? undefined
+      : log.byId.get(this.#anchor.first);
+    const unreadCount = firstUnread === undefined
+      ? 0
+      : log.messages.filter((m) =>
+        m.channel === channel && m.author !== viewer && !m.deleted &&
+        m.rank >= firstUnread.rank
+      ).length;
+    const away = this.#window !== undefined && firstUnread !== undefined &&
+        Temporal.Instant.compare(firstUnread.at, this.#window.from) > 0
+      ? awayFor(this.#window.from, this.#window.to)
+      : undefined;
+    if (channel === "everyone") {
+      for (const line of systemLinesOf(items, people)) {
+        extras.push(line.item);
+        ranks.set(line.item.id, line.rank);
+      }
+      const asked = new Map<string, number>();
+      for (const [rank, entry] of items.entries()) {
+        const id = entry.type === "QuestionAsked"
+          ? (entry.data as { questionId?: string } | null)?.questionId
+          : undefined;
+        if (id !== undefined) asked.set(`question-${id}`, rank);
+      }
+      for (const card of this.#cards(game, people, questions)) {
+        extras.push(card);
+        const rank = asked.get(card.id);
+        if (rank !== undefined) ranks.set(card.id, rank);
+      }
+      if (this.#window !== undefined) {
+        const window = this.#window;
+        const base = feedItemsOf({
+          viewer,
+          channel,
+          people,
+          log,
+          messages,
+          urls: this.#o.media,
+          uploads: { of: (id) => this.#o.media.uploadOf(id) },
+          playing: this.#o.player.state(),
+          played: new Set(),
+          unreadFrom: undefined,
+          extras,
+          ranks,
+        });
+        const card = catchUpOf(window, items, viewer, base, away !== undefined);
+        // What else happened (questions, curses, lines of the game) still
+        // gets its card; a gap with only messages has just the line.
+        if ((card.counts ?? []).some((c) => c.count > 0)) {
+          extras.push(card as SystemItem);
+        }
+      }
+    }
+    const played = new Set(
+      messages.filter((m) => m.playedBy.includes(viewer)).map((m) => m.id),
+    );
+    const feed = feedItemsOf({
+      viewer,
+      channel,
+      people,
+      log,
+      messages,
+      urls: this.#o.media,
+      uploads: { of: (id) => this.#o.media.uploadOf(id) },
+      playing: this.#o.player.state(),
+      played,
+      unreadFrom: this.#anchor === undefined || unreadCount === 0
+        ? undefined
+        : {
+          id: this.#anchor.first,
+          count: unreadCount,
+          ...(away === undefined ? {} : { away }),
+        },
+      extras,
+      ranks,
+    });
+
+    const spec = specs.find((c) => c.id === channel)!;
+    const block = spec.canPost ? this.#softBlockOf(channel) : undefined;
+    const reply = this.#replyTo === undefined
+      ? undefined
+      : this.#replyPreview(this.#replyTo, messages, people);
+    const editing = this.#editing === undefined
+      ? undefined
+      : { id: this.#editing, text: this.#textOf(this.#editing) ?? "" };
+    const failed = this.#failure === undefined
+      ? undefined
+      : messages.find((m) => m.id === this.#failure)?.delivery?.problem;
+    const hider = game.model.role === "hider";
+    this.#snapshot = {
+      kind: "ready",
+      channels: specs.map((c) => ({
+        id: c.id,
+        kind: c.kind,
+        unread: unread.get(c.id)?.count ?? 0,
+      })),
+      channel,
+      items: feed,
+      questions,
+      canPost: spec.canPost,
+      disabledReason: spec.canPost ? undefined : ref("game.feed.spectator"),
+      softBlock: block === undefined ? undefined : {
+        reason: ref("game.feed.softBlock.reason"),
+        ...(block.until === null ? {} : { until: block.until }),
+      },
+      offline: this.#o.connectivity.state().kind === "offline",
+      replyTo: reply,
+      editing,
+      attachments: this.#attachments.map((file): AttachmentItem => ({
+        id: file.id,
+        kind: file.kind === "video" ? "video" : "image",
+        name: ref(
+          file.kind === "video"
+            ? "game.feed.attachment.video"
+            : "game.feed.attachment.image",
+        ),
+        ...(this.#o.media.uploadOf(file.id) === undefined
+          ? {}
+          : { upload: this.#o.media.uploadOf(file.id)! }),
+      })),
+      // Seekers read Everyone and the Seekers channel; the hider's team does not.
+      voiceHint: hider && channel === "everyone" && !this.#o.hint.seen(),
+      viewer: this.#viewerView(messages, people),
+      notice: this.#notice,
+      failure: this.#failure === undefined || failed === undefined
+        ? undefined
+        : { id: this.#failure, text: failed },
+      waiting:
+        game.records.filter((r) =>
+          r.status === "queued" || r.status === "sending" ||
+          r.status === "courier"
+        ).length,
+      canShareLocation: !(hider && channel === "everyone"),
+    };
+    for (const listener of [...this.#listeners]) listener();
+  }
+
+  #replyPreview(
+    id: string,
+    messages: readonly ShownMessage[],
+    people: ReadonlyMap<string, Participant>,
+  ): ReplyPreview | undefined {
+    const target = messages.find((m) => m.id === id);
+    if (target === undefined) return undefined;
+    const excerpt: TextContent = target.deleted
+      ? ref("feed.message.deleted")
+      : target.body.kind === "text"
+      ? userText(plainText(target.body.blocks as never))
+      : target.body.kind === "media"
+      ? target.body.caption === null
+        ? ref("game.feed.reply.media")
+        : userText(plainText(target.body.caption.blocks as never))
+      : target.body.kind === "voice"
+      ? ref("game.feed.reply.voice")
+      : ref("game.feed.reply.location");
+    return {
+      id,
+      author: userText(people.get(target.author)?.name ?? "?"),
+      excerpt,
+    };
+  }
+
+  #viewerView(
+    messages: readonly ShownMessage[],
+    people: ReadonlyMap<string, Participant>,
+  ): ViewerView | undefined {
+    if (this.#viewer === undefined) return undefined;
+    const message = messages.find((m) => m.id === this.#viewer!.id);
+    if (message?.body.kind !== "media") return undefined;
+    const author = userText(people.get(message.author)?.name ?? "?");
+    const items: MediaItem[] = message.body.items.map((item) => {
+      const src = this.#o.media.download(item.mediaId) ??
+        this.#o.media.thumb(item.mediaId);
+      return {
+        id: item.mediaId,
+        kind: item.kind,
+        src: src ?? "",
+        ...(item.kind === "video" &&
+            this.#o.media.thumb(item.mediaId) !== undefined
+          ? { poster: this.#o.media.thumb(item.mediaId)! }
+          : {}),
+        alt: ref(
+          item.kind === "video"
+            ? "game.feed.media.altVideo"
+            : "game.feed.media.altImage",
+          { author },
+        ),
+        // A file with no address yet has nothing to show.
+        withheld: src === undefined,
+      };
+    });
+    return { items, index: this.#viewer.index };
+  }
+
+  /** The rich cards of the Everyone feed: the questions of every run. */
+  #cards(
+    game: GameReady,
+    people: ReadonlyMap<string, Participant>,
+    into: Map<string, SeekerQuestion>,
+  ): FeedItem[] {
+    const out: FeedItem[] = [];
+    const state: PlayState = game.state;
+    for (const run of state.runs) {
+      for (const record of run.questions) {
+        const view = seekerView(record, run, {
+          state,
+          now: this.#o.now(),
+          nameOf: (id) => people.get(id)?.name ?? "?",
+          mapVersion: game.facts.mapVersionId.replace(/^mv_/, "").slice(-6),
+          placeName: () => undefined,
+        });
+        const id = `question-${record.id}`;
+        into.set(id, view);
+        out.push({
+          type: "card",
+          id,
+          kind: "question",
+          bare: true,
+          at: record.askedAt,
+          title: ref("game.feed.card.questionTitle"),
+          summary: ref("game.feed.card.questionSummary", {
+            asker: userText(people.get(record.askedBy)?.name ?? "?"),
+          }),
+        });
+      }
+    }
+    return out;
+  }
+}
