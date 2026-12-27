@@ -13,6 +13,7 @@
   import { getClockContext } from "../context/clock.ts";
   import { getMessagesContext } from "../context/messages.ts";
   import Text from "../foundations/Text.svelte";
+  import type { TextContent } from "../msg.ts";
   import { type MapPlayer, measuredAt } from "./map.ts";
 
   interface Props {
@@ -22,12 +23,26 @@
     zones?: readonly ZoneInput[];
     /** "214 of 8,512 stations remain". */
     remaining?: { readonly remaining: number; readonly total: number } | undefined;
+    /** What each question on the map shows, in words (the caller's sentences). */
+    questions?: readonly { readonly id: string; readonly text: TextContent }[];
+    /** Share of the game area the questions have ruled out, 0 to 1. */
+    eliminatedShare?: number | undefined;
     now?: Temporal.Instant | undefined;
     /** The id of the element, for `MapView`'s `describedBy`. */
     id?: string | undefined;
   }
 
-  const { groups, values, players = [], zones = [], remaining, now, id }: Props = $props();
+  const {
+    groups,
+    values,
+    players = [],
+    zones = [],
+    remaining,
+    questions = [],
+    eliminatedShare,
+    now,
+    id,
+  }: Props = $props();
 
   const messages = getMessagesContext();
   const clock = getClockContext();
@@ -82,6 +97,22 @@
     <ul class="lines">
       {#each playerLines as line (line.id)}
         <li><Text msg={line.text} role="callout" /></li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if eliminatedShare !== undefined && values.has("eliminated")}
+    <Text
+      msg={{ key: "maps.summary.eliminated", params: { percent: Math.round(eliminatedShare * 100) } }}
+      role="callout"
+      as="p"
+    />
+  {/if}
+  {#if questions.length > 0 && values.has("questions")}
+    <Text msg={{ key: "maps.summary.questions" }} role="callout" as="p" />
+    <ul class="lines">
+      {#each questions as question (question.id)}
+        <li><Text msg={question.text} role="callout" /></li>
       {/each}
     </ul>
   {/if}

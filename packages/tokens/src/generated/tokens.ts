@@ -249,8 +249,8 @@ export const themes = {
       },
       "exclusion": "#C42A2E",
       "eliminated": {
-        "fill": "#202F4073",
-        "hatch": "#202F4073"
+        "fill": "#C9CFD799",
+        "hatch": "#202F4066"
       },
       "candidate": {
         "edge": "#202F40"
@@ -1251,8 +1251,8 @@ export const themes = {
       },
       "exclusion": "#FF7A7C",
       "eliminated": {
-        "fill": "#00000099",
-        "hatch": "#FFFFFF26"
+        "fill": "#AEB8C429",
+        "hatch": "#FFFFFF47"
       },
       "candidate": {
         "edge": "#FFFFFF"
@@ -2253,8 +2253,8 @@ export const themes = {
       },
       "exclusion": "#C42A2E",
       "eliminated": {
-        "fill": "#202F4073",
-        "hatch": "#202F4073"
+        "fill": "#C9CFD799",
+        "hatch": "#202F4066"
       },
       "candidate": {
         "edge": "#202F40"

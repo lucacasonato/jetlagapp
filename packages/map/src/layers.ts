@@ -8,10 +8,13 @@ import type {
   ExpressionSpecification,
   FilterSpecification,
   LayerSpecification,
+  SymbolLayerSpecification,
 } from "maplibre-gl";
 import type { PointCategoryKey } from "@jetlag/geo/format";
 import { fade, mix } from "./colour.ts";
+import type { DiagramOutcome } from "./diagram.ts";
 import type { MapPalette } from "./palette.ts";
+import { playerIconName } from "./players.ts";
 import { POI_CATEGORY_KEYS } from "./shapes.ts";
 
 export const DIVISION_LEVELS = [1, 2, 3, 4] as const;
@@ -25,6 +28,9 @@ export type MapLayerId =
   | "metroLines"
   | `pois:${PointCategoryKey}`
   | `adminDivisions:${DivisionLevel}`
+  | "questions"
+  | "eliminated"
+  | "candidates"
   | "players:self"
   | "players:team"
   | "players:seekers"
@@ -43,6 +49,12 @@ export const PLAYER_LAYER_IDS: readonly MapLayerId[] = [
   "players:team",
   "players:seekers",
 ];
+/** The overlays a screen puts on the map from questions (DS-10b). */
+export const OVERLAY_LAYER_IDS = [
+  "questions",
+  "eliminated",
+  "candidates",
+] as const satisfies readonly MapLayerId[];
 export const ZONE_LAYER_IDS: readonly MapLayerId[] = [
   "hider:zone",
   "hider:candidates",
@@ -64,6 +76,12 @@ export const SOURCES = {
   halos: "halos",
   zones: "zones",
   zoneLabels: "zone-labels",
+  eliminated: "eliminated",
+  candidates: "candidates",
+  qAreas: "q-areas",
+  qLines: "q-lines",
+  qPoints: "q-points",
+  qLabels: "q-labels",
 } as const;
 
 /** GL layer ids the surface switches by id. Basemap layers have their own. */
@@ -79,6 +97,23 @@ export const GL = {
   metroCasing: "overlay-metro-casing",
   metroLine: "overlay-metro-line",
   metroLabel: "overlay-metro-label",
+  eliminatedFill: "overlay-eliminated-fill",
+  eliminatedHatch: "overlay-eliminated-hatch",
+  candidatesCasing: "overlay-candidates-casing",
+  candidatesLine: "overlay-candidates-line",
+  qFill: "overlay-q-fill",
+  qNo: "overlay-q-no",
+  qHotter: "overlay-q-hotter",
+  qColder: "overlay-q-colder",
+  qOutline: "overlay-q-outline",
+  qLinesCasing: "overlay-q-lines-casing",
+  qLines: "overlay-q-lines",
+  qFeatures: "overlay-q-features",
+  qFeatureNames: "overlay-q-feature-names",
+  qStars: "overlay-q-stars",
+  qHider: "overlay-q-hider",
+  qLabels: "overlay-q-labels",
+  qLabelsBelow: "overlay-q-labels-below",
   zonesFill: "overlay-zones-fill",
   zonesLine: "overlay-zones-line",
   zonesLabel: "overlay-zones-label",
@@ -212,6 +247,23 @@ export function overlayLayers(
     paint: { "fill-color": p.border.mask, "fill-antialias": false },
   });
 
+  // What the questions have ruled out: one neutral, hue-free shape with a
+  // hatch over it, so the mask reads in greyscale and does not pile up colour
+  // as questions accumulate (04 §2.2.7). Below lines and labels.
+  layers.push({
+    id: GL.eliminatedFill,
+    type: "fill",
+    source: SOURCES.eliminated,
+    layout: { visibility: on("eliminated") },
+    paint: { "fill-color": p.eliminated.fill, "fill-antialias": false },
+  }, {
+    id: GL.eliminatedHatch,
+    type: "fill",
+    source: SOURCES.eliminated,
+    layout: { visibility: on("eliminated") },
+    paint: { "fill-pattern": "eliminated-hatch" },
+  });
+
   // Administrative divisions, one line layer per level so the dash can differ.
   const levelPaint: Readonly<
     Record<DivisionLevel, { width: number; dash: number[] | undefined }>
@@ -293,6 +345,100 @@ export function overlayLayers(
     paint: { "line-color": p.exclusion, "line-width": 2 },
   });
 
+  // Question geometry (04 §5.7 `QuestionGeometryOverlay`): the rulebook's
+  // flat fills. Outcomes that need a pattern for red/green and hotter/colder
+  // have their own layer, since a pattern cannot depend on the feature.
+  const outcomeIs = (
+    ...outcomes: DiagramOutcome[]
+  ): ExpressionSpecification => [
+    "in",
+    ["get", "outcome"],
+    ["literal", outcomes],
+  ];
+  const qOpacity: ExpressionSpecification = [
+    "match",
+    ["get", "mode"],
+    "preview",
+    0.35,
+    1,
+  ];
+  // The ruled-out side is the mask's look, which stays readable in a preview.
+  const qNoOpacity: ExpressionSpecification = [
+    "match",
+    ["get", "mode"],
+    "preview",
+    0.7,
+    1,
+  ];
+  const qVisible = { visibility: on("questions") } as const;
+  layers.push({
+    id: GL.qFill,
+    type: "fill",
+    source: SOURCES.qAreas,
+    filter: outcomeIs("yes", "tentacleHit", "tentacleOther"),
+    layout: qVisible,
+    paint: {
+      "fill-color": [
+        "match",
+        ["get", "outcome"],
+        "yes",
+        p.diagram.yes,
+        "tentacleHit",
+        p.diagram.tentacleHit,
+        p.diagram.tentacleOther,
+      ],
+      "fill-opacity": qOpacity,
+      "fill-antialias": false,
+    },
+  }, {
+    id: GL.qNo,
+    type: "fill",
+    source: SOURCES.qAreas,
+    filter: outcomeIs("no"),
+    layout: qVisible,
+    paint: { "fill-pattern": "diagram:no", "fill-opacity": qNoOpacity },
+  }, {
+    id: GL.qHotter,
+    type: "fill",
+    source: SOURCES.qAreas,
+    filter: outcomeIs("hotter"),
+    layout: qVisible,
+    paint: { "fill-pattern": "diagram:hotter", "fill-opacity": qOpacity },
+  }, {
+    id: GL.qColder,
+    type: "fill",
+    source: SOURCES.qAreas,
+    filter: outcomeIs("colder"),
+    layout: qVisible,
+    paint: { "fill-pattern": "diagram:colder", "fill-opacity": qOpacity },
+  }, {
+    // The edge of each region in the colour of its question's category, which
+    // ties the shape to its question card.
+    id: GL.qOutline,
+    type: "line",
+    source: SOURCES.qAreas,
+    layout: { ...qVisible, "line-join": "round" },
+    paint: {
+      "line-color": [
+        "match",
+        ["get", "category"],
+        "matching",
+        p.question.matching,
+        "measuring",
+        p.question.measuring,
+        "radar",
+        p.question.radar,
+        "thermometer",
+        p.question.thermometer,
+        "photo",
+        p.question.photo,
+        p.question.tentacle,
+      ],
+      "line-width": 1.5,
+      "line-opacity": 0.9,
+    },
+  });
+
   // The game border: a quiet line, the dimmed outside does most of the work.
   // A thin casing in the ground colour keeps it clear of what runs under it.
   // A zoom curve has to be the top-level expression, so the casing has its own.
@@ -326,6 +472,42 @@ export function overlayLayers(
       "line-color": p.border.game,
       "line-width": borderWidth(0),
       "line-opacity": 0.7,
+    },
+  });
+
+  // The edge of what is still possible, and the dashed lines of the
+  // questions (radius, bisector, buffer).
+  layers.push({
+    id: GL.candidatesCasing,
+    type: "line",
+    source: SOURCES.candidates,
+    layout: { visibility: on("candidates"), "line-join": "round" },
+    paint: {
+      "line-color": casing,
+      "line-width": 4,
+      "line-opacity": 0.7,
+    },
+  }, {
+    id: GL.candidatesLine,
+    type: "line",
+    source: SOURCES.candidates,
+    layout: { visibility: on("candidates"), "line-join": "round" },
+    paint: { "line-color": p.candidate.edge, "line-width": 1.5 },
+  }, {
+    id: GL.qLinesCasing,
+    type: "line",
+    source: SOURCES.qLines,
+    layout: { ...qVisible, "line-join": "round" },
+    paint: { "line-color": casing, "line-width": 4.5, "line-opacity": 0.75 },
+  }, {
+    id: GL.qLines,
+    type: "line",
+    source: SOURCES.qLines,
+    layout: { ...qVisible, "line-join": "round" },
+    paint: {
+      "line-color": p.diagram.radius,
+      "line-width": 2,
+      "line-dasharray": [3, 2],
     },
   });
 
@@ -603,6 +785,144 @@ export function overlayLayers(
     },
   });
 
+  // The seekers' ask points, the features a question used and its labels.
+  // They sit above the stations and take their place in the collision index
+  // first, so basemap labels give way to them.
+  const questionPoint = (...kinds: string[]): ExpressionSpecification => [
+    "in",
+    ["get", "kind"],
+    ["literal", kinds],
+  ];
+  // Region labels are chips: white capitals on a navy plate, so a label reads
+  // on any fill and does not look like a basemap name.
+  const questionLabel: SymbolLayerSpecification["layout"] = {
+    "icon-image": "diagram:label",
+    "icon-text-fit": "both",
+    "icon-text-fit-padding": [3, 8, 3, 8],
+    "text-field": ["get", "text"],
+    "text-font": [...o.fonts.medium],
+    "text-size": 11,
+    "text-transform": "uppercase",
+    "text-letter-spacing": 0.06,
+    "text-max-width": 9,
+    "text-padding": 6,
+    "text-line-height": 1.1,
+  };
+  const questionLabelPaint: SymbolLayerSpecification["paint"] = {
+    "text-color": p.diagram.label,
+  };
+  layers.push({
+    // Region labels. Drawn first of this group, so the markers above are
+    // placed before them and a label moves to the side of a star or a dot
+    // instead of covering it.
+    id: GL.qLabels,
+    type: "symbol",
+    source: SOURCES.qLabels,
+    filter: ["!", ["get", "below"]],
+    layout: {
+      ...qVisible,
+      ...questionLabel,
+      "text-variable-anchor": ["center", "right", "left", "top", "bottom"],
+      "text-radial-offset": 1,
+    },
+    paint: questionLabelPaint,
+  }, {
+    // The hider's own caption sits under their dot.
+    id: GL.qLabelsBelow,
+    type: "symbol",
+    source: SOURCES.qLabels,
+    filter: ["get", "below"],
+    layout: {
+      ...qVisible,
+      ...questionLabel,
+      "text-anchor": "top",
+      "text-offset": [0, 1.1],
+    },
+    paint: questionLabelPaint,
+  }, {
+    id: GL.qFeatures,
+    type: "circle",
+    source: SOURCES.qPoints,
+    filter: questionPoint("feature"),
+    layout: qVisible,
+    paint: {
+      "circle-radius": 4,
+      "circle-color": p.diagram.feature,
+      "circle-stroke-color": halo,
+      "circle-stroke-width": 1.5,
+    },
+  }, {
+    id: GL.qFeatureNames,
+    type: "symbol",
+    source: SOURCES.qPoints,
+    filter: ["all", questionPoint("feature"), ["!=", ["get", "name"], ""]],
+    layout: {
+      ...qVisible,
+      ...labelLayout,
+      "text-field": ["get", "name"],
+      "text-anchor": "top",
+      "text-offset": [0, 0.7],
+      "text-optional": true,
+    },
+    paint: {
+      "text-color": text,
+      "text-halo-color": halo,
+      "text-halo-width": 1.8,
+    },
+  }, {
+    id: GL.qStars,
+    type: "symbol",
+    source: SOURCES.qPoints,
+    filter: questionPoint("ask", "askEnd"),
+    layout: {
+      ...qVisible,
+      "icon-image": [
+        "match",
+        ["get", "kind"],
+        "askEnd",
+        "diagram:askEnd",
+        "diagram:ask",
+      ],
+      "icon-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        10,
+        0.75,
+        14,
+        1,
+        17,
+        1.2,
+      ],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": false,
+    },
+    paint: {},
+  }, {
+    id: GL.qHider,
+    type: "symbol",
+    source: SOURCES.qPoints,
+    filter: questionPoint("hider"),
+    layout: {
+      ...qVisible,
+      "icon-image": playerIconName("hider", "fresh", true),
+      "icon-size": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        10,
+        0.8,
+        14,
+        1,
+        17,
+        1.15,
+      ],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": false,
+    },
+    paint: {},
+  });
+
   // Players.
   const roleFill = (hider: string, seeker: string) =>
     [
@@ -724,6 +1044,23 @@ export const VISIBILITY_LAYERS: Readonly<
 > = {
   border: [GL.mask, GL.borderCasing, GL.borderLine],
   exclusions: [GL.exclusionsFill, GL.exclusionsLine],
+  eliminated: [GL.eliminatedFill, GL.eliminatedHatch],
+  candidates: [GL.candidatesCasing, GL.candidatesLine],
+  questions: [
+    GL.qFill,
+    GL.qNo,
+    GL.qHotter,
+    GL.qColder,
+    GL.qOutline,
+    GL.qLinesCasing,
+    GL.qLines,
+    GL.qFeatures,
+    GL.qFeatureNames,
+    GL.qStars,
+    GL.qHider,
+    GL.qLabels,
+    GL.qLabelsBelow,
+  ],
   stations: [GL.stations, GL.stationLabels],
   transitLines: [GL.transitCasing, GL.transitLine, GL.transitLabel],
   metroLines: [GL.metroCasing, GL.metroLine, GL.metroLabel],

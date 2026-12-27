@@ -21,7 +21,45 @@ export {
   outsideMask,
 } from "./geometry.ts";
 export type { PointCategoryKey } from "@jetlag/geo/format";
+export {
+  areaShare,
+  containsPoint,
+  DIAGRAM_OUTCOMES,
+  type DiagramLine,
+  type DiagramLineKind,
+  type DiagramOutcome,
+  type DiagramPoint,
+  type DiagramPointKind,
+  type DiagramRegion,
+  type DiagramSite,
+  divisionGeometry,
+  labelPoint,
+  measuringGeometry,
+  type MultiPoly,
+  QUESTION_CATEGORIES,
+  type QuestionCategory,
+  type QuestionGeometry,
+  type QuestionVariant,
+  radarGeometry,
+  tentacleGeometry,
+  thermometerGeometry,
+  voronoiGeometry,
+} from "./diagram.ts";
 export { imageNames } from "./images.ts";
+export {
+  DIAGRAM_LABELS,
+  type DiagramLabel,
+  type HiderOverlay,
+  type OverlayData,
+  overlayData,
+  type OverlayMode,
+  QUESTION_LAYER,
+  type QuestionOverlay,
+  regionLabel,
+  type SeekerOverlay,
+  shownInMode,
+  singleArea,
+} from "./overlays.ts";
 export {
   DIVISION_LAYER_IDS,
   DIVISION_LEVELS,
@@ -30,6 +68,7 @@ export {
   MODE_STYLES,
   type ModeStyle,
   modeStyle,
+  OVERLAY_LAYER_IDS,
   PLAYER_LAYER_IDS,
   POI_LAYER_IDS,
   ZONE_LAYER_IDS,
@@ -78,6 +117,7 @@ export {
   POI_GLYPHS,
   SHAPE_BOX,
   squircle,
+  star,
 } from "./shapes.ts";
 export {
   ageMinutes,

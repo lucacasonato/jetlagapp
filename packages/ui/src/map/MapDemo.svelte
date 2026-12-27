@@ -15,12 +15,16 @@
     legendSections,
     type MapHit,
     type MapLayerId,
+    type MultiPoly,
+    OVERLAY_LAYER_IDS,
+    type QuestionOverlay,
     stalenessTier,
   } from "@jetlag/map";
   import Button from "../actions/Button.svelte";
   import { getThemeContext } from "../context/theme.ts";
   import Disclosure from "../containers/Disclosure.svelte";
   import Text from "../foundations/Text.svelte";
+  import type { TextContent } from "../msg.ts";
   import type { MapHandle, MapPlayer, MapSource } from "./map.ts";
   import LayerToggle from "./LayerToggle.svelte";
   import MapAttribution from "./MapAttribution.svelte";
@@ -36,6 +40,7 @@
     type StoryView,
     storyZones,
   } from "../storydata-map.ts";
+  import type { StationState, ZoneInput } from "@jetlag/map";
 
   interface Props {
     map: StoryMap;
@@ -45,7 +50,20 @@
     /** Layers left off. */
     without?: readonly MapLayerId[];
     players?: readonly MapPlayer[] | undefined;
+    /** Hiding zones; default: the story's zones for the view. */
+    zones?: readonly ZoneInput[] | undefined;
     elimination?: boolean;
+    /** Question geometry, as the viewer may see it. */
+    questions?: readonly QuestionOverlay[];
+    /** What the questions' sentences say, for the summary. */
+    questionTexts?: readonly { readonly id: string; readonly text: TextContent }[];
+    eliminated?: MultiPoly | undefined;
+    candidates?: MultiPoly | undefined;
+    /** Share ruled out, for the summary. */
+    eliminatedShare?: number | undefined;
+    remaining?: { readonly remaining: number; readonly total: number } | undefined;
+    /** Station states from the elimination engine; replaces `elimination`. */
+    states?: ReadonlyMap<string, StationState> | undefined;
     basemap?: boolean;
     source?: MapSource;
     camera?: CameraTarget | undefined;
@@ -66,7 +84,15 @@
     also = [],
     without = [],
     players: given,
+    zones: givenZones,
     elimination = false,
+    questions = [],
+    questionTexts = [],
+    eliminated,
+    candidates,
+    eliminatedShare,
+    remaining,
+    states,
     basemap = true,
     source = "online",
     camera,
@@ -86,7 +112,12 @@
       ? { players: ["self", "team", "seekers"], zones: ["revealed"] }
       : { players: ["self", "seekers"], zones: ["own", "revealed"] },
   );
-  const groups = $derived(layerGroups(map.scene, available));
+  const overlays = $derived(
+    OVERLAY_LAYER_IDS.filter((id) =>
+      id === "questions" ? questions.length > 0 : id === "eliminated" ? eliminated !== undefined : candidates !== undefined
+    ),
+  );
+  const groups = $derived(layerGroups(map.scene, { ...available, overlays }));
   // The layers the story starts with. The person's choices replace them.
   const initial = $derived(
     new Set<MapLayerId>([...defaultVisible(groups), ...also].filter((id) => !without.includes(id))),
@@ -98,8 +129,8 @@
   const seconds = $derived(offset ?? start);
   const now = $derived(storyMapNow().add({ seconds }));
   const players = $derived(given ?? storyPlayers(map, view));
-  const zones = $derived(storyZones(map, view));
-  const stationStates = $derived(elimination ? storyStationStates(map) : undefined);
+  const zones = $derived(givenZones ?? storyZones(map, view));
+  const stationStates = $derived(states ?? (elimination ? storyStationStates(map) : undefined));
 
   let handle = $state<MapHandle>();
   let live = $state<CameraState>();
@@ -133,6 +164,9 @@
         tier: stalenessTier(p.fixAt, now),
       })),
       zones: zones.map((z) => z.variant),
+      questions: questions.map((q) => ({ geometry: q.geometry, mode: q.mode })),
+      eliminated: eliminated !== undefined && eliminated.length > 0,
+      candidates: candidates !== undefined && candidates.length > 0,
     }),
   );
 
@@ -164,6 +198,9 @@
       {visible}
       {players}
       {zones}
+      {questions}
+      {eliminated}
+      {candidates}
       {stationStates}
       {camera}
       {now}
@@ -236,6 +273,9 @@
         values={visible}
         {players}
         {zones}
+        questions={questionTexts}
+        {eliminatedShare}
+        {remaining}
         {now}
       />
     </Disclosure>

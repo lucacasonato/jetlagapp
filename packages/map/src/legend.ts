@@ -3,8 +3,11 @@
 // is a message key; the symbol is drawn by the UI from `shapes.ts`.
 
 import type { PointCategoryKey } from "@jetlag/geo/format";
+import type { DiagramOutcome, QuestionGeometry } from "./diagram.ts";
 import type { MapLayerId } from "./layers.ts";
+import { type OverlayMode, shownInMode } from "./overlays.ts";
 import { MODE_STYLES } from "./layers.ts";
+import { DIAGRAM_OUTCOMES } from "./diagram.ts";
 import type { PlayerGroup, PlayerRole } from "./players.ts";
 import type { MapScene, StationState } from "./scene.ts";
 import { POI_GLYPHS } from "./shapes.ts";
@@ -12,6 +15,12 @@ import type { StalenessTier } from "./staleness.ts";
 import type { ZoneVariant } from "./zones.ts";
 
 export type LegendSymbol =
+  | { readonly kind: "diagram"; readonly outcome: DiagramOutcome }
+  | { readonly kind: "askPoint"; readonly end: boolean }
+  | { readonly kind: "feature" }
+  | { readonly kind: "radius" }
+  | { readonly kind: "eliminated" }
+  | { readonly kind: "candidate" }
   | { readonly kind: "station"; readonly state: StationState }
   | {
     readonly kind: "player";
@@ -34,7 +43,14 @@ export interface LegendEntry {
 }
 
 export interface LegendSection {
-  readonly id: "stations" | "players" | "zones" | "transit" | "pois" | "areas";
+  readonly id:
+    | "stations"
+    | "players"
+    | "zones"
+    | "transit"
+    | "pois"
+    | "areas"
+    | "questions";
   readonly entries: readonly LegendEntry[];
 }
 
@@ -50,6 +66,14 @@ export interface LegendInput {
     readonly tier: StalenessTier;
   }[];
   readonly zones: readonly ZoneVariant[];
+  /** The question overlays on the map now (DS-10b). */
+  readonly questions?: readonly {
+    readonly geometry: QuestionGeometry;
+    readonly mode: OverlayMode;
+  }[];
+  /** Whether a ruled-out area / a possible-area edge is on the map. */
+  readonly eliminated?: boolean;
+  readonly candidates?: boolean;
 }
 
 const STATION_KEY: Readonly<Record<StationState, string>> = {
@@ -193,6 +217,74 @@ export function legendSections(input: LegendInput): readonly LegendSection[] {
     });
   }
   if (pois.length > 0) sections.push({ id: "pois", entries: pois });
+
+  const questions: LegendEntry[] = [];
+  const asked = visible.has("questions") ? input.questions ?? [] : [];
+  const outcomes = new Set<DiagramOutcome>();
+  const lines = new Set<string>();
+  const points = new Set<string>();
+  for (const q of asked) {
+    for (const r of q.geometry.regions) {
+      if (shownInMode(q.mode, r) && r.polygons.length > 0) {
+        outcomes.add(r.outcome);
+      }
+    }
+    for (const l of q.geometry.lines) lines.add(l.kind);
+    for (const p of q.geometry.points) points.add(p.kind);
+  }
+  for (const outcome of DIAGRAM_OUTCOMES) {
+    if (!outcomes.has(outcome)) continue;
+    questions.push({
+      id: `diagram:${outcome}`,
+      key: `maps.legend.question.${outcome}`,
+      symbol: { kind: "diagram", outcome },
+    });
+  }
+  if (lines.size > 0) {
+    questions.push({
+      id: "radius",
+      key: "maps.legend.question.radius",
+      symbol: { kind: "radius" },
+    });
+  }
+  if (points.has("ask")) {
+    questions.push({
+      id: "ask",
+      key: "maps.legend.question.ask",
+      symbol: { kind: "askPoint", end: false },
+    });
+  }
+  if (points.has("askEnd")) {
+    questions.push({
+      id: "askEnd",
+      key: "maps.legend.question.askEnd",
+      symbol: { kind: "askPoint", end: true },
+    });
+  }
+  if (points.has("feature")) {
+    questions.push({
+      id: "feature",
+      key: "maps.legend.question.feature",
+      symbol: { kind: "feature" },
+    });
+  }
+  if (visible.has("eliminated") && input.eliminated === true) {
+    questions.push({
+      id: "eliminated",
+      key: "maps.legend.eliminated",
+      symbol: { kind: "eliminated" },
+    });
+  }
+  if (visible.has("candidates") && input.candidates === true) {
+    questions.push({
+      id: "candidate",
+      key: "maps.legend.candidate",
+      symbol: { kind: "candidate" },
+    });
+  }
+  if (questions.length > 0) {
+    sections.push({ id: "questions", entries: questions });
+  }
 
   const areas: LegendEntry[] = [];
   if (visible.has("border")) {

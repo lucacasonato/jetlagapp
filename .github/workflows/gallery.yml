@@ -8,6 +8,7 @@ on:
       - "packages/ui/**"
       - "packages/tokens/**"
       - "packages/i18n/**"
+      - "packages/map/**"
       - "packages/fixtures/**"
       - "packages/time/**"
       - "pnpm-lock.yaml"
@@ -24,6 +25,7 @@ on:
       - "packages/ui/**"
       - "packages/tokens/**"
       - "packages/i18n/**"
+      - "packages/map/**"
       - "packages/fixtures/**"
       - "packages/time/**"
       - "pnpm-lock.yaml"
@@ -61,6 +63,13 @@ concurrency:
 # MapLibre back (see a11y.spec.ts). On the run of 2026-12-26 they took one
 # shard to 329 seconds (Chromium) and 221 (WebKit); WebKit is in 5 shards
 # since its 1/4 took 177, and Firefox in 5 since its 1/4 took 191.
+# The overlay stories (DS-10b: question geometry, elimination mask, answer
+# explanation) add 12 stories and 96 axe runs, about 15 seconds on a laptop and
+# three times that on a runner, so axe and the Chromium interaction tests are
+# in 6 shards. Their map tests (e2e/map-overlays.interaction.spec.ts) have
+# projects and jobs of their own, 2 shards per browser, so the jobs of the
+# DS-10a map tests keep their time: four maps in software GL and a few DOM
+# checks, expected at about 60 to 100 seconds of tests in all, split in two.
 # Chromium screenshots every variant of every story, split in three; WebKit
 # and Firefox take the interaction tests and the core variants.
 # Baselines are committed per browser (apps/gallery/e2e/__screenshots__/
@@ -80,40 +89,48 @@ jobs:
         include:
           # Axe on every story and the interaction tests, both on Chromium.
           - id: a11y-1
-            name: a11y and interaction 1/5
-            shard: 1/5
+            name: a11y and interaction 1/6
+            shard: 1/6
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               a11y.spec --project=chromium --shard=$SHARD &&
               pnpm --filter @jetlag/gallery exec playwright test
               interaction.spec --project=chromium --shard=$SHARD
           - id: a11y-2
-            name: a11y and interaction 2/5
-            shard: 2/5
+            name: a11y and interaction 2/6
+            shard: 2/6
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               a11y.spec --project=chromium --shard=$SHARD &&
               pnpm --filter @jetlag/gallery exec playwright test
               interaction.spec --project=chromium --shard=$SHARD
           - id: a11y-3
-            name: a11y and interaction 3/5
-            shard: 3/5
+            name: a11y and interaction 3/6
+            shard: 3/6
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               a11y.spec --project=chromium --shard=$SHARD &&
               pnpm --filter @jetlag/gallery exec playwright test
               interaction.spec --project=chromium --shard=$SHARD
           - id: a11y-4
-            name: a11y and interaction 4/5
-            shard: 4/5
+            name: a11y and interaction 4/6
+            shard: 4/6
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               a11y.spec --project=chromium --shard=$SHARD &&
               pnpm --filter @jetlag/gallery exec playwright test
               interaction.spec --project=chromium --shard=$SHARD
           - id: a11y-5
-            name: a11y and interaction 5/5
-            shard: 5/5
+            name: a11y and interaction 5/6
+            shard: 5/6
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              a11y.spec --project=chromium --shard=$SHARD &&
+              pnpm --filter @jetlag/gallery exec playwright test
+              interaction.spec --project=chromium --shard=$SHARD
+          - id: a11y-6
+            name: a11y and interaction 6/6
+            shard: 6/6
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               a11y.spec --project=chromium --shard=$SHARD &&
@@ -132,6 +149,30 @@ jobs:
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               --project=webkit-map
+          - id: overlays-chromium-1
+            name: map overlays chromium 1/2
+            shard: 1/2
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=chromium-overlays --shard=$SHARD
+          - id: overlays-chromium-2
+            name: map overlays chromium 2/2
+            shard: 2/2
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=chromium-overlays --shard=$SHARD
+          - id: overlays-webkit-1
+            name: map overlays webkit 1/2
+            shard: 1/2
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=webkit-overlays --shard=$SHARD
+          - id: overlays-webkit-2
+            name: map overlays webkit 2/2
+            shard: 2/2
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=webkit-overlays --shard=$SHARD
           # Visual regression on Chromium.
           - id: visual-1
             name: visual chromium 1/3

@@ -4,21 +4,42 @@
 // URL from the fixtures package, so a story asks for them with `await`.
 
 import {
+  type AnswerMap,
+  type Constraint,
+  EliminationEngine,
+  type EliminationInput,
+} from "@jetlag/geo";
+import { m } from "@jetlag/rules";
+import {
   loadFixtureMap,
   loadRealMap,
   type MapGenerator,
   type RealFixtureMap,
 } from "@jetlag/fixtures";
 import {
+  areaShare,
   type BasemapSource,
   buildScene,
   bytesSource,
   type CameraTarget,
+  containsPoint,
+  type DiagramSite,
+  divisionGeometry,
   FIT_PADDING,
   hiderPrivate,
   type MapScene,
+  measuringGeometry,
+  type MultiPoly,
+  type OverlayMode,
   type Position,
+  type QuestionGeometry,
+  type QuestionOverlay,
+  type QuestionVariant,
+  radarGeometry,
   type StationState,
+  tentacleGeometry,
+  thermometerGeometry,
+  voronoiGeometry,
   type ZoneInput,
 } from "@jetlag/map";
 import type { MapAttributionEntry, MapPlayer } from "./map/map.ts";
@@ -39,6 +60,8 @@ export interface StoryMap {
   readonly attribution: readonly MapAttributionEntry[];
   /** Station ids in the order of the scene. */
   readonly stationIds: readonly string[];
+  /** What the answer and elimination engines read. Absent on the large map. */
+  readonly answerMap?: AnswerMap | undefined;
 }
 
 async function readReal(): Promise<RealFixtureMap> {
@@ -77,6 +100,7 @@ export function storyMonaco(): Promise<StoryMap> {
       },
       attribution: real.bundle.attribution,
       stationIds: scene.stations.features.map((f) => f.properties.id),
+      answerMap: real.answerMap,
     };
   })();
   return monaco;
@@ -323,3 +347,253 @@ export const storyCameras = {
     return { center: [(w + e) / 2, (s + n) / 2], zoom };
   },
 };
+
+// ---- Question overlays and elimination (DS-10b) --------------------------------
+
+/** The game border of a story map, as the overlays clip to it. */
+export function storyBorder(map: StoryMap): MultiPoly {
+  return map.scene.border.features[0]!.geometry.coordinates as MultiPoly;
+}
+
+function nearestPois(
+  map: StoryMap,
+  category: string,
+  to: Position,
+  count: number,
+): DiagramSite[] {
+  const k = Math.cos(to[1] * Math.PI / 180);
+  return map.scene.pois.features
+    .filter((f) => f.properties.category === category)
+    .map((f) => ({
+      site: {
+        id: f.properties.id,
+        name: f.properties.name,
+        at: f.geometry.coordinates,
+      },
+      d: Math.hypot(
+        (f.geometry.coordinates[0] - to[0]) * k,
+        f.geometry.coordinates[1] - to[1],
+      ),
+    }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, count)
+    .map((x) => x.site);
+}
+
+/** Where the seekers asked in the question stories. */
+export function storyAnchor(map: StoryMap): Position {
+  const spots = spread(map, 12);
+  return (spots[5] ?? spots[0]!).at;
+}
+
+/** One question of each kind, drawn on the Monaco map with the answer in the story. */
+export function storyQuestion(
+  map: StoryMap,
+  variant: QuestionVariant,
+): QuestionGeometry {
+  const border = storyBorder(map);
+  const spots = spread(map, 12).map((s) => s.at);
+  const anchor = storyAnchor(map);
+  const id = `story-${variant}`;
+  switch (variant) {
+    case "radar":
+      return radarGeometry({ id, border, anchor, radiusM: 450, answer: "yes" });
+    case "thermometer":
+      return thermometerGeometry({
+        id,
+        border,
+        start: spots[3]!,
+        end: spots[7]!,
+        answer: "hotter",
+      });
+    case "voronoi":
+      return voronoiGeometry({
+        id,
+        border,
+        anchor,
+        sites: nearestPois(map, "museum", anchor, 6),
+        answer: "yes",
+      });
+    case "measuring":
+      return measuringGeometry({
+        id,
+        border,
+        anchor,
+        sites: nearestPois(map, "park", anchor, 5),
+        answer: "closer",
+      });
+    case "tentacle": {
+      const options = nearestPois(map, "museum", anchor, 4);
+      return tentacleGeometry({
+        id,
+        border,
+        anchor,
+        radiusM: 700,
+        options,
+        answer: options[1]?.id ?? null,
+      });
+    }
+    case "divisionMatch": {
+      const holds = (level: number) =>
+        map.scene.divisions.features.find((f) =>
+          f.properties.level === level &&
+          containsPoint(f.geometry.coordinates as MultiPoly, anchor)
+        );
+      const division = holds(3) ?? holds(2) ?? map.scene.divisions.features[0]!;
+      return divisionGeometry({
+        id,
+        border,
+        anchor,
+        division: division.geometry.coordinates as MultiPoly,
+        answer: "yes",
+      });
+    }
+  }
+}
+
+/**
+ * A seeker's or the hider's overlay of a story question. The hider stands in
+ * the answered region.
+ */
+export function storyOverlay(
+  geometry: QuestionGeometry,
+  mode: OverlayMode,
+  viewer: StoryView,
+): QuestionOverlay {
+  if (viewer === "seeker") return { geometry, mode, viewer: "seeker" };
+  const answered = geometry.regions.find((r) => r.answered);
+  const [w, s, e, n] = geometry.focus;
+  const hiderAt: Position = answered?.labelAt ?? [(w + e) / 2, (s + n) / 2];
+  return hiderPrivate({ geometry, mode, viewer: "hider" as const, hiderAt });
+}
+
+/** What the seekers' questions have ruled out, after the first `steps` of three. */
+export interface StoryElimination {
+  readonly mask: MultiPoly;
+  readonly candidates: MultiPoly;
+  readonly stationStates: Map<string, StationState>;
+  readonly remaining: number;
+  readonly total: number;
+  /** Share of the game area that is ruled out, 0 to 1. */
+  readonly share: number;
+  /** The questions asked so far. */
+  readonly asked: readonly QuestionGeometry[];
+}
+
+const stationEngines = new WeakMap<StoryMap, EliminationEngine>();
+
+const FIXED = {
+  generation: 0,
+  enabled: true,
+  possiblyFalse: false,
+  inEndGame: false,
+} as const;
+
+/** The elimination engine's own mask for the first `steps` questions (02 §4.5). */
+export function storyElimination(
+  map: StoryMap,
+  steps: number,
+): StoryElimination {
+  const answerMap = map.answerMap;
+  if (answerMap === undefined) throw new Error("this map has no answer data");
+  let engine = stationEngines.get(map);
+  if (engine === undefined) {
+    engine = new EliminationEngine(answerMap);
+    stationEngines.set(map, engine);
+  }
+  const spots = spread(map, 12).map((s) => s.at);
+  const pin = (p: Position) => ({ lon: p[0], lat: p[1], accuracyM: 8 });
+  const border = storyBorder(map);
+  const all: { constraint: Constraint; geometry: QuestionGeometry }[] = [
+    {
+      constraint: {
+        ...FIXED,
+        id: "q1",
+        spec: {
+          kind: "question",
+          asked: {
+            question: "radar.choose",
+            anchor: pin(spots[3]!),
+            distance: m(450),
+          },
+          answer: "no",
+        },
+      },
+      geometry: radarGeometry({
+        id: "q1",
+        border,
+        anchor: spots[3]!,
+        radiusM: 450,
+        answer: "no",
+      }),
+    },
+    {
+      constraint: {
+        ...FIXED,
+        id: "q2",
+        spec: {
+          kind: "question",
+          asked: {
+            question: "thermometer.t1",
+            start: pin(spots[5]!),
+            end: pin(spots[9]!),
+          },
+          answer: "hotter",
+        },
+      },
+      geometry: thermometerGeometry({
+        id: "q2",
+        border,
+        start: spots[5]!,
+        end: spots[9]!,
+        answer: "hotter",
+      }),
+    },
+    {
+      constraint: {
+        ...FIXED,
+        id: "q3",
+        spec: {
+          kind: "question",
+          asked: {
+            question: "radar.choose",
+            anchor: pin(spots[10]!),
+            distance: m(600),
+          },
+          answer: "yes",
+        },
+      },
+      geometry: radarGeometry({
+        id: "q3",
+        border,
+        anchor: spots[10]!,
+        radiusM: 600,
+        answer: "yes",
+      }),
+    },
+  ];
+  const used = all.slice(0, steps);
+  const input: EliminationInput = {
+    units: "metric",
+    zoneRadius: m(250),
+    generation: 0,
+    constraints: used.map((u) => u.constraint),
+    strict: false,
+  };
+  const result = engine.eliminate(input);
+  const masks = engine.mask(input, result);
+  const remaining = new Set(result.remaining);
+  const states = new Map<string, StationState>();
+  for (const id of map.stationIds) {
+    states.set(id, remaining.has(id) ? "default" : "eliminated");
+  }
+  return {
+    mask: masks.mask as MultiPoly,
+    candidates: masks.candidates as MultiPoly,
+    stationStates: states,
+    remaining: result.remaining.length,
+    total: result.total,
+    share: areaShare(masks.mask as MultiPoly, border),
+    asked: used.map((u) => u.geometry),
+  };
+}

@@ -1,30 +1,108 @@
-# Map components: MapView, MapSymbol, MapLegend, LayerToggle, MapControls, MapSummary, MapAttribution
+# Map components: MapView, MapSymbol, MapLegend, LayerToggle, MapControls, MapSummary, MapAttribution, question overlays, AnswerExplanationVisual
 
-04 §5.7; 02 §7. Status: `beta`. Message keys: `maps.*` (all `draft`, in
-`messages/en/maps.json`; layer names are looked up as `maps.layer.*`, legend
-entries as `maps.legend.*`, `_dynamic.json` lists those patterns). The renderer
-is `@jetlag/map`: MapLibre GL JS with the PMTiles protocol, one style built from
-the DS-03 tokens (`map.*`, including the new `map.base.*` for the basemap).
+04 §5.7; 02 §4.5, §4.8, §7 (DS-10a, DS-10b). Status: `beta`. Message keys:
+`maps.*` (all `draft`, in `messages/en/maps.json`; layer names are looked up as
+`maps.layer.*`, legend entries as `maps.legend.*`, `_dynamic.json` lists those
+patterns). The renderer is `@jetlag/map`: MapLibre GL JS with the PMTiles
+protocol, one style built from the DS-03 tokens (`map.*`, including the new
+`map.base.*` for the basemap).
 
 ## Mapping to the 04 §5.7 table
 
 The GL layers are one surface, not one element each, so a map with 8,500
 stations and 20,000 places stays smooth. The table's components are:
 
-| Table                                                                     | Here                                                                                                                     |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `MapView`                                                                 | `MapView`                                                                                                                |
-| `PlayerMarker`                                                            | the `players` layers of `MapView` (`MapPlayer[]`), with the five age looks; `MapSymbol` draws the same marks in the page |
-| `StationMarker`                                                           | the `stations` layer, states from `stationStates`                                                                        |
-| `ZoneCircle`                                                              | the zone layers (`zones`, `ZoneInput[]`; own and preview only as `HiderPrivate<…>`)                                      |
-| `POIMarker`                                                               | the `pois:*` layers (one icon per category)                                                                              |
-| `AdminDivisionLayer`, `TransitLineLayer`                                  | the `adminDivisions:1..4`, `transitLines`, `metroLines` layers                                                           |
-| `BorderLayer` (outside dimmed, exclusions hatched)                        | the `border` and `exclusions` layers (the layer is in; `BorderLayer`'s editor part is DS-11)                             |
-| `MapLegend`, `LayerToggle`, `MapControls`, `MapSummary`, `MapAttribution` | same names                                                                                                               |
+| Table                                                                     | Here                                                                                                                                 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `MapView`                                                                 | `MapView`                                                                                                                            |
+| `PlayerMarker`                                                            | the `players` layers of `MapView` (`MapPlayer[]`), with the five age looks; `MapSymbol` draws the same marks in the page             |
+| `StationMarker`                                                           | the `stations` layer, states from `stationStates`                                                                                    |
+| `ZoneCircle`                                                              | the zone layers (`zones`, `ZoneInput[]`; own and preview only as `HiderPrivate<…>`)                                                  |
+| `POIMarker`                                                               | the `pois:*` layers (one icon per category)                                                                                          |
+| `AdminDivisionLayer`, `TransitLineLayer`                                  | the `adminDivisions:1..4`, `transitLines`, `metroLines` layers                                                                       |
+| `BorderLayer` (outside dimmed, exclusions hatched)                        | the `border` and `exclusions` layers (the layer is in; `BorderLayer`'s editor part is DS-11)                                         |
+| `QuestionGeometryOverlay`, `EliminationMask`, `CandidateArea`             | the `questions`, `eliminated` and `candidates` layers of `MapView` (`QuestionOverlay[]`, `MultiPoly`); see "Question overlays" below |
+| `AnswerExplanationVisual`                                                 | `AnswerExplanationVisual`, a figure that wraps a `MapView` crop                                                                      |
+| `MapLegend`, `LayerToggle`, `MapControls`, `MapSummary`, `MapAttribution` | same names                                                                                                                           |
 
-Not in this task: `QuestionGeometryOverlay`, `EliminationMask`, `CandidateArea`
-(DS-10b), `MeasureTool`, `PlayerTrail`, `PinMarker`, `CurseAidOverlay`,
+Not in this task: `MeasureTool`, `PlayerTrail`, `PinMarker`, `CurseAidOverlay`,
 `AnnotationLayer`, `MiniMap`, the authoring tools (DS-11).
+
+## Question overlays (DS-10b)
+
+`MapView` takes `questions` (`QuestionOverlay[]`), `eliminated` and `candidates`
+(multipolygons, `MultiPoly`). They are three layers of the same surface, with
+their own toggles (`questions`, `eliminated`, `candidates`, group "Questions" of
+the layer list, on by default, offered through `LayerAvailability.overlays`).
+
+**Question geometry** (`QuestionGeometryOverlay`) is drawn like the rulebook
+diagrams (04 §2.2.7 O2): flat fills at map-legible opacity (`map.diagram.*`), a
+dashed dark radius, bisector or buffer line, a filled star where the seekers
+asked (an outlined star for the end of a thermometer), a dot and a name for each
+feature the question used, and white capital labels with a navy halo. Every
+outcome has a pattern as well as a colour, so it survives greyscale and
+red/green CVD: yes is solid, no is a 45 degree hatch, hotter has up chevrons,
+colder down chevrons, the tentacle region of the answer is amber and the other
+regions blue. The edge of each region is in the colour of its question's
+category (`map.question.*`), which ties the shape to its question card.
+
+- `QuestionGeometry` is plain data: regions (each with an outcome, whether it is
+  the answered side, and a label point), lines, points and a `focus` box. The
+  builders `radarGeometry`, `thermometerGeometry`, `voronoiGeometry`,
+  `measuringGeometry`, `tentacleGeometry` and `divisionGeometry` make it from a
+  question's inputs for display: circles and half-planes on a flat plane around
+  the question, clipped to the game border with polyclip. Authoritative answers
+  and the elimination mask come from `@jetlag/geo`, whose regions can be passed
+  in the same shape. The label point is the widest part of the part of a region
+  that the frame shows, away from the markers.
+- `mode`: `preview` draws both outcomes, each labelled with what it would mean
+  ("Hider here if yes"); `result` draws the answered side only (tentacle regions
+  that were not the answer stay, they are public). Preview fills are fainter.
+- Viewer: a `seeker` overlay has no hider position and its result label is
+  "Hider is in this area". A hider overlay is `HiderPrivate<HiderOverlay>` (only
+  `hiderPrivate()` makes one): it adds the hider's own dot with "Hider is here"
+  under it (D6). A seeker's overlay type cannot carry the position.
+- Labels are `maps.diagram.label.*`; the legend entries are
+  `maps.legend.question.*`. A label gives way to a star or a dot (the markers
+  are placed first) and moves to its side; if no place is free it is dropped.
+
+**Elimination mask** (`EliminationMask`): one neutral, hue-free shape, the part
+of the border the questions have ruled out, from the engine's `mask` (02 §4.5):
+a flat fill and a thin hatch (`map.eliminated.*`), under lines and labels so it
+does not pile up colour as questions accumulate. **Candidate area**
+(`CandidateArea`): a 1.5 px edge round what is still possible, from the engine's
+`candidates`. Stations the questions ruled out are hollow (`stationStates`).
+
+`MapSummary` takes `questions` (the caller's sentences, one per question),
+`eliminatedShare` ("12% of the game area is ruled out") and `remaining`.
+`areaShare(mask, border)` gives the share.
+
+## AnswerExplanationVisual
+
+`scene` (its border is drawn), `overlay` (`QuestionOverlay`, already filtered
+for the viewer), `description` (the text alternative: a catalog sentence in the
+room's units, written by the screen), `basemap`, `variant` (`mini` 16:9 for
+lists and feed items, `full` 4:3 for the computed-answer panel).
+
+A `figure` named by its sentence, which is also shown under the picture. The
+frame is the question's `focus` box; only the border and the question's shapes
+are drawn, not stations or transit. The canvas is not interactive, `aria-hidden`
+and out of the tab order (the sentence says what it shows). A preview shows both
+outcomes for the seekers before sending; the explanation of an answer is the
+result. In the story harness the hider stands in the answered region.
+
+Message keys: `maps.diagram.label.*`, `maps.legend.question.*`,
+`maps.legend.eliminated`, `maps.legend.candidate`, `maps.layer.questions`,
+`maps.layer.eliminated`, `maps.layer.candidates`, `maps.layer.group.questions`,
+`maps.summary.eliminated`, `maps.summary.questions`, all `draft`.
+
+Stories: `Map/QuestionGeometryOverlay` (radar, thermometer, matching a place,
+measuring, tentacles, matching a division; buttons for preview and result and
+for the hider's view), `Map/EliminationMask` (from the geo engine on Monaco,
+with buttons for the next question), `Map/AnswerExplanationVisual` (seeker,
+hider, preview, all six as thumbnails). Tests:
+`packages/map/src/overlays.test.ts` for the geometry and what a seeker never
+gets, `apps/gallery/e2e/map-overlays.*` for the drawn maps.
 
 ## MapView
 
@@ -125,6 +203,11 @@ All of 04 §6.7. Specific:
   the light ground, by the token's design: it is meant to recede).
 - Animated interpolation of player positions between samples (02 §7.3).
 - Fonts for scripts the diagram font lacks (CJK, Arabic labels in the basemap).
+- The overlays: on-device frame rate with several questions and a mask on a big
+  map, VoiceOver and TalkBack passes of the figure and the summary sentences,
+  the greyscale and CVD review of the five diagram fills (patterns are there,
+  not yet reviewed on a device), and the `ComputedAnswerPanel` stories still use
+  the stub for the diagram.
 - Tap targets on the canvas are reported (`onTap`) but no detail sheets
   (`StationDetailSheet`, `PoiDetailSheet`) yet.
 - Sunlight theme map tokens are the light ones with the mode overrides; check

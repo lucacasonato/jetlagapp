@@ -19,6 +19,13 @@
   discs and the hider a rounded square, so the two read apart without colour.
   Players need a clock: the `ClockProvider`'s, or `now`.
 
+  Questions are drawn as the rulebook diagrams are (`questions`: regions with
+  outcome fills and patterns, a dashed radius or dividing line, a star where
+  the seekers asked, features, labels). The seekers' running elimination is one
+  hatched grey shape (`eliminated`) and the edge of what is still possible
+  (`candidates`). What the viewer may see is decided before the data gets here:
+  a hider's own position comes only inside a `HiderPrivate` overlay (D6).
+
   `children` are drawn over the map: controls, legend and credits.
 -->
 <script lang="ts">
@@ -34,7 +41,10 @@
     type MapLayerId,
     type MapScene,
     MapSurface,
+    type MultiPoly,
+    overlayData,
     playerData,
+    type QuestionOverlay,
     type StalenessTier,
     type StationState,
     zoneData,
@@ -65,6 +75,12 @@
     visible: ReadonlySet<MapLayerId>;
     players?: readonly MapPlayer[];
     zones?: readonly ZoneInput[];
+    /** Question geometry. A result holds only what the viewer may see (D6). */
+    questions?: readonly QuestionOverlay[];
+    /** The area the questions have ruled out, hatched. */
+    eliminated?: MultiPoly | undefined;
+    /** The edge of the area that is still possible. */
+    candidates?: MultiPoly | undefined;
     stationStates?: ReadonlyMap<string, StationState> | undefined;
     /** Where the camera goes. Default: the whole game area. */
     camera?: CameraTarget | undefined;
@@ -92,6 +108,9 @@
     visible,
     players = [],
     zones = [],
+    questions = [],
+    eliminated,
+    candidates,
     stationStates,
     camera,
     interactive = true,
@@ -269,6 +288,21 @@
     ));
   });
 
+  $effect(() => {
+    surface?.setQuestions(overlayData(
+      questions,
+      (label) => messages.resolve({ key: `maps.diagram.label.${label}` }),
+    ));
+  });
+
+  $effect(() => {
+    surface?.setEliminated(eliminated ?? []);
+  });
+
+  $effect(() => {
+    surface?.setCandidates(candidates ?? []);
+  });
+
   let lastCamera: CameraTarget | undefined = untrack(() => camera);
   $effect(() => {
     const target = camera;
@@ -298,6 +332,12 @@
     if (canvas === null || canvas === undefined) return;
     if (describedBy === undefined) canvas.removeAttribute("aria-describedby");
     else canvas.setAttribute("aria-describedby", describedBy);
+    if (!interactive) {
+      // A picture of the map: the text next to it says what it shows, and the
+      // canvas has nothing to operate.
+      canvas.setAttribute("aria-hidden", "true");
+      canvas.setAttribute("tabindex", "-1");
+    }
   });
 
   const waiting = $derived(phase === "loading" || (phase === "ready" && tilesLoading && !basemapFailed));

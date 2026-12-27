@@ -23,6 +23,8 @@ import {
   VISIBILITY_LAYERS,
 } from "./layers.ts";
 import { mapPalette, type MapTheme } from "./palette.ts";
+import { type OverlayData, singleArea } from "./overlays.ts";
+import type { MultiPoly } from "./diagram.ts";
 import type { PlayerData } from "./players.ts";
 import type { MapScene, Position, StationState } from "./scene.ts";
 import { withStationStates } from "./scene.ts";
@@ -113,6 +115,8 @@ export function bytesSource(key: string, bytes: Uint8Array): PmSource {
   };
 }
 
+const EMPTY = { type: "FeatureCollection", features: [] } as const;
+
 type MapLibre = typeof import("maplibre-gl");
 type Pm = typeof import("pmtiles");
 
@@ -146,6 +150,9 @@ export class MapSurface {
   #stationStates: ReadonlyMap<string, StationState> = new Map();
   #players: PlayerData | undefined;
   #zones: ZoneData | undefined;
+  #questions: OverlayData | undefined;
+  #eliminated: MultiPoly = [];
+  #candidates: MultiPoly = [];
   #flushTimer: ReturnType<typeof setTimeout> | undefined;
   #playersDirty = false;
   #destroyed = false;
@@ -299,11 +306,51 @@ export class MapSurface {
       this.#source(SOURCES.zones)?.setData(this.#zones.areas as never);
       this.#source(SOURCES.zoneLabels)?.setData(this.#zones.labels as never);
     }
+    if (all) this.#flushOverlays();
     if ((all || this.#playersDirty) && this.#players !== undefined) {
       this.#source(SOURCES.players)?.setData(this.#players.points as never);
       this.#source(SOURCES.halos)?.setData(this.#players.halos as never);
       this.#playersDirty = false;
     }
+  }
+
+  #flushOverlays(): void {
+    const q = this.#questions;
+    this.#source(SOURCES.qAreas)?.setData((q?.areas ?? EMPTY) as never);
+    this.#source(SOURCES.qLines)?.setData((q?.lines ?? EMPTY) as never);
+    this.#source(SOURCES.qPoints)?.setData((q?.points ?? EMPTY) as never);
+    this.#source(SOURCES.qLabels)?.setData((q?.labels ?? EMPTY) as never);
+    // Outside the game area is out of play as well, and looks it: the same
+    // hatch, so nothing outside the border reads as still possible.
+    const outside = this.#scene === undefined || this.#eliminated.length === 0
+      ? []
+      : outsideMask(this.#scene.border).features.map((f) =>
+        f.geometry.coordinates as unknown as MultiPoly[number]
+      );
+    this.#source(SOURCES.eliminated)?.setData(
+      singleArea([...this.#eliminated, ...outside]) as never,
+    );
+    this.#source(SOURCES.candidates)?.setData(
+      singleArea(this.#candidates) as never,
+    );
+  }
+
+  /** Question geometry as the rulebook diagrams draw it (04 §5.7). */
+  setQuestions(data: OverlayData): void {
+    this.#questions = data;
+    this.#flushOverlays();
+  }
+
+  /** What the questions have ruled out, as the area to hatch. */
+  setEliminated(area: MultiPoly): void {
+    this.#eliminated = area;
+    this.#flushOverlays();
+  }
+
+  /** The edge of what is still possible. */
+  setCandidates(area: MultiPoly): void {
+    this.#candidates = area;
+    this.#flushOverlays();
   }
 
   setScene(scene: MapScene): void {

@@ -638,6 +638,7 @@ export { default as LayerToggle } from "./map/LayerToggle.svelte";
 export { default as MapControls } from "./map/MapControls.svelte";
 export { default as MapSummary } from "./map/MapSummary.svelte";
 export { default as MapAttribution } from "./map/MapAttribution.svelte";
+export { default as AnswerExplanationVisual } from "./map/AnswerExplanationVisual.svelte";
 export {
   defaultControls,
   MAP_CONTROLS,

@@ -20,6 +20,18 @@ export const mapMessages = {
     noBasemap: ref("fixture.map.noBasemap"),
     basemap: ref("fixture.map.basemap"),
   },
+  question: {
+    preview: ref("fixture.map.question.preview"),
+    result: ref("fixture.map.question.result"),
+    next: ref("fixture.map.question.next"),
+    again: ref("fixture.map.question.again"),
+    radar: ref("fixture.map.question.radar", { radius: { metres: 450 } }),
+    thermometer: ref("fixture.map.question.thermometer"),
+    voronoi: ref("fixture.map.question.voronoi"),
+    measuring: ref("fixture.map.question.measuring"),
+    tentacle: ref("fixture.map.question.tentacle", { radius: { metres: 700 } }),
+    divisionMatch: ref("fixture.map.question.divisionMatch"),
+  },
   state: {
     following: ref("fixture.map.following"),
     notFollowing: ref("fixture.map.notFollowing"),

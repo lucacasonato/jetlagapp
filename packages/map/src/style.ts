@@ -152,6 +152,12 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
     [SOURCES.zones]: geojson(),
     [SOURCES.zoneLabels]: geojson(),
     [SOURCES.halos]: geojson(),
+    [SOURCES.eliminated]: geojson(),
+    [SOURCES.candidates]: geojson(),
+    [SOURCES.qAreas]: geojson(),
+    [SOURCES.qLines]: geojson(),
+    [SOURCES.qPoints]: geojson(),
+    [SOURCES.qLabels]: geojson(),
     [SOURCES.players]: geojson({ buffer: 16, tolerance: 0 }),
   };
   if (options.basemap !== null) {

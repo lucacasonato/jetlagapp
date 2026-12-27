@@ -7,6 +7,7 @@ import type { PointCategoryKey } from "@jetlag/geo/format";
 import {
   DIVISION_LEVELS,
   type MapLayerId,
+  OVERLAY_LAYER_IDS,
   PLAYER_LAYER_IDS,
   POI_LAYER_IDS,
   ZONE_LAYER_IDS,
@@ -24,6 +25,7 @@ export const LAYER_GROUP_IDS = [
   "pois",
   "adminDivisions",
   "boundaries",
+  "questions",
 ] as const;
 export type LayerGroupId = (typeof LAYER_GROUP_IDS)[number];
 
@@ -44,6 +46,8 @@ export interface LayerAvailability {
   readonly players: readonly PlayerGroup[];
   /** Zone variants the viewer may see (D6). */
   readonly zones: readonly ZoneVariant[];
+  /** The question overlays the screen puts on the map (DS-10b), if any. */
+  readonly overlays?: readonly (typeof OVERLAY_LAYER_IDS)[number][] | undefined;
 }
 
 const ZONE_LAYER_OF: Readonly<Record<ZoneVariant, MapLayerId>> = {
@@ -119,6 +123,12 @@ export function layerGroups(
     boundaries.push({ id: "exclusions", count: c.exclusions });
   }
   add("boundaries", boundaries);
+
+  add(
+    "questions",
+    OVERLAY_LAYER_IDS.filter((id) => available.overlays?.includes(id) ?? false)
+      .map((id) => ({ id })),
+  );
 
   return groups;
 }

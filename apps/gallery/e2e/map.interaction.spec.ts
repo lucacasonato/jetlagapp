@@ -1,13 +1,14 @@
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
-  type BrowserContext,
-  expect,
-  type Locator,
-  type Page,
-  test,
-} from "@playwright/test";
-import type { GalleryGlobals } from "../src/globals.ts";
-import { axeViolations, injectAxe } from "./axe.ts";
-import { holdMapLibre, newGalleryContext, openStory } from "./stories.ts";
+  expectAccessible,
+  NO_WEBGL2,
+  open,
+  openSummary,
+  PHONE,
+  plain,
+  ready,
+} from "./map-helpers.ts";
+import { holdMapLibre, newGalleryContext } from "./stories.ts";
 
 // Interaction tests for the map components (DS-10a). They run the real
 // MapLibre surface on the Monaco fixture map: the layers a map has, the
@@ -24,61 +25,6 @@ import { holdMapLibre, newGalleryContext, openStory } from "./stories.ts";
 //   MapLibre back as well).
 
 test.describe.configure({ timeout: 60_000 });
-
-const DESKTOP = [1280, 900] as const;
-const PHONE = [390, 844] as const;
-/** What a map may take to start and to load its tiles, each. */
-const MAP_WAIT = 30_000;
-
-const NO_WEBGL2 = "headless Firefox in CI has no WebGL2";
-
-async function open(
-  page: Page,
-  id: string,
-  globals: Partial<GalleryGlobals> = {},
-  viewport: readonly [number, number] = DESKTOP,
-): Promise<void> {
-  await openStory(
-    page,
-    { id, title: id, name: id },
-    { name: id, globals: { look: "web", ...globals }, viewport },
-  );
-}
-
-// Messages isolate their parameters for bidirectional text, so a name has
-// invisible marks around it. This reads text without them.
-const plain = (locator: Locator) => async (): Promise<string> =>
-  (await locator.innerText()).replace(/[⁦-⁩]/g, "");
-
-/** Waits until the map has its style, its data and its tiles. */
-async function ready(page: Page): Promise<void> {
-  await page.waitForSelector('[data-map-state="ready"]', {
-    timeout: MAP_WAIT,
-  });
-  await page.waitForFunction(
-    () =>
-      [...document.querySelectorAll("[data-map-state]")].every((e) =>
-        e.getAttribute("data-tiles") === "idle"
-      ),
-    undefined,
-    { timeout: MAP_WAIT },
-  );
-}
-
-/** Opens the summary under the map, unless it is open already. */
-async function openSummary(page: Page): Promise<Locator> {
-  const toggle = page.getByRole("button", { name: "Map summary" });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
-    await toggle.click();
-  }
-  return page.getByRole("region", { name: "Map summary" });
-}
-
-/** Axe over the page, with the map up: its canvas is in the DOM now. */
-async function expectAccessible(page: Page): Promise<void> {
-  await injectAxe(page);
-  expect(await axeViolations(page)).toEqual([]);
-}
 
 // The checks of the default map, one page and one map for all of them. Each
 // leaves the page usable for the next, and the order is the order of state.
