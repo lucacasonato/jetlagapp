@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { tapRoute } from "@jetlag/client";
   import {
     Announcer,
@@ -21,6 +22,8 @@
   import type { App } from "./controllers/app.ts";
   import { historyIndex } from "./controllers/history-index.ts";
   import { RouterBack } from "./controllers/router-back.ts";
+  import { leaveWhenSessionEnds } from "./controllers/session.ts";
+  import { screenForRoute } from "./screens.ts";
   import { bannerShown, bannerState } from "./controllers/banner.ts";
   import { setAppContext } from "./context.ts";
   import { catalog } from "./messages.ts";
@@ -82,6 +85,12 @@
       app.http.serverClock.onChange(() => {
         offset = app.http.serverClock.offset();
       }),
+      // A session the server ended (a refused refresh) lands on Welcome.
+      leaveWhenSessionEnds(
+        app.http.auth,
+        () => screenForRoute(page.route.id)?.auth === true,
+        (path) => goto(path, { replaceState: true }),
+      ),
     ];
     // A tapped notification opens its route (03 §1.4, §7.1). On the web the
     // service worker reports taps when a window is already open; a closed app

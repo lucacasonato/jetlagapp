@@ -11,6 +11,9 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "JetlagBridge"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "hello", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "secureStoreGet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "secureStoreSet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "secureStoreDelete", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "capturePhoto", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "captureVideo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "recordAudio", returnType: CAPPluginReturnPromise),
@@ -142,6 +145,8 @@ enum NativeCapabilities {
         "auth.passkey.v1",
         "auth.apple.v1",
         "auth.google.v1",
+        // The session in the Keychain (05 §4.6.2).
+        "secureStore.v1",
     ]
 }
 

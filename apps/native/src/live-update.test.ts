@@ -79,6 +79,7 @@ const SHELL_CAPABILITIES = [
   "diagnostics.v1",
   "auth.passkey.v1",
   "auth.google.v1",
+  "secureStore.v1",
 ];
 
 /**

@@ -25,6 +25,8 @@ import { createNativeNavModule } from "./nav.ts";
 import type { NativeNavPlugin } from "./nav.ts";
 import { createNativePacksModule } from "./packs.ts";
 import type { NativePacksPlugin } from "./packs.ts";
+import { createNativeSecureStoreModule } from "./secure-store.ts";
+import type { NativeSecureStorePlugin } from "./secure-store.ts";
 import { createNativeUiModule } from "./ui.ts";
 import type { NativeUiPlugin } from "./ui.ts";
 
@@ -42,7 +44,8 @@ export interface NativeBridgePlugin
     NativeUiPlugin,
     NativeAuthPlugin,
     NativeDiagnosticsPlugin,
-    NativeLiveActivityPlugin {
+    NativeLiveActivityPlugin,
+    NativeSecureStorePlugin {
   hello(): Promise<unknown>;
 }
 
@@ -65,6 +68,7 @@ export async function createNativeBridge(
   const hello = BridgeHello.parse(await options.plugin.hello());
   const advertised = new Set(hello.capabilities);
   return assembleBridge(hello, [
+    createNativeSecureStoreModule(options.plugin, advertised),
     createNativeLocationModule(options.plugin, advertised),
     createNativeMediaModule(options.plugin, advertised),
     createNativePacksModule(options.plugin, advertised),
@@ -96,5 +100,7 @@ export { createNativeUiModule } from "./ui.ts";
 export type { NativeUiPlugin } from "./ui.ts";
 export { createNativeAuthModule } from "./auth.ts";
 export type { NativeAuthPlugin } from "./auth.ts";
+export { createNativeSecureStoreModule } from "./secure-store.ts";
+export type { NativeSecureStorePlugin } from "./secure-store.ts";
 export { createNativeLiveActivityModule } from "./live-activity.ts";
 export type { NativeLiveActivityPlugin } from "./live-activity.ts";

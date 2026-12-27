@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4E5F6A7B8C9D0C700 /* SecureStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0C701 /* SecureStore.swift */; };
+		A1B2C3D4E5F6A7B8C9D0C710 /* SecureStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0C711 /* SecureStoreTests.swift */; };
+		A1B2C3D4E5F6A7B8C9D0C720 /* SessionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0C721 /* SessionUITests.swift */; };
 		A1B2C3D4E5F6A7B8C9D0D700 /* NativeUrlPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */; };
 		A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */; };
 		A1B2C3D4E5F6A7B8C9D0D712 /* CourierRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */; };
@@ -136,6 +139,9 @@
 		A1B2C3D4E5F6A7B8C9D0F811 /* ReportScrubber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReportScrubber.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F812 /* MetricKitReports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MetricKitReports.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F813 /* CrashReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CrashReporter.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0C701 /* SecureStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecureStore.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0C711 /* SecureStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecureStoreTests.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0C721 /* SessionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionUITests.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicy.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicyTests.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CourierRulesTests.swift"; sourceTree = "<group>"; };
@@ -328,6 +334,7 @@
 				A1B2C3D4E5F6A7B8C9D0E212 /* JetlagBridgePlugin.swift */,
 				A1B2C3D4E5F6A7B8C9D0E213 /* JetlagViewController.swift */,
 				A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */,
+				A1B2C3D4E5F6A7B8C9D0C701 /* SecureStore.swift */,
 			);
 			path = Bridge;
 			sourceTree = "<group>";
@@ -378,6 +385,7 @@
 			children = (
 				A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */,
 				A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */,
+				A1B2C3D4E5F6A7B8C9D0C721 /* SessionUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -402,6 +410,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */,
+				A1B2C3D4E5F6A7B8C9D0C711 /* SecureStoreTests.swift */,
 				A1B2C3D4E5F6A7B8C9D0F841 /* DiagnosticsTests.swift */,
 				A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */,
 				A1B2C3D4E5F6A7B8C9D0A021 /* AuthTests.swift */,
@@ -721,6 +730,7 @@
 				A1B2C3D4E5F6A7B8C9D0E302 /* PushCenter.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E303 /* LocalNotifications.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0D700 /* NativeUrlPolicy.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0C700 /* SecureStore.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0A011 /* PasskeyCodec.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0A012 /* PlatformSignIn.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0A013 /* SocialSignIn.swift in Sources */,
@@ -745,6 +755,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0C710 /* SecureStoreTests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0F843 /* DiagnosticsTests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0D712 /* CourierRulesTests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0A022 /* AuthTests.swift in Sources */,
@@ -762,6 +773,7 @@
 			files = (
 				A1B2C3D4E5F6A7B8C9D0F102 /* NavChromeUITests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0A031 /* AuthUITests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0C720 /* SessionUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
