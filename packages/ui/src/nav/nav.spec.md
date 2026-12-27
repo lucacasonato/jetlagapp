@@ -82,11 +82,18 @@ which selects its ghost).
   always padded.
 - An open keyboard: the body pads its end by `--wp-keyboard-inset` (and uses it
   as `scroll-padding`), so content lays out above the keyboard and scrolls
-  inside the body; the page itself never scrolls. The iOS shell publishes the
-  variable (and `--wp-keyboard-duration`) and locks the web view's scroll view;
-  elsewhere `watchKeyboardInset()` (`keyboard.ts`, started by the app root)
-  measures it from the visual viewport. It also scrolls a focused field the
-  keyboard covers into view.
+  inside the body; the page itself never scrolls. A rising keyboard takes its
+  space at once (WebKit draws the page a few frames after the keyboard starts,
+  and its spring outruns any curve started that late); a falling one gives it
+  back with the keyboard's own duration and curve (`--wp-keyboard-duration`,
+  `--wp-keyboard-easing`; the app root zeroes the duration while it rises).
+  `watchKeyboardInset()` (`keyboard.ts`, started by the app root) keeps the
+  variable. In the iOS shell, which locks the web view's scroll view and reports
+  the keyboard as it starts to move, a focused field already opens the padding
+  to the keyboard's last height (`--wp-keyboard-expected`) and leaving the
+  fields closes it, so the actions never wait for the report; the report then
+  corrects the height. Elsewhere it is measured from the visual viewport. A
+  focused field the keyboard covers is scrolled into view.
 - No `onBack` means a root screen: no back button, no gesture, no back handler.
 - Back always goes through `handleBack()`. With `confirm` it asks first and
   calls `onBack` only on "leave".
@@ -99,6 +106,11 @@ which selects its ghost).
   the drag continues from the current offset. A pointer that rested for 100 ms
   has no velocity. The release asks `handleBack()`; if a handler said no, the
   screen springs back.
+- **Keyboard while going back:** a swipe that starts, and a press of the back
+  button, blur the focused field of the screen, so the keyboard closes and never
+  covers the screen below. A swipe that springs back focuses the same field
+  again on release (iOS shows the keyboard only for focus given while handling a
+  touch).
 - **Pop animation:** a commit, and the back button (iOS look, with a ghost for
   `backTo`, motion not reduced), slide the screen out over the screen below
   before `onBack` runs. The screen that mounts afterwards does not play its

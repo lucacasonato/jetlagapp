@@ -162,13 +162,18 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
         let frame = view.convert(end, from: nil)
         let hiding = note.name == UIResponder.keyboardWillHideNotification
         let covering = !hiding && frame.height > 0 && frame.intersects(tabBar.frame)
-        var duration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
-        if duration == 0 { duration = 0.25 }
+        let keyboardDuration = (note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0.25
+        let curve = note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? Int
+        let duration = keyboardDuration == 0 ? 0.25 : keyboardDuration
         // How far the keyboard reaches up into the page from its bottom edge.
         let inset = hiding || frame.height == 0 ? 0 : max(0, view.bounds.maxY - frame.minY).rounded()
         if inset != keyboardInset {
             keyboardInset = inset
-            let script = KeyboardInset.script(inset: inset, duration: duration, dispatch: true)
+            KeyboardInset.remember(inset: inset, duration: keyboardDuration)
+            // Sent as the keyboard starts to move, with its duration and curve.
+            let script = KeyboardInset.script(
+                inset: inset, expected: KeyboardInset.expected, duration: keyboardDuration,
+                easing: KeyboardInset.easing(curve: curve), dispatch: true)
             content.webView?.evaluateJavaScript(script, completionHandler: nil)
         }
         guard covering != keyboardCovering else { return }

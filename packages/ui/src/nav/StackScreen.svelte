@@ -46,6 +46,7 @@
     registerPredictiveTarget,
   } from "./back.ts";
   import { findGhost, markPopArrival, takePopArrival } from "./ghosts.ts";
+  import { isEditable } from "./keyboard.ts";
   import { prefersReducedMotion } from "./motion.ts";
   import { getStackHostContext } from "./stack-context.ts";
   import {
@@ -184,6 +185,29 @@
     onBack?.();
   }
 
+  // Going back closes the keyboard first, so it never covers the screen below
+  // (the ghost) while this one slides away. A swipe that springs back gives
+  // the field its focus, and the keyboard, back.
+  let refocus: HTMLElement | undefined;
+
+  function dismissKeyboard(): void {
+    const active = document.activeElement;
+    if (
+      root !== undefined && active instanceof HTMLElement &&
+      root.contains(active) && isEditable(active)
+    ) {
+      refocus = active;
+      active.blur();
+    }
+  }
+
+  /** Call while handling the finger's release: iOS only shows the keyboard for focus a user gesture gives. */
+  function restoreKeyboard(): void {
+    const field = refocus;
+    refocus = undefined;
+    if (field?.isConnected === true) field.focus({ preventScroll: true });
+  }
+
   /** The screen is gone: pops, and tells the screen below not to enter. */
   function popOut(): void {
     if (host?.ghostShown() === true) markPopArrival();
@@ -232,6 +256,8 @@
 
   /** A press of the back button: the chain, with a slide out where it can. */
   function pressBack(): void {
+    dismissKeyboard();
+    refocus = undefined;
     buttonBack = true;
     try {
       handleBack();
@@ -249,7 +275,10 @@
     if (!popped) {
       preview = undefined;
       if (offset > 0) settle(0);
+      // A confirm dialog takes the focus instead.
+      if (!confirming) restoreKeyboard();
     }
+    refocus = undefined;
     return result;
   }
 
@@ -307,6 +336,7 @@
       active: grabbing,
     };
     dragging = grabbing;
+    if (grabbing) dismissKeyboard();
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancelDrag);
@@ -325,6 +355,7 @@
       if (Math.abs(dx) < SLOP) return;
       drag.active = true;
       dragging = true;
+      dismissKeyboard();
     }
     const elapsed = event.timeStamp - drag.lastTime;
     if (elapsed > 0) {
@@ -346,7 +377,10 @@
     // A finger that rested before it lifted is not a flick.
     if (event.timeStamp - done.lastTime > STILL_MS) velocity = 0;
     if (decideRelease(offset, width, velocity) === "commit") commitGesture();
-    else settle(0);
+    else {
+      settle(0);
+      restoreKeyboard();
+    }
   }
 
   function cancelDrag(): void {
@@ -356,6 +390,7 @@
     stopListening();
     dragging = false;
     if (wasActive) settle(0);
+    restoreKeyboard();
   }
 
   // A screen that goes away mid-gesture leaves nothing running.
@@ -535,7 +570,8 @@
        and a focused field scrolls into view above it, inside this body. */
     padding-block-end: var(--wp-keyboard-inset, 0px);
     scroll-padding-block-end: var(--wp-keyboard-inset, 0px);
-    transition: padding-block-end var(--wp-keyboard-duration, 0s) ease-out;
+    transition: padding-block-end var(--wp-keyboard-duration, 0s)
+      var(--wp-keyboard-easing, ease-out);
   }
 
   /* The keyboard covers the home indicator. */

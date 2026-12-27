@@ -57,13 +57,18 @@
   });
   afterNavigate((navigation) => back.afterNavigate(navigation));
 
-  /** The keyboard's height measured in the page; the iOS shell sets its own. */
+  /** The keyboard's height (`watchKeyboardInset`), in CSS pixels. */
   let keyboard = $state<number | undefined>(undefined);
+  /** The keyboard is coming up (or growing), not going down. */
+  let keyboardOpening = $state(false);
 
   onMount(() => {
     const stops = [
       // Screens lay out above the keyboard; the page never scrolls for it.
-      watchKeyboardInset((inset) => (keyboard = inset)),
+      watchKeyboardInset((inset) => {
+        keyboardOpening = inset > (keyboard ?? 0);
+        keyboard = inset;
+      }),
       app.connectivity.onChange((next) => (sync = next)),
       app.onConnectionExpected((next) => (expected = next)),
       app.appearance.onChange((next) => (appearance = next)),
@@ -117,6 +122,7 @@
           class="screen"
           data-covered={covering || undefined}
           data-keyboard-measured={keyboard !== undefined || undefined}
+          data-keyboard-opening={keyboardOpening || undefined}
           style:--keyboard-measured={keyboard}
         >
           {@render children()}
@@ -133,9 +139,17 @@
     --wp-inset-top: 0px;
   }
 
-  /* Measured in the page (`watchKeyboardInset`), in CSS pixels. */
+  /* The keyboard, as the page tracks it (`watchKeyboardInset`). */
   .screen[data-keyboard-measured] {
     --wp-keyboard-inset: calc(var(--keyboard-measured) * 1px);
+  }
+
+  /* A rising keyboard: the page draws a few frames behind it, and the
+     keyboard's spring outruns anything that starts that late. So the content
+     takes its place at once, and the keyboard rises into the space it left. Going
+     down, it follows the keyboard's own duration and curve. */
+  .screen[data-keyboard-opening] {
+    --wp-keyboard-duration: 0s;
   }
 
   .screen {
