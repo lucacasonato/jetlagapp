@@ -8,16 +8,18 @@
   import { tapRoute } from "@jetlag/client";
   import {
     Announcer,
-    captureGhost,
     ClockProvider,
     ConnectionStatusBanner,
+    GhostTrail,
     handleBack,
+    setGhostSource,
     ThemeProvider,
     UiMessagesProvider,
     watchKeyboardInset,
   } from "@jetlag/ui";
   import { onMount, type Snippet } from "svelte";
   import type { App } from "./controllers/app.ts";
+  import { historyIndex } from "./controllers/history-index.ts";
   import { RouterBack } from "./controllers/router-back.ts";
   import { bannerShown, bannerState } from "./controllers/banner.ts";
   import { setAppContext } from "./context.ts";
@@ -48,14 +50,24 @@
   setAppContext({ app, back });
 
   beforeNavigate((navigation) => back.beforeNavigate(navigation));
-  // A push leaves the screen behind as a copy, so a swipe back has a screen
-  // to show below the one it drags away (the router mounts one at a time).
+  // Every navigation leaves the screen behind as a copy, kept per history
+  // entry, so a swipe back has the screen it really returns to below the one it
+  // drags away (the router mounts one at a time). A screen reached across
+  // layouts or tabs is no different: back goes to the entry before it.
+  const ghosts = new GhostTrail();
+  setGhostSource(() => ghosts.below());
   beforeNavigate((navigation) => {
-    if (navigation.type !== "link" && navigation.type !== "goto") return;
-    if (navigation.from === null) return;
-    captureGhost(navigation.from.url.pathname);
+    if (["link", "goto", "popstate"].includes(navigation.type)) {
+      ghosts.leaving();
+    }
   });
-  afterNavigate((navigation) => back.afterNavigate(navigation));
+  afterNavigate((navigation) => {
+    back.afterNavigate(navigation);
+    ghosts.arrived(
+      historyIndex(history.state),
+      navigation.type === "popstate",
+    );
+  });
 
   /** The keyboard's height measured in the page; the iOS shell sets its own. */
   let keyboard = $state<number | undefined>(undefined);

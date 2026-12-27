@@ -2,12 +2,15 @@
 //
 // The router mounts one screen at a time, so when the top screen is dragged
 // away (or animates out) nothing is below it. A ghost is a static copy of the
-// screen the user left, taken before the push. `StackHost` shows it below the
-// top screen while a back gesture or an animated pop runs, shifted and dimmed
-// as the screen below is on iOS. The real screen mounts when the pop is done.
+// screen the user left, taken before the navigation. `StackHost` shows it
+// below the top screen while a back gesture or an animated pop runs, shifted
+// and dimmed as the screen below is on iOS. The real screen mounts when the
+// pop is done.
 //
-// Ghosts are keyed by path. The key is the path the screen going back says it
-// returns to (`StackScreen.backTo`).
+// Which ghost is below is decided by the history, never by what a screen says
+// its parent is: a screen can be reached from another layout or tab, and back
+// goes to the entry before it. `GhostTrail` keeps one ghost per history entry.
+// Without a ghost for the entry below there is no parallax.
 
 /** A screen copy and the scroll position its body had. */
 export interface Ghost {
@@ -15,62 +18,109 @@ export interface Ghost {
   readonly scroll: number;
 }
 
-/** The most screens kept. A pop only needs the last few. */
-const LIMIT = 8;
+/** How many entries around the current one keep a ghost. */
+const REACH = 8;
 /** How long a pop waits for the screen it returns to. */
 const ARRIVAL_MS = 2000;
 
-const ghosts = new Map<string, Ghost>();
+/**
+ * The ghosts of a history, by entry position. The router calls `leaving` before
+ * each navigation and `arrived` after it, with the position of the entry now
+ * shown (any increasing number, one step per entry; `undefined` when the
+ * router cannot say, which forgets everything).
+ */
+export class GhostTrail {
+  readonly #capture: () => Ghost | undefined;
+  readonly #entries = new Map<number, Ghost>();
+  #index: number | undefined;
+  #pending: Ghost | undefined;
 
-/** The key of a path: the encoded path without query, hash or trailing slash. */
-export function ghostKey(path: string): string {
-  let pathname: string;
-  try {
-    pathname = new URL(path, "http://ghost.invalid").pathname;
-  } catch {
-    pathname = path;
+  constructor(capture: () => Ghost | undefined = captureGhost) {
+    this.#capture = capture;
   }
-  return pathname.length > 1 && pathname.endsWith("/")
-    ? pathname.slice(0, -1)
-    : pathname;
-}
 
-/** Keeps a ghost for `path`, replacing an older one and dropping the oldest. */
-export function storeGhost(path: string, ghost: Ghost): void {
-  const key = ghostKey(path);
-  ghosts.delete(key);
-  ghosts.set(key, ghost);
-  while (ghosts.size > LIMIT) {
-    const oldest = ghosts.keys().next();
-    if (oldest.done === true) break;
-    ghosts.delete(oldest.value);
+  /** Before a navigation: copies the screen that is about to go. */
+  leaving(): void {
+    this.#pending = this.#capture();
+  }
+
+  /**
+   * After a navigation. `traversal`: it went along the history (back or
+   * forward) instead of adding or replacing an entry.
+   */
+  arrived(index: number | undefined, traversal: boolean): void {
+    const from = this.#index;
+    const copy = this.#pending;
+    this.#pending = undefined;
+    this.#index = index;
+    if (index === undefined) {
+      this.#entries.clear();
+      return;
+    }
+    if (from === undefined) return;
+    if (traversal) {
+      // The entry left is unchanged: keep the fresh copy for a later return.
+      this.#keep(from, copy);
+    } else if (index > from) {
+      // A push: the entries ahead are gone, and the screen left is below.
+      for (const key of [...this.#entries.keys()]) {
+        if (key > from) this.#entries.delete(key);
+      }
+      this.#keep(from, copy);
+    } else {
+      // A replace: this entry now shows another screen.
+      this.#entries.delete(index);
+    }
+    for (const key of [...this.#entries.keys()]) {
+      if (Math.abs(key - index) > REACH) this.#entries.delete(key);
+    }
+  }
+
+  /** The ghost of the entry before the current one, if there is a true one. */
+  below(): Ghost | undefined {
+    return this.#index === undefined
+      ? undefined
+      : this.#entries.get(this.#index - 1);
+  }
+
+  #keep(index: number, copy: Ghost | undefined): void {
+    if (copy === undefined) this.#entries.delete(index);
+    else this.#entries.set(index, copy);
   }
 }
 
-/** The ghost of `path`, if one was taken. It stays for the next pop. */
-export function findGhost(path: string): Ghost | undefined {
-  return ghosts.get(ghostKey(path));
+let source: (() => Ghost | undefined) | undefined;
+
+/**
+ * Says where the host finds the ghost of the screen below. The router sets it
+ * once. Returns a function that removes it.
+ */
+export function setGhostSource(next: () => Ghost | undefined): () => void {
+  source = next;
+  return () => {
+    if (source === next) source = undefined;
+  };
 }
 
-/** Forgets every ghost. */
-export function clearGhosts(): void {
-  ghosts.clear();
+/** The ghost of the screen below, or `undefined`: then nothing is shown. */
+export function currentGhost(): Ghost | undefined {
+  return source?.();
 }
 
 /**
- * Copies the screen on top of the stack, for a push that leaves it. Call it
- * before the router navigates. Does nothing without a screen on the page.
+ * Copies the screen on top of the page, for a navigation that leaves it.
+ * Call it before the router navigates. `undefined` without a screen.
  */
-export function captureGhost(path: string): void {
-  if (typeof document === "undefined") return;
+export function captureGhost(): Ghost | undefined {
+  if (typeof document === "undefined") return undefined;
   const screens = document.querySelectorAll<HTMLElement>(
     "[data-stack-host] > [data-stack-screen]",
   );
   const top = screens.item(screens.length - 1) as HTMLElement | null;
-  if (top === null) return;
+  if (top === null) return undefined;
   const scroll = top.querySelector<HTMLElement>("[data-stack-body]")
     ?.scrollTop ?? 0;
-  storeGhost(path, { node: copyOf(top), scroll });
+  return { node: copyOf(top), scroll };
 }
 
 /** A copy that cannot be reached, focused, announced or animated. */

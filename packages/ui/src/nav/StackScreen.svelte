@@ -16,10 +16,11 @@
   back. The back button slides the screen out the same way, and the keyboard
   goes back without a slide.
 
-  The router may keep only this screen mounted. `backTo` is the path of the
-  screen below. The host then shows the ghost of it (`ghosts.ts`, a copy taken
-  before the push) under the dragged or leaving screen, and the screen that
-  mounts after the pop does not enter again.
+  The router may keep only this screen mounted. With `ghostBelow`, a screen
+  whose `onBack` goes back in the history, the host shows the ghost of the
+  screen below (`ghosts.ts`, a copy the router took before the push) under the
+  dragged or leaving screen, if there is one. The screen that mounts after the
+  pop does not enter again.
 
   Android: the shell forwards predictive back progress (`backProgress`,
   `backCommit`, `backCancel`). The screen shrinks and moves towards the edge
@@ -45,7 +46,7 @@
     registerBackHandler,
     registerPredictiveTarget,
   } from "./back.ts";
-  import { findGhost, markPopArrival, takePopArrival } from "./ghosts.ts";
+  import { currentGhost, markPopArrival, takePopArrival } from "./ghosts.ts";
   import { prefersReducedMotion } from "./motion.ts";
   import { getStackHostContext } from "./stack-context.ts";
   import {
@@ -78,8 +79,8 @@
     backBehaviour?: BackBehaviour;
     /** The question `backBehaviour="confirm"` asks. */
     confirm?: BackConfirm | undefined;
-    /** The path of the screen below, to show it behind a swipe or a pop. */
-    backTo?: string | undefined;
+    /** `onBack` goes back in the history: show the screen below behind a swipe or a pop. */
+    ghostBelow?: boolean;
     /** iOS: the previous screen's title. */
     backTitle?: TextContent | undefined;
     leading?: BarAction | undefined;
@@ -103,7 +104,7 @@
     onBack,
     backBehaviour = "default",
     confirm,
-    backTo,
+    ghostBelow = false,
     backTitle,
     leading,
     trailing = [],
@@ -193,7 +194,7 @@
   /** Whether the back button can slide this screen out over a ghost. */
   function slidesOut(): boolean {
     return swipeable && width > 0 && !prefersReducedMotion(theme) &&
-      backTo !== undefined && findGhost(backTo) !== undefined;
+      ghostBelow && currentGhost() !== undefined;
   }
 
   /** The exit of a predictive back preview: shrink away, then pop. */
@@ -369,7 +370,7 @@
   $effect(() => {
     host?.setDrag(
       offset > 0 || dragging ? progressOf(offset, width) : undefined,
-      swipeable ? backTo : undefined,
+      swipeable && ghostBelow,
     );
   });
   $effect(() => () => host?.setDrag(undefined));
