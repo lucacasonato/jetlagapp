@@ -21135,6 +21135,260 @@
         ]
       }
     },
+    "/admin/maps/import-fixture": {
+      "post": {
+        "operationId": "admin.maps.importFixture",
+        "summary": "Import a prebuilt map bundle as a published public map",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fixture": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "owner": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "dryRun": {
+                    "type": "boolean"
+                  },
+                  "allowProduction": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "manifest": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 25165824
+                  },
+                  "files": {
+                    "minItems": 1,
+                    "maxItems": 256,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        },
+                        "data": {
+                          "type": "string",
+                          "maxLength": 25165824
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "data"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "fixture",
+                  "dryRun",
+                  "manifest",
+                  "files"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "fixture": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                    },
+                    "dryRun": {
+                      "type": "boolean"
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "new_version",
+                        "unchanged"
+                      ]
+                    },
+                    "mapId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "versionId": {
+                      "type": "string",
+                      "pattern": "^mv_[0-9a-f]{64}$"
+                    },
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "ownerId": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "type": "string",
+                      "enum": [
+                        "private",
+                        "unlisted",
+                        "public"
+                      ]
+                    },
+                    "files": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "uploaded": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "present": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "uploaded",
+                        "present",
+                        "bytes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "stationCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "warnings": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "fixture",
+                    "dryRun",
+                    "outcome",
+                    "mapId",
+                    "versionId",
+                    "number",
+                    "ownerId",
+                    "visibility",
+                    "files",
+                    "stationCount",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "403",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "409",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "422",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "503",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "admin",
+          "scope": "maps"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
+      }
+    },
     "/admin/deploy-readiness": {
       "get": {
         "operationId": "admin.deploy.readiness",
@@ -23654,6 +23908,7 @@
                           "deploy",
                           "release",
                           "games",
+                          "maps",
                           "errors"
                         ]
                       }
@@ -31350,6 +31605,10 @@
               "admin.geo_unavailable",
               "admin.production_refused",
               "admin.end_unavailable",
+              "admin.import_unavailable",
+              "admin.import_invalid",
+              "admin.owner_invalid",
+              "admin.import_conflict",
               "bundle.object_missing",
               "bundle.too_large",
               "bundle.sha_mismatch",
@@ -31538,6 +31797,10 @@
                     "admin.geo_unavailable",
                     "admin.production_refused",
                     "admin.end_unavailable",
+                    "admin.import_unavailable",
+                    "admin.import_invalid",
+                    "admin.owner_invalid",
+                    "admin.import_conflict",
                     "bundle.object_missing",
                     "bundle.too_large",
                     "bundle.sha_mismatch",

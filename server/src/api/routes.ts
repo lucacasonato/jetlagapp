@@ -44,6 +44,8 @@ import { entryJson } from "../bundles/admin.ts";
 import { deployReadiness, readinessReport } from "../deploy/mod.ts";
 import { AdminGameError, type AdminGamesService } from "../game/admin.ts";
 import { PushRegistrationError } from "../push/registry.ts";
+import { AdminImportError } from "../maps/import.ts";
+import { MapError } from "../maps/errors.ts";
 import {
   type ApiContext,
   type DeployGate,
@@ -99,6 +101,17 @@ async function gameRefusals<T>(run: () => T | Promise<T>): Promise<T> {
     return await run();
   } catch (error) {
     if (error instanceof AdminGameError) throw problem(error.code);
+    throw error;
+  }
+}
+
+/** Turns the refusals of a map import into problems. */
+async function importRefusals<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AdminImportError) throw problem(error.code);
+    if (error instanceof MapError) throw problem(error.code, error.params);
     throw error;
   }
 }
@@ -634,6 +647,20 @@ export const router = os.router({
         const { games, id } = gamesAdminOf(context);
         return gameRefusals(() => games.endLoad(id, input));
       }),
+    },
+    maps: {
+      importFixture: os.admin.maps.importFixture.handler(
+        ({ context, input }) => {
+          const importer = context.services.maps?.importer;
+          if (importer === undefined) throw problem("admin.import_unavailable");
+          const userId = userOf(context).userId;
+          const id = importer.adminId(userId);
+          if (id === null) throw problem("auth.forbidden");
+          return importRefusals(() =>
+            importer.importFixture(id, userId, input)
+          );
+        },
+      ),
     },
     // TODO(CLI-01): the `/admin/errors` page (list, resolved sample stack,
     // "resolved in release X" marker). There is no web app or admin area yet,

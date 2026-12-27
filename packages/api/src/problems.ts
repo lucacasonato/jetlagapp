@@ -84,6 +84,14 @@ export const PROBLEMS = {
   // Ending load test games (SRV-15).
   "admin.production_refused": { status: 403, type: "admin" },
   "admin.end_unavailable": { status: 503, type: "server" },
+  // Importing a prebuilt map (SRV-21). `import_invalid`: a file is missing or
+  // does not match the manifest, or the bundle does not read. `owner_invalid`:
+  // the owner is no active admin. `import_conflict`: the map has another
+  // owner, or the version belongs to another map.
+  "admin.import_unavailable": { status: 503, type: "server" },
+  "admin.import_invalid": { status: 422, type: "validation" },
+  "admin.owner_invalid": { status: 422, type: "validation" },
+  "admin.import_conflict": { status: 409, type: "admin" },
   // The release routes (05 §10.6).
   "bundle.object_missing": { status: 422, type: "validation" },
   "bundle.too_large": { status: 422, type: "validation" },

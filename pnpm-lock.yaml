@@ -720,6 +720,9 @@ importers:
       '@jetlag/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@jetlag/fixtures':
+        specifier: workspace:*
+        version: link:../../packages/fixtures
       '@jetlag/rules':
         specifier: workspace:*
         version: link:../../packages/rules

@@ -36,6 +36,7 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
     "/admin/games/{gameId}/seed",
     "/admin/games/{gameId}/state",
     "/admin/load-games/end",
+    "/admin/maps/import-fixture",
     "/admin/unlock/editions/{editionId}/entries",
     "/admin/unlock/editions/{editionId}/entries/activate",
     "/admin/unlock/editions/{editionId}/entries/retire",

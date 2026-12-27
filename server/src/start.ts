@@ -196,6 +196,7 @@ export function startServer(
     logger,
     // Versions are read and signed from the maps bucket without the pipeline.
     store: options.mapsStore ?? drivers.blob,
+    production: config.appEnv === "production",
     ...(pipelineBuilds && options.rooms &&
       {
         builds: pipelineBuilds,
