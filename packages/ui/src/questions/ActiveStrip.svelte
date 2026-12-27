@@ -216,6 +216,8 @@
   }
 
   .tag {
+    flex: none;
+    white-space: nowrap;
     padding: 0 var(--wp-space-100);
     border: var(--wp-border-frame-chip) solid currentColor;
     border-radius: var(--wp-radius-xs);

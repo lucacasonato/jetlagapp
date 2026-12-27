@@ -39,6 +39,8 @@ export async function openLobby(
   mapVersionId: string,
   /** The room's deck. The default is `DECK`, one of each. */
   deck: readonly DeckEntry[] = DECK.map((defId) => ({ defId, count: 1 })),
+  /** The room plays with the expansion (the host owns it). */
+  options: { expansion?: boolean } = {},
 ): Promise<Lobby> {
   const host = bots[0]!;
   const room = await host.createRoom({
@@ -46,6 +48,7 @@ export async function openLobby(
     mapVersionId,
     size: "S",
     units: "metric",
+    ...(options.expansion === true ? { expansion: true } : {}),
     timeZone: zTimeZone.parse("Europe/Monaco"),
     deck: { entries: deck.map((entry) => ({ ...entry })) },
     schedule: {

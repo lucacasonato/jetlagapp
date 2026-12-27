@@ -1,4 +1,4 @@
-import type { Clock } from "@jetlag/time";
+import { type Clock, systemClock } from "@jetlag/time";
 import { AccountData, type Auth, CiAuth } from "./auth/mod.ts";
 import {
   type DeadlineSource,
@@ -230,11 +230,14 @@ export function startServer(
     },
   );
   mapsSweep?.start();
+  // The bucket server checks a signature against its own, real time. A sim
+  // clock (local and e2e runs) that has moved ahead would sign URLs from the
+  // future, which the bucket refuses, so media URLs are signed in real time.
   const s3 = config.s3 !== undefined && options.storage !== undefined
     ? new S3ObjectStorage({
       ...config.s3,
       ...(caCert === undefined ? {} : { caCert }),
-    }, clock)
+    }, config.drivers.clock === "sim" ? systemClock : clock)
     : undefined;
   // Signed web bundles for live updates (05 §1.5), in their own bucket.
   const bundleStorage = config.bundles !== undefined && options.storage

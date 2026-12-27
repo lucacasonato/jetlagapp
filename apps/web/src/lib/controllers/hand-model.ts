@@ -10,6 +10,7 @@ import {
   type CardInstance,
   handLimit,
   handOverflow,
+  openQuestion,
   type RunRecord,
   type Size,
   stationObligation,
@@ -78,6 +79,13 @@ export interface HandView {
   readonly plans: Readonly<Record<string, PlayPlan>>;
   /** The rule's clarification of a card, where the card has one. */
   readonly clarifications: Readonly<Record<string, MsgRef>>;
+  /**
+   * The Veto and Randomize cards that can be played now, from the page of the
+   * question that waits (SCR-11). Tapping Play there goes to that page.
+   */
+  readonly answerCards: readonly string[];
+  /** The question that waits for the hider's answer. */
+  readonly pendingQuestionId: string | undefined;
   /** Kept cards that cast at once (Empty Mind). TODO(SCR-13): the cast flow. */
   readonly castNow: number;
 }
@@ -179,6 +187,8 @@ export function deriveHand(
   const playability: Record<string, CardPlayability> = {};
   const plans: Record<string, PlayPlan> = {};
   const clarifications: Record<string, MsgRef> = {};
+  const answerCards: string[] = [];
+  const waiting = openQuestion(run);
 
   const blocked: MsgRef | undefined = run.phase !== "seeking"
     ? ref("game.hand.reason.notSeeking")
@@ -213,8 +223,16 @@ export function deriveHand(
       continue;
     }
     if (effect === "veto" || effect === "randomize") {
-      // TODO(SCR-10): played from the answer sheet, where the question is.
-      playability[view.id] = no("game.hand.reason.answerSheet");
+      // Played from the page of the question, where the answer is.
+      if (
+        waiting !== undefined && blocked === undefined &&
+        run.randomizePending === null
+      ) {
+        answerCards.push(view.id);
+        playability[view.id] = YES;
+      } else {
+        playability[view.id] = no("game.hand.reason.answerSheet");
+      }
       continue;
     }
     if (effect === "timeTrap") {
@@ -331,6 +349,8 @@ export function deriveHand(
     playability,
     plans,
     clarifications,
+    answerCards,
+    pendingQuestionId: waiting?.id,
     castNow: deck.castNow.length,
   };
 }

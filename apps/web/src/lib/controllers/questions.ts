@@ -738,7 +738,7 @@ function layerOf(def: QuestionDef): MapLayerId | undefined {
   return spec !== undefined && "layer" in spec ? spec.layer : undefined;
 }
 
-function placeNameOf(
+export function placeNameOf(
   pack: MapPack | undefined,
   def: QuestionDef,
   featureId: string,

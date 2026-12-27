@@ -84,6 +84,8 @@ export async function seedGame(
     emails?: readonly [string, string];
     /** How many players in all. Default two. */
     players?: number;
+    /** The room plays with the expansion. */
+    expansion?: boolean;
   } = {},
 ): Promise<
   SeededGame & {
@@ -119,6 +121,7 @@ export async function seedGame(
     ...Object.entries(options.deck ?? {}).flatMap((
       [defId, count],
     ) => ["--deck", `${defId}:${count}`]),
+    ...(options.expansion === true ? ["--expansion", "1"] : []),
   ], { cwd: ROOT, maxBuffer: 10_000_000 });
   const line = stdout.trim().split("\n").at(-1) ?? "";
   const seeded = JSON.parse(line) as SeededGame & { failures: unknown[] };
@@ -329,6 +332,13 @@ export const SEEKERS: Position = {
 /** Where the hider's team answers from: a few hundred metres from `SEEKERS`. */
 const HIDER_AT = { lat: 43.7384, lon: 7.4246, accuracyM: 10 };
 
+/** The same place, as a browser position for the hider's device. */
+export const HIDER: Position = {
+  latitude: HIDER_AT.lat,
+  longitude: HIDER_AT.lon,
+  accuracy: HIDER_AT.accuracyM,
+};
+
 /**
  * Plays a game up to seeking: both sides open the game, the hider starts the
  * hiding period and declares a station, and the period ends. A `position`
@@ -336,15 +346,34 @@ const HIDER_AT = { lat: 43.7384, lon: 7.4246, accuracyM: 10 };
  */
 export async function playUntilSeeking(
   browser: Browser,
-  options: { position?: Position; look?: DeviceLook; players?: number } = {},
+  options: {
+    position?: Position;
+    /** Where the hider's device is. Without it the hider's browser has none. */
+    hiderPosition?: Position;
+    look?: DeviceLook;
+    /** How many players in all. Default two. */
+    players?: number;
+    game?: Parameters<typeof seedGame>[0];
+    /**
+     * Open both pages again once the hiding period is over. A page's idea of
+     * the server's time trails the sim clock after it jumps by minutes, and an
+     * answer's fix must be newer than the question: a spec that answers asks
+     * for the pages to take the time again.
+     */
+    reload?: boolean;
+  } = {},
 ) {
   const clock = new SimClockClient(e2eEnv().apiUrl);
   // The sign-in routes are rate limited on the sim clock.
   await clock.advance("PT2M");
-  const game = await seedGame(
-    options.players === undefined ? {} : { players: options.players },
-  );
+  const game = await seedGame({
+    ...(options.players === undefined ? {} : { players: options.players }),
+    ...options.game,
+  });
   const hider = await openGame(browser, game.hider.email, game.gameId, {
+    ...(options.hiderPosition === undefined
+      ? {}
+      : { position: options.hiderPosition }),
     ...(options.look === undefined ? {} : { look: options.look }),
   });
   const seeker = await openGame(
@@ -361,7 +390,11 @@ export async function playUntilSeeking(
   }).toPass();
   await hider.getByTestId("declare-station").getByRole("button").click();
   await expect(hider.getByTestId("declared-station")).toBeVisible();
-  await clock.advance("PT30M");
+  if (options.reload === true) {
+    await moveClock(clock, "PT30M", [hider, seeker]);
+  } else {
+    await clock.advance("PT30M");
+  }
   await expect(seeker.getByTestId("seeking-panel")).toBeVisible();
   return { game, hider, seeker, clock };
 }
@@ -563,4 +596,96 @@ export async function seekingTable(
     ask: (index) =>
       askAndAnswer(seekerApi, hiderApi, game.gameId, clock, RADARS[index]!),
   };
+}
+
+/** Opens the Questions tab of a seeker. */
+export async function openQuestions(seeker: Page): Promise<void> {
+  await seeker.getByRole("navigation").getByRole("button", {
+    name: /questions/i,
+  }).click();
+  await expect(seeker.getByTestId("questions-tab")).toBeVisible();
+}
+
+/**
+ * A seeker asks the first question of a category from the catalog, as a
+ * player does, from the position of their browser.
+ */
+export async function askFromCatalog(
+  seeker: Page,
+  category: "radar" | "matching" | "measuring" | "thermometer" | "photo",
+): Promise<void> {
+  await openQuestions(seeker);
+  await showTab(seeker, /^ask$/i);
+  const catalog = seeker.getByTestId("question-catalog");
+  await catalog.getByRole("button", { name: new RegExp(category, "i") })
+    .first().click();
+  await catalog.locator(`li[data-category=${category}]`).first().getByRole(
+    "button",
+    { name: /^ask$/i },
+  ).click();
+  const sheet = seeker.getByTestId("ask-sheet");
+  await expect(sheet).toHaveAttribute("data-state", "valid");
+  await sheet.getByRole("button", { name: /^ask$/i }).click();
+  await expect(seeker.getByTestId("ask-sheet")).toBeHidden();
+}
+
+/** The id of the newest question the account's streams hold. */
+export async function lastQuestionId(
+  session: Session,
+  gameId: string,
+): Promise<string> {
+  const view = await gameView(session, gameId);
+  const asked = view.streams.flatMap((s) => s.items).filter((item) =>
+    item.type === "QuestionAsked"
+  ).at(-1);
+  if (asked === undefined) throw new Error("no question was asked");
+  return String(asked.data["questionId"]);
+}
+
+/** A card of the hider team's hand. */
+export interface HandCard {
+  id: string;
+  defId: string;
+}
+
+/** The hider team's hand: what they kept or drew, less what they spent. */
+export async function handOf(
+  session: Session,
+  gameId: string,
+): Promise<HandCard[]> {
+  const view = await gameView(session, gameId);
+  const known = new Map<string, HandCard>();
+  const hand = new Set<string>();
+  const cards = (value: unknown) => (value ?? []) as HandCard[];
+  const ids = (value: unknown) => ((value ?? []) as unknown[]).map(String);
+  for (const item of view.streams.flatMap((s) => s.items)) {
+    const data = item.data;
+    if (item.type === "DrawOfferCreated") {
+      for (const card of cards(data["revealed"])) known.set(card.id, card);
+    } else if (item.type === "DrawOfferResolved") {
+      for (const id of ids(data["kept"])) hand.add(id);
+    } else if (item.type === "CardsDrawnDirect") {
+      for (const card of cards(data["cards"])) {
+        known.set(card.id, card);
+        hand.add(card.id);
+      }
+    } else if (item.type === "CardsDiscarded") {
+      for (const id of ids(data["cardIds"])) hand.delete(id);
+    } else if (item.type === "CurseCast") {
+      hand.delete(String(data["cardId"]));
+    }
+  }
+  return [...hand].flatMap((id) => known.get(id) ?? []);
+}
+
+/** The hider opens the pending question from the active strip. */
+export async function openQuestionPage(hider: Page): Promise<void> {
+  const item = hider.locator("li[data-kind=question]").getByRole("button")
+    .first();
+  // A question's own page has no strip: leave it for the screen before.
+  if (await hider.getByTestId("question-detail").isVisible()) {
+    await hider.goBack();
+  }
+  await item.click();
+  await expect(hider.getByTestId("question-detail")).toBeVisible();
 }

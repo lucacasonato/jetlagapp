@@ -23,6 +23,14 @@ export async function keepDraw(page: Page, named?: RegExp): Promise<void> {
   await expect(picker).toBeVisible();
   const confirm = picker.getByRole("button", { name: /^keep cards?$/i });
   const choices = picker.locator("button[aria-pressed]");
+  // The cards mount a moment after the sheet: counting them at once on a busy
+  // machine finds none and skips the pick. The sheet is ready when the cards
+  // are there to choose from, or when nothing is left to choose.
+  await expect(async () => {
+    expect(
+      await choices.count() > 0 || await confirm.isEnabled(),
+    ).toBe(true);
+  }).toPass();
   if (await choices.count() > 0) {
     await pick(
       named === undefined

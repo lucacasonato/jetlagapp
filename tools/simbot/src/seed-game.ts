@@ -7,14 +7,16 @@
 //   deno run --allow-net --allow-read --allow-write --allow-env \
 //     tools/simbot/src/seed-game.ts --api <url> --mailpit <url> --data <dir> \
 //     --blobs <dir> --ca <rootCA.pem> --email a@x --email b@x \
-//     [--deck <defId>:<count>]...
+//     [--deck <defId>:<count>]... [--expansion 1]
 //
 // `--deck` sets the room's deck (repeat it per card), so a browser suite knows
 // which cards the hider can draw. Without it the room has the bots' four curses.
 //
 // It prints one JSON line: the game, the order teams hide in, and which team
 // each email is on.
+import { systemClock } from "@jetlag/time";
 import { DatabaseSync } from "node:sqlite";
+import { insertEntitlement } from "../../../server/src/auth/entitlements.ts";
 import { Bot, type Failure } from "./bot.ts";
 import { openLobby } from "./lobby.ts";
 import { connectLocal, trusting } from "./stack.ts";
@@ -71,6 +73,16 @@ const { mapVersionId } = await stack.provision(bots.map((bot) => bot.userId));
       bots[0]!.userId,
       `map_${mapVersionId}`,
     );
+    // The host of an expansion game owns the expansion.
+    if (args.has("expansion")) {
+      insertEntitlement(
+        db,
+        bots[0]!.userId,
+        "exp1",
+        "admin",
+        systemClock.now(),
+      );
+    }
   } finally {
     db.close();
   }
@@ -82,9 +94,12 @@ const deck = (args.get("deck") ?? []).map((entry) => {
   }
   return { defId, count: Number(count) };
 });
-const lobby = deck.length === 0
-  ? await openLobby(bots, mapVersionId)
-  : await openLobby(bots, mapVersionId, deck);
+const lobby = await openLobby(
+  bots,
+  mapVersionId,
+  deck.length === 0 ? undefined : deck,
+  args.has("expansion") ? { expansion: true } : {},
+);
 
 console.log(JSON.stringify({
   gameId: lobby.gameId,

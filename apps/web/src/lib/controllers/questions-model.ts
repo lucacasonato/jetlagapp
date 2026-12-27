@@ -328,7 +328,10 @@ export function seekerView(
     state,
     repetition: record.repetition,
     cost: costOf(record.category),
-    askedBy: userText(context.nameOf(record.askedBy)),
+    // A player without a name is not named.
+    ...(context.nameOf(record.askedBy) === ""
+      ? {}
+      : { askedBy: userText(context.nameOf(record.askedBy)) }),
     askedAt: record.askedAt,
     pins,
     ...(open

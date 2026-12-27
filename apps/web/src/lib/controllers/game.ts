@@ -326,6 +326,11 @@ export class GameController {
     return this.#store?.outbox.get(requestId);
   }
 
+  /** "Retry now": sends what waits in the outbox without waiting for the backoff. */
+  retryNow(): void {
+    this.#store?.outbox.flush();
+  }
+
   /** Cancels an intent that was not delivered, or drops a rejected one. */
   async cancel(requestId: string): Promise<void> {
     const outbox = this.#store?.outbox;
