@@ -29,7 +29,7 @@ import { mediaRoutes } from "./media.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
 import { emailRoutes, passkeyRoutes, stepUpRoutes } from "./auth.ts";
-import { adminAuthRoutes } from "./admin-auth.ts";
+import { adminAuthRoutes, adminStatusRoute } from "./admin-auth.ts";
 import { adminAppRoutes, adminDeployRoutes } from "./admin-release.ts";
 import {
   adminUnlockRoutes,
@@ -237,6 +237,7 @@ export const contract = defineContract({
   },
   me: {
     entitlements: entitlementRoutes,
+    admin: adminStatusRoute,
     get: route({
       method: "GET",
       path: "/v1/me",

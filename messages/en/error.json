@@ -101,5 +101,7 @@
   "error.web.notFound.body": "This link does not lead to a screen.",
   "error.web.screen.title": "This screen failed",
   "error.web.screen.body": "It was reported. Go back, or try again.",
-  "error.web.unknown.body": "Something went wrong. Try again."
+  "error.web.unknown.body": "Something went wrong. Try again.",
+  "error.auth.device_code_invalid": "No CLI is waiting for this code. Check the letters, or run login again.",
+  "error.auth.device_expired": "This code has expired. Run login again for a new one."
 }

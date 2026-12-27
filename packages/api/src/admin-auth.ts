@@ -34,6 +34,23 @@ export const zCiToken = z.object({
 });
 export type CiToken = z.infer<typeof zCiToken>;
 
+/**
+ * Whether the signed-in user is an active admin, so a client knows to offer
+ * the screen that approves a code of the admin CLI. The server checks the role
+ * again on every admin action.
+ */
+export const zAdminStatus = z.object({ admin: z.boolean() });
+export type AdminStatus = z.infer<typeof zAdminStatus>;
+
+export const adminStatusRoute = route({
+  method: "GET",
+  path: "/v1/me/admin",
+  summary: "Whether the signed-in user is an admin",
+  tags: ["me"],
+  policy: { kind: "user", verified: true },
+  output: zAdminStatus,
+});
+
 export const adminAuthRoutes = {
   deviceStart: route({
     method: "POST",

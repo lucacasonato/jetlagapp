@@ -48,6 +48,7 @@
     profileUnlocks: "unlocks",
     profilePreferences: "preferences",
     profileAbout: "about",
+    profileAdmin: "admin",
   };
   const selected = $derived(SECTIONS[screenForRoute(page.route.id)?.id ?? ""]);
 </script>

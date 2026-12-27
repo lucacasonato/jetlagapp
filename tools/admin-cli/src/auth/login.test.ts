@@ -87,6 +87,8 @@ Deno.test("login shows the code, polls at the interval, keeps the token and prin
   // 5 s, then 5 s, then slowed down by 5 s for the rest.
   assertEquals(t.sleeps, [5000, 5000, 10000, 10000]);
   assert(t.out.some((l) => l.trim() === "BCDF-GHJK"));
+  // It names the screen that approves it.
+  assertMatch(t.out.join("\n"), /Profile > Admin sign-in \(\/profile\/admin\)/);
   assertMatch(t.out.join("\n"), /signed in with scopes unlock, deploy/);
   assertMatch(t.out.join("\n"), /OS keychain/);
   assertEquals(t.saved.get(URL_), {
