@@ -1,6 +1,6 @@
 // The proof-of-work search, in a module Web Worker (SEC-02). It gets
 // `{ challenge, bits }` and answers `{ answer }`.
-import { solvePow } from "@jetlag/api";
+import { solvePow } from "@jetlag/api/pow";
 import type { PowWorkerReply, PowWorkerRequest } from "./email-proof.ts";
 
 const scope = self as unknown as {
