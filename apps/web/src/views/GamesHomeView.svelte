@@ -16,6 +16,7 @@
     Card,
     Disclosure,
     EmptyState,
+    ErrorState,
     FAB,
     Heading,
     List,
@@ -50,15 +51,18 @@
     onCreate: () => void;
     onJoin: () => void;
     onUnlock: () => void;
+    onRetry: () => void;
   }
 
-  const { view, facts, onOpen, onCreate, onJoin, onUnlock }: Props = $props();
+  const { view, facts, onOpen, onCreate, onJoin, onUnlock, onRetry }: Props = $props();
 
   const look = useLook();
   const empty = $derived(
     view.live.length + view.upcoming.length + view.past.length === 0,
   );
-  const create = $derived(view.canCreate ? onCreate : onUnlock);
+  const create = $derived(view.create === "open" ? onCreate : onUnlock);
+  const locked = $derived(view.create === "locked");
+  const hidden = $derived(view.create === "hidden");
 </script>
 
 {#snippet hero(card: LiveCard, game: LiveFacts | undefined)}
@@ -176,31 +180,45 @@
       onPress={onJoin}
     />
   </span>
-  <span class="slot" data-kind="create" data-testid={`create-room-${where}`}>
-    <Button
-      label={{ key: "games.home.create" }}
-      icon={view.canCreate ? undefined : "ui.lock"}
-      variant={view.canCreate ? "primary" : "secondary"}
-      onPress={create}
-    />
-  </span>
+  {#if !hidden}
+    <span class="slot" data-kind="create" data-testid={`create-room-${where}`}>
+      <Button
+        label={{ key: "games.home.create" }}
+        icon={locked ? "ui.lock" : undefined}
+        variant={locked ? "secondary" : "primary"}
+        onPress={create}
+      />
+    </span>
+  {/if}
 {/snippet}
 
 <div class="home" data-testid="games-home" data-look={look.value} data-empty={empty || undefined}>
   <div class="page">
-    {#if empty}
+    {#if view.failed === true}
+      <div class="head" data-testid="games-actions">
+        <span class="head-title"><Heading msg={{ key: "games.home.title" }} level={2} /></span>
+        <span class="head-actions">{@render actions("head")}</span>
+      </div>
+      <div data-testid="games-failed">
+        <ErrorState
+          title={{ key: "games.home.errorTitle" }}
+          body={{ key: "games.home.errorBody" }}
+          {onRetry}
+        />
+      </div>
+    {:else if empty}
       <div class="empty" data-testid="games-empty">
         <EmptyState
           title={{ key: "games.home.emptyTitle" }}
-          body={{ key: view.canCreate ? "games.home.emptyBody" : "games.home.emptyLockedBody" }}
-          action={view.canCreate
+          body={{ key: view.create === "open" ? "games.home.emptyBody" : "games.home.emptyLockedBody" }}
+          action={view.create === "open"
           ? { label: { key: "games.home.create" }, onPress: onCreate, variant: "primary" }
           : { label: { key: "games.home.join" }, onPress: onJoin, variant: "primary" }}
         />
         <div class="below" data-testid="empty-actions">
-          {#if view.canCreate}
+          {#if view.create === "open"}
             <Button label={{ key: "games.home.join" }} variant="secondary" onPress={onJoin} />
-          {:else}
+          {:else if locked}
             <Button label={{ key: "games.home.unlockLink" }} variant="tertiary" onPress={onUnlock} />
           {/if}
         </div>
@@ -241,12 +259,12 @@
     {/if}
   </div>
 
-  {#if !empty}
+  {#if !empty || view.failed === true}
     <div class="bar" data-testid="games-bar">
-      {#if look.value === "android"}
+      {#if look.value === "android" && !hidden}
         <div class="fab">
           <FAB
-            icon={view.canCreate ? "ui.add" : "ui.lock"}
+            icon={locked ? "ui.lock" : "ui.add"}
             label={{ key: "games.home.create" }}
             extended
             onPress={create}

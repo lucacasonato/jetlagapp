@@ -9,12 +9,11 @@
   import { goto } from "$app/navigation";
   import { Skeleton, Stack } from "@jetlag/ui";
   import { onMount } from "svelte";
-  import ErrorFrame from "../views/ErrorFrame.svelte";
   import GamesHomeView from "../views/GamesHomeView.svelte";
   import type { HomeView } from "../views/games-home.ts";
   import { getAppContext } from "./context.ts";
   import { GameController } from "./controllers/game.ts";
-  import { homeViewOf, loadHome } from "./controllers/games-home.ts";
+  import { createGateOf, homeViewOf, loadHome } from "./controllers/games-home.ts";
   import { LiveGames } from "./controllers/live-games.ts";
   import { roomCache } from "./controllers/room-cache.ts";
   import Screen from "./Screen.svelte";
@@ -24,7 +23,6 @@
 
   type State =
     | { readonly kind: "loading" }
-    | { readonly kind: "error" }
     | { readonly kind: "ready"; readonly view: HomeView };
 
   let shown = $state.raw<State>({ kind: "loading" });
@@ -53,17 +51,35 @@
     if (loading) return;
     loading = true;
     try {
-      const view = homeViewOf(await loadHome(app.http.api), {
+      // The rooms and the unlocks are read together. A failed read of the
+      // unlocks keeps what the device has; with nothing kept, creating is
+      // neither offered nor locked.
+      const [rooms] = await Promise.allSettled([
+        loadHome(app.http.api),
+        app.unlocks.refresh(),
+      ]);
+      const create = createGateOf(app.unlocks.state());
+      if (rooms.status === "rejected") {
+        console.error(rooms.reason);
+        // A list that is already on screen stays: it is out of date, not
+        // gone. Otherwise the page says the games did not load, and still
+        // offers what the unlocks allow.
+        if (shown.kind !== "ready") {
+          shown = {
+            kind: "ready",
+            view: { live: [], upcoming: [], past: [], create, failed: true },
+          };
+        }
+        return;
+      }
+      const view = homeViewOf(rooms.value, {
+        create,
         locale: app.locale,
         now: app.http.serverClock.now(),
         zone: Temporal.Now.timeZoneId(),
       });
       shown = { kind: "ready", view };
       live.follow(view.live.map((card) => card.id));
-    } catch (error) {
-      console.error(error);
-      // A list that is already on screen stays: it is out of date, not gone.
-      if (shown.kind !== "ready") shown = { kind: "error" };
     } finally {
       loading = false;
     }
@@ -91,11 +107,6 @@
       onCreate={() => void goto("/rooms/new")}
       onJoin={() => void goto("/join")}
       onUnlock={() => void goto("/unlock")}
-    />
-  {:else if shown.kind === "error"}
-    <ErrorFrame
-      title={ref("games.home.errorTitle")}
-      body={ref("games.home.errorBody")}
       onRetry={() => void load()}
     />
   {:else}

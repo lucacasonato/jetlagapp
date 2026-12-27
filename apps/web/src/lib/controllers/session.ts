@@ -14,6 +14,7 @@
 import type { JetlagBridge } from "@jetlag/bridge";
 import {
   type HttpClient,
+  isApiProblem,
   memoryTokenStore,
   secureTokenStore,
   type TokenStore,
@@ -43,23 +44,26 @@ export interface RestoreOptions {
 
 /**
  * Gets the session back before the first request. It never throws: with no
- * session, or no server, the app starts with what it has.
+ * session, or no server, the app starts with what it has. Returns `true` when
+ * the web cookie could not be tried because the api could not be reached, so it
+ * is not known whether there is a session; an answer of any kind, even a
+ * refusal, is `false`.
  */
 export async function restoreSession(
   http: Pick<HttpClient, "auth" | "api">,
   options: RestoreOptions,
-): Promise<void> {
+): Promise<boolean> {
   const timeoutMs = options.timeoutMs ?? RESTORE_TIMEOUT_MS;
   if (options.stored) {
-    if ((await http.auth.state()).kind !== "signed_in") return;
+    if ((await http.auth.state()).kind !== "signed_in") return false;
     // A fresh token is returned at once. An expired one is refreshed; if the
     // server is out of reach the session stays and the refresh is tried again
     // on the first call. The refresh keeps running after the timeout, and
     // whoever needs a token next waits for it.
     await race(http.auth.accessToken(), timeoutMs).catch(() => {});
-    return;
+    return false;
   }
-  if ((await http.auth.state()).kind === "signed_in") return;
+  if ((await http.auth.state()).kind === "signed_in") return false;
   try {
     const wire = await http.api.auth.refresh({}, {
       context: {
@@ -70,9 +74,11 @@ export async function restoreSession(
       signal: AbortSignal.timeout(timeoutMs),
     });
     await http.auth.adopt(wire);
-  } catch {
+  } catch (error) {
     // No cookie, an expired session or no connection: signed out for now.
+    return !isApiProblem(error);
   }
+  return false;
 }
 
 async function race<T>(work: Promise<T>, ms: number): Promise<T | void> {

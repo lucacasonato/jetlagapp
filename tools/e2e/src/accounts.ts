@@ -328,6 +328,16 @@ export function grantProducts(
   }
 }
 
+/** Takes the copies of the game away from an account. */
+export function revokeProducts(userId: string): void {
+  const db = openDatabase();
+  try {
+    db.prepare(`DELETE FROM entitlements WHERE user_id = ?`).run(userId);
+  } finally {
+    db.close();
+  }
+}
+
 export interface MapSeed {
   id: string;
   title: string;

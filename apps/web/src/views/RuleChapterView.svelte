@@ -19,6 +19,7 @@
     Menu,
     type MenuEntry,
     RulesSnippet,
+    Skeleton,
     Stack,
   } from "@jetlag/ui";
   import type { ArticleRow, Need, RuleSize, RuleUnits } from "./rules.ts";
@@ -27,6 +28,13 @@
     articles: readonly ArticleRow[];
     /** Set when the reader may not read the chapter yet. */
     locked?: Need | undefined;
+    /**
+     * Set while it is not known whether the reader may read it: `loading`
+     * draws a placeholder, `offline` says to connect. Neither draws a lock or
+     * the text.
+     */
+    waiting?: "loading" | "offline" | undefined;
+    onRetry?: (() => void) | undefined;
     units: RuleUnits;
     size: RuleSize;
     onUnits: (value: RuleUnits) => void;
@@ -34,7 +42,7 @@
     onUnlock: (need: Need) => void;
   }
 
-  const { articles, locked, units, size, onUnits, onSize, onUnlock }: Props = $props();
+  const { articles, locked, waiting, onRetry, units, size, onUnits, onSize, onUnlock }: Props = $props();
 
   const SIZE_LABELS: Record<RuleSize, string> = {
     all: "rules.chapter.allSizes",
@@ -95,6 +103,7 @@
 
 <div class="chapter" data-testid="rule-chapter-page" data-locked={locked !== undefined || undefined}>
   <div class="page">
+    {#if waiting === undefined}
     <div class="toc" data-testid="rule-contents">
       <div class="wide-only">
         <Stack gap="200">
@@ -108,9 +117,22 @@
         </Disclosure>
       </div>
     </div>
+    {/if}
 
     <div class="main">
-      {#if locked !== undefined}
+      {#if waiting === "loading"}
+        <div data-testid="rule-loading">
+          <Skeleton shape="text" lines={6} label={{ key: "common.state.loading" }} />
+        </div>
+      {:else if waiting === "offline"}
+        <div data-testid="rule-offline">
+          <EmptyState
+            title={{ key: "rules.chapter.offlineTitle" }}
+            body={{ key: "rules.chapter.offlineBody" }}
+            action={onRetry === undefined ? undefined : { label: { key: "common.action.retry" }, onPress: onRetry, variant: "secondary" }}
+          />
+        </div>
+      {:else if locked !== undefined}
         <div data-testid="rule-locked">
           <EmptyState
             variant="locked"

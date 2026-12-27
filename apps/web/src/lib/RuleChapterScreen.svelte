@@ -15,9 +15,9 @@
     articleTitles,
     chapterView,
     findChapter,
-    lockOf,
+    needOf,
   } from "./controllers/rules.ts";
-  import { NOTHING, type Unlocks, unlocksOrNothing } from "./controllers/unlocks.ts";
+  import { gateOf, type UnlockState } from "./controllers/unlocks.ts";
   import Screen from "./Screen.svelte";
   import { ref } from "./screens.ts";
 
@@ -40,16 +40,21 @@
     return url;
   };
 
-  let unlocks = $state.raw<Unlocks>(NOTHING);
+  // svelte-ignore state_referenced_locally
+  let unlocks = $state.raw<UnlockState>(app.unlocks.state());
   let units = $state<RuleUnits>("metric");
   let size = $state<RuleSize>("all");
 
   const chapter = $derived(findChapter(slug));
-  const locked = $derived(
-    chapter === undefined ? undefined : lockOf(chapter, unlocks),
+  const gate = $derived(
+    gateOf(chapter === undefined ? undefined : needOf(chapter.access), unlocks),
+  );
+  const locked = $derived(gate.kind === "locked" ? gate.need : undefined);
+  const waiting = $derived(
+    gate.kind === "loading" || gate.kind === "offline" ? gate.kind : undefined,
   );
   const view = $derived(
-    chapter === undefined || locked !== undefined
+    chapter === undefined || gate.kind !== "open"
       ? undefined
       : chapterView(chapter, {
         size: size === "all" ? undefined : size,
@@ -65,15 +70,22 @@
       : articleTitles(chapter).map((article) => ({ ...article, blocks: [] })),
   );
 
+  function load(): void {
+    unlocks = app.unlocks.state();
+    void app.unlocks.refresh();
+  }
+
   onMount(() => {
+    const stop = app.unlocks.onChange(() => (unlocks = app.unlocks.state()));
+    void app.unlocks.refresh();
     void (async () => {
-      unlocks = await unlocksOrNothing(app);
       // The units of the account, when there is one.
       if ((await app.http.auth.state()).kind !== "signed_in") return;
       await app.account.profile().then((profile) => {
         units = profile.defaultUnits;
       }).catch(() => {});
     })();
+    return stop;
   });
 </script>
 
@@ -92,6 +104,8 @@
     <RuleChapterView
       {articles}
       {locked}
+      {waiting}
+      onRetry={load}
       {units}
       {size}
       onUnits={(value) => (units = value)}

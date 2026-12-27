@@ -269,7 +269,19 @@ describe("restoreSession on the web", () => {
   it("starts signed out without a cookie", async () => {
     const { bridge } = shell(false);
     const http = client(bridge, server(() => refused()).fetch);
-    await restoreSession(http, { stored: false, local, random });
+    expect(await restoreSession(http, { stored: false, local, random }))
+      .toBe(false);
+    expect((await http.auth.state()).kind).toBe("signed_out");
+  });
+
+  it("says when the api could not be reached", async () => {
+    const { bridge } = shell(false);
+    const http = client(
+      bridge,
+      server(() => Promise.reject(new TypeError("offline"))).fetch,
+    );
+    expect(await restoreSession(http, { stored: false, local, random }))
+      .toBe(true);
     expect((await http.auth.state()).kind).toBe("signed_out");
   });
 });

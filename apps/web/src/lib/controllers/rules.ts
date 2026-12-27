@@ -58,7 +58,7 @@ export interface ChapterView {
 }
 
 /** What a chapter needs before the player may read it outside a game. */
-function needOf(access: ChapterAccess): Need | undefined {
+export function needOf(access: ChapterAccess): Need | undefined {
   switch (access) {
     case "open":
       return undefined;
@@ -80,9 +80,10 @@ export function findChapter(id: string): Chapter | undefined {
 }
 
 /** Every chapter in the rulebook's order, with whether the player may read it. */
-export function chapterItems(unlocks: Unlocks): ChapterItem[] {
+export function chapterItems(unlocks: Unlocks | undefined): ChapterItem[] {
   return FILE.chapters.map((chapter) => {
-    const locked = lockOf(chapter, unlocks);
+    // Until the unlocks are known, no chapter is marked either way.
+    const locked = unlocks === undefined ? undefined : lockOf(chapter, unlocks);
     return {
       id: chapter.id,
       title: msg(chapter.title),

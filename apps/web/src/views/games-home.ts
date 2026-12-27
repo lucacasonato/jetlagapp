@@ -66,6 +66,12 @@ export interface HomeView {
   readonly live: readonly LiveCard[];
   readonly upcoming: readonly HomeRow[];
   readonly past: readonly HomeRow[];
-  /** The base game is unlocked: the player may create rooms. */
-  readonly canCreate: boolean;
+  /**
+   * Creating a room needs the base game: `open` when it is unlocked, `locked`
+   * when it is known not to be, `hidden` while that is not known (reading, or
+   * offline with nothing kept): the action is neither offered nor locked.
+   */
+  readonly create: "open" | "locked" | "hidden";
+  /** The rooms could not be read: say so in place of the list. */
+  readonly failed?: boolean;
 }

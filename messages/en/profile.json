@@ -46,5 +46,7 @@
   "profile.about.version": "App version",
   "profile.about.platform": "Platform",
   "profile.about.locale": "Language",
-  "profile.platform.browserOn": "{$browser} on {$os}"
+  "profile.platform.browserOn": "{$browser} on {$os}",
+  "profile.unlocks.offlineTitle": "Connect to check your unlocks",
+  "profile.unlocks.offlineBody": "They are saved on this device once the app has read them."
 }
