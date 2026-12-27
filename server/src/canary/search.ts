@@ -1,11 +1,13 @@
 // The search: every observation against every canary, with the reveal rules
 // as the only way a canary may be seen outside the hider team.
 import {
+  ANNOTATION_CANARIES,
   CANARIES,
   type Canary,
   HIDERS_OF_RUN,
   REVEAL_RULES,
   type RevealRule,
+  SEEKERS_OF_RUN,
 } from "./canaries.ts";
 import type { Observation } from "./world.ts";
 
@@ -75,6 +77,37 @@ export function findLeaks(
       for (const needle of canary.needles) {
         const at = observation.text.indexOf(needle);
         if (at < 0 || allowed(observation, canary, needle)) continue;
+        leaks.push({
+          canary: canary.id,
+          needle,
+          user: observation.user,
+          channel: observation.channel,
+          stream: observation.stream,
+          label: observation.label,
+          around: observation.text.slice(Math.max(0, at - 60), at + 80),
+        });
+      }
+    }
+  }
+  return leaks;
+}
+
+/**
+ * Seekers' annotations (SRV-22): a canary of run `r` may reach the seekers of
+ * run `r` and no one else, over any channel and at any time.
+ */
+export function findSeekerLeaks(
+  observations: readonly Observation[],
+  canaries: readonly Canary[] = ANNOTATION_CANARIES,
+  seekers: readonly (readonly string[])[] = SEEKERS_OF_RUN,
+): Leak[] {
+  const leaks: Leak[] = [];
+  for (const observation of observations) {
+    for (const canary of canaries) {
+      if (seekers[canary.run]?.includes(observation.user)) continue;
+      for (const needle of canary.needles) {
+        const at = observation.text.indexOf(needle);
+        if (at < 0) continue;
         leaks.push({
           canary: canary.id,
           needle,

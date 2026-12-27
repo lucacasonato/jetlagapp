@@ -17,6 +17,7 @@ import {
 } from "./account.ts";
 import { adminGameRoutes } from "./admin-games.ts";
 import { adminMapRoutes } from "./admin-maps.ts";
+import { annotationRoutes } from "./annotations.ts";
 import { zBundleOffer, zBundleQuery } from "./bundle.ts";
 import { defineContract, problemErrors, route } from "./contract.ts";
 import { curationRoutes } from "./curation.ts";
@@ -169,6 +170,7 @@ export const contract = defineContract({
   games: {
     ...gameRoutes,
     feed: feedRoutes,
+    annotations: annotationRoutes,
     // The HTTP side of the realtime streams (05 §4.4). Same items as `evs`.
     streamPage: route({
       method: "GET",

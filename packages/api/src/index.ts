@@ -3,6 +3,7 @@ export * from "./admin-auth.ts";
 export * from "./admin-games.ts";
 export * from "./admin-maps.ts";
 export * from "./admin-release.ts";
+export * from "./annotations.ts";
 export * from "./auth.ts";
 export * from "./bundle.ts";
 export * from "./contract.ts";

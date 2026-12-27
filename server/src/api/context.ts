@@ -7,6 +7,7 @@ import type {
 } from "@jetlag/api";
 import type { BundleService } from "../bundles/mod.ts";
 import type { Maps } from "../maps/mod.ts";
+import type { AnnotationService } from "../annotations/service.ts";
 import type { FeedService } from "../feed/service.ts";
 import type { GameApi } from "../game/api.ts";
 import type { MediaService } from "../media/service.ts";
@@ -168,6 +169,8 @@ export interface ApiServices {
   bundles?: BundleService;
   /** Feed and chat. Without it the feed routes answer 503. */
   feed?: FeedService;
+  /** Seekers' map annotations. Without it those routes answer 503. */
+  annotations?: AnnotationService;
   /** The view and the intents of a game. Without it those routes answer 503. */
   games?: GameApi;
   catchup?: StreamCatchupService;

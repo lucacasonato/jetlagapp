@@ -74,6 +74,8 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
     "/v1/games/{gameId}/feed/read",
     "/v1/games/{gameId}/intents",
     "/v1/games/{gameId}/locations",
+    "/v1/games/{gameId}/runs/{runId}/annotations",
+    "/v1/games/{gameId}/runs/{runId}/annotations/{annotationId}",
     "/v1/games/{gameId}/runs/{runId}/report",
     "/v1/games/{gameId}/streams/{stream}",
     "/v1/games/{gameId}/view",

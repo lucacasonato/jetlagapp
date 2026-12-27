@@ -493,6 +493,19 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "main",
+    table: "game_annotations",
+    rows: "retain",
+    reason: "The seekers' shared map notes of a run, with membership ids only.",
+    columns: {
+      ...keep(
+        "game_id, id, run_id, kind, shape_json, created_at, edited_at, deleted_at, rev",
+        "Drawn by the seekers together. Other players rely on them, like chat.",
+      ),
+      ...keep("created_by, updated_by", "Membership ids: " + PSEUDONYM),
+    },
+  },
+  {
+    database: "main",
     table: "schedule_index",
     rows: "retain",
     reason: "Timers of a game.",
