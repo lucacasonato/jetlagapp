@@ -261,8 +261,13 @@
             />
           {:else if stamp !== undefined}
             <Text msg={stamp} role="label" tone="secondary" />
+          {:else if isOpen && note !== undefined}
+            <Text msg={note} role="label" tone="secondary" />
           {/if}
         </span>
+        {#if onPress !== undefined}
+          <span class="chevron"><Icon name="ui.chevronRight" size="sm" /></span>
+        {/if}
       </span>
     {/snippet}
     {#if onPress !== undefined}
@@ -661,8 +666,15 @@
 
   .row-text {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: var(--wp-space-050);
+    min-inline-size: 0;
+  }
+
+  .chevron {
+    display: inline-flex;
+    color: var(--wp-sys-text-tertiary);
   }
 
   .timer {

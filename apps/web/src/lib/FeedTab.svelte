@@ -1,0 +1,140 @@
+<!--
+  The body of the Feed tab (controller, 03 §6): follows the feed controller of
+  the open game and hands what it holds to the view. The channel is the
+  route's; the composer's text, one draft for each channel, is the screen's.
+-->
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import type { MessageItem } from "@jetlag/ui";
+  import { EDIT_WINDOW } from "@jetlag/rules";
+  import { onMount } from "svelte";
+  import { getAppContext } from "./context.ts";
+  import type { FeedSnapshot } from "./controllers/feed.ts";
+  import { getGameRuntime } from "./game-runtime.ts";
+  import { fill } from "./screens.ts";
+  import FeedView from "../views/FeedView.svelte";
+  import GameStateFrame from "../views/GameStateFrame.svelte";
+
+  const { app } = getAppContext();
+  const runtime = getGameRuntime();
+  const { feed } = runtime;
+
+  let snapshot = $state.raw<FeedSnapshot>(feed.snapshot());
+  let text = $state("");
+  let shown = $state("everyone");
+  // A message rewritten keeps the draft of its channel safe meanwhile.
+  let editingId = $state<string | undefined>(undefined);
+
+  const voice = feed.voice();
+
+  onMount(() => {
+    snapshot = feed.snapshot();
+    return feed.onChange(() => {
+      snapshot = feed.snapshot();
+    });
+  });
+
+  const ready = $derived(snapshot.kind === "ready" ? snapshot : undefined);
+
+  // The route names the channel.
+  $effect(() => {
+    if (ready === undefined) return;
+    feed.selectChannel(page.params["channel"] ?? "everyone");
+  });
+
+  // Another channel has its own draft.
+  $effect(() => {
+    const channel = ready?.channel;
+    if (channel === undefined || channel === shown) return;
+    feed.setDraft(shown, text);
+    text = feed.draftOf(channel);
+    shown = channel;
+  });
+
+  $effect(() => {
+    const editing = ready?.editing;
+    if (editing !== undefined && editing.id !== editingId) {
+      feed.setDraft(shown, text);
+      editingId = editing.id;
+      text = editing.text;
+    } else if (editing === undefined && editingId !== undefined) {
+      editingId = undefined;
+      text = feed.draftOf(shown);
+    }
+  });
+
+  $effect(() => {
+    if (editingId === undefined) feed.setDraft(shown, text);
+  });
+
+  function canEdit(item: MessageItem): boolean {
+    const { content } = item;
+    if (!item.own || item.delivery !== undefined) return false;
+    if (content.kind !== "text" && content.kind !== "media") return false;
+    const age = item.at.until(app.http.serverClock.now());
+    return Temporal.Duration.compare(age, EDIT_WINDOW) < 0;
+  }
+
+  function openChannel(id: string): void {
+    void goto(
+      fill("/games/:gameId/feed/:channel?", {
+        ...page.params,
+        channel: id === "everyone" ? "" : id,
+      }),
+      { replaceState: true },
+    );
+  }
+
+  function openQuestion(id: string): void {
+    void goto(fill("/games/:gameId/questions/:questionId", {
+      ...page.params,
+      questionId: id.replace(/^question-/, ""),
+    }));
+  }
+
+  function send(options: { override: boolean }): void {
+    const value = text;
+    text = "";
+    void feed.send(value, options);
+  }
+</script>
+
+{#if ready === undefined}
+  <GameStateFrame state="loading" />
+{:else}
+  <FeedView
+    state={ready}
+    bind:text
+    {voice}
+    {canEdit}
+    onChannel={openChannel}
+    onSend={send}
+    onReact={(id, emoji) => void feed.react(id, emoji)}
+    onReply={(id) => feed.reply(id)}
+    onCopy={(id) => void feed.copy(id)}
+    onEdit={(id) => feed.startEdit(id)}
+    onDelete={(id) => void feed.remove(id)}
+    onRetry={(id) => void feed.retry(id)}
+    onFailureDetails={(id) => feed.showFailure(id)}
+    onCloseFailure={() => feed.closeFailure()}
+    onOpenMedia={(id, index) => feed.openMedia(id, index)}
+    onCloseMedia={() => feed.closeMedia()}
+    onPlay={(id) => feed.play(id)}
+    onPause={() => feed.pause()}
+    onSeek={(id, position) => feed.seek(id, position)}
+    onRate={(_id, rate) => feed.setRate(rate)}
+    onOpenLocation={() => feed.openLocation()}
+    onDirections={(id) => feed.directions(id)}
+    onOpenQuestion={openQuestion}
+    onViewedLatest={() => feed.viewedLatest()}
+    onCapture={() => void feed.capture()}
+    onPick={() => void feed.pick()}
+    onShareLocation={() => void feed.shareLocation()}
+    onRemoveAttachment={(id) => feed.removeAttachment(id)}
+    onClearReply={() => feed.clearReply()}
+    onCancelEdit={() => feed.cancelEdit()}
+    onDismissHint={() => feed.dismissVoiceHint()}
+    onDismissNotice={() => feed.dismissNotice()}
+  />
+{/if}

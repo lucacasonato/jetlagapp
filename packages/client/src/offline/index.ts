@@ -65,6 +65,14 @@ export {
   intentPayload,
 } from "./game-api.ts";
 export type { CourierTokensOptions, GameRoutes } from "./game-api.ts";
+export {
+  FEED_SEND_TYPES,
+  feedIntentSender,
+  isFeedSendType,
+  LocalFileLost,
+  withFeed,
+} from "./feed-send.ts";
+export type { FeedMedia, FeedRoutes, LocalMedia } from "./feed-send.ts";
 export { COURIER_UNDELIVERED, CourierHandoff } from "./courier.ts";
 export type {
   CourierBody,

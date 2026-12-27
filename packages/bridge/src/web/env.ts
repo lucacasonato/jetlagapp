@@ -219,6 +219,14 @@ export interface WebEnv {
 export function webEnvFromGlobal(): WebEnv {
   const g = globalThis as unknown as Record<string, unknown>;
   const perf = g["performance"] as { now(): number };
+  // A browser's global functions throw "Illegal invocation" when they are
+  // called as methods of another object, as `env.fetch(...)` does.
+  const bound = (target: Record<string, unknown>, name: string): unknown => {
+    const fn = target[name];
+    return typeof fn === "function"
+      ? (fn as (...args: unknown[]) => unknown).bind(target)
+      : fn;
+  };
   return {
     navigator: g["navigator"] as NavigatorLike,
     document: g["document"] as DocumentLike | undefined,
@@ -226,7 +234,7 @@ export function webEnvFromGlobal(): WebEnv {
     window: g["addEventListener"]
       ? (g as unknown as EventTargetLike)
       : undefined,
-    fetch: g["fetch"] as WebEnv["fetch"],
+    fetch: bound(g, "fetch") as WebEnv["fetch"],
     crypto: g["crypto"] as WebEnv["crypto"],
     Notification: g["Notification"] as WebEnv["Notification"],
     PublicKeyCredential: g[
@@ -236,13 +244,15 @@ export function webEnvFromGlobal(): WebEnv {
     MediaRecorder: g["MediaRecorder"] as WebEnv["MediaRecorder"],
     AudioContext:
       (g["AudioContext"] ?? g["webkitAudioContext"]) as WebEnv["AudioContext"],
-    createImageBitmap: g["createImageBitmap"] as WebEnv["createImageBitmap"],
+    createImageBitmap: bound(g, "createImageBitmap") as WebEnv[
+      "createImageBitmap"
+    ],
     OffscreenCanvas: g["OffscreenCanvas"] as WebEnv["OffscreenCanvas"],
-    atob: g["atob"] as WebEnv["atob"],
-    setTimeout: g["setTimeout"] as WebEnv["setTimeout"],
-    clearTimeout: g["clearTimeout"] as WebEnv["clearTimeout"],
-    setInterval: g["setInterval"] as WebEnv["setInterval"],
-    clearInterval: g["clearInterval"] as WebEnv["clearInterval"],
+    atob: bound(g, "atob") as WebEnv["atob"],
+    setTimeout: bound(g, "setTimeout") as WebEnv["setTimeout"],
+    clearTimeout: bound(g, "clearTimeout") as WebEnv["clearTimeout"],
+    setInterval: bound(g, "setInterval") as WebEnv["setInterval"],
+    clearInterval: bound(g, "clearInterval") as WebEnv["clearInterval"],
     now: () => perf.now(),
   } as WebEnv;
 }

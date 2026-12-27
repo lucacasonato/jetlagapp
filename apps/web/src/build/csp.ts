@@ -90,6 +90,8 @@ export function contentSecurityPolicy(env: CspEnv): Directives {
       "jetlag-pack:",
     ],
     "img-src": ["self", "blob:", "data:", ...buckets],
+    // Voice messages and videos play from the bucket.
+    "media-src": ["self", "blob:", ...buckets],
     "font-src": ["self"],
     "worker-src": ["self", "blob:", "jetlag-pack:"],
     "manifest-src": ["self"],

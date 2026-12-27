@@ -1,0 +1,316 @@
+// The files of messages (05 §3.4, 03 §9.6): uploads and addresses.
+//
+// A photo, video or voice message is a file on this device first (the bridge
+// has stripped its metadata and made its hash). It is committed on the server
+// with `POST /v1/media`, put into the bucket with presigned requests the
+// bridge makes (a single PUT, or parts it can resume), and completed. Only
+// then does the message name it. The outbox calls `upload` when it sends the
+// message record, so the upload retries and waits for a connection with the
+// record, and a message queued offline carries its files until it can send.
+//
+// The service also holds the short-lived addresses of files in messages: the
+// preview of a picture and the file of a picture, video or voice message.
+import type { Api, FeedMedia, LocalMedia, SendContext } from "@jetlag/client";
+import { LocalFileLost } from "@jetlag/client";
+import type { JetlagBridge, MediaFile, MultipartPlan } from "@jetlag/bridge";
+import type { UploadInfo } from "@jetlag/ui";
+
+export type MediaApi = Pick<
+  Api["media"],
+  "create" | "upload" | "complete" | "get"
+>;
+
+export type BridgeMedia = Pick<
+  JetlagBridge["media"],
+  "upload" | "uploadStatus" | "discard"
+>;
+
+export interface MediaServiceOptions {
+  api: MediaApi;
+  bridge: BridgeMedia;
+  /** The server's time, for the expiry of an address. */
+  now(): Temporal.Instant;
+  /** How often a running upload is looked at. */
+  poll?: Temporal.Duration;
+  /** Waits. A test passes a fake. */
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+/** What is known of one file on its way. */
+interface Transfer {
+  file: MediaFile;
+  mediaId?: string;
+  info: UploadInfo;
+}
+
+interface Address {
+  thumb: string | undefined;
+  download: string | undefined;
+  expiresAt: Temporal.Instant;
+}
+
+type Listener = () => void;
+
+/** Fresh addresses are asked for this long before the old ones end. */
+const EXPIRY_MARGIN = Temporal.Duration.from({ seconds: 30 });
+/** A failed address request is not repeated for this long. */
+const RETRY_AFTER = Temporal.Duration.from({ seconds: 5 });
+const MAX_RESUMES = 3;
+
+const wait = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
+  });
+
+export class MediaService implements FeedMedia {
+  readonly #o: MediaServiceOptions;
+  readonly #transfers = new Map<string, Transfer>();
+  readonly #addresses = new Map<string, Address>();
+  readonly #loading = new Map<string, Promise<void>>();
+  readonly #failedAt = new Map<string, Temporal.Instant>();
+  readonly #listeners = new Set<Listener>();
+
+  constructor(options: MediaServiceOptions) {
+    this.#o = options;
+  }
+
+  onChange(listener: Listener): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  #changed(): void {
+    for (const listener of [...this.#listeners]) listener();
+  }
+
+  // -- uploads ---------------------------------------------------------------
+
+  /** A file the bridge made on this device, before it is sent. */
+  remember(file: MediaFile): void {
+    this.#transfers.set(file.id, { file, info: { state: "waiting" } });
+  }
+
+  /** Whether the device still has the file. */
+  has(localId: string): boolean {
+    return this.#transfers.has(localId);
+  }
+
+  /** Forgets a file that will not be sent, and its copy on the device. */
+  async drop(localId: string): Promise<void> {
+    if (this.#transfers.delete(localId)) {
+      await this.#o.bridge.discard(localId).catch(() => undefined);
+    }
+  }
+
+  /** The state of a file's upload, by its local id. */
+  uploadOf(localId: string): UploadInfo | undefined {
+    return this.#transfers.get(localId)?.info;
+  }
+
+  async upload(
+    gameId: string,
+    files: readonly LocalMedia[],
+    context: SendContext,
+  ): Promise<string[]> {
+    const ids: string[] = [];
+    // One at a time: the connection that is there serves the first file best.
+    for (const file of files) {
+      ids.push(await this.#one(gameId, file, context.signal));
+    }
+    return ids;
+  }
+
+  #set(transfer: Transfer, info: UploadInfo): void {
+    transfer.info = info;
+    this.#changed();
+  }
+
+  async #one(
+    gameId: string,
+    local: LocalMedia,
+    signal: AbortSignal,
+  ): Promise<string> {
+    const transfer = this.#transfers.get(local.id);
+    if (transfer === undefined) throw new LocalFileLost();
+    const { file } = transfer;
+    try {
+      let plan: MultipartPlan;
+      if (transfer.mediaId === undefined) {
+        const made = await this.#o.api.create({
+          purpose: "chat",
+          gameId,
+          // The server knows `audio/mp4`, not `audio/mp4;codecs=mp4a.40.2`.
+          mime: (file.mime.split(";")[0] ?? file.mime).trim(),
+          bytes: file.bytes,
+          sha256: file.sha256,
+          ...(file.thumbSha256 === undefined
+            ? {}
+            : { thumbSha256: file.thumbSha256 }),
+        }, { signal });
+        transfer.mediaId = made.mediaId;
+        plan = planOf(made.mediaId, made);
+      } else {
+        plan = planOf(
+          transfer.mediaId,
+          await this.#o.api.upload({ id: transfer.mediaId }, { signal }),
+        );
+      }
+      for (let attempt = 0;; attempt++) {
+        this.#set(transfer, {
+          state: "uploading",
+          sentBytes: 0,
+          totalBytes: file.bytes,
+        });
+        await this.#o.bridge.upload(file, plan);
+        const status = await this.#await(transfer, signal);
+        if (status.state === "uploaded") {
+          this.#set(transfer, { state: "processing" });
+          await this.#o.api.complete(
+            { id: transfer.mediaId, parts: status.completedParts },
+            { signal },
+          );
+          this.#set(transfer, { state: "ready" });
+          return transfer.mediaId;
+        }
+        if (attempt + 1 >= MAX_RESUMES) {
+          throw new Error(`upload failed: ${status.problemCode ?? "unknown"}`);
+        }
+        // Fresh addresses for what the bucket still lacks.
+        plan = planOf(
+          transfer.mediaId,
+          await this.#o.api.upload({ id: transfer.mediaId }, { signal }),
+        );
+      }
+    } catch (error) {
+      if (transfer.info.state !== "ready") {
+        this.#set(transfer, { ...transfer.info, state: "paused" });
+      }
+      throw error;
+    }
+  }
+
+  async #await(
+    transfer: Transfer,
+    signal: AbortSignal,
+  ): Promise<Awaited<ReturnType<BridgeMedia["uploadStatus"]>>> {
+    const sleep = this.#o.sleep ?? wait;
+    const every =
+      (this.#o.poll ?? Temporal.Duration.from({ milliseconds: 250 }))
+        .total({ unit: "milliseconds" });
+    for (;;) {
+      const status = await this.#o.bridge.uploadStatus(transfer.mediaId!);
+      if (status.state === "uploaded" || status.state === "failed") {
+        return status;
+      }
+      if (status.state === "unknown") {
+        // The device lost the upload (the page reloaded): the file is gone too.
+        throw new LocalFileLost();
+      }
+      this.#set(transfer, {
+        state: "uploading",
+        sentBytes: status.bytesSent,
+        totalBytes: transfer.file.bytes,
+      });
+      await sleep(every, signal);
+    }
+  }
+
+  // -- addresses -------------------------------------------------------------
+
+  /** The address of a file's preview, once it is known. Asks for it if not. */
+  thumb(mediaId: string): string | undefined {
+    return this.#address(mediaId)?.thumb;
+  }
+
+  /** The address of the file itself, once it is known. Asks for it if not. */
+  download(mediaId: string): string | undefined {
+    return this.#address(mediaId)?.download;
+  }
+
+  /** Waits for the address of the file itself. `undefined` when there is none. */
+  async fetchDownload(mediaId: string): Promise<string | undefined> {
+    const known = this.#address(mediaId)?.download;
+    if (known !== undefined) return known;
+    await this.#loading.get(mediaId);
+    return this.#addresses.get(mediaId)?.download;
+  }
+
+  #address(mediaId: string): Address | undefined {
+    if (!mediaId.startsWith("med_")) return undefined;
+    const held = this.#addresses.get(mediaId);
+    const now = this.#o.now();
+    const fresh = held !== undefined &&
+      Temporal.Instant.compare(held.expiresAt.subtract(EXPIRY_MARGIN), now) > 0;
+    if (!fresh && !this.#loading.has(mediaId)) {
+      const failed = this.#failedAt.get(mediaId);
+      if (
+        failed === undefined ||
+        Temporal.Instant.compare(failed.add(RETRY_AFTER), now) <= 0
+      ) this.#load(mediaId);
+    }
+    // An address that is about to end still works while the new one loads.
+    return held;
+  }
+
+  #load(mediaId: string): void {
+    const request = this.#o.api.get({ id: mediaId }).then((view) => {
+      const ends = [view.thumb?.expiresAt, view.download?.expiresAt]
+        .filter((t) => t !== undefined)
+        .map((t) => Temporal.Instant.from(t));
+      this.#addresses.set(mediaId, {
+        thumb: view.thumb?.url,
+        download: view.download?.url,
+        expiresAt: ends.length === 0
+          ? this.#o.now().add({ minutes: 5 })
+          : ends.reduce((a, b) => Temporal.Instant.compare(a, b) < 0 ? a : b),
+      });
+      this.#failedAt.delete(mediaId);
+    }).catch(() => {
+      this.#failedAt.set(mediaId, this.#o.now());
+    }).finally(() => {
+      this.#loading.delete(mediaId);
+      this.#changed();
+    });
+    this.#loading.set(mediaId, request);
+  }
+}
+
+type Created = Awaited<ReturnType<MediaApi["create"]>>;
+type Resumed = Awaited<ReturnType<MediaApi["upload"]>>;
+
+/** The bridge's plan from either answer of the server. */
+function planOf(mediaId: string, answer: Created | Resumed): MultipartPlan {
+  const thumb = answer.thumb === null
+    ? null
+    : { url: answer.thumb.url, headers: answer.thumb.headers };
+  const upload = answer.upload;
+  if (upload.kind === "single") {
+    return {
+      mediaId,
+      thumb,
+      upload: { kind: "single", url: upload.url, headers: upload.headers },
+    };
+  }
+  const parts = "remaining" in upload ? upload.remaining : upload.parts;
+  return {
+    mediaId,
+    thumb,
+    upload: {
+      kind: "multipart",
+      uploadId: upload.uploadId,
+      partSize: upload.partSize,
+      expiresAt: upload.expiresAt as never,
+      parts: parts.map((p) => ({ n: p.n, url: p.url })),
+      ...("completed" in upload
+        ? {
+          completed: upload.completed.map((c) => ({ n: c.n, etag: c.etag })),
+        }
+        : {}),
+    },
+  };
+}

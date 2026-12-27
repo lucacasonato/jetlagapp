@@ -14,6 +14,12 @@
     and avatar are not repeated.
   - One "More actions" button holds react, reply, copy, edit and delete,
     whichever are given. The context menu key and a long press open it too.
+  - On the phone looks (iOS, Android) the button is not drawn beside every
+    bubble: a long press opens the menu and a swipe towards the end of the line
+    replies. The button stays for the keyboard and screen readers, hidden until
+    it has focus.
+  - A run of messages from one author shares one name (above the first bubble)
+    and one avatar (beside the last), and reactions hang under their bubble.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -50,6 +56,7 @@
     author,
     own = false,
     grouped = false,
+    groupedWithNext = false,
     sentAt,
     blocks,
     deleted = false,
@@ -75,10 +82,81 @@
   const look = useLook();
 
   let actionButton = $state<HTMLButtonElement>();
+  let bubbleElement = $state<HTMLElement>();
   let menuOpen = $state(false);
   let pickerOpen = $state(false);
+  /** The menu opens at the bubble on a phone and at the button elsewhere. */
+  const touchLook = $derived(look.value !== "web");
+  const anchor = $derived(touchLook ? bubbleElement : actionButton);
 
-  const entries = $derived.by((): MenuEntry[] => {
+  // Long press and swipe to reply (phone looks).
+  const HOLD = 450;
+  const SLOP = 10;
+  const REPLY_DISTANCE = 64;
+  let gesture: {
+    id: number;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout> | undefined;
+    held: boolean;
+    swiping: boolean;
+  } | undefined;
+  let pull = $state(0);
+
+  function clearTimer(): void {
+    if (gesture?.timer !== undefined) clearTimeout(gesture.timer);
+    if (gesture !== undefined) gesture.timer = undefined;
+  }
+
+  function down(event: PointerEvent): void {
+    if (!touchLook || deleted || event.button !== 0) return;
+    if ((event.target as Element).closest("button, a, [role=slider], input") !== null) return;
+    gesture = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      held: false,
+      swiping: false,
+      timer: entries.length === 0
+        ? undefined
+        : setTimeout(() => {
+          if (gesture === undefined) return;
+          gesture.held = true;
+          menuOpen = true;
+        }, HOLD),
+    };
+  }
+
+  function move(event: PointerEvent): void {
+    if (gesture === undefined || event.pointerId !== gesture.id || gesture.held) return;
+    const rtl = getComputedStyle(event.currentTarget as Element).direction === "rtl";
+    const dx = (event.clientX - gesture.x) * (rtl ? -1 : 1);
+    const dy = event.clientY - gesture.y;
+    if (Math.abs(dx) > SLOP || Math.abs(dy) > SLOP) clearTimer();
+    if (onReply === undefined) return;
+    if (!gesture.swiping && dx > SLOP && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      gesture.swiping = true;
+      (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    }
+    if (gesture.swiping) pull = Math.max(0, Math.min(dx, REPLY_DISTANCE * 1.4));
+  }
+
+  function up(event: PointerEvent): void {
+    if (gesture === undefined || event.pointerId !== gesture.id) return;
+    clearTimer();
+    const replied = gesture.swiping && pull >= REPLY_DISTANCE;
+    gesture = undefined;
+    pull = 0;
+    if (replied) onReply?.();
+  }
+
+  function cancelGesture(): void {
+    clearTimer();
+    gesture = undefined;
+    pull = 0;
+  }
+
+  const entries: MenuEntry[] = $derived.by((): MenuEntry[] => {
     if (deleted) return [];
     const list: MenuEntry[] = [];
     if (onReact !== undefined) list.push({ id: "react", label: { key: "feed.action.react" }, icon: "feed.smile" });
@@ -123,85 +201,103 @@
   class="message"
   data-own={own || undefined}
   data-grouped={grouped || undefined}
+  data-ends={!groupedWithNext || undefined}
   data-look={look.value}
   data-delivery={phase}
   data-deleted={deleted || undefined}
 >
-  {#if !own}
-    <span class="avatar">
-      {#if !grouped}
-        <Avatar name={author.name} src={author.src} size="sm" ring={author.side ?? "none"} />
-      {/if}
+  {#if !own && !grouped}
+    <span class="author" data-side={author.side}>
+      <Text msg={author.name} role="label" tone="inherit" maxLines={1} />
     </span>
   {/if}
-  <div class="column">
-    {#if !own && !grouped}
-      <span class="author" data-side={author.side}>
-        <Text msg={author.name} role="label" tone="inherit" maxLines={1} />
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="row"
+    data-touch={touchLook || undefined}
+    style:--pull="{pull}px"
+    onpointerdown={down}
+    onpointermove={move}
+    onpointerup={up}
+    onpointercancel={cancelGesture}
+  >
+    {#if !own}
+      <span class="avatar">
+        {#if !groupedWithNext}
+          <Avatar name={author.name} src={author.src} size="sm" ring={author.side ?? "none"} />
+        {/if}
       </span>
     {/if}
-    <div class="row">
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <div
-        class="bubble"
-        data-flush={flush || undefined}
-        data-waiting={waiting || undefined}
-        data-failed={phase === "failed" || undefined}
-        role="group"
-        aria-label={accessibleName}
-        oncontextmenu={contextMenu}
-      >
-        {#if replyTo !== undefined && !deleted}
-          <div class="quote">
-            {#if onJumpToReply !== undefined}
-              <Pressable onPress={onJumpToReply} radius="sm">
-                <span class="quote-face">
-                  <Text msg={replyTo.author} role="label" tone="inherit" maxLines={1} />
-                  <Text msg={replyTo.excerpt} role="footnote" tone="inherit" maxLines={2} />
-                </span>
-              </Pressable>
-            {:else}
+    {#if pull > 0}
+      <span class="reply-cue" data-ready={pull >= REPLY_DISTANCE || undefined} aria-hidden="true">
+        <Icon name="feed.reply" size="sm" />
+      </span>
+    {/if}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      bind:this={bubbleElement}
+      class="bubble"
+      data-flush={flush || undefined}
+      data-waiting={waiting || undefined}
+      data-failed={phase === "failed" || undefined}
+      role="group"
+      aria-label={accessibleName}
+      oncontextmenu={contextMenu}
+    >
+      {#if replyTo !== undefined && !deleted}
+        <div class="quote">
+          {#if onJumpToReply !== undefined}
+            <Pressable onPress={onJumpToReply} radius="sm">
               <span class="quote-face">
                 <Text msg={replyTo.author} role="label" tone="inherit" maxLines={1} />
                 <Text msg={replyTo.excerpt} role="footnote" tone="inherit" maxLines={2} />
               </span>
-            {/if}
-          </div>
-        {/if}
-        <div class="content" data-flush={flush || undefined}>
-          {#if deleted}
-            <span class="deleted">
-              <Icon name="feed.trash" size="sm" />
-              <Text msg={{ key: "feed.message.deleted" }} role="body" tone="inherit" />
+            </Pressable>
+          {:else}
+            <span class="quote-face">
+              <Text msg={replyTo.author} role="label" tone="inherit" maxLines={1} />
+              <Text msg={replyTo.excerpt} role="footnote" tone="inherit" maxLines={2} />
             </span>
-          {:else if children !== undefined}
-            {@render children()}
-          {:else if blocks !== undefined}
-            <RichText {blocks} />
           {/if}
         </div>
-        <div class="meta" data-flush={flush || undefined} data-overlay={(flush && overlayMeta) || undefined}>
-          {#if edited && !deleted}
-            <Text msg={{ key: "feed.message.edited" }} role="caption" tone="inherit" />
-          {/if}
-          <time datetime={sentAt.toString()}><Text msg={{ key: "feed.message.time", params: { at: sentAt } }} role="caption" tone="inherit" numeric /></time>
-        </div>
-      </div>
-      {#if entries.length > 0}
-        <span class="actions">
-          <IconButton
-            bind:element={actionButton}
-            icon="ui.more"
-            label={{ key: "common.action.moreActions" }}
-            onPress={() => (menuOpen = true)}
-          />
-        </span>
       {/if}
+      <div class="content" data-flush={flush || undefined}>
+        {#if deleted}
+          <span class="deleted">
+            <Icon name="feed.trash" size="sm" />
+            <Text msg={{ key: "feed.message.deleted" }} role="body" tone="inherit" />
+          </span>
+        {:else if children !== undefined}
+          {@render children()}
+        {:else if blocks !== undefined}
+          <RichText {blocks} />
+        {/if}
+      </div>
+      <div class="meta" data-flush={flush || undefined} data-overlay={(flush && overlayMeta) || undefined}>
+        {#if edited && !deleted}
+          <Text msg={{ key: "feed.message.edited" }} role="caption" tone="inherit" />
+        {/if}
+        <time datetime={sentAt.toString()}><Text msg={{ key: "feed.message.time", params: { at: sentAt } }} role="caption" tone="inherit" numeric /></time>
+      </div>
     </div>
-    {#if reactions.length > 0 && !deleted}
-      <ReactionBar {reactions} onToggle={onReact} />
+    {#if entries.length > 0}
+      <span class="actions" data-touch={touchLook || undefined}>
+        <IconButton
+          bind:element={actionButton}
+          icon="ui.more"
+          label={{ key: "common.action.moreActions" }}
+          onPress={() => (menuOpen = true)}
+        />
+      </span>
     {/if}
-    {#if delivery !== undefined && showDelivery}
+  </div>
+  {#if reactions.length > 0 && !deleted}
+    <div class="under">
+      <ReactionBar {reactions} onToggle={onReact} />
+    </div>
+  {/if}
+  {#if delivery !== undefined && showDelivery}
+    <div class="under">
       <DeliveryStatus
         state={delivery.state}
         queuedAt={delivery.queuedAt}
@@ -216,21 +312,21 @@
         onDetails={onFailureDetails}
         {now}
       />
-    {/if}
-  </div>
+    </div>
+  {/if}
 </div>
 
 {#if entries.length > 0}
   <Menu
     bind:open={menuOpen}
-    anchor={actionButton}
+    {anchor}
     label={{ key: "feed.message.actionsLabel" }}
     items={entries}
     placement="bottom-end"
     onSelect={select}
   />
   {#if onReact !== undefined}
-    <Popover bind:open={pickerOpen} anchor={actionButton} title={{ key: "feed.reaction.pickerTitle" }} placement="bottom-end">
+    <Popover bind:open={pickerOpen} {anchor} title={{ key: "feed.reaction.pickerTitle" }} placement="bottom-end">
       <ReactionPicker
         selected={ownReactions}
         onPick={(emoji) => {
@@ -243,41 +339,28 @@
 {/if}
 
 <style>
+  /* Avatar column, then the bubble's. The avatar sits beside the bubble only;
+     the name, the reactions and the delivery line stay in the bubble's column. */
   .message {
     --bubble-bg: var(--wp-sys-surface-raised);
     --bubble-fg: var(--wp-sys-text-primary);
-    display: flex;
-    gap: var(--wp-space-200);
-    align-items: flex-end;
+    --avatar-space: calc(var(--wp-size-avatar-sm) + var(--wp-space-200));
+    display: grid;
+    gap: var(--wp-space-050);
+    justify-items: start;
     min-inline-size: 0;
     max-inline-size: 100%;
   }
 
   .message[data-own] {
-    flex-direction: row-reverse;
+    justify-items: end;
     --bubble-bg: var(--wp-accent-container);
     --bubble-fg: var(--wp-on-accent-container);
-  }
-  .avatar {
-    display: inline-flex;
-    flex: none;
-    inline-size: var(--wp-size-avatar-sm);
-    align-self: flex-end;
-  }
-
-  .column {
-    display: grid;
-    gap: var(--wp-space-050);
-    min-inline-size: 0;
-    max-inline-size: min(100%, 36rem);
-  }
-
-  .message[data-own] .column {
-    justify-items: end;
   }
 
   .author {
     padding-inline: var(--wp-space-200);
+    margin-inline-start: var(--avatar-space);
     color: var(--wp-sys-text-secondary);
   }
 
@@ -289,15 +372,59 @@
     color: var(--wp-sys-role-hider-accent);
   }
 
+  .under {
+    max-inline-size: min(100%, 36rem);
+  }
+
+  .message:not([data-own]) .under {
+    margin-inline-start: var(--avatar-space);
+  }
+
+  .avatar {
+    display: inline-flex;
+    flex: none;
+    inline-size: var(--wp-size-avatar-sm);
+    margin-inline-end: var(--wp-space-200);
+    align-self: flex-end;
+  }
+
   .row {
+    position: relative;
     display: flex;
     gap: var(--wp-space-100);
     align-items: center;
     min-inline-size: 0;
+    max-inline-size: 100%;
+    transform: translateX(var(--pull, 0px));
   }
 
   .message[data-own] .row {
     flex-direction: row-reverse;
+  }
+
+  /* A phone: the page scrolls up and down, the row takes the sideways pull. */
+  .row[data-touch] {
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+  }
+
+  .row[data-touch] .bubble {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .reply-cue {
+    position: absolute;
+    inset-inline-start: calc(var(--pull, 0px) * -1 + var(--wp-space-100));
+    display: inline-flex;
+    align-items: center;
+    opacity: 0.5;
+    color: var(--wp-sys-text-secondary);
+  }
+
+  .reply-cue[data-ready] {
+    opacity: 1;
+    color: var(--wp-accent);
   }
 
   /* Text and time share the last line when they fit, and the time wraps
@@ -307,9 +434,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: var(--wp-space-050) var(--wp-space-200);
+    gap: 0 var(--wp-space-200);
     box-sizing: border-box;
     min-inline-size: 0;
+    max-inline-size: min(100%, 36rem);
     overflow: hidden;
     padding: var(--wp-space-200) var(--wp-space-300);
     border: var(--wp-border-frame-chip) solid transparent;
@@ -328,7 +456,20 @@
     border-radius: var(--wp-radius-xl);
   }
 
+  /* Inside a run the corners next to its neighbours are small. */
   .message:not([data-own]) .bubble {
+    border-start-start-radius: var(--wp-radius-xs);
+  }
+
+  .message:not([data-own])[data-ends] .bubble {
+    border-end-start-radius: var(--wp-radius-xs);
+  }
+
+  .message:not([data-own]):not([data-grouped]) .bubble {
+    border-start-start-radius: var(--wp-radius-lg);
+  }
+
+  .message:not([data-own]):not([data-ends]) .bubble {
     border-end-start-radius: var(--wp-radius-xs);
   }
 
@@ -347,6 +488,7 @@
 
   .quote {
     flex: 1 0 100%;
+    margin-block-end: var(--wp-space-100);
     border-inline-start: var(--wp-space-050) solid var(--wp-accent);
     border-radius: var(--wp-radius-xs);
     background: color-mix(in srgb, currentColor 8%, transparent);
@@ -404,8 +546,18 @@
     display: inline-flex;
   }
 
+  /* On a phone the button is for the keyboard and screen readers: out of
+     sight, in reach, and drawn when it has focus. */
+  .actions[data-touch]:not(:focus-within) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   @media (hover: hover) {
-    .actions {
+    .actions:not([data-touch]) {
       opacity: 0;
     }
 

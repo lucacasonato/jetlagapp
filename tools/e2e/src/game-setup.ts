@@ -26,6 +26,7 @@ import {
 import { SimClockClient } from "./clock.ts";
 import { e2eEnv } from "./env.ts";
 import { MailpitClient } from "./mailpit.ts";
+import { fakeMicrophone } from "./microphone.ts";
 
 const run = promisify(execFile);
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -69,17 +70,30 @@ function uuidv7(): string {
 export const newEmail = (): string => `${randomUUID()}@jetlag.test`;
 
 /**
- * Two players, one team each, and the room started. `deck` sets the cards of
- * the hider deck (`{ move: 1 }`), so a spec knows what a draw can show. Without
- * it the deck is the bots' four curses.
+/**
+ * Players on two teams (the first team has the larger half), and the room
+ * started. `deck` sets the cards of the hider deck (`{ move: 1 }`), so a spec
+ * knows what a draw can show. Without it the deck is the bots' four curses.
+ * With more than two players, `hiderMates` and `seekerMates` are the other
+ * members of each team: a team of one has no team channel.
  */
 export async function seedGame(
   options: {
     deck?: Readonly<Record<string, number>>;
-    /** The two players' addresses, if the spec made the accounts first. */
+    /** The first two players' addresses, if the spec made the accounts first. */
     emails?: readonly [string, string];
+    /** How many players in all. Default two. */
+    players?: number;
   } = {},
-): Promise<SeededGame & { hider: SeededPlayer; seeker: SeededPlayer }> {
+): Promise<
+  SeededGame & {
+    hider: SeededPlayer;
+    seeker: SeededPlayer;
+    hiderMates: SeededPlayer[];
+    seekerMates: SeededPlayer[];
+  }
+> {
+  const extra = Math.max(0, (options.players ?? 2) - 2);
   const env = e2eEnv();
   const { stdout } = await run("deno", [
     "run",
@@ -98,9 +112,10 @@ export async function seedGame(
     need("E2E_BLOB_DIR"),
     "--ca",
     need("E2E_TLS_CA"),
-    ...(options.emails ?? [newEmail(), newEmail()]).flatMap((
-      email,
-    ) => ["--email", email]),
+    ...[
+      ...(options.emails ?? [newEmail(), newEmail()]),
+      ...Array.from({ length: extra }, () => newEmail()),
+    ].flatMap((email) => ["--email", email]),
     ...Object.entries(options.deck ?? {}).flatMap((
       [defId, count],
     ) => ["--deck", `${defId}:${count}`]),
@@ -116,7 +131,15 @@ export async function seedGame(
   if (hider === undefined || seeker === undefined) {
     throw new Error("the first team to hide has no player");
   }
-  return { ...seeded, hider, seeker };
+  return {
+    ...seeded,
+    hider,
+    seeker,
+    hiderMates: seeded.players.filter((p) => p.teamId === first && p !== hider),
+    seekerMates: seeded.players.filter((p) =>
+      p.teamId !== first && p !== seeker
+    ),
+  };
 }
 
 /**
@@ -251,6 +274,8 @@ export async function openGame(
   options: {
     position?: Position;
     look?: DeviceLook;
+    /** A display name for an account that has none. */
+    name?: string;
     /** More options of the browser context, such as a viewport. */
     context?: BrowserContextOptions;
   } = {},
@@ -270,6 +295,7 @@ export async function openGame(
     }),
   });
   opened.push(context);
+  await fakeMicrophone(context);
   const page = await context.newPage();
   // What the page reports as wrong ends up in the run's log.
   page.on("console", (m) => {
@@ -281,7 +307,11 @@ export async function openGame(
     "pageerror",
     (e) => console.log(`[page ${email.slice(0, 4)}] ${e.stack}`),
   );
-  await signIn(page, email);
+  await signIn(
+    page,
+    email,
+    options.name === undefined ? {} : { name: options.name },
+  );
   await page.goto(`${env.webUrl}/games/${gameId}`);
   // The app has traded the refresh cookie for a session once the shell shows.
   // Leaving before that would abandon a rotated token.
@@ -306,12 +336,14 @@ const HIDER_AT = { lat: 43.7384, lon: 7.4246, accuracyM: 10 };
  */
 export async function playUntilSeeking(
   browser: Browser,
-  options: { position?: Position; look?: DeviceLook } = {},
+  options: { position?: Position; look?: DeviceLook; players?: number } = {},
 ) {
   const clock = new SimClockClient(e2eEnv().apiUrl);
   // The sign-in routes are rate limited on the sim clock.
   await clock.advance("PT2M");
-  const game = await seedGame();
+  const game = await seedGame(
+    options.players === undefined ? {} : { players: options.players },
+  );
   const hider = await openGame(browser, game.hider.email, game.gameId, {
     ...(options.look === undefined ? {} : { look: options.look }),
   });

@@ -6,9 +6,9 @@ export const GROUP_WINDOW = Temporal.Duration.from({ minutes: 5 });
 /** Whether `item` continues the bubble run of `previous`. */
 export function continuesGroup(
   previous: FeedItem | undefined,
-  item: FeedItem,
+  item: FeedItem | undefined,
 ): boolean {
-  if (previous === undefined) return false;
+  if (previous === undefined || item === undefined) return false;
   if (previous.type !== "message" || item.type !== "message") return false;
   if (previous.author.id !== item.author.id) return false;
   if (previous.own !== item.own) return false;

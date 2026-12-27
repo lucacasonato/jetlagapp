@@ -9,6 +9,7 @@ import {
   type GameSync,
   type IntentInput,
   type LocalStore,
+  type OutboxEvent,
   type OutboxRecord,
   type ProblemInfo,
   type RealtimeClient,
@@ -496,6 +497,26 @@ export class GameController {
     if (!Number.isFinite(seq)) return;
     this.#revealed.add(seq);
     this.#recompute();
+  }
+
+  /** "Retry now": sends what waits in the outbox without the backoff. */
+  retryNow(): void {
+    this.#store?.outbox.flush();
+  }
+
+  /** Every stream item the device holds for this game, oldest first. */
+  items(): StreamItem[] {
+    return this.#sync?.items() ?? [];
+  }
+
+  /** Reports the outbox records that were rejected, once each (`dismiss` ends it). */
+  onOutboxEvent(listener: (event: OutboxEvent) => void): () => void {
+    return this.#store?.outbox.onEvent(listener) ?? (() => {});
+  }
+
+  /** Forgets a record of this game that is settled. */
+  async dismiss(requestId: string): Promise<void> {
+    await this.#store?.outbox.dismiss(requestId);
   }
 
   /** Loads the station list once. */

@@ -8,6 +8,7 @@
 // refuses (`state_unsafe_mutation`), and the shell would fail to render.
 import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
+import type { FeedController } from "./controllers/feed.ts";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
 import { HandUi, type HandUiState } from "./hand-ui.ts";
 
@@ -15,11 +16,14 @@ export class GameRuntime {
   readonly controller: GameController;
   /** Which card sheet is open, shared by the Hand tab and the overlays. */
   readonly handUi = new HandUi();
+  /** The feed lives with the game, so a voice message plays across tabs. */
+  readonly feed: FeedController;
   readonly #follow: () => void;
   readonly #followUi: () => void;
 
-  constructor(controller: GameController) {
+  constructor(controller: GameController, feed: FeedController) {
     this.controller = controller;
+    this.feed = feed;
     this.#follow = createSubscriber((update) => controller.onChange(update));
     this.#followUi = createSubscriber((update) => this.handUi.onChange(update));
   }
@@ -37,6 +41,7 @@ export class GameRuntime {
   }
 
   dispose(): void {
+    this.feed.stop();
     this.controller.stop();
   }
 }

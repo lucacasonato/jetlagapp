@@ -9,6 +9,7 @@
   import {
     getMessagesContext,
     StackScreen,
+    type BarAction,
     type TextContent,
   } from "@jetlag/ui";
   import type { Snippet } from "svelte";
@@ -31,6 +32,13 @@
     children?: Snippet | undefined;
     /** `false`: no top bar, for a screen whose own heading is the title. */
     bar?: boolean;
+    /** Actions at the end of the top bar. */
+    trailing?: readonly BarAction[] | undefined;
+    /**
+     * `false`: a plain title on iOS even for a root screen. For a screen
+     * whose body does not scroll (a feed), where a large title never collapses.
+     */
+    large?: boolean;
     /**
      * A sign-in screen (`OnboardingFrame`). On the web look and on wide
      * windows it has no top bar: the frame shows the title and the way back.
@@ -43,6 +51,8 @@
     title: titleOverride,
     children,
     bar = true,
+    large = true,
+    trailing,
     onboarding = false,
   }: Props = $props();
 
@@ -109,8 +119,9 @@
   id={screen.id}
   {title}
   {onBack}
+  {...trailing === undefined ? {} : { trailing }}
   ghostBelow={parent !== undefined}
-  largeTitle={root && app.look !== "web"}
+  largeTitle={large && root && app.look !== "web"}
   animateEnter={!root}
   bar={bar && !ownHeader}
 >

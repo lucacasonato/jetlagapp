@@ -1,0 +1,287 @@
+<!--
+  The Feed tab (03 §6): the channel switcher, the list of messages, system
+  lines and cards, and the composer at the bottom. It fills the body of its
+  screen and the list scrolls inside, so the composer stays above the keyboard
+  (the screen's body pads for `--wp-keyboard-inset`). On a wide window the
+  column keeps a readable width. A view: props in, callbacks out (V2-17).
+-->
+<script lang="ts">
+  import {
+    Banner,
+    Composer,
+    type ComposerVoice,
+    Dialog,
+    FeedList,
+    getMessagesContext,
+    MediaViewer,
+    QuestionCard,
+    SegmentedControl,
+    type FeedActions,
+    type MessageItem,
+    type RichCardItem,
+  } from "@jetlag/ui";
+  import { ref } from "../lib/screens.ts";
+  import type { FeedViewState } from "./feed.ts";
+
+  interface Props {
+    state: FeedViewState;
+    voice: ComposerVoice | undefined;
+    /** Whether a message can still be rewritten. */
+    canEdit: (item: MessageItem) => boolean;
+    onChannel: (id: string) => void;
+    onSend: (options: { override: boolean }) => void;
+    onReact: (id: string, emoji: string) => void;
+    onReply: (id: string) => void;
+    onCopy: (id: string) => void;
+    onEdit: (id: string) => void;
+    onDelete: (id: string) => void;
+    onRetry: (id: string) => void;
+    onFailureDetails: (id: string) => void;
+    onCloseFailure: () => void;
+    onOpenMedia: (id: string, index: number) => void;
+    onCloseMedia: () => void;
+    onPlay: (id: string) => void;
+    onPause: () => void;
+    onSeek: (id: string, position: Temporal.Duration) => void;
+    onRate: (id: string, rate: 1 | 1.5 | 2) => void;
+    onOpenLocation: () => void;
+    onDirections: (id: string) => void;
+    onOpenQuestion: (id: string) => void;
+    onViewedLatest: () => void;
+    onCapture: () => void;
+    onPick: () => void;
+    onShareLocation: () => void;
+    onRemoveAttachment: (id: string) => void;
+    onClearReply: () => void;
+    onCancelEdit: () => void;
+    onDismissHint: () => void;
+    onDismissNotice: () => void;
+  }
+
+  // The composer's text. The screen keeps a draft for each channel.
+  let { text = $bindable(""), ...props }: Props & { text?: string } = $props();
+  const messages = getMessagesContext();
+
+  let list = $state<ReturnType<typeof FeedList>>();
+  let confirmDelete = $state<string | undefined>(undefined);
+  let showFailure = $state(false);
+  let viewing = $state(false);
+
+  $effect(() => {
+    showFailure = props.state.failure !== undefined;
+  });
+  $effect(() => {
+    viewing = props.state.viewer !== undefined;
+  });
+
+  const NAMES = {
+    everyone: ref("game.feed.channel.everyone"),
+    seekers: ref("game.feed.channel.seekers"),
+    team: ref("game.feed.channel.team"),
+  } as const;
+
+  const options = $derived(
+    props.state.channels.map((channel) => ({
+      value: channel.id,
+      label: channel.unread > 0
+        ? ref("game.feed.channel.withUnread", {
+          name: messages.resolve(NAMES[channel.kind]),
+          count: channel.unread,
+        })
+        : NAMES[channel.kind],
+    })),
+  );
+
+  const label = $derived(
+    NAMES[
+      props.state.channels.find((c) => c.id === props.state.channel)?.kind ??
+        "everyone"
+    ],
+  );
+
+  const actions = $derived<FeedActions>({
+    canEdit: props.canEdit,
+    onReact: props.onReact,
+    onReply: props.onReply,
+    onCopy: props.onCopy,
+    onEdit: props.onEdit,
+    onDelete: (id) => (confirmDelete = id),
+    onRetry: props.onRetry,
+    onFailureDetails: props.onFailureDetails,
+    onOpenMedia: props.onOpenMedia,
+    onPlay: props.onPlay,
+    onPause: () => props.onPause(),
+    onSeek: props.onSeek,
+    onRate: props.onRate,
+    onOpenLocation: () => props.onOpenLocation(),
+    onDirections: props.onDirections,
+    onOpenCard: props.onOpenQuestion,
+    onJump: (id) => list?.scrollToItem(id),
+  });
+
+  const attach = $derived(props.state.attachments);
+</script>
+
+{#snippet card(item: RichCardItem)}
+  {#each [props.state.questions.get(item.id)] as question (item.id)}
+    {#if question !== undefined}
+      <QuestionCard
+        {question}
+        variant="compact"
+        onPress={() => props.onOpenQuestion(item.id)}
+      />
+    {/if}
+  {/each}
+{/snippet}
+
+<div
+  class="feed"
+  data-testid="feed-tab"
+  data-channel={props.state.channel}
+  data-offline={props.state.offline || undefined}
+>
+  <div class="column">
+    {#if props.state.channels.length > 1}
+      <div class="switch" data-testid="feed-channels">
+        <SegmentedControl
+          label={ref("game.feed.channel.label")}
+          {options}
+          value={props.state.channel}
+          onChange={props.onChannel}
+        />
+      </div>
+    {/if}
+
+    {#if props.state.notice !== undefined}
+      <div class="notice" data-testid="feed-notice">
+        <Banner
+          tone="warning"
+          title={props.state.notice}
+          dismissible
+          onDismiss={props.onDismissNotice}
+        />
+      </div>
+    {/if}
+
+    <div class="list">
+      {#key props.state.channel}
+        <FeedList
+          bind:this={list}
+          items={props.state.items}
+          {actions}
+          {card}
+          label={messages.resolve(label)}
+          onViewedLatest={() => props.onViewedLatest()}
+        />
+      {/key}
+    </div>
+
+    <div class="composer" data-testid="composer">
+      <Composer
+        bind:value={text}
+        replyTo={props.state.replyTo}
+        editing={props.state.editing !== undefined}
+        softBlock={props.state.softBlock}
+        disabled={!props.state.canPost}
+        disabledReason={props.state.disabledReason}
+        offline={props.state.offline}
+        channel={label}
+        attachments={attach}
+        voice={props.voice}
+        voiceHint={props.state.voiceHint}
+        onSend={props.onSend}
+        onCapture={props.onCapture}
+        onPick={props.onPick}
+        onAttachLocation={props.state.canShareLocation
+        ? props.onShareLocation
+        : undefined}
+        onRemoveAttachment={props.onRemoveAttachment}
+        onClearReply={props.onClearReply}
+        onCancelEdit={props.onCancelEdit}
+        onDismissVoiceHint={props.onDismissHint}
+      />
+    </div>
+  </div>
+</div>
+
+<Dialog
+  open={confirmDelete !== undefined}
+  title={ref("game.feed.delete.title")}
+  body={ref("game.feed.delete.body")}
+  destructive
+  actions={[
+    { label: ref("common.action.cancel"), cancel: true, variant: "secondary" },
+    {
+      label: ref("feed.action.delete"),
+      variant: "destructive",
+      onPress: () => {
+        if (confirmDelete !== undefined) props.onDelete(confirmDelete);
+        confirmDelete = undefined;
+      },
+    },
+  ]}
+  onDismiss={() => (confirmDelete = undefined)}
+/>
+
+{#if props.state.failure !== undefined}
+  <Dialog
+    bind:open={showFailure}
+    title={ref("game.feed.failure.title")}
+    body={props.state.failure.text}
+    actions={[
+      { label: ref("common.action.close"), cancel: true, variant: "secondary" },
+    ]}
+    onDismiss={props.onCloseFailure}
+  />
+{/if}
+
+{#if props.state.viewer !== undefined}
+  <MediaViewer
+    bind:open={viewing}
+    items={props.state.viewer.items}
+    index={props.state.viewer.index}
+    onClose={props.onCloseMedia}
+  />
+{/if}
+
+<style>
+  .feed {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
+  /* A readable column on a wide window; the whole width on a phone. */
+  .column {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    inline-size: 100%;
+    max-inline-size: 48rem;
+    min-block-size: 0;
+  }
+
+  .switch {
+    flex: none;
+    padding: var(--wp-space-200) var(--wp-space-300);
+    border-block-end: var(--wp-border-frame-chip) solid var(--wp-sys-border-subtle);
+  }
+
+  .notice {
+    flex: none;
+    padding: var(--wp-space-200) var(--wp-space-300) 0;
+  }
+
+  .list {
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  .composer {
+    flex: none;
+    border-block-start: var(--wp-border-frame-chip) solid var(--wp-sys-border-subtle);
+  }
+</style>

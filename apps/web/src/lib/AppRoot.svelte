@@ -109,9 +109,42 @@
     return () => stops.forEach((stop) => stop());
   });
 
-  // TODO(SCR-07a): the number of changes waiting in the outbox. Nothing opens
-  // the outbox in the app yet.
-  const pending = 0;
+  // The changes this device has not delivered. The markers (read, played) do
+  // not count: nobody waits for them.
+  let pending = $state(0);
+  let urgent = $state(false);
+  let outboxGame = $state<string | null>(null);
+  let watching = false;
+  $effect(() => {
+    // The store belongs to a game being open (it starts the account's socket).
+    if (page.params["gameId"] === undefined || watching) return;
+    watching = true;
+    app.store().then((store) => {
+      const update = () => {
+        const waiting = store.outbox.pending().filter((r) =>
+          r.type !== "MarkChannelRead" && r.type !== "MarkVoicePlayed"
+        );
+        pending = waiting.length;
+        outboxGame = waiting[0]?.game ?? null;
+        const now = app.http.serverClock.now();
+        urgent = waiting.some((r) =>
+          r.deadline !== undefined &&
+          Temporal.Instant.compare(Temporal.Instant.from(r.deadline), now) > 0
+        );
+      };
+      update();
+      store.outbox.onChange(update);
+    }).catch(() => {
+      watching = false;
+    });
+  });
+
+  function openOutbox(): void {
+    const game = page.params["gameId"] ?? outboxGame;
+    if (game !== null && game !== undefined) {
+      void goto(`/games/${game}/outbox`);
+    }
+  }
   const showBanner = $derived(bannerShown(expected, pending));
   // No connection expected is not offline: countdowns keep their plain form.
   const online = $derived(!showBanner || bannerState(sync) === "online");
@@ -129,6 +162,8 @@
             bind:covering
             state={bannerState(sync)}
             pendingCount={pending}
+            urgentPending={urgent}
+            onOpenOutbox={pending > 0 ? openOutbox : undefined}
             retryAt={sync.kind === "server_unavailable"
               ? sync.expectedBack
               : undefined}
