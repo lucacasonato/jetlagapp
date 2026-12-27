@@ -711,6 +711,26 @@ export const themes = {
         "asserted": {
           "frame": "#5B6878"
         }
+      },
+      "team": {
+        "1": {
+          "solid": "#158F44"
+        },
+        "2": {
+          "solid": "#CC3F7E"
+        },
+        "3": {
+          "solid": "#5F72E8"
+        },
+        "4": {
+          "solid": "#8C2F39"
+        },
+        "5": {
+          "solid": "#10777C"
+        },
+        "6": {
+          "solid": "#8E2A8C"
+        }
       }
     },
     "type": {
@@ -1713,6 +1733,26 @@ export const themes = {
         "asserted": {
           "frame": "#AEB8C4"
         }
+      },
+      "team": {
+        "1": {
+          "solid": "#46A862"
+        },
+        "2": {
+          "solid": "#F0679F"
+        },
+        "3": {
+          "solid": "#9B8CF7"
+        },
+        "4": {
+          "solid": "#E07A84"
+        },
+        "5": {
+          "solid": "#1BB3BA"
+        },
+        "6": {
+          "solid": "#B853AE"
+        }
       }
     },
     "type": {
@@ -2714,6 +2754,26 @@ export const themes = {
         },
         "asserted": {
           "frame": "#5B6878"
+        }
+      },
+      "team": {
+        "1": {
+          "solid": "#0F6B31"
+        },
+        "2": {
+          "solid": "#A8245E"
+        },
+        "3": {
+          "solid": "#4E44C2"
+        },
+        "4": {
+          "solid": "#7A1F2B"
+        },
+        "5": {
+          "solid": "#0B5C60"
+        },
+        "6": {
+          "solid": "#76206F"
         }
       }
     },

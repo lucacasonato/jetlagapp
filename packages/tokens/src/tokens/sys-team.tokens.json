@@ -1,0 +1,87 @@
+{
+  "wp": {
+    "sys": {
+      "team": {
+        "1": {
+          "solid": {
+            "$type": "color",
+            "$value": "#158F44",
+            "$description": "green. Marks and swatches; 3:1 on every surface.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#46A862",
+                "sunlight": "#0F6B31"
+              }
+            }
+          }
+        },
+        "2": {
+          "solid": {
+            "$type": "color",
+            "$value": "#CC3F7E",
+            "$description": "pink. Marks and swatches; 3:1 on every surface.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#F0679F",
+                "sunlight": "#A8245E"
+              }
+            }
+          }
+        },
+        "3": {
+          "solid": {
+            "$type": "color",
+            "$value": "#5F72E8",
+            "$description": "violet. Marks and swatches; 3:1 on every surface.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#9B8CF7",
+                "sunlight": "#4E44C2"
+              }
+            }
+          }
+        },
+        "4": {
+          "solid": {
+            "$type": "color",
+            "$value": "#8C2F39",
+            "$description": "wine. Marks and swatches; 3:1 on every surface.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#E07A84",
+                "sunlight": "#7A1F2B"
+              }
+            }
+          }
+        },
+        "5": {
+          "solid": {
+            "$type": "color",
+            "$value": "#10777C",
+            "$description": "teal. Marks and swatches; 3:1 on every surface.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#1BB3BA",
+                "sunlight": "#0B5C60"
+              }
+            }
+          }
+        },
+        "6": {
+          "solid": {
+            "$type": "color",
+            "$value": "#8E2A8C",
+            "$description": "magenta. Marks and swatches; 3:1 on every surface.",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "#B853AE",
+                "sunlight": "#76206F"
+              }
+            }
+          }
+        },
+        "$description": "Team slots (04 2.2). Hue names: 1 green, 2 pink, 3 violet, 4 wine, 5 teal, 6 magenta. Chosen to stay apart from the hider orange and seeker blue and from each other under protan, deutan and tritan simulation (worst pair about 9 delta-E76 in light, normal vision 15 or more). Colour never carries a team alone: each slot also has its own mark shape and the name is always written. Graphics need 3:1."
+      }
+    }
+  }
+}

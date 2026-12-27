@@ -8,8 +8,8 @@
   seeker's or a spectator's timeline, whatever the stream held.
 
   A pause or Move window is one entry with its length, and one that has not
-  ended says so. Each entry has an icon, a name, the time of day in the game's
-  zone and the time since the run began. Event types the timeline does not
+  ended says so. Each entry has an icon, a name and one time: the time of day in
+  the game's zone. Event types the timeline does not
   show are left out.
 -->
 <script lang="ts">
@@ -97,12 +97,6 @@
             </span>
             <span class="when">
               <Text msg={{ key: "game.timeline.at", params: { at: entry.at } }} role="caption" tone="secondary" numeric />
-              <span aria-hidden="true">
-                <Text msg={{ key: "game.timeline.offset", params: { offset: entry.offset } }} role="caption" tone="secondary" numeric />
-              </span>
-              <VisuallyHidden>
-                <Text msg={{ key: "game.timeline.offsetSpoken", params: { offset: entry.offset } }} role="caption" tone="inherit" />
-              </VisuallyHidden>
             </span>
           </span>
         </li>

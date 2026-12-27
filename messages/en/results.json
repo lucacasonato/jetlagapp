@@ -76,8 +76,6 @@
   "game.timeline.revealed": "Made public at the reveal",
   "game.timeline.ongoing": "Still going",
   "game.timeline.at": "{$at :jl:datetime timeStyle=short}",
-  "game.timeline.offset": "+{$offset :jl:duration style=digital}",
-  "game.timeline.offsetSpoken": "{$offset :jl:duration style=long} into the run",
   "game.timeline.kind.hidingStarted": "Hiding period started",
   "game.timeline.kind.seekingStarted": "Seeking started",
   "game.timeline.kind.stationRevealed": "Hiding station",

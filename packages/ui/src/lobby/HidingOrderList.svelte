@@ -124,7 +124,6 @@
   .mark {
     flex: none;
     display: inline-flex;
-    color: var(--wp-accent);
   }
 
   .name {

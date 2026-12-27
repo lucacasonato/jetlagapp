@@ -36,9 +36,8 @@ export const SIZE_LONG_KEYS: Readonly<Record<SizeName, string>> = {
 };
 
 /**
- * A team's colour slot. There are no team colour tokens yet (04 §2.2), so a
- * team is told apart by its name and by a mark of a different shape per slot,
- * never by colour alone.
+ * A team's colour slot (`--wp-sys-team-N-solid`). A team is told apart by its
+ * name and by a mark of a different shape per slot, never by colour alone.
  */
 export const TEAM_SLOTS = [
   "team.1",

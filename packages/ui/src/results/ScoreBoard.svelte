@@ -96,7 +96,7 @@
             {#if row.winner}
               <Tag
                 label={{ key: model.sharedWin ? "game.scoreBoard.sharedWin" : "game.scoreBoard.winner" }}
-                tone="success"
+                tone="neutral"
                 icon="game.trophy"
               />
             {/if}
@@ -172,9 +172,10 @@
     color: var(--wp-sys-text-primary);
   }
 
-  /* The winner is marked by the trophy tag, in words. */
+  /* The winner has a neutral frame, drawn inside so nothing moves, and the
+     trophy tag says so in words. No green: a team can be green. */
   .row[data-winner] {
-    background: var(--wp-sys-surface-raised);
+    box-shadow: inset 0 0 0 var(--wp-border-frame-card) var(--wp-sys-border-strong);
   }
 
   /* The run that is going is dashed: not final. */
@@ -201,9 +202,6 @@
   .mark {
     flex: none;
     display: inline-flex;
-    /* Not the role's accent: a team keeps its mark on both sides. There are no
-       team colour tokens yet (04 §2.2); the shape tells teams apart. */
-    color: var(--wp-sys-text-primary);
   }
 
   .time {

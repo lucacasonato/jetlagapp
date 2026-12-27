@@ -1,7 +1,7 @@
 <!--
   A team: its name (user text), a mark and the member count (04 §5.4). The mark
-  has a different shape for each of the six slots, because there are no team
-  colour tokens yet and colour must not carry the team alone. `role` adds the
+  has a different shape and colour for each of the six slots, because colour
+  must not carry the team alone. `role` adds the
   team's side: hiding is drawn with a dashed frame, seeking with a solid one,
   spectating plain, and the word is always written. The accessible name is one
   sentence: "Team Foxes, 3 players, hiding".
@@ -88,7 +88,6 @@
   .mark {
     flex: none;
     display: inline-flex;
-    color: var(--wp-accent);
   }
 
   .text {

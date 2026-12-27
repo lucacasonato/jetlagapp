@@ -1,7 +1,7 @@
 <!--
   A line between things (04 §5.3). Decorative: it is not in the accessibility
   tree. `inset` starts the line at the content edge of a list row instead of
-  the container edge: the row sets `--wp-divider-inset` to where its text
+  the container edge, and ends at the same inset on the other side: the row sets `--wp-divider-inset` to where its text
   starts, and without it the inset is one step of the space scale. `vertical`
   separates items in a row.
 
@@ -34,7 +34,7 @@
   }
 
   .inset {
-    margin-inline-start: var(--wp-divider-inset, var(--wp-space-400));
+    margin-inline: var(--wp-divider-inset, var(--wp-space-400)) var(--wp-space-400);
   }
 
   .vertical {

@@ -101,5 +101,5 @@ checks, design sign-off, `reviewed` copy. Specific:
   shown; the copy for units and rotations.
 - HidingOrderList: the lobby reveal's animation is the screen's (SCR-06); the
   hiding time of a done run against DS-12's scores.
-- RoomCard: team colour tokens; the card's look in a long Games list on a
-  device; what a spectator may see of curses and questions (privacy review).
+- RoomCard: the card's look in a long Games list on a device; what a spectator
+  may see of curses and questions (privacy review).

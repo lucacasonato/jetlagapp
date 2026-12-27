@@ -295,7 +295,6 @@
 
   .mark {
     display: inline-flex;
-    color: var(--wp-accent);
   }
 
   .team-name {

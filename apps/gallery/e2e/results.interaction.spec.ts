@@ -319,13 +319,14 @@ test.describe("RunTimeline", () => {
     );
   });
 
-  test("every kind of entry has a name, a time and the time into the run", async ({ page }) => {
+  test("every kind of entry has a name and one time of day", async ({ page }) => {
     await open(page, "results-runtimeline--kinds");
     await expect(entries(page).nth(2)).toContainText(
       /Radar.*: .*Question asked/,
     );
-    await expect(entries(page).nth(2)).toContainText("+0:34:00");
-    await expect(entries(page).nth(2)).toContainText(/34 minutes into the run/);
+    await expect(entries(page).nth(2)).toContainText(/9:34/);
+    await expect(entries(page).nth(2)).not.toContainText("+0:34:00");
+    await expect(entries(page).nth(2)).not.toContainText("into the run");
     await expect(page.locator("li.entry[data-kind=move]")).toContainText(
       "Move window, 10 minutes",
     );
