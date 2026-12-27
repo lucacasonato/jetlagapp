@@ -139,6 +139,7 @@ export class FakeHttp {
   pageCalls: { gameId: string; stream: string; from: number }[] = [];
   failPage: unknown = undefined;
   readonly #listeners = new Set<(s: AuthState) => void>();
+  readonly #tokenListeners = new Set<(token: string) => void>();
 
   constructor(clock: LocalClock) {
     this.serverClock = new ServerClock(clock);
@@ -153,16 +154,26 @@ export class FakeHttp {
       if (rejected !== undefined) this.tokens.shift();
       return Promise.resolve(this.tokens[0] ?? null);
     },
-    refresh: (): Promise<StoredSession> => {
+    refresh: (stale?: string): Promise<StoredSession> => {
       this.refreshCalls++;
-      this.tokens.shift();
+      if (stale === undefined || stale === this.tokens[0]) this.tokens.shift();
       return Promise.resolve({ accessToken: this.tokens[0] } as StoredSession);
     },
     onChange: (listener: (s: AuthState) => void) => {
       this.#listeners.add(listener);
       return () => this.#listeners.delete(listener);
     },
+    onTokens: (listener: (token: string) => void) => {
+      this.#tokenListeners.add(listener);
+      return () => this.#tokenListeners.delete(listener);
+    },
   };
+
+  /** Someone else refreshed: the session moves on to the next token. */
+  rotate(): void {
+    this.tokens.shift();
+    for (const l of [...this.#tokenListeners]) l(this.tokens[0]!);
+  }
 
   api = {
     games: {

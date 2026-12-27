@@ -121,7 +121,7 @@ function client(
 }
 
 const restore = (http: ReturnType<typeof client>, timeoutMs = 1000) =>
-  restoreSession(http, { stored: true, local, random, timeoutMs });
+  restoreSession(http, { stored: true, timeoutMs });
 
 describe("tokenStoreFor", () => {
   it("uses the secure store when the shell has one", async () => {
@@ -261,7 +261,7 @@ describe("restoreSession on the web", () => {
     const { bridge } = shell(false);
     const api = server(() => fresh());
     const http = client(bridge, api.fetch);
-    await restoreSession(http, { stored: false, local, random });
+    await restoreSession(http, { stored: false });
     expect(api.refreshes[0]!.body).toEqual({});
     expect((await http.auth.state()).kind).toBe("signed_in");
   });
@@ -269,7 +269,7 @@ describe("restoreSession on the web", () => {
   it("starts signed out without a cookie", async () => {
     const { bridge } = shell(false);
     const http = client(bridge, server(() => refused()).fetch);
-    expect(await restoreSession(http, { stored: false, local, random }))
+    expect(await restoreSession(http, { stored: false }))
       .toBe(false);
     expect((await http.auth.state()).kind).toBe("signed_out");
   });
@@ -280,7 +280,7 @@ describe("restoreSession on the web", () => {
       bridge,
       server(() => Promise.reject(new TypeError("offline"))).fetch,
     );
-    expect(await restoreSession(http, { stored: false, local, random }))
+    expect(await restoreSession(http, { stored: false }))
       .toBe(true);
     expect((await http.auth.state()).kind).toBe("signed_out");
   });

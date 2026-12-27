@@ -442,3 +442,138 @@ Deno.test("a session whose refresh token is a cookie (null) sends no token in th
   const logout = seen.findLast((s) => s.path === "/v1/auth/logout")!;
   assertEquals(JSON.parse(logout.body), {});
 });
+
+// CLI-08: after a sim-clock jump the outbox (through the HTTP client) and the
+// realtime client find their token stale at the same moment.
+
+/** Holds a request until `open` is called. */
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  let reached!: () => void;
+  const arrived = new Promise<void>((resolve) => (reached = resolve));
+  return { opened, open, arrived, reached };
+}
+
+Deno.test("a refresh run by a sibling while a call is on the way: the call follows the newer token", async () => {
+  const held = gate();
+  let holding = true;
+  const { make, seen, tokens } = await setup({
+    // The server's clock jumped: the stored access token is refused.
+    tokens: (initial) =>
+      memoryTokenStore({ ...initial, accessToken: "not-a-token" }),
+    wrap: (forward) => async (request) => {
+      const bearer = request.headers.get("authorization");
+      if (
+        request.method === "PATCH" && holding &&
+        bearer !== "Bearer not-a-token"
+      ) {
+        // The repeat after the refresh, held until the sibling has run.
+        holding = false;
+        held.reached();
+        await held.opened;
+      }
+      return forward(request);
+    },
+  });
+  const http = make();
+  const call = http.api.me.update({ displayName: "Ada L." });
+  await held.arrived;
+  // A sibling forces a refresh of its own, which revokes the held token.
+  await http.auth.refresh();
+  held.open();
+  assertEquals((await call).displayName, "Ada L.");
+  const patches = seen.filter((s) => s.method === "PATCH");
+  assertEquals(patches.length, 3);
+  assertEquals(new Set(patches.map((p) => p.key)).size, 1);
+  assertEquals(
+    patches[2]!.authorization,
+    `Bearer ${(await tokens.load())!.accessToken}`,
+  );
+  assertEquals((await http.auth.state()).kind, "signed_in");
+});
+
+Deno.test("a reauth for a token a sibling already replaced sends no second refresh", async () => {
+  const { make, seen, session, tokens } = await setup({
+    tokens: (initial) =>
+      memoryTokenStore({ ...initial, accessToken: "not-a-token" }),
+  });
+  const http = make();
+  // The outbox's call: a 401 and a refresh.
+  await http.api.me.update({ displayName: "Ada L." });
+  const after = (await tokens.load())!;
+  // The socket still holds the token it opened with.
+  const renewed = await http.auth.refresh("not-a-token");
+  assertEquals(renewed.accessToken, after.accessToken);
+  assertEquals(seen.filter((s) => s.path === "/v1/auth/refresh").length, 1);
+  // The pair the outbox got is still good.
+  assertNotEquals(after.accessToken, session.accessToken);
+  assertEquals((await http.api.me.get()).displayName, "Ada L.");
+});
+
+Deno.test("concurrent refreshes on one store share one request", async () => {
+  const { make, seen, advance, tokens } = await setup();
+  const outbox = make();
+  const realtime = make();
+  advance(minutes(16));
+  const [a, b] = await Promise.all([
+    outbox.api.me.get(),
+    realtime.auth.accessToken(),
+  ]);
+  assertEquals(a.displayName, "Ada");
+  assertEquals(seen.filter((s) => s.path === "/v1/auth/refresh").length, 1);
+  assertEquals(b, (await tokens.load())!.accessToken);
+});
+
+Deno.test("a refresh refused because a sibling rotated first is not a sign-out", async () => {
+  const { t, make, seen, advance, tokens } = await setup({
+    wrap: (forward) => async (request) => {
+      if (new URL(request.url).pathname !== "/v1/auth/refresh") {
+        return forward(request);
+      }
+      // Another holder of the store (a second web view, another process)
+      // rotates first and saves the new pair.
+      const before = (await tokens.load())!;
+      const sibling = (await t.auth.sessions.refresh(
+        before.refreshToken!,
+        {},
+        "sibling-key",
+      ))!;
+      await tokens.save({
+        userId: sibling.userId,
+        deviceId: sibling.deviceId,
+        accessToken: sibling.accessToken,
+        accessExpiresAt: sibling.accessExpiresAt.toString(),
+        refreshToken: sibling.refreshToken,
+        refreshExpiresAt: sibling.refreshExpiresAt.toString(),
+      });
+      // This one is refused: its token is no longer the current one.
+      return forward(
+        new Request(request, {
+          body: JSON.stringify({ refreshToken: "refresh_x.y" }),
+        }),
+      );
+    },
+  });
+  const http = make();
+  assertEquals((await http.auth.state()).kind, "signed_in");
+  const states: string[] = [];
+  http.auth.onChange((s) => states.push(s.kind));
+  advance(minutes(16));
+  assertEquals((await http.api.me.get()).displayName, "Ada");
+  assertEquals(states, []);
+  assertEquals((await http.auth.state()).kind, "signed_in");
+  const stored = (await tokens.load())!;
+  const me = seen.findLast((s) => s.path === "/v1/me")!;
+  assertEquals(me.authorization, `Bearer ${stored.accessToken}`);
+});
+
+Deno.test("the web restore goes through the same single flight", async () => {
+  const { make, seen } = await setup({ tokens: () => memoryTokenStore() });
+  const http = make();
+  // There is no cookie here: the restore is refused and the page stays
+  // signed out, without throwing.
+  await Promise.all([http.auth.restore(), http.auth.restore()]);
+  assertEquals((await http.auth.state()).kind, "signed_out");
+  assertEquals(seen.filter((s) => s.path === "/v1/auth/refresh").length, 1);
+});

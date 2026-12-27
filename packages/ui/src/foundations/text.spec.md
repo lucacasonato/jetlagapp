@@ -15,7 +15,8 @@
   in right-to-left text.
 - `uppercase` defaults to the role (display, card title, banner, diagram roles).
   It is skipped for scripts without case (`:lang(ar)`, `ja`, `zh`, `ko`, `he`,
-  `hi`, `th`, `fa`, `ur`).
+  `hi`, `th`, `fa`, `ur`). A unit symbol after a number keeps its case, so a
+  distance reads as metres (`m`), never mega (`M`).
 - Text is never hyphenated: `tokens.css` sets `hyphens: manual` and
   `word-break: normal` on the root, and a message can still hold a soft hyphen
   where a translator wants one. Words wrap at spaces and

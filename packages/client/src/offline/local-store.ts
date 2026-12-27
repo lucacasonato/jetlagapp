@@ -42,6 +42,11 @@ export interface LocalStoreOptions {
   loadView: (gameId: string) => Promise<WireGameView>;
   classify?: IntentClassifier;
   lowBandwidth?: LowBandwidthSetting;
+  /**
+   * `http.auth.onTokens`: a new access token lifts the hold a 401 put on the
+   * outbox, whoever ran the refresh.
+   */
+  onTokens?: (listener: () => void) => () => void;
   /** The app's own connectivity, so its banner and the outbox share one. */
   connectivity?: Connectivity;
   local?: LocalClock;
@@ -167,6 +172,8 @@ export class LocalStore {
       }),
       serverClock.onChange(() => void this.#saveOffset()),
     );
+    const off = this.#o.onTokens?.(() => this.outbox.tokensRenewed());
+    if (off !== undefined) this.#cleanup.push(off);
   }
 
   async #saveOffset(): Promise<void> {
