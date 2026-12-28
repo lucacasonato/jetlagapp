@@ -317,7 +317,7 @@ export class MediaService implements FeedMedia {
         // backs off and, after a few, gives the message up as failed.
         throw new TransferError("network", { cause: error });
       }
-      if (!response.ok) throw new TransferError(`http_${response.status}`);
+      if (!response.ok) throw new TransferError(`http.${response.status}`);
     };
     if (plan.thumb !== null) await put(plan.thumb, held.thumb);
     await put(plan.upload, held.blob);
