@@ -2361,6 +2361,18 @@
       ],
       "result": null
     },
+    "media.localUrl": {
+      "capability": "media.localUrl.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "type": "string"
+        }
+      ],
+      "result": {
+        "type": "string"
+      }
+    },
     "packs.download": {
       "capability": "packs.v1",
       "fireAndForget": false,

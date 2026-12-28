@@ -8,6 +8,13 @@
 // queued. A "send anyway" after a soft block is a new record with a new key:
 // the old key would only repeat the refusal.
 import type { Api } from "../http.ts";
+import { ApiProblemError } from "../problems.ts";
+import {
+  LocalFileLost,
+  MediaFileError,
+  TransferError,
+} from "./media-errors.ts";
+import { classifyFailure } from "./outbox.ts";
 import type { JsonValue } from "./durable.ts";
 import type { Send, SendContext, SendResult } from "./outbox.ts";
 
@@ -42,9 +49,11 @@ export interface LocalMedia {
 export interface FeedMedia {
   /**
    * Resolves to the server's media ids, in the order of `files`, once every
-   * file is in the bucket and committed. Throws `ApiProblemError` for a
-   * refusal, `LocalFileLost` when the device no longer has a file, anything
-   * else for "no answer".
+   * file is in the bucket and committed. Throws a `MediaFileError` that names
+   * the file, whose `cause` is `ApiProblemError` for a refusal,
+   * `LocalFileLost` when the device no longer has the file or cannot read it,
+   * `TransferError` when the bucket did not take it, anything else for "no
+   * answer".
    */
   upload(
     gameId: string,
@@ -53,13 +62,7 @@ export interface FeedMedia {
   ): Promise<string[]>;
 }
 
-/** The device no longer has a file a queued message needs (a reload on the web). */
-export class LocalFileLost extends Error {
-  constructor() {
-    super("local file lost");
-    this.name = "LocalFileLost";
-  }
-}
+export { LocalFileLost, MediaFileError, TransferError };
 
 type Json = { readonly [key: string]: JsonValue };
 
@@ -73,10 +76,8 @@ const BAD_REQUEST: SendResult = {
   problem: { code: "request.invalid", params: {} },
 };
 
-const FILE_GONE: SendResult = {
-  ok: false,
-  problem: { code: "feed.media_unavailable", params: {} },
-};
+/** The code of a message one of whose files can't be sent (03 §9.6). */
+export const MEDIA_UNAVAILABLE = "feed.media_unavailable";
 
 function receipt(done: { receivedAt: string }): SendResult {
   return { ok: true, receivedAt: Temporal.Instant.from(done.receivedAt) };
@@ -109,7 +110,7 @@ export function feedIntentSender(
         if (channel === undefined || body === undefined) return BAD_REQUEST;
         const wire = await wireBody(gameId, body, media, context);
         if (wire === "bad") return BAD_REQUEST;
-        if (wire === "gone") return FILE_GONE;
+        if ("refused" in wire) return wire.refused;
         const replyTo = text("replyTo");
         const mentions = payload["mentions"];
         return receipt(
@@ -187,7 +188,7 @@ async function wireBody(
   body: Json,
   media: FeedMedia | undefined,
   context: SendContext,
-): Promise<WireBody | "bad" | "gone"> {
+): Promise<WireBody | "bad" | { refused: SendResult }> {
   const kind = body["kind"];
   if (kind === "text") {
     return typeof body["text"] === "string"
@@ -227,8 +228,9 @@ async function wireBody(
   try {
     ids = await media.upload(gameId, local, context);
   } catch (error) {
-    if (error instanceof LocalFileLost) return "gone";
-    throw error;
+    const refused = refusalOf(error);
+    if (refused !== undefined) return { refused };
+    throw unwrap(error);
   }
   if (kind === "voice") {
     const duration = body["duration"];
@@ -248,4 +250,47 @@ async function wireBody(
 export function withFeed(game: Send, feed: Send): Send {
   return (record, context) =>
     isFeedSendType(record.type) ? feed(record, context) : game(record, context);
+}
+
+/**
+ * A file that can never go as it is ends the message as rejected, with the
+ * local id of the file in `params.file`: the device lost it or cannot read
+ * it, or the server refused it (its type, its size). The screen offers to add
+ * it again, to send without it, or to discard the message.
+ */
+function refusalOf(error: unknown): SendResult | undefined {
+  const fileId = error instanceof MediaFileError ? error.fileId : undefined;
+  const cause = error instanceof MediaFileError ? error.cause : error;
+  const file: Record<string, string> = fileId === undefined
+    ? {}
+    : { file: fileId };
+  if (cause instanceof LocalFileLost) {
+    return { ok: false, problem: { code: MEDIA_UNAVAILABLE, params: file } };
+  }
+  if (cause instanceof ApiProblemError) {
+    const failure = classifyFailure(cause);
+    if (failure.kind === "rejected") {
+      return {
+        ok: false,
+        problem: {
+          code: failure.problem.code,
+          params: { ...failure.problem.params, ...file },
+        },
+      };
+    }
+  }
+  return undefined;
+}
+
+/** What the outbox sorts: the cause, with the file's id on a transfer failure. */
+function unwrap(error: unknown): unknown {
+  if (!(error instanceof MediaFileError)) return error;
+  const cause = error.cause;
+  if (cause instanceof TransferError && cause.fileId === undefined) {
+    return new TransferError(cause.problemCode, {
+      cause,
+      fileId: error.fileId,
+    });
+  }
+  return cause;
 }

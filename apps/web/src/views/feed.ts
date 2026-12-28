@@ -43,7 +43,22 @@ export interface FeedViewState {
   readonly notice: TextContent | undefined;
   /** The server's reason a message was not accepted, for its details. */
   readonly failure:
-    | { readonly id: string; readonly text: TextContent }
+    | {
+      readonly id: string;
+      readonly text: TextContent;
+      /**
+       * Set when one of the message's files can't be sent: it can be added
+       * again, or (with words or another file) the message sent without it.
+       */
+      readonly file?: { readonly canSendWithout: boolean } | undefined;
+    }
+    | undefined;
+  /**
+   * Words put back into the composer (a message whose file is added again).
+   * `n` counts up with each one, so the screen sets them once.
+   */
+  readonly restore?:
+    | { readonly n: number; readonly channel: string; readonly text: string }
     | undefined;
   /** Whether the viewer may share a place in this channel. */
   readonly canShareLocation: boolean;

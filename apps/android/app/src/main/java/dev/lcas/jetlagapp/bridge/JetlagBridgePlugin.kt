@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.result.ActivityResult
+import android.provider.MediaStore
+import com.getcapacitor.FileUtils
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
@@ -219,28 +222,8 @@ class JetlagBridgePlugin : Plugin() {
         worker.execute {
             try {
                 val options = input.decodeFromString<CapturePhotoOptions>(call.data.toString())
-                val id = MediaLibrary.newFileId()
-                try {
-                    val dir = library.makeDirectory(id)
-                    val main = File(dir, "main.jpg")
-                    val size = MediaStripper.writeStrippedJpeg(raw, options.maxEdge.toInt(), options.quality, main)
-                    val thumb = library.thumbFile(id)
-                    MediaStripper.writeThumbnail(main, thumb)
-                    val file = MediaFile(
-                        id = id,
-                        kind = MediaKind.Image,
-                        mime = "image/jpeg",
-                        bytes = main.length(),
-                        sha256 = main.sha256(),
-                        thumbSha256 = thumb.sha256(),
-                        width = size.width.toLong(),
-                        height = size.height.toLong(),
-                    )
-                    call.resolve(JSObject(bridgeJson.encodeToString(file)))
-                } catch (e: Exception) {
-                    library.remove(id)
-                    throw e
-                }
+                val file = storePhoto(raw, options.maxEdge.toInt(), options.quality)
+                call.resolve(JSObject(bridgeJson.encodeToString(file)))
             } catch (e: Exception) {
                 call.reject(e)
             } finally {
@@ -256,33 +239,137 @@ class JetlagBridgePlugin : Plugin() {
         val raw = rawFile(result) ?: return call.reject(cameraError(result))
         worker.execute {
             try {
-                val id = MediaLibrary.newFileId()
-                try {
-                    val dir = library.makeDirectory(id)
-                    val main = File(dir, "main.mp4")
-                    val info = MediaStripper.writeStrippedVideo(raw, main)
-                    val thumb = library.thumbFile(id)
-                    MediaStripper.writeVideoPoster(main, thumb)
-                    val file = MediaFile(
-                        id = id,
-                        kind = MediaKind.Video,
-                        mime = "video/mp4",
-                        bytes = main.length(),
-                        sha256 = main.sha256(),
-                        thumbSha256 = thumb.sha256(),
-                        width = info.width.toLong(),
-                        height = info.height.toLong(),
-                        duration = isoDuration(info.seconds),
-                    )
-                    call.resolve(JSObject(bridgeJson.encodeToString(file)))
-                } catch (e: Exception) {
-                    library.remove(id)
-                    throw e
-                }
+                val file = storeVideo(raw)
+                call.resolve(JSObject(bridgeJson.encodeToString(file)))
             } catch (e: Exception) {
                 call.reject(e)
             } finally {
                 raw.delete()
+            }
+        }
+    }
+
+    /** Strips a picture into the library: JPEG, no metadata, with its preview. */
+    private fun storePhoto(raw: File, maxEdge: Int, quality: Double): MediaFile {
+        val id = MediaLibrary.newFileId()
+        try {
+            val dir = library.makeDirectory(id)
+            val main = File(dir, "main.jpg")
+            val size = MediaStripper.writeStrippedJpeg(raw, maxEdge, quality, main)
+            val thumb = library.thumbFile(id)
+            MediaStripper.writeThumbnail(main, thumb)
+            return MediaFile(
+                id = id,
+                kind = MediaKind.Image,
+                mime = "image/jpeg",
+                bytes = main.length(),
+                sha256 = main.sha256(),
+                thumbSha256 = thumb.sha256(),
+                width = size.width.toLong(),
+                height = size.height.toLong(),
+            )
+        } catch (e: Exception) {
+            library.remove(id)
+            throw e
+        }
+    }
+
+    /** Strips a video into the library: MP4, no metadata, with a poster. */
+    private fun storeVideo(raw: File): MediaFile {
+        val id = MediaLibrary.newFileId()
+        try {
+            val dir = library.makeDirectory(id)
+            val main = File(dir, "main.mp4")
+            val info = MediaStripper.writeStrippedVideo(raw, main)
+            val thumb = library.thumbFile(id)
+            MediaStripper.writeVideoPoster(main, thumb)
+            return MediaFile(
+                id = id,
+                kind = MediaKind.Video,
+                mime = "video/mp4",
+                bytes = main.length(),
+                sha256 = main.sha256(),
+                thumbSha256 = thumb.sha256(),
+                width = info.width.toLong(),
+                height = info.height.toLong(),
+                duration = isoDuration(info.seconds),
+            )
+        } catch (e: Exception) {
+            library.remove(id)
+            throw e
+        }
+    }
+
+    // --- Library -----------------------------------------------------------
+
+    /**
+     * The system photo picker (no storage permission). Each picked file is
+     * copied out, stripped like a capture, and the copy deleted.
+     */
+    @PluginMethod
+    fun pickMediaFromLibrary(call: PluginCall) {
+        try {
+            val options = input.decodeFromString<PickFromLibraryOptions>(call.data.toString())
+            val images = PickFromLibraryOptionsKindsItem.Image in options.kinds
+            val videos = PickFromLibraryOptionsKindsItem.Video in options.kinds
+            val type = when {
+                images && videos -> "*/*"
+                videos -> "video/*"
+                else -> "image/*"
+            }
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    if (type != "*/*") setType(type)
+                    if (options.multiple) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10)
+                }
+            } else {
+                Intent(Intent.ACTION_GET_CONTENT).apply {
+                    setType(type)
+                    putExtra(Intent.EXTRA_MIME_TYPES, listOfNotNull(
+                        if (images) "image/*" else null,
+                        if (videos) "video/*" else null,
+                    ).toTypedArray())
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, options.multiple)
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+            }
+            startActivityForResult(call, intent, "libraryResult")
+        } catch (e: Exception) {
+            call.reject(e)
+        }
+    }
+
+    @ActivityCallback
+    private fun libraryResult(call: PluginCall?, result: ActivityResult) {
+        call ?: return
+        val data = result.data
+        val uris = buildList {
+            data?.clipData?.let { clip -> for (i in 0 until clip.itemCount) add(clip.getItemAt(i).uri) }
+            if (isEmpty()) data?.data?.let { add(it) }
+        }
+        if (uris.isEmpty()) return call.reject(MediaException.cancelled())
+        worker.execute {
+            try {
+                val options = input.decodeFromString<PickFromLibraryOptions>(call.data.toString())
+                val files = uris.take(10).mapNotNull { uri ->
+                    val mime = context.contentResolver.getType(uri) ?: ""
+                    val video = mime.startsWith("video/")
+                    if (!video && !mime.startsWith("image/")) return@mapNotNull null
+                    val raw = library.newRawFile(if (video) "mp4" else "img")
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { from ->
+                            raw.outputStream().use { to -> from.copyTo(to) }
+                        } ?: throw MediaException.notFound("picked file unreadable")
+                        if (video) storeVideo(raw) else storePhoto(raw, options.maxEdge.toInt(), options.quality)
+                    } finally {
+                        // The copy still has the file's metadata.
+                        raw.delete()
+                    }
+                }
+                if (files.isEmpty()) throw MediaException.failed("unsupported file")
+                call.resolve(JSObject().put("files", JSArray(files.map { JSObject(bridgeJson.encodeToString(it)) })))
+            } catch (e: Exception) {
+                call.reject(e)
             }
         }
     }
@@ -378,6 +465,24 @@ class JetlagBridgePlugin : Plugin() {
         val fileId = call.getString("fileId") ?: return call.reject("fileId missing", "failed")
         uploads.discard(fileId)
         call.resolve()
+    }
+
+    /**
+     * The web view's address of a local file, so the sender sees and hears their
+     * own message before it is uploaded. Capacitor serves it from
+     * `https://localhost/_capacitor_file_/…`, the page's own origin.
+     */
+    @PluginMethod
+    fun mediaLocalUrl(call: PluginCall) {
+        val fileId = call.getString("fileId") ?: return call.reject("fileId missing", "failed")
+        try {
+            val file = library.existingMainFile(fileId)
+            val url = FileUtils.getPortablePath(context, bridge.localUrl, Uri.fromFile(file))
+                ?: return call.reject("no web view", "failed")
+            call.resolve(JSObject().put("url", url))
+        } catch (e: Exception) {
+            call.reject(e)
+        }
     }
 
     // --- Offline packs (05 §4.6.6) -------------------------------------------
@@ -795,13 +900,15 @@ object NativeCapabilities {
         "push.local.v1",
         "push.permission.v1",
         "push.register.v1",
-        // Capture and background uploads (05 §3.4). No library picker yet.
+        // Capture, the photo picker and background uploads (05 §3.4).
         "media.photo.v1",
         "media.video.v1",
+        "media.library.v1",
         "media.audio.v1",
         "media.audioLevel.v1",
         "media.upload.v1",
         "media.uploadEvents.v1",
+        "media.localUrl.v1",
         // Location sharing: a `location` foreground service with a local queue and direct uploads (05 §8.1).
         "location.permission.v1",
         "location.session.v1",

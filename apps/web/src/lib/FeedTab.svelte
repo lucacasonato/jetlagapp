@@ -77,6 +77,15 @@
     if (editingId === undefined) feed.setDraft(shown, text);
   });
 
+  // A message whose file is added again puts its words back, once.
+  let restored = 0;
+  $effect(() => {
+    const restore = ready?.restore;
+    if (restore === undefined || restore.n === restored) return;
+    restored = restore.n;
+    if (restore.channel === shown) text = restore.text;
+  });
+
   function canEdit(item: MessageItem): boolean {
     const { content } = item;
     if (!item.own || item.delivery !== undefined) return false;
@@ -127,6 +136,9 @@
     onRetry={(id) => void feed.retry(id)}
     onFailureDetails={(id) => feed.showFailure(id)}
     onCloseFailure={() => feed.closeFailure()}
+    onReattach={(id) => void feed.reattach(id)}
+    onSendWithout={(id) => void feed.sendWithout(id)}
+    onDiscard={(id) => void feed.discard(id)}
     onOpenMedia={(id, index) => feed.openMedia(id, index)}
     onCloseMedia={() => feed.closeMedia()}
     onPlay={(id) => feed.play(id)}

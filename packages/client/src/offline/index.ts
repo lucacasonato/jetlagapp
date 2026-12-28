@@ -42,6 +42,7 @@ export {
   IntentRejectedError,
   isPending,
   Outbox,
+  UPLOAD_FAILED,
 } from "./outbox.ts";
 export type {
   DeadlineRisk,
@@ -70,6 +71,9 @@ export {
   feedIntentSender,
   isFeedSendType,
   LocalFileLost,
+  MEDIA_UNAVAILABLE,
+  MediaFileError,
+  TransferError,
   withFeed,
 } from "./feed-send.ts";
 export type { FeedMedia, FeedRoutes, LocalMedia } from "./feed-send.ts";

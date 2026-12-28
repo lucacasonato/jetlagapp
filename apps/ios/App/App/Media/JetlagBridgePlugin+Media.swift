@@ -54,6 +54,18 @@ extension JetlagBridgePlugin {
         }
     }
 
+    @objc func pickMediaFromLibrary(_ call: CAPPluginCall) {
+        let options: PickFromLibraryOptions
+        do { options = try call.mediaDecode(PickFromLibraryOptions.self) } catch { return call.reject(error) }
+        run(call) { service, presenter in
+            let files = try await service.pickFromLibrary(
+                kinds: options.kinds, multiple: options.multiple,
+                maxEdge: Int(options.maxEdge), quality: options.quality, presenter: presenter
+            )
+            return ["files": try files.map { try $0.jsObject() as JSValue }]
+        }
+    }
+
     @objc func recordAudio(_ call: CAPPluginCall) {
         let options: RecordAudioOptions
         do { options = try call.mediaDecode(RecordAudioOptions.self) } catch { return call.reject(error) }
@@ -116,6 +128,24 @@ extension JetlagBridgePlugin {
         Task {
             await MediaUploader.shared.discard(fileId: fileId)
             boxed.value.resolve()
+        }
+    }
+
+    /// The web view's address of a local file, so the sender sees and hears
+    /// their own message before it is uploaded. Capacitor serves it from
+    /// `capacitor://localhost/_capacitor_file_/…`, the page's own origin.
+    @objc func mediaLocalUrl(_ call: CAPPluginCall) {
+        guard let fileId = call.getString("fileId"), MediaLibrary.isSafeId(fileId) else {
+            return call.reject("fileId missing", "failed")
+        }
+        do {
+            let file = try MediaLibrary.shared.existingMainURL(for: fileId)
+            guard let url = bridge?.portablePath(fromLocalURL: file) else {
+                return call.reject("no web view", "failed")
+            }
+            call.resolve(["url": url.absoluteString])
+        } catch {
+            call.reject(error)
         }
     }
 

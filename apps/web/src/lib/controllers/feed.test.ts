@@ -81,6 +81,8 @@ function setup(options: {
   records?: OutboxRecord[];
   role?: "hider" | "seeker" | "spectator";
   now?: () => Temporal.Instant;
+  /** Files the device still has, by local id. */
+  files?: Record<string, { id: string; kind: string }>;
 } = {}) {
   const submitted: Submitted[] = [];
   const cancelled: string[] = [];
@@ -143,18 +145,31 @@ function setup(options: {
   const connectionListeners = new Set<(state: SyncState) => void>();
   let clock = options.now?.() ?? T0;
   const downloads = new Map<string, string>();
+  const dropped: string[] = [];
+  const refreshed: string[] = [];
+  let picks = 0;
   const feed = new FeedController({
     game,
     media: {
       onChange: () => () => {},
       remember: () => {},
-      drop: () => Promise.resolve(),
+      drop: (id: string) => {
+        dropped.push(id);
+        return Promise.resolve();
+      },
+      fileOf: (id: string) => options.files?.[id],
+      refresh: (id: string) => void refreshed.push(id),
       uploadOf: () => undefined,
       thumb: () => undefined,
       download: (id: string) => downloads.get(id),
       fetchDownload: (id: string) => Promise.resolve(downloads.get(id)),
     },
-    bridge: {} as FeedControllerOptions["bridge"],
+    bridge: {
+      pickFromLibrary: () => {
+        picks++;
+        return Promise.reject(new Error("cancelled"));
+      },
+    } as unknown as FeedControllerOptions["bridge"],
     canRecord: false,
     connectivity: {
       state: () => connection,
@@ -206,6 +221,9 @@ function setup(options: {
       clock = clock.add(duration);
     },
     downloads,
+    dropped,
+    refreshed,
+    picks: () => picks,
     retried: () => retried,
     reject(record: OutboxRecord) {
       for (const listener of outboxListeners) {
@@ -442,4 +460,196 @@ test("drafts are kept for each channel", () => {
   expect(t.feed.draftOf("team:tem_1")).toBe("two");
   t.feed.setDraft("everyone", "");
   expect(t.feed.draftOf("everyone")).toBe("");
+});
+
+// -- a file that failed for good ---------------------------------------------
+
+const failedPhotos = (
+  code: string,
+  params: Record<string, string> = {},
+  body: Record<string, unknown> = {
+    kind: "media",
+    files: [{ id: "a", kind: "image" }, { id: "b", kind: "image" }],
+    caption: "the station",
+  },
+) =>
+  ({
+    requestId: "0193a000-0000-7000-8000-0000000000bb",
+    game: "g1",
+    type: "PostMessage",
+    payload: { channel: "everyone", body, replyTo: "msg_r" },
+    status: "rejected",
+    createdAt: T0.toString(),
+    attempts: 5,
+    order: 1,
+    problem: { code, params },
+  }) as unknown as OutboxRecord;
+
+const FILES = {
+  a: { id: "a", kind: "image" },
+  b: { id: "b", kind: "image" },
+};
+
+test("each cause of a failed file says so on the bubble and offers the fixes", async () => {
+  for (
+    const [code, params] of [
+      // The device lost the file or cannot read it.
+      ["feed.media_unavailable", { file: "b" }],
+      // The server refused it: its type, its size.
+      ["media.type_not_allowed", { file: "b" }],
+      ["media.too_large", { file: "b" }],
+      // Its upload ran out of tries.
+      ["feed.upload_failed", { file: "b", reason: "network" }],
+    ] as const
+  ) {
+    const record = failedPhotos(code, params);
+    const t = setup({ records: [record], files: FILES });
+    const id = `msg_${record.requestId}`;
+    const bubble = t.ready().items.at(-1) as unknown as {
+      delivery: { state: string; problem: { key: string } };
+      content: { items: { id: string; upload?: { state: string } }[] };
+    };
+    expect(bubble.delivery).toMatchObject({
+      state: "failed",
+      problem: { key: "feed.delivery.fileFailed" },
+    });
+    // The failed file stops spinning; the other one still shows.
+    expect(bubble.content.items.map((i) => i.upload?.state)).toEqual([
+      "waiting",
+      "failed",
+    ]);
+    // "Retry" would fail the same way: it opens the choices instead.
+    await t.feed.retry(id);
+    expect(t.submitted).toHaveLength(0);
+    expect(t.ready().failure).toMatchObject({
+      id,
+      file: { canSendWithout: true },
+    });
+  }
+});
+
+test("a server that could not process the file names no file: the only one is it", () => {
+  const record = failedPhotos("feed.media_unavailable", {}, {
+    kind: "voice",
+    file: { id: "v", kind: "audio" },
+    duration: "PT3S",
+  });
+  const t = setup({ records: [record] });
+  t.feed.showFailure(`msg_${record.requestId}`);
+  // A voice message is only its file: no "send without it".
+  expect(t.ready().failure?.file).toEqual({ canSendWithout: false });
+});
+
+test("add it again keeps the words, the reply and the other files", async () => {
+  const record = failedPhotos("media.too_large", { file: "b" });
+  const t = setup({ records: [record], files: FILES });
+  await t.feed.reattach(`msg_${record.requestId}`);
+  const snapshot = t.ready();
+  expect(snapshot.attachments.map((a) => a.id)).toEqual(["a"]);
+  expect(snapshot.restore).toMatchObject({
+    channel: "everyone",
+    text: "the station",
+  });
+  expect(t.feed.draftOf("everyone")).toBe("the station");
+  expect(t.dropped).toEqual(["b"]);
+  expect(t.cancelled).toEqual([record.requestId]);
+  // The picker opens for the photo that failed.
+  expect(t.picks()).toBe(1);
+  // Sent again, it is the same reply with the file that was kept.
+  await t.feed.send("the station", { override: false });
+  expect(t.submitted.at(-1)?.payload).toMatchObject({
+    replyTo: "msg_r",
+    body: { kind: "media", files: [{ id: "a" }], caption: "the station" },
+  });
+});
+
+test("add a voice message again asks to record it", async () => {
+  const record = failedPhotos("feed.upload_failed", { file: "v" }, {
+    kind: "voice",
+    file: { id: "v", kind: "audio" },
+    duration: "PT3S",
+  });
+  const t = setup({ records: [record] });
+  await t.feed.reattach(`msg_${record.requestId}`);
+  expect(t.ready().notice).toEqual({ key: "game.feed.notice.recordAgain" });
+  expect(t.picks()).toBe(0);
+});
+
+test("send without it sends the rest as a new message", async () => {
+  const record = failedPhotos("feed.media_unavailable", { file: "b" });
+  const t = setup({ records: [record], files: FILES });
+  await t.feed.sendWithout(`msg_${record.requestId}`);
+  expect(t.submitted).toEqual([{
+    type: "PostMessage",
+    payload: {
+      channel: "everyone",
+      replyTo: "msg_r",
+      body: {
+        kind: "media",
+        files: [{ id: "a", kind: "image" }],
+        caption: "the station",
+      },
+    },
+  }]);
+  expect(t.cancelled).toEqual([record.requestId]);
+
+  // Only one file and words: the words go as a text message.
+  const single = failedPhotos("feed.media_unavailable", { file: "a" }, {
+    kind: "media",
+    files: [{ id: "a", kind: "image" }],
+    caption: "words",
+  });
+  const u = setup({ records: [single] });
+  await u.feed.sendWithout(`msg_${single.requestId}`);
+  expect(u.submitted[0]?.payload).toMatchObject({
+    body: { kind: "text", text: "words" },
+  });
+});
+
+test("discard drops a message whose file failed", async () => {
+  const record = failedPhotos("feed.upload_failed", { file: "b" });
+  const t = setup({ records: [record], files: FILES });
+  await t.feed.discard(`msg_${record.requestId}`);
+  expect(t.cancelled).toEqual([record.requestId]);
+  expect(t.dropped).toEqual(["a", "b"]);
+});
+
+test("the outbox opens the choices of a failed file in its channel", () => {
+  const record = failedPhotos("feed.upload_failed", { file: "b" });
+  const t = setup({ records: [record], files: FILES });
+  expect(t.feed.openFileFailure(record.requestId)).toBe("everyone");
+  expect(t.ready().failure?.id).toBe(`msg_${record.requestId}`);
+});
+
+test("a voice message becomes playable for others when the server says it is ready, without a reload", () => {
+  const posted = item("MessagePosted", T0, {
+    messageId: "msg_v",
+    channel: "everyone",
+    recipients: null,
+    author: ANA,
+    body: { kind: "voice", mediaId: "med_v", duration: "PT4S" },
+    replyTo: null,
+    softBlockOverridden: null,
+  });
+  const t = setup({ items: [posted] });
+  const voice = () =>
+    (t.ready().items.at(-1) as unknown as { content: { ready: boolean } })
+      .content;
+  // Still processing: nothing to play yet.
+  expect(voice().ready).toBe(false);
+  t.setItems([
+    posted,
+    item("MediaReady", T0.add({ seconds: 5 }), {
+      messageId: "msg_v",
+      mediaId: "med_v",
+      width: null,
+      height: null,
+      duration: "PT4S",
+      waveform: [1, 2, 3],
+    }),
+  ]);
+  // The stream said so: the bubble can play, and an address held from while
+  // it was processing is dropped so the server's copy loads.
+  expect(voice().ready).toBe(true);
+  expect(t.refreshed).toEqual(["med_v"]);
 });

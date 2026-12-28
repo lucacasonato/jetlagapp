@@ -6,13 +6,22 @@
 // lost answer, a restart or a courier delivery is harmless: the server returns
 // the first outcome. A failure that carries no answer keeps the record queued
 // and retries with backoff. A refusal from the server ends it as rejected,
-// and it is never sent again.
+// and it is never sent again. A file that does not reach the bucket while the
+// api answers is not "offline": it backs off, and after a few tries the
+// record ends as rejected with `feed.upload_failed`, which the screen offers
+// to retry.
+//
+// When the connection comes back, a lane that waits because nothing answered
+// tries once at once; if that fails the same way, it waits out its backoff.
+// So a connection that flaps between offline and online cannot drive a lane
+// in a tight loop.
 //
 // Classes (intent-class.ts):
 //   optimistic  shown in the pending overlay at once, rolled back if rejected
 //   queued      shown as "not yet delivered", no state change until the server confirms
 //   online_only refused with a catalog message while offline, and never stored
 import { ApiProblemError } from "../problems.ts";
+import { TransferError } from "./media-errors.ts";
 import { uuidv7 } from "../ids.ts";
 import {
   backoffDelay,
@@ -80,6 +89,8 @@ export interface OutboxRecord {
   subject?: string;
   status: RecordStatus;
   attempts: number;
+  /** Tries whose files did not reach the bucket while the api answered. */
+  transferFailures?: number;
   /** Server receipt time, once delivered. */
   receivedAt?: string;
   /** The stream position the intent's events landed at, when the server says. */
@@ -183,7 +194,16 @@ export interface OutboxOptions {
   backoff?: BackoffOptions;
   /** For critical intents: retried faster (03 §9.2 "aggressive retry"). */
   criticalBackoff?: BackoffOptions;
+  /**
+   * After this many tries whose files did not reach the bucket, the record
+   * ends as rejected (`feed.upload_failed`). Default 5.
+   */
+  maxTransferFailures?: number;
 }
+
+/** The code of a record given up after its files failed to upload. */
+export const UPLOAD_FAILED = "feed.upload_failed";
+const DEFAULT_MAX_TRANSFER_FAILURES = 5;
 
 const DEFAULT_CRITICAL_BACKOFF: BackoffOptions = {
   base: Temporal.Duration.from({ milliseconds: 500 }),
@@ -439,13 +459,37 @@ export class Outbox {
     for (const lane of this.#lanes.values()) {
       lane.retry?.();
       lane.retry = undefined;
+      lane.early = false;
     }
     for (const key of this.#laneKeys()) this.#kick(key, true);
   }
 
-  /** The connection changed. Sends what is waiting. */
+  /**
+   * The connection is back. A lane that waits because nothing answered tries
+   * now, once per streak of such failures; a lane that waits out a backoff
+   * the server or the bucket caused keeps waiting.
+   */
   connectivityChanged(): void {
-    this.flush();
+    this.#authHold = false;
+    for (const key of this.#laneKeys()) this.#reconnect(key);
+  }
+
+  #reconnect(key: string): void {
+    if (!this.#running) return;
+    const lane = this.#lane(key);
+    // A send under way decides how it waits when it ends: look then. A plain
+    // `wake` would skip the backoff that send is about to set.
+    if (lane.running) {
+      lane.reconnected = true;
+      return;
+    }
+    if (lane.retry !== undefined) {
+      if (lane.waiting !== "connection") return;
+      lane.retry();
+      lane.retry = undefined;
+      lane.early = true;
+    }
+    this.#kick(key, false);
   }
 
   /** The session changed: a new sign-in lifts the hold. */
@@ -624,7 +668,11 @@ export class Outbox {
       // loop had already passed: go again now, and not after the backoff.
       if (lane.wake === true) {
         lane.wake = false;
+        lane.reconnected = false;
         this.#kick(key, true);
+      } else if (lane.reconnected === true) {
+        lane.reconnected = false;
+        this.#reconnect(key);
       }
     }
   }
@@ -661,7 +709,29 @@ export class Outbox {
           await this.#settle(record, { ok: false, problem: failure.problem });
           continue;
         }
-        if (failure.kind === "no_answer") {
+        if (failure.kind === "transfer") {
+          // The api's own answers were counted where they came in; the
+          // bucket says nothing about the connection.
+          record.transferFailures = (record.transferFailures ?? 0) + 1;
+          const max = this.#o.maxTransferFailures ??
+            DEFAULT_MAX_TRANSFER_FAILURES;
+          if (record.transferFailures >= max) {
+            lane.early = false;
+            await this.#settle(record, {
+              ok: false,
+              problem: {
+                code: UPLOAD_FAILED,
+                params: {
+                  reason: failure.problemCode,
+                  ...(failure.fileId === undefined
+                    ? {}
+                    : { file: failure.fileId }),
+                },
+              },
+            });
+            continue;
+          }
+        } else if (failure.kind === "no_answer") {
           this.#o.connectivity.noteNoAnswer();
         } else {
           this.#o.connectivity.noteContact();
@@ -673,16 +743,30 @@ export class Outbox {
           await this.#o.durable.commit([put(record)]);
           this.#changed();
         }
-        if (failure.kind !== "auth") this.#retryLater(key, lane, record);
+        if (failure.kind !== "auth") {
+          // Nothing answered: the connection coming back may retry early,
+          // unless the last early retry is what just failed.
+          const waiting = failure.kind === "no_answer" && lane.early !== true
+            ? "connection"
+            : "backoff";
+          lane.early = false;
+          this.#retryLater(key, lane, record, waiting);
+        }
         return;
       }
       this.#o.connectivity.noteContact();
       if (!this.#running) return;
+      lane.early = false;
       await this.#settle(record, result);
     }
   }
 
-  #retryLater(key: string, lane: Lane, record: OutboxRecord): void {
+  #retryLater(
+    key: string,
+    lane: Lane,
+    record: OutboxRecord,
+    waiting: NonNullable<Lane["waiting"]>,
+  ): void {
     const options = record.critical
       ? this.#o.criticalBackoff ?? DEFAULT_CRITICAL_BACKOFF
       : this.#o.backoff ?? DEFAULT_BACKOFF;
@@ -691,6 +775,7 @@ export class Outbox {
       Math.max(0, record.attempts - 1),
       this.#random,
     );
+    lane.waiting = waiting;
     lane.retry = this.#timers.after(delay, () => {
       lane.retry = undefined;
       this.#kick(key, false);
@@ -773,6 +858,15 @@ interface Lane {
   /** A `kick` came while the loop ran: look again when it ends. */
   wake?: boolean;
   retry?: Cancel | undefined;
+  /**
+   * What the waiting retry waits for. `connection`: nothing answered, and the
+   * connection coming back may cut the wait short. `backoff`: only the timer.
+   */
+  waiting?: "connection" | "backoff";
+  /** The send under way is the early retry of a returning connection. */
+  early?: boolean;
+  /** The connection came back while the loop ran: look again when it ends. */
+  reconnected?: boolean;
 }
 
 type Failure =
@@ -780,11 +874,20 @@ type Failure =
   /** The server answered with something that says try again. */
   | { kind: "transient" }
   | { kind: "auth" }
+  /** The api answered, the file did not reach the bucket. */
+  | { kind: "transfer"; problemCode: string; fileId?: string | undefined }
   | { kind: "rejected"; problem: ProblemInfo };
 
 const TRANSIENT_STATUS = new Set([408, 429, 502, 503, 504]);
 /** Sorts a thrown error into what the outbox does next. */
 export function classifyFailure(error: unknown): Failure {
+  if (error instanceof TransferError) {
+    return {
+      kind: "transfer",
+      problemCode: error.problemCode,
+      fileId: error.fileId,
+    };
+  }
   if (error instanceof ApiProblemError) {
     if (
       TRANSIENT_STATUS.has(error.status) ||

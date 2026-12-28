@@ -656,6 +656,36 @@ test("a resume plan skips the parts the bucket already has", async () => {
   });
 });
 
+test("a local file plays from one object URL until it is discarded", async () => {
+  const made: unknown[] = [];
+  const revoked: string[] = [];
+  const document = new FakeDocument();
+  const bridge = createWebBridge({
+    env: fakeEnv({
+      document,
+      crypto: realCrypto,
+      fetch: () => Promise.reject(new Error("unused")),
+      objectUrls: {
+        create: (blob) => {
+          made.push(blob);
+          return `blob:local/${made.length}`;
+        },
+        revoke: (url) => revoked.push(url),
+      },
+    }),
+  });
+  expect(bridge.capabilities.has("media.localUrl.v1")).toBe(true);
+  const file = await capture({ bridge, document, puts: [] }, 5);
+  expect(await bridge.media.localUrl(file.id)).toBe("blob:local/1");
+  expect(await bridge.media.localUrl(file.id)).toBe("blob:local/1");
+  expect(made).toHaveLength(1);
+  await bridge.media.discard(file.id);
+  expect(revoked).toEqual(["blob:local/1"]);
+  await expect(bridge.media.localUrl(file.id)).rejects.toMatchObject({
+    code: "notFound",
+  });
+});
+
 test("discard forgets the file", async () => {
   const ctx = uploadBridge(() => ({}));
   const file = await capture(ctx, 5);

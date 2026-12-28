@@ -125,6 +125,12 @@ export interface JetlagBridge {
     uploadStatus(mediaId: string): Promise<s.UploadStatus>;
     /** Deletes the local file and thumbnail, and stops its upload. Unknown ids are fine. */
     discard(fileId: string): Promise<void>;
+    /**
+     * An address an `<img>` or `<audio>` of the page loads the local file
+     * from: an object URL on the web, the shell's file URL natively. It stops
+     * working once the file is discarded.
+     */
+    localUrl(fileId: string): Promise<string>;
   };
 
   /** Offline map packs (05 §4.6.6). */

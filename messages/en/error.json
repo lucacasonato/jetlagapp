@@ -89,6 +89,7 @@
   "error.feed.media_count": "A message holds between 1 and 10 files.",
   "error.feed.media_duplicate": "The same file is in this message twice.",
   "error.feed.media_unavailable": "One of the files cannot be sent. Upload it again.",
+  "error.feed.upload_failed": "The file did not upload. Try again.",
   "error.feed.voice_duration": "A voice message is at most {$max :jl:duration style=long}.",
   "error.feed.location_invalid": "That is not a place on Earth.",
   "error.feed.location_label_invalid": "That place name is not allowed.",

@@ -2,7 +2,7 @@
 // hider may leave it while the picture goes up, and a failure retries with
 // fresh URLs until the server has the file or the game is closed
 // (03 §5.6, §9.6). Views get the state through the detail controller.
-import type { Api } from "@jetlag/client";
+import { type Api, backoffDelay, systemRandom } from "@jetlag/client";
 import {
   type CreatedPhoto,
   type PreparedPhoto,
@@ -23,8 +23,15 @@ interface Entry {
 
 type Listener = () => void;
 
-/** Waits before the next try: 2 s, 4 s, then every 8 s. */
-const RETRY_AFTER_MS = [2000, 4000, 8000];
+/**
+ * Waits before the next try: from 2 s, doubling up to 30 s, jittered so that
+ * a bucket that refuses (CORS, a full disk) is not asked in lockstep. An
+ * answer is never given up: its deadline is the hider's to watch.
+ */
+const RETRY_BACKOFF = {
+  base: Temporal.Duration.from({ seconds: 2 }),
+  cap: Temporal.Duration.from({ seconds: 30 }),
+};
 
 export class PhotoUploads {
   readonly #api: Pick<Api, "media">;
@@ -97,8 +104,8 @@ export class PhotoUploads {
         if (this.#abort.signal.aborted) return;
         console.error(error);
         this.#set(questionId, { kind: "retrying" });
-        const wait =
-          RETRY_AFTER_MS[Math.min(attempt, RETRY_AFTER_MS.length - 1)]!;
+        const wait = backoffDelay(RETRY_BACKOFF, attempt, systemRandom)
+          .total({ unit: "milliseconds" });
         await new Promise((resolve) => setTimeout(resolve, wait));
         try {
           created = await resumePhoto(this.#api, created);

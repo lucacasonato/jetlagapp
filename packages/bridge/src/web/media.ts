@@ -394,8 +394,31 @@ export function createMediaModule(env: WebEnv): WebModule {
     );
   };
 
+  /** Object URLs of local files, made once per file and revoked with it. */
+  const localUrls = new Map<string, string>();
+
+  const localUrl = (fileId: string): Promise<string> => {
+    const stored = files.get(fileId);
+    if (!stored) {
+      return Promise.reject(
+        new BridgeError("notFound", `unknown file ${fileId}`),
+      );
+    }
+    let address = localUrls.get(fileId);
+    if (address === undefined) {
+      address = env.objectUrls!.create(stored.blob);
+      localUrls.set(fileId, address);
+    }
+    return Promise.resolve(address);
+  };
+
   const discard = (fileId: string): Promise<void> => {
     files.delete(fileId);
+    const address = localUrls.get(fileId);
+    if (address !== undefined) {
+      localUrls.delete(fileId);
+      env.objectUrls?.revoke(address);
+    }
     return Promise.resolve();
   };
 
@@ -436,6 +459,10 @@ export function createMediaModule(env: WebEnv): WebModule {
     group.uploadStatus = uploadStatus;
     group.discard = discard;
     module.capabilities.push("media.upload.v1");
+  }
+  if (env.objectUrls) {
+    group.localUrl = localUrl;
+    module.capabilities.push("media.localUrl.v1");
   }
   return module;
 }

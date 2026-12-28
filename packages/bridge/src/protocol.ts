@@ -204,6 +204,13 @@ export const BRIDGE_METHODS = {
     params: [str()],
     result: none,
   },
+  // An address the page can show or play a local file from (by its local id),
+  // so the sender sees and hears their own message before it is uploaded.
+  "media.localUrl": {
+    capability: "media.localUrl.v1",
+    params: [str()],
+    result: str(),
+  },
 
   "packs.download": {
     capability: "packs.v1",
