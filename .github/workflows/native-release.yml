@@ -103,6 +103,9 @@ jobs:
         env:
           JETLAG_RELEASE: "1"
           JETLAG_PUBLIC_API_URL: ${{ vars.JETLAG_PUBLIC_API_URL }}
+          # The maps and media buckets: the app reads map files and media from
+          # them, so the page policy (connect-src, img-src) must name them.
+          JETLAG_BUCKET_ORIGINS: ${{ vars.JETLAG_BUCKET_ORIGINS }}
           # The live-update channel of this binary. The store lanes will set
           # the repository variable to `production`.
           JETLAG_CHANNEL: ${{ vars.NATIVE_UPDATE_CHANNEL || 'internal' }}
@@ -177,6 +180,9 @@ jobs:
         env:
           JETLAG_RELEASE: "1"
           JETLAG_PUBLIC_API_URL: ${{ vars.JETLAG_PUBLIC_API_URL }}
+          # The maps and media buckets: the app reads map files and media from
+          # them, so the page policy (connect-src, img-src) must name them.
+          JETLAG_BUCKET_ORIGINS: ${{ vars.JETLAG_BUCKET_ORIGINS }}
           # The live-update channel of this binary. The store lanes will set
           # the repository variable to `production`.
           JETLAG_CHANNEL: ${{ vars.NATIVE_UPDATE_CHANNEL || 'internal' }}

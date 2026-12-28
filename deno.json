@@ -15,6 +15,7 @@
     "dev:stack": "deno run --allow-run --allow-net --allow-env --allow-read --allow-write=.local,$HOME/.android/avd tools/dev-stack/src/main.ts stack",
     "dev:route": "deno run --allow-run --allow-env --allow-read tools/dev-stack/src/main.ts route",
     "dev:setup": "deno run --allow-run --allow-env --allow-read --allow-write=.local tools/dev-stack/src/main.ts setup",
+    "dev:publish-map": "deno run --allow-read --allow-write=.local --allow-env tools/simbot/src/publish-map.ts",
     "dev:maps": "deno run --allow-net=localhost,build.protomaps.com --allow-env --allow-read=.local tools/dev-stack/src/main.ts maps",
     "dev:smoke": "deno run --allow-net=localhost --allow-env --allow-read=.local tools/dev-stack/src/main.ts smoke",
     "dev:server": "APP_ENV=local BLOB=fs deno run --watch --allow-net --allow-env --allow-read=.local --allow-write=.local server/src/main.ts",

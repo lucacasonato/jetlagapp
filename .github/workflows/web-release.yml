@@ -104,6 +104,8 @@ jobs:
           JETLAG_BUNDLE_ID: ${{ steps.bundle.outputs.id }}
           JETLAG_MANIFEST_URL: ${{ vars.RELEASE_API_URL }}/v1/app/bundle
           JETLAG_VARIANT: ${{ steps.bundle.outputs.id }}
+          # The maps and media buckets the page reads from (its policy).
+          JETLAG_BUCKET_ORIGINS: ${{ vars.JETLAG_BUCKET_ORIGINS }}
         run: |
           set -eu
           # The switch. CLI-01 adds apps/web; until then the placeholder web
