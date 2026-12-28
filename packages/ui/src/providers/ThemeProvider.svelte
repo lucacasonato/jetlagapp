@@ -9,6 +9,12 @@
 
   It also starts the focus-ring policy: the ring shows for keyboard focus only.
 
+  `installed` is for the native shells and the installed web app:
+  interface text is not selectable and a long press shows no callout, as in a
+  native app. Fields, editable text and anything marked `wp-selectable` (the
+  `selectable` prop of Text) keep selection and the callout. In a browser tab
+  everything stays selectable.
+
   Nest providers to override part of the tree. The tokens stylesheet
   (`@jetlag/tokens/tokens.css`) must be loaded once by the app.
 -->
@@ -36,6 +42,8 @@
     locale: string;
     /** Stretch to fill a flex container, as an app root or a frame does. */
     fill?: boolean;
+    /** Runs as an app (native shell or installed web app), not in a tab. */
+    installed?: boolean;
     children: Snippet;
   }
 
@@ -48,6 +56,7 @@
     dir = "ltr",
     locale,
     fill = false,
+    installed = false,
     children,
   }: Props = $props();
 
@@ -86,6 +95,7 @@
   data-look={look}
   data-density={density}
   data-motion={motion}
+  data-installed={installed ? "" : undefined}
   lang={locale}
   {dir}
 >
@@ -108,6 +118,32 @@
     --wp-on-accent-container: var(--wp-sys-role-neutral-on-container);
     --wp-accent-solid: var(--wp-sys-role-neutral-solid);
     --wp-on-accent-solid: var(--wp-sys-role-neutral-on-solid);
+  }
+
+  /*
+   * An app does not select its interface text, and a long press on text, an
+   * image or a link shows no callout (Copy, Look Up, link preview). The rules
+   * that give selection back have no specificity of their own, so a
+   * component's own rule still wins.
+   */
+  .wp-root[data-installed] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  :global(
+    :where(.wp-root[data-installed])
+      :where(
+        input,
+        textarea,
+        [contenteditable]:not([contenteditable="false"]),
+        .wp-selectable
+      )
+  ) {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
   }
 
   .wp-root.fill {

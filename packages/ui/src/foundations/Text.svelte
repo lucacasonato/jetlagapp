@@ -51,6 +51,11 @@
      * inserting a hyphen. Ordinary text never needs it.
      */
     breakAnywhere?: boolean;
+    /**
+     * Stays selectable in an installed app, where interface text is not
+     * (ThemeProvider `installed`): codes, links, rules text.
+     */
+    selectable?: boolean;
     /** Defaults to the role's own setting. Skipped for scripts without case. */
     uppercase?: boolean | undefined;
     as?: Element;
@@ -65,6 +70,7 @@
     maxLines,
     balance = false,
     breakAnywhere = false,
+    selectable = false,
     uppercase,
     as = "span",
     id,
@@ -118,6 +124,7 @@
     upper && "upper",
     maxLines !== undefined && "clamp",
     user && "user",
+    selectable && "wp-selectable",
   ]}
   data-type={role}
   data-tone={tone}

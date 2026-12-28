@@ -9,15 +9,22 @@ then `Announcer`.
 
 - Props: `theme` (`system`, `light`, `dark`, `sunlight`), `role` (`neutral`,
   `hider`, `seeker`), `look` (`ios`, `android`, `web`), `density` (`default`,
-  `glove`), `motion` (`system`, `full`, `reduced`), `dir`, `locale`, `fill`.
+  `glove`), `motion` (`system`, `full`, `reduced`), `dir`, `locale`, `fill`,
+  `installed`.
 - Renders one `div.wp-root`. It writes `data-theme`, `data-look`,
-  `data-density`, `data-role`, `data-motion`, `lang` and `dir`. The token
-  stylesheet keys on the first three. `system` writes no `data-theme`, so the
-  operating system's light or dark setting applies.
+  `data-density`, `data-role`, `data-motion`, `data-installed`, `lang` and
+  `dir`. The token stylesheet keys on the first three. `system` writes no
+  `data-theme`, so the operating system's light or dark setting applies.
 - Defines the role accent variables (`--wp-accent`, `--wp-on-accent`,
   `--wp-accent-container`, `--wp-on-accent-container`, `--wp-accent-solid`,
   `--wp-on-accent-solid`). Components colour themselves with these, never with a
   role token directly.
+- `installed` is for a native shell or the installed web app: interface text is
+  not selectable and a long press shows no callout (`user-select: none`,
+  `-webkit-touch-callout: none`). Inputs, textareas, editable text and
+  `.wp-selectable` (Text's `selectable` prop) keep both. In a browser tab it is
+  off and everything stays selectable. The gallery's iOS and Android frames are
+  installed.
 - Reduced motion sets every `--wp-motion-duration-*` token to 0.
 - Nesting overrides part of the tree.
 
