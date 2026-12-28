@@ -13,7 +13,12 @@ export interface DeviceRow {
 }
 
 /** The pages of the settings. */
-export type ProfileSection = "account" | "unlocks" | "preferences" | "about";
+export type ProfileSection =
+  | "account"
+  | "unlocks"
+  | "preferences"
+  | "about"
+  | "admin";
 
 export type Appearance = "system" | "light" | "dark";
 export type UnitsChoice = "metric" | "imperial";

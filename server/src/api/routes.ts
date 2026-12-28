@@ -930,6 +930,9 @@ export const router = os.router({
         items: authOf(context).entitlements.list(userOf(context).userId),
       })),
     },
+    admin: os.me.admin.handler(({ context }) => ({
+      admin: authOf(context).admin.scopesOf(userOf(context).userId).length > 0,
+    })),
     get: os.me.get.handler(({ context }) => {
       const profile = authOf(context).accounts.getProfile(
         userOf(context).userId,

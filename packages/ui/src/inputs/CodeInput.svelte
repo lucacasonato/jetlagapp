@@ -29,6 +29,11 @@
     value?: string;
     length?: number;
     charset?: CodeCharset;
+    /**
+     * Cells per group: a wider gap after every `group` cells, for a code that
+     * is printed in groups (`ABCD-EFGH` is `length` 8, `group` 4).
+     */
+    group?: number | undefined;
     /** Calls `onComplete` as soon as the code is full. Otherwise on Enter. */
     autoSubmit?: boolean;
     onComplete?: ((code: string) => void) | undefined;
@@ -43,6 +48,7 @@
     value = $bindable(""),
     length = 6,
     charset = "digits",
+    group,
     autoSubmit = false,
     onComplete,
     status = "idle",
@@ -61,6 +67,9 @@
   let spoken = $state<number | undefined>();
 
   const cells = $derived(codeCells(value, length));
+  /** A dash follows this cell: the end of a group, not of the code. */
+  const groupEnd = (index: number) =>
+    group !== undefined && group > 0 && index < length - 1 && (index + 1) % group === 0;
   const complete = $derived(isComplete(value, length));
   const activeIndex = $derived(focused && !complete ? value.length : -1);
   const ringIndex = $derived(
@@ -142,6 +151,9 @@
           <span class="caret"></span>
         {/if}
       </span>
+      {#if groupEnd(index)}
+        <span class="sep" aria-hidden="true"></span>
+      {/if}
     {/each}
   </div>
   <div class="state">
@@ -182,8 +194,8 @@
 
   .cells {
     position: relative;
-    display: grid;
-    grid-template-columns: repeat(var(--wp-code-length), minmax(0, 1fr));
+    /* A row of equal cells; a dash between two groups takes its own width. */
+    display: flex;
     gap: var(--wp-space-200);
     max-inline-size: calc(var(--wp-code-length) * 4.5rem);
     border-radius: var(--wp-radius-md);
@@ -210,6 +222,8 @@
 
 
   .cell {
+    flex: 1 1 0;
+    min-inline-size: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -219,6 +233,22 @@
     border-radius: var(--wp-radius-md);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
+  }
+
+  /* Between two groups: the dash of the printed code. */
+  .sep {
+    flex: 0 0 var(--wp-space-300);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sep::before {
+    content: "";
+    inline-size: 100%;
+    block-size: 2px;
+    border-radius: 1px;
+    background: var(--wp-sys-text-secondary);
   }
 
   .cell[data-active] {

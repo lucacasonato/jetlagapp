@@ -20,6 +20,7 @@ export function checkName(text: string): NameCheck {
 export class Account {
   readonly #api: Pick<Api, "me">;
   #profile: Promise<Profile> | undefined;
+  #admin: Promise<boolean> | undefined;
 
   constructor(api: Pick<Api, "me">) {
     this.#api = api;
@@ -35,6 +36,20 @@ export class Account {
     return this.#profile;
   }
 
+  /**
+   * Whether the account is an admin, so Profile offers the screen that
+   * approves a code of the admin CLI. A failed read is not kept.
+   */
+  isAdmin(): Promise<boolean> {
+    this.#admin ??= this.#api.me.admin()
+      .then((status) => status.admin)
+      .catch((error: unknown) => {
+        this.#admin = undefined;
+        throw error;
+      });
+    return this.#admin;
+  }
+
   /** Sets the display name (the profile step). */
   async saveName(text: string): Promise<Profile> {
     const profile = await this.#api.me.update({ displayName: text.trim() });
@@ -45,5 +60,6 @@ export class Account {
   /** Forgets the copy, after sign-out or when it may be out of date. */
   clear(): void {
     this.#profile = undefined;
+    this.#admin = undefined;
   }
 }

@@ -39,6 +39,22 @@ test("a name is trimmed and checked as the api does", () => {
   expect(checkName("\u{1F9ED}".repeat(NAME_MAX))).toBe("ok");
 });
 
+test("the admin state is read once, kept until sign-out, and not kept when it fails", async () => {
+  const admin = vi.fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({ admin: true });
+  const account = new Account(
+    { me: { admin } } as unknown as Pick<Api, "me">,
+  );
+  await expect(account.isAdmin()).rejects.toThrow("offline");
+  expect(await account.isAdmin()).toBe(true);
+  expect(await account.isAdmin()).toBe(true);
+  expect(admin).toHaveBeenCalledTimes(2);
+  account.clear();
+  await account.isAdmin();
+  expect(admin).toHaveBeenCalledTimes(3);
+});
+
 test("the profile is read once and kept", async () => {
   const get = vi.fn(() => Promise.resolve(profile(null)));
   const account = new Account(fakeApi(get));

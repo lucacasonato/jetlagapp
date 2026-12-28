@@ -27,6 +27,7 @@
   let profile = $state.raw<Profile | undefined>(undefined);
   let failed = $state(false);
   let base = $state<boolean | undefined>(undefined);
+  let admin = $state(false);
 
   async function load(): Promise<void> {
     failed = false;
@@ -37,6 +38,8 @@
       failed = true;
       return;
     }
+    // Without the admin state there is no admin row: the screen checks again.
+    admin = await app.account.isAdmin().catch(() => false);
   }
 
   function known(): boolean | undefined {
@@ -63,6 +66,7 @@
     name={profile.displayName === null ? undefined : userText(profile.displayName)}
     email={profile.email === null ? undefined : userText(profile.email)}
     baseUnlocked={base}
+    {admin}
     {selected}
     onOpen={(path) => void goto(path)}
     onSignOut={() => void signOutAndLeave(app, leave)}

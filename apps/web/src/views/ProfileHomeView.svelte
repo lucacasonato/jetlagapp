@@ -32,11 +32,13 @@
     baseUnlocked?: boolean | undefined;
     /** Set when the list is beside the open page. */
     selected?: ProfileSection | undefined;
+    /** An admin also gets the screen that approves a code of the admin CLI. */
+    admin?: boolean;
     onOpen: (path: string) => void;
     onSignOut: () => void;
   }
 
-  const { name, email, baseUnlocked, selected, onOpen, onSignOut }: Props = $props();
+  const { name, email, baseUnlocked, selected, admin = false, onOpen, onSignOut }: Props = $props();
 
   const messages = getMessagesContext();
   let confirming = $state(false);
@@ -47,6 +49,8 @@
     { id: "preferences", path: "/profile/preferences", title: { key: "profile.row.preferences" } },
     { id: "about", path: "/profile/about", title: { key: "profile.row.about" } },
   ] as const;
+  const ADMIN = { id: "admin", path: "/profile/admin", title: { key: "profile.row.admin" } } as const;
+  const pages = $derived(admin ? [...PAGES, ADMIN] : PAGES);
 </script>
 
 {#if selected !== undefined}
@@ -64,7 +68,7 @@
     </div>
 
     <ul class="nav">
-      {#each PAGES as page (page.id)}
+      {#each pages as page (page.id)}
         <li>
           <a
             class="link"
@@ -140,6 +144,20 @@
         />
       </ListSection>
     </List>
+
+    {#if admin}
+      <div data-testid="profile-admin">
+        <List label={{ key: "profile.row.admin" }}>
+          <ListSection>
+            <ListItem
+              title={{ key: "profile.row.admin" }}
+              subtitle={{ key: "profile.row.adminHint" }}
+              onPress={() => onOpen("/profile/admin")}
+            />
+          </ListSection>
+        </List>
+      </div>
+    {/if}
 
     <div class="danger" data-testid="sign-out">
       <List label={{ key: "profile.signOut.action" }}>

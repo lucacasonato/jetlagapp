@@ -46,6 +46,17 @@
   {/snippet}
 </Story>
 
+<!-- A code printed in two groups (`ABCD-EFGH`): paste with the dash fills all cells. -->
+<Story name="Grouped code">
+  {#snippet template()}
+    <Stateful initial="BCDFGH">
+      {#snippet children(box)}
+        <CodeInput label={controlMessages.label.room} length={8} group={4} charset="alnum" bind:value={box.value} />
+      {/snippet}
+    </Stateful>
+  {/snippet}
+</Story>
+
 <!-- Empty, partial, complete, error, verifying, disabled. -->
 <Story name="Matrix">
   {#snippet template()}

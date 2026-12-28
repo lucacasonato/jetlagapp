@@ -48,6 +48,7 @@ import {
 import { reportProbe } from "./probe.ts";
 import { restoreSession, tokenStoreFor } from "./session.ts";
 import { SignInFlow } from "./sign-in.ts";
+import { StepUp } from "./step-up.ts";
 import { socialFor, webSocial } from "./social.ts";
 import { quietChannel, tabChannel, TabSync } from "./tab-sync.ts";
 import { browserEnv, webBackend } from "./web-permissions.ts";
@@ -103,6 +104,8 @@ export interface App {
   readonly signIn: SignInFlow;
   /** Sign-ins and sign-outs of the other tabs of this browser (web only). */
   readonly tabs: TabSync;
+  /** A fresh passkey or email code for the actions that need one (05 §5.4). */
+  readonly stepUp: StepUp;
   /** The permission primers: `primers.ask("notifications")` (03 §3.4). */
   readonly primers: Primers;
   /** The WebSocket client. It connects when a game subscribes. */
@@ -270,12 +273,14 @@ async function build(): Promise<App> {
     auth: http.auth,
     leave: (path) => location.assign(path),
   });
+  const prove = powProver(createWorkerPowSolver());
+  const passkeys = passkeysFor(bridge, native);
   const signIn = new SignInFlow({
     api: http.api,
-    prove: powProver(createWorkerPowSolver()),
+    prove,
     adopt: (wire) => http.auth.adopt(wire),
     signOut: () => http.signOut(),
-    passkeys: passkeysFor(bridge, native),
+    passkeys,
     social: socialFor(
       bridge,
       webSocial({
@@ -292,6 +297,12 @@ async function build(): Promise<App> {
     now: () => http.serverClock.now(),
     locale,
     signedIn: (arrival) => tabs.signedIn(arrival),
+  });
+  const stepUp = new StepUp({
+    api: http.api,
+    prove,
+    passkeys,
+    locale,
   });
   // TODO(NAT-06): in the shells the permission status and prompts come from the
   // bridge (`location.permissionStatus`, `push.permissionStatus`).
@@ -386,6 +397,7 @@ async function build(): Promise<App> {
     haptics,
     signIn,
     tabs,
+    stepUp,
     primers,
     realtime: realtimeClient,
     connectionExpected: () => expectation.expected(),

@@ -66,10 +66,11 @@ has focus, a value or a placeholder.
 One real input (`autocomplete="one-time-code"`, numeric or text keyboard) drawn
 as cells; the cells are hidden from assistive technology. Paste of a whole code
 works and separators are dropped (`code.ts`). `length`, `charset` (digits,
-alnum), `autoSubmit` (call `onComplete` when full, else on Enter), `status`
-(idle, error, verifying), `error`. The code is always left to right. Announces
-"Digit 3 of 6" (or "Character") as typed and "Code complete". Verifying makes
-the input read-only, draws dashed cells and says "Verifying".
+alnum), `group` (a wider gap after every `group` cells, for codes printed in
+groups such as `ABCD-EFGH`), `autoSubmit` (call `onComplete` when full, else on
+Enter), `status` (idle, error, verifying), `error`. The code is always left to
+right. Announces "Digit 3 of 6" (or "Character") as typed and "Code complete".
+Verifying makes the input read-only, draws dashed cells and says "Verifying".
 
 ## Switch
 

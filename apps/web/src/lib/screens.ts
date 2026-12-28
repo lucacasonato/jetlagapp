@@ -301,6 +301,16 @@ export const SCREENS: readonly Screen[] = [
     parent: "/profile",
   },
   {
+    id: "profileAdmin",
+    path: "/profile/admin",
+    route: "/(app)/profile/admin",
+    context: "app",
+    auth: true,
+    title: ref("profile.admin.title"),
+    tab: "profile",
+    parent: "/profile",
+  },
+  {
     id: "unlock",
     path: "/unlock",
     route: "/(plain)/unlock",

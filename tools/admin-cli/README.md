@@ -21,8 +21,10 @@ There is no token to paste. `login` uses a device code, like a TV app (RFC
 8628):
 
 1. The CLI asks the server for a code and shows it, such as `BCDF-GHJK`.
-2. An admin approves the code in the app or on the web. They must be signed in
-   with a passkey or an email code from the last 5 minutes (step-up).
+2. An admin approves the code in the app or on the web, under Profile > Admin
+   sign-in (`/profile/admin`). The row shows only for admins. They must be
+   signed in with a passkey or an email code from the last 5 minutes (step-up).
+   The screen asks for one when it is missing, then approves.
 3. The CLI gets an admin session. It lasts 4 hours, reaches admin routes only,
    and cannot be refreshed. Run `login` again when it ends.
 
@@ -198,10 +200,10 @@ manifest, or the bundle does not read), `admin.owner_invalid`,
 
 ## First admin on staging (product owner)
 
-Staging sends mail through Brevo (`MAIL=brevo`), but no app or web client exists
-yet, so nobody can sign in or approve a code there. The operator shell does
-both. You need a shell on the `api` service of the staging environment (Railway
-dashboard, or `railway ssh` after
+Staging sends mail through Brevo (`MAIL=brevo`). Only the operator shell can
+make the first admin, and it can also approve the code when no web app is
+deployed there. You need a shell on the `api` service of the staging environment
+(Railway dashboard, or `railway ssh` after
 `railway link --project jetlagapp --environment staging`) and a checkout of this
 repo.
 
@@ -225,7 +227,8 @@ repo.
 
    It prints a code such as `BCDF-GHJK` and waits.
 
-4. Within 10 minutes, in the `api` shell:
+4. Within 10 minutes, open `/profile/admin` on the staging web app (signed in as
+   that account) and type the code. Or, in the `api` shell:
 
    ```
    /app/jetlag-server admin approve --data-dir /data \
@@ -241,10 +244,6 @@ repo.
 
 6. When done: `deno task admin logout --env staging`. To remove the admin, run
    `jetlag-server admin disable --email you@example.com` in the shell.
-
-Once a client can sign in and show a code field, step 4 becomes "approve the
-code in the app" (`POST /v1/auth/admin/device/approve {userCode}`), with no
-shell.
 
 The `game` commands read the games the server runs on the play machine
 (`machine: play`). `game replay` folds the stored log with its corrections

@@ -540,6 +540,22 @@ Deno.test("only an admin with a fresh step-up approves a code", async () => {
   );
 });
 
+Deno.test("a user can read whether they are an admin, without a step-up", async () => {
+  const h = setup();
+  const userId = await makeAdmin(h);
+  const status = async (token: string) => {
+    const res = await h.call("GET", "/v1/me/admin", { token });
+    assertEquals(res.status, 200, await res.clone().text());
+    return (await res.json() as { admin: boolean }).admin;
+  };
+  assertEquals((await h.call("GET", "/v1/me/admin")).status, 401);
+  assert(await status(await weakSession(h, userId)));
+  const { token: stranger } = await emailSignIn(h, "stranger@example.com");
+  assertFalse(await status(stranger));
+  assertEquals((await ops(h, ["disable", "--email", ADMIN_EMAIL])).code, 0);
+  assertFalse(await status(await weakSession(h, userId)));
+});
+
 Deno.test("polling: too fast is slowed down, the token is handed out once, codes expire", async () => {
   const h = setup();
   const admin = await makeAdmin(h);

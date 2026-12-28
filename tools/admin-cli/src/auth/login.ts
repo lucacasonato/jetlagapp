@@ -14,6 +14,9 @@ export interface LoginDeps {
   err(line: string): void;
 }
 
+/** The screen of the app and the web app that approves a code. */
+export const APPROVE_PATH = "/profile/admin";
+
 const SLOW_DOWN_STEP = Temporal.Duration.from({ seconds: 5 });
 
 const WHERE: Record<"keychain" | "file", string> = {
@@ -27,7 +30,8 @@ export async function login(
   server: string,
 ): Promise<number> {
   const start = await client.deviceStart();
-  deps.out("Approve this code as an admin, in the JetLag app or on the web:");
+  deps.out("Approve this code as an admin, in the JetLag app or on the web,");
+  deps.out(`under Profile > Admin sign-in (${APPROVE_PATH}):`);
   deps.out("");
   deps.out(`  ${start.userCode}`);
   deps.out("");

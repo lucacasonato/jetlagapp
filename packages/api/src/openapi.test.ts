@@ -110,6 +110,7 @@ test("the document is OpenAPI 3.1 with the v1 paths", async () => {
     "/v1/maps/{mapId}/versions",
     "/v1/maps/{mapId}/versions/{versionId}/deprecate",
     "/v1/me",
+    "/v1/me/admin",
     "/v1/me/devices",
     "/v1/me/devices/{deviceId}",
     "/v1/me/devices/{deviceId}/push",
