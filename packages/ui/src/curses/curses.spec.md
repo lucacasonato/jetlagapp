@@ -78,4 +78,5 @@ checks, design sign-off, `reviewed` copy. Specific:
   component.
 - `TricksterOverride` and the `TimeTrapMarkerCard` are not built.
 - The "Undo cast" audit and the dispute flow are actions the screen passes.
-- The curse slam into the feed (motion) and haptics are not built.
+- The curse slam into the feed (motion) is not built. The app plays a success
+  haptic when a cast is delivered.

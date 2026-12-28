@@ -42,15 +42,11 @@ const exact = (key: string) =>
 const button = (page: Page, key: string) =>
   page.getByRole("button", { name: exact(key) });
 
-// Sign-in routes are limited on the sim clock, which stands still.
 test.beforeAll(async () => {
   await seedBank();
-  // The specs before this one used up the sign-in allowance of the window.
-  await clock.advance("PT12M");
 });
-test.beforeEach(async () => {
+test.beforeEach(() => {
   forgetAttempts();
-  await clock.advance("PT2M");
 });
 
 /** The lockout title. */

@@ -14,6 +14,10 @@ chevron, close, search, alert, question) are drawn by `ControlGlyph` from
 Every control writes the nearest look as `data-look` on its own root and styles
 on that.
 
+A change of a Switch, SegmentedControl or Select, and each row the iOS duration
+wheel passes, plays a selection tick through the haptics service
+(`context/haptics.ts`). It plays nothing outside the native shells.
+
 ## TextField, TextArea, SearchField, Select, DateTimePicker (FieldShell)
 
 The label is always visible and tied to the control with `for`. `supportingText`

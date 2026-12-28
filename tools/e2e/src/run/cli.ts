@@ -128,7 +128,6 @@ async function main(): Promise<void> {
         offset,
         apiUrl: stack.apiUrl,
         fetch: stack.fetch,
-        mapsDir: stack.blobDir,
       });
       await runPlaywright(playwright, {
         E2E_API_URL: stack.apiUrl,

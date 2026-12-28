@@ -50,8 +50,6 @@ async function seat(
 }
 
 async function seats(browser: Browser, look: Look) {
-  // The sign-in routes are rate limited on the sim clock.
-  await clock.advance("PT2M");
   const game = await seedGame();
   const hider = await seat(
     browser,

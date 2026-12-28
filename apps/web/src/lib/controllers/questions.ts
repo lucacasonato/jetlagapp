@@ -107,7 +107,7 @@ const OPEN_GEO: GeoPort = {
   computeAnswer: () => ({ status: "location_unavailable", reason: "missing" }),
 };
 
-const mapVersionLabel = (id: string): string =>
+export const mapVersionLabel = (id: string): string =>
   id.replace(/^mv_/, "").slice(-6);
 
 type Listener = () => void;
@@ -368,7 +368,7 @@ export class QuestionsController {
 
   async #loadMap(versionId: string): Promise<void> {
     try {
-      this.#pack = await this.#o.maps.pack(versionId);
+      this.#pack = await this.#o.maps.pack(versionId, this.#o.game.gameId);
       this.#map = "ready";
     } catch (error) {
       console.error(error);

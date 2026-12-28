@@ -171,10 +171,11 @@ have are not in `groups`. POIs and divisions start off (`defaultVisible`, 02
 
 `controls`, `bearing`, `following`, `locateDisabled`, `canZoomIn`, `canZoomOut`,
 `layersOpen`, `legendOpen`, `placement` and the `on…` presses. iOS: one rounded
-group at the top trailing corner, no zoom buttons. Android: round buttons at the
-bottom end. Web: groups at the top end with zoom first. The compass shows when
-the map is turned (always on the web). Locate is a toggle and is disabled with a
-reason when there is no fix. All 48 px targets.
+group at the top trailing corner, no zoom buttons. Android: round buttons, the
+map tools at the top end and locate (and zoom) at the bottom end (SCR-08). Web:
+groups at the top end with zoom first. The compass shows when the map is turned
+(always on the web). Locate is a toggle and is disabled with a reason when there
+is no fix. All 48 px targets.
 
 ## MapSummary, MapAttribution
 

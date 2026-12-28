@@ -10,6 +10,7 @@ import {
   STEP_UP_METHODS,
 } from "@jetlag/api";
 import { STEP_UP_WINDOW } from "../auth/sessions.ts";
+import { constantTimeEqual } from "../auth/tokens.ts";
 import {
   type ApiContext,
   type ApiServices,
@@ -107,12 +108,27 @@ function paramOf(input: unknown, name: string): string {
   return value;
 }
 
+/** The header that carries `ApiServices.e2eRateLimitBypass`. */
+export const E2E_RATE_LIMIT_BYPASS_HEADER = "x-e2e-rate-limit-bypass";
+
+/**
+ * The request comes from the e2e harness of a local stack: it carries the
+ * token the stack was started with. Always false when no token is set, which
+ * config makes sure of outside local and test runs.
+ */
+export function rateLimitExempt(context: ApiContext): boolean {
+  const token = context.services.e2eRateLimitBypass;
+  if (token === undefined) return false;
+  const presented = context.http.headers.get(E2E_RATE_LIMIT_BYPASS_HEADER);
+  return presented !== null && constantTimeEqual(presented, token);
+}
+
 async function checkRate(
   policy: Policy,
   context: ApiContext,
 ): Promise<void> {
   const key = "rateLimit" in policy ? policy.rateLimit : undefined;
-  if (key === undefined) return;
+  if (key === undefined || rateLimitExempt(context)) return;
   const subject = userIdOf(context.principal) ?? context.clientKey;
   if (!(await context.services.rateLimiter.allow(key, subject))) {
     throw problem("rate_limit.exceeded");

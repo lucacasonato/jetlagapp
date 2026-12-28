@@ -6,10 +6,12 @@ import { stack } from "./stack.ts";
 
 const USAGE = `usage: deno task dev:<command>
 
-  dev:stack [--seed <name> | --no-seed] [--pipeline]
+  dev:stack [--seed <name> | --no-seed] [--pipeline] [--no-media-worker]
             [--ios] [--android] [--all] [--headless] [--keep-devices]
                                           start the local stack (default seed: demo);
                                           --pipeline also builds and starts the map pipeline;
+                                          --no-media-worker leaves uploads unprocessed
+                                          (the worker needs ffmpeg and libvips);
                                           --ios, --android, --all also boot the jetlag-dev
                                           simulator and emulator, install the mkcert root,
                                           build and install the debug shells and open them;
@@ -38,6 +40,7 @@ export function parseArgs(args: string[]): {
   skipTrust: boolean;
   skipImages: boolean;
   pipeline: boolean;
+  mediaWorker: boolean;
   maps: Record<string, string>;
   devices: {
     ios: boolean;
@@ -55,6 +58,7 @@ export function parseArgs(args: string[]): {
   let skipTrust = false;
   let skipImages = false;
   let pipeline = false;
+  let mediaWorker = true;
   const mapsArgs: Record<string, string> = {};
   const devices = {
     ios: false,
@@ -70,8 +74,11 @@ export function parseArgs(args: string[]): {
     else if (arg === "--skip-trust") skipTrust = true;
     else if (arg === "--skip-images") skipImages = true;
     else if (arg === "--pipeline") pipeline = true;
-    else if (command === "maps" && arg === "--no-osm") mapsArgs["no-osm"] = "1";
-    else if (
+    else if (command === "stack" && arg === "--no-media-worker") {
+      mediaWorker = false;
+    } else if (command === "maps" && arg === "--no-osm") {
+      mapsArgs["no-osm"] = "1";
+    } else if (
       command === "maps" &&
       [
         "--region",
@@ -109,6 +116,7 @@ export function parseArgs(args: string[]): {
     skipTrust,
     skipImages,
     pipeline,
+    mediaWorker,
     maps: mapsArgs,
     devices,
     route: routeArgs,
@@ -128,6 +136,7 @@ async function main(): Promise<void> {
       await stack({
         seed: args.seed,
         pipeline: args.pipeline,
+        mediaWorker: args.mediaWorker,
         devices: args.devices,
       });
     }

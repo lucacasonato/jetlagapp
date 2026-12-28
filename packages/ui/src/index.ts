@@ -269,6 +269,14 @@ export {
   type SharingState,
 } from "./session/session.ts";
 // Game atoms, time, lobby, onboarding and sync (DS-06)
+export {
+  type HapticImpact,
+  type HapticNotice,
+  type Haptics,
+  setHapticsContext,
+  silentHaptics,
+  useHaptics,
+} from "./context/haptics.ts";
 export { default as ClockProvider } from "./providers/ClockProvider.svelte";
 export {
   type ClockContext,
@@ -478,7 +486,10 @@ export { default as LocationPinMessage } from "./feed/LocationPinMessage.svelte"
 export { default as SystemEventMessage } from "./feed/SystemEventMessage.svelte";
 export { default as RichCardMessage } from "./feed/RichCardMessage.svelte";
 export { default as ReactionBar } from "./feed/ReactionBar.svelte";
-export { default as ReactionPicker } from "./feed/ReactionPicker.svelte";
+export { default as ReactionPill } from "./feed/ReactionPill.svelte";
+export { default as EmojiPicker } from "./feed/EmojiPicker.svelte";
+export { default as MessageFocus } from "./feed/MessageFocus.svelte";
+export { default as ReactionPopup } from "./feed/ReactionPopup.svelte";
 export { default as Composer } from "./feed/Composer.svelte";
 export { default as AttachmentTray } from "./feed/AttachmentTray.svelte";
 export { default as UploadProgress } from "./feed/UploadProgress.svelte";
@@ -532,7 +543,25 @@ export {
   type RecorderListener,
   type RecorderSource,
 } from "./feed/recorder.ts";
-export { QUICK_REACTIONS } from "./feed/emoji.ts";
+export { isSingleEmoji, QUICK_REACTIONS } from "./feed/emoji.ts";
+export {
+  EMOJI_CATEGORIES,
+  type EmojiCatalog,
+  type EmojiCategory,
+  type EmojiEntry,
+  loadEmojiCatalog,
+  searchEmoji,
+  type SkinTone,
+} from "./feed/emoji-data.ts";
+export {
+  DEFAULT_REACTION_COUNT,
+  frequentlyUsed,
+  type PrefsStorage,
+  type ReactionPrefs,
+  ReactionPrefsStore,
+  setReactionPrefsContext,
+  useReactionPrefs,
+} from "./feed/reaction-prefs.ts";
 export { blocksText, plainBlocks, safeHref } from "./feed/rich.ts";
 // Cards, curses, dice and pauses (DS-09)
 export { default as HiderCard } from "./cards/HiderCard.svelte";

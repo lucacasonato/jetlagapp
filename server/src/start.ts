@@ -441,7 +441,9 @@ export function startServer(
     cors: { webOrigins: config.auth?.webOrigins ?? [] },
     mapBuilds,
     ...(options.realtime === undefined ? {} : { realtime: options.realtime }),
-    dev: localOnly ? new DevRoutes({ clock, sim: options.sim }) : undefined,
+    dev: localOnly
+      ? new DevRoutes({ clock, sim: options.sim, maps: options.mapsStore })
+      : undefined,
     // Without a database the app keeps errors in memory and resolves stacks
     // from the same store.
     symbols: drivers.blob,
@@ -450,6 +452,10 @@ export function startServer(
       ...(idempotency && { idempotency }),
       ...(errors && { errors }),
       trustedProxyHops: config.trustedProxyHops,
+      // Config refuses it outside local and test runs; this checks again.
+      ...(localOnly && config.e2eRateLimitBypass !== undefined && {
+        e2eRateLimitBypass: config.e2eRateLimitBypass,
+      }),
       ...(media && { media }),
       ...(bundles && { bundles }),
       ...(accountData && { accountData }),

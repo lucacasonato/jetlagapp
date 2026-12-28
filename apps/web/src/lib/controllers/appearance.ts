@@ -49,3 +49,28 @@ export class AppearanceSetting {
     return () => this.#listeners.delete(listener);
   }
 }
+
+/**
+ * Keeps the native chrome on the setting: the window, status bar, keyboard,
+ * native bars and background (`appearance.set`). The shell keeps its own copy
+ * for the next launch; it is sent once at boot too, so a shell that does not
+ * have it yet learns it. Nothing on the web, where the page is all there is.
+ */
+export function followAppearance(
+  bridge: {
+    capabilities: ReadonlySet<string>;
+    appearance: { set(mode: Appearance): void };
+  },
+  setting: Pick<AppearanceSetting, "value" | "onChange">,
+): () => void {
+  if (!bridge.capabilities.has("appearance.v1")) return () => {};
+  const send = (mode: Appearance) => {
+    try {
+      bridge.appearance.set(mode);
+    } catch {
+      // The page still follows the setting.
+    }
+  };
+  send(setting.value);
+  return setting.onChange(send);
+}

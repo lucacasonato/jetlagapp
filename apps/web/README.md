@@ -171,9 +171,15 @@ Website service in the `staging` environment (05 §10.2):
 3. Publish directory: `apps/web/build`. SPA fallback on. Railway reads
    `_headers` from the published directory.
 4. Variables at build time: `JETLAG_PUBLIC_API_URL` (the staging api's public
-   URL), `JETLAG_BUCKET_ORIGINS`, `JETLAG_BUNDLE_ID` (the commit).
+   URL), `JETLAG_BUCKET_ORIGINS` (the media and the maps bucket: the map reads
+   its files from the signed links of `mapVersions.access`), `JETLAG_BUNDLE_ID`
+   (the commit). Native builds take the same `JETLAG_BUCKET_ORIGINS`
+   (`apps/native/scripts/build-web.sh`).
 5. Add the Website's origin to `WEB_ORIGINS` of the `api` service (it is also
-   the origin of magic links), and to the bucket CORS rules.
+   the origin of magic links), and to the CORS rules of both buckets, with
+   `capacitor://localhost` and `https://localhost` for the shells. The maps
+   bucket needs `GET` and `HEAD`, any request header (the basemap is read with
+   `Range`) and `Content-Range` exposed.
 
 Before a deployed preview can sign in or load anything, two things are needed
 that this app does not provide:

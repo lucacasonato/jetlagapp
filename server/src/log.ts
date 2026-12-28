@@ -85,6 +85,7 @@ export const LOG_EVENTS = {
   "media.purged": ["mediaId"],
   "media.purge_failed": ["mediaId", "errorName"],
   "media.worker.listening": ["host", "port"],
+  "media.worker.tools_missing": ["hint"],
   "media.worker.job": ["mediaId", "kind", "outcome", "reason", "duration"],
   "media.worker.job_failed": ["mediaId", "kind", "errorName"],
   "push.result": ["gameId", "deviceId", "platform", "status", "attempts"],

@@ -10,6 +10,7 @@ import type { MemoryMailer } from "../drivers/mailer.ts";
 import { DEFAULT_POLICY_LIMITS } from "./rate.ts";
 import { REFRESH_GRACE } from "./sessions.ts";
 import {
+  lastMail,
   newKey,
   problemOf,
   sendBody,
@@ -632,4 +633,64 @@ Deno.test("sign-in answers 503 when it is not configured", async () => {
     }),
   );
   assertEquals(res.status, 503);
+});
+
+Deno.test("the e2e token skips the sign-in limits, and nothing else does", async () => {
+  const token = "e2e-bypass-token-0000000000000000";
+  const h = setup({
+    policyLimits: DEFAULT_POLICY_LIMITS,
+    e2eRateLimitBypass: token,
+  });
+  const signIn = async (email: string, headers: Record<string, string>) => {
+    const started = await h.call("POST", "/v1/auth/email/start", {
+      headers,
+      body: await sendBody(h, email, { headers }),
+    });
+    if (started.status !== 200) return started.status;
+    const { challengeId } = await started.json() as { challengeId: string };
+    const verified = await h.call("POST", "/v1/auth/email/verify", {
+      headers,
+      body: { challengeId, code: lastMail(h.t, email).code },
+    });
+    await verified.body?.cancel();
+    return verified.status;
+  };
+  // Far more sign-ins than any limit allows, from one address and one
+  // network, without the clock moving.
+  const bypass = { "x-e2e-rate-limit-bypass": token };
+  for (let i = 0; i < 40; i++) {
+    assertEquals(await signIn("e2e@jetlag.test", bypass), 200);
+  }
+  // A wrong token and no token are counted as before.
+  const others: Record<string, string>[] = [
+    { "x-e2e-rate-limit-bypass": "nope" },
+    {},
+  ];
+  for (const headers of others) {
+    const other = setup({ e2eRateLimitBypass: token });
+    const statuses = [];
+    for (let i = 0; i < 4; i++) {
+      const res = await other.call("POST", "/v1/auth/email/start", {
+        headers,
+        body: await sendBody(other, "ada@example.com"),
+      });
+      statuses.push(res.status);
+      await res.body?.cancel();
+    }
+    assertEquals(statuses, [200, 200, 200, 429]);
+  }
+});
+
+Deno.test("without an e2e token the bypass header does nothing", async () => {
+  const h = setup();
+  const statuses = [];
+  for (let i = 0; i < 4; i++) {
+    const res = await h.call("POST", "/v1/auth/email/start", {
+      headers: { "x-e2e-rate-limit-bypass": "" },
+      body: await sendBody(h, "ada@example.com"),
+    });
+    statuses.push(res.status);
+    await res.body?.cancel();
+  }
+  assertEquals(statuses, [200, 200, 200, 429]);
 });

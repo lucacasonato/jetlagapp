@@ -134,6 +134,8 @@ export interface SignInDeps {
   locale: string;
   /** Told after each sign-in, once the session is kept: the other tabs. */
   signedIn?: (arrival: Arrival) => void;
+  /** Plays a success when a sign-in lands and an error when it fails. */
+  haptics?: { notify(kind: "success" | "error"): void } | undefined;
 }
 
 /** A plausible address. The api checks it properly. */
@@ -252,7 +254,7 @@ export class SignInFlow {
     return outcome;
   }
 
-  async verifyCode(code: string): Promise<CodeOutcome> {
+  async #verifyCode(code: string): Promise<CodeOutcome> {
     const pending = this.pending();
     if (pending === undefined) return { kind: "expired" };
     try {
@@ -325,7 +327,7 @@ export class SignInFlow {
     }
   }
 
-  async verifyLink(challengeId: string, token: string): Promise<Outcome> {
+  async #verifyLink(challengeId: string, token: string): Promise<Outcome> {
     try {
       const signedIn = await this.#d.api.auth.email.verify({
         challengeId,
@@ -353,8 +355,9 @@ export class SignInFlow {
     this.#d.passkeys.cancel();
   }
 
-  /** `autofill`: waits behind the email field until a passkey is chosen. */
-  async signInWithPasskey(mode: "modal" | "autofill"): Promise<PasskeyOutcome> {
+  async #signInWithPasskey(
+    mode: "modal" | "autofill",
+  ): Promise<PasskeyOutcome> {
     if (!this.#d.passkeys.supported()) return { kind: "unsupported" };
     try {
       const asked = await this.#d.api.auth.passkey.authenticateOptions();
@@ -400,7 +403,7 @@ export class SignInFlow {
     return this.#d.social.providers();
   }
 
-  async signInWithSocial(provider: SocialProviderId): Promise<SocialOutcome> {
+  async #signInWithSocial(provider: SocialProviderId): Promise<SocialOutcome> {
     try {
       const issued = await this.#d.api.auth.socialNonce();
       const hash = await sha256Hex(issued.nonce);
@@ -413,11 +416,7 @@ export class SignInFlow {
     }
   }
 
-  /**
-   * The callback screen: the provider sent the person back with a token in the
-   * URL fragment. `pending` is what was saved before the trip.
-   */
-  async completeRedirect(
+  async #completeRedirect(
     hash: string,
     now: Temporal.Instant,
     store: Store | undefined,
@@ -440,6 +439,46 @@ export class SignInFlow {
     } catch (error) {
       return { kind: "failed", failure: failureOf(error) };
     }
+  }
+
+  // --- The ways in, with their haptics -------------------------------------
+
+  async verifyCode(code: string): Promise<CodeOutcome> {
+    return this.#felt(await this.#verifyCode(code));
+  }
+
+  async verifyLink(challengeId: string, token: string): Promise<Outcome> {
+    return this.#felt(await this.#verifyLink(challengeId, token));
+  }
+
+  /** `autofill`: waits behind the email field until a passkey is chosen. */
+  async signInWithPasskey(mode: "modal" | "autofill"): Promise<PasskeyOutcome> {
+    return this.#felt(await this.#signInWithPasskey(mode));
+  }
+
+  async signInWithSocial(provider: SocialProviderId): Promise<SocialOutcome> {
+    return this.#felt(await this.#signInWithSocial(provider));
+  }
+
+  /**
+   * The callback screen: the provider sent the person back with a token in the
+   * URL fragment. `pending` is what was saved before the trip.
+   */
+  async completeRedirect(
+    hash: string,
+    now: Temporal.Instant,
+    store: Store | undefined,
+  ): Promise<SocialOutcome> {
+    return this.#felt(await this.#completeRedirect(hash, now, store));
+  }
+
+  /** A sign-in that lands is a success; one that fails, or a wrong code, an error. */
+  #felt<T extends { kind: string }>(outcome: T): T {
+    if (outcome.kind === "signedIn") this.#d.haptics?.notify("success");
+    else if (outcome.kind === "failed" || outcome.kind === "wrong") {
+      this.#d.haptics?.notify("error");
+    }
+    return outcome;
   }
 
   async #finishSocial(

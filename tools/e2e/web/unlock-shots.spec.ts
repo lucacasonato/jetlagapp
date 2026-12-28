@@ -55,7 +55,6 @@ test.describe("pictures", () => {
     test(`${look}: room lock, question, wrong, cooldown, success`, async ({ browser }) => {
       mkdirSync(dir!, { recursive: true });
       const userAgent = LOOKS[look];
-      await clock.advance("PT2M");
       const context = await browser.newContext({
         ignoreHTTPSErrors: true,
         ...(userAgent === undefined
@@ -97,7 +96,6 @@ test.describe("pictures", () => {
     test(`${look}: onboarding questions`, async ({ browser }) => {
       mkdirSync(dir!, { recursive: true });
       const userAgent = LOOKS[look];
-      await clock.advance("PT2M");
       const context = await browser.newContext({
         ignoreHTTPSErrors: true,
         ...(userAgent === undefined

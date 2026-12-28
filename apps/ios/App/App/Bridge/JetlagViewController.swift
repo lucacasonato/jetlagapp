@@ -32,7 +32,14 @@ class JetlagViewController: CAPBridgeViewController {
             contentObserver = observer
             webView.navigationDelegate = observer
         }
-        if let webView { scrollLock = ScrollLock(webView.scrollView) }
+        if let webView {
+            scrollLock = ScrollLock(webView.scrollView)
+            // Until the page draws, the web view shows the page's background in
+            // the chosen appearance, not white.
+            webView.isOpaque = false
+            webView.backgroundColor = .appBackground
+            webView.scrollView.backgroundColor = .appBackground
+        }
     }
 }
 

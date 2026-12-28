@@ -76,7 +76,8 @@ checks, design sign-off, `reviewed` copy for the `ask.*` messages. Specific:
   cards.
 - The custom radar distance uses a stepper in one unit; a unit-aware input waits
   for the composer screen (SCR-10).
-- Haptics on send and on the Trickster confirmation.
+- A haptic on the Trickster confirmation. The app plays a success when an answer
+  is delivered.
 - Category colours and glyphs are the provisional ones (TC O8).
 - Native look review of the tile, band and stamp shapes in `ios` and `android`.
 - `ActiveStrip` shows curses from a generic item; the curse card wiring comes

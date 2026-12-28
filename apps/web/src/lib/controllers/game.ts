@@ -2,7 +2,7 @@
 // copy, follows it on the realtime client, folds this viewer's streams with the
 // rules, and hands the views a plain snapshot. It also sends the two intents
 // the hiding period needs. Views get the snapshot and callbacks, never this.
-import type { StreamItem } from "@jetlag/api/realtime";
+import type { LocItem, StreamItem } from "@jetlag/api/realtime";
 import {
   ApiProblemError,
   createRulesHost,
@@ -193,6 +193,11 @@ export class GameController {
         return snapshot.kind === "ready" ? snapshot.model.run?.id : undefined;
       },
     });
+  }
+
+  /** The game's id, which is also its room's. */
+  get gameId(): string {
+    return this.#o.gameId;
   }
 
   snapshot(): GameSnapshot {
@@ -437,6 +442,14 @@ export class GameController {
       }));
   }
 
+  /**
+   * The newest position of each player this viewer is sent (02 §6.3). The
+   * server decides who that is (D6): seekers never get the hider's.
+   */
+  locations(): readonly LocItem[] {
+    return this.#sync?.locationItems() ?? [];
+  }
+
   /** Tries a refused keep again. */
   async retryKeep(offerId: string): Promise<void> {
     try {
@@ -524,17 +537,18 @@ export class GameController {
     if (this.#stations.kind !== "idle" || this.#facts === undefined) return;
     this.#stations = { kind: "loading" };
     this.#recompute();
-    void this.#o.stations.stations(this.#facts.mapVersionId).then(
-      (list) => {
-        this.#stations = { kind: "ready", list };
-        this.#recompute();
-      },
-      (error: unknown) => {
-        console.error(error);
-        this.#stations = { kind: "unavailable" };
-        this.#recompute();
-      },
-    );
+    void this.#o.stations.stations(this.#facts.mapVersionId, this.#o.gameId)
+      .then(
+        (list) => {
+          this.#stations = { kind: "ready", list };
+          this.#recompute();
+        },
+        (error: unknown) => {
+          console.error(error);
+          this.#stations = { kind: "unavailable" };
+          this.#recompute();
+        },
+      );
   }
 
   /** Tries the stations again after they were unavailable. */

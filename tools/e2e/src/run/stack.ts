@@ -12,6 +12,7 @@ import {
   ROOT,
   TLS,
 } from "../../../dev-stack/src/config.ts";
+import { RATE_LIMIT_BYPASS } from "../env.ts";
 
 /** Same flags as the `dev:stack` task in the root `deno.json`. */
 const devStackFlags = () => [
@@ -84,6 +85,11 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     "tools/dev-stack/src/main.ts",
     "stack",
     "--no-seed",
+    // Same as CI, whose runners have no ffmpeg or libvips: files stay
+    // `uploaded`, whatever this machine has (feed.spec.ts expects that).
+    // TODO(SCR-09 follow-up): run the worker here and in CI, and check
+    // playback in the specs.
+    "--no-media-worker",
     ...(options.ios ? ["--ios"] : []),
     ...(options.android ? ["--android"] : []),
     ...(options.headless ? ["--headless"] : []),
@@ -94,6 +100,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     env: {
       JETLAG_PORT_OFFSET: String(options.offset),
       CLOCK: "sim",
+      // The harness's own sign-ins skip the api's rate limits.
+      E2E_RATE_LIMIT_BYPASS: RATE_LIMIT_BYPASS.token,
       DATA_DIR: dataDir,
       BLOB_DIR: `${runDir}/blobs`,
       NO_COLOR: "1",

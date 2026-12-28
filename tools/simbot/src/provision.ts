@@ -35,34 +35,67 @@ export async function provision(options: {
   for (const userId of userIds) {
     insertEntitlement(db, userId, "base", "admin", now);
   }
+  return await publishMonaco({ db, maps, owner: userIds[0], now });
+}
+
+/**
+ * Puts the Monaco map's files in the maps store and its version in the
+ * database, as the pipeline would publish it. A version provisioned before
+ * the map access existed (no manifest recorded, no basemap) is brought up to
+ * date. `owner` is needed only when the map does not exist yet. Safe to
+ * repeat.
+ */
+export async function publishMonaco(options: {
+  db: DatabaseSync;
+  maps: MapsSink;
+  owner: string | undefined;
+  now: Temporal.Instant;
+}): Promise<Provisioned> {
+  const { db, maps, owner, now } = options;
   const map = await loadRealMapFromDisk("monaco");
   const mapVersionId = map.manifest.mapVersionId;
   const manifest = await fsReader("monaco")(
     `${REAL_MAP_PINS.monaco}.manifest.json`,
   );
-  await maps.put(
-    `maps/pm/${mapVersionId}/${map.manifestSha256}.manifest.json`,
-    manifest,
-  );
+  const manifestPath =
+    `maps/pm/${mapVersionId}/${map.manifestSha256}.manifest.json`;
+  await maps.put(manifestPath, manifest);
+  // The basemap too: the clients read it through the map access (SRV-16).
   for (const file of map.manifest.files) {
-    if (file.status !== "present" || file.role === "basemap") continue;
-    await maps.put(file.path, map.files.get(file.path)!);
+    if (file.status !== "present") continue;
+    const bytes = map.files.get(file.path);
+    if (bytes === undefined) continue;
+    await maps.put(file.path, bytes);
   }
-  const owner = userIds[0];
-  if (owner === undefined) throw new RangeError("no users to provision");
-  db.prepare(
-    `INSERT OR IGNORE INTO player_maps (id, owner_user_id, title, visibility, created_at)
-     VALUES (?, ?, 'Monaco', 'unlisted', ?)`,
-  ).run(`map_${mapVersionId}`, owner, instantToDb(now));
+  const mapId = `map_${mapVersionId}`;
+  const exists = db.prepare("SELECT 1 FROM player_maps WHERE id = ?").get(
+    mapId,
+  ) !== undefined;
+  if (!exists) {
+    if (owner === undefined) {
+      throw new RangeError(
+        "the Monaco map does not exist yet: it needs an owner",
+      );
+    }
+    db.prepare(
+      `INSERT INTO player_maps (id, owner_user_id, title, visibility, created_at)
+       VALUES (?, ?, 'Monaco', 'unlisted', ?)`,
+    ).run(mapId, owner, instantToDb(now));
+  }
   // Every game brings new users, and a private map is only usable by its
   // owner (the first user of the first game). A stack provisioned before
-  // this stays private, so make it usable for all.
+  // this stays private, so make it usable for all. A public map stays public.
   db.prepare(
-    "UPDATE player_maps SET visibility = 'unlisted' WHERE id = ?",
-  ).run(`map_${mapVersionId}`);
+    "UPDATE player_maps SET visibility = 'unlisted' WHERE id = ? AND visibility = 'private'",
+  ).run(mapId);
   db.prepare(
     `INSERT OR IGNORE INTO player_map_versions (id, map_id, version, definition_json, status)
      VALUES (?, ?, 1, '{}', 'ready')`,
-  ).run(mapVersionId, `map_${mapVersionId}`);
+  ).run(mapVersionId, mapId);
+  // The map access signs links to the files the manifest names.
+  db.prepare(
+    `UPDATE player_map_versions SET manifest_path = ?, manifest_sha256 = ?
+     WHERE id = ?`,
+  ).run(manifestPath, map.manifestSha256, mapVersionId);
   return { mapVersionId };
 }

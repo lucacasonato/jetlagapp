@@ -451,6 +451,17 @@ Deno.test("edits, deletes, reactions and markers", async () => {
   assertEquals(m!.body?.kind === "text" && m!.body.text, "first");
   assert(m!.editedAt !== null);
 
+  // Any one emoji from the picker, up to three different ones per member.
+  for (const emoji of ["🏴󠁧󠁢󠁷󠁬󠁳󠁿", "🧑🏽‍🚀", "1️⃣"]) {
+    assertEquals((await react("di", emoji, true)).status, 200);
+  }
+  assertEquals(
+    (await react("di", "🫠", true)).body.code,
+    "feed.reaction_limit",
+  );
+  [m] = await h.history("bo", "everyone");
+  assertEquals(m!.reactions.length, 4);
+
   // Read markers are per member and only move forward.
   const read = (name: string, upTo: string) =>
     h.call(name, "POST", `/v1/games/${GAME}/feed/read`, {

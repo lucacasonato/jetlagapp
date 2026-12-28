@@ -736,6 +736,33 @@ test.describe("Names and roles", () => {
 });
 
 test.describe("Overlay unmount", () => {
+  test("a sheet leaves with its screen, once, after a resize", async ({ page }) => {
+    await open(page, "overlays-sheet--leave-with-the-sheet-open", {}, [
+      1400,
+      900,
+    ]);
+    const sheets = page.locator("[data-overlay-panel]");
+    const tabs = page.getByRole("button", { name: "Question details" });
+    // Wide and lowered: a tab at the edge, the panel hidden.
+    await expect(tabs).toHaveCount(1);
+    // Narrow: the same sheet as a bottom sheet, and nothing else.
+    await page.setViewportSize({ width: 400, height: 800 });
+    await expect(page.getByRole("dialog", { name: "Question details" }))
+      .toBeVisible();
+    await expect(sheets).toHaveCount(1);
+    await expect(tabs).toHaveCount(0);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await expect(tabs).toHaveCount(1);
+    await expect(sheets).toHaveCount(1);
+
+    await page.getByRole("button", { name: "Leave game" }).click();
+    await expect(sheets).toHaveCount(0);
+    await expect(tabs).toHaveCount(0);
+    await expect(page.locator("[data-wp-layer]")).toHaveCount(0);
+    // The room it reserved goes with it.
+    await expect(page.locator("[data-wp-side-panel]")).toHaveCount(0);
+  });
+
   test("a sheet with an endless animation inside still unmounts when closed", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await open(page, "overlays-sheet--open");

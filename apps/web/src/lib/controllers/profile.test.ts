@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { AppearanceSetting } from "./appearance.ts";
+import { AppearanceSetting, followAppearance } from "./appearance.ts";
 import { deviceRows, hereOf, nameProblem } from "./profile.ts";
 import { signingOut, signOutAndLeave } from "./sign-out.ts";
 
@@ -99,6 +99,29 @@ test("a stored value that is not an appearance, or no storage, means the system'
   expect(setting.value).toBe("system");
   setting.set("dark");
   expect(setting.value).toBe("dark");
+});
+
+test("the native chrome gets the setting at boot and on every change", () => {
+  const set = vi.fn();
+  const setting = new AppearanceSetting(undefined);
+  setting.set("dark");
+  const stop = followAppearance(
+    { capabilities: new Set(["appearance.v1"]), appearance: { set } },
+    setting,
+  );
+  expect(set).toHaveBeenLastCalledWith("dark");
+  setting.set("system");
+  expect(set).toHaveBeenLastCalledWith("system");
+  stop();
+  setting.set("light");
+  expect(set).toHaveBeenCalledTimes(2);
+  // A shell without it, and the web, are left alone.
+  const none = vi.fn();
+  followAppearance(
+    { capabilities: new Set(), appearance: { set: none } },
+    setting,
+  );
+  expect(none).not.toHaveBeenCalled();
 });
 
 test("signing out ends the session, drops the profile and goes to Welcome", async () => {

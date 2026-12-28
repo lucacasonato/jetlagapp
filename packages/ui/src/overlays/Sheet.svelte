@@ -346,6 +346,7 @@
     data-overlay-panel
     data-look={theme.look}
     data-layout={side ? "side" : "bottom"}
+    data-docked={docked || undefined}
     data-detent={at}
     data-state={closing ? "closing" : "open"}
     data-dragging={live === undefined ? undefined : ""}
@@ -531,6 +532,14 @@
     animation-name: panel-out-side;
   }
 
+  /* A docked panel is a pane of what it is drawn over and runs from its top
+     edge, so its top corner is square: there it meets the bar above the
+     content (the role banner in a game), which a rounded corner would cut.
+     Its collapsed tab is the same. */
+  .panel[data-layout="side"][data-docked] {
+    border-start-start-radius: 0;
+  }
+
   .panel[hidden] {
     display: none;
   }
@@ -553,7 +562,6 @@
     display: flex;
     inline-size: calc(var(--wp-size-target-min) + var(--wp-space-200));
     overflow: hidden;
-    border-start-start-radius: var(--wp-radius-xl);
     border-end-start-radius: var(--wp-radius-xl);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);

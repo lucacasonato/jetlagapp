@@ -146,8 +146,9 @@ The native shells replace it with the bridge picker (TODO(NAT-07a)).
 ## Motion and haptics
 
 State changes use the duration tokens (instant with reduced motion). The hold
-ring is progress and keeps its duration. Haptics are not wired (no haptics
-service yet): TODO on hold start, confirm and cancel.
+ring is progress and keeps its duration. A hold or a swipe that completes plays
+a light impact through the haptics service (`useHaptics`, `context/haptics.ts`).
+The Confirm and Cancel pair plays none: it is a tap.
 
 ## Message keys
 
@@ -164,7 +165,7 @@ All of these need a person or a device:
   hold-to-confirm alternative (does a VoiceOver double tap arrive as a click
   with no pointer press? The code assumes so), IconButton toggle, ButtonGroup
   name.
-- On-device checks on iOS and Android shells: haptics (not built), the
+- On-device checks on iOS and Android shells: haptics felt on a device, the
   suppressed long-press menu, hold with a real finger, MediaPicker with the
   system picker and the native bridge.
 - 310% font scale accessibility layout verified by eye (buttons wrap and grow;

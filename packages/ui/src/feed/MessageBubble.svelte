@@ -12,18 +12,25 @@
     of 04 §5.9.12. The outline is not the only signal: the status has words.
   - `grouped` continues the previous bubble of the same author, so the name
     and avatar are not repeated.
-  - One "More actions" button holds react, reply, copy, edit and delete,
-    whichever are given. The context menu key and a long press open it too.
-  - On the phone looks (iOS, Android) the button is not drawn beside every
-    bubble: a long press opens the menu and a swipe towards the end of the line
-    replies. The button stays for the keyboard and screen readers, hidden until
-    it has focus.
+  - Phone looks (iOS, Android): a long press lifts the bubble over the
+    blurred chat (`MessageFocus`), with the quick reactions above it and
+    reply, copy, edit and delete below. "+" opens the full picker as a sheet.
+    A swipe towards the end of the line replies. No button is drawn beside
+    each bubble: the "More actions" button, which opens the same layer, is
+    there for the keyboard and screen readers and shows when it has focus.
+  - Web look: hovering a bubble shows a reaction button and "More actions".
+    The reaction button opens the quick reactions above the bubble
+    (`ReactionPopup`), whose "+" opens the picker in a popover. "More
+    actions", a right click and the context menu key open the action menu.
+  - Reacting with an emoji counts it in the viewer's reaction prefs, which
+    keep the pill's defaults and the picker's "Frequently used".
   - A run of messages from one author shares one name (above the first bubble)
     and one avatar (beside the last), and reactions hang under their bubble.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
   import IconButton from "../actions/IconButton.svelte";
+  import { useHaptics } from "../context/haptics.ts";
   import { getMessagesContext } from "../context/messages.ts";
   import { useLook } from "../context/look.ts";
   import Avatar from "../display/Avatar.svelte";
@@ -32,13 +39,14 @@
   import Text from "../foundations/Text.svelte";
   import { formatInstant } from "../format/formatters.ts";
   import Menu from "../overlays/Menu.svelte";
-  import type { MenuEntry } from "../overlays/menu.ts";
-  import Popover from "../overlays/Popover.svelte";
+  import type { MenuItem } from "../overlays/menu.ts";
   import DeliveryStatus from "./DeliveryStatus.svelte";
   import type { RichBlock } from "./feed.ts";
   import type { MessageFrameProps } from "./frame.ts";
+  import MessageFocus from "./MessageFocus.svelte";
   import ReactionBar from "./ReactionBar.svelte";
-  import ReactionPicker from "./ReactionPicker.svelte";
+  import { useReactionPrefs } from "./reaction-prefs.ts";
+  import ReactionPopup from "./ReactionPopup.svelte";
   import RichText from "./RichText.svelte";
 
   interface Props extends MessageFrameProps {
@@ -81,13 +89,23 @@
   const messages = getMessagesContext();
   const look = useLook();
 
+  // A long press, a swipe to reply and a reaction each land with feedback,
+  // as in the system's own message lists.
+  const haptics = useHaptics();
+  const prefsStore = useReactionPrefs();
+  let prefs = $state.raw(prefsStore.value);
+  $effect(() => prefsStore.subscribe((next) => (prefs = next)));
+
   let actionButton = $state<HTMLButtonElement>();
+  let reactButton = $state<HTMLButtonElement>();
   let bubbleElement = $state<HTMLElement>();
+  let messageElement = $state<HTMLElement>();
+  /** Web: the action menu, and the quick reactions over the bubble. */
   let menuOpen = $state(false);
-  let pickerOpen = $state(false);
-  /** The menu opens at the bubble on a phone and at the button elsewhere. */
+  let pillOpen = $state(false);
+  /** Phones: the held message with its reactions and actions. */
+  let focusOpen = $state(false);
   const touchLook = $derived(look.value !== "web");
-  const anchor = $derived(touchLook ? bubbleElement : actionButton);
 
   // Long press and swipe to reply (phone looks).
   const HOLD = 450;
@@ -117,12 +135,12 @@
       y: event.clientY,
       held: false,
       swiping: false,
-      timer: entries.length === 0
+      timer: !holdable
         ? undefined
         : setTimeout(() => {
           if (gesture === undefined) return;
           gesture.held = true;
-          menuOpen = true;
+          openFocus();
         }, HOLD),
     };
   }
@@ -147,7 +165,10 @@
     const replied = gesture.swiping && pull >= REPLY_DISTANCE;
     gesture = undefined;
     pull = 0;
-    if (replied) onReply?.();
+    if (replied) {
+      haptics.impact("light");
+      onReply?.();
+    }
   }
 
   function cancelGesture(): void {
@@ -156,10 +177,9 @@
     pull = 0;
   }
 
-  const entries: MenuEntry[] = $derived.by((): MenuEntry[] => {
+  const entries: MenuItem[] = $derived.by((): MenuItem[] => {
     if (deleted) return [];
-    const list: MenuEntry[] = [];
-    if (onReact !== undefined) list.push({ id: "react", label: { key: "feed.action.react" }, icon: "feed.smile" });
+    const list: MenuItem[] = [];
     if (onReply !== undefined) list.push({ id: "reply", label: { key: "feed.action.reply" }, icon: "feed.reply" });
     if (onCopy !== undefined) list.push({ id: "copy", label: { key: "feed.action.copy" }, icon: "game.copy" });
     if (onEdit !== undefined) list.push({ id: "edit", label: { key: "feed.action.edit" }, icon: "feed.edit" });
@@ -169,25 +189,51 @@
     return list;
   });
 
+  /** Something to show on a long press: reactions or actions. */
+  const holdable = $derived(!deleted && (entries.length > 0 || onReact !== undefined));
+
+  function openFocus(): void {
+    haptics.impact("medium");
+    focusOpen = true;
+  }
+
+  function react(emoji: string): void {
+    if (onReact === undefined) return;
+    haptics.selection();
+    if (!ownReactions.includes(emoji)) prefsStore.use(emoji);
+    onReact(emoji);
+  }
+
   function select(id: string): void {
     menuOpen = false;
-    if (id === "react") pickerOpen = true;
-    else if (id === "reply") onReply?.();
+    if (id === "reply") onReply?.();
     else if (id === "copy") onCopy?.();
     else if (id === "edit") onEdit?.();
     else if (id === "delete") onDelete?.();
   }
 
   function contextMenu(event: MouseEvent): void {
+    if (touchLook) {
+      if (!holdable) return;
+      event.preventDefault();
+      if (!focusOpen) openFocus();
+      return;
+    }
     if (entries.length === 0) return;
     event.preventDefault();
     menuOpen = true;
+  }
+
+  function moreActions(): void {
+    if (touchLook) openFocus();
+    else menuOpen = true;
   }
 
   const time = $derived(formatInstant(messages.formatContext, sentAt, { timeStyle: "short" }));
   const phase = $derived(delivery?.state);
   const waiting = $derived(phase === "queued" || phase === "sending");
   const showDelivery = $derived(delivery !== undefined && !(phase === "delivered" && deleted));
+  const canReact = $derived(onReact !== undefined && !deleted);
   const ownReactions = $derived(reactions.filter((r) => r.own).map((r) => r.emoji));
   const accessibleName = $derived(
     messages.resolve({
@@ -198,6 +244,7 @@
 </script>
 
 <div
+  bind:this={messageElement}
   class="message"
   data-own={own || undefined}
   data-grouped={grouped || undefined}
@@ -240,6 +287,7 @@
       data-flush={flush || undefined}
       data-waiting={waiting || undefined}
       data-failed={phase === "failed" || undefined}
+      data-lifted={focusOpen || undefined}
       role="group"
       aria-label={accessibleName}
       oncontextmenu={contextMenu}
@@ -280,20 +328,30 @@
         <time datetime={sentAt.toString()}><Text msg={{ key: "feed.message.time", params: { at: sentAt } }} role="caption" tone="inherit" numeric /></time>
       </div>
     </div>
-    {#if entries.length > 0}
+    {#if (touchLook && holdable) || (!touchLook && (entries.length > 0 || canReact))}
       <span class="actions" data-touch={touchLook || undefined}>
-        <IconButton
-          bind:element={actionButton}
-          icon="ui.more"
-          label={{ key: "common.action.moreActions" }}
-          onPress={() => (menuOpen = true)}
-        />
+        {#if !touchLook && canReact}
+          <IconButton
+            bind:element={reactButton}
+            icon="feed.smile"
+            label={{ key: "feed.reaction.add" }}
+            onPress={() => (pillOpen = !pillOpen)}
+          />
+        {/if}
+        {#if touchLook || entries.length > 0}
+          <IconButton
+            bind:element={actionButton}
+            icon="ui.more"
+            label={{ key: "common.action.moreActions" }}
+            onPress={moreActions}
+          />
+        {/if}
       </span>
     {/if}
   </div>
   {#if reactions.length > 0 && !deleted}
     <div class="under">
-      <ReactionBar {reactions} onToggle={onReact} />
+      <ReactionBar {reactions} onToggle={onReact === undefined ? undefined : react} />
     </div>
   {/if}
   {#if delivery !== undefined && showDelivery}
@@ -316,25 +374,42 @@
   {/if}
 </div>
 
-{#if entries.length > 0}
-  <Menu
-    bind:open={menuOpen}
-    {anchor}
-    label={{ key: "feed.message.actionsLabel" }}
-    items={entries}
-    placement="bottom-end"
-    onSelect={select}
-  />
-  {#if onReact !== undefined}
-    <Popover bind:open={pickerOpen} {anchor} title={{ key: "feed.reaction.pickerTitle" }} placement="bottom-end">
-      <ReactionPicker
-        selected={ownReactions}
-        onPick={(emoji) => {
-          pickerOpen = false;
-          onReact(emoji);
-        }}
-      />
-    </Popover>
+{#if touchLook}
+  {#if holdable}
+    <MessageFocus
+      bind:open={focusOpen}
+      source={bubbleElement}
+      label={accessibleName}
+      {own}
+      reactions={prefs.defaults}
+      selected={ownReactions}
+      items={entries}
+      onReact={onReact === undefined ? undefined : react}
+      onSelect={select}
+    />
+  {/if}
+{:else}
+  {#if entries.length > 0}
+    <Menu
+      bind:open={menuOpen}
+      anchor={actionButton}
+      label={{ key: "feed.message.actionsLabel" }}
+      items={entries}
+      placement="bottom-end"
+      onSelect={select}
+    />
+  {/if}
+  {#if canReact}
+    <ReactionPopup
+      bind:open={pillOpen}
+      anchor={bubbleElement}
+      frame={messageElement}
+      trigger={reactButton}
+      {own}
+      reactions={prefs.defaults}
+      selected={ownReactions}
+      onPick={react}
+    />
   {/if}
 {/if}
 
@@ -444,6 +519,11 @@
     border-radius: var(--wp-radius-lg);
     background: var(--bubble-bg);
     color: var(--bubble-fg);
+  }
+
+  /* Held on a phone: the lifted copy stands in for it. */
+  .bubble[data-lifted] {
+    visibility: hidden;
   }
 
   .bubble[data-flush] {

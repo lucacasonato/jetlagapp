@@ -2204,6 +2204,7 @@
           "dependencies": [
             "npm:@storybook/svelte-vite@11.1.0",
             "npm:@sveltejs/ts-content-mapper@0.2.2",
+            "npm:emojibase-data@18.0.0",
             "npm:jsqr@1.4.0",
             "npm:storybook@11.1.0",
             "npm:svelte-check@4.8.2",

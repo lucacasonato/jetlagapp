@@ -22,6 +22,8 @@
     initialDetent?: Detent | undefined;
     /** Text on the page behind, to see it reflow beside a side panel. */
     page?: boolean;
+    /** A "Leave game" button that takes the sheet away with its screen, open or not. */
+    leavable?: boolean;
   }
 
   const {
@@ -33,18 +35,24 @@
     paragraphs = 6,
     initialDetent,
     page = false,
+    leavable = false,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let open = $state(initiallyOpen);
   // svelte-ignore state_referenced_locally
   let detent = $state<Detent | undefined>(initialDetent);
+  /** The screen that holds the sheet is shown. */
+  let present = $state(true);
 </script>
 
 <div class="stage">
   <Stack gap="300" align="start">
     <Button label={displayMessages.action.open} onPress={() => (open = true)} />
     <Button label={fixtureMessages.action.ask} onPress={noop} />
+    {#if leavable}
+      <Button label={displayMessages.action.leave} onPress={() => (present = false)} />
+    {/if}
     <span data-testid="detent"><Text msg={value(detent ?? "none")} /></span>
     {#if page}
       <div data-testid="page">
@@ -58,13 +66,18 @@
   </Stack>
 </div>
 
-<Sheet bind:open bind:detent title={displayMessages.sheet.title} {size} {blocking} {persistent} {detents}>
-  <Stack gap="300">
-    {#each Array.from({ length: paragraphs }, (_, index) => index) as index (index)}
-      <Text msg={displayMessages.sheet.body} as="p" />
-    {/each}
-  </Stack>
-</Sheet>
+<!-- The screen goes away with the sheet in it, the way a tab switch takes a page away. -->
+{#if present}
+  <div class="screen-part">
+    <Sheet bind:open bind:detent title={displayMessages.sheet.title} {size} {blocking} {persistent} {detents}>
+      <Stack gap="300">
+        {#each Array.from({ length: paragraphs }, (_, index) => index) as index (index)}
+          <Text msg={displayMessages.sheet.body} as="p" />
+        {/each}
+      </Stack>
+    </Sheet>
+  </div>
+{/if}
 
 <style>
   .stage {

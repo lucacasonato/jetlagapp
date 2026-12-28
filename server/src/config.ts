@@ -180,6 +180,14 @@ export interface Config {
   unlock?: UnlockPeppers;
   /** Deno reads `OTEL_DENO` itself. This only records whether it is on. */
   otelEnabled: boolean;
+  /**
+   * `E2E_RATE_LIMIT_BYPASS`: a request whose `X-E2E-Rate-Limit-Bypass` header
+   * carries this token skips the route policy limits and the email send and
+   * verify limits. The e2e harness sets it for the stack it starts, so specs
+   * can sign in as often as they need without moving the sim clock. Refused
+   * unless `APP_ENV=local` or `test`.
+   */
+  e2eRateLimitBypass?: string;
 }
 
 /** One workflow and environment that may hold one CI scope. */
@@ -550,6 +558,8 @@ const envSchema = z.object({
     "must be an integer",
   ).transform(Number).pipe(z.number().int().min(1).max(3600)).default(30),
   UNLOCK_PEPPERS: z.string().min(1).optional(),
+  E2E_RATE_LIMIT_BYPASS: z.string().min(32, "needs at least 32 characters")
+    .optional(),
   UNLOCK_PEPPER_CURRENT: z.string().min(1).optional(),
   ROOM_MAX_PLAYERS: z.string().regex(/^\d+$/, "must be an integer")
     .transform(Number).pipe(z.number().int().min(2).max(50)).default(12),
@@ -964,6 +974,16 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   } else if (parsed.APP_ENV === "local" || parsed.APP_ENV === "test") {
     unlock = DEV_UNLOCK_PEPPERS;
   }
+  if (
+    parsed.E2E_RATE_LIMIT_BYPASS !== undefined &&
+    parsed.APP_ENV !== "local" && parsed.APP_ENV !== "test"
+  ) {
+    issues.push({
+      code: "config.invalid",
+      variable: "E2E_RATE_LIMIT_BYPASS",
+      message: `is refused when APP_ENV=${parsed.APP_ENV}`,
+    });
+  }
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -1034,5 +1054,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     ...(Object.keys(attestation).length > 0 && { attestation }),
     ...(unlock && { unlock }),
     otelEnabled: parsed.OTEL_DENO === "true",
+    ...(parsed.E2E_RATE_LIMIT_BYPASS !== undefined && {
+      e2eRateLimitBypass: parsed.E2E_RATE_LIMIT_BYPASS,
+    }),
   };
 }

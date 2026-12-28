@@ -182,12 +182,21 @@ export class SendGuard {
    * between the two. Refuses a spent proof and an open breaker, and trips the
    * breaker when the count is reached. Returns the buckets to take with the
    * other limits: the proof's and the global count.
+   *
+   * `rateLimitExempt` (the e2e harness on a local stack, see
+   * `Config.e2eRateLimitBypass`) leaves the breaker out: the proof stays
+   * single use, and nothing else is counted.
    */
-  admit(proof: VerifiedProof, ipPrefix: string | null): Bucket[] {
+  admit(
+    proof: VerifiedProof,
+    ipPrefix: string | null,
+    rateLimitExempt = false,
+  ): Bucket[] {
     const { windows, clock, config, logger } = this.#o;
     if (windows.count(proof.spend[0], config.challengeTtl).n > 0) {
       throw this.#refuse("proof_invalid", null);
     }
+    if (rateLimitExempt) return [proof.spend];
     const { breaker } = config;
     const now = clock.now();
     const open = windows.count(BREAKER_OPEN, breaker.cooldown);

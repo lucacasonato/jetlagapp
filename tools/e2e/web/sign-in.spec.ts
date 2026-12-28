@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { sendCode } from "../src/accounts.ts";
 import { SimClockClient } from "../src/clock.ts";
-import { e2eEnv } from "../src/env.ts";
+import { e2eEnv, RATE_LIMIT_BYPASS } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 import { VirtualAuthenticator } from "../src/webauthn.ts";
 
@@ -47,13 +47,8 @@ const counting = new RegExp(
   `^${escape(t("onboarding.otp.resendIn").split("{")[0]!)}\\W?\\d+:\\d\\d\\W?$`,
 );
 
-// The api limits sensitive routes to 30 a minute for one address, counted on
-// the sim clock, which stands still. Every test starts a minute later. The Apple
-// and Google tests come first: the dev issuer signs with the system clock, so
-// they only work while the sim clock is close to it.
-test.beforeEach(async () => {
-  if ((await clock.now()).driver === "sim") await clock.advance("PT1M");
-});
+// The Apple and Google tests come first: the dev issuer signs with the system
+// clock, so they only work while the sim clock is close to it.
 
 let counter = 0;
 function address(label: string): string {
@@ -322,6 +317,34 @@ test.describe("email code, more cases", () => {
     await expect(page).toHaveURL(`${env.webUrl}/welcome`);
   });
 
+  test("a deep link is kept through sign-in and used after the name", async ({ page }) => {
+    const to = address("invited");
+    const known = await mail.knownIds(to);
+    await page.goto(`${env.webUrl}/join/abc123`);
+    await expect(page).toHaveURL(`${env.webUrl}/welcome`);
+    // Welcome says why the person is here.
+    await expect(page.getByText(t("onboarding.welcome.invitedTitle")))
+      .toBeVisible();
+    await page.getByRole("button", {
+      name: exact("onboarding.welcome.getStarted"),
+    })
+      .click();
+    await page.getByRole("button", { name: exact("onboarding.signIn.email") })
+      .click();
+    await page.getByLabel(t("onboarding.email.label")).fill(to);
+    await page.getByRole("button", { name: exact("onboarding.email.send") })
+      .click();
+    await enterMailedCode(page, to, known);
+    await skipPasskey(page);
+    await giveName(page, "Grace");
+    await expect(page).toHaveURL(`${env.webUrl}/join/abc123`);
+  });
+});
+
+test.describe("email code, the limits", () => {
+  // These requests are counted: the run's rate-limit bypass is off.
+  test.use({ extraHTTPHeaders: RATE_LIMIT_BYPASS.off });
+
   test("a new code over the limit says so at once and counts down", async ({ page }) => {
     const to = address("limit");
     await startEmailSignIn(page, to);
@@ -348,29 +371,6 @@ test.describe("email code, more cases", () => {
     await expect(page.getByText(exact("onboarding.otp.resendLimited")))
       .toBeVisible({ timeout: 3_000 });
     await expect(page.getByRole("button", { name: counting })).toBeDisabled();
-  });
-
-  test("a deep link is kept through sign-in and used after the name", async ({ page }) => {
-    const to = address("invited");
-    const known = await mail.knownIds(to);
-    await page.goto(`${env.webUrl}/join/abc123`);
-    await expect(page).toHaveURL(`${env.webUrl}/welcome`);
-    // Welcome says why the person is here.
-    await expect(page.getByText(t("onboarding.welcome.invitedTitle")))
-      .toBeVisible();
-    await page.getByRole("button", {
-      name: exact("onboarding.welcome.getStarted"),
-    })
-      .click();
-    await page.getByRole("button", { name: exact("onboarding.signIn.email") })
-      .click();
-    await page.getByLabel(t("onboarding.email.label")).fill(to);
-    await page.getByRole("button", { name: exact("onboarding.email.send") })
-      .click();
-    await enterMailedCode(page, to, known);
-    await skipPasskey(page);
-    await giveName(page, "Grace");
-    await expect(page).toHaveURL(`${env.webUrl}/join/abc123`);
   });
 });
 

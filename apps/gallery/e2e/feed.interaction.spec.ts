@@ -210,15 +210,16 @@ test.describe("messages", () => {
       .toBeVisible();
   });
 
-  test("reactions: own is pressed, others are plain, any emoji needs one emoji", async ({ page }) => {
+  test("reactions: own is pressed and named as yours, others are plain", async ({ page }) => {
     await open(page, "feed-messages--reactions");
-    await expect(page.getByRole("button", { name: /\u{1F44D}\D*3/u }).first())
-      .toHaveAttribute("aria-pressed", "true");
-    const field = page.getByRole("textbox", { name: "Other emoji" });
-    await field.fill("abc");
-    await expect(page.getByText("Enter one emoji.")).toBeVisible();
-    await field.fill("\u{1F600}");
-    await expect(page.getByText("Enter one emoji.")).toHaveCount(0);
+    const own = page.getByRole("button", {
+      name: /\u{1F44D}\D*3\D*reactions, including yours/u,
+    }).first();
+    await expect(own).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("button", { name: /\u{1F602}\D*1\D*reaction$/u }),
+    )
+      .toHaveAttribute("aria-pressed", "false");
   });
 });
 
@@ -629,17 +630,20 @@ test.describe("FeedList", () => {
     await expect(retry).toHaveCount(0);
   });
 
-  test("a reaction is added from the message menu", async ({ page }) => {
+  test("a reaction is added from the reaction button's pill", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
     await press(page.getByRole("button", { name: "Jump to latest" }));
     await press(page.getByRole("button", { name: "Someone writes" }));
     const last = page.getByRole("article").last();
-    await press(last.getByRole("button", { name: "More actions" }));
-    await press(page.getByRole("menuitem", { name: "React" }));
+    await press(last.getByRole("button", { name: "Add reaction" }));
     await press(page.getByRole("button", { name: /React with .*\u{1F44D}/u }));
-    await expect(last.getByRole("button", { name: /\u{1F44D}\D*1/u }))
+    await expect(
+      last.getByRole("button", { name: /\u{1F44D}\D*1\D*reaction, yours/u }),
+    )
       .toHaveAttribute("aria-pressed", "true");
-    await press(last.getByRole("button", { name: /\u{1F44D}\D*1/u }));
+    await press(
+      last.getByRole("button", { name: /\u{1F44D}\D*1\D*reaction, yours/u }),
+    );
     await expect(last.getByRole("button", { name: /\u{1F44D}/u })).toHaveCount(
       0,
     );

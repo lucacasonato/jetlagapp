@@ -54,6 +54,35 @@ async function action(
   await page.getByRole("menuitem", { name }).click();
 }
 
+/** Reacts from the quick-reaction pill of a message's reaction button. */
+async function react(
+  page: Page,
+  message: Locator,
+  emoji: string,
+): Promise<void> {
+  await message.hover();
+  await message.getByRole("button", { name: "Add reaction" }).first().click();
+  await page.getByRole("toolbar", { name: "Quick reactions" })
+    .getByRole("button", { name: new RegExp(`react with .?${emoji}`, "iu") })
+    .click();
+}
+
+/** Reacts with any emoji: the pill's "+", then a search in the picker. */
+async function reactFromPicker(
+  page: Page,
+  message: Locator,
+  search: string,
+  name: string,
+): Promise<void> {
+  await message.hover();
+  await message.getByRole("button", { name: "Add reaction" }).first().click();
+  await page.getByRole("button", { name: "More reactions" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose a reaction" });
+  await picker.getByRole("combobox", { name: "Search emoji" }).fill(search);
+  await picker.getByRole("button", { name, exact: true }).click();
+  await expect(picker).toHaveCount(0);
+}
+
 /** A tap starts a hands-free recording; it lasts a moment, then it is sent. */
 async function record(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Record voice message" }).click();
@@ -69,7 +98,6 @@ async function record(page: Page): Promise<void> {
  * message needs neither the hiding period nor a station.
  */
 async function pair(browser: Browser) {
-  await new SimClockClient(e2eEnv().apiUrl).advance("PT2M");
   const game = await seedGame();
   const hider = await openGame(browser, game.hider.email, game.gameId);
   const seeker = await openGame(browser, game.seeker.email, game.gameId);
@@ -209,12 +237,26 @@ test.describe("chat in Everyone", () => {
     await expect(reply).toBeVisible();
     await expect(reply).toContainText("Heading for the port");
 
-    // A reaction shows on both sides.
-    await action(seeker, bubble(seeker, "Which side of it?"), "React");
-    await seeker.getByRole("button", { name: /react with .?🔥/i }).click();
+    // A reaction from the pill shows on both sides, and one from the full
+    // picker too: any emoji, here a region's flag.
+    await react(seeker, bubble(seeker, "Which side of it?"), "🔥");
     await expect(
       bubble(hider, "Which side of it?").getByText("🔥"),
     ).toBeVisible();
+    await reactFromPicker(
+      hider,
+      bubble(hider, "Which side of it?"),
+      "scotland",
+      "flag: Scotland",
+    );
+    await expect(
+      bubble(seeker, "Which side of it?").getByText("🏴󠁧󠁢󠁳󠁣󠁴󠁿"),
+    ).toBeVisible();
+    // Picked again from the pill, the seeker's own reaction is taken back.
+    await react(seeker, bubble(seeker, "Which side of it?"), "🔥");
+    await expect(
+      bubble(hider, "Which side of it?").getByText("🔥"),
+    ).toHaveCount(0);
 
     // The author edits within the window; everyone sees "edited".
     await action(seeker, bubble(seeker, "Heading for the port"), "Edit");
@@ -354,8 +396,7 @@ test.describe("offline", () => {
     await expect(bubble(hider, "Going through a tunnel")).toHaveCount(0);
 
     // A reaction made offline is already on the message.
-    await action(seeker, bubble(seeker, "Anyone there?"), "React");
-    await seeker.getByRole("button", { name: /react with .?👍/i }).click();
+    await react(seeker, bubble(seeker, "Anyone there?"), "👍");
     await expect(
       bubble(seeker, "Anyone there?").getByText("👍"),
     ).toBeVisible();

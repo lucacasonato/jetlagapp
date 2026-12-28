@@ -34,6 +34,9 @@ inside the real app window alike.
 - **Motion.** A layer stays mounted until its exit animation has finished. All
   durations are motion tokens, which are `0ms` with reduced motion, so a layer
   then closes at once.
+- **Leaving.** A layer goes away with the component that drew it, even open: a
+  page left with a sheet open (a tab switch) takes the sheet with it at once, so
+  no frozen copy stays in the app root to show next to a new one.
 - **Looks.** Each component reads the look from the theme context and sets
   `data-look` on its own root, so the nearest `LookProvider` wins.
 
@@ -68,9 +71,10 @@ inside the real app window alike.
 `onDismiss`.
 
 - **Detents** are the heights it rests at: `peek` (the header), `fit` (the
-  content, at most the large height), `medium` (50%), `large` (85%), `full`.
-  `size` picks the default set: fit gives `fit`; medium gives `medium` and
-  `large`; large and full give themselves. A persistent sheet adds `peek`.
+  content, at most the large height), `medium` (50%), `tall` (62%, only when
+  asked for: the reaction picker), `large` (85%), `full`. `size` picks the
+  default set: fit gives `fit`; medium gives `medium` and `large`; large and
+  full give themselves. A persistent sheet adds `peek`.
 - **Drag** on the header or the grabber moves the sheet and settles on the
   nearest detent; a flick carries it to the next. A drag below the lowest detent
   dismisses it when it can be dismissed (`detents.ts`, unit tested).
@@ -88,11 +92,13 @@ inside the real app window alike.
   grabber. A blocking or persistent panel is docked: it reserves its width on
   what it is drawn over (the app root, or a persistent sheet's positioned
   parent) through `data-wp-side-panel` (`side-panel.ts`), so the content reflows
-  beside it and nothing is covered. Its header has a "Hide panel" button that
-  collapses it to a slim tab at the edge, which shows the title and brings it
-  back ("Show panel"); focus moves between the two. Collapsed is the wide form
-  of `peek` (the bound `detent` is `peek`): a blocking panel is not modal while
-  collapsed, and Escape collapses a persistent one.
+  beside it and nothing is covered. It runs from the top edge, so its top corner
+  is square where it meets the bar above (the role banner in a game). Its header
+  has a "Hide panel" button that collapses it to a slim tab at the edge, which
+  shows the title and brings it back ("Show panel"); focus moves between the
+  two. Collapsed is the wide form of `peek` (the bound `detent` is `peek`): a
+  blocking panel is not modal while collapsed, and Escape collapses a persistent
+  one.
 - A body that scrolls is focusable, so the keyboard can scroll it. A peeked
   sheet's body is inert.
 
@@ -146,8 +152,10 @@ heading and name), `children`, `onDismiss`, `arrow`, `spotlight`.
 
 ## Haptics
 
-None yet: the haptics service is not built (TODO when it lands). Candidates:
-detent snap, destructive confirm.
+A destructive Dialog action plays a warning through the haptics service, and so
+does a destructive choice in `presentNativeAlert` when it is given the service.
+A sheet that snaps to a detent plays nothing: system sheets do not, and haptics
+are kept for meaningful moments.
 
 ## Message keys
 
@@ -169,7 +177,7 @@ Specific:
   confirm alternative flow with `HoldToConfirm` (DS-04a) once it exists.
 - Sheet: on-device drag feel and detent heights against UIKit and Material
   sheets; safe-area inset below the sheet (needs the shell values); the
-  side-panel threshold on real tablets; haptics on detent snap.
+  side-panel threshold on real tablets.
 - Popover: on-device check of the sheet fallback; positioning near the keyboard.
 - Menu: bridge-presented native menus (03 §3.5) are not built here.
 - Tooltip: check on a real touch screen that nothing shows.

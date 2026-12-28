@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { solvePow } from "@jetlag/api/pow";
 import type { APIRequestContext, BrowserContext } from "@playwright/test";
 import type { E2eEnv } from "./env.ts";
-import { SimClockClient } from "./clock.ts";
+import type { SimClockClient } from "./clock.ts";
 import { sleep } from "./env.ts";
 import { MailpitClient } from "./mailpit.ts";
 import { dataDir } from "./provision.ts";
@@ -136,8 +136,7 @@ export interface GameViewItems {
 
 /**
  * A session of its own for an account that is already signed in on `context`
- * (for a spec that acts as a player the page also plays). The sim clock is not
- * moved: a game may be running on it.
+ * (for a spec that acts as a player the page also plays).
  */
 export async function sessionOf(
   context: BrowserContext,
@@ -149,7 +148,6 @@ export async function sessionOf(
     env,
     new MailpitClient(env.mailpitUrl),
     { name: email, email, userId: "" },
-    null,
   );
 }
 
@@ -269,12 +267,6 @@ export async function signIn(
 }
 
 /**
- * Sim time before a sign-in. The api allows 30 mailed codes an hour from one
- * network; a spec signs in twice, so this keeps it well under that.
- */
-const SIGN_IN_GAP = "PT5M";
-
-/**
  * The account of `page` signed in a second time, on a request context of its
  * own, for the calls a spec makes while the page is open. A session has one
  * access token, so a spec that shared the page's session and the page would
@@ -287,13 +279,8 @@ export async function ownSession(
   env: E2eEnv,
   mail: MailpitClient,
   page: Account,
-  /** Sim time to move on first; `null` where a game's clock must not move. */
-  gap: string | null = SIGN_IN_GAP,
 ): Promise<Session> {
   const own = await context.browser()!.newContext({ ignoreHTTPSErrors: true });
-  // The api limits mailed codes per address and network, and the sim clock
-  // stands still: each sign-in moves it on.
-  if (gap !== null) await new SimClockClient(env.apiUrl).advance(gap);
   return await signIn(
     own,
     env,
@@ -418,9 +405,7 @@ export function seedMaps(
 
 /**
  * Everything a room-creation spec starts from: an account with the base game
- * (and the expansion if asked) and some maps. The sim clock stands still, so
- * the api's sign-in rate window never empties by itself: each sign-in moves it
- * on.
+ * (and the expansion if asked) and some maps.
  */
 export async function signInWithMaps(
   context: BrowserContext,
@@ -431,7 +416,6 @@ export async function signInWithMaps(
   } = {},
 ): Promise<Session & { versions: Map<string, string> }> {
   const mail = new MailpitClient(env.mailpitUrl);
-  await new SimClockClient(env.apiUrl).advance(SIGN_IN_GAP);
   // The browser context holds this sign-in, for the page. The spec's own
   // calls use a second session.
   const signedIn = await signIn(context, env, mail, "Host");

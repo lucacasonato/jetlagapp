@@ -175,6 +175,13 @@ export interface JetlagBridge {
     selection(): void;
   };
 
+  /**
+   * The native chrome follows the appearance setting: the window, status bar,
+   * keyboard, native bars and background. The shell keeps it for the next
+   * launch. The page follows the setting through its own styles.
+   */
+  appearance: { set(mode: s.AppearanceMode): void };
+
   share: { share(payload: s.SharePayload): Promise<s.ShareResult> };
   qr: { scan(): Promise<s.QrScanResult | null> };
 

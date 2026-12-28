@@ -34,9 +34,11 @@ the screen (SCR-09) maps one to the other.
   separate calendar days and float at the top while scrolling.
 - `MessageBubble`: the frame every message shares. Own and other, grouped,
   edited, deleted, reply preview, reactions, delivery. Queued bubbles have a
-  dashed outline and `DeliveryStatus` says why. One "More actions" menu holds
-  react, reply, copy, edit and delete, whichever callbacks are given; the
-  context menu event opens it too.
+  dashed outline and `DeliveryStatus` says why. Phone looks: a long press (or
+  the context menu event, or the "More actions" button that shows on focus)
+  opens `MessageFocus`. Web: hovering shows a reaction button, which opens
+  `ReactionPopup`, and "More actions" (also a right click) opens the menu of
+  reply, copy, edit and delete, whichever callbacks are given.
 - `MediaMessage`: a grid of up to four with "+N", caption, per-file upload
   state. A file that is not ready cannot be opened. Opening hands the index to
   the screen, which shows `MediaViewer`.
@@ -52,7 +54,10 @@ the screen (SCR-09) maps one to the other.
   (`recorder.ts`): native through the bridge (NAT-07a), the web through
   `MediaRecorder`, injected as a prop. The source reports the elapsed time and
   the level, so nothing measures time here. The gesture rules are in
-  `recorderStep` (pure, unit tested). Haptics go out through `onHaptic`.
+  `recorderStep` (pure, unit tested). Its haptics play through the haptics
+  service (start a medium impact, lock and stop a light one, cancel a warning)
+  and are also reported through `onHaptic`. A long press that opens a message's
+  menu plays a medium impact, a swipe to reply a light one.
 - `LocationPinMessage`: static map picture, label and accuracy, "Show on map"
   and "Directions". Never writes coordinates as text.
 - `SystemEventMessage`: `default`, `reconciled` and `catchUp` (a collapsible
@@ -60,8 +65,30 @@ the screen (SCR-09) maps one to the other.
 - `RichCardMessage`: the shell. Kind label, title, one accessible summary on the
   group, the header as the way to the detail page, delivery as a block. The card
   itself (P4, P5) is passed as children.
-- `ReactionBar`, `ReactionPicker`: the six quick reactions and a field for any
-  one emoji (checked as one grapheme with a pictograph; the server checks too).
+- `ReactionBar`: the reactions under a message. A chip shows the emoji and the
+  count; its name adds whether the viewer is one of them.
+- `ReactionPill`: the viewer's six default reactions and "+", a toolbar (arrow
+  keys, Home, End). The viewer's own reactions are ringed and pressed, and
+  pressing one takes it back.
+- `MessageFocus` (phone looks, like WhatsApp and Signal): the chat blurs and
+  dims, the message lifts where it was (moved only as far as it must,
+  `focus-layout.ts`), the pill sits above it and the actions below (Delete in
+  red). "+" opens `EmojiPicker` in a sheet, with the message and pill above it.
+  A tap outside, Escape or closing the sheet closes it. A long press plays a
+  medium impact and a reaction a selection tick (`useHaptics`).
+- `ReactionPopup` (web): the pill anchored above the message, and "+" opens
+  `EmojiPicker` in a popover (a sheet in a narrow window).
+- `EmojiPicker`: search, "Default reactions" with Edit (six slots and the skin
+  tone), "Frequently used", and Unicode's categories with a bar at the bottom
+  that jumps to each. The dataset is `emojibase-data` (pinned), loaded on first
+  open as a chunk of its own, up to Emoji 15.1 so the glyphs exist on the phones
+  people carry (`emoji-data.ts`). The grid is one Tab stop with arrow keys by
+  row and column; ArrowDown from the search enters it and Enter picks the first
+  result. Every emoji is named by its CLDR name.
+- Reaction prefs (`reaction-prefs.ts`): the six defaults, how often each emoji
+  was used and the skin tone, per user, saved through a `PrefsStorage` the app
+  gives (`setReactionPrefsContext`). Any emoji the server accepts can be a
+  reaction, up to three different ones per member on a message.
 - `Composer`, `AttachmentTray`, `UploadProgress`: text, attach menu (camera,
   library, location), reply, soft block, offline, voice. The field grows with
   its text. Enter sends with a fine pointer, Shift+Enter makes a line, on touch

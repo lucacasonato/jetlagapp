@@ -8,6 +8,7 @@
 //
 // `ui` does not depend on the bridge package: the real bridge fits the ports.
 
+import type { Haptics } from "../context/haptics.ts";
 import { isMsgRef } from "../msg.ts";
 import type { TextContent } from "../msg.ts";
 import type { DialogAction } from "./dialog.ts";
@@ -139,13 +140,18 @@ export function toNativeAlert(spec: AlertSpec): NativeAlertModel | undefined {
 export async function presentNativeAlert(
   port: NativeAlertPort,
   spec: AlertSpec,
+  /** Plays the warning when a destructive action is chosen. */
+  haptics?: Pick<Haptics, "notify">,
 ): Promise<boolean> {
   if (!port.capabilities.has("ui.native.v1")) return false;
   const alert = toNativeAlert(spec);
   if (alert === undefined) return false;
   const chosen = await port.ui.alert(alert);
   const action = spec.actions[Number(chosen)];
-  if (chosen !== null && action) action.onPress?.();
+  if (chosen !== null && action) {
+    if (action.variant === "destructive") haptics?.notify("warning");
+    action.onPress?.();
+  }
   return true;
 }
 

@@ -14,6 +14,7 @@
     GhostTrail,
     handleBack,
     setGhostSource,
+    setHapticsContext,
     ThemeProvider,
     UiMessagesProvider,
     watchKeyboardInset,
@@ -70,6 +71,9 @@
   });
   // svelte-ignore state_referenced_locally
   setAppContext({ app, back });
+  // Components play feedback through the shell (05 §1.7); silent on the web.
+  // svelte-ignore state_referenced_locally
+  setHapticsContext(app.haptics);
 
   beforeNavigate((navigation) => back.beforeNavigate(navigation));
   // Every navigation leaves the screen behind as a copy, kept per history

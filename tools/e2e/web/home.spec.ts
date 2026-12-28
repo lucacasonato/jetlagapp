@@ -12,14 +12,12 @@ import {
   sessionOf,
   signIn,
 } from "../src/accounts.ts";
-import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { seedGame, signIn as signInPage } from "../src/game-setup.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 
 const env = e2eEnv();
 const mail = new MailpitClient(env.mailpitUrl);
-const clock = new SimClockClient(env.apiUrl);
 
 type Product = "base" | "exp1";
 
@@ -29,8 +27,6 @@ async function account(
   products: readonly Product[] = ["base"],
   name = "Ada",
 ): Promise<Session> {
-  // The sign-in routes are rate limited on the sim clock.
-  await clock.advance("PT6M");
   const session = await signIn(context, env, mail, name);
   grantProducts(session.account.userId, products);
   return session;
@@ -131,7 +127,6 @@ test.describe("games", () => {
   });
 
   test("a live game is a card with the way back in, a lobby is a row", async ({ browser }) => {
-    await clock.advance("PT6M");
     const game = await seedGame();
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();

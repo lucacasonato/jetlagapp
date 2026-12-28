@@ -1,5 +1,7 @@
 // Reactions are any emoji, with a quick bar of six (03 §6.2).
+import { isEmoji } from "@jetlag/rules";
 
+/** The six in the reaction pill until the player picks their own. */
 export const QUICK_REACTIONS: readonly string[] = [
   "\u{1F44D}",
   "\u{1F602}",
@@ -12,17 +14,10 @@ export const QUICK_REACTIONS: readonly string[] = [
 /** The longest a reaction may be (SRV-11 `emoji`). */
 export const MAX_EMOJI_LENGTH = 32;
 
-const PICTOGRAPH = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
-
 /**
- * Whether `text` is one emoji: a single grapheme that holds a pictograph or a
- * flag. This only guards the custom field. The server checks it again.
+ * Whether `text` is one emoji: a flag, a keycap, or a pictograph with its
+ * modifiers and joiners. The same check as the server's.
  */
 export function isSingleEmoji(text: string): boolean {
-  if (text === "" || text.length > MAX_EMOJI_LENGTH) return false;
-  const segments = [
-    ...new Intl.Segmenter(undefined, { granularity: "grapheme" })
-      .segment(text),
-  ];
-  return segments.length === 1 && PICTOGRAPH.test(text);
+  return isEmoji(text);
 }

@@ -1,6 +1,7 @@
 // The stack the canary game runs on: the real play machine in a game actor,
-// the realtime gateway, the HTTP app with the stream and media routes, and the
-// push service with a recording provider. Only the outside is faked: the
+// the realtime gateway, the HTTP app with the stream and media routes, the
+// location ingest and fan-out (SRV-09), and the push service with a recording
+// provider. Only the outside is faked: the
 // clock, the object store, the geo engine and the curse condition port.
 //
 // Every channel that can carry something to a player is read into
@@ -60,8 +61,14 @@ import { StreamCatchup } from "../realtime/catchup.ts";
 import { runtimeDirectory } from "../realtime/directory.ts";
 import { RealtimeGateway } from "../realtime/gateway.ts";
 import { StreamStore } from "../realtime/streams.ts";
+import {
+  factsOfPlay,
+  LocationService,
+  runtimeLocationGames,
+} from "../location/mod.ts";
+import { revealsOf } from "../game/play.ts";
 import { type App, createApp } from "../server.ts";
-import { STATIONS } from "./canaries.ts";
+import { HIDERS_OF_RUN, STATIONS } from "./canaries.ts";
 
 export const GAME = "gam_1";
 export const NAMES = ["ada", "bo", "cy", "di", "eve"] as const;
@@ -175,6 +182,7 @@ export class World {
   declare streams: StreamStore;
   declare verifier: FakeVerifier;
   declare pushService: PushService;
+  declare locations: LocationService;
   declare media: MediaService;
   declare s3: FakeS3Server;
   declare s3Storage: S3ObjectStorage;
@@ -293,6 +301,24 @@ export class World {
       this.verifier.add(name, { expiresAt: forever });
     }
     this.streams = new StreamStore(storage.main);
+    this.locations = new LocationService({
+      clock: sim.clock,
+      scheduler: sim.scheduler,
+      db: storage.ephemeral,
+      games: runtimeLocationGames(
+        { actor: (id) => this.runtime.actor(id) },
+        (state) => factsOfPlay(state.play, revealsOf(state.play)),
+      ),
+      sink: {
+        publishLocations: (gameId, byView) =>
+          this.gateway.publishLocations(gameId, byView),
+        clearLocations: (gameId) => this.gateway.clearLocations(gameId),
+      },
+      // The resume push after a silent tracker is a lock screen too.
+      notify: (gameId, game, membership, notification) =>
+        this.pushService.notifyMember(gameId, game, membership, notification),
+      logger,
+    });
     const games = runtimeDirectory(this.runtime, (s) => s.play.game);
     this.gateway = new RealtimeGateway({
       clock: sim.clock,
@@ -303,7 +329,9 @@ export class World {
       streams: this.streams,
       logger,
       heartbeat: Temporal.Duration.from({ hours: 24 * 365 }),
-      locations: { ingest: () => Promise.resolve({ ok: true }) },
+      // The real ingest and fan-out: positions reach sockets as live `loc`
+      // frames, which are searched like every other frame.
+      locations: this.locations,
     });
     this.catchup = new StreamCatchup({
       games,
@@ -543,7 +571,16 @@ export class World {
     for (const [name, socket] of this.sockets) {
       const from = this.#taken.get(name) ?? 0;
       for (const raw of socket.raw.slice(from)) {
-        this.record(name, "ws", streamOfFrame(raw), "live frame", raw);
+        // Positions are not a stream: a `locs` frame goes to the view the
+        // socket is bound to, so it is judged as that view.
+        const locs = (JSON.parse(raw) as { t?: string }).t === "locs";
+        this.record(
+          name,
+          "ws",
+          locs ? this.viewOf(name) : streamOfFrame(raw),
+          locs ? "location frame" : "live frame",
+          raw,
+        );
       }
       this.#taken.set(name, socket.raw.length);
     }
@@ -568,6 +605,16 @@ export class World {
       );
     }
     this.#pushSeen.outbox = rows.length;
+  }
+
+  /**
+   * The view a member's socket is bound to now: the hider team of the run in
+   * progress, the spectator, or the seekers.
+   */
+  viewOf(name: Name): string {
+    if (name === "eve") return "spectator";
+    const hiders = HIDERS_OF_RUN[Math.max(this.#runIndex, 0)] ?? [];
+    return hiders.includes(name) ? "hider_team" : "seeker_side";
   }
 
   /** `GET` as a member over HTTP. */
@@ -794,6 +841,7 @@ export class World {
   }
 
   async stop(): Promise<void> {
+    this.locations.stop();
     this.gateway.shutdown();
     await this.runtime.stop();
     this.pushService.stop();
