@@ -241,7 +241,7 @@ test.describe("SocialSignInButton", () => {
     }
   });
 
-  test("Google's colours and type are the guideline's", async ({ page }) => {
+  test("Google's colours are the guideline's", async ({ page }) => {
     await open(page, "onboarding-socialsigninbutton--google");
     const style = (variant: string) =>
       page.locator(`.button[data-variant="${variant}"]`).first().evaluate(
@@ -256,9 +256,6 @@ test.describe("SocialSignInButton", () => {
               "",
             ),
             title.color,
-            // WebKit and Firefox serialize the family unquoted.
-            title.fontFamily.replaceAll('"', ""),
-            title.fontWeight,
           ];
         },
       );
@@ -266,20 +263,41 @@ test.describe("SocialSignInButton", () => {
       "rgb(255, 255, 255)",
       "rgb(116, 119, 117)",
       "rgb(31, 31, 31)",
-      "Google Sans, sans-serif",
-      "500",
     ]);
-    expect((await style("dark")).slice(0, 3)).toEqual([
+    expect(await style("dark")).toEqual([
       "rgb(19, 19, 20)",
       "rgb(142, 145, 143)",
       "rgb(227, 227, 227)",
     ]);
-    expect((await style("neutral")).slice(0, 3)).toEqual([
+    expect(await style("neutral")).toEqual([
       "rgb(242, 242, 242)",
       "rgba(0, 0, 0, 0)",
       "rgb(31, 31, 31)",
     ]);
     await expect(page.locator(".button svg").first()).toBeVisible();
+  });
+
+  test("both titles use the app's button type, as the other sign-in buttons do", async ({ page }) => {
+    await open(page, "onboarding-socialsigninbutton--pair");
+    const fonts = await page.locator(".button .title .text").evaluateAll((
+      els,
+    ) =>
+      els.map((el) => {
+        const s = getComputedStyle(el);
+        return [s.fontFamily, s.fontSize, s.fontWeight].join(" ");
+      })
+    );
+    const button = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.font =
+        "var(--wp-type-button-weight, 400) var(--wp-type-button-size) var(--wp-type-button-family)";
+      document.querySelector(".button")!.append(probe);
+      const s = getComputedStyle(probe);
+      const font = [s.fontFamily, s.fontSize, s.fontWeight].join(" ");
+      probe.remove();
+      return font;
+    });
+    expect(fonts).toEqual([button, button]);
   });
 
   test("Google comes first on Android, Apple first on iOS and web", async ({ page }) => {

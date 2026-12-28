@@ -84,7 +84,6 @@ describe("token build", () => {
     const fonts = outputs.get("dist/fonts.css")!;
     expect(fonts).toContain("@fontsource-variable/archivo/wdth.css");
     expect(fonts).toContain("@fontsource/roboto/700.css");
-    expect(fonts).toContain("@fontsource/google-sans/500.css");
     const pkg = JSON.parse(
       readFileSync(join(packageRoot, "package.json"), "utf8"),
     ) as {
@@ -92,7 +91,6 @@ describe("token build", () => {
     };
     expect(pkg.dependencies["@fontsource-variable/archivo"]).toMatch(/^\d/);
     expect(pkg.dependencies["@fontsource/roboto"]).toMatch(/^\d/);
-    expect(pkg.dependencies["@fontsource/google-sans"]).toMatch(/^\d/);
   });
 });
 

@@ -19,7 +19,8 @@
     no vertical padding added, its height equal to the button's. The file holds
     the space between the logo, the edge and the title.
   - Title: the system font preferred, its size 43% of the button height,
-    centred vertically. At least 8% of the width stays free after it.
+    centred vertically. At least 8% of the width stays free after it. The font
+    and size are overridden here (below).
 
   Google, "Sign in with Google" branding guidelines
   (developers.google.com/identity/branding-guidelines):
@@ -28,7 +29,7 @@
   - Themes: light (#FFFFFF, #747775 1px inside stroke, #1F1F1F text), dark
     (#131314, #8E918F, #E3E3E3), neutral (#F2F2F2, no stroke, #1F1F1F). The
     colours are tokens (`--wp-sys-sign-in-*`).
-  - Font: Google Sans Medium 14/20 (the page allows no other font).
+  - Font: Google Sans Medium 14/20. Overridden here (below).
   - Padding: Android and web 12 before the "G", 10 after it, 12 after the
     text; iOS 16, 12, 16. In the kit's files the button is 40 high, the "G" 20
     by 20, the rectangle's corners 4.
@@ -47,6 +48,12 @@
   (busy, presses ignored, the spinner takes the logo's place) and `error` (the
   message under the button).
 
+  Product owner's decision (2026-12-28), overriding both guidelines' type
+  rules: both titles use the app's button type (`Text role="button"`), the
+  same font, size and weight as the passkey and email buttons below them, so
+  the sign-in stack reads as one set. The official logos, colours, sizes,
+  padding and wording stay as the guidelines give them.
+
   Apple's logo is the kit's left-aligned "Large" file (`marks/apple-logo-*.svg`,
   see `marks/README.md`), loaded as an image so it stays byte for byte.
 -->
@@ -54,7 +61,6 @@
   import { MediaQuery } from "svelte/reactivity";
   import Spinner from "../display/Spinner.svelte";
   import { useLook } from "../context/look.ts";
-  import { getMessagesContext } from "../context/messages.ts";
   import { getOptionalThemeContext } from "../context/theme.ts";
   import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
@@ -97,12 +103,10 @@
   const appleLogos = { white: appleLogoWhite, black: appleLogoBlack } as const;
 
   const look = useLook();
-  const messages = getMessagesContext();
   const theme = getOptionalThemeContext();
   const systemDark = new MediaQuery("prefers-color-scheme: dark", false);
 
   const label = $derived({ key: socialTitleKey(provider, wording) });
-  const title = $derived(messages.resolve(label));
   const dark = $derived(socialSchemeIsDark(theme?.theme ?? "system", systemDark.current));
   const style = $derived<SocialVariant>(
     variant !== undefined && isVariantOf(provider, variant) ? variant : defaultSocialVariant(provider, dark),
@@ -129,7 +133,7 @@
         {:else}
           <span class="mark"><img src={appleLogoUrl} alt="" /></span>
         {/if}
-        <span class="title">{title}</span>
+        <span class="title"><Text msg={label} role="button" tone="inherit" /></span>
       </span>
     </Pressable>
   </span>
@@ -257,23 +261,15 @@
     justify-content: center;
   }
 
-  /* Google: the "G" is 20 by 20 at 40 high, the title 14 on a 20 line. */
+  /* Google: the "G" is 20 by 20 at 40 high. */
   .button[data-provider="google"] .mark {
     inline-size: calc(var(--u) * 20);
     block-size: calc(var(--u) * 20);
   }
 
-  .button[data-provider="google"] .title {
-    font-family: "Google Sans", sans-serif;
-    font-weight: 500;
-    font-size: calc(var(--u) * 14);
-    line-height: calc(var(--u) * 20);
-    letter-spacing: 0;
-  }
-
   /* Apple: the logo file is as high as the button and holds its own spacing
-     to the edge and the title; the title is 43% of the height in the system
-     font; at least 8% of the width stays free after it. */
+     to the edge and the title; at least 8% of the width stays free after
+     the title. */
   .button[data-provider="apple"] .face {
     gap: 0;
     padding-inline: 0 max(8%, calc(var(--u) * 12));
@@ -286,14 +282,6 @@
   .button[data-provider="apple"] .mark > img {
     block-size: 100%;
     inline-size: auto;
-  }
-
-  .button[data-provider="apple"] .title {
-    font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    font-weight: 500;
-    font-size: calc(var(--social-h) * 0.43);
-    line-height: 1;
-    letter-spacing: 0;
   }
 
   .button[data-provider="apple"] .spinner {
