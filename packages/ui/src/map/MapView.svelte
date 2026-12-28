@@ -56,6 +56,7 @@
   import { getMessagesContext } from "../context/messages.ts";
   import { getThemeContext } from "../context/theme.ts";
   import type { TextContent } from "../msg.ts";
+  import { setMapViewContext } from "./map-context.ts";
   import {
     type MapHandle,
     type MapPlayer,
@@ -134,6 +135,7 @@
   let phase = $state<MapState>("loading");
   let basemapFailed = $state(false);
   let tilesLoading = $state(true);
+  let settled = $state(false);
   let live = $state<CameraState>();
 
   let systemDark = $state(false);
@@ -156,6 +158,24 @@
       reduced.removeEventListener("change", onReduced);
     };
   });
+
+  setMapViewContext({
+    get surface() {
+      return surface;
+    },
+    get scene() {
+      return scene;
+    },
+    setBottomInset: (pixels, crowded) => {
+      bottomInset = pixels;
+      bottomCrowded = crowded;
+    },
+    get bottomCrowded() {
+      return bottomCrowded;
+    },
+  });
+  let bottomInset = $state(0);
+  let bottomCrowded = $state(false);
 
   const drawTheme = $derived(mapTheme(theme.theme, systemDark));
   const reducedMotion = $derived(
@@ -198,6 +218,9 @@
       onGesture: () => onGesture?.(),
       onLoading: (loading) => {
         tilesLoading = loading;
+      },
+      onSettled: (now) => {
+        settled = now;
       },
       onError: (error) => {
         // A tile or the archive failed: the game layers stay usable.
@@ -347,10 +370,12 @@
   class="view"
   data-map-state={phase}
   data-tiles={tilesLoading ? "loading" : "idle"}
+  data-settled={settled}
   data-source={source}
   data-theme-drawn={drawTheme}
   data-zoom={live === undefined ? undefined : live.zoom.toFixed(2)}
   data-bearing={live === undefined ? undefined : live.bearing.toFixed(1)}
+  style:--map-overlay-bottom={bottomInset > 0 ? bottomInset : undefined}
 >
   <div class="canvas" bind:this={host}></div>
 
@@ -424,14 +449,21 @@
     box-shadow: var(--wp-elevation-2-shadow);
   }
 
+  /* Top centre: clear of the controls at the corners and of anything at the
+     bottom (the annotation bar, a status sheet). */
   .loading {
     position: absolute;
-    inset-block-end: var(--wp-space-400);
+    inset-block-start: var(--wp-space-300);
     inset-inline: 0;
     z-index: 1;
     display: flex;
     justify-content: center;
     pointer-events: none;
+  }
+
+  /* Under a notice when there is one. */
+  .notices:has(:global(.banner)) ~ .loading {
+    inset-block-start: calc(var(--wp-space-300) + 5.5rem);
   }
 
   .loading :global(.spinner) {

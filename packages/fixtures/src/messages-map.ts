@@ -32,6 +32,9 @@ export const mapMessages = {
     tentacle: ref("fixture.map.question.tentacle", { radius: { metres: 700 } }),
     divisionMatch: ref("fixture.map.question.divisionMatch"),
   },
+  annotation: {
+    open: ref("fixture.map.annotation.open"),
+  },
   state: {
     following: ref("fixture.map.following"),
     notFollowing: ref("fixture.map.notFollowing"),

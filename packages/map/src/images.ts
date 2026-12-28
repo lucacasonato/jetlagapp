@@ -8,6 +8,7 @@ import { IMAGE_RATIO } from "./layers.ts";
 import type { MapPalette } from "./palette.ts";
 import { playerIconName, type PlayerRole } from "./players.ts";
 import { STATION_STATES, type StationState } from "./scene.ts";
+import { ANNOTATION_MARKS, type AnnotationMark } from "./annotations.ts";
 import {
   cone,
   disc,
@@ -229,6 +230,7 @@ function drawChip(
   name = "chip",
   fill = p.base.label.halo,
   edge = fade(p.base.label.text, 0.45),
+  edgeWidth = 1,
 ): MapImage {
   const w = 24;
   const h = 14;
@@ -241,7 +243,7 @@ function drawChip(
   ctx.fillStyle = fill;
   ctx.fill(new Path2D(path));
   ctx.strokeStyle = edge;
-  ctx.lineWidth = 1;
+  ctx.lineWidth = edgeWidth;
   ctx.stroke(new Path2D(path));
   const full = capture(el);
   const rows = Math.round(h * IMAGE_RATIO);
@@ -356,6 +358,8 @@ export function imageNames(): string[] {
     "diagram:ask",
     "diagram:askEnd",
   ];
+  names.push("ann:pin", "ann:label", "ann:label-selected", "ann:eliminate");
+  for (const mark of ANNOTATION_MARKS) names.push(`ann:mark:${mark}`);
   for (const state of STATION_STATES) names.push(`station:${state}`);
   for (const role of ["seeker", "hider"] as const) {
     for (const tier of STALENESS_TIERS) {
@@ -397,6 +401,116 @@ export function drawImages(palette: MapPalette): MapImage[] {
       palette.diagram.label,
     ),
     ...drawOverlayImages(palette),
+    ...drawAnnotationImages(palette),
   );
   return out;
+}
+
+/** A station mark: a badge with a glyph, so the mark reads without colour. */
+function drawMark(p: MapPalette, mark: AnnotationMark): MapImage {
+  const size = 22;
+  const c = size / 2;
+  const [ctx, el] = canvas(size);
+  const m = p.annotation.mark;
+  const fill: Record<AnnotationMark, string> = {
+    cleared: m.cleared,
+    eliminated: m.eliminated,
+    suspect: m.suspect,
+    photo_match: m.photoMatch,
+    photo_mismatch: m.photoMismatch,
+  };
+  ctx.beginPath();
+  ctx.arc(c, c, 8.75, 0, Math.PI * 2);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = fade(p.annotation.casing, 0.95);
+  ctx.stroke();
+  ctx.fillStyle = fill[mark];
+  ctx.fill();
+  ctx.strokeStyle = m.glyph;
+  ctx.fillStyle = m.glyph;
+  ctx.lineWidth = 1.75;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const stroke = (path: string) => ctx.stroke(new Path2D(path));
+  const camera = () => {
+    ctx.lineWidth = 1.4;
+    stroke("M6.4 9.4h2.1l1-1.5h3l1 1.5h2.1v5.6H6.4z");
+    ctx.beginPath();
+    ctx.arc(c, 12.1, 1.7, 0, Math.PI * 2);
+    ctx.stroke();
+  };
+  switch (mark) {
+    case "cleared":
+      stroke("M7.2 11.3l2.6 2.6 5-5.1");
+      break;
+    case "eliminated":
+      stroke("M7.8 7.8l6.4 6.4M14.2 7.8l-6.4 6.4");
+      break;
+    case "suspect":
+      stroke("M8.7 8.9a2.4 2.4 0 1 1 3.3 2.2c-.6.3-1 .8-1 1.4v.4");
+      ctx.beginPath();
+      ctx.arc(c, 15.3, 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case "photo_match":
+      camera();
+      break;
+    case "photo_mismatch":
+      camera();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = fill[mark];
+      stroke("M5.6 16.4L16.4 5.6");
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = m.glyph;
+      stroke("M6.2 16.4L16.4 6.2");
+      break;
+  }
+  return { name: `ann:mark:${mark}`, image: capture(el) };
+}
+
+/** The seekers' pin: the place pin's shape, filled with the pen's ink. */
+function drawAnnotationPin(p: MapPalette): MapImage {
+  const [ctx, el] = canvas(SHAPE_BOX);
+  const pin = new Path2D(PIN_PATH);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = fade(p.annotation.casing, 0.95);
+  ctx.lineWidth = 4;
+  ctx.stroke(pin);
+  ctx.fillStyle = p.annotation.ink;
+  ctx.fill(pin);
+  ctx.beginPath();
+  ctx.arc(16, 13.5, 3.6, 0, Math.PI * 2);
+  ctx.fillStyle = p.annotation.casing;
+  ctx.fill();
+  return { name: "ann:pin", image: capture(el) };
+}
+
+/** A crosshatch over the elimination fill: ruled out by hand. */
+function drawEliminateTile(p: MapPalette): MapImage {
+  const size = 8;
+  const [ctx, el] = canvas(size);
+  ctx.fillStyle = p.eliminated.fill;
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = p.annotation.eliminateHatch;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const offset of [-size, 0, size]) {
+    ctx.moveTo(offset, size);
+    ctx.lineTo(offset + size, 0);
+    ctx.moveTo(offset, 0);
+    ctx.lineTo(offset + size, size);
+  }
+  ctx.stroke();
+  return { name: "ann:eliminate", image: capture(el) };
+}
+
+function drawAnnotationImages(p: MapPalette): MapImage[] {
+  const halo = p.annotation.casing;
+  return [
+    drawAnnotationPin(p),
+    drawEliminateTile(p),
+    drawChip(p, "ann:label", halo, p.annotation.ink, 1.5),
+    drawChip(p, "ann:label-selected", halo, p.annotation.selected, 2.5),
+    ...ANNOTATION_MARKS.map((mark) => drawMark(p, mark)),
+  ];
 }
