@@ -188,6 +188,34 @@ type Pm = typeof import("pmtiles");
 
 let loaded: Promise<{ gl: MapLibre; pm: Pm }> | undefined;
 let protocol: InstanceType<Pm["Protocol"]> | undefined;
+let software: boolean | undefined;
+
+/**
+ * Whether WebGL runs on the CPU (SwiftShader, llvmpipe and the like). Asked
+ * once, on a throwaway canvas; a browser that hides the renderer counts as a
+ * GPU.
+ */
+export function softwareGl(): boolean {
+  if (software !== undefined) return software;
+  software = false;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (gl === null) return software;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = String(
+      info === null
+        ? gl.getParameter(gl.RENDERER)
+        : gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+    );
+    software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(
+      renderer,
+    );
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    // No answer: draw as on a GPU.
+  }
+  return software;
+}
 
 function libraries(): Promise<{ gl: MapLibre; pm: Pm }> {
   // MapLibre finds its worker next to its own file, which a bundler moves.
@@ -198,6 +226,12 @@ function libraries(): Promise<{ gl: MapLibre; pm: Pm }> {
     import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
   ]).then(([gl, pm, worker]) => {
     gl.setWorkerUrl(worker.default);
+    // Each worker parses the whole worker bundle when it starts. A game map
+    // is one city: two are plenty, one when WebGL runs on the CPU (which then
+    // needs every core it can get). The pool is kept between maps, so going
+    // back to a map does not start them again.
+    gl.setWorkerCount(softwareGl() ? 1 : 2);
+    gl.prewarm();
     protocol = new pm.Protocol();
     gl.addProtocol("pmtiles", protocol.tile);
     return { gl, pm };
@@ -228,6 +262,7 @@ export class MapSurface {
   #settled = false;
   #flushTimer: ReturnType<typeof setTimeout> | undefined;
   #playersDirty = false;
+  #playersKey = "";
   #destroyed = false;
   #styleReady: Promise<void> = Promise.resolve();
 
@@ -244,6 +279,7 @@ export class MapSurface {
   static async create(options: MapSurfaceOptions): Promise<MapSurface> {
     const { gl, pm } = await libraries();
     registerBasemap(pm, options.basemap);
+    const software = softwareGl();
     const camera = "bounds" in options.camera
       ? {
         bounds: [...options.camera.bounds] as [number, number, number, number],
@@ -267,14 +303,17 @@ export class MapSurface {
       maxZoom: MAX_ZOOM,
       interactive: options.interactive,
       attributionControl: false,
-      canvasContextAttributes: { antialias: true },
+      // Multisampling and label fades cost little on a GPU and a great deal
+      // when WebGL runs on the CPU (no GPU, or one the browser refused).
+      canvasContextAttributes: { antialias: !software },
       maxPitch: 0,
       pitchWithRotate: false,
       dragRotate: false,
       touchPitch: false,
       locale: { "Map.Title": options.labels.map },
-      reduceMotion: options.reducedMotion,
-      fadeDuration: options.reducedMotion ? 0 : 150,
+      // An animated move on the CPU is a run of slow frames: it jumps.
+      reduceMotion: options.reducedMotion || software,
+      fadeDuration: options.reducedMotion || software ? 0 : 150,
     });
     // Two-finger rotation stays (the compass resets it); nothing tilts.
     map.touchZoomRotate.enableRotation();
@@ -622,6 +661,12 @@ export class MapSurface {
 
   /** Players are sent at most twice a second; the last call before a send wins. */
   setPlayers(data: PlayerData): void {
+    // The view sends the players with every tick of the clock. The same data
+    // again (no players, or no age that changed) would only redraw the map,
+    // which on a phone or in software GL is the expensive part.
+    const key = JSON.stringify(data);
+    if (key === this.#playersKey) return;
+    this.#playersKey = key;
     this.#players = data;
     this.#playersDirty = true;
     if (this.#flushTimer !== undefined) return;
@@ -703,7 +748,9 @@ export class MapSurface {
 
   /** Moves the camera. A reduced-motion surface jumps. */
   moveTo(target: CameraTarget, animate = true): void {
-    const duration = animate && !this.#options.reducedMotion ? MOVE_MS : 0;
+    const duration = animate && !this.#options.reducedMotion && !softwareGl()
+      ? MOVE_MS
+      : 0;
     if ("bounds" in target) {
       this.#map.fitBounds(
         [[target.bounds[0], target.bounds[1]], [

@@ -7,6 +7,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { createEliminationService, systemLocalClock } from "@jetlag/client";
+  import { softwareGl } from "@jetlag/map";
   import { Banner, Stack } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
@@ -34,6 +35,8 @@
   const runtime = getGameRuntime();
   const { controller } = runtime;
   const { app } = getAppContext();
+  // Asked once: whether WebGL runs on the CPU here (see `GameMapView`).
+  const slowGl = typeof document === "undefined" ? false : softwareGl();
 
   const mapController = new GameMapController({
     game: controller,
@@ -130,6 +133,7 @@
     onLocate={(on) => mapController.locate(on)}
     onRetry={() => mapController.retry()}
     onSeekersView={(on) => mapController.seekersView(on)}
+    slowGl={slowGl}
     onMapRules={() =>
       void goto(fill("/games/:gameId/map-rules/:categoryId?", page.params))}
   />

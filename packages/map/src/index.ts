@@ -169,6 +169,7 @@ export {
   type MapSurfaceOptions,
   MAX_ZOOM,
   MIN_ZOOM,
+  softwareGl,
   type SurfaceLabels,
   type SurfaceListener,
   type SurfacePointer,

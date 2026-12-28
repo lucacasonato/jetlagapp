@@ -42,6 +42,22 @@ async function upload(
   });
 }
 
+/**
+ * Draws the map. Where WebGL runs on the CPU (Chromium's SwiftShader in CI)
+ * the map waits to be asked for.
+ */
+async function drawMap(page: Page): Promise<void> {
+  const ask = page.getByTestId("map-on-demand");
+  await expect(page.getByTestId("game-map")).toHaveAttribute(
+    "data-state",
+    "ready",
+    { timeout: 30_000 },
+  );
+  if (await ask.isVisible()) {
+    await ask.getByRole("button", { name: /show map/i }).click();
+  }
+}
+
 test.describe("the map tab", () => {
   test("role layers, live positions, the zone and map rules", async ({ browser, browserName }) => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
@@ -58,6 +74,8 @@ test.describe("the map tab", () => {
       timeout: 30_000,
     });
     if (browserName !== "firefox") {
+      await drawMap(hider);
+      await drawMap(seeker);
       await expect(hiderMap.locator("[data-map-state]")).toHaveAttribute(
         "data-map-state",
         "ready",
@@ -90,6 +108,12 @@ test.describe("the map tab", () => {
     const kept = await storedText(seeker);
     expect(kept).not.toContain(String(HIDER_PHONE.lat));
     expect(kept).not.toContain(String(HIDER_PHONE.lng));
+  });
+
+  test("the hider's own position, and the map rules", async ({ browser }) => {
+    const { hider } = await playUntilSeeking(browser);
+    const hiderMap = hider.getByTestId("game-map");
+    await drawMap(hider);
 
     // The hider follows their own position, away from the zone: the map
     // follows it and the panel says how far out they are.
@@ -101,9 +125,11 @@ test.describe("the map tab", () => {
     await expect(hider.getByTestId("outside-zone")).toBeVisible();
     await expect(hiderMap).toHaveAttribute("data-state", "ready");
 
-    // The map's info button opens the map rules.
-    await seekerMap.getByTestId("map-rules").getByRole("button").click();
-    await expect(seeker).toHaveURL(/\/games\/[^/]+\/map-rules/);
+    // The map's info button opens the map rules, and the map goes with the
+    // Map tab.
+    await hiderMap.getByTestId("map-rules").getByRole("button").click();
+    await expect(hider).toHaveURL(/\/games\/[^/]+\/map-rules/);
+    await expect(hider.getByTestId("game-map")).toHaveCount(0);
   });
 
   test("the seekers' elimination follows the answers", async ({ browser }) => {
@@ -117,6 +143,8 @@ test.describe("the map tab", () => {
     await seeker.getByRole("navigation").getByRole("button", {
       name: /questions/i,
     }).click();
+    // The map is only there on the Map tab.
+    await expect(seeker.getByTestId("game-map")).toHaveCount(0);
     const catalog = seeker.getByTestId("question-catalog");
     await catalog.getByRole("button", { name: /radar/i }).first().click();
     await catalog.locator("li[data-category=radar]").first().getByRole(

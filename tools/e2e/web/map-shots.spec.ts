@@ -31,12 +31,21 @@ type Look = keyof typeof LOOKS;
 
 test.afterEach(closeContexts);
 
+/** Draws the map where it waits to be asked for (WebGL on the CPU). */
+async function draw(page: Page): Promise<void> {
+  const ask = page.getByTestId("map-on-demand");
+  if (await ask.isVisible()) {
+    await ask.getByRole("button", { name: /show map/i }).click();
+  }
+}
+
 async function shoot(
   pages: readonly [string, Page][],
   look: Look,
   state: string,
 ): Promise<void> {
   for (const [role, page] of pages) {
+    await draw(page);
     for (const width of [390, 1280]) {
       for (const scheme of ["light", "dark"] as const) {
         await page.setViewportSize({
@@ -106,6 +115,7 @@ test.describe("pictures", () => {
         longitude: SEEKERS.longitude - 0.004,
         accuracy: 8,
       });
+      await draw(hider);
       await hider.getByTestId("game-map").getByRole("button", {
         name: /location/i,
       }).click();

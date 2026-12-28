@@ -115,9 +115,14 @@ export function accessedMaps(options: {
           const source: MapPackSource = {
             manifest: await manifestOf(mapVersionId, access),
             manifestSha256: access.manifest.sha256,
-            read: (path) => {
+            read: async (path) => {
               const url = urls.get(path);
-              return url === undefined ? Promise.resolve(null) : bytesAt(url);
+              if (url === undefined) return null;
+              // Each file is decoded as it comes in. A task boundary between
+              // files lets the page handle input and timers in between,
+              // instead of one long task for the whole map.
+              await new Promise((resolve) => setTimeout(resolve, 0));
+              return await bytesAt(url);
             },
           };
           return await loadMapPack(source);

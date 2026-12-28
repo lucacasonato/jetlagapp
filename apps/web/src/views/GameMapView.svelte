@@ -49,6 +49,11 @@
     onRetry: () => void;
     /** The elimination layers are on or off (the hider's seekers' view). */
     onSeekersView?: ((on: boolean) => void) | undefined;
+    /**
+     * WebGL runs on the CPU on this device: the map is drawn only when the
+     * person asks.
+     */
+    slowGl?: boolean;
   }
 
   const {
@@ -59,10 +64,27 @@
     onMapRules,
     onRetry,
     onSeekersView,
+    slowGl = false,
   }: Props = $props();
 
   const look = useLook();
+  let drawing = $state(untrack(() => !slowGl));
   const ready = $derived(map.kind === "ready" ? map : undefined);
+
+  // The players' ages on the map move on in steps of five seconds: each step
+  // redraws the map, which is not free on a phone. Without players there is
+  // nothing to age.
+  let drawnNow: Temporal.Instant | undefined;
+  const mapNow = $derived.by(() => {
+    if (ready === undefined || ready.players.length === 0) return undefined;
+    const step = now.round({
+      smallestUnit: "second",
+      roundingIncrement: 5,
+      roundingMode: "floor",
+    });
+    if (drawnNow === undefined || !drawnNow.equals(step)) drawnNow = step;
+    return drawnNow;
+  });
 
   const overlays = $derived<LayerAvailability["overlays"]>(
     ready?.availability.overlays ?? [],
@@ -191,7 +213,42 @@
   data-questions={ready?.questions.length}
   bind:clientHeight={height}
 >
-  {#if ready !== undefined}
+  {#if ready !== undefined && !drawing}
+    <!-- WebGL runs on the CPU here: starting the map blocks the page for
+         seconds, so it starts when asked. The summary still says what the
+         map holds. -->
+    <div class="notice" data-testid="map-on-demand">
+      <Banner
+        tone="info"
+        title={ref("game.map.slow.title")}
+        body={ref("game.map.slow.body")}
+      />
+      <Button
+        variant="secondary"
+        label={ref("game.map.slow.show")}
+        onPress={() => (drawing = true)}
+      />
+      <div class="rules" data-testid="map-rules">
+        <IconButton
+          icon="ui.info"
+          label={ref("game.map.rules")}
+          onPress={onMapRules}
+        />
+      </div>
+    </div>
+    <div class="summary">
+      <MapSummary
+        id={summaryId}
+        {groups}
+        values={visible}
+        players={ready.players}
+        zones={ready.zones}
+        remaining={ready.elimination?.remaining}
+        eliminatedShare={ready.elimination?.eliminatedShare}
+        {now}
+      />
+    </div>
+  {:else if ready !== undefined}
     <MapView
       scene={ready.scene}
       basemap={ready.basemap}
@@ -202,7 +259,7 @@
       eliminated={ready.elimination?.eliminated}
       candidates={ready.elimination?.candidates}
       stationStates={ready.elimination?.stationStates}
-      now={ready.players.length > 0 ? now : undefined}
+      now={mapNow}
       describedBy={summaryId}
       {camera}
       bind:handle

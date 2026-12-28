@@ -76,6 +76,11 @@ export class GameMapController {
   #elimination: EliminationView | undefined;
   #stopped = false;
   #seekersView = false;
+  /** The game snapshot the map was last worked out from. */
+  #lastGame: GameReady | undefined;
+  /** Something of this device's changed since then. */
+  #dirty = true;
+  readonly #kept = new Map<string, { key: string; value: unknown }>();
 
   constructor(options: GameMapControllerOptions) {
     this.#o = options;
@@ -94,7 +99,7 @@ export class GameMapController {
   start(): void {
     this.#stopped = false;
     this.#unwatchGame = this.#o.game.onChange(() => this.#recompute());
-    this.#recompute();
+    this.#refresh();
   }
 
   stop(): void {
@@ -112,14 +117,14 @@ export class GameMapController {
   retry(): void {
     if (!this.#failed) return;
     this.#failed = false;
-    this.#recompute();
+    this.#refresh();
   }
 
   /** The hider switched the seekers' view (02 §3.3) on or off. */
   seekersView(on: boolean): void {
     if (on === this.#seekersView) return;
     this.#seekersView = on;
-    this.#recompute();
+    this.#refresh();
   }
 
   /** Starts or stops following this device's position (the locate button). */
@@ -130,7 +135,7 @@ export class GameMapController {
       this.#stopLocation?.();
       this.#stopLocation = undefined;
       this.#own = "off";
-      this.#recompute();
+      this.#refresh();
       return;
     }
     if (this.#stopLocation !== undefined) return;
@@ -146,12 +151,32 @@ export class GameMapController {
           this.#stopLocation = undefined;
         }
       }
-      this.#recompute();
+      this.#refresh();
     });
-    this.#recompute();
+    this.#refresh();
   }
 
   // -- internals ---------------------------------------------------------------
+
+  /** Works the map out again after a change of this device's. */
+  #refresh(): void {
+    this.#dirty = true;
+    this.#recompute();
+  }
+
+  /** `make()`'s value, made again only when `key` changed. */
+  #memo<T>(slot: string, key: string, make: () => T): T {
+    const kept = this.#kept.get(slot);
+    if (kept !== undefined && kept.key === key) return kept.value as T;
+    const value = make();
+    this.#kept.set(slot, { key, value });
+    return value;
+  }
+
+  /** `value`, or the earlier one when it holds the same. */
+  #same<T>(slot: string, value: T): T {
+    return this.#memo(slot, JSON.stringify(value), () => value);
+  }
 
   #set(snapshot: GameMapSnapshot): void {
     this.#snapshot = snapshot;
@@ -160,6 +185,13 @@ export class GameMapController {
 
   async #load(game: GameReady): Promise<void> {
     this.#loading = true;
+    // The map is not what the screen needs first: the panel and its actions
+    // are. Its files are read and decoded once the page has a quiet moment.
+    await idle();
+    if (this.#stopped) {
+      this.#loading = false;
+      return;
+    }
     const versionId = game.facts.mapVersionId;
     const roomId = this.#o.game.gameId;
     try {
@@ -186,7 +218,7 @@ export class GameMapController {
     } finally {
       this.#loading = false;
     }
-    this.#recompute();
+    this.#refresh();
   }
 
   #recompute(): void {
@@ -206,12 +238,16 @@ export class GameMapController {
       if (this.#snapshot.kind !== "loading") this.#set({ kind: "loading" });
       return;
     }
+    // Nothing the map shows changed: the game snapshot is the same one and
+    // nothing of this device's changed either.
+    if (snapshot === this.#lastGame && !this.#dirty) return;
+    this.#lastGame = snapshot;
+    this.#dirty = false;
     const { facts, model } = snapshot;
     const run = currentRun(snapshot.state);
     const role = model.role;
-    const revealed = run !== undefined &&
-      snapshot.state.runs.length > 0 &&
-      this.#o.game.timeline(run.id).some((e) => e.type === "RunRevealed");
+    const timeline = run === undefined ? [] : this.#o.game.timeline(run.id);
+    const revealed = timeline.some((e) => e.type === "RunRevealed");
     const index = loaded.pack.geoMap.prepared.index;
     const stationAt = (id: string) => {
       const i = index.stations.ids.indexOf(id);
@@ -219,21 +255,39 @@ export class GameMapController {
         ? undefined
         : [index.stations.lon[i]!, index.stations.lat[i]!] as const;
     };
-    const zones = zonesOf(role, run, facts, stationAt, revealed);
+    // The map gets the same objects while their content is the same, so it
+    // does not send them to the GPU again.
+    const zones = this.#same(
+      "zones",
+      zonesOf(role, run, facts, stationAt, revealed),
+    );
     const border = loaded.scene.border.features.flatMap((f) =>
       f.geometry.coordinates as unknown as MultiPoly
     );
     const seeking = run !== undefined && run.phase !== "planning" &&
       run.phase !== "hiding_period";
-    const questions = run === undefined || !seeking
-      ? []
-      : questionOverlaysOf(run, facts, border);
-    this.#eliminate(run, snapshot, loaded, seeking, border);
-    const players = playersOf(
-      this.#o.game.locations(),
-      facts,
-      run?.hiderTeamId,
-      this.#ownFix,
+    // The shapes are clipped to the border, which takes a while: only again
+    // when an answer changed.
+    const answered = run === undefined || !seeking ? [] : run.questions
+      .filter((q) => q.answer !== null)
+      .map((q) => `${q.id}:${q.answer!.answer.kind}`);
+    const questions = this.#memo(
+      "questions",
+      `${run?.id}|${answered.join(",")}`,
+      () =>
+        run === undefined || !seeking
+          ? []
+          : questionOverlaysOf(run, facts, border),
+    );
+    this.#eliminate(run, snapshot, loaded, seeking, border, timeline);
+    const players = this.#same(
+      "players",
+      playersOf(
+        this.#o.game.locations(),
+        facts,
+        run?.hiderTeamId,
+        this.#ownFix,
+      ),
     );
     const self = players.find((p) => p.group === "self");
     const own = zones.find((z) =>
@@ -269,16 +323,19 @@ export class GameMapController {
       scene: loaded.scene,
       basemap: loaded.basemap,
       attribution: loaded.attribution,
-      availability: availabilityOf(role, run, {
-        revealedZone: zones.some((z) => z.variant === "revealed"),
-        questions: questions.length > 0,
-      }),
+      availability: this.#same(
+        "availability",
+        availabilityOf(role, run, {
+          revealedZone: zones.some((z) => z.variant === "revealed"),
+          questions: questions.length > 0,
+        }),
+      ),
       players,
       zones,
       questions,
       elimination: seeking ? this.#elimination : undefined,
       own: this.#own,
-      focus,
+      focus: focus === undefined ? undefined : this.#same("focus", focus),
       // A fix's accuracy is noise at the edge: only a clear miss counts.
       outsideZoneM: outside !== undefined && outside > (self?.accuracyM ?? 0)
         ? outside
@@ -294,12 +351,13 @@ export class GameMapController {
     loaded: Loaded,
     seeking: boolean,
     border: MultiPoly,
+    timeline: ReturnType<GameController["timeline"]>,
   ): void {
     if (run === undefined || !seeking) return;
     // The hider's "seekers' view" runs only while one of its layers is on.
     if (game.model.role === "hider" && !this.#seekersView) return;
     const index = loaded.pack.geoMap.prepared.index;
-    const changes: ZoneChange[] = this.#o.game.timeline(run.id)
+    const changes: ZoneChange[] = timeline
       .filter((e) => e.type === "ZoneChanged")
       .map((e) => {
         const p = e.payload as {
@@ -322,10 +380,14 @@ export class GameMapController {
     const key = JSON.stringify(input);
     if (key === this.#inputKey) return;
     this.#inputKey = key;
-    this.#service ??= this.#o.elimination();
-    const service = this.#service;
     void (async () => {
       try {
+        // Starting the worker and handing it the map is work on this
+        // thread: it waits for a quiet moment too.
+        await idle();
+        if (this.#stopped || key !== this.#inputKey) return;
+        this.#service ??= this.#o.elimination();
+        const service = this.#service;
         await service.load(loaded.pack);
         const { result, mask } = await service.mask(input);
         if (this.#stopped || key !== this.#inputKey) return;
@@ -348,7 +410,7 @@ export class GameMapController {
         console.error(error);
         this.#elimination = undefined;
       }
-      this.#recompute();
+      this.#refresh();
     })();
   }
 }
@@ -365,4 +427,24 @@ function extend(
     Math.max(box[2], point[0]),
     Math.max(box[3], point[1]),
   ];
+}
+
+/** How long a quiet moment is waited for before the work runs anyway. */
+const IDLE_TIMEOUT_MS = 2000;
+
+/**
+ * Resolves when the page is idle, or after `IDLE_TIMEOUT_MS`. WebKit has no
+ * `requestIdleCallback`: there a short timer lets the next frame go first.
+ */
+function idle(): Promise<void> {
+  return new Promise((resolve) => {
+    const request = (globalThis as {
+      requestIdleCallback?: (
+        callback: () => void,
+        options?: { timeout: number },
+      ) => number;
+    }).requestIdleCallback;
+    if (request === undefined) setTimeout(resolve, 50);
+    else request(() => resolve(), { timeout: IDLE_TIMEOUT_MS });
+  });
 }
