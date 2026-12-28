@@ -140,9 +140,9 @@
 {/if}
 
 <style>
+  /* As wide as its container, so the cards line up with what is around them. */
   .board {
     inline-size: 100%;
-    max-inline-size: 36rem;
   }
 
   .rows {
@@ -163,12 +163,10 @@
     align-items: center;
     gap: var(--wp-space-100) var(--wp-space-400);
     padding: var(--wp-space-300) var(--wp-space-400);
-    /* Rows are filled cards with no outline; the edge is kept transparent so
-       a dashed (running) row is the same size as the others. */
-    border: var(--wp-border-frame-chip) solid transparent;
+    /* Rows are filled cards with no border, so a card's edge is the row's
+       edge and lines up with the content around the board. */
     border-radius: var(--wp-radius-lg);
     background: var(--wp-sys-surface-raised);
-    background-clip: padding-box;
     color: var(--wp-sys-text-primary);
   }
 
@@ -178,10 +176,11 @@
     box-shadow: inset 0 0 0 var(--wp-border-frame-card) var(--wp-sys-border-strong);
   }
 
-  /* The run that is going is dashed: not final. */
+  /* The run that is going is dashed: not final. The outline is drawn inside,
+     so the row is the same size as the others. */
   .row[data-running] {
-    border-style: dashed;
-    border-color: var(--wp-sys-border-default);
+    outline: var(--wp-border-frame-chip) dashed var(--wp-sys-border-default);
+    outline-offset: calc(-1 * var(--wp-border-frame-chip));
     background: transparent;
   }
 

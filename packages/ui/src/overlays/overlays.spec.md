@@ -88,11 +88,13 @@ inside the real app window alike.
   grabber. A blocking or persistent panel is docked: it reserves its width on
   what it is drawn over (the app root, or a persistent sheet's positioned
   parent) through `data-wp-side-panel` (`side-panel.ts`), so the content reflows
-  beside it and nothing is covered. Its header has a "Hide panel" button that
-  collapses it to a slim tab at the edge, which shows the title and brings it
-  back ("Show panel"); focus moves between the two. Collapsed is the wide form
-  of `peek` (the bound `detent` is `peek`): a blocking panel is not modal while
-  collapsed, and Escape collapses a persistent one.
+  beside it and nothing is covered. It runs from the top edge, so its top corner
+  is square where it meets the bar above (the role banner in a game). Its header
+  has a "Hide panel" button that collapses it to a slim tab at the edge, which
+  shows the title and brings it back ("Show panel"); focus moves between the
+  two. Collapsed is the wide form of `peek` (the bound `detent` is `peek`): a
+  blocking panel is not modal while collapsed, and Escape collapses a persistent
+  one.
 - A body that scrolls is focusable, so the keyboard can scroll it. A peeked
   sheet's body is inert.
 
