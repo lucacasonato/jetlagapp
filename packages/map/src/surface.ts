@@ -215,12 +215,13 @@ let software: boolean | undefined;
 const SLOW_DRAW_MS = 150;
 
 /** Where the answer is kept, so a reload does not ask again. */
-const SLOW_GL_KEY = "jetlag.map.slowGl";
+const SLOW_GL_KEY = "jetlag.map.slowGl2";
 
 /**
- * Times the first draw of one pixel with the plainest program. Browsers that
- * hide the renderer (WebKit names it "Apple GPU" on Linux too) are judged by
- * it: a GPU takes well under 100 ms, Mesa's llvmpipe about 300 ms as it
+ * Times the first draw of one pixel with the plainest program. Only browsers
+ * that hide the renderer (WebKit says "Apple GPU" or "WebKit WebGL") are
+ * judged by it; a named renderer is believed, as Chrome's first shader
+ * compile through the GPU process can pass this limit on real hardware: a GPU takes well under 100 ms, Mesa's llvmpipe about 300 ms as it
  * compiles the program for the CPU. It is as small as it can be: on a CPU
  * renderer this is time the page cannot use.
  */
@@ -262,10 +263,35 @@ function slowDraws(gl: WebGL2RenderingContext): boolean {
  * CPU: in practice that is a virtual machine or a test runner, and the map
  * is still a button press away.
  */
-function hiddenOnLinux(renderer: string): boolean {
+function hiddenOnLinux(renderer: string, platform: string): boolean {
   // The user agent claims a Mac there too; the platform does not.
-  const platform = navigator.platform;
   return /apple gpu/i.test(renderer) && /linux/i.test(platform);
+}
+
+/** Names that say a CPU renders. */
+const SOFTWARE_NAME =
+  /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|mesa offscreen/i;
+
+/** No name at all, or the one a browser gives to hide the GPU. */
+function nameHidden(renderer: string): boolean {
+  return /^\s*$|^apple gpu$|^webkit webgl$/i.test(renderer.trim());
+}
+
+/**
+ * Whether the renderer is the CPU: by its name where the browser gives a
+ * real one, else by `slowDraw`, which is only run when the name tells
+ * nothing.
+ */
+export function decideSoftware(
+  renderer: string,
+  platform: string,
+  slowDraw: () => boolean,
+): boolean {
+  if (SOFTWARE_NAME.test(renderer) || hiddenOnLinux(renderer, platform)) {
+    return true;
+  }
+  if (!nameHidden(renderer)) return false;
+  return slowDraw();
 }
 
 function storedAnswer(): boolean | undefined {
@@ -304,9 +330,11 @@ export function softwareGl(): boolean {
         ? gl.getParameter(gl.RENDERER)
         : gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
     );
-    software =
-      /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|mesa offscreen/i
-        .test(renderer) || hiddenOnLinux(renderer) || slowDraws(gl);
+    software = decideSoftware(
+      renderer,
+      navigator.platform,
+      () => slowDraws(gl),
+    );
     gl.getExtension("WEBGL_lose_context")?.loseContext();
     keepAnswer(software);
   } catch {
