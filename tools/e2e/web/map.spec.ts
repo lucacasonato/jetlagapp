@@ -75,12 +75,9 @@ test.describe("the map tab", () => {
     });
     if (browserName !== "firefox") {
       await drawMap(hider);
-      await drawMap(seeker);
+      // One drawn map is enough: drawing on the CPU is slow. The seeker's
+      // side is checked through what its map is given, below.
       await expect(hiderMap.locator("[data-map-state]")).toHaveAttribute(
-        "data-map-state",
-        "ready",
-      );
-      await expect(seekerMap.locator("[data-map-state]")).toHaveAttribute(
         "data-map-state",
         "ready",
       );

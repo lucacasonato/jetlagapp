@@ -195,6 +195,63 @@ let software: boolean | undefined;
  * once, on a throwaway canvas; a browser that hides the renderer counts as a
  * GPU.
  */
+/** A warm draw slower than this means the GPU is the CPU. */
+const SLOW_DRAW_MS = 50;
+
+/**
+ * Times a small shaded draw. Browsers that hide the renderer's name (WebKit
+ * says "WebKit WebGL" whatever it runs on) are judged by what a draw costs:
+ * once warm, a GPU does it in a few milliseconds and a CPU renderer
+ * (llvmpipe, SwiftShader) in hundreds. The first round compiles and is not
+ * counted.
+ */
+function slowDraws(gl: WebGL2RenderingContext): boolean {
+  const shader = (type: number, source: string) => {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    return s;
+  };
+  const program = gl.createProgram()!;
+  gl.attachShader(
+    program,
+    shader(
+      gl.VERTEX_SHADER,
+      "#version 300 es\nin vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}",
+    ),
+  );
+  gl.attachShader(
+    program,
+    shader(
+      gl.FRAGMENT_SHADER,
+      "#version 300 es\nprecision highp float;in vec2 v;out vec4 c;void main(){float a=0.;for(int i=0;i<16;i++)a+=sin(v.x*float(i))*cos(v.y*float(i));c=vec4(a,v,1.);}",
+    ),
+  );
+  gl.linkProgram(program);
+  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) return false;
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+    gl.STATIC_DRAW,
+  );
+  const at = gl.getAttribLocation(program, "p");
+  gl.enableVertexAttribArray(at);
+  gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  const pixel = new Uint8Array(4);
+  const round = () => {
+    const start = performance.now();
+    for (let i = 0; i < 2; i++) {
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    }
+    return performance.now() - start;
+  };
+  round();
+  return round() > SLOW_DRAW_MS;
+}
+
 export function softwareGl(): boolean {
   if (software !== undefined) return software;
   software = false;
@@ -207,9 +264,9 @@ export function softwareGl(): boolean {
         ? gl.getParameter(gl.RENDERER)
         : gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
     );
-    software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(
-      renderer,
-    );
+    software =
+      /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|mesa offscreen/i
+        .test(renderer) || slowDraws(gl);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   } catch {
     // No answer: draw as on a GPU.
@@ -228,10 +285,9 @@ function libraries(): Promise<{ gl: MapLibre; pm: Pm }> {
     gl.setWorkerUrl(worker.default);
     // Each worker parses the whole worker bundle when it starts. A game map
     // is one city: two are plenty, one when WebGL runs on the CPU (which then
-    // needs every core it can get). The pool is kept between maps, so going
-    // back to a map does not start them again.
+    // needs every core it can get). MapLibre ends them when the last map
+    // goes, so nothing of the map runs on a tab that does not show one.
     gl.setWorkerCount(softwareGl() ? 1 : 2);
-    gl.prewarm();
     protocol = new pm.Protocol();
     gl.addProtocol("pmtiles", protocol.tile);
     return { gl, pm };
