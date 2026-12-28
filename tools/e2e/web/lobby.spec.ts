@@ -282,6 +282,94 @@ test.describe("invite and lobby", () => {
     }
   });
 
+  test("the host removes a team and its players become unassigned for everyone", async ({ browser }) => {
+    const host = await player(browser, "Hana");
+    const ada = await player(browser, "Ada");
+    try {
+      const room = await createRoom(host);
+      const api = host.session;
+      const invite = await api.call<{ link: string }>(
+        "POST",
+        `/v1/rooms/${room.id}/invites`,
+        { roomId: room.id, reset: false },
+      );
+      const token = /\/join\/([\w-]+)/.exec(invite.link)?.[1] ?? "";
+      await ada.session.call("POST", `/v1/invites/${token}/accept`, {});
+      const teams: Record<string, string> = {};
+      const colors = [
+        ["Reds", "team-1"],
+        ["Blues", "team-2"],
+        ["Greens", "team-3"],
+      ] as const;
+      for (const [name, color] of colors) {
+        const made = await api.call<{ id: string }>(
+          "POST",
+          `/v1/rooms/${room.id}/teams`,
+          { roomId: room.id, name, color },
+        );
+        teams[name] = made.id;
+      }
+      // Hana and Ada on the Blues, nobody on the Greens.
+      for (const who of [host, ada]) {
+        const userId = who.session.account.userId;
+        await api.call("PUT", `/v1/rooms/${room.id}/members/${userId}`, {
+          roomId: room.id,
+          userId,
+          teamId: teams["Blues"],
+        });
+      }
+
+      const lobby = `${env.webUrl}/rooms/${room.id}`;
+      await visit(host.page, lobby);
+      await visit(ada.page, lobby);
+      await expect(teamNames(host.page)).toHaveText([
+        "Reds",
+        "Blues",
+        "Greens",
+      ]);
+      await expect(teamNames(ada.page)).toHaveText(["Reds", "Blues", "Greens"]);
+
+      // Only the host has the team menu.
+      await expect(
+        ada.page.getByTestId("teams").getByRole("button", { name: /Blues/ }),
+      ).toHaveCount(0);
+
+      // An empty team goes without asking.
+      const board = host.page.getByTestId("teams");
+      await board.getByRole("button", { name: /Greens/ }).click();
+      await host.page.getByRole("menu", { name: /Greens/ })
+        .getByRole("menuitem").click();
+      await expect(teamNames(host.page)).toHaveText(["Reds", "Blues"]);
+      await expect(host.page.getByRole("alertdialog")).toHaveCount(0);
+
+      // A team with players asks first, and names how many.
+      await board.getByRole("button", { name: /Blues/ }).click();
+      await host.page.getByRole("menu", { name: /Blues/ })
+        .getByRole("menuitem").click();
+      const ask = host.page.getByRole("alertdialog");
+      await expect(ask).toContainText("Blues");
+      await expect(ask).toContainText("2");
+      await ask.getByRole("button").last().click();
+      await expect(teamNames(host.page)).toHaveText(["Reds"]);
+
+      // Ada sees it without reloading: no Blues, and both of them unassigned.
+      await expect(teamNames(ada.page)).toHaveText(["Reds"], {
+        timeout: 15_000,
+      });
+      const unassigned = ada.page.getByTestId("teams").getByRole("region");
+      for (const name of ["Ada", "Hana"]) {
+        await expect(unassigned.getByText(name, { exact: true })).toBeVisible();
+      }
+      await expect(readyRow(ada.page, "teams")).toHaveAttribute(
+        "data-status",
+        "blocked",
+      );
+    } finally {
+      await host.context.close();
+      await ada.context.close();
+    }
+  });
+
   test("a link that works no more, and a code that does not exist, say so", async ({ browser }) => {
     const dan = await player(browser, "Dan");
     try {

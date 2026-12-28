@@ -247,6 +247,20 @@ test.describe("LobbyTeamBoard", () => {
     await expect(unassigned.locator("li.player")).toHaveCount(3);
   });
 
+  test("a team is removed from its menu and its players are unassigned", async ({ page }) => {
+    await open(page, "lobby-lobbyteamboard--interactive");
+    const unassigned = page.getByRole("region", { name: "Not on a team" });
+    await expect(unassigned.locator("li.player")).toHaveCount(2);
+    await press(
+      page.getByRole("button", { name: rx("Options for Foxes", false) }),
+    );
+    await page.getByRole("menuitem", { name: "Remove team" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("listitem", { name: rx("Foxes", false) }))
+      .toHaveCount(0);
+    await expect(unassigned.locator("li.player")).toHaveCount(5);
+  });
+
   test("the hiding order has earlier and later buttons", async ({ page }) => {
     await open(page, "lobby-lobbyteamboard--interactive");
     const teams = page.getByRole("list").first().getByRole("listitem", {

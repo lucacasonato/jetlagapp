@@ -8,6 +8,9 @@
   The "Move" menu on every row works with a keyboard, a screen reader and a
   finger, and is always there while the board is `editable`. The hiding order
   has earlier/later buttons per team. A move is announced.
+
+  With `onRemoveTeam`, each team has a "…" menu with "Remove team". The board
+  only reports it: the caller decides whether to ask first.
 -->
 <script lang="ts">
   import { getAnnouncer } from "../a11y/announcer.ts";
@@ -20,6 +23,7 @@
   import { reducedMotion } from "../internal/motion.ts";
   import { getThemeContext } from "../context/theme.ts";
   import type { MenuItem } from "../overlays/menu.ts";
+  import Menu from "../overlays/Menu.svelte";
   import TeamMark from "../game/TeamMark.svelte";
   import type { PlayerView, TeamView } from "../game/game.ts";
   import BoardPlayer from "./BoardPlayer.svelte";
@@ -42,6 +46,8 @@
     onMove?: ((playerId: string, to: Destination) => void) | undefined;
     onReorder?: ((order: readonly string[]) => void) | undefined;
     onShuffle?: (() => void) | undefined;
+    /** Offers "Remove team" on each team, while `editable`. */
+    onRemoveTeam?: ((teamId: string) => void) | undefined;
   }
 
   const {
@@ -53,6 +59,7 @@
     onMove,
     onReorder,
     onShuffle,
+    onRemoveTeam,
   }: Props = $props();
 
   const messages = getMessagesContext();
@@ -64,6 +71,16 @@
   const flipMs = $derived(reducedMotion(theme.motion) ? 0 : 280);
   const uid = $props.id();
   let over = $state<Destination | undefined>(undefined);
+  /** The team whose "…" menu is open, and the buttons the menus hang from. */
+  let menuFor = $state<string | undefined>(undefined);
+  const anchors: Record<string, HTMLElement | undefined> = $state({});
+  const teamItems: readonly MenuItem[] = [
+    { id: "remove", label: { key: "lobby.board.removeTeam" }, destructive: true },
+  ];
+
+  function teamMenuName(team: TeamView) {
+    return { key: "lobby.board.teamMenu", params: { name: messages.resolve(team.name) } };
+  }
 
   function targetsFor(from: Destination) {
     return destinations(teams, from).map((to): { to: Destination; item: MenuItem } => {
@@ -181,6 +198,26 @@
                 onPress={() => shift(entry.team.id, 1)}
               />
             </span>
+          {/if}
+          {#if editable && onRemoveTeam !== undefined}
+            <span class="more" bind:this={anchors[entry.team.id]}>
+              <IconButton
+                icon="ui.more"
+                label={teamMenuName(entry.team)}
+                variant="standard"
+                onPress={() => (menuFor = menuFor === entry.team.id ? undefined : entry.team.id)}
+              />
+            </span>
+            <Menu
+              bind:open={() => menuFor === entry.team.id, (open) => (menuFor = open ? entry.team.id : undefined)}
+              anchor={anchors[entry.team.id]}
+              placement="bottom-end"
+              label={teamMenuName(entry.team)}
+              items={teamItems}
+              onSelect={(id) => {
+                if (id === "remove") onRemoveTeam(entry.team.id);
+              }}
+            />
           {/if}
         </div>
         {#if entry.players.length === 0}
@@ -303,7 +340,8 @@
     min-inline-size: 0;
   }
 
-  .shift {
+  .shift,
+  .more {
     display: inline-flex;
   }
 

@@ -7,8 +7,8 @@
 ## LobbyTeamBoard
 
 `teams` (`BoardTeam[]`), `unassigned`, `editable`, `hidingOrder`, `shuffling`,
-`onMove`, `onReorder`, `onShuffle`. A view: it reports every change and draws
-the lists it is given next.
+`onMove`, `onReorder`, `onShuffle`, `onRemoveTeam`. A view: it reports every
+change and draws the lists it is given next.
 
 - Two ways to move a player: dragging a row onto a team (pointer), and the "Move
   {name}" menu on every row ("Move to {team}", "Remove from team"). The menu is
@@ -16,6 +16,10 @@ the lists it is given next.
 - The hiding order has earlier/later buttons per team and a "Shuffle order"
   button. The caller draws the order (the board never calls a random function).
   Teams reorder with a short flip animation, off with reduced motion.
+- With `onRemoveTeam`, each team has a "…" menu with "Remove team"
+  (destructive). The board only reports it; the caller asks first when it
+  should. One "…" menu on every platform: its items can go to the native menu on
+  iOS and Android, so there is no swipe action.
 - Read only (`editable` off): no menus, buttons or drag.
 
 ## InviteQR

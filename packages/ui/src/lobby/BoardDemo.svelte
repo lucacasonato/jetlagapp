@@ -1,7 +1,8 @@
 <!--
   Story harness for LobbyTeamBoard: holds the lists and applies the moves the
   board reports, so the interaction tests can move players and reorder teams.
-  "Shuffle" rotates the order by one, so it is the same every time.
+  "Shuffle" rotates the order by one, so it is the same every time. A removed
+  team's players go to the unassigned list.
 -->
 <script lang="ts">
   import { storyBoard } from "../storydata-game.ts";
@@ -35,6 +36,14 @@
     }));
     if (to === null) unassigned = [...unassigned, player];
   }
+
+  function removeTeam(teamId: string): void {
+    const gone = teams.find((entry) => entry.team.id === teamId);
+    if (gone === undefined) return;
+    teams = teams.filter((entry) => entry.team.id !== teamId);
+    order = order.filter((id) => id !== teamId);
+    unassigned = [...unassigned, ...gone.players];
+  }
 </script>
 
 <LobbyTeamBoard
@@ -45,4 +54,5 @@
   onMove={move}
   onReorder={(next) => (order = [...next])}
   onShuffle={() => (order = [...order.slice(1), order[0]!])}
+  onRemoveTeam={removeTeam}
 />
