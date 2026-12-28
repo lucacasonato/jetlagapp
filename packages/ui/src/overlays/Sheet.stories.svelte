@@ -56,6 +56,13 @@
   {/snippet}
 </Story>
 
+<!-- Leaving the screen with the sheet open takes the sheet with it, at any width. "Leave game" works while it is lowered. -->
+<Story name="Leave with the sheet open">
+  {#snippet template()}
+    <SheetDemo initiallyOpen blocking initialDetent="peek" leavable />
+  {/snippet}
+</Story>
+
 <!-- Persistent: not modal, no scrim, three detents. The page behind stays usable. -->
 <Story name="Persistent">
   {#snippet template()}

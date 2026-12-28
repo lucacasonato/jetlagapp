@@ -115,6 +115,17 @@
     };
   });
 
+  // The layer lives in the host, outside the DOM of the component that drew
+  // it. When that component goes away with a parent block (a page left with a
+  // sheet open), Svelte removes only the parent's own nodes, so the layer
+  // would stay behind, frozen, and a second one would come with the page.
+  // It is removed here.
+  $effect(() => {
+    const element = layer;
+    if (!element) return;
+    return () => element.remove();
+  });
+
   // A layer can turn modal or not while open (a peeked sheet).
   $effect(() => {
     void modal;

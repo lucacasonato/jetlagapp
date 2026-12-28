@@ -38,6 +38,7 @@
     thirdTabOf,
   } from "./screens.ts";
   import HandOverlays from "./HandOverlays.svelte";
+  import StationPrompt from "./StationPrompt.svelte";
   import GameStateFrame from "../views/GameStateFrame.svelte";
 
   interface Props {
@@ -168,6 +169,7 @@
       {:else}
         {@render children()}
         <HandOverlays />
+        <StationPrompt />
       {/if}
     </Boundary>
   </StackHost>

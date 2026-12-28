@@ -25,7 +25,6 @@
   import PlanningPanel from "../views/PlanningPanel.svelte";
   import RunActions from "../views/RunActions.svelte";
   import SeekingPanel from "../views/SeekingPanel.svelte";
-  import StationSheet from "../views/StationSheet.svelte";
   import type {
     ActionView,
     DeclareView,
@@ -97,19 +96,8 @@
   const declare = $derived(
     ready === undefined ? undefined : declareView(ready.declare, run?.station ?? undefined),
   );
-  // A Move window that ended without a station: the old station is not the
-  // answer, so none is marked as declared.
-  const afterMove = $derived(run?.stationOpen === true && run.zoneLocked);
-  const sheetDeclare = $derived(
-    afterMove && ready !== undefined ? declareView(ready.declare, undefined) : declare,
-  );
   const stationsView = $derived(ready?.stations ?? { kind: "idle" as const });
   const move = $derived(run?.move);
-  // The hider owes a station once seeking has started without one, or once a
-  // Move window ended without one.
-  const sheetOpen = $derived(
-    ready?.model.role === "hider" && run?.stationOpen === true,
-  );
 </script>
 
 {#snippet actions(end: EndStateView)}
@@ -215,12 +203,4 @@
       </Stack>
     {/if}
   </MapTabLayout>
-  <StationSheet
-    open={sheetOpen}
-    stations={stationsView}
-    declare={sheetDeclare ?? declare}
-    {afterMove}
-    onDeclare={(id) => void controller.declareStation(id)}
-    onRetryStations={() => controller.retryStations()}
-  />
 {/if}

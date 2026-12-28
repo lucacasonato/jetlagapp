@@ -149,6 +149,31 @@ test.describe("the hiding period", () => {
     await expect(seeker.getByTestId("confirming")).toBeVisible();
     await expect(seeker.getByTestId("seeking-panel")).toBeVisible();
 
+    // One sheet, over every tab, in one form for the width: a side panel that
+    // hides to a tab at the edge, a bottom sheet on a phone.
+    const title = /hiding period over/i;
+    const edgeTab = hider.getByRole("button", { name: title });
+    await hider.getByRole("button", { name: "Hide panel" }).click();
+    await expect(edgeTab).toBeVisible();
+    const nav = (name: RegExp) =>
+      hider.getByRole("navigation").getByRole("button", { name }).click();
+    await nav(/^feed$/i);
+    await expect(hider).toHaveURL(/\/feed$/);
+    await expect(sheet).toHaveCount(1);
+    await expect(edgeTab).toHaveCount(1);
+    await hider.setViewportSize({ width: 400, height: 800 });
+    await expect(hider.getByRole("dialog", { name: title })).toBeVisible();
+    await expect(sheet).toHaveCount(1);
+    await expect(edgeTab).toHaveCount(0);
+    await hider.setViewportSize({ width: 1280, height: 720 });
+    await expect(edgeTab).toHaveCount(1);
+    await nav(/^map$/i);
+    await expect(sheet).toHaveCount(1);
+    await expect(edgeTab).toHaveCount(1);
+    await edgeTab.click();
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toHaveCount(1);
+
     const first = sheet.getByRole("radio").first();
     await expect(first).toBeVisible();
     const stationId = await first.inputValue();

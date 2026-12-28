@@ -34,6 +34,9 @@ inside the real app window alike.
 - **Motion.** A layer stays mounted until its exit animation has finished. All
   durations are motion tokens, which are `0ms` with reduced motion, so a layer
   then closes at once.
+- **Leaving.** A layer goes away with the component that drew it, even open: a
+  page left with a sheet open (a tab switch) takes the sheet with it at once, so
+  no frozen copy stays in the app root to show next to a new one.
 - **Looks.** Each component reads the look from the theme context and sets
   `data-look` on its own root, so the nearest `LookProvider` wins.
 
