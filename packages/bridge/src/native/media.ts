@@ -13,8 +13,10 @@ import type {
   CapturePhotoOptions,
   CaptureVideoOptions,
   MultipartPlan,
+  PickFromLibraryOptions,
   RecordAudioOptions,
 } from "../schemas.ts";
+import { z } from "zod";
 import { call, callVoid, listen } from "./plugin.ts";
 import type { NativeListenable } from "./plugin.ts";
 
@@ -30,7 +32,24 @@ export interface NativeMediaPlugin extends NativeListenable {
   ): Promise<void>;
   mediaUploadStatus?(options: { mediaId: string }): Promise<unknown>;
   discardMedia?(options: { fileId: string }): Promise<void>;
+  /** The system photo picker. Resolves `{ files }`; rejects `cancelled`. */
+  pickMediaFromLibrary?(options: PickFromLibraryOptions): Promise<unknown>;
+  /** The web view's address of a local file (`…/_capacitor_file_/…`). */
+  mediaLocalUrl?(options: { fileId: string }): Promise<unknown>;
 }
+
+/**
+ * What `mediaLocalUrl` resolves to: a file the shell serves to its own web
+ * view (iOS `capacitor://localhost`, Android `https://localhost`), never
+ * anything else.
+ */
+const Picked = z.object({ files: z.array(MediaFile) });
+
+const LocalUrl = z.object({
+  url: z.string().regex(
+    /^(capacitor:\/\/localhost|https:\/\/localhost)\/_capacitor_file_\//,
+  ),
+});
 
 /**
  * Media for the native bridge. Only what the shell advertised in `hello` is
@@ -75,6 +94,18 @@ export function createNativeMediaModule(
     group.discard = (fileId) =>
       callVoid(() => plugin.discardMedia!({ fileId }));
     capabilities.push("media.upload.v1");
+  }
+  if (has("media.library.v1", "pickMediaFromLibrary")) {
+    group.pickFromLibrary = (o) =>
+      call(() => plugin.pickMediaFromLibrary!(o), Picked).then((r) => r.files);
+    capabilities.push("media.library.v1");
+  }
+  if (has("media.localUrl.v1", "mediaLocalUrl")) {
+    group.localUrl = (fileId) =>
+      call(() => plugin.mediaLocalUrl!({ fileId }), LocalUrl).then((r) =>
+        r.url
+      );
+    capabilities.push("media.localUrl.v1");
   }
   if (has("media.uploadEvents.v1", "addListener")) {
     events["media.uploadChanged"] = (cb) =>

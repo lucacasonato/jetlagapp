@@ -420,9 +420,66 @@ export function deliveryOf(record: OutboxRecord): DeliveryInfo {
       return {
         state: "failed",
         queuedAt,
-        problem: problemRef(record.problem?.code, record.problem?.params ?? {}),
+        problem: fileFailureOf(record) === undefined
+          ? problemRef(record.problem?.code, record.problem?.params ?? {})
+          : ref("feed.delivery.fileFailed"),
       };
   }
+}
+
+/** Refusals that are about a file of the message, not the message. */
+const FILE_CODES = new Set([
+  "feed.media_unavailable",
+  "feed.upload_failed",
+  "media.type_not_allowed",
+  "media.too_large",
+  "media.size_mismatch",
+  "media.hash_mismatch",
+]);
+
+/** A message given up because one of its files can't be sent as it is. */
+export interface FileFailure {
+  /** The local id of that file, when it is known. */
+  readonly file: string | undefined;
+  readonly kind: "image" | "video" | "audio" | undefined;
+  /**
+   * Whether the message makes sense without it: it has words, or another
+   * file. A voice message is only its file.
+   */
+  readonly canSendWithout: boolean;
+}
+
+/**
+ * Whether a refused post failed for one of its files, and which: the local
+ * file is gone or unreadable, the server refused the file (its type or size,
+ * or it could not be processed), or its upload ran out of tries.
+ */
+export function fileFailureOf(record: OutboxRecord): FileFailure | undefined {
+  if (record.type !== "PostMessage" || record.status !== "rejected") {
+    return undefined;
+  }
+  const files = localFilesOf(record);
+  if (files.length === 0) return undefined;
+  const named = record.problem?.params["file"];
+  const code = record.problem?.code;
+  if (
+    typeof named !== "string" && (code === undefined || !FILE_CODES.has(code))
+  ) {
+    return undefined;
+  }
+  const failed = files.find((f) => f.id === named) ??
+    (files.length === 1 ? files[0] : undefined);
+  const body = obj(obj(record.payload)["body"]);
+  const caption = typeof body["caption"] === "string" ? body["caption"] : "";
+  const kind = failed?.kind;
+  return {
+    file: failed?.id,
+    kind: kind === "image" || kind === "video" || kind === "audio"
+      ? kind
+      : undefined,
+    canSendWithout: body["kind"] === "media" && failed !== undefined &&
+      (files.length > 1 || caption.trim() !== ""),
+  };
 }
 
 /** The codes of the feed and media routes that have a message of their own. */
@@ -450,6 +507,7 @@ const PROBLEM_CODES = new Set([
   "feed.media_count",
   "feed.media_duplicate",
   "feed.media_unavailable",
+  "feed.upload_failed",
   "feed.voice_duration",
   "feed.location_invalid",
   "feed.location_label_invalid",
@@ -529,6 +587,30 @@ export interface ShownMessage extends ChatMessage {
   readonly local: boolean;
   /** A message the viewer's own change to is still on its way. */
   readonly unsettled: boolean;
+  /**
+   * Set on a post the log does not have yet: its place in this device's
+   * outbox. Such posts are shown after every message of the log, in this
+   * order, which is where the server will put them.
+   */
+  readonly queuedOrder?: number | undefined;
+  /** The local id of the file a refused post failed for. */
+  readonly failedFile?: string | undefined;
+}
+
+/**
+ * Logged messages by time; posts the log does not have yet after all of them,
+ * in the order they were written. The server puts an accepted post after
+ * everything it has, so a post stays where it is when it is confirmed.
+ */
+export function compareShown(
+  a: { at: Temporal.Instant; queuedOrder?: number | undefined },
+  b: { at: Temporal.Instant; queuedOrder?: number | undefined },
+): number {
+  const aQueued = a.queuedOrder !== undefined;
+  const bQueued = b.queuedOrder !== undefined;
+  if (aQueued !== bQueued) return aQueued ? 1 : -1;
+  if (aQueued && bQueued) return a.queuedOrder! - b.queuedOrder!;
+  return Temporal.Instant.compare(a.at, b.at);
 }
 
 /**
@@ -617,10 +699,14 @@ export function shownMessages(
       requestId: record.requestId,
       local: true,
       unsettled: true,
+      queuedOrder: record.order,
+      ...(fileFailureOf(record)?.file === undefined
+        ? {}
+        : { failedFile: fileFailureOf(record)!.file }),
     });
   }
   void pendingKeys;
-  return out.sort((a, b) => Temporal.Instant.compare(a.at, b.at));
+  return out.sort(compareShown);
 }
 
 // -- channels -----------------------------------------------------------------
@@ -753,7 +839,11 @@ function contentOf(
         const facts = options.log.media.get(item.mediaId);
         const local = message.local && message.delivery !== undefined &&
           message.delivery.state !== "delivered";
-        const upload = local ? options.uploads.of(item.mediaId) : undefined;
+        const upload = message.failedFile === item.mediaId
+          ? { state: "failed" as const }
+          : local
+          ? options.uploads.of(item.mediaId)
+          : undefined;
         const src = options.urls.thumb(item.mediaId);
         return {
           id: item.mediaId,
@@ -800,7 +890,9 @@ function contentOf(
         waveform: facts?.waveform ?? null,
         // The player asks the server for the address when it is pressed.
         src: body.mediaId,
-        ready: local ? false : facts !== undefined ||
+        // The sender plays their own recording from the device until the
+        // server's copy is processed (`urls` serves the local file then).
+        ready: (!local && facts !== undefined) ||
           (message.author === options.viewer &&
             options.urls.download?.(body.mediaId) !== undefined),
         ...(playing === undefined ? {} : {
@@ -816,8 +908,10 @@ function contentOf(
         ...(local && message.delivery !== undefined &&
             message.delivery.state !== "delivered"
           ? {
-            upload: options.uploads.of(body.mediaId) ??
-              { state: "waiting" as const },
+            upload: message.failedFile === body.mediaId
+              ? { state: "failed" as const }
+              : options.uploads.of(body.mediaId) ??
+                { state: "waiting" as const },
           }
           : {}),
       };
@@ -844,6 +938,7 @@ export function feedItemsOf(options: BuildOptions): FeedItem[] {
     at: Temporal.Instant;
     rank: number;
     order: number;
+    queuedOrder?: number | undefined;
     item: FeedItem;
   }[] = [];
   let order = 0;
@@ -855,6 +950,7 @@ export function feedItemsOf(options: BuildOptions): FeedItem[] {
       at: message.at,
       rank: message.rank,
       order: order++,
+      queuedOrder: message.queuedOrder,
       item: {
         type: "message",
         id: message.id,
@@ -883,7 +979,8 @@ export function feedItemsOf(options: BuildOptions): FeedItem[] {
     });
   }
   items.sort((a, b) => {
-    const byTime = Temporal.Instant.compare(a.at, b.at);
+    // Posts not in the log yet go last, after the lines and cards too.
+    const byTime = compareShown(a, b);
     if (byTime !== 0) return byTime;
     return a.rank !== b.rank ? a.rank - b.rank : a.order - b.order;
   });

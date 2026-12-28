@@ -6,6 +6,7 @@ import {
   awayFor,
   catchUpOf,
   channelsOf,
+  compareShown,
   feedItemsOf,
   messageIdOf,
   parseChat,
@@ -586,4 +587,140 @@ test("an outbox row holds what the message says", () => {
     Temporal.Instant.from(at(31)),
   );
   expect(photo.preview).toEqual({ key: "game.feed.reply.media" });
+});
+
+// -- pending messages at the bottom -------------------------------------------
+
+const post = (
+  n: number,
+  words: string,
+  over: Partial<OutboxRecord> = {},
+): OutboxRecord =>
+  record("PostMessage", {
+    channel: "everyone",
+    body: { kind: "text", text: words },
+  }, {
+    requestId: `0193a000-0000-7000-8000-00000000000${n}`,
+    order: n,
+    ...over,
+  });
+
+const ids = (list: readonly { id: string }[]) => list.map((i) => i.id);
+
+test("queued, sending and failed messages stay below every message of the log", () => {
+  // Written at 10:30, before Ana's and Leo's messages arrived.
+  const queued = post(1, "first", { createdAt: at(30) });
+  const sending = post(2, "second", { createdAt: at(31), status: "sending" });
+  const failed = post(3, "third", {
+    createdAt: at(32),
+    status: "rejected",
+    problem: { code: "feed.upload_failed", params: {} },
+  });
+  const list = build([
+    posted("msg_ana", ANA, at(40), text("later")),
+    posted("msg_leo", LEO, at(41), text("later still")),
+  ], [failed, queued, sending]);
+  expect(ids(list)).toEqual([
+    "msg_ana",
+    "msg_leo",
+    messageIdOf(queued.requestId),
+    messageIdOf(sending.requestId),
+    messageIdOf(failed.requestId),
+  ]);
+});
+
+test("pending messages keep the order they were written in, not their clock", () => {
+  // The device clock moved back between the two: the outbox order wins.
+  const a = post(1, "a", { createdAt: at(35) });
+  const b = post(2, "b", { createdAt: at(20) });
+  expect(ids(build([], [b, a]))).toEqual([
+    messageIdOf(a.requestId),
+    messageIdOf(b.requestId),
+  ]);
+});
+
+test("a confirmed message stays where it was", () => {
+  const a = post(1, "a", { createdAt: at(30) });
+  const b = post(2, "b", { createdAt: at(31) });
+  const log = [posted("msg_ana", ANA, at(40), text("later"))];
+  const before = ids(build(log, [a, b]));
+  // The server took `a` after Ana's message, and `b` is still queued.
+  const confirmed = { ...a, status: "delivered" as const, receivedAt: at(42) };
+  const after = ids(build([
+    ...log,
+    posted(messageIdOf(a.requestId), ME, at(42), text("a")),
+  ], [confirmed, b]));
+  expect(after).toEqual(before);
+  // Delivered but not in the log yet: still in its place.
+  expect(ids(build(log, [confirmed, b]))).toEqual(before);
+});
+
+test("pending messages go after the lines and cards of the feed too", () => {
+  const a = post(1, "a", { createdAt: at(30) });
+  const list = build([], [a], {
+    extras: [{
+      type: "system",
+      id: "sys_1",
+      at: Temporal.Instant.from(at(45)),
+      text: { key: "game.feed.system.paused" },
+    } as never],
+  });
+  expect(ids(list)).toEqual(["sys_1", messageIdOf(a.requestId)]);
+});
+
+test("compareShown puts the log by time first, then the queue by order", () => {
+  const t = (m: number) => Temporal.Instant.from(at(m));
+  const sorted = [
+    { id: "q2", at: t(1), queuedOrder: 2 },
+    { id: "l2", at: t(9) },
+    { id: "q1", at: t(50), queuedOrder: 1 },
+    { id: "l1", at: t(5) },
+  ].sort(compareShown);
+  expect(ids(sorted)).toEqual(["l1", "l2", "q1", "q2"]);
+});
+
+// -- the sender's own files from the device ------------------------------------
+
+test("a queued voice message plays from the device", () => {
+  const queued = record("PostMessage", {
+    channel: "everyone",
+    body: {
+      kind: "voice",
+      file: { id: "local-voice", kind: "audio" },
+      duration: "PT4S",
+    },
+  });
+  const local = (id: string) =>
+    id === "local-voice" ? "blob:local/voice" : undefined;
+  const [voice] = build([], [queued], {
+    urls: { thumb: local, download: local },
+  });
+  const content = (voice as unknown as {
+    content: { kind: string; ready: boolean; src: string };
+  }).content;
+  expect(content.kind).toBe("voice");
+  expect(content.ready).toBe(true);
+  // The player asks for `src` and gets the local file.
+  expect(content.src).toBe("local-voice");
+  // Without a local address it waits, as before.
+  const [waiting] = build([], [queued]);
+  expect((waiting as unknown as { content: { ready: boolean } }).content.ready)
+    .toBe(false);
+});
+
+test("a queued photo shows from the device", () => {
+  const queued = record("PostMessage", {
+    channel: "everyone",
+    body: { kind: "media", files: [{ id: "local-photo", kind: "image" }] },
+  });
+  const [photo] = build([], [queued], {
+    urls: {
+      thumb: (id) => id === "local-photo" ? "blob:local/photo" : undefined,
+    },
+  });
+  const content = (photo as unknown as {
+    content: { items: { src?: string; upload?: unknown }[] };
+  }).content;
+  expect(content.items[0]?.src).toBe("blob:local/photo");
+  expect(content.items[0]?.upload).toEqual({ state: "waiting" });
 });

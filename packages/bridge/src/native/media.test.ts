@@ -126,6 +126,57 @@ describe("native media", () => {
     expect(removed).toHaveBeenCalled();
   });
 
+  it("picks from the library through the shell and checks the files", async () => {
+    const pickMediaFromLibrary = vi.fn(() =>
+      Promise.resolve({ files: [file] })
+    );
+    const options = {
+      kinds: ["image" as const, "video" as const],
+      multiple: true,
+      maxEdge: 2048,
+      quality: 0.8,
+    };
+    const bridge = await createNativeBridge({
+      plugin: {
+        ...plugin({ pickMediaFromLibrary }),
+        hello: () =>
+          Promise.resolve(hello([...capabilities, "media.library.v1"])),
+      },
+    });
+    expect(bridge.capabilities.has("media.library.v1")).toBe(true);
+    expect(await bridge.media.pickFromLibrary(options)).toEqual([file]);
+    expect(pickMediaFromLibrary).toHaveBeenCalledWith(options);
+
+    // A shell without the picker says so: the feed tells the person, and
+    // the old "nothing happens" is gone.
+    const old = await createNativeBridge({ plugin: plugin() });
+    const error = await old.media.pickFromLibrary(options)
+      .catch((e: unknown) => e);
+    expect(isBridgeError(error, "unsupported")).toBe(true);
+  });
+
+  it("serves a local file only from the shell's own file address", async () => {
+    const mediaLocalUrl = vi.fn(({ fileId }: { fileId: string }) =>
+      Promise.resolve({
+        url: fileId === "f1"
+          ? "capacitor://localhost/_capacitor_file_/var/app/media/f1/main.m4a"
+          : "https://evil.example/f2",
+      })
+    );
+    const bridge = await createNativeBridge({
+      plugin: {
+        ...plugin({ mediaLocalUrl }),
+        hello: () =>
+          Promise.resolve(hello([...capabilities, "media.localUrl.v1"])),
+      },
+    });
+    expect(await bridge.media.localUrl("f1")).toBe(
+      "capacitor://localhost/_capacitor_file_/var/app/media/f1/main.m4a",
+    );
+    expect(mediaLocalUrl).toHaveBeenCalledWith({ fileId: "f1" });
+    await expect(bridge.media.localUrl("f2")).rejects.toThrow();
+  });
+
   it("leaves what the shell did not advertise unsupported", async () => {
     const bridge = await createNativeBridge({
       plugin: {

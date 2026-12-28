@@ -11,7 +11,8 @@
 // The service also holds the short-lived addresses of files in messages: the
 // preview of a picture and the file of a picture, video or voice message.
 import type { Api, FeedMedia, LocalMedia, SendContext } from "@jetlag/client";
-import { LocalFileLost } from "@jetlag/client";
+import { LocalFileLost, MediaFileError, TransferError } from "@jetlag/client";
+import { isBridgeError } from "@jetlag/bridge";
 import type { JetlagBridge, MediaFile, MultipartPlan } from "@jetlag/bridge";
 import type { UploadInfo } from "@jetlag/ui";
 
@@ -20,10 +21,10 @@ export type MediaApi = Pick<
   "create" | "upload" | "complete" | "get"
 >;
 
-export type BridgeMedia = Pick<
-  JetlagBridge["media"],
-  "upload" | "uploadStatus" | "discard"
->;
+export type BridgeMedia =
+  & Pick<JetlagBridge["media"], "upload" | "uploadStatus" | "discard">
+  /** Only with `media.localUrl.v1`. */
+  & Partial<Pick<JetlagBridge["media"], "localUrl">>;
 
 export interface MediaServiceOptions {
   api: MediaApi;
@@ -46,6 +47,8 @@ interface Transfer {
 interface Address {
   thumb: string | undefined;
   download: string | undefined;
+  /** The server's state of the file; `ready` once its own copy is made. */
+  status: string | undefined;
   expiresAt: Temporal.Instant;
 }
 
@@ -73,6 +76,9 @@ export class MediaService implements FeedMedia {
   readonly #addresses = new Map<string, Address>();
   readonly #loading = new Map<string, Promise<void>>();
   readonly #failedAt = new Map<string, Temporal.Instant>();
+  /** Addresses of local files, by local id. */
+  readonly #locals = new Map<string, string>();
+  readonly #localLoading = new Map<string, Promise<string | undefined>>();
   readonly #listeners = new Set<Listener>();
 
   constructor(options: MediaServiceOptions) {
@@ -95,6 +101,11 @@ export class MediaService implements FeedMedia {
     this.#transfers.set(file.id, { file, info: { state: "waiting" } });
   }
 
+  /** The file the bridge made, while the device has it. */
+  fileOf(localId: string): MediaFile | undefined {
+    return this.#transfers.get(localId)?.file;
+  }
+
   /** Whether the device still has the file. */
   has(localId: string): boolean {
     return this.#transfers.has(localId);
@@ -102,6 +113,8 @@ export class MediaService implements FeedMedia {
 
   /** Forgets a file that will not be sent, and its copy on the device. */
   async drop(localId: string): Promise<void> {
+    this.#locals.delete(localId);
+    this.#localLoading.delete(localId);
     if (this.#transfers.delete(localId)) {
       await this.#o.bridge.discard(localId).catch(() => undefined);
     }
@@ -120,7 +133,12 @@ export class MediaService implements FeedMedia {
     const ids: string[] = [];
     // One at a time: the connection that is there serves the first file best.
     for (const file of files) {
-      ids.push(await this.#one(gameId, file, context.signal));
+      try {
+        ids.push(await this.#one(gameId, file, context.signal));
+      } catch (error) {
+        // The sender names the file in what it tells the screen.
+        throw new MediaFileError(file.id, error);
+      }
     }
     return ids;
   }
@@ -166,7 +184,14 @@ export class MediaService implements FeedMedia {
           sentBytes: 0,
           totalBytes: file.bytes,
         });
-        await this.#o.bridge.upload(file, plan);
+        try {
+          await this.#o.bridge.upload(file, plan);
+        } catch (error) {
+          // The shell refused the plan (an address it does not allow) or the
+          // file: the api answered, so this is not a lost connection.
+          if (isUnreadable(error)) throw new LocalFileLost();
+          throw new TransferError(codeOf(error), { cause: error });
+        }
         const status = await this.#await(transfer, signal);
         if (status.state === "uploaded") {
           this.#set(transfer, { state: "processing" });
@@ -177,8 +202,15 @@ export class MediaService implements FeedMedia {
           this.#set(transfer, { state: "ready" });
           return transfer.mediaId;
         }
+        // The shell could not read the file: no try will.
+        if (status.problemCode?.startsWith("file.") === true) {
+          throw new LocalFileLost();
+        }
         if (attempt + 1 >= MAX_RESUMES) {
-          throw new Error(`upload failed: ${status.problemCode ?? "unknown"}`);
+          // A browser that blocks the bucket (CORS, CSP) says `network` here
+          // while the api answers: the outbox backs off and, after a few,
+          // gives the message up as failed.
+          throw new TransferError(status.problemCode ?? "unknown");
         }
         // Fresh addresses for what the bucket still lacks.
         plan = planOf(
@@ -188,7 +220,10 @@ export class MediaService implements FeedMedia {
       }
     } catch (error) {
       if (transfer.info.state !== "ready") {
-        this.#set(transfer, { ...transfer.info, state: "paused" });
+        this.#set(transfer, {
+          ...transfer.info,
+          state: error instanceof LocalFileLost ? "failed" : "paused",
+        });
       }
       throw error;
     }
@@ -221,23 +256,93 @@ export class MediaService implements FeedMedia {
   }
 
   // -- addresses -------------------------------------------------------------
+  //
+  // A file this device still holds is shown and played from the device (by
+  // its local id while queued, uploading or failed, and by its media id after)
+  // until the server says its own copy is processed. Then the server's is used.
 
   /** The address of a file's preview, once it is known. Asks for it if not. */
-  thumb(mediaId: string): string | undefined {
-    return this.#address(mediaId)?.thumb;
+  thumb(id: string): string | undefined {
+    const local = this.#preferLocal(id);
+    // A local video is a file to play, not a picture to show.
+    if (local !== undefined) {
+      return this.#transfers.get(local)?.file.kind === "video"
+        ? undefined
+        : this.#localUrl(local);
+    }
+    return this.#address(id)?.thumb;
   }
 
   /** The address of the file itself, once it is known. Asks for it if not. */
-  download(mediaId: string): string | undefined {
-    return this.#address(mediaId)?.download;
+  download(id: string): string | undefined {
+    const local = this.#preferLocal(id);
+    if (local !== undefined) return this.#localUrl(local);
+    return this.#address(id)?.download;
   }
 
   /** Waits for the address of the file itself. `undefined` when there is none. */
-  async fetchDownload(mediaId: string): Promise<string | undefined> {
-    const known = this.#address(mediaId)?.download;
+  async fetchDownload(id: string): Promise<string | undefined> {
+    if (id.startsWith("med_")) {
+      this.#address(id);
+      await this.#loading.get(id);
+    }
+    const local = this.#preferLocal(id);
+    if (local !== undefined) {
+      const url = await this.#fetchLocal(local);
+      if (url !== undefined) return url;
+    }
+    const known = this.#address(id)?.download;
     if (known !== undefined) return known;
-    await this.#loading.get(mediaId);
-    return this.#addresses.get(mediaId)?.download;
+    await this.#loading.get(id);
+    return this.#addresses.get(id)?.download;
+  }
+
+  /**
+   * The local id to show `id` from: the file itself while it is local, or
+   * the file a media id was uploaded from until the server's copy is ready.
+   */
+  #preferLocal(id: string): string | undefined {
+    if (!id.startsWith("med_")) return this.#transfers.has(id) ? id : undefined;
+    let local: string | undefined;
+    for (const [localId, transfer] of this.#transfers) {
+      if (transfer.mediaId === id) local = localId;
+    }
+    if (local === undefined) return undefined;
+    // Asks for the server's view, which says when its copy is processed.
+    const view = this.#address(id);
+    return view?.status === "ready" && view.download !== undefined
+      ? undefined
+      : local;
+  }
+
+  #localUrl(localId: string): string | undefined {
+    const known = this.#locals.get(localId);
+    if (known !== undefined) return known;
+    if (!this.#localLoading.has(localId)) void this.#fetchLocal(localId);
+    return undefined;
+  }
+
+  #fetchLocal(localId: string): Promise<string | undefined> {
+    const known = this.#locals.get(localId);
+    if (known !== undefined) return Promise.resolve(known);
+    let loading = this.#localLoading.get(localId);
+    if (loading === undefined) {
+      const ask = this.#o.bridge.localUrl;
+      loading = (ask === undefined ? Promise.resolve(undefined) : ask(localId))
+        .then((url) => {
+          // Dropped meanwhile: the address must not come back.
+          if (url !== undefined && this.#transfers.has(localId)) {
+            this.#locals.set(localId, url);
+            return url;
+          }
+          return undefined;
+        })
+        // No local address (an old shell, a file gone): the server's copy.
+        .catch(() => undefined)
+        .finally(() => this.#changed());
+      this.#localLoading.set(localId, loading);
+    }
+    return loading;
   }
 
   #address(mediaId: string): Address | undefined {
@@ -265,6 +370,7 @@ export class MediaService implements FeedMedia {
       this.#addresses.set(mediaId, {
         thumb: view.thumb?.url,
         download: view.download?.url,
+        status: view.status,
         expiresAt: ends.length === 0
           ? this.#o.now().add({ minutes: 5 })
           : ends.reduce((a, b) => Temporal.Instant.compare(a, b) < 0 ? a : b),
@@ -278,6 +384,22 @@ export class MediaService implements FeedMedia {
     });
     this.#loading.set(mediaId, request);
   }
+}
+
+/** The shell no longer has the file, or it changed or cannot be read. */
+const isUnreadable = (error: unknown): boolean =>
+  isBridgeError(error, "notFound") ||
+  (isBridgeError(error) &&
+    /file changed|no file|file\.read/i.test(error.message));
+
+/** A short code for a refused upload, for the record's problem. */
+function codeOf(error: unknown): string {
+  if (isBridgeError(error)) {
+    return /url not allowed/i.test(error.message)
+      ? "url.not_allowed"
+      : `bridge.${error.code}`;
+  }
+  return "unknown";
 }
 
 type Created = Awaited<ReturnType<MediaApi["create"]>>;

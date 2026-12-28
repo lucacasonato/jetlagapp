@@ -38,6 +38,12 @@
     onRetry: (id: string) => void;
     onFailureDetails: (id: string) => void;
     onCloseFailure: () => void;
+    /** A message whose file failed: add the file again. */
+    onReattach: (id: string) => void;
+    /** A message whose file failed: send it without that file. */
+    onSendWithout: (id: string) => void;
+    /** Drops a message that was not sent. */
+    onDiscard: (id: string) => void;
     onOpenMedia: (id: string, index: number) => void;
     onCloseMedia: () => void;
     onPlay: (id: string) => void;
@@ -120,6 +126,37 @@
   });
 
   const attach = $derived(props.state.attachments);
+
+  /** A file that failed can be added again, left out, or the message dropped. */
+  function failureActions(failure: NonNullable<FeedViewState["failure"]>) {
+    const close = {
+      label: ref("common.action.close"),
+      cancel: true,
+      variant: "secondary" as const,
+    };
+    if (failure.file === undefined) return [close];
+    const { id } = failure;
+    return [
+      {
+        label: ref("game.feed.failure.addAgain"),
+        variant: "primary" as const,
+        onPress: () => props.onReattach(id),
+      },
+      ...(failure.file.canSendWithout
+        ? [{
+          label: ref("game.feed.failure.sendWithout"),
+          variant: "secondary" as const,
+          onPress: () => props.onSendWithout(id),
+        }]
+        : []),
+      {
+        label: ref("game.feed.failure.discard"),
+        variant: "destructive" as const,
+        onPress: () => props.onDiscard(id),
+      },
+      close,
+    ];
+  }
 </script>
 
 {#snippet card(item: RichCardItem)}
@@ -228,9 +265,7 @@
     bind:open={showFailure}
     title={ref("game.feed.failure.title")}
     body={props.state.failure.text}
-    actions={[
-      { label: ref("common.action.close"), cancel: true, variant: "secondary" },
-    ]}
+    actions={failureActions(props.state.failure)}
     onDismiss={props.onCloseFailure}
   />
 {/if}

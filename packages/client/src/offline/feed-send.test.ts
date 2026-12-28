@@ -5,9 +5,13 @@ import {
   type FeedRoutes,
   isFeedSendType,
   LocalFileLost,
+  MEDIA_UNAVAILABLE,
+  MediaFileError,
+  TransferError,
   withFeed,
 } from "./feed-send.ts";
 import type { OutboxRecord, Send } from "./outbox.ts";
+import { httpError } from "./testing.ts";
 
 const receipt = {
   messageId: "msg_x",
@@ -218,6 +222,50 @@ describe("feedIntentSender", () => {
       problem: { code: "feed.media_unavailable" },
     });
     expect(calls).toHaveLength(0);
+  });
+
+  describe("a file that can never go names the file", () => {
+    const photos = record("PostMessage", {
+      channel: "everyone",
+      body: {
+        kind: "media",
+        files: [{ id: "a", kind: "image" }, { id: "b", kind: "image" }],
+        caption: "two",
+      },
+    });
+    const send = (error: unknown) =>
+      feedIntentSender(routes([]), {
+        upload: () => Promise.reject(new MediaFileError("b", error)),
+      })(photos, context);
+
+    test("the device lost it or cannot read it", async () => {
+      expect(await send(new LocalFileLost())).toEqual({
+        ok: false,
+        problem: { code: MEDIA_UNAVAILABLE, params: { file: "b" } },
+      });
+    });
+
+    test("the server refused its type or its size", async () => {
+      for (const code of ["media.type_not_allowed", "media.too_large"]) {
+        expect(await send(httpError(422, code))).toEqual({
+          ok: false,
+          problem: { code, params: { file: "b" } },
+        });
+      }
+    });
+
+    test("a server that is busy is not a refusal", async () => {
+      await expect(send(httpError(503, "media.unavailable"))).rejects
+        .toMatchObject({ status: 503 });
+    });
+
+    test("a bucket that does not take it is thrown with the file's id", async () => {
+      const error = await send(new TransferError("http.403")).catch((
+        e: unknown,
+      ) => e);
+      expect(error).toBeInstanceOf(TransferError);
+      expect(error).toMatchObject({ problemCode: "http.403", fileId: "b" });
+    });
   });
 
   test("an upload that gets no answer is thrown for the outbox to retry", async () => {

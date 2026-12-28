@@ -207,6 +207,11 @@ export interface WebEnv {
   ) => Promise<ImageBitmapLike>;
   readonly OffscreenCanvas?: new (width: number, height: number) => CanvasLike;
   readonly atob?: (data: string) => string;
+  /** `URL.createObjectURL` and `URL.revokeObjectURL`. */
+  readonly objectUrls?: {
+    create(blob: BlobLike): string;
+    revoke(url: string): void;
+  };
   readonly setTimeout: (callback: () => void, ms: number) => unknown;
   readonly clearTimeout: (handle: unknown) => void;
   readonly setInterval: (callback: () => void, ms: number) => unknown;
@@ -249,10 +254,26 @@ export function webEnvFromGlobal(): WebEnv {
     ],
     OffscreenCanvas: g["OffscreenCanvas"] as WebEnv["OffscreenCanvas"],
     atob: bound(g, "atob") as WebEnv["atob"],
+    objectUrls: objectUrlsOf(g["URL"]),
     setTimeout: bound(g, "setTimeout") as WebEnv["setTimeout"],
     clearTimeout: bound(g, "clearTimeout") as WebEnv["clearTimeout"],
     setInterval: bound(g, "setInterval") as WebEnv["setInterval"],
     clearInterval: bound(g, "clearInterval") as WebEnv["clearInterval"],
     now: () => perf.now(),
   } as WebEnv;
+}
+
+function objectUrlsOf(url: unknown): WebEnv["objectUrls"] {
+  const api = url as {
+    createObjectURL?: (blob: unknown) => string;
+    revokeObjectURL?: (url: string) => void;
+  } | undefined;
+  if (
+    typeof api?.createObjectURL !== "function" ||
+    typeof api.revokeObjectURL !== "function"
+  ) return undefined;
+  return {
+    create: (blob) => api.createObjectURL!(blob),
+    revoke: (address) => api.revokeObjectURL!(address),
+  };
 }

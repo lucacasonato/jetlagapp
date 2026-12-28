@@ -1,5 +1,28 @@
 import AVFoundation
+import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
+
+/// Answers the photo picker once and dismisses it. The picker holds its
+/// delegate weakly, so the picker keeps this one alive itself.
+final class LibraryPickerDelegate: NSObject, PHPickerViewControllerDelegate {
+    private var done: (([PHPickerResult]) -> Void)?
+    private static var key: UInt8 = 0
+
+    init(done: @escaping ([PHPickerResult]) -> Void) {
+        self.done = done
+    }
+
+    func retain(in picker: PHPickerViewController) {
+        objc_setAssociatedObject(picker, &Self.key, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        done?(results)
+        done = nil
+    }
+}
 
 /// Capture entry points behind the plugin (05 §3.4): permission, camera or
 /// recorder, then the strip, hash and thumbnail pipeline. The result is a
@@ -35,6 +58,93 @@ final class MediaCaptureService {
         guard case .video(let recording) = output else { throw MediaError.failed("unexpected output") }
         defer { try? FileManager.default.removeItem(at: recording) }
         return try await Self.storeVideo(recording: recording, maxEdge: maxEdge, maxSeconds: maxDuration, library: library)
+    }
+
+    // MARK: Library
+
+    /// The system photo picker (PHPicker: no photo library permission). Each
+    /// picked item goes through the same strip pipeline as a capture, so a
+    /// HEIC photo becomes a JPEG and a video an MP4 without metadata.
+    func pickFromLibrary(kinds: [PickFromLibraryOptionsKindsItem], multiple: Bool, maxEdge: Int, quality: Double, presenter: UIViewController?) async throws -> [MediaFile] {
+        guard let presenter = Self.topmost(from: presenter) else { throw MediaError.failed("no view controller") }
+        guard !capturing else { throw MediaError.busy("picker is open") }
+        capturing = true
+        defer { capturing = false }
+        var configuration = PHPickerConfiguration()
+        configuration.selectionLimit = multiple ? 10 : 1
+        // Hands over JPEG and H.264 where the library holds HEIC and HEVC.
+        configuration.preferredAssetRepresentationMode = .compatible
+        let filters = kinds.map { $0 == .video ? PHPickerFilter.videos : PHPickerFilter.images }
+        configuration.filter = filters.count == 1 ? filters[0] : .any(of: filters)
+        let results: [PHPickerResult] = await withCheckedContinuation { continuation in
+            let picker = PHPickerViewController(configuration: configuration)
+            let delegate = LibraryPickerDelegate { results in continuation.resume(returning: results) }
+            picker.delegate = delegate
+            delegate.retain(in: picker)
+            presenter.present(picker, animated: true)
+        }
+        if results.isEmpty { throw MediaError.cancelled }
+        var files: [MediaFile] = []
+        for result in results {
+            let provider = result.itemProvider
+            if kinds.contains(.video), provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
+                let copy = try await Self.copyFile(from: provider, type: .movie)
+                defer { try? FileManager.default.removeItem(at: copy) }
+                files.append(try await Self.storeVideo(recording: copy, maxEdge: maxEdge, maxSeconds: Self.libraryVideoSeconds, library: library))
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                let data = try await Self.loadData(from: provider, type: .image)
+                files.append(try await Self.storePhoto(data: data, maxEdge: maxEdge, quality: quality, library: library))
+            }
+        }
+        // Something was picked, and none of it is a picture or a video we take.
+        guard !files.isEmpty else { throw MediaError.failed("unsupported file") }
+        return files
+    }
+
+    /// The longest video taken from the library, as the camera's limit.
+    static let libraryVideoSeconds: Double = 300
+
+    /// The controller to present from: the one on top of the window, so the
+    /// picker shows whichever controller holds the web view (NAT-10).
+    static func topmost(from presenter: UIViewController?) -> UIViewController? {
+        let window = presenter?.view.window ?? UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+            .first
+        var top = window?.rootViewController ?? presenter
+        while let presented = top?.presentedViewController, !presented.isBeingDismissed {
+            top = presented
+        }
+        return top
+    }
+
+    private nonisolated static func loadData(from provider: NSItemProvider, type: UTType) async throws -> Data {
+        try await withCheckedThrowingContinuation { continuation in
+            provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, error in
+                if let data { continuation.resume(returning: data) } else {
+                    continuation.resume(throwing: error ?? MediaError.notFound("picked file unreadable"))
+                }
+            }
+        }
+    }
+
+    /// The provider's file lives only inside its callback: copied out first.
+    private nonisolated static func copyFile(from provider: NSItemProvider, type: UTType) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
+                guard let url else {
+                    return continuation.resume(throwing: error ?? MediaError.notFound("picked file unreadable"))
+                }
+                let copy = FileManager.default.temporaryDirectory
+                    .appendingPathComponent(UUID().uuidString)
+                    .appendingPathExtension(url.pathExtension.isEmpty ? "mov" : url.pathExtension)
+                do {
+                    try FileManager.default.copyItem(at: url, to: copy)
+                    continuation.resume(returning: copy)
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
     }
 
     private func runCamera(mode: CaptureViewController.Mode, noisy: Bool, presenter: UIViewController?) async throws -> CaptureViewController.Output {

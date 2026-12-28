@@ -8,6 +8,7 @@
 // when the viewer goes to another tab, the "while you were offline" card is
 // kept, and the tab bar shows the unread count.
 import type { StreamItem } from "@jetlag/api/realtime";
+import { isBridgeError } from "@jetlag/bridge";
 import type { AudioRecording, MediaFile } from "@jetlag/bridge";
 import type { SyncState } from "@jetlag/client";
 import {
@@ -37,9 +38,11 @@ import {
   channelsOf,
   type ChatLog,
   feedItemsOf,
+  fileFailureOf,
   isMarkerRecord,
   isSoftBlock,
   lastMessageOf,
+  messageIdOf,
   nameOrUnknown,
   type OfflineWindow,
   parseChat,
@@ -111,6 +114,8 @@ export interface FeedControllerOptions {
 const MAX_EDGE = 1600;
 /** How long, after the connection is back, the length of the gap is judged. */
 const GAP_JUDGED_FOR_MS = 15_000;
+/** A return of the connection takes a new clock sample at most this often. */
+const CLOCK_SYNC_EVERY = Temporal.Duration.from({ seconds: 30 });
 const QUALITY = 0.8;
 
 type Listener = () => void;
@@ -130,12 +135,14 @@ export class FeedController {
   #viewer: { id: string; index: number } | undefined;
   #notice: TextContent | undefined;
   #failure: string | undefined;
+  #restore: { n: number; channel: string; text: string } | undefined;
   #micDenied = false;
   /** Where the unread line stays while the viewer is in a channel. */
   #anchor: { channel: string; first: string } | undefined;
   /** Channels the viewer has come into: the line was decided for them. */
   readonly #decided = new Set<string>();
   #lostAt: Temporal.Instant | undefined;
+  #clockSyncedAt: Temporal.Instant | undefined;
   #window: OfflineWindow | undefined;
   /** The connection came back and how long it was away is being judged. */
   #gap: { readonly from: Temporal.Instant } | undefined;
@@ -367,8 +374,9 @@ export class FeedController {
         quality: QUALITY,
       });
       this.#attach([file]);
-    } catch {
-      // Cancelling the camera is not a failure.
+    } catch (error) {
+      // Cancelling the camera is not a failure; anything else is said.
+      this.#attachFailed(error);
     }
   }
 
@@ -381,9 +389,17 @@ export class FeedController {
         quality: QUALITY,
       });
       this.#attach(files);
-    } catch {
-      // Cancelling the picker is not a failure.
+    } catch (error) {
+      // Cancelling the picker is not a failure; anything else is said.
+      this.#attachFailed(error);
     }
+  }
+
+  #attachFailed(error: unknown): void {
+    if (isBridgeError(error, "cancelled")) return;
+    console.error(error);
+    this.#notice = ref("game.feed.notice.attachFailed");
+    this.#recompute();
   }
 
   #attach(files: readonly MediaFile[]): void {
@@ -485,6 +501,11 @@ export class FeedController {
     if (requestId === undefined) return;
     const record = game.record(requestId);
     if (record === undefined) return;
+    // The same file would fail the same way: say what can be done instead.
+    if (fileFailureOf(record) !== undefined) {
+      this.showFailure(id);
+      return;
+    }
     if (record.status === "rejected") {
       const payload = record.payload as Record<string, unknown>;
       // After a soft block "send anyway" is a new message with a new key: the
@@ -526,6 +547,96 @@ export class FeedController {
 
   showFailure(id: string): void {
     this.#failure = id;
+    this.#recompute();
+  }
+
+  /**
+   * From the outbox: a post whose file failed opens its choices in the feed.
+   * Returns the channel to show, or `undefined` for any other record.
+   */
+  openFileFailure(requestId: string): string | undefined {
+    const record = this.#o.game.record(requestId);
+    if (record === undefined || fileFailureOf(record) === undefined) {
+      return undefined;
+    }
+    const channel = (record.payload as { channel?: string }).channel ??
+      "everyone";
+    this.#failure = messageIdOf(requestId);
+    this.#recompute();
+    return channel;
+  }
+
+  /** The refused post behind a message whose file failed, and how. */
+  #fileFailure(id: string) {
+    const requestId = this.#message(id)?.requestId;
+    const record = requestId === undefined
+      ? undefined
+      : this.#o.game.record(requestId);
+    const failure = record === undefined ? undefined : fileFailureOf(record);
+    return record === undefined || failure === undefined
+      ? undefined
+      : { record, failure };
+  }
+
+  /**
+   * "Add it again": the message goes back into the composer, its words and
+   * its other files kept, and the picker, the camera or the recorder is
+   * where the failed file is added again. The refused record is dropped.
+   */
+  async reattach(id: string): Promise<void> {
+    const found = this.#fileFailure(id);
+    if (found === undefined) return;
+    const { record, failure } = found;
+    const payload = record.payload as {
+      channel?: string;
+      replyTo?: string;
+      body?: { kind?: string; caption?: string; files?: { id: string }[] };
+    };
+    const channel = payload.channel ?? this.#channel;
+    const kept = (payload.body?.files ?? [])
+      .filter((f) => f.id !== failure.file)
+      .map((f) => this.#o.media.fileOf(f.id))
+      .filter((f) => f !== undefined);
+    if (failure.file !== undefined) void this.#o.media.drop(failure.file);
+    await this.#o.game.cancel(record.requestId);
+    this.#failure = undefined;
+    this.#attachments = [...this.#attachments, ...kept].slice(0, 10);
+    if (payload.replyTo !== undefined) this.#replyTo = payload.replyTo;
+    const caption = payload.body?.caption ?? "";
+    if (caption !== "") {
+      const draft = this.draftOf(channel);
+      const text = draft === "" ? caption : `${draft}\n${caption}`;
+      this.setDraft(channel, text);
+      this.#restore = { n: (this.#restore?.n ?? 0) + 1, channel, text };
+    }
+    if (failure.kind === "audio") {
+      this.#notice = ref("game.feed.notice.recordAgain");
+    }
+    this.#recompute();
+    if (failure.kind === "image" || failure.kind === "video") {
+      await this.pick();
+    }
+  }
+
+  /** "Send without it": the same message, less the file that failed. */
+  async sendWithout(id: string): Promise<void> {
+    const found = this.#fileFailure(id);
+    if (found === undefined || !found.failure.canSendWithout) return;
+    const { record, failure } = found;
+    const payload = record.payload as Record<string, unknown> & {
+      body: { files: { id: string; kind: string }[]; caption?: string };
+    };
+    const files = payload.body.files.filter((f) => f.id !== failure.file);
+    const body = files.length > 0
+      ? { ...payload.body, files }
+      : { kind: "text", text: payload.body.caption ?? "" };
+    this.#failure = undefined;
+    await this.#o.game.submit({
+      type: "PostMessage",
+      payload: { ...payload, body } as never,
+    });
+    if (failure.file !== undefined) void this.#o.media.drop(failure.file);
+    await this.#o.game.cancel(record.requestId);
     this.#recompute();
   }
 
@@ -670,10 +781,20 @@ export class FeedController {
       // time and the events of the gap come in (see `#judgeGap`).
       this.#gap = { from: this.#lostAt };
       this.#lostAt = undefined;
-      void this.#o.syncClock().catch(() => undefined).then(() => {
-        this.#judgeGap();
-        this.#recompute();
-      });
+      // One clock sample per return is plenty: a connection that flaps must
+      // not turn into a stream of `server.status` calls.
+      const now = this.#o.now();
+      const recent = this.#clockSyncedAt !== undefined &&
+        Temporal.Instant.compare(
+            this.#clockSyncedAt.add(CLOCK_SYNC_EVERY),
+            now,
+          ) > 0;
+      if (!recent) this.#clockSyncedAt = now;
+      void (recent ? Promise.resolve() : this.#o.syncClock())
+        .catch(() => undefined).then(() => {
+          this.#judgeGap();
+          this.#recompute();
+        });
       this.#gapTimer = setTimeout(() => {
         this.#gap = undefined;
       }, GAP_JUDGED_FOR_MS);
@@ -876,6 +997,9 @@ export class FeedController {
     const failed = this.#failure === undefined
       ? undefined
       : messages.find((m) => m.id === this.#failure)?.delivery?.problem;
+    const failedFile = this.#failure === undefined
+      ? undefined
+      : this.#fileFailure(this.#failure)?.failure;
     const hider = game.model.role === "hider";
     this.#snapshot = {
       kind: "ready",
@@ -904,6 +1028,10 @@ export class FeedController {
             ? "game.feed.attachment.video"
             : "game.feed.attachment.image",
         ),
+        // The picture or the video's first frame, from this device.
+        ...(this.#o.media.thumb(file.id) === undefined
+          ? {}
+          : { src: this.#o.media.thumb(file.id)! }),
         ...(this.#o.media.uploadOf(file.id) === undefined
           ? {}
           : { upload: this.#o.media.uploadOf(file.id)! }),
@@ -914,7 +1042,14 @@ export class FeedController {
       notice: this.#notice,
       failure: this.#failure === undefined || failed === undefined
         ? undefined
-        : { id: this.#failure, text: failed },
+        : {
+          id: this.#failure,
+          text: failed,
+          ...(failedFile === undefined
+            ? {}
+            : { file: { canSendWithout: failedFile.canSendWithout } }),
+        },
+      restore: this.#restore,
       waiting:
         game.records.filter((r) =>
           r.status === "queued" || r.status === "sending" ||

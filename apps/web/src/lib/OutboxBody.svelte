@@ -4,10 +4,12 @@
   and discard of one go to the game's outbox.
 -->
 <script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { ref } from "./screens.ts";
+  import { fill, ref } from "./screens.ts";
   import OutboxView from "../views/OutboxView.svelte";
   import Screen from "./Screen.svelte";
 
@@ -37,13 +39,26 @@
       }]
       : [],
   );
+
+  /** A message whose file failed is fixed in the feed: its choices open there. */
+  function retry(id: string): void {
+    const channel = runtime.feed.openFileFailure(id);
+    if (channel === undefined) {
+      runtime.controller.retryNow();
+      return;
+    }
+    void goto(fill("/games/:gameId/feed/:channel?", {
+      ...page.params,
+      channel: channel === "everyone" ? "" : channel,
+    }));
+  }
 </script>
 
 <Screen id="gameOutbox" {trailing}>
   <OutboxView
     {items}
     now={clock}
-    onRetry={() => runtime.controller.retryNow()}
+    onRetry={retry}
     onDiscard={(id) => void runtime.controller.cancel(id)}
   />
 </Screen>

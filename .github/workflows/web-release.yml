@@ -104,7 +104,8 @@ jobs:
           JETLAG_BUNDLE_ID: ${{ steps.bundle.outputs.id }}
           JETLAG_MANIFEST_URL: ${{ vars.RELEASE_API_URL }}/v1/app/bundle
           JETLAG_VARIANT: ${{ steps.bundle.outputs.id }}
-          # The maps and media buckets the page reads from (its policy).
+          # The maps and media buckets the page reads from and uploads to (its
+          # policy). Without them the browser blocks every upload.
           JETLAG_BUCKET_ORIGINS: ${{ vars.JETLAG_BUCKET_ORIGINS }}
         run: |
           set -eu

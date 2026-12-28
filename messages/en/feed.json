@@ -113,6 +113,7 @@
   "feed.delivery.delivered": "Delivered",
   "feed.delivery.failed": "Not sent",
   "feed.delivery.failedDefault": "The server did not accept this.",
+  "feed.delivery.fileFailed": "One of the files couldn't be sent. Add it again.",
   "feed.delivery.urgentTitle": "Not delivered",
   "feed.delivery.urgentBody": "The server counts this when it receives it.",
   "feed.delivery.late": "Late. It counts when the server receives it.",

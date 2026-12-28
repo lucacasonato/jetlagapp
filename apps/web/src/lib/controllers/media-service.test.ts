@@ -1,5 +1,6 @@
 import type { MediaFile } from "@jetlag/bridge";
-import { LocalFileLost } from "@jetlag/client";
+import { LocalFileLost, MediaFileError, TransferError } from "@jetlag/client";
+import { BridgeError } from "@jetlag/bridge";
 import { expect, test } from "vitest";
 import { peaksOf } from "./bridge-recorder.ts";
 import {
@@ -18,7 +19,13 @@ const file: MediaFile = {
 
 const NOW = Temporal.Instant.from("2026-12-23T10:00:00Z");
 
-function setup(options: { uploads?: ("uploaded" | "failed")[] } = {}) {
+function setup(
+  options: {
+    uploads?: ("uploaded" | "failed")[];
+    bridge?: Partial<BridgeMedia>;
+    status?: string;
+  } = {},
+) {
   const calls: string[] = [];
   const states = [...options.uploads ?? ["uploaded"]];
   const api = {
@@ -59,6 +66,7 @@ function setup(options: { uploads?: ("uploaded" | "failed")[] } = {}) {
       calls.push("get");
       return Promise.resolve({
         id: "med_1",
+        status: options.status,
         thumb: { url: "https://b/thumb", expiresAt: "2026-12-23T10:10:00Z" },
         download: { url: "https://b/file", expiresAt: "2026-12-23T10:10:00Z" },
       });
@@ -82,6 +90,7 @@ function setup(options: { uploads?: ("uploaded" | "failed")[] } = {}) {
       });
     },
     discard: () => Promise.resolve(),
+    ...options.bridge,
   };
   const service = new MediaService({
     api,
@@ -130,7 +139,10 @@ test("a retry after the page failed resumes the same media record", async () => 
   service.remember(file);
   await expect(
     service.upload("g1", [{ id: "local-1", kind: "audio" }], context),
-  ).rejects.toThrow("upload failed");
+  ).rejects.toMatchObject({
+    fileId: "local-1",
+    cause: expect.any(TransferError),
+  });
   expect(service.uploadOf("local-1")?.state).toBe("paused");
   calls.length = 0;
   await service.upload("g1", [{ id: "local-1", kind: "audio" }], context);
@@ -143,7 +155,7 @@ test("a file the device does not have is lost", async () => {
   const { service } = setup();
   await expect(
     service.upload("g1", [{ id: "nope", kind: "image" }], context),
-  ).rejects.toBeInstanceOf(LocalFileLost);
+  ).rejects.toMatchObject({ fileId: "nope", cause: expect.any(LocalFileLost) });
 });
 
 test("addresses are asked for once and then served", async () => {
@@ -154,6 +166,148 @@ test("addresses are asked for once and then served", async () => {
   expect(calls.filter((c) => c === "get")).toHaveLength(1);
   // A queued file has no server address.
   expect(service.thumb("local-1")).toBeUndefined();
+});
+
+test("a put the shell refuses is a transfer failure, not a lost connection", async () => {
+  const { service, calls } = setup({
+    bridge: {
+      upload: () =>
+        Promise.reject(new BridgeError("failed", "url not allowed")),
+    },
+  });
+  service.remember(file);
+  const error = await service.upload(
+    "g1",
+    [{ id: "local-1", kind: "audio" }],
+    context,
+  ).catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(MediaFileError);
+  expect((error as MediaFileError).cause).toMatchObject({
+    problemCode: "url.not_allowed",
+  });
+  // One request to the api, no resume storm.
+  expect(calls).toEqual(["create"]);
+  expect(service.uploadOf("local-1")?.state).toBe("paused");
+});
+
+test("a put the browser blocks ends as a transfer failure after three tries", async () => {
+  const { service, calls } = setup({
+    uploads: ["failed", "failed", "failed"],
+  });
+  service.remember(file);
+  const error = await service.upload(
+    "g1",
+    [{ id: "local-1", kind: "audio" }],
+    context,
+  ).catch((e: unknown) => e);
+  expect((error as MediaFileError).cause).toBeInstanceOf(TransferError);
+  expect(calls.filter((c) => c === "resume")).toHaveLength(2);
+});
+
+test("the sender's own file plays from the device until the server's copy is ready", async () => {
+  const asked: string[] = [];
+  const local = setup({
+    status: "processing",
+    bridge: {
+      localUrl: (id) => {
+        asked.push(id);
+        return Promise.resolve(`blob:local/${id}`);
+      },
+    },
+  });
+  const { service } = local;
+  service.remember(file);
+  // Queued: by its local id, at once.
+  expect(await service.fetchDownload("local-1")).toBe("blob:local/local-1");
+  expect(service.download("local-1")).toBe("blob:local/local-1");
+  expect(service.thumb("local-1")).toBe("blob:local/local-1");
+  await service.upload("g1", [{ id: "local-1", kind: "audio" }], context);
+  // Sent, and the server is still processing: still the device's file.
+  expect(await service.fetchDownload("med_1")).toBe("blob:local/local-1");
+  expect(asked).toEqual(["local-1"]);
+
+  const ready = setup({
+    status: "ready",
+    bridge: { localUrl: (id) => Promise.resolve(`blob:local/${id}`) },
+  });
+  ready.service.remember(file);
+  await ready.service.upload(
+    "g1",
+    [{ id: "local-1", kind: "audio" }],
+    context,
+  );
+  // Processed: the server's copy.
+  expect(await ready.service.fetchDownload("med_1")).toBe("https://b/file");
+  expect(ready.service.thumb("med_1")).toBe("https://b/thumb");
+});
+
+test("a dropped file has no local address", async () => {
+  const { service } = setup({
+    bridge: { localUrl: (id) => Promise.resolve(`blob:local/${id}`) },
+  });
+  service.remember(file);
+  expect(await service.fetchDownload("local-1")).toBe("blob:local/local-1");
+  await service.drop("local-1");
+  expect(service.download("local-1")).toBeUndefined();
+});
+
+test("a file the shell cannot read is lost at once, and its upload shows failed", async () => {
+  for (
+    const bridge of [
+      {
+        upload: () => Promise.reject(new BridgeError("failed", "file changed")),
+      },
+      {
+        uploadStatus: () =>
+          Promise.resolve({
+            mediaId: "med_1",
+            state: "failed" as const,
+            problemCode: "file.read",
+            bytesSent: 0,
+            thumbUploaded: false,
+            completedParts: [],
+          }),
+      },
+    ]
+  ) {
+    const { service, calls } = setup({ bridge });
+    service.remember(file);
+    const error = await service.upload(
+      "g1",
+      [{ id: "local-1", kind: "audio" }],
+      context,
+    ).catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      fileId: "local-1",
+      cause: expect.any(LocalFileLost),
+    });
+    // No resume: no try would read it.
+    expect(calls).not.toContain("resume");
+    expect(service.uploadOf("local-1")?.state).toBe("failed");
+  }
+});
+
+test("a file the server refuses names the file", async () => {
+  const refusal = new Error("type");
+  const api = {
+    create: () => Promise.reject(refusal),
+  };
+  const refusing = new MediaService({
+    api: api as unknown as MediaApi,
+    bridge: {
+      upload: () => Promise.resolve(),
+      uploadStatus: () => Promise.reject(new Error("unused")),
+      discard: () => Promise.resolve(),
+    },
+    now: () => NOW,
+  });
+  refusing.remember(file);
+  const error = await refusing.upload(
+    "g1",
+    [{ id: "local-1", kind: "audio" }],
+    context,
+  ).catch((e: unknown) => e);
+  expect(error).toMatchObject({ fileId: "local-1", cause: refusal });
 });
 
 test("peaks cover the recording in a hundred steps", () => {

@@ -59,6 +59,31 @@ const mapsEnv = {
 };
 // The `media` bucket takes the uploads of chat and answers (05 §3.4).
 const mediaBucket = bucket("media", { region: "ams" });
+// Pages upload to the bucket and read from it with presigned URLs, so the
+// bucket answers CORS for the web app and the shells' web views: iOS is
+// `capacitor://localhost`, Android `https://localhost`. The web bridge reads
+// a part's ETag, so it is exposed. Without these rules a browser blocks every
+// upload, and the shells' native uploads are not affected.
+function mediaBucketFor(webOrigins: readonly string[]) {
+  return bucket("media", {
+    region: "ams",
+    corsRules: [{
+      origins: [...webOrigins, "capacitor://localhost", "https://localhost"],
+      methods: ["GET", "HEAD", "PUT"],
+      allowedHeaders: ["*"],
+      exposedHeaders: ["ETag"],
+      maxAgeSeconds: 3600,
+    }],
+  });
+}
+/** The origins of the web app, as in `WEB_ORIGINS` of each environment. */
+const WEB_ORIGINS = {
+  staging: [
+    "https://staging.hideandseek.lcas.dev",
+    "https://web-staging-e17370c3.up.railway.app",
+  ],
+  production: ["https://hideandseek.lcas.dev"],
+};
 const mediaEnv = {
   S3_ENDPOINT: ref(mediaBucket, "ENDPOINT"),
   S3_BUCKET: ref(mediaBucket, "BUCKET"),
@@ -200,7 +225,7 @@ export default defineRailway((ctx) => {
           : name === "maps"
           ? mapsBucket
           : name === "media"
-          ? mediaBucket
+          ? mediaBucketFor(WEB_ORIGINS[staging ? "staging" : "production"])
           : bucket(name, { region: "ams" })
       ),
     ],
