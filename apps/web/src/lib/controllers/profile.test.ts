@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { AppearanceSetting } from "./appearance.ts";
 import { deviceRows, hereOf, nameProblem } from "./profile.ts";
-import { signOutAndLeave } from "./sign-out.ts";
+import { signingOut, signOutAndLeave } from "./sign-out.ts";
 
 function device(
   id: string,
@@ -104,10 +104,14 @@ test("a stored value that is not an appearance, or no storage, means the system'
 test("signing out ends the session, drops the profile and goes to Welcome", async () => {
   const calls: string[] = [];
   await signOutAndLeave({
-    http: { signOut: () => Promise.resolve(void calls.push("signOut")) },
+    http: {
+      // The session ends here: nothing else may set off for Welcome.
+      signOut: () =>
+        Promise.resolve(void calls.push(`signOut ${signingOut()}`)),
+    },
     account: { clear: () => void calls.push("clear") },
   } as never, (path) => void calls.push(`go ${path}`));
-  expect(calls).toEqual(["signOut", "clear", "go /welcome"]);
+  expect(calls).toEqual(["signOut true", "clear", "go /welcome"]);
 });
 
 test("this device is named by its browser and system, the others by their kind", () => {

@@ -8,6 +8,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import {
+  closeContexts,
   declareFirstStation,
   holdConfirm,
   moveClock,
@@ -60,6 +61,7 @@ async function shoot(
 }
 
 test.describe("pictures", () => {
+  test.afterEach(closeContexts);
   test.skip(dir === undefined, "set E2E_SHOTS_DIR to take pictures");
   test.setTimeout(360_000);
 

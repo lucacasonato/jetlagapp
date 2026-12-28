@@ -6,7 +6,7 @@
 <script lang="ts">
   import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { tapRoute } from "@jetlag/client";
+  import { systemLocalClock, systemTimers, tapRoute } from "@jetlag/client";
   import {
     Announcer,
     ClockProvider,
@@ -23,8 +23,15 @@
   import { historyIndex } from "./controllers/history-index.ts";
   import { RouterBack } from "./controllers/router-back.ts";
   import { leaveWhenSessionEnds } from "./controllers/session.ts";
+  import { signingOut } from "./controllers/sign-out.ts";
   import { screenForRoute } from "./screens.ts";
-  import { bannerShown, bannerState } from "./controllers/banner.ts";
+  import {
+    BannerGrace,
+    bannerShown,
+    bannerState,
+    type BannerState,
+    connectedState,
+  } from "./controllers/banner.ts";
   import { setAppContext } from "./context.ts";
   import { catalog } from "./messages.ts";
   import PrimerHost from "./PrimerHost.svelte";
@@ -42,6 +49,18 @@
   let offset = $state(app.http.serverClock.offset());
   // svelte-ignore state_referenced_locally
   let expected = $state(app.connectionExpected());
+  // Whether the connection has worked since it was expected (`bannerState`).
+  // svelte-ignore state_referenced_locally
+  let connected = $state(connectedState(sync));
+  // What the banner shows: a lost connection waits out a grace first.
+  let shown = $state<BannerState>("online");
+  const grace = new BannerGrace({
+    local: systemLocalClock,
+    timers: systemTimers,
+    visible: () => document.visibilityState === "visible",
+    onChange: (next) => (shown = next),
+  });
+  $effect(() => grace.set(bannerState(sync, connected)));
   // svelte-ignore state_referenced_locally
   let appearance = $state(app.appearance.value);
   const back = new RouterBack({
@@ -79,8 +98,14 @@
     const stops = [
       // Screens lay out above the keyboard; the page never scrolls for it.
       watchKeyboardInset((inset) => (keyboard = inset)),
-      app.connectivity.onChange((next) => (sync = next)),
-      app.onConnectionExpected((next) => (expected = next)),
+      app.connectivity.onChange((next) => {
+        sync = next;
+        if (connectedState(next)) connected = true;
+      }),
+      app.onConnectionExpected((next) => {
+        expected = next;
+        if (!next) connected = connectedState(sync);
+      }),
       app.appearance.onChange((next) => (appearance = next)),
       app.http.serverClock.onChange(() => {
         offset = app.http.serverClock.offset();
@@ -88,10 +113,21 @@
       // A session the server ended (a refused refresh) lands on Welcome.
       leaveWhenSessionEnds(
         app.http.auth,
-        () => screenForRoute(page.route.id)?.auth === true,
+        // A sign-out on purpose goes to Welcome itself, by a full load.
+        () => !signingOut() && screenForRoute(page.route.id)?.auth === true,
         (path) => goto(path, { replaceState: true }),
       ),
     ];
+    // The app seen again (a tab, or a native shell in the foreground: the web
+    // view tells its page the same way) gives the connection its grace again.
+    const resumed = () => {
+      if (document.visibilityState === "visible") grace.resumed();
+    };
+    document.addEventListener("visibilitychange", resumed);
+    stops.push(() => {
+      document.removeEventListener("visibilitychange", resumed);
+      grace.stop();
+    });
     // A tapped notification opens its route (03 §1.4, §7.1). On the web the
     // service worker reports taps when a window is already open; a closed app
     // is opened at the route instead.
@@ -146,8 +182,9 @@
     }
   }
   const showBanner = $derived(bannerShown(expected, pending));
-  // No connection expected is not offline: countdowns keep their plain form.
-  const online = $derived(!showBanner || bannerState(sync) === "online");
+  // No connection expected is not offline: countdowns keep their plain form,
+  // as they do during the banner's grace.
+  const online = $derived(!showBanner || shown === "online");
   // While the banner shows it covers the status bar, so the screen below
   // starts at zero instead of padding for the same inset again.
   let covering = $state(false);
@@ -160,7 +197,7 @@
         {#if showBanner}
           <ConnectionStatusBanner
             bind:covering
-            state={bannerState(sync)}
+            state={shown}
             pendingCount={pending}
             urgentPending={urgent}
             onOpenOutbox={pending > 0 ? openOutbox : undefined}

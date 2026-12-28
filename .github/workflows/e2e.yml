@@ -91,7 +91,7 @@ env:
 
 jobs:
   web:
-    # One job per browser, each in two shards, side by
+    # One job per browser, in two shards (WebKit, the slowest, in three), side by
     # side, so the suite fits in the step timeout however many specs it has.
     # When a job gets slow, add a shard (do not raise the timeout). Each job has
     # its own stack and service containers.
@@ -104,8 +104,9 @@ jobs:
         include:
           - { browser: chromium, shard: 1/2 }
           - { browser: chromium, shard: 2/2 }
-          - { browser: webkit, shard: 1/2 }
-          - { browser: webkit, shard: 2/2 }
+          - { browser: webkit, shard: 1/3 }
+          - { browser: webkit, shard: 2/3 }
+          - { browser: webkit, shard: 3/3 }
           - { browser: firefox, shard: 1/2 }
           - { browser: firefox, shard: 2/2 }
     # The official Playwright image has the browsers and their system

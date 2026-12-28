@@ -360,7 +360,9 @@ test.describe("offline", () => {
       bubble(seeker, "Anyone there?").getByText("👍"),
     ).toBeVisible();
 
-    // The outbox lists both, oldest first, and says how many.
+    // The outbox lists both, oldest first, and says how many. The banner that
+    // opens it shows once the connection has been gone for its grace (5 s);
+    // the click waits for it.
     await seeker.getByRole("button", { name: /waiting changes/i }).click();
     const outbox = seeker.getByTestId("outbox");
     await expect(outbox).toBeVisible();
@@ -460,11 +462,13 @@ test.describe("on a phone", () => {
     await expect(seeker.getByRole("menuitem", { name: "Reply" })).toBeVisible();
     await seeker.keyboard.press("Escape");
 
-    // A swipe to the end of the line.
-    await seeker.mouse.move(box.x + 20, y);
+    // A swipe to the end of the line, from where the bubble is now.
+    const from = (await message.locator(".bubble").boundingBox())!;
+    const line = from.y + from.height / 2;
+    await seeker.mouse.move(from.x + 20, line);
     await seeker.mouse.down();
     for (let step = 1; step <= 8; step++) {
-      await seeker.mouse.move(box.x + 20 + step * 14, y);
+      await seeker.mouse.move(from.x + 20 + step * 14, line);
     }
     await seeker.mouse.up();
     await expect(seeker.getByText(/replying to/i)).toBeVisible();

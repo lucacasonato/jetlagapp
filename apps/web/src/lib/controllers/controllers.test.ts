@@ -1,6 +1,11 @@
 import { expect, test } from "vitest";
 import { ConnectionExpectation, socketExpected } from "./expectation.ts";
-import { bannerShown } from "./banner.ts";
+import {
+  BannerGrace,
+  bannerShown,
+  type BannerState,
+  bannerState,
+} from "./banner.ts";
 import { isLocalApi, reportProbe } from "./probe.ts";
 import {
   isReturnable,
@@ -238,6 +243,151 @@ test("the banner shows for an expected connection or waiting changes only", () =
   expect(bannerShown(false, 0)).toBe(false);
   expect(bannerShown(true, 0)).toBe(true);
   expect(bannerShown(false, 2)).toBe(true);
+});
+
+/** A banner grace on a clock the test moves, with what it showed in order. */
+function graceOnManualClock() {
+  let mono = Temporal.Duration.from({ seconds: 1 });
+  let timers: { at: Temporal.Duration; run: () => void }[] = [];
+  let visible = true;
+  const seen: BannerState[] = [];
+  const grace = new BannerGrace({
+    local: {
+      wall: () => Temporal.Instant.fromEpochMilliseconds(0),
+      mono: () => mono,
+    },
+    timers: {
+      after(delay, run) {
+        const timer = { at: mono.add(delay), run };
+        timers.push(timer);
+        return () => {
+          timers = timers.filter((t) => t !== timer);
+        };
+      },
+    },
+    visible: () => visible,
+    onChange: (state) => seen.push(state),
+  });
+  /** Moves the clock and runs the timers that fall due, each at its time. */
+  const advance = (seconds: number) => {
+    const target = mono.add({ milliseconds: Math.round(seconds * 1000) });
+    for (;;) {
+      const due = timers.filter((t) =>
+        Temporal.Duration.compare(t.at, target) <= 0
+      ).sort((a, b) => Temporal.Duration.compare(a.at, b.at))[0];
+      if (due === undefined) {
+        break;
+      }
+      timers = timers.filter((t) =>
+        t !== due
+      );
+      // A timer that is late (the page slept) runs now, not in the past.
+      if (Temporal.Duration.compare(due.at, mono) > 0) mono = due.at;
+      due.run();
+    }
+    mono = target;
+  };
+  /** A page that slept: the clock moved and no timer ran, until it wakes. */
+  const wake = (seconds: number) => {
+    mono = mono.add({ seconds });
+    advance(0);
+  };
+  return {
+    grace,
+    seen,
+    advance,
+    wake,
+    hide: (hidden: boolean) => (visible = !hidden),
+  };
+}
+
+test("a connection back within the grace shows no banner at all", () => {
+  const { grace, seen, advance } = graceOnManualClock();
+  grace.set("offline");
+  advance(4);
+  grace.set("online");
+  advance(10);
+  // Nothing went off "online", so the banner never says "Back online".
+  expect(seen).toEqual([]);
+  expect(grace.shown()).toBe("online");
+  // Reconnecting is held back the same way.
+  grace.set("reconnecting");
+  advance(4.9);
+  grace.set("online");
+  expect(seen).toEqual([]);
+});
+
+test("a connection still gone after the grace shows offline", () => {
+  const { grace, seen, advance } = graceOnManualClock();
+  grace.set("reconnecting");
+  advance(4);
+  // It turned offline during the grace: the grace still runs from the drop.
+  grace.set("offline");
+  advance(0.9);
+  expect(seen).toEqual([]);
+  advance(0.2);
+  expect(seen).toEqual(["offline"]);
+  // Once shown, it follows the connection at once.
+  grace.set("reconnecting");
+  expect(seen).toEqual(["offline", "reconnecting"]);
+});
+
+test("back online only after a lost connection that showed", () => {
+  const { grace, seen, advance } = graceOnManualClock();
+  grace.set("offline");
+  advance(6);
+  grace.set("online");
+  // The banner component says "Back online" on this change from offline.
+  expect(seen).toEqual(["offline", "online"]);
+  grace.set("offline");
+  advance(3);
+  grace.set("online");
+  expect(seen).toEqual(["offline", "online"]);
+});
+
+test("the server's maintenance shows at once", () => {
+  const { grace, seen } = graceOnManualClock();
+  grace.set("maintenance");
+  expect(seen).toEqual(["maintenance"]);
+});
+
+test("a page seen again starts the grace again", () => {
+  const { grace, seen, advance, wake, hide } = graceOnManualClock();
+  // The phone is locked as the connection drops: the page is frozen, and its
+  // timer runs late when it wakes. It does not show offline at once.
+  grace.set("offline");
+  wake(120);
+  expect(seen).toEqual([]);
+  // The page is seen, the grace runs from then, and the connection is back.
+  grace.resumed();
+  advance(3);
+  grace.set("online");
+  advance(10);
+  expect(seen).toEqual([]);
+
+  // A hidden page shows nothing new; seen again, it waits a full grace.
+  hide(true);
+  grace.set("offline");
+  advance(6);
+  expect(seen).toEqual([]);
+  hide(false);
+  grace.resumed();
+  advance(4);
+  expect(seen).toEqual([]);
+  advance(1.5);
+  expect(seen).toEqual(["offline"]);
+});
+
+test("the first connect of a game is not a reconnect", () => {
+  const since = Temporal.Instant.from("2026-12-25T10:00:00Z");
+  // Connecting for the first time shows nothing, so nothing says "Back online".
+  expect(bannerState({ kind: "reconnecting", since }, false)).toBe("online");
+  expect(bannerState({ kind: "offline", since }, false)).toBe("offline");
+  // A connection that worked and dropped is reconnecting.
+  expect(bannerState({ kind: "reconnecting", since }, true)).toBe(
+    "reconnecting",
+  );
+  expect(bannerState({ kind: "live" }, true)).toBe("online");
 });
 
 test("opening the store outside a game shows no banner", () => {
