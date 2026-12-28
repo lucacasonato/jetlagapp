@@ -13,6 +13,8 @@ import { createNativeAuthModule } from "./auth.ts";
 import type { NativeAuthPlugin } from "./auth.ts";
 import { createNativeCourierModule } from "./courier.ts";
 import type { NativeCourierPlugin } from "./courier.ts";
+import { createNativeDeviceModule } from "./device.ts";
+import type { NativeDevicePlugin } from "./device.ts";
 import { createNativeDiagnosticsModule } from "./diagnostics.ts";
 import type { NativeDiagnosticsPlugin } from "./diagnostics.ts";
 import { createNativeLiveActivityModule } from "./live-activity.ts";
@@ -45,7 +47,8 @@ export interface NativeBridgePlugin
     NativeAuthPlugin,
     NativeDiagnosticsPlugin,
     NativeLiveActivityPlugin,
-    NativeSecureStorePlugin {
+    NativeSecureStorePlugin,
+    NativeDevicePlugin {
   hello(): Promise<unknown>;
 }
 
@@ -78,6 +81,7 @@ export async function createNativeBridge(
     createNativeDiagnosticsModule(options.plugin, advertised),
     createNativeAuthModule(options.plugin, advertised),
     createNativeLiveActivityModule(options.plugin, advertised),
+    createNativeDeviceModule(options.plugin, advertised),
     createNativeAppStateModule(options.env ?? webEnvFromGlobal(), advertised),
     ...(options.modules ?? []),
   ]);
@@ -102,5 +106,7 @@ export { createNativeAuthModule } from "./auth.ts";
 export type { NativeAuthPlugin } from "./auth.ts";
 export { createNativeSecureStoreModule } from "./secure-store.ts";
 export type { NativeSecureStorePlugin } from "./secure-store.ts";
+export { createNativeDeviceModule } from "./device.ts";
+export type { NativeDevicePlugin } from "./device.ts";
 export { createNativeLiveActivityModule } from "./live-activity.ts";
 export type { NativeLiveActivityPlugin } from "./live-activity.ts";

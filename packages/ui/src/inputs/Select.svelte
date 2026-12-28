@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
+  import { useHaptics } from "../context/haptics.ts";
   import { controlRef } from "../context/control-messages.ts";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Text from "../foundations/Text.svelte";
@@ -61,7 +62,10 @@
     describedBy(ids, { supporting: supportingText !== undefined, error: error !== undefined }),
   );
 
+  const haptics = useHaptics();
+
   function choose(next: string): void {
+    if (next !== value) haptics.selection();
     value = next;
     onChange?.(next);
   }

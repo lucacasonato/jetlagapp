@@ -19,6 +19,7 @@
   import { untrack } from "svelte";
   import Button from "../actions/Button.svelte";
   import { getMessagesContext } from "../context/messages.ts";
+  import { useHaptics } from "../context/haptics.ts";
   import { getThemeContext } from "../context/theme.ts";
   import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
@@ -83,6 +84,8 @@
   let thrown = false;
   let clock = 0;
   let stop: (() => void) | undefined;
+  // A tick when the result lands, with the motion or without it.
+  const haptics = useHaptics();
 
   function loop(): void {
     if (stop !== undefined) return;
@@ -91,6 +94,7 @@
       clock = base + t;
       pose = motion.at(clock);
       if (!motion.done) return true;
+      if (target !== null) haptics.selection();
       shown = target;
       thrown = false;
       stop = undefined;
@@ -100,6 +104,7 @@
 
   function rest(face: number | null): void {
     stop?.();
+    if (face !== null && face !== shown) haptics.selection();
     stop = undefined;
     motion = new DieMotion(restOf(face));
     pose = { o: restOf(face), lift: 0, spin: 0 };

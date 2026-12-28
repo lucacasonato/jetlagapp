@@ -25,10 +25,12 @@ import {
 } from "@jetlag/client";
 import { intentClass } from "@jetlag/rules";
 import type { ErrorReporter } from "@jetlag/client/errors";
+import type { Haptics } from "@jetlag/ui";
 import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
 import { pickLocale } from "../messages.ts";
 import { Account } from "./account.ts";
-import { AppearanceSetting } from "./appearance.ts";
+import { AppearanceSetting, followAppearance } from "./appearance.ts";
+import { hapticsFor, playOutcomes } from "./haptics.ts";
 import { UnlockStore } from "./unlocks.ts";
 import { ConnectionExpectation } from "./expectation.ts";
 import { MediaService } from "./media-service.ts";
@@ -94,6 +96,8 @@ export interface App {
   readonly unlocks: UnlockStore;
   /** Light, dark or the system's (Preferences). */
   readonly appearance: AppearanceSetting;
+  /** The shell's feedback generators; silent on the web. */
+  readonly haptics: Haptics;
   /** Email code, passkeys, Apple and Google (SCR-01). */
   readonly signIn: SignInFlow;
   /** Sign-ins and sign-outs of the other tabs of this browser (web only). */
@@ -165,6 +169,11 @@ async function build(): Promise<App> {
     bridge = createWebBridge({ modules: web.modules });
   }
   const hello: BridgeHello = await bridge.hello();
+  // The native chrome takes the appearance setting as soon as there is a
+  // bridge. The shell applied its own copy before the first frame already.
+  const appearance = new AppearanceSetting(local);
+  followAppearance(bridge, appearance);
+  const haptics = hapticsFor(bridge, native);
 
   const platform: Platform = native ? hello.platform : "web";
   const look: Look = native
@@ -276,6 +285,7 @@ async function build(): Promise<App> {
       }),
     ),
     store: local,
+    haptics,
     now: () => http.serverClock.now(),
     locale,
     signedIn: (arrival) => tabs.signedIn(arrival),
@@ -337,6 +347,7 @@ async function build(): Promise<App> {
         classify: classifierFromRules(intentClass),
         onTokens: (listener) => http.auth.onTokens(listener),
       });
+      playOutcomes(opening.outbox, haptics);
       const socket = realtimeClient();
       opening.attach(socket);
       // It keeps one connection for the account; games subscribe on it.
@@ -364,7 +375,8 @@ async function build(): Promise<App> {
     reporter,
     account,
     unlocks,
-    appearance: new AppearanceSetting(local),
+    appearance,
+    haptics,
     signIn,
     tabs,
     primers,

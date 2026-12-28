@@ -8,6 +8,7 @@
     Announcer,
     type Direction,
     GameContextProvider,
+    setHapticsContext,
     type Look,
     ThemeProvider,
     UiMessagesProvider,
@@ -22,6 +23,7 @@
     Theme,
   } from "./globals.ts";
   import { TIME_ZONE_IDS, viewerRole } from "./globals.ts";
+  import { recordingHaptics } from "./haptics.ts";
   import { catalogFor } from "./messages.ts";
 
   interface Props {
@@ -50,6 +52,9 @@
     framed,
     children,
   }: Props = $props();
+
+  // Components ask for haptics; the tests read what they asked for.
+  setHapticsContext(recordingHaptics);
 
   const catalog = $derived(catalogFor(locale));
 

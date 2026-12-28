@@ -52,7 +52,10 @@ the screen (SCR-09) maps one to the other.
   (`recorder.ts`): native through the bridge (NAT-07a), the web through
   `MediaRecorder`, injected as a prop. The source reports the elapsed time and
   the level, so nothing measures time here. The gesture rules are in
-  `recorderStep` (pure, unit tested). Haptics go out through `onHaptic`.
+  `recorderStep` (pure, unit tested). Its haptics play through the haptics
+  service (start a medium impact, lock and stop a light one, cancel a warning)
+  and are also reported through `onHaptic`. A long press that opens a message's
+  menu plays a medium impact, a swipe to reply a light one.
 - `LocationPinMessage`: static map picture, label and accuracy, "Show on map"
   and "Directions". Never writes coordinates as text.
 - `SystemEventMessage`: `default`, `reconciled` and `catchUp` (a collapsible

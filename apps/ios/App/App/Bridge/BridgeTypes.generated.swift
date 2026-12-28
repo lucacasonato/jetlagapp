@@ -54,6 +54,12 @@ public struct ActionSheetOptions: Codable, Sendable, Equatable {
     }
 }
 
+public enum AppearanceMode: String, Codable, Sendable, Equatable, CaseIterable {
+    case system = "system"
+    case light = "light"
+    case dark = "dark"
+}
+
 public struct AppleSignInResult: Codable, Sendable, Equatable {
     public var idToken: String
     public var authorizationCode: String
@@ -1510,6 +1516,7 @@ public enum BridgeProtocol {
         "app.networkChange.v1",
         "app.stateChange.v1",
         "app.urlOpen.v1",
+        "appearance.v1",
         "auth.apple.v1",
         "auth.google.v1",
         "auth.passkey.v1",
@@ -1600,6 +1607,7 @@ public enum BridgeProtocol {
         "haptics.impact": BridgeMethodInfo(capability: "haptics.v1", fireAndForget: true),
         "haptics.notify": BridgeMethodInfo(capability: "haptics.v1", fireAndForget: true),
         "haptics.selection": BridgeMethodInfo(capability: "haptics.v1", fireAndForget: true),
+        "appearance.set": BridgeMethodInfo(capability: "appearance.v1", fireAndForget: true),
         "share.share": BridgeMethodInfo(capability: "share.v1", fireAndForget: false),
         "qr.scan": BridgeMethodInfo(capability: "qr.v1", fireAndForget: false),
         "app.keepAwake": BridgeMethodInfo(capability: "app.keepAwake.v1", fireAndForget: true),

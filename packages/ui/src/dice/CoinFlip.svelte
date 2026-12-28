@@ -16,6 +16,7 @@
   import Button from "../actions/Button.svelte";
   import Tag from "../display/Tag.svelte";
   import { getMessagesContext } from "../context/messages.ts";
+  import { useHaptics } from "../context/haptics.ts";
   import { getThemeContext } from "../context/theme.ts";
   import Text from "../foundations/Text.svelte";
   import { reducedMotion } from "../internal/motion.ts";
@@ -73,6 +74,8 @@
   let tossed = false;
   let clock = 0;
   let stop: (() => void) | undefined;
+  // A tick when the result lands, with the motion or without it.
+  const haptics = useHaptics();
 
   function loop(): void {
     if (stop !== undefined) return;
@@ -81,6 +84,7 @@
       clock = base + t;
       pose = motion.at(clock);
       if (!motion.done) return true;
+      if (target !== null) haptics.selection();
       shown = target;
       tossed = false;
       stop = undefined;
@@ -90,6 +94,7 @@
 
   function rest(side: CoinSide | null): void {
     stop?.();
+    if (side !== null && side !== shown) haptics.selection();
     stop = undefined;
     motion = new CoinMotion(side ?? "heads");
     pose = restPose(side);

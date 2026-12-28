@@ -28,6 +28,13 @@ data class ActionSheetOptions(
 )
 
 @Serializable
+enum class AppearanceMode {
+    @SerialName("system") System,
+    @SerialName("light") Light,
+    @SerialName("dark") Dark,
+}
+
+@Serializable
 data class AppleSignInResult(
     val idToken: String,
     val authorizationCode: String,
@@ -1004,6 +1011,7 @@ object BridgeProtocol {
         "app.networkChange.v1",
         "app.stateChange.v1",
         "app.urlOpen.v1",
+        "appearance.v1",
         "auth.apple.v1",
         "auth.google.v1",
         "auth.passkey.v1",
@@ -1094,6 +1102,7 @@ object BridgeProtocol {
         "haptics.impact" to BridgeMethodInfo("haptics.v1", true),
         "haptics.notify" to BridgeMethodInfo("haptics.v1", true),
         "haptics.selection" to BridgeMethodInfo("haptics.v1", true),
+        "appearance.set" to BridgeMethodInfo("appearance.v1", true),
         "share.share" to BridgeMethodInfo("share.v1", false),
         "qr.scan" to BridgeMethodInfo("qr.v1", false),
         "app.keepAwake" to BridgeMethodInfo("app.keepAwake.v1", true),

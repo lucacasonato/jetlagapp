@@ -269,6 +269,14 @@ export {
   type SharingState,
 } from "./session/session.ts";
 // Game atoms, time, lobby, onboarding and sync (DS-06)
+export {
+  type HapticImpact,
+  type HapticNotice,
+  type Haptics,
+  setHapticsContext,
+  silentHaptics,
+  useHaptics,
+} from "./context/haptics.ts";
 export { default as ClockProvider } from "./providers/ClockProvider.svelte";
 export {
   type ClockContext,

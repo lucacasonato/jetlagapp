@@ -26,6 +26,7 @@
   import type { ButtonVariant } from "../actions/button.ts";
   import type { DialogAction } from "./dialog.ts";
   import { leastDestructiveIndex } from "../internal/actions.ts";
+  import { useHaptics } from "../context/haptics.ts";
   import { getThemeContext } from "../context/theme.ts";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
@@ -77,7 +78,11 @@
     onDismiss?.();
   }
 
+  // A destructive confirm lands with a warning.
+  const haptics = useHaptics();
+
   function press(action: DialogAction): void {
+    if (action.variant === "destructive") haptics.notify("warning");
     action.onPress?.();
     if (action.keepOpen !== true) open = false;
     if (action.cancel === true) onDismiss?.();

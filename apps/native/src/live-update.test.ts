@@ -75,6 +75,8 @@ const SHELL_CAPABILITIES = [
   "ui.dateTimePicker.v1",
   "ui.openSettings.v1",
   "share.v1",
+  "haptics.v1",
+  "appearance.v1",
   "app.stateChange.v1",
   "diagnostics.v1",
   "auth.passkey.v1",

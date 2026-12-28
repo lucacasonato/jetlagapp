@@ -82,6 +82,26 @@ test("a native alert runs the chosen action", async () => {
   expect(cancel).not.toHaveBeenCalled();
 });
 
+test("a destructive choice in a native alert plays the warning", async () => {
+  const notify = vi.fn();
+  const port = {
+    capabilities: new Set(["ui.native.v1"]),
+    ui: { alert: vi.fn(() => Promise.resolve("1" as string | null)) },
+  };
+  const spec = {
+    title: { key: "a.title" },
+    actions: [
+      { label: { key: "a.cancel" }, cancel: true },
+      { label: { key: "a.remove" }, variant: "destructive" as const },
+    ],
+  };
+  await presentNativeAlert(port, spec, { notify });
+  expect(notify).toHaveBeenCalledWith("warning");
+  port.ui.alert.mockResolvedValueOnce("0");
+  await presentNativeAlert(port, spec, { notify });
+  expect(notify).toHaveBeenCalledTimes(1);
+});
+
 test("an alert without the capability is left to the web dialog", async () => {
   const alert = vi.fn();
   const port = { capabilities: new Set<string>(), ui: { alert } };

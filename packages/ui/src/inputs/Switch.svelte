@@ -13,6 +13,7 @@
   halo is the state layer of the row, reshaped to a circle around the thumb.
 -->
 <script lang="ts">
+  import { useHaptics } from "../context/haptics.ts";
   import { useLook } from "../context/look.ts";
   import StateLayer from "../foundations/StateLayer.svelte";
   import Text from "../foundations/Text.svelte";
@@ -37,6 +38,7 @@
     element = $bindable(),
   }: Props = $props();
 
+  const haptics = useHaptics();
   const look = useLook();
   const descriptionId = $props.id();
 </script>
@@ -58,7 +60,10 @@
       role="switch"
       {disabled}
       aria-describedby={description === undefined ? undefined : descriptionId}
-      onchange={() => onChange?.(checked)}
+      onchange={() => {
+        haptics.selection();
+        onChange?.(checked);
+      }}
     />
     <span class="track" aria-hidden="true"></span>
     <span class="thumb" aria-hidden="true">

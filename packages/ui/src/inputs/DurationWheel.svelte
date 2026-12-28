@@ -7,6 +7,8 @@
   from the accessibility tree. Scrolling or tapping a row changes the value.
 -->
 <script lang="ts">
+  import { useHaptics } from "../context/haptics.ts";
+
   interface Props {
     /** The name of the unit for assistive technology, "hours". */
     label: string;
@@ -21,6 +23,8 @@
 
   const { label, unit, value, max, disabled = false, onChange }: Props = $props();
 
+  // A tick for each row the wheel passes, as UIPickerView plays.
+  const haptics = useHaptics();
   const LARGE_STEP = 5;
   /** How long a scroll must rest before the wheel settles back on the value. */
   const SETTLE_MS = 140;
@@ -56,7 +60,10 @@
 
   function scrolled(): void {
     const index = indexAtScroll();
-    if (index !== value) onChange(index);
+    if (index !== value) {
+      haptics.selection();
+      onChange(index);
+    }
     // When it stops on a row the parent refused, it goes back to the value.
     clearTimeout(timer);
     timer = setTimeout(() => {

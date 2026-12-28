@@ -25,6 +25,7 @@
   import type { Snippet } from "svelte";
   import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
+  import { useHaptics } from "../context/haptics.ts";
   import { useLook } from "../context/look.ts";
   import Avatar from "../display/Avatar.svelte";
   import Icon from "../foundations/Icon.svelte";
@@ -90,6 +91,8 @@
   const anchor = $derived(touchLook ? bubbleElement : actionButton);
 
   // Long press and swipe to reply (phone looks).
+  // Each lands with an impact, as in the system's own message lists.
+  const haptics = useHaptics();
   const HOLD = 450;
   const SLOP = 10;
   const REPLY_DISTANCE = 64;
@@ -122,6 +125,7 @@
         : setTimeout(() => {
           if (gesture === undefined) return;
           gesture.held = true;
+          haptics.impact("medium");
           menuOpen = true;
         }, HOLD),
     };
@@ -147,7 +151,10 @@
     const replied = gesture.swiping && pull >= REPLY_DISTANCE;
     gesture = undefined;
     pull = 0;
-    if (replied) onReply?.();
+    if (replied) {
+      haptics.impact("light");
+      onReply?.();
+    }
   }
 
   function cancelGesture(): void {

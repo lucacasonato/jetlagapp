@@ -301,6 +301,15 @@ export const BRIDGE_METHODS = {
     sync: true,
   },
 
+  // The native chrome follows the setting. The shell keeps it and applies it
+  // at the next launch before the first frame.
+  "appearance.set": {
+    capability: "appearance.v1",
+    params: [s.AppearanceMode],
+    result: none,
+    sync: true,
+  },
+
   "share.share": {
     capability: "share.v1",
     params: [s.SharePayload],

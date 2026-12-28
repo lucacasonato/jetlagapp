@@ -148,8 +148,10 @@ heading and name), `children`, `onDismiss`, `arrow`, `spotlight`.
 
 ## Haptics
 
-None yet: the haptics service is not built (TODO when it lands). Candidates:
-detent snap, destructive confirm.
+A destructive Dialog action plays a warning through the haptics service, and so
+does a destructive choice in `presentNativeAlert` when it is given the service.
+A sheet that snaps to a detent plays nothing: system sheets do not, and haptics
+are kept for meaningful moments.
 
 ## Message keys
 
@@ -171,7 +173,7 @@ Specific:
   confirm alternative flow with `HoldToConfirm` (DS-04a) once it exists.
 - Sheet: on-device drag feel and detent heights against UIKit and Material
   sheets; safe-area inset below the sheet (needs the shell values); the
-  side-panel threshold on real tablets; haptics on detent snap.
+  side-panel threshold on real tablets.
 - Popover: on-device check of the sheet fallback; positioning near the keyboard.
 - Menu: bridge-presented native menus (03 §3.5) are not built here.
 - Tooltip: check on a real touch screen that nothing shows.

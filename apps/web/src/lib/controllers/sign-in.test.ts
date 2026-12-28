@@ -204,7 +204,10 @@ test("a rate-limited resend keeps the code and moves its cooldown", async () => 
   });
 });
 
-async function withPending(verify: (input: unknown) => Promise<unknown>) {
+async function withPending(
+  verify: (input: unknown) => Promise<unknown>,
+  over: Partial<SignInDeps> = {},
+) {
   const made = setup({
     email: {
       start: () =>
@@ -214,10 +217,27 @@ async function withPending(verify: (input: unknown) => Promise<unknown>) {
         }),
       verify,
     },
-  });
+  }, over);
   await made.flow.sendCode("ada@example.test");
   return made;
 }
+
+test("a sign-in that lands plays a success, a wrong code an error", async () => {
+  const notify = vi.fn();
+  const right = await withPending(
+    () => Promise.resolve(session({ isNewUser: false, hasPasskey: true })),
+    { haptics: { notify } },
+  );
+  await right.flow.verifyCode("123456");
+  expect(notify).toHaveBeenLastCalledWith("success");
+  const wrong = await withPending(
+    () => Promise.reject(problem("auth.code_invalid", { attemptsLeft: 3 })),
+    { haptics: { notify } },
+  );
+  await wrong.flow.verifyCode("000000");
+  expect(notify).toHaveBeenLastCalledWith("error");
+  expect(notify).toHaveBeenCalledTimes(2);
+});
 
 test("a right code signs in, remembers the device and ends the wait", async () => {
   const verify = vi.fn(() =>
