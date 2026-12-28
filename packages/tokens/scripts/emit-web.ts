@@ -166,6 +166,8 @@ export function emitFontsCss(): string {
     '@import "@fontsource/roboto/400.css";',
     '@import "@fontsource/roboto/500.css";',
     '@import "@fontsource/roboto/700.css";',
+    "/* Google Sans Medium: the title font Google's guidelines fix for the Sign in with Google button. OFL-1.1. */",
+    '@import "@fontsource/google-sans/500.css";',
     "",
   ].join("\n");
 }

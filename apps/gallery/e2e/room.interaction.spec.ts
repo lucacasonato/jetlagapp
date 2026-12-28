@@ -3,7 +3,7 @@ import type { GalleryGlobals } from "../src/globals.ts";
 import { openStory } from "./stories.ts";
 
 // Interaction tests for the room components (DS-06b): the settings summary,
-// the hiding order, the room card and the sign-in button's mark slot. The
+// the hiding order, the room card and the sign-in buttons. The
 // time stories run on a fake clock, so nothing here waits for a real second.
 // Each test waits on the state it expects.
 
@@ -209,19 +209,76 @@ test.describe("RoomSettingsSummary", () => {
   });
 });
 
-test.describe("SocialSignInButton mark slot", () => {
-  test("the mark is decoration: the button is named by its text and still presses", async ({ page }) => {
-    await open(page, "onboarding-socialsigninbutton--with-mark");
-    const apple = page.getByRole("button", { name: "Sign in with Apple" });
-    const google = page.getByRole("button", { name: "Sign in with Google" });
-    await expect(apple.locator("svg")).toHaveCount(1);
-    await expect(google.locator("svg")).toHaveCount(1);
+test.describe("SocialSignInButton", () => {
+  test("the marks are decoration: each button is named by its title and presses", async ({ page }) => {
+    await open(page, "onboarding-socialsigninbutton--pair");
+    const apple = page.getByRole("button", { name: "Continue with Apple" });
+    const google = page.getByRole("button", { name: "Continue with Google" });
     const count = page.getByTestId("count");
     await expect(count).toHaveText("Waiting for 0 players");
-    await press(apple);
+    await press(apple.first());
     await expect(count).toHaveText("Waiting for 1 player");
-    await google.click();
+    await google.last().click();
     await expect(count).toHaveText("Waiting for 2 players");
+  });
+
+  test("both buttons share one height, width and shape, and the default fills match the page", async ({ page }) => {
+    const fills = { light: ["black", "dark"], dark: ["white", "light"] };
+    for (const theme of ["light", "dark"] as const) {
+      await open(page, "onboarding-socialsigninbutton--pair", { theme });
+      const buttons = page.getByTestId("scheme").locator(".button");
+      await expect(buttons).toHaveCount(2);
+      const [a, g] = [buttons.nth(0), buttons.nth(1)];
+      await expect(a).toHaveAttribute("data-variant", fills[theme][0]!);
+      await expect(g).toHaveAttribute("data-variant", fills[theme][1]!);
+      const [boxA, boxG] = [await a.boundingBox(), await g.boundingBox()];
+      expect(boxA?.height).toBe(boxG?.height);
+      expect(boxA?.width).toBe(boxG?.width);
+      expect(boxA?.height).toBeGreaterThanOrEqual(44);
+      const radius = (l: Locator) =>
+        l.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+      expect(await radius(a)).toBe(await radius(g));
+    }
+  });
+
+  test("Google's colours and type are the guideline's", async ({ page }) => {
+    await open(page, "onboarding-socialsigninbutton--google");
+    const style = (variant: string) =>
+      page.locator(`.button[data-variant="${variant}"]`).first().evaluate(
+        (el) => {
+          const s = getComputedStyle(el);
+          const title = getComputedStyle(el.querySelector(".title")!);
+          return [
+            s.backgroundColor,
+            // The 1 px stroke inside the box.
+            getComputedStyle(el, "::after").boxShadow.replace(
+              / 0px 0px 0px 1px inset$/,
+              "",
+            ),
+            title.color,
+            title.fontFamily,
+            title.fontWeight,
+          ];
+        },
+      );
+    expect(await style("light")).toEqual([
+      "rgb(255, 255, 255)",
+      "rgb(116, 119, 117)",
+      "rgb(31, 31, 31)",
+      '"Google Sans", sans-serif',
+      "500",
+    ]);
+    expect((await style("dark")).slice(0, 3)).toEqual([
+      "rgb(19, 19, 20)",
+      "rgb(142, 145, 143)",
+      "rgb(227, 227, 227)",
+    ]);
+    expect((await style("neutral")).slice(0, 3)).toEqual([
+      "rgb(242, 242, 242)",
+      "rgba(0, 0, 0, 0)",
+      "rgb(31, 31, 31)",
+    ]);
+    await expect(page.locator(".button svg").first()).toBeVisible();
   });
 
   test("Google comes first on Android, Apple first on iOS and web", async ({ page }) => {
@@ -229,15 +286,29 @@ test.describe("SocialSignInButton mark slot", () => {
     await open(page, "onboarding-socialsigninbutton--order", {
       look: "android",
     });
-    await expect(names.first()).toHaveAccessibleName("Sign in with Google");
+    await expect(names.first()).toHaveAccessibleName("Continue with Google");
     await open(page, "onboarding-socialsigninbutton--order", { look: "ios" });
-    await expect(names.first()).toHaveAccessibleName("Sign in with Apple");
+    await expect(names.first()).toHaveAccessibleName("Continue with Apple");
+    await open(page, "onboarding-socialsigninbutton--pair", {
+      look: "android",
+    });
+    await expect(names.first()).toHaveAccessibleName("Continue with Google");
   });
 
-  test("the default mark is the official file or an empty placeholder, never inline art", async ({ page }) => {
-    await open(page, "onboarding-socialsigninbutton--matrix");
-    const apple = page.getByRole("button", { name: "Sign in with Apple" })
-      .first();
-    await expect(apple.locator("svg")).toHaveCount(0);
+  test("Apple's logo is the official file at the button's full height", async ({ page }) => {
+    for (const theme of ["light", "dark"] as const) {
+      await open(page, "onboarding-socialsigninbutton--apple", { theme });
+      const buttons = page.locator('.button[data-provider="apple"]');
+      for (const button of await buttons.all()) {
+        const logo = button.locator("img");
+        await expect(logo).toHaveCount(1);
+        await expect(button.locator("svg")).toHaveCount(0);
+        await expect.poll(() =>
+          logo.evaluate((img: HTMLImageElement) => img.naturalWidth)
+        ).toBeGreaterThan(0);
+        const [b, l] = [await button.boundingBox(), await logo.boundingBox()];
+        expect(Math.round(l!.height)).toBe(Math.round(b!.height));
+      }
+    }
   });
 });

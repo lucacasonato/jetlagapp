@@ -409,6 +409,16 @@ export const themes = {
       }
     },
     "ref": {
+      "signIn": {
+        "google": {
+          "strokeLight": "#747775",
+          "strokeDark": "#8E918F",
+          "textLight": "#1F1F1F",
+          "textDark": "#E3E3E3",
+          "fillDark": "#131314",
+          "fillNeutral": "#F2F2F2"
+        }
+      },
       "white": "#FFFFFF",
       "black": "#000000",
       "ink": {
@@ -663,6 +673,39 @@ export const themes = {
           "onSolid": "#F0F0F0",
           "container": "#E2E5EA",
           "onContainer": "#202F40"
+        }
+      },
+      "signIn": {
+        "apple": {
+          "black": {
+            "fill": "#000000",
+            "text": "#FFFFFF"
+          },
+          "white": {
+            "fill": "#FFFFFF",
+            "text": "#000000"
+          },
+          "outline": {
+            "fill": "#FFFFFF",
+            "text": "#000000",
+            "stroke": "#000000"
+          }
+        },
+        "google": {
+          "light": {
+            "fill": "#FFFFFF",
+            "text": "#1F1F1F",
+            "stroke": "#747775"
+          },
+          "dark": {
+            "fill": "#131314",
+            "text": "#E3E3E3",
+            "stroke": "#8E918F"
+          },
+          "neutral": {
+            "fill": "#F2F2F2",
+            "text": "#1F1F1F"
+          }
         }
       },
       "status": {
@@ -1431,6 +1474,16 @@ export const themes = {
       }
     },
     "ref": {
+      "signIn": {
+        "google": {
+          "strokeLight": "#747775",
+          "strokeDark": "#8E918F",
+          "textLight": "#1F1F1F",
+          "textDark": "#E3E3E3",
+          "fillDark": "#131314",
+          "fillNeutral": "#F2F2F2"
+        }
+      },
       "white": "#FFFFFF",
       "black": "#000000",
       "ink": {
@@ -1685,6 +1738,39 @@ export const themes = {
           "onSolid": "#141D28",
           "container": "#2A3A4D",
           "onContainer": "#F0F0F0"
+        }
+      },
+      "signIn": {
+        "apple": {
+          "black": {
+            "fill": "#000000",
+            "text": "#FFFFFF"
+          },
+          "white": {
+            "fill": "#FFFFFF",
+            "text": "#000000"
+          },
+          "outline": {
+            "fill": "#FFFFFF",
+            "text": "#000000",
+            "stroke": "#000000"
+          }
+        },
+        "google": {
+          "light": {
+            "fill": "#FFFFFF",
+            "text": "#1F1F1F",
+            "stroke": "#747775"
+          },
+          "dark": {
+            "fill": "#131314",
+            "text": "#E3E3E3",
+            "stroke": "#8E918F"
+          },
+          "neutral": {
+            "fill": "#F2F2F2",
+            "text": "#1F1F1F"
+          }
         }
       },
       "status": {
@@ -2453,6 +2539,16 @@ export const themes = {
       }
     },
     "ref": {
+      "signIn": {
+        "google": {
+          "strokeLight": "#747775",
+          "strokeDark": "#8E918F",
+          "textLight": "#1F1F1F",
+          "textDark": "#E3E3E3",
+          "fillDark": "#131314",
+          "fillNeutral": "#F2F2F2"
+        }
+      },
       "white": "#FFFFFF",
       "black": "#000000",
       "ink": {
@@ -2707,6 +2803,39 @@ export const themes = {
           "onSolid": "#FFFFFF",
           "container": "#E2E5EA",
           "onContainer": "#000000"
+        }
+      },
+      "signIn": {
+        "apple": {
+          "black": {
+            "fill": "#000000",
+            "text": "#FFFFFF"
+          },
+          "white": {
+            "fill": "#FFFFFF",
+            "text": "#000000"
+          },
+          "outline": {
+            "fill": "#FFFFFF",
+            "text": "#000000",
+            "stroke": "#000000"
+          }
+        },
+        "google": {
+          "light": {
+            "fill": "#FFFFFF",
+            "text": "#1F1F1F",
+            "stroke": "#747775"
+          },
+          "dark": {
+            "fill": "#131314",
+            "text": "#E3E3E3",
+            "stroke": "#8E918F"
+          },
+          "neutral": {
+            "fill": "#F2F2F2",
+            "text": "#1F1F1F"
+          }
         }
       },
       "status": {

@@ -347,8 +347,12 @@ export { default as PasskeyPrompt } from "./onboarding/PasskeyPrompt.svelte";
 export { default as SocialSignInButton } from "./onboarding/SocialSignInButton.svelte";
 export { default as SocialSignInList } from "./onboarding/SocialSignInList.svelte";
 export {
+  type AppleVariant,
+  type GoogleVariant,
   type SocialProvider,
   socialProviderOrder,
+  type SocialVariant,
+  type SocialWording,
 } from "./onboarding/social.ts";
 export {
   PRIMER_KINDS,
