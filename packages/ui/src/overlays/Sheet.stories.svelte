@@ -35,10 +35,24 @@
   {/snippet}
 </Story>
 
-<!-- Blocking: it cannot be dismissed. "Peek" lowers it to the header. -->
+<!-- Blocking: it cannot be dismissed. Drag it or use the grabber to lower it to the header; tap the header to raise it. -->
 <Story name="Blocking">
   {#snippet template()}
     <SheetDemo initiallyOpen blocking />
+  {/snippet}
+</Story>
+
+<!-- Blocking, lowered: the header on a phone, a slim tab at the edge on a wide window. The page behind works. -->
+<Story name="Blocking lowered">
+  {#snippet template()}
+    <SheetDemo initiallyOpen blocking initialDetent="peek" page />
+  {/snippet}
+</Story>
+
+<!-- On a wide window a blocking or persistent sheet is a side panel that keeps its room: the page reflows beside it. "Hide panel" collapses it to a tab. -->
+<Story name="Side panel">
+  {#snippet template()}
+    <SheetDemo initiallyOpen blocking page />
   {/snippet}
 </Story>
 

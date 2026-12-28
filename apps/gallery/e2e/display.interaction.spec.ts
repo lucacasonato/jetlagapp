@@ -221,27 +221,49 @@ test.describe("Sheet", () => {
     await expect(sheet).toBeHidden();
   });
 
-  test("a blocking sheet cannot be dismissed, and Peek hands the page back", async ({ page }) => {
+  test("a blocking sheet cannot be dismissed, and peeking hands the page back", async ({ page }) => {
     await open(page, "overlays-sheet--blocking");
     const sheet = page.getByRole("dialog", { name: "Question details" });
     await expect(sheet).toBeVisible();
     await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Peek" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeVisible();
     await expect(screen(page)).toHaveAttribute("inert", "");
 
     const height = async () => (await sheet.boundingBox())!.height;
     const full = await height();
-    await page.getByRole("button", { name: "Peek" }).click();
+    // The grabber's arrow keys lower it to the header.
+    const grabber = sheet.getByRole("button", { name: "Expand sheet" });
+    await grabber.focus();
+    await page.keyboard.press("ArrowDown");
     await expect.poll(height).toBeLessThan(full / 2);
     // Peeked: not modal, the page behind works again.
     await expect(screen(page)).not.toHaveAttribute("inert", "");
     await expect(sheet).not.toHaveAttribute("aria-modal", "true");
     await page.getByRole("button", { name: "Ask a question" }).click();
 
-    await page.getByRole("button", { name: "Show" }).click();
+    // A tap on the header raises it to where it was.
+    const heading = sheet.getByRole("heading", { name: "Question details" });
+    await heading.click();
     await expect.poll(height).toBeGreaterThan(full - 5);
     await expect(screen(page)).toHaveAttribute("inert", "");
+
+    // A drag down on the header lowers it too, and Enter on the grabber raises it.
+    // The drag stays inside the viewport: Firefox loses a release outside it.
+    const box = (await heading.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + full * 0.4, { steps: 8 });
+    await page.mouse.move(x, y + full * 0.75, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(height).toBeLessThan(full / 2);
+    await expect(sheet).toBeVisible();
+    await grabber.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(height).toBeGreaterThan(full - 5);
   });
 
   test("a persistent sheet leaves the page usable and Escape lowers it", async ({ page }) => {
@@ -265,6 +287,62 @@ test.describe("Sheet", () => {
     );
     await expect(page.getByRole("button", { name: "Expand sheet" }))
       .toHaveCount(0);
+    // A modal sheet is not docked: nothing to hide.
+    await expect(page.getByRole("button", { name: "Hide panel" }))
+      .toHaveCount(0);
+  });
+
+  test("a blocking side panel keeps its room and collapses to a tab", async ({ page }) => {
+    await open(page, "overlays-sheet--side-panel", {}, [1400, 900]);
+    const sheet = page.getByRole("dialog", { name: "Question details" });
+    await expect(sheet).toHaveAttribute("data-layout", "side");
+    await expect(screen(page)).toHaveAttribute("inert", "");
+    await expect(page.getByRole("button", { name: /^(Peek|Show)$/ }))
+      .toHaveCount(0);
+    // The page reflows beside the panel: nothing of it is under the panel.
+    const right = async () => {
+      const box = (await screen(page).boundingBox())!;
+      return box.x + box.width;
+    };
+    const panelLeft = (await sheet.boundingBox())!.x;
+    expect(await right()).toBeLessThanOrEqual(panelLeft);
+
+    // Hide panel: a tab at the edge, with focus, and the page is usable.
+    const hide = sheet.getByRole("button", { name: "Hide panel" });
+    await hide.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeHidden();
+    const tab = page.getByRole("button", { name: "Question details" });
+    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAccessibleDescription("Show panel");
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+    await expect.poll(right).toBeGreaterThan(panelLeft + 100);
+    expect(await right()).toBeLessThanOrEqual((await tab.boundingBox())!.x);
+    await page.getByRole("button", { name: "Ask a question" }).click();
+    // Escape does not dismiss a blocking sheet, collapsed or not.
+    await page.keyboard.press("Escape");
+    await expect(tab).toBeVisible();
+
+    // The tab brings it back: modal again, focus on Hide panel.
+    await tab.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeVisible();
+    await expect(hide).toBeFocused();
+    await expect(screen(page)).toHaveAttribute("inert", "");
+    await expect.poll(right).toBeLessThanOrEqual(panelLeft);
+  });
+
+  test("a persistent side panel collapses with Escape and comes back with a click", async ({ page }) => {
+    await open(page, "overlays-sheet--persistent", {}, [1400, 900]);
+    const sheet = page.getByRole("region", { name: "Question details" });
+    await expect(sheet).toHaveAttribute("data-layout", "side");
+    await sheet.getByRole("button", { name: "Hide panel" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    const tab = page.getByRole("button", { name: "Question details" });
+    await expect(tab).toBeFocused();
+    await tab.click();
+    await expect(sheet).toBeVisible();
   });
 });
 

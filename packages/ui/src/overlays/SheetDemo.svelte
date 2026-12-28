@@ -18,6 +18,10 @@
     persistent?: boolean;
     detents?: readonly Detent[] | undefined;
     paragraphs?: number;
+    /** The detent it opens at. */
+    initialDetent?: Detent | undefined;
+    /** Text on the page behind, to see it reflow beside a side panel. */
+    page?: boolean;
   }
 
   const {
@@ -27,11 +31,14 @@
     persistent = false,
     detents,
     paragraphs = 6,
+    initialDetent,
+    page = false,
   }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let open = $state(initiallyOpen);
-  let detent = $state<Detent | undefined>();
+  // svelte-ignore state_referenced_locally
+  let detent = $state<Detent | undefined>(initialDetent);
 </script>
 
 <div class="stage">
@@ -39,6 +46,15 @@
     <Button label={displayMessages.action.open} onPress={() => (open = true)} />
     <Button label={fixtureMessages.action.ask} onPress={noop} />
     <span data-testid="detent"><Text msg={value(detent ?? "none")} /></span>
+    {#if page}
+      <div data-testid="page">
+        <Stack gap="300">
+          {#each [0, 1, 2] as index (index)}
+            <Text msg={displayMessages.sheet.body} as="p" />
+          {/each}
+        </Stack>
+      </div>
+    {/if}
   </Stack>
 </div>
 

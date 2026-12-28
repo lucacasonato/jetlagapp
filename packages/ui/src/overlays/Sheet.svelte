@@ -13,21 +13,30 @@
   - modal (default): a layer with a scrim. The app behind is inert, Tab stays
     inside, Escape closes, focus returns to what opened it.
   - `blocking`: modal and not dismissible, for a decision that has to be made.
-    A "Peek" button lowers it to the header so the map behind can be used,
-    and "Show" brings it back.
+    Lowered to the header (a drag or the grabber), it lets the map behind be
+    used; a tap on the header raises it again.
   - `persistent`: not modal. It sits over its positioned parent (the map)
     with draggable detents and no scrim, like the in-game status sheet.
     Escape lowers it, or closes it when `dismissible`.
+
+  Wide windows: a side panel at the end edge, no detents. A blocking or
+  persistent panel reserves its width on what it is drawn over (the app root,
+  or a persistent sheet's parent: `side-panel.ts`), so the content reflows
+  beside it. Its header has a "Hide panel" button, which collapses it to a
+  slim tab at the edge with the title; the tab brings it back. Collapsed is
+  the wide form of peeked: not modal, and Escape on a persistent panel
+  collapses it.
 
   The title names the sheet. `header` holds extra header content (segmented
   controls, for example) that stays visible when peeked.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { type Snippet, tick } from "svelte";
   import { getThemeContext } from "../context/theme.ts";
   import Text from "../foundations/Text.svelte";
+  import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
-  import Button from "../actions/Button.svelte";
+  import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import type { TextContent } from "../msg.ts";
@@ -42,6 +51,8 @@
   } from "./detents.ts";
   import { pixels } from "./anchored.ts";
   import Overlay from "./Overlay.svelte";
+  import { findHost } from "./layers.ts";
+  import { reserveSidePanel } from "./side-panel.ts";
 
   interface Props {
     open?: boolean;
@@ -146,7 +157,24 @@
     (blocking || persistent));
   const modalNow = $derived(!persistent && !(blocking && peeked));
   const side = $derived(wide);
+  /** A side panel that keeps its room and can collapse to a tab. */
+  const docked = $derived(side && (blocking || persistent));
+  const collapsible = $derived(docked && detentList.includes("peek"));
+  /** Peeked, on a wide window: the panel is a tab at the edge. */
+  const collapsed = $derived(side && peeked);
   let before: Detent | undefined;
+  let hideButton = $state<HTMLButtonElement>();
+  let tabButton = $state<HTMLButtonElement>();
+
+  // The panel's room on what it is drawn over.
+  $effect(() => {
+    if (!open || !docked || !frame) return;
+    // A persistent panel is drawn over its positioned parent, a modal one
+    // over the app root.
+    const host = persistent ? frame.offsetParent : findHost(frame);
+    if (host === null) return;
+    return reserveSidePanel(host, collapsed ? "collapsed" : "open");
+  });
 
   let live = $state<number>();
   const height = $derived(
@@ -154,6 +182,7 @@
   );
 
   function set(next: Detent): void {
+    if (next === "peek" && at !== "peek") before = at;
     detent = next;
   }
 
@@ -179,18 +208,29 @@
     onDismiss?.();
   }
 
-  function togglePeek(): void {
-    if (at === "peek") {
-      set(before !== undefined && before !== "peek" ? before : first ?? at);
-    } else {
-      before = at;
-      set("peek");
-    }
+  /** A tap on the header of a peeked sheet raises it to where it was. */
+  function raise(): void {
+    set(before !== undefined && before !== "peek" ? before : first ?? at);
+  }
+
+  /** Collapses a wide panel to its tab, which takes focus. */
+  async function collapse(): Promise<void> {
+    set("peek");
+    await tick();
+    tabButton?.focus();
+  }
+
+  /** Brings a collapsed wide panel back, with focus on its hide button. */
+  async function expand(): Promise<void> {
+    raise();
+    await tick();
+    hideButton?.focus();
   }
 
   function escape(): void {
     if (canDismiss) dismiss();
-    else if (persistent) step("down");
+    else if (persistent && collapsible) void collapse();
+    else if (persistent && !side) step("down");
   }
 
   // Dragging. Capture starts after a few pixels, so a plain click still
@@ -203,6 +243,8 @@
     lastTime: number;
     velocity: number;
     captured: boolean;
+    /** Started on the grabber, whose own press handles a tap. */
+    grabber: boolean;
   }
   let drag: Drag | undefined;
   const DRAG_START = 6;
@@ -212,9 +254,11 @@
     if (event.button !== 0 || drag !== undefined || !canDrag) return;
     const target = event.target;
     // The buttons in the header take presses. The grabber also starts a drag.
+    const grabber = target instanceof Element &&
+      target.closest(".grabber") !== null;
     if (
       target instanceof Element && target.closest("button") !== null &&
-      target.closest(".grabber") === null
+      !grabber
     ) return;
     drag = {
       id: event.pointerId,
@@ -224,6 +268,7 @@
       lastTime: event.timeStamp,
       velocity: 0,
       captured: false,
+      grabber,
     };
     // Move and release are heard on the window: a drag leaves the header at once.
     window.addEventListener("pointermove", move);
@@ -258,7 +303,11 @@
     drag = undefined;
     const ended = live;
     live = undefined;
-    if (!done.captured || ended === undefined) return;
+    if (!done.captured || ended === undefined) {
+      // A tap, not a drag: on a peeked sheet it raises it.
+      if (!done.captured && !done.grabber && peeked) raise();
+      return;
+    }
     const result = snap({
       heights,
       height: ended,
@@ -301,6 +350,7 @@
     data-state={closing ? "closing" : "open"}
     data-dragging={live === undefined ? undefined : ""}
     data-persistent={persistent || undefined}
+    hidden={collapsed || undefined}
     tabindex="-1"
     style:--wp-sheet-height={height === undefined || side ? undefined : pixels(height)}
     onkeydown={persistent ? persistentKey : undefined}
@@ -332,11 +382,12 @@
       <div class="title-row">
         <Text msg={title} role="title3" as="h2" id={titleId} />
         <span class="header-actions">
-          {#if blocking}
-            <Button
-              variant="tertiary"
-              label={peeked ? messages.ui.unpeek : messages.ui.peek}
-              onPress={togglePeek}
+          {#if collapsible}
+            <IconButton
+              icon="ui.chevronRight"
+              label={messages.ui.hidePanel}
+              onPress={() => void collapse()}
+              bind:element={hideButton}
             />
           {/if}
           {#if canDismiss}
@@ -359,6 +410,24 @@
       <div class="inner" bind:this={inner}>{@render children()}</div>
     </div>
   </section>
+  {#if collapsed}
+    <!-- Collapsed on a wide window: a slim tab at the edge brings the panel back. -->
+    <div class="tab" data-look={theme.look} data-state={closing ? "closing" : "open"}>
+      <Pressable
+        onPress={() => void expand()}
+        describedby={`${uid}-show`}
+        radius="none"
+        hitSlop="none"
+        bind:element={tabButton}
+      >
+        <span class="tab-content">
+          <Icon name="nav.back" />
+          <span class="tab-title"><Text msg={title} role="headline" /></span>
+        </span>
+      </Pressable>
+      <VisuallyHidden id={`${uid}-show`}><Text msg={messages.ui.showPanel} /></VisuallyHidden>
+    </div>
+  {/if}
 {/snippet}
 
 {#if persistent}
@@ -460,6 +529,69 @@
 
   .panel[data-layout="side"][data-state="closing"] {
     animation-name: panel-out-side;
+  }
+
+  .panel[hidden] {
+    display: none;
+  }
+
+  /* The room a docked side panel reserves on what it is drawn over
+     (side-panel.ts): the panel, or its tab when collapsed, sits in it. */
+  :global([data-wp-side-panel="open"]) {
+    padding-inline-end: 26rem;
+  }
+
+  :global([data-wp-side-panel="collapsed"]) {
+    padding-inline-end: calc(var(--wp-size-target-min) + var(--wp-space-200));
+  }
+
+  /* A collapsed side panel: a slim tab along the end edge, with the title. */
+  .tab {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: flex;
+    inline-size: calc(var(--wp-size-target-min) + var(--wp-space-200));
+    overflow: hidden;
+    border-start-start-radius: var(--wp-radius-xl);
+    border-end-start-radius: var(--wp-radius-xl);
+    background: var(--wp-sys-surface-raised);
+    color: var(--wp-sys-text-primary);
+    box-shadow: var(--wp-elevation-2-shadow);
+    pointer-events: auto;
+    animation: panel-in-side var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized) both;
+  }
+
+  .tab:dir(rtl) {
+    animation-name: panel-in-side-rtl;
+  }
+
+  :global([data-theme="sunlight"]) .tab {
+    border: var(--wp-border-frame-chip) solid var(--wp-sys-border-strong);
+  }
+
+  .tab :global(.pressable) {
+    flex: 1;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .tab-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--wp-space-300);
+    max-block-size: 100%;
+    padding-block: var(--wp-space-400);
+    overflow: hidden;
+  }
+
+  .tab-title {
+    min-block-size: 0;
+    overflow: hidden;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .panel[data-look="ios"] {

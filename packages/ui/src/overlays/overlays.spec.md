@@ -79,12 +79,20 @@ inside the real app window alike.
   arrow keys step either way. The close button is there whenever the sheet can
   be dismissed. Escape closes.
 - **Kinds.** Modal (default): scrim, inert background, trap. `blocking`: modal
-  and not dismissible, with "Peek" lowering it to the header and "Show"
-  restoring it; while peeked it is not modal and the page behind works.
-  `persistent`: not a layer, drawn over its positioned parent, no scrim, Escape
-  lowers it (or closes it when `dismissible`).
+  and not dismissible, and it adds `peek`: dragging or the grabber lowers it to
+  the header and a tap on the header raises it again; while peeked it is not
+  modal and the page behind works. `persistent`: not a layer, drawn over its
+  positioned parent, no scrim, Escape lowers it (or closes it when
+  `dismissible`).
 - **Wide windows** (52 rem and up): a side panel at the end edge, no detents, no
-  grabber.
+  grabber. A blocking or persistent panel is docked: it reserves its width on
+  what it is drawn over (the app root, or a persistent sheet's positioned
+  parent) through `data-wp-side-panel` (`side-panel.ts`), so the content reflows
+  beside it and nothing is covered. Its header has a "Hide panel" button that
+  collapses it to a slim tab at the edge, which shows the title and brings it
+  back ("Show panel"); focus moves between the two. Collapsed is the wide form
+  of `peek` (the bound `detent` is `peek`): a blocking panel is not modal while
+  collapsed, and Escape collapses a persistent one.
 - A body that scrolls is focusable, so the keyboard can scroll it. A peeked
   sheet's body is inert.
 
@@ -143,9 +151,9 @@ detent snap, destructive confirm.
 
 ## Message keys
 
-`common.action.close`, `common.sheet.peek`, `common.sheet.unpeek`,
-`a11y.sheet.expand`, `a11y.sheet.collapse`. Dialog, Popover, Menu and Tooltip
-text comes from props.
+`common.action.close`, `a11y.sheet.expand`, `a11y.sheet.collapse`,
+`a11y.sheet.hidePanel`, `a11y.sheet.showPanel`. Dialog, Popover, Menu and
+Tooltip text comes from props.
 
 ## Remaining for `stable`
 

@@ -33,8 +33,6 @@
   "common.action.why": "Why?",
   "common.action.moreActions": "More actions",
   "common.action.back": "Back",
-  "common.sheet.peek": "Peek",
-  "common.sheet.unpeek": "Show",
   "common.badge.count": "{$count :integer}",
   "common.badge.overflow": "{$max :integer}+",
   "common.action.gotIt": "Got it",
