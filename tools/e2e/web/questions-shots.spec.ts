@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import {
   answerWaitingQuestion,
+  closeContexts,
   playUntilSeeking,
   type Position,
   SEEKERS,
@@ -42,6 +43,7 @@ async function shoot(page: Page, look: Look, state: string): Promise<void> {
 }
 
 test.describe("pictures", () => {
+  test.afterEach(closeContexts);
   test.skip(dir === undefined, "set E2E_SHOTS_DIR to take pictures");
   test.setTimeout(300_000);
 
