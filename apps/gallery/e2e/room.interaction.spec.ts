@@ -256,7 +256,8 @@ test.describe("SocialSignInButton", () => {
               "",
             ),
             title.color,
-            title.fontFamily,
+            // WebKit and Firefox serialize the family unquoted.
+            title.fontFamily.replaceAll('"', ""),
             title.fontWeight,
           ];
         },
@@ -265,7 +266,7 @@ test.describe("SocialSignInButton", () => {
       "rgb(255, 255, 255)",
       "rgb(116, 119, 117)",
       "rgb(31, 31, 31)",
-      '"Google Sans", sans-serif',
+      "Google Sans, sans-serif",
       "500",
     ]);
     expect((await style("dark")).slice(0, 3)).toEqual([
