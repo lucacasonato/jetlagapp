@@ -23,6 +23,7 @@ export const MARKUP: Readonly<
 > = {
   b: { standalone: false, required: [] },
   i: { standalone: false, required: [] },
+  nowrap: { standalone: false, required: [] },
   link: { standalone: false, required: ["to"] },
   term: { standalone: false, required: ["id"] },
   card: { standalone: false, required: ["id"] },

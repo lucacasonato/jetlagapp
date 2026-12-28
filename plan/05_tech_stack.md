@@ -1841,7 +1841,7 @@ Checked 2026-12-22 (npm registry `latest` tags, vendor docs, Railway docs/change
 ```
 
 - **Selectors and plurals:** `.input`/`.local` declarations + `.match` on `:integer`/`:number` (plural categories) or `:string` (enum-like `select`). Multi-selector matches replace nested MF1 `select`/`plural`. Every `.match` must have a `*` variant (MF2 requires one).
-- **Markup:** only a fixed set of tags is allowed, mapped to `@jetlag/ui` components at render time: `{#b}`, `{#i}`, `{#link to=…}`, `{#term id=…}` (glossary popover), `{#card id=…}`, `{#question id=…}`, `{#unit/}`. Unknown markup fails lint. Server-rendered email maps the same tags to HTML, push strips them to plain text.
+- **Markup:** only a fixed set of tags is allowed, mapped to `@jetlag/ui` components at render time: `{#b}`, `{#i}`, `{#nowrap}` (keeps its content on one line where it fits, e.g. an email address), `{#link to=…}`, `{#term id=…}` (glossary popover), `{#card id=…}`, `{#question id=…}`, `{#unit/}`. Unknown markup fails lint. Server-rendered email maps the same tags to HTML, push strips them to plain text.
 - **Custom functions** (namespaced `jl:` as MF2 recommends for non-default functions). They're implemented once in `@jetlag/i18n`, used by clients and server, and declared in a function registry file the linter reads:
 
 | Function | Operand | Options | Behaviour |
