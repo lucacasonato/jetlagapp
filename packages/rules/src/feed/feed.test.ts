@@ -393,6 +393,43 @@ describe("reactions", () => {
     expect(feed(t).messages[id]!.reactions["🔥"]).toBeUndefined();
   });
 
+  test("region flags, keycaps, tones and joined sequences are one emoji", () => {
+    const t = toSeeking({});
+    const id = send(t, B1, "everyone", "x");
+    for (
+      const [emoji, who] of [
+        ["🏴󠁧󠁢󠁳󠁣󠁴󠁿", C1],
+        ["#️⃣", C1],
+        ["🧑🏽‍💻", C1],
+        ["❤️‍🔥", HOST],
+        ["🏳️‍🌈", HOST],
+        ["👍🏿", HOST],
+      ] as const
+    ) {
+      expect(ok(t, intent("AddReaction", { messageId: id, emoji }), who))
+        .toEqual(["ReactionAdded"]);
+    }
+    expect(code(t, intent("AddReaction", { messageId: id, emoji: "🏴󠁧󠁢" }), B2))
+      .toBe("error.feed_emoji_invalid");
+  });
+
+  test("a member reacts with at most three different emoji per message", () => {
+    const t = toSeeking({});
+    const id = send(t, B1, "everyone", "x");
+    const add = (emoji: string) =>
+      intent("AddReaction", { messageId: id, emoji });
+    for (const emoji of ["👍", "😂", "🔥"]) {
+      expect(ok(t, add(emoji), C1)).toEqual(["ReactionAdded"]);
+    }
+    expect(code(t, add("👀"), C1)).toBe("error.feed_reaction_limit");
+    // Someone else still can, and again the same emoji is no new one.
+    expect(ok(t, add("👀"), HOST)).toEqual(["ReactionAdded"]);
+    expect(ok(t, add("👍"), C1)).toEqual([]);
+    // Taking one back makes room.
+    ok(t, intent("RemoveReaction", { messageId: id, emoji: "🔥" }), C1);
+    expect(ok(t, add("👀"), C1)).toEqual(["ReactionAdded"]);
+  });
+
   test("only emoji, and only on messages the member can read", () => {
     const t = toSeeking({});
     const id = send(t, B1, "everyone", "x");

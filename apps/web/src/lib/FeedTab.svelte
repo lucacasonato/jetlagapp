@@ -6,11 +6,13 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import type { MessageItem } from "@jetlag/ui";
+  import { type MessageItem, ReactionPrefsStore, setReactionPrefsContext } from "@jetlag/ui";
   import { EDIT_WINDOW } from "@jetlag/rules";
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import type { FeedSnapshot } from "./controllers/feed.ts";
+  import { storageOrUndefined } from "./controllers/identity.ts";
+  import { linkReactionPrefs } from "./controllers/reaction-prefs.ts";
   import { getGameRuntime } from "./game-runtime.ts";
   import { fill } from "./screens.ts";
   import FeedView from "../views/FeedView.svelte";
@@ -27,6 +29,13 @@
   let editingId = $state<string | undefined>(undefined);
 
   const voice = feed.voice();
+
+  // The pill's defaults and the picker's most used, kept for this user.
+  const reactionPrefs = new ReactionPrefsStore();
+  setReactionPrefsContext(reactionPrefs);
+  void linkReactionPrefs(app.account, storageOrUndefined("localStorage"), (storage) =>
+    reactionPrefs.useStorage(storage)
+  );
 
   onMount(() => {
     snapshot = feed.snapshot();

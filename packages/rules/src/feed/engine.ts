@@ -42,6 +42,7 @@ import {
   MAX_LABEL_LENGTH,
   MAX_MEDIA_PER_MESSAGE,
   MAX_MENTIONS,
+  MAX_REACTIONS_PER_MEMBER,
   MAX_REACTIONS_PER_MESSAGE,
   MAX_VOICE_DURATION,
   type MessageBody,
@@ -208,9 +209,10 @@ function richText(source: string): RichText | Rejection {
 const isRejection = (value: RichText | Rejection): value is Rejection =>
   "code" in value;
 
-// Emoji: one flag, keycap, or pictographic sequence with joiners and modifiers.
+// Emoji: one flag (a country's, or a region's as a tag sequence), keycap, or
+// pictographic sequence with joiners and modifiers.
 const EMOJI =
-  /^(?:\p{Regional_Indicator}{2}|[#*0-9]️?⃣|\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?(?:‍\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?)*)$/u;
+  /^(?:\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|[#*0-9]️?⃣|\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?(?:‍\p{Extended_Pictographic}(?:️|\p{Emoji_Modifier})?)*)$/u;
 
 export const isEmoji = (value: string): boolean =>
   value.length <= 32 && EMOJI.test(value);
@@ -495,6 +497,11 @@ function react(
   if (
     add && !(emoji in message.reactions) &&
     Object.keys(message.reactions).length >= MAX_REACTIONS_PER_MESSAGE
+  ) return no("error.feed_reaction_limit");
+  if (
+    add &&
+    Object.values(message.reactions).filter((by) => by.includes(actor.id))
+        .length >= MAX_REACTIONS_PER_MEMBER
   ) return no("error.feed_reaction_limit");
   return accept<PlayEvent>(draft(add ? "ReactionAdded" : "ReactionRemoved", {
     messageId: message.id,

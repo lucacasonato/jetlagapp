@@ -35,5 +35,6 @@
   "fixture.feed.retried": ".input {$count :integer} .match $count one {{{$count} retry}} * {{{$count} retries}}",
   "fixture.feed.playing": "Playing at {$position :jl:duration style=narrow}",
   "fixture.feed.advance": "Advance {$step :jl:duration style=narrow smallestUnit=millisecond}",
+  "fixture.feed.lastAction": "Last action: {$action}",
   "fixture.feed.loaded": ".input {$count :integer} .match $count one {{{$count} page of earlier messages loaded}} * {{{$count} pages of earlier messages loaded}}"
 }

@@ -25,6 +25,12 @@ export const iconNames = [
   "dice.die",
   "dice.heads",
   "dice.tails",
+  "emoji.activities",
+  "emoji.animals",
+  "emoji.food",
+  "emoji.objects",
+  "emoji.symbols",
+  "emoji.travel",
   "evidence.note",
   "evidence.video",
   "feed.arrowDown",
@@ -134,6 +140,14 @@ export const iconGroups = {
     "dice.die",
     "dice.heads",
     "dice.tails"
+  ],
+  "emoji": [
+    "emoji.activities",
+    "emoji.animals",
+    "emoji.food",
+    "emoji.objects",
+    "emoji.symbols",
+    "emoji.travel"
   ],
   "evidence": [
     "evidence.note",

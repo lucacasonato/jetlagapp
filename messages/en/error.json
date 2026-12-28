@@ -76,7 +76,7 @@
   "error.feed.not_voice": "That is not a voice message.",
   "error.feed.soft_block": "Seekers cannot speak or write to each other while this curse lasts. Send anyway?",
   "error.feed.hider_location_private": "A hider's location stays in the hider team's chat.",
-  "error.feed.reaction_limit": "This message has as many different reactions as it can hold.",
+  "error.feed.reaction_limit": "No more reactions fit on this message.",
   "error.feed.reply_unknown": "The message you are replying to is not in this channel.",
   "error.feed.mentions_invalid": "You can only mention players who can read this channel.",
   "error.feed.emoji_invalid": "Pick a single emoji.",

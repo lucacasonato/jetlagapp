@@ -71,9 +71,10 @@ inside the real app window alike.
 `onDismiss`.
 
 - **Detents** are the heights it rests at: `peek` (the header), `fit` (the
-  content, at most the large height), `medium` (50%), `large` (85%), `full`.
-  `size` picks the default set: fit gives `fit`; medium gives `medium` and
-  `large`; large and full give themselves. A persistent sheet adds `peek`.
+  content, at most the large height), `medium` (50%), `tall` (62%, only when
+  asked for: the reaction picker), `large` (85%), `full`. `size` picks the
+  default set: fit gives `fit`; medium gives `medium` and `large`; large and
+  full give themselves. A persistent sheet adds `peek`.
 - **Drag** on the header or the grabber moves the sheet and settles on the
   nearest detent; a flick carries it to the next. A drag below the lowest detent
   dismisses it when it can be dismissed (`detents.ts`, unit tested).

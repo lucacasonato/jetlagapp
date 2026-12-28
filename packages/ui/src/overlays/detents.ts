@@ -1,7 +1,18 @@
 // Sheet detents (04 §5.3): the heights a bottom sheet rests at, and where a
 // drag ends up. Pure functions, so the snapping is tested without a browser.
 
-export const DETENTS = ["peek", "fit", "medium", "large", "full"] as const;
+/**
+ * `tall` sits between half and most of the height, for a sheet that should
+ * leave what it is about in sight above it (the reaction picker).
+ */
+export const DETENTS = [
+  "peek",
+  "fit",
+  "medium",
+  "tall",
+  "large",
+  "full",
+] as const;
 export type Detent = (typeof DETENTS)[number];
 
 /** `size` of a sheet. `peek` is the collapsed bar and is not a size. */
@@ -9,7 +20,12 @@ export const SHEET_SIZES = ["fit", "medium", "large", "full"] as const;
 export type SheetSize = (typeof SHEET_SIZES)[number];
 
 /** Share of the available height each detent takes. */
-const SHARE = { medium: 0.5, large: 0.85, full: 1 } as const;
+export const DETENT_SHARE = {
+  medium: 0.5,
+  tall: 0.62,
+  large: 0.85,
+  full: 1,
+} as const;
 
 export interface Measures {
   /** Height of the area the sheet sits in. */
@@ -33,7 +49,7 @@ export function detentHeights(
   detents: readonly Detent[],
   measures: Measures,
 ): DetentHeight[] {
-  const large = measures.available * SHARE.large;
+  const large = measures.available * DETENT_SHARE.large;
   const heights = detents.map((detent): DetentHeight => {
     switch (detent) {
       case "peek":
@@ -41,7 +57,7 @@ export function detentHeights(
       case "fit":
         return { detent, height: Math.min(measures.content, large) };
       default:
-        return { detent, height: measures.available * SHARE[detent] };
+        return { detent, height: measures.available * DETENT_SHARE[detent] };
     }
   });
   heights.sort((a, b) => a.height - b.height);

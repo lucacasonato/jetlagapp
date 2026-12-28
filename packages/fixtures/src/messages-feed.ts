@@ -63,6 +63,8 @@ export const feedReadout = {
   retried: (count: number): FixtureRef =>
     ref("fixture.feed.retried", { count }),
   loaded: (count: number): FixtureRef => ref("fixture.feed.loaded", { count }),
+  lastAction: (action: string): FixtureRef =>
+    ref("fixture.feed.lastAction", { action }),
   haptics: (log: string): FixtureRef => ref("fixture.feed.haptics", { log }),
   lastDuration: (duration: Temporal.Duration): FixtureRef =>
     ref("fixture.feed.lastDuration", { duration }),
