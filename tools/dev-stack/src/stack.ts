@@ -20,6 +20,14 @@ import { assertPortsFree } from "./ports.ts";
 import { seed } from "./seed.ts";
 import { ensureBucket, S3 } from "./s3.ts";
 import { createDevices, type DeviceSelection } from "./native.ts";
+import {
+  checkMediaTools,
+  MEDIA_WORKER_TOKEN,
+  MEDIA_WORKER_URL,
+  mediaToolsMessage,
+  mediaWorkerArgs,
+  mediaWorkerEnv,
+} from "./media-worker.ts";
 
 /** The key the shells built on this machine verify bundles with. */
 async function liveUpdatePublicKey(): Promise<string> {
@@ -43,6 +51,11 @@ export interface StackOptions {
   seed: string | null;
   /** Also build and start the map pipeline container (`compose.yaml`, profile `pipeline`). */
   pipeline: boolean;
+  /**
+   * Start the media worker (`workers/media`), if ffmpeg and libvips run here.
+   * `--no-media-worker` turns it off: uploads then stay `uploaded`.
+   */
+  mediaWorker: boolean;
   /** Simulator and emulator to boot (`--ios`, `--android`, `--all`). */
   devices: DeviceSelection;
 }
@@ -130,6 +143,12 @@ export async function stack(options: StackOptions): Promise<void> {
     );
   }
   const managed = managedServices();
+  // The worker needs ffmpeg and libvips on the host. Without them the stack
+  // still starts, and says how to get them.
+  const toolProblems = options.mediaWorker
+    ? await checkMediaTools()
+    : new Map();
+  const withWorker = options.mediaWorker && toolProblems.size === 0;
   if (options.pipeline && EXTERNAL.s3 !== undefined) {
     throw new Error(
       "--pipeline shares the network of the s3 container, so it can't be " +
@@ -143,6 +162,7 @@ export async function stack(options: StackOptions): Promise<void> {
       ? { "mailpit ui": PORTS.mailpitUi, "mailpit smtp": PORTS.mailpitSmtp }
       : {}),
     ...(options.pipeline ? { pipeline: PORTS.pipeline } : {}),
+    ...(withWorker ? { "media worker": PORTS.mediaWorker } : {}),
   });
   // Without Docker (a CI container job) every service comes from outside.
   const usesDocker = managed.length > 0;
@@ -162,6 +182,7 @@ export async function stack(options: StackOptions): Promise<void> {
 
   let api: Deno.ChildProcess | undefined;
   let devIdp: Deno.ChildProcess | undefined;
+  let mediaWorker: Deno.ChildProcess | undefined;
   let logs: Deno.ChildProcess | undefined;
   let stopping = false;
   const devices = createDevices(options.devices);
@@ -181,6 +202,11 @@ export async function stack(options: StackOptions): Promise<void> {
     }
     try {
       devIdp?.kill("SIGTERM");
+    } catch {
+      // Already gone.
+    }
+    try {
+      mediaWorker?.kill("SIGTERM");
     } catch {
       // Already gone.
     }
@@ -295,6 +321,25 @@ export async function stack(options: StackOptions): Promise<void> {
       if (!response.ok) throw new Error(`status ${response.status}`);
     });
 
+    if (withWorker) {
+      mediaWorker = new Deno.Command("deno", {
+        args: mediaWorkerArgs(),
+        cwd: ROOT,
+        env: mediaWorkerEnv(),
+        stdout: "piped",
+        stderr: "piped",
+      }).spawn();
+      prefix("media", mediaWorker.stdout, out).catch(() => {});
+      prefix("media", mediaWorker.stderr, err).catch(() => {});
+      await waitFor("media worker", async () => {
+        const response = await fetch(`${MEDIA_WORKER_URL}/readyz`);
+        await response.body?.cancel();
+        if (!response.ok) throw new Error(`status ${response.status}`);
+      });
+    } else if (options.mediaWorker) {
+      err(`${mediaToolsMessage(toolProblems)}\n`);
+    }
+
     api = new Deno.Command("deno", {
       args: apiArgs(options.devices),
       cwd: ROOT,
@@ -323,6 +368,12 @@ export async function stack(options: StackOptions): Promise<void> {
         BUNDLES_S3_ACCESS_KEY_ID: S3_CREDENTIALS.accessKeyId,
         BUNDLES_S3_SECRET_ACCESS_KEY: S3_CREDENTIALS.secretAccessKey,
         LIVE_UPDATE_PUBLIC_KEY: await liveUpdatePublicKey(),
+        ...(withWorker
+          ? {
+            MEDIA_WORKER_URL: MEDIA_WORKER_URL,
+            MEDIA_WORKER_TOKEN: MEDIA_WORKER_TOKEN,
+          }
+          : {}),
         ...(options.pipeline
           ? {
             MAP_PIPELINE_URL: URLS.pipeline,
@@ -363,6 +414,11 @@ export async function stack(options: StackOptions): Promise<void> {
         })`,
         `  dev idp  ${URLS.devIdp}  (fixture Apple and Google accounts)`,
         `  mailpit  ${URLS.mailpit}  (SMTP ${SMTP.host}:${SMTP.port})`,
+        withWorker
+          ? `  media    ${MEDIA_WORKER_URL}  (ffmpeg and libvips)`
+          : options.mediaWorker
+          ? "  media    not started: ffmpeg or libvips can't run (see above)"
+          : "  media    off (--no-media-worker): uploads stay unprocessed",
         ...(options.pipeline
           ? [`  pipeline ${URLS.pipeline}  (run a build: pnpm dev:maps)`]
           : []),

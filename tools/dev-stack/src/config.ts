@@ -42,6 +42,8 @@ export function portsFor(offset: number) {
     mailpitSmtp: 1025 + offset,
     /** Map pipeline container, published through the `s3` service (`compose.yaml`). */
     pipeline: 8090 + offset,
+    /** The media worker (`workers/media`), which only the api talks to. */
+    mediaWorker: 8092 + offset,
     webDev: 5173 + offset,
     webPreview: 4173 + offset,
     gallery: 6006 + offset,

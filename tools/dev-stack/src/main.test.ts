@@ -9,6 +9,7 @@ Deno.test("parseArgs defaults", () => {
     skipTrust: false,
     skipImages: false,
     pipeline: false,
+    mediaWorker: true,
     maps: {},
     devices: {
       ios: false,
@@ -19,6 +20,10 @@ Deno.test("parseArgs defaults", () => {
     route: { route: "", speed: 1 },
   });
   assertEquals(parseArgs(["stack", "--pipeline"]).pipeline, true);
+  assertEquals(
+    parseArgs(["stack", "--no-media-worker"]).mediaWorker,
+    false,
+  );
   assertEquals(parseArgs(["maps", "--region", "europe/monaco"]).maps, {
     region: "europe/monaco",
   });
