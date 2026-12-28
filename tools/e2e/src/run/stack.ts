@@ -12,6 +12,7 @@ import {
   ROOT,
   TLS,
 } from "../../../dev-stack/src/config.ts";
+import { RATE_LIMIT_BYPASS } from "../env.ts";
 
 /** Same flags as the `dev:stack` task in the root `deno.json`. */
 const devStackFlags = () => [
@@ -99,6 +100,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     env: {
       JETLAG_PORT_OFFSET: String(options.offset),
       CLOCK: "sim",
+      // The harness's own sign-ins skip the api's rate limits.
+      E2E_RATE_LIMIT_BYPASS: RATE_LIMIT_BYPASS.token,
       DATA_DIR: dataDir,
       BLOB_DIR: `${runDir}/blobs`,
       NO_COLOR: "1",

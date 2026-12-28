@@ -13,6 +13,24 @@ export interface E2eEnv {
   artifactsDir: string;
 }
 
+/**
+ * The token that exempts a run from the api's rate limits
+ * (`E2E_RATE_LIMIT_BYPASS`, local and test stacks only). The runner starts the
+ * stack with it, and the web server it starts (`apps/web/scripts/serve.ts`)
+ * adds it to every api request it forwards: the pages' and the harness's. So
+ * specs sign in and load pages as often as they need without moving the sim
+ * clock. Not a secret: no deployed api accepts it.
+ *
+ * A spec about the limits themselves sends `off` in the header (`OFF`, as
+ * extra HTTP headers of its context): the server keeps a value a request
+ * already has, and the api counts a request whose token does not match.
+ */
+export const RATE_LIMIT_BYPASS = {
+  header: "x-e2e-rate-limit-bypass",
+  token: "jetlag-e2e-rate-limit-bypass-local-only",
+  off: { "x-e2e-rate-limit-bypass": "off" },
+} as const;
+
 export function e2eEnv(): E2eEnv {
   return {
     apiUrl: process.env["E2E_API_URL"] ?? "https://localhost:8443",

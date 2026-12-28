@@ -50,9 +50,6 @@ async function join(
 
 test.describe("the hiding period", () => {
   test("both sides on the sim clock: start, declare, lock", async ({ browser }) => {
-    // The sign-in routes are rate limited on the sim clock, which only moves
-    // when a test moves it.
-    await clock.advance("PT2M");
     const game = await seedGame();
     const hider = await join(browser, game.hider.email, game.gameId);
     const seeker = await join(browser, game.seeker.email, game.gameId);
@@ -130,9 +127,6 @@ test.describe("the hiding period", () => {
   });
 
   test("a hider who has not declared confirms a station when it ends", async ({ browser }) => {
-    // The sign-in routes are rate limited on the sim clock, which only moves
-    // when a test moves it.
-    await clock.advance("PT2M");
     const game = await seedGame();
     const hider = await join(browser, game.hider.email, game.gameId);
     const seeker = await join(browser, game.seeker.email, game.gameId);
@@ -192,9 +186,6 @@ test.describe("the hiding period", () => {
   });
 
   test("a seeker's address for the hider's tabs is not found", async ({ browser }) => {
-    // The sign-in routes are rate limited on the sim clock, which only moves
-    // when a test moves it.
-    await clock.advance("PT2M");
     const game = await seedGame();
     const seeker = await join(browser, game.seeker.email, game.gameId);
     await seeker.goto(`${env.webUrl}/games/${game.gameId}/hand`);

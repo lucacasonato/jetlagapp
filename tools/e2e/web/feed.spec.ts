@@ -69,7 +69,6 @@ async function record(page: Page): Promise<void> {
  * message needs neither the hiding period nor a station.
  */
 async function pair(browser: Browser) {
-  await new SimClockClient(e2eEnv().apiUrl).advance("PT2M");
   const game = await seedGame();
   const hider = await openGame(browser, game.hider.email, game.gameId);
   const seeker = await openGame(browser, game.seeker.email, game.gameId);

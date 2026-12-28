@@ -335,6 +335,11 @@ export class MapSurface {
   #hovered: string | undefined;
   #hoverFrame: number | undefined;
   #settled = false;
+  /**
+   * Style changes asked for and not yet drawn. While one is pending, an `idle`
+   * belongs to the old style and says nothing about the new one.
+   */
+  #restyling = 0;
   #flushTimer: ReturnType<typeof setTimeout> | undefined;
   #playersDirty = false;
   #playersKey = "";
@@ -517,6 +522,7 @@ export class MapSurface {
   }
 
   #settle(now: boolean): void {
+    if (now && this.#restyling > 0) return;
     if (now === this.#settled) return;
     this.#settled = now;
     this.#options.onSettled?.(now);
@@ -791,7 +797,10 @@ export class MapSurface {
     this.#theme = theme;
     this.#basemap = basemap;
     this.#lang = lang;
-    // A new style draws everything again.
+    // A new style draws everything again. Until it is in, with its images and
+    // data, the map is not settled: the old style can still go idle while the
+    // new one is being built.
+    this.#restyling++;
     this.#settle(false);
     this.#styleReady = this.#styleReady.then(async () => {
       if (this.#destroyed) return;
@@ -808,6 +817,10 @@ export class MapSurface {
       await done;
       this.#installImages();
       this.#flush(true);
+    }).finally(() => {
+      this.#restyling--;
+      // The `idle` after the new style's first frame settles the map.
+      if (!this.#destroyed) this.#map.triggerRepaint();
     });
     return this.#styleReady;
   }

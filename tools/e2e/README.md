@@ -25,7 +25,12 @@ Each run starts `tools/dev-stack` with `CLOCK=sim` and its own data directory
   with a message that names it.
 - **Sim clock.** `src/clock.ts` reads and moves the server clock through
   `/internal/dev/clock` (`server/src/dev.ts`, local and test only):
-  `clock.advance("PT30M")`. Only exact durations are accepted.
+  `clock.advance("PT30M")`. Only exact durations are accepted. Move it only for
+  what the test is about (a hiding period, a cooldown), not for rate limits: the
+  runner starts the stack with `E2E_RATE_LIMIT_BYPASS` and the web server adds
+  that token to every api request it forwards (`src/env.ts`,
+  `RATE_LIMIT_BYPASS`), so the api does not rate limit a run. Only a local or
+  test api accepts the variable.
 - **Mail.** `src/mailpit.ts` reads the code that the api mailed:
   `mail.waitForCode(address, { ignore: await mail.knownIds(address) })`. The
   code pattern (six digits) is a placeholder until AUTH-02 sets the template.

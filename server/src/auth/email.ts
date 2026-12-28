@@ -100,6 +100,12 @@ export interface StartInput {
   /** What kind of client asks: the kind of proof depends on it. */
   platform: ClientPlatform;
   proof?: SendProof | undefined;
+  /**
+   * The request comes from the e2e harness on a local stack
+   * (`Config.e2eRateLimitBypass`): no send limit counts it. The proof of work
+   * is still checked and single use.
+   */
+  rateLimitExempt?: boolean;
 }
 
 export interface Started {
@@ -113,6 +119,8 @@ export interface VerifyInput {
   linkToken?: string | undefined;
   device: DeviceInfo;
   client: ClientInfo;
+  /** As in `StartInput`: no verify limit counts it. Tries per code still do. */
+  rateLimitExempt?: boolean;
 }
 
 export interface SignedInUser {
@@ -165,7 +173,8 @@ export class EmailSignIn {
     const email = normalizeEmail(input.email);
     const addr = await hasher.hex("addr", email);
     const proof = await guard.verify(email, input.platform, input.proof);
-    const buckets: Bucket[] = [
+    const exempt = input.rateLimitExempt === true;
+    const buckets: Bucket[] = exempt ? [] : [
       [`send15:${addr}`, { count: 3, window: minutes(15) }],
       [`sendday:${addr}`, { count: 10, window: hours(24) }],
       [
@@ -173,7 +182,7 @@ export class EmailSignIn {
         { count: 30, window: hours(1) },
       ],
     ];
-    if (input.deviceId !== undefined) {
+    if (!exempt && input.deviceId !== undefined) {
       buckets.push([
         `senddev:${await hasher.hex("dev", input.deviceId)}`,
         { count: 10, window: hours(1) },
@@ -181,7 +190,7 @@ export class EmailSignIn {
     }
     // Nothing is awaited between `admit` and the limits, so two sends with
     // one proof cannot both pass.
-    buckets.push(...guard.admit(proof, input.ipPrefix));
+    buckets.push(...guard.admit(proof, input.ipPrefix, exempt));
     this.#limit(buckets, input.ipPrefix, { scope: "email_send", addr });
 
     const now = clock.now();
@@ -275,7 +284,12 @@ export class EmailSignIn {
     ipPrefix: string | null,
   ): Promise<SignedInUser> {
     const { db, clock } = this.#o;
-    const { row, now } = await this.#redeem(input, ipPrefix);
+    const { row, now } = await this.#redeem(
+      input,
+      ipPrefix,
+      undefined,
+      input.rateLimitExempt === true,
+    );
 
     // Consume and find or create the user in one step. If another request
     // got there first, the update changes no row and this one fails.
@@ -369,9 +383,10 @@ export class EmailSignIn {
     },
     ipPrefix: string | null,
     onlyUser?: string,
+    rateLimitExempt = false,
   ): Promise<{ row: ChallengeRow; now: Temporal.Instant }> {
     const { db, clock, hasher } = this.#o;
-    await this.#limitVerify(ipPrefix);
+    if (!rateLimitExempt) await this.#limitVerify(ipPrefix);
     if (!CHALLENGE_ID.test(input.challengeId)) {
       throw new SignInError("code_expired");
     }
@@ -386,11 +401,13 @@ export class EmailSignIn {
       if (own === undefined) throw new SignInError("code_expired");
     }
     const addr = await hasher.hex("addr", row.contact_normalized);
-    this.#limit(
-      [[`verifyaddr:${addr}`, { count: 10, window: hours(1) }]],
-      ipPrefix,
-      { scope: "email_verify", addr },
-    );
+    if (!rateLimitExempt) {
+      this.#limit(
+        [[`verifyaddr:${addr}`, { count: 10, window: hours(1) }]],
+        ipPrefix,
+        { scope: "email_verify", addr },
+      );
+    }
 
     if (input.code !== undefined) {
       row = await this.#checkCode(row, input.code, now, ipPrefix, addr);

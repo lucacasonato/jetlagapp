@@ -5,14 +5,12 @@
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { ownSession, signIn } from "../src/accounts.ts";
-import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 import { provision } from "../src/provision.ts";
 
 const env = e2eEnv();
 const mail = new MailpitClient(env.mailpitUrl);
-const clock = new SimClockClient(env.apiUrl);
 const dir = process.env["E2E_SHOTS_DIR"];
 
 const LOOKS = {
@@ -37,7 +35,6 @@ test.describe("pictures", () => {
   for (const look of Object.keys(LOOKS) as Look[]) {
     test(`${look}: removing a team`, async ({ browser }) => {
       mkdirSync(dir!, { recursive: true });
-      await clock.advance("PT10M");
       const userAgent = LOOKS[look];
       const context = await browser.newContext({
         ignoreHTTPSErrors: true,
@@ -78,7 +75,6 @@ test.describe("pictures", () => {
         });
 
         const page = await context.newPage();
-        await clock.advance("PT2M");
         await page.goto(`${env.webUrl}/rooms/${room.id}`);
         const board = page.getByTestId("teams");
         await expect(board).toBeVisible();

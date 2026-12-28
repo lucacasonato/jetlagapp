@@ -5,12 +5,10 @@
 //   E2E_SHOTS_DIR=/tmp/SCR-01b-shots pnpm e2e:web -- --project=chromium sign-in-shots.spec.ts
 import { mkdirSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 
 const env = e2eEnv();
-const clock = new SimClockClient(env.apiUrl);
 const mail = new MailpitClient(env.mailpitUrl);
 const dir = process.env["E2E_SHOTS_DIR"];
 
@@ -57,7 +55,6 @@ test.describe("pictures", () => {
   for (const look of Object.keys(LOOKS) as Look[]) {
     test(`${look}: welcome to the name`, async ({ browser }) => {
       mkdirSync(dir!, { recursive: true });
-      if ((await clock.now()).driver === "sim") await clock.advance("PT1H");
       const userAgent = LOOKS[look];
       const context = await browser.newContext({
         ignoreHTTPSErrors: true,
