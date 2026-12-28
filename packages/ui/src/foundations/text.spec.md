@@ -4,7 +4,7 @@
 
 - Props: `msg` (`Msg`, `MsgRef` or `UserText`; a raw string does not compile),
   `role` (22 type roles), `tone`, `numeric`, `maxLines`, `balance`,
-  `breakAnywhere`, `uppercase`, `as`, `id`.
+  `breakAnywhere`, `selectable`, `uppercase`, `as`, `id`.
 - Role styles come from the `--wp-type-*` tokens, so each look has its own
   family, size and line height.
 - `MsgRef` is resolved by the messages provider and follows the locale. Markup
@@ -24,6 +24,10 @@
   break-word` is the last resort. `breakAnywhere`
   (`overflow-wrap: anywhere`) is for emails, links and codes only. `maxLines`
   clamps and keeps the full text in the page.
+- `selectable` adds the `wp-selectable` class: the text stays selectable, with
+  the long-press callout, in an installed app (ThemeProvider `installed`), where
+  interface text is not. It is for codes, links and reading text such as the
+  rules. Any element can take the class.
 - Tones other than `inherit` use text and status tokens that pass contrast in
   all three themes. There is no disabled tone: a disabled control colours its
   own text.

@@ -68,6 +68,11 @@ export interface App {
   /** The api origin the clients call. */
   readonly apiBase: string;
   readonly native: boolean;
+  /**
+   * Runs as an app: a native shell, or the web app opened from the home
+   * screen. Interface text is then not selectable, as in a native app.
+   */
+  readonly installed: boolean;
   readonly platform: Platform;
   /** Which platform's look the components take. */
   readonly look: Look;
@@ -169,6 +174,9 @@ async function build(): Promise<App> {
       bridge.capabilities.has("nav.v1")
     ? "native"
     : "web";
+  const installed = native ||
+    matchMedia("(display-mode: standalone)").matches ||
+    (navigator as { standalone?: boolean }).standalone === true;
   const info: ClientInfo = {
     platform,
     bundleId: config.bundleId,
@@ -342,6 +350,7 @@ async function build(): Promise<App> {
     config,
     apiBase: base,
     native,
+    installed,
     platform,
     look,
     chrome,

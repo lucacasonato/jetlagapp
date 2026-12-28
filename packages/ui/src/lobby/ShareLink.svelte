@@ -53,7 +53,7 @@
 
 <Stack gap="200">
   {#if showUrl}
-    <span class="url"><Text msg={userText(url)} role="callout" /></span>
+    <span class="url"><Text msg={userText(url)} role="callout" selectable /></span>
   {/if}
   <span class="buttons" role="group" aria-label={messages.resolve({ key: "lobby.share.label" })}>
     <Button

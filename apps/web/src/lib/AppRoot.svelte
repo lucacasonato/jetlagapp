@@ -190,7 +190,13 @@
   let covering = $state(false);
 </script>
 
-<ThemeProvider look={app.look} locale={app.locale} theme={appearance} fill>
+<ThemeProvider
+  look={app.look}
+  locale={app.locale}
+  theme={appearance}
+  installed={app.installed}
+  fill
+>
   <UiMessagesProvider {catalog}>
     <Announcer>
       <ClockProvider {offset} {online}>

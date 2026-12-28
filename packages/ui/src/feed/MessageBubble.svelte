@@ -236,7 +236,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
       bind:this={bubbleElement}
-      class="bubble"
+      class={["bubble", !touchLook && "wp-selectable"]}
       data-flush={flush || undefined}
       data-waiting={waiting || undefined}
       data-failed={phase === "failed" || undefined}

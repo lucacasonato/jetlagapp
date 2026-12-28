@@ -84,12 +84,12 @@
       {#if code !== undefined}
         <div>
           <span class="row"><Text msg={{ key: "lobby.invite.code" }} role="caption" tone="secondary" /></span>
-          <span class="row code-text"><Text msg={userText(code)} role="timerM" numeric /></span>
+          <span class="row code-text"><Text msg={userText(code)} role="timerM" numeric selectable /></span>
         </div>
       {/if}
       <div>
         <span class="row"><Text msg={{ key: "lobby.invite.link" }} role="caption" tone="secondary" /></span>
-        <span class="row url"><Text msg={userText(url)} role="callout" /></span>
+        <span class="row url"><Text msg={userText(url)} role="callout" selectable /></span>
       </div>
       {#if state === "expired"}
         <div>

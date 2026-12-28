@@ -81,7 +81,17 @@
   {#if framed && look !== "web"}
     <span class="cutout" aria-hidden="true"></span>
   {/if}
-  <ThemeProvider fill {theme} {role} {look} {density} {locale} {dir}>
+  <!-- A phone frame is the app in its native shell; the web frame is a browser tab. -->
+  <ThemeProvider
+    fill
+    {theme}
+    {role}
+    {look}
+    {density}
+    {locale}
+    {dir}
+    installed={look !== "web"}
+  >
     {#if units === "none"}
       {@render screen()}
     {:else}

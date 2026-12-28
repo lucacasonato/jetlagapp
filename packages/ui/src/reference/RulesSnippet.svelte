@@ -68,7 +68,8 @@
   const blockLevel = $derived(level === 2 ? 3 : 4);
 </script>
 
-<article class="rules" data-units={units}>
+<!-- Reading text: it stays selectable in an installed app. -->
+<article class="rules wp-selectable" data-units={units}>
   <Heading msg={title} level={level} />
   <Stack gap="300">
     {#each blocks as block, index (index)}
