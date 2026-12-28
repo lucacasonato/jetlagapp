@@ -91,6 +91,32 @@ Local S3 server: versitygw (pinned by tag and digest in `compose.yaml`). It
 supports SigV4 presigned PUT/GET, multipart with `ListParts`, CORS and Range,
 and serves TLS itself.
 
+## Media worker
+
+Voice messages, photos and videos become playable only after the media worker
+(`workers/media`) has processed them: the client's `complete` call puts a
+`media.process` job in the api's `jobs` table, and the api hands it to the
+worker at `MEDIA_WORKER_URL`. Without a worker the file stays `uploaded`
+("processing" in the app) forever.
+
+`dev:stack` runs the worker with Deno on `http://127.0.0.1:8092` and gives the
+api its URL and token. The worker runs ffmpeg, ffprobe, vipsthumbnail and
+vipsheader from the host, so install them first:
+
+```sh
+brew install ffmpeg vips                     # macOS
+sudo apt-get install ffmpeg libvips-tools    # Debian, Ubuntu
+```
+
+The stack checks that each of them runs before it starts the worker. When one is
+missing, or installed but failing (after a Homebrew upgrade ffmpeg can lose a
+library; `ffmpeg -version` shows it and `brew upgrade ffmpeg vips` fixes it),
+the stack starts without the worker and says which. `--no-media-worker` leaves
+it off on purpose. The e2e suites start their stack with it, like CI, whose
+runners have neither tool. The worker's scratch files are in
+`.local/media-worker/`. It runs without `--watch`: restart the stack after
+editing `workers/media`.
+
 ## Without Docker (CI container jobs)
 
 A CI job that runs in a container has no Docker, but can get S3 and Mailpit as

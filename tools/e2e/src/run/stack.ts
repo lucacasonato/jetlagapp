@@ -84,6 +84,11 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     "tools/dev-stack/src/main.ts",
     "stack",
     "--no-seed",
+    // Same as CI, whose runners have no ffmpeg or libvips: files stay
+    // `uploaded`, whatever this machine has (feed.spec.ts expects that).
+    // TODO(SCR-09 follow-up): run the worker here and in CI, and check
+    // playback in the specs.
+    "--no-media-worker",
     ...(options.ios ? ["--ios"] : []),
     ...(options.android ? ["--android"] : []),
     ...(options.headless ? ["--headless"] : []),

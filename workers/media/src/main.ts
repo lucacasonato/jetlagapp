@@ -11,6 +11,15 @@ import { MediaTools, toolsAvailable } from "./tools.ts";
 async function serve(): Promise<void> {
   const config = parseConfig(Deno.env.toObject());
   const logger = new Logger({ clock: systemClock, level: config.logLevel });
+  // Every job would fail. The worker still starts, so `/readyz` answers and
+  // the reason is in the log rather than in a crash loop.
+  if (!await toolsAvailable()) {
+    logger.error("media.worker.tools_missing", {
+      hint:
+        "ffmpeg, ffprobe or libvips are missing: brew install ffmpeg vips " +
+        "(macOS) or apt-get install ffmpeg libvips-tools (Debian, Ubuntu)",
+    });
+  }
   const storage = new S3ObjectStorage(config.s3, systemClock);
   const handler = createHandler({
     deps: { storage, tools: new MediaTools(), workDir: config.workDir },
