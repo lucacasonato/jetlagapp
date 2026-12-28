@@ -704,6 +704,45 @@ export {
   toolKey,
   undoDraft,
 } from "./map/annotation.ts";
+export { default as MapEditorShell } from "./map/MapEditorShell.svelte";
+export { default as MapEditorLayer } from "./map/MapEditorLayer.svelte";
+export { default as BorderEditor } from "./map/BorderEditor.svelte";
+export { default as TransitPicker } from "./map/TransitPicker.svelte";
+export { default as StationEditor } from "./map/StationEditor.svelte";
+export { default as ValidationList } from "./map/ValidationList.svelte";
+export { default as DraftStatus } from "./map/DraftStatus.svelte";
+export {
+  type BorderPart,
+  type BorderPartMode,
+  type BorderPartView,
+  type BorderTool,
+  type BoundaryResult,
+  type BoundarySearchState,
+  BUILD_STEPS,
+  type BuildStep,
+  type BuildView,
+  type DraftSaveState,
+  type EditorStationState,
+  type EditorStep,
+  EXCLUDE_REASONS,
+  type ExcludeReason,
+  MAX_CHANGELOG_CHARS,
+  nameLength,
+  publishBlocker,
+  type PublishState,
+  sortedEntries,
+  type StationFilter,
+  type StationIssue,
+  type StationView,
+  type StepStatus,
+  type TransitLineView,
+  type TransitMode,
+  type TransitSource,
+  type TransitSystemView,
+  type ValidationEntry,
+  validationKey,
+  type ValidationSeverity,
+} from "./map/map-editor.ts";
 export { getMapViewContext, type MapViewContext } from "./map/map-context.ts";
 export {
   defaultControls,

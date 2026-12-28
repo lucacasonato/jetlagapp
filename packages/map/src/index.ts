@@ -39,7 +39,8 @@ export {
   northOf,
   outsideMask,
 } from "./geometry.ts";
-export type { PointCategoryKey } from "@jetlag/geo/format";
+export type { PointCategoryKey, TransitMode } from "@jetlag/geo/format";
+export { TRANSIT_MODES } from "@jetlag/geo/format";
 export {
   areaShare,
   containsPoint,
@@ -64,6 +65,27 @@ export {
   thermometerGeometry,
   voronoiGeometry,
 } from "./diagram.ts";
+export {
+  areaM2,
+  BORDER_PART_MODES,
+  type BorderPart,
+  type BorderPartMode,
+  borderResult,
+  edgeMidpoint,
+  EDITOR_STATION_STATES,
+  type EditorData,
+  editorData,
+  type EditorInput,
+  type EditorStation,
+  type EditorStationState,
+  EMPTY_EDITOR,
+  insertVertex,
+  MIN_RING_POINTS,
+  moveVertex,
+  partsBounds,
+  partsOf,
+  removeVertex,
+} from "./editor.ts";
 export { imageNames } from "./images.ts";
 export {
   DIAGRAM_LABELS,
@@ -169,6 +191,7 @@ export {
   type MapSurfaceOptions,
   MAX_ZOOM,
   MIN_ZOOM,
+  type PaddingSides,
   softwareGl,
   type SurfaceLabels,
   type SurfaceListener,

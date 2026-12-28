@@ -150,7 +150,7 @@
     <path
       d="M2 16h28"
       class="line"
-      stroke={symbol.color === "" ? undefined : symbol.color}
+      style:--line-colour={symbol.color === "" ? undefined : symbol.color}
       stroke-width={mode.width}
       stroke-dasharray={mode.dash?.map((d) => d * mode.width).join(" ")}
       stroke-linecap={mode.dash === undefined ? "round" : "butt"}
@@ -451,6 +451,6 @@
 
   .line {
     fill: none;
-    stroke: var(--wp-map-border-game);
+    stroke: var(--line-colour, var(--wp-map-border-game));
   }
 </style>

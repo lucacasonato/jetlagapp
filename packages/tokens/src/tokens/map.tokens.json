@@ -589,6 +589,99 @@
             }
           }
         }
+      },
+      "editor": {
+        "$description": "Map authoring (02 1.3-1.6, DS-11): the border being drawn, its corners, subtracted parts, an imported boundary before it is added, and the editor's station rings. Added parts are drawn like the game border; what the author is touching is amber, like an annotation in progress.",
+        "edge": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Edge of an added part, 2.5 px with a casing",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}"
+            }
+          }
+        },
+        "fill": {
+          "$type": "color",
+          "$value": "#1D4FB81A",
+          "$description": "Inside of the border being drawn: blue 10%",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#8AB4FF24"
+            }
+          }
+        },
+        "subtract": {
+          "$type": "color",
+          "$value": "{wp.ref.red.600}",
+          "$description": "Edge of a subtracted part, dashed 2 px, over the exclusion hatch",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.red.300}"
+            }
+          }
+        },
+        "handle": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Corner handle: a disc with an edge ring",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.950}"
+            }
+          }
+        },
+        "handleEdge": {
+          "$type": "color",
+          "$value": "{wp.ref.ink.800}",
+          "$description": "Ring of a corner handle, and the hollow midpoint handle",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.100}"
+            }
+          }
+        },
+        "selected": {
+          "$type": "color",
+          "$value": "{wp.ref.amber.500}",
+          "$description": "Selected corner, selected part and the part being drawn",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.amber.400}"
+            }
+          }
+        },
+        "preview": {
+          "$type": "color",
+          "$value": "{wp.ref.blue.600}",
+          "$description": "An imported boundary before it is added: dashed 2 px and an 8% fill",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.blue.300}"
+            }
+          }
+        },
+        "issueError": {
+          "$type": "color",
+          "$value": "{wp.ref.red.600}",
+          "$description": "Ring round a station with a validation error",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.red.300}"
+            }
+          }
+        },
+        "issueWarning": {
+          "$type": "color",
+          "$value": "{wp.ref.amber.600}",
+          "$description": "Ring round a station with a validation warning",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.amber.400}"
+            }
+          }
+        }
       }
     }
   }

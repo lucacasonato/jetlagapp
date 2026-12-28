@@ -338,6 +338,17 @@ export const themes = {
           "halo": "#F0F0F0",
           "water": "#1D4FB8"
         }
+      },
+      "editor": {
+        "edge": "#202F40",
+        "fill": "#1D4FB81A",
+        "subtract": "#BD282C",
+        "handle": "#FFFFFF",
+        "handleEdge": "#202F40",
+        "selected": "#E0A020",
+        "preview": "#1D4FB8",
+        "issueError": "#BD282C",
+        "issueWarning": "#B07F00"
       }
     },
     "motion": {
@@ -1420,6 +1431,17 @@ export const themes = {
           "halo": "#18232F",
           "water": "#8AB4FF"
         }
+      },
+      "editor": {
+        "edge": "#F0F0F0",
+        "fill": "#8AB4FF24",
+        "subtract": "#FF7A7C",
+        "handle": "#141D28",
+        "handleEdge": "#F0F0F0",
+        "selected": "#FFBF40",
+        "preview": "#8AB4FF",
+        "issueError": "#FF7A7C",
+        "issueWarning": "#FFBF40"
       }
     },
     "motion": {
@@ -2502,6 +2524,17 @@ export const themes = {
           "halo": "#FFFFFF",
           "water": "#173F94"
         }
+      },
+      "editor": {
+        "edge": "#202F40",
+        "fill": "#1D4FB81A",
+        "subtract": "#BD282C",
+        "handle": "#FFFFFF",
+        "handleEdge": "#202F40",
+        "selected": "#E0A020",
+        "preview": "#1D4FB8",
+        "issueError": "#BD282C",
+        "issueWarning": "#B07F00"
       }
     },
     "motion": {

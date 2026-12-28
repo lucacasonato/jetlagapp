@@ -17,5 +17,21 @@
   "maps.annotation.editor.title.*",
   "maps.annotation.list.area.*",
   "maps.annotation.list.areaNote.*",
-  "maps.annotation.list.station.*"
+  "maps.annotation.list.station.*",
+  "maps.editor.stepStatus.*",
+  "maps.editor.border.drawing.*",
+  "maps.editor.border.partName.*",
+  "maps.editor.border.partMeta.*",
+  "maps.editor.mode.*",
+  "maps.editor.transit.source.*",
+  "maps.editor.station.meta.*",
+  "maps.editor.station.reasons.*",
+  "maps.editor.station.filters.*",
+  "maps.editor.validation.group.*",
+  "maps.editor.validation.severity.*",
+  "maps.validation.*",
+  "maps.build.step.*",
+  "maps.build.failure.*",
+  "maps.editor.level.*",
+  "maps.editor.step.*"
 ]
