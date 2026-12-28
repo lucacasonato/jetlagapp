@@ -452,6 +452,10 @@ export function startServer(
       ...(idempotency && { idempotency }),
       ...(errors && { errors }),
       trustedProxyHops: config.trustedProxyHops,
+      // Config refuses it outside local and test runs; this checks again.
+      ...(localOnly && config.e2eRateLimitBypass !== undefined && {
+        e2eRateLimitBypass: config.e2eRateLimitBypass,
+      }),
       ...(media && { media }),
       ...(bundles && { bundles }),
       ...(accountData && { accountData }),

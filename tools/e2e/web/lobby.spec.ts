@@ -14,14 +14,12 @@ import {
   test,
 } from "@playwright/test";
 import { ownSession, type Session, signIn } from "../src/accounts.ts";
-import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 import { provision } from "../src/provision.ts";
 
 const env = e2eEnv();
 const mail = new MailpitClient(env.mailpitUrl);
-const clock = new SimClockClient(env.apiUrl);
 
 interface Player {
   context: BrowserContext;
@@ -57,12 +55,8 @@ async function createRoom(host: Player): Promise<Room> {
   return { id: room.id, mapVersionId };
 }
 
-/**
- * Loads `url`. Every load of the app asks the api for a session, and that
- * route is limited per minute of server time, which only the harness moves.
- */
+/** Loads `url`. */
 async function visit(page: Page, url: string): Promise<void> {
-  await clock.advance("PT2M");
   await page.goto(url);
 }
 
@@ -77,11 +71,6 @@ const teamNames = (page: Page) =>
 
 const readyRow = (page: Page, check: string) =>
   page.locator(`[data-testid=readiness-row][data-check^="${check}"]`);
-
-test.beforeEach(async () => {
-  // Sign-in limits count server time, which only the harness moves.
-  await clock.advance("PT10M");
-});
 
 test.describe("invite and lobby", () => {
   test("the host shares, two players join by link and by code, and the game starts", async ({ browser, browserName }) => {

@@ -9,6 +9,12 @@
 //   JETLAG_PORT_OFFSET   moves the port like the stack's (default 0: port 4173)
 //   JETLAG_API_URL       the api to forward to (default https://localhost:8443,
 //                        moved by the offset)
+//   JETLAG_E2E_RATE_LIMIT_BYPASS
+//                        set by the e2e runner: forwarded api requests carry it in
+//                        `X-E2E-Rate-Limit-Bypass`, so a run's page loads and sign-ins
+//                        are not rate limited. Only a local or test api with the same
+//                        `E2E_RATE_LIMIT_BYPASS` honours it. A request that sends the
+//                        header itself keeps its value.
 //
 // It serves https when `.local/tls` has the stack's certificate, because the
 // api only accepts https origins for the refresh cookie.
@@ -43,6 +49,18 @@ const target = new URL(
 const ca = existsSync(`${tlsDir}rootCA.pem`)
   ? readFileSync(`${tlsDir}rootCA.pem`)
   : undefined;
+
+const bypass = process.env["JETLAG_E2E_RATE_LIMIT_BYPASS"];
+/**
+ * The request's headers, plus the e2e runner's rate-limit bypass if it set one.
+ * A request that already carries the header keeps its own value: a spec about
+ * the limits sends one the api does not accept, and is counted.
+ */
+const forwardedHeaders = (request: IncomingMessage) =>
+  bypass === undefined || bypass === "" ||
+    request.headers["x-e2e-rate-limit-bypass"] !== undefined
+    ? request.headers
+    : { ...request.headers, "x-e2e-rate-limit-bypass": bypass };
 
 const API_PATHS = ["/v1/", "/healthz", "/readyz", "/internal/dev/"];
 const isApi = (path: string) =>
@@ -92,7 +110,7 @@ function forward(
     port: target.port,
     method: request.method,
     path: request.url,
-    headers: request.headers,
+    headers: forwardedHeaders(request),
     ...(ca === undefined ? {} : { ca }),
   }, (answer) => {
     response.writeHead(answer.statusCode ?? 502, answer.headers);
@@ -121,7 +139,7 @@ function forwardUpgrade(
     port: target.port,
     method: request.method,
     path: request.url,
-    headers: request.headers,
+    headers: forwardedHeaders(request),
     ...(ca === undefined ? {} : { ca }),
   });
   upstream.on("upgrade", (answer, upstreamSocket, upstreamHead) => {

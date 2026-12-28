@@ -185,6 +185,12 @@ export interface ApiServices {
    */
   trustedProxyHops?: number;
   /**
+   * The token of the e2e harness (`Config.e2eRateLimitBypass`, local and test
+   * runs only). A request that carries it is not rate limited. Unset: every
+   * request is.
+   */
+  e2eRateLimitBypass?: string;
+  /**
    * CI credentials and the audit of the routes that take them. Without it
    * those routes answer 503: a call that cannot be audited is not served.
    */

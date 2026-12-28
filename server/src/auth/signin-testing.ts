@@ -23,6 +23,8 @@ export interface CallOptions {
   cookie?: string;
   ip?: string;
   key?: string | null;
+  /** More request headers. */
+  headers?: Record<string, string>;
 }
 
 export function setup(
@@ -30,13 +32,20 @@ export function setup(
     policyLimits?: SignInOptions["policyLimits"];
     config?: AuthConfig;
     attestation?: SignInOptions["attestation"];
+    /** `ApiServices.e2eRateLimitBypass`. */
+    e2eRateLimitBypass?: string;
   } = {},
 ) {
   const t = createTestAuth(options);
   const app = createApp({
     logger: t.logger,
     auth: t.auth,
-    api: { clock: t.clock, trustedProxyHops: 1 },
+    api: {
+      clock: t.clock,
+      trustedProxyHops: 1,
+      ...(options.e2eRateLimitBypass !== undefined &&
+        { e2eRateLimitBypass: options.e2eRateLimitBypass }),
+    },
   });
   async function call(
     method: string,
@@ -54,6 +63,9 @@ export function setup(
     if (o.origin !== undefined) headers.set("origin", o.origin);
     if (o.cookie !== undefined) headers.set("cookie", o.cookie);
     headers.set("x-forwarded-for", o.ip ?? "192.0.2.10");
+    for (const [name, value] of Object.entries(o.headers ?? {})) {
+      headers.set(name, value);
+    }
     if (o.body !== undefined) headers.set("content-type", "application/json");
     return await app.handler(
       new Request(`http://localhost${path}`, {

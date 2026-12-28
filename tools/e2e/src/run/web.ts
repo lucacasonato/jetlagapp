@@ -3,6 +3,7 @@
 // `apps/web/scripts/serve.ts`, which also forwards the api paths to the stack.
 // `E2E_WEB_BUILD=skip` reuses an existing `apps/web/build/`.
 import { portsFor, ROOT, TLS } from "../../../dev-stack/src/config.ts";
+import { RATE_LIMIT_BYPASS } from "../env.ts";
 
 export interface WebApp {
   url: string;
@@ -53,6 +54,8 @@ export async function startWebApp(
     env: {
       JETLAG_PORT_OFFSET: String(options.offset),
       JETLAG_API_URL: options.apiUrl,
+      // Page loads and the harness's sign-ins skip the api's rate limits.
+      JETLAG_E2E_RATE_LIMIT_BYPASS: RATE_LIMIT_BYPASS.token,
       NODE_EXTRA_CA_CERTS: TLS.ca,
     },
     stdin: "null",

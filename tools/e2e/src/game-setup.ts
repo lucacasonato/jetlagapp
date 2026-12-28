@@ -326,8 +326,6 @@ export async function playUntilSeeking(
   } = {},
 ) {
   const clock = new SimClockClient(e2eEnv().apiUrl);
-  // The sign-in routes are rate limited on the sim clock.
-  await clock.advance("PT2M");
   const game = await seedGame({
     ...(options.players === undefined ? {} : { players: options.players }),
     ...options.game,
@@ -518,9 +516,6 @@ export async function seekingTable(
 ): Promise<Table> {
   const env = e2eEnv();
   const clock = new SimClockClient(env.apiUrl);
-  // The sign-in routes are rate limited on the sim clock, and each player
-  // signs in three times: for the api calls, for the bots and for the page.
-  await clock.advance("PT1H");
   const emails = [newEmail(), newEmail()] as const;
   const sessions = new Map<string, Session>();
   for (const email of emails) {

@@ -81,7 +81,6 @@ test.describe("pictures", () => {
     test(`${look}: conversation, files, offline, outbox, gap`, async ({ browser }) => {
       mkdirSync(dir!, { recursive: true });
       const clock = new SimClockClient(e2eEnv().apiUrl);
-      await clock.advance("PT2M");
       const game = await seedGame({ players: 4 });
       // Everyone has a name before the one in the pictures opens the game.
       const mate = await openGame(

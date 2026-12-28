@@ -58,6 +58,7 @@ import { annotationsRouter } from "./annotations.ts";
 import { feedRouter } from "./feed.ts";
 import { gamesRouter } from "./games.ts";
 import { mediaRouter } from "./media.ts";
+import { rateLimitExempt } from "./policy.ts";
 import { problem } from "./problems.ts";
 import { invitesRouter, roomsRouter } from "./rooms.ts";
 
@@ -746,6 +747,7 @@ export const router = os.router({
             platform: parseClientHeader(context.http.headers)?.platform ??
               "web",
             proof: input.proof,
+            rateLimitExempt: rateLimitExempt(context),
           });
         } catch (error) {
           signInProblem(error);
@@ -762,6 +764,7 @@ export const router = os.router({
             linkToken: input.linkToken,
             device: deviceOf(header, input.deviceId),
             client: clientInfoOf(context, header),
+            rateLimitExempt: rateLimitExempt(context),
           }, networkOf(context));
           return signedInBody(context, header, result);
         } catch (error) {

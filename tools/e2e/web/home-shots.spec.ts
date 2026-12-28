@@ -6,14 +6,12 @@
 import { mkdirSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { grantProducts, seedMaps, sessionOf, signIn } from "../src/accounts.ts";
-import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { seedGame, signIn as signInPage } from "../src/game-setup.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 
 const env = e2eEnv();
 const mail = new MailpitClient(env.mailpitUrl);
-const clock = new SimClockClient(env.apiUrl);
 const dir = process.env["E2E_SHOTS_DIR"];
 
 const LOOKS = {
@@ -67,7 +65,6 @@ test.describe("pictures", () => {
   for (const look of Object.keys(LOOKS) as Look[]) {
     test(`${look}: games, profile, rules`, async ({ browser }) => {
       mkdirSync(dir!, { recursive: true });
-      await clock.advance("PT2M");
       const game = await seedGame();
       const ctx = await context(browser, look);
       const page = await ctx.newPage();
@@ -146,7 +143,6 @@ test.describe("pictures", () => {
       await ctx.close();
 
       // An account with no copy of the game and no rooms.
-      await clock.advance("PT2M");
       const locked = await context(browser, look);
       const lockedPage = await locked.newPage();
       const fresh = await signIn(locked, env, mail, "Grace");

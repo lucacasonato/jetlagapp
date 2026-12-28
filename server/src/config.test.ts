@@ -624,3 +624,24 @@ Deno.test("CI OIDC: refuses half a setting and grants that could mix the scopes"
   });
   assertEquals(two.ciOidc?.grants.length, 2);
 });
+
+Deno.test("the e2e rate-limit bypass is only accepted in local and test runs", () => {
+  const token = "e2e-bypass-token-0000000000000000";
+  for (const env of ["local", "test"]) {
+    const config = parseConfig({ APP_ENV: env, E2E_RATE_LIMIT_BYPASS: token });
+    assertEquals(config.e2eRateLimitBypass, token);
+  }
+  assertEquals(parseConfig({ APP_ENV: "local" }).e2eRateLimitBypass, undefined);
+  const staging = { ...productionEnv, APP_ENV: "staging" };
+  for (const env of [productionEnv, staging]) {
+    const error = assertThrows(
+      () => parseConfig({ ...env, E2E_RATE_LIMIT_BYPASS: token }),
+      ConfigError,
+    );
+    assertEquals(
+      error.issues.map((issue) => [issue.code, issue.variable]),
+      [["config.invalid", "E2E_RATE_LIMIT_BYPASS"]],
+    );
+  }
+  assertEquals(parseConfig(productionEnv).e2eRateLimitBypass, undefined);
+});
