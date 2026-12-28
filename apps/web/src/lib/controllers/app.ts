@@ -31,6 +31,7 @@ import { pickLocale } from "../messages.ts";
 import { Account } from "./account.ts";
 import { AppearanceSetting, followAppearance } from "./appearance.ts";
 import { hapticsFor, playOutcomes } from "./haptics.ts";
+import { describeErrorsForNativeLog } from "./native-console.ts";
 import { UnlockStore } from "./unlocks.ts";
 import { ConnectionExpectation } from "./expectation.ts";
 import { MediaService } from "./media-service.ts";
@@ -139,6 +140,8 @@ export function boot(): Promise<App> {
 async function build(): Promise<App> {
   const config = await loadConfig();
   const native = inNativeShell();
+  // The device console shows what an error says, not `{}`.
+  if (native) describeErrorsForNativeLog();
   const base = apiBase(config, location.origin, native);
   const local = storageOrUndefined("localStorage");
   const locale = pickLocale(navigator.languages ?? [navigator.language]);

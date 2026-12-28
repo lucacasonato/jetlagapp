@@ -32,9 +32,11 @@ enum Appearance {
     }
 
     /// Applies the kept setting to a window. Called before its first frame.
+    /// Only the style: the scene has windows above the app's own (SwiftUI and
+    /// UIKit overlays) that must stay transparent, so no background colour is
+    /// set here. The shell's root view draws `appBackground` instead.
     static func apply(to window: UIWindow) {
         let style = style(for: mode)
-        window.backgroundColor = .appBackground
         guard window.overrideUserInterfaceStyle != style else { return }
         window.overrideUserInterfaceStyle = style
         window.rootViewController?.setNeedsStatusBarAppearanceUpdate()
