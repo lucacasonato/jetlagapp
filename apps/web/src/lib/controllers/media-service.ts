@@ -11,7 +11,13 @@
 // The service also holds the short-lived addresses of files in messages: the
 // preview of a picture and the file of a picture, video or voice message.
 import type { Api, FeedMedia, LocalMedia, SendContext } from "@jetlag/client";
-import { LocalFileLost, MediaFileError, TransferError } from "@jetlag/client";
+import {
+  backoffDelay,
+  LocalFileLost,
+  MediaFileError,
+  systemRandom,
+  TransferError,
+} from "@jetlag/client";
 import { isBridgeError } from "@jetlag/bridge";
 import type { JetlagBridge, MediaFile, MultipartPlan } from "@jetlag/bridge";
 import type { UploadInfo } from "@jetlag/ui";
@@ -49,6 +55,8 @@ interface Address {
   download: string | undefined;
   /** The server's state of the file; `ready` once its own copy is made. */
   status: string | undefined;
+  /** While the server is processing it: when to look again. */
+  recheckAt?: Temporal.Instant | undefined;
   expiresAt: Temporal.Instant;
 }
 
@@ -59,6 +67,17 @@ const EXPIRY_MARGIN = Temporal.Duration.from({ seconds: 30 });
 /** A failed address request is not repeated for this long. */
 const RETRY_AFTER = Temporal.Duration.from({ seconds: 5 });
 const MAX_RESUMES = 3;
+/** States after which a file's addresses change no more. */
+const FINAL_STATUSES: ReadonlySet<string> = new Set([
+  "ready",
+  "rejected",
+  "deleted",
+]);
+/** A file still processing is looked at after 2 s, doubling up to 30 s. */
+const PROCESSING_BACKOFF = {
+  base: Temporal.Duration.from({ seconds: 2 }),
+  cap: Temporal.Duration.from({ seconds: 30 }),
+};
 
 const wait = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve, reject) => {
@@ -76,6 +95,8 @@ export class MediaService implements FeedMedia {
   readonly #addresses = new Map<string, Address>();
   readonly #loading = new Map<string, Promise<void>>();
   readonly #failedAt = new Map<string, Temporal.Instant>();
+  /** How often a file still processing has been looked at, by media id. */
+  readonly #checks = new Map<string, number>();
   /** Addresses of local files, by local id. */
   readonly #locals = new Map<string, string>();
   readonly #localLoading = new Map<string, Promise<string | undefined>>();
@@ -261,6 +282,20 @@ export class MediaService implements FeedMedia {
   // its local id while queued, uploading or failed, and by its media id after)
   // until the server says its own copy is processed. Then the server's is used.
 
+  /**
+   * The feed heard that the server's copy is ready (`MediaReady`): an address
+   * held from while it was processing is dropped, so the next look loads the
+   * server's copy.
+   */
+  refresh(mediaId: string): void {
+    const held = this.#addresses.get(mediaId);
+    if (held === undefined || held.status === "ready") return;
+    // No change event: the feed calls this while it draws, and draws again
+    // when the new address has loaded.
+    this.#addresses.delete(mediaId);
+    this.#checks.delete(mediaId);
+  }
+
   /** The address of a file's preview, once it is known. Asks for it if not. */
   thumb(id: string): string | undefined {
     const local = this.#preferLocal(id);
@@ -283,7 +318,14 @@ export class MediaService implements FeedMedia {
   /** Waits for the address of the file itself. `undefined` when there is none. */
   async fetchDownload(id: string): Promise<string | undefined> {
     if (id.startsWith("med_")) {
-      this.#address(id);
+      // Asked to play: an address held from before the file was ready is
+      // asked for again now.
+      const held = this.#addresses.get(id);
+      if (
+        held?.download === undefined && held !== undefined &&
+        !this.#loading.has(id)
+      ) this.#load(id);
+      else this.#address(id);
       await this.#loading.get(id);
     }
     const local = this.#preferLocal(id);
@@ -349,8 +391,14 @@ export class MediaService implements FeedMedia {
     if (!mediaId.startsWith("med_")) return undefined;
     const held = this.#addresses.get(mediaId);
     const now = this.#o.now();
+    // A file the server is still processing is looked at again, more and
+    // more slowly, so its own copy shows without a reload (and at once when
+    // the feed says it is ready, see `refresh`).
     const fresh = held !== undefined &&
-      Temporal.Instant.compare(held.expiresAt.subtract(EXPIRY_MARGIN), now) > 0;
+      Temporal.Instant.compare(held.expiresAt.subtract(EXPIRY_MARGIN), now) >
+        0 &&
+      (held.recheckAt === undefined ||
+        Temporal.Instant.compare(held.recheckAt, now) > 0);
     if (!fresh && !this.#loading.has(mediaId)) {
       const failed = this.#failedAt.get(mediaId);
       if (
@@ -367,10 +415,20 @@ export class MediaService implements FeedMedia {
       const ends = [view.thumb?.expiresAt, view.download?.expiresAt]
         .filter((t) => t !== undefined)
         .map((t) => Temporal.Instant.from(t));
+      const settled = view.status === undefined ||
+        FINAL_STATUSES.has(view.status);
+      const checks = settled ? 0 : (this.#checks.get(mediaId) ?? 0) + 1;
+      if (settled) this.#checks.delete(mediaId);
+      else this.#checks.set(mediaId, checks);
       this.#addresses.set(mediaId, {
         thumb: view.thumb?.url,
         download: view.download?.url,
         status: view.status,
+        ...(settled ? {} : {
+          recheckAt: this.#o.now().add(
+            backoffDelay(PROCESSING_BACKOFF, checks - 1, systemRandom),
+          ),
+        }),
         expiresAt: ends.length === 0
           ? this.#o.now().add({ minutes: 5 })
           : ends.reduce((a, b) => Temporal.Instant.compare(a, b) < 0 ? a : b),

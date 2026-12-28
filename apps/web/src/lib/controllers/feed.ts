@@ -143,6 +143,8 @@ export class FeedController {
   readonly #decided = new Set<string>();
   #lostAt: Temporal.Instant | undefined;
   #clockSyncedAt: Temporal.Instant | undefined;
+  /** Media ids the log has said are ready. */
+  readonly #readyMedia = new Set<string>();
   #window: OfflineWindow | undefined;
   /** The connection came back and how long it was away is being judged. */
   #gap: { readonly from: Temporal.Instant } | undefined;
@@ -855,6 +857,13 @@ export class FeedController {
     if (this.#log === undefined || key !== this.#logKey) {
       this.#log = parseChat(items);
       this.#logKey = key;
+      // A file the server just finished: its own copy is asked for now, for
+      // the sender and everyone else, without a reload.
+      for (const mediaId of this.#log.media.keys()) {
+        if (this.#readyMedia.has(mediaId)) continue;
+        this.#readyMedia.add(mediaId);
+        this.#o.media.refresh(mediaId);
+      }
     }
     return this.#log;
   }

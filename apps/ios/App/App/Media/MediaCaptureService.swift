@@ -76,13 +76,14 @@ final class MediaCaptureService {
         configuration.preferredAssetRepresentationMode = .compatible
         let filters = kinds.map { $0 == .video ? PHPickerFilter.videos : PHPickerFilter.images }
         configuration.filter = filters.count == 1 ? filters[0] : .any(of: filters)
-        let results: [PHPickerResult] = await withCheckedContinuation { continuation in
+        // The results only cross back to this actor: the box says so to the compiler.
+        let results: [PHPickerResult] = await withCheckedContinuation { (continuation: CheckedContinuation<Box<[PHPickerResult]>, Never>) in
             let picker = PHPickerViewController(configuration: configuration)
-            let delegate = LibraryPickerDelegate { results in continuation.resume(returning: results) }
+            let delegate = LibraryPickerDelegate { results in continuation.resume(returning: Box(value: results)) }
             picker.delegate = delegate
             delegate.retain(in: picker)
             presenter.present(picker, animated: true)
-        }
+        }.value
         if results.isEmpty { throw MediaError.cancelled }
         var files: [MediaFile] = []
         for result in results {

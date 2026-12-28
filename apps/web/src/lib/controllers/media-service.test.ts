@@ -319,3 +319,67 @@ test("peaks cover the recording in a hundred steps", () => {
   expect(peaks[10]).toBe(0);
   expect(peaks[90]).toBe(255);
 });
+
+function processing(
+  state: { status: string; gets?: string[] },
+  now: () => Temporal.Instant,
+) {
+  return new MediaService({
+    api: {
+      get: () => {
+        state.gets?.push(state.status);
+        return Promise.resolve({
+          id: "med_9",
+          status: state.status,
+          thumb: null,
+          download: state.status === "ready"
+            ? { url: "https://b/ready", expiresAt: "2026-12-23T11:00:00Z" }
+            : null,
+        });
+      },
+    } as unknown as MediaApi,
+    bridge: {
+      upload: () => Promise.resolve(),
+      uploadStatus: () => Promise.reject(new Error("unused")),
+      discard: () => Promise.resolve(),
+    },
+    now,
+  });
+}
+
+test("a file still processing is asked for again after a backoff, and plays once ready", async () => {
+  const state = { status: "processing", gets: [] as string[] };
+  let now = NOW;
+  const service = processing(state, () => now);
+  expect(await service.fetchDownload("med_9")).toBeUndefined();
+  // Looked at right away again: the held address is still fresh.
+  service.download("med_9");
+  await Promise.resolve();
+  expect(state.gets).toEqual(["processing"]);
+  // After the backoff it is asked for again, on its own.
+  state.status = "ready";
+  now = now.add({ seconds: 3 });
+  service.download("med_9");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(service.download("med_9")).toBe("https://b/ready");
+  expect(state.gets).toEqual(["processing", "ready"]);
+});
+
+test("play or MediaReady asks again for a file whose address was held while it processed", async () => {
+  const state = { status: "processing" };
+  const service = processing(state, () => NOW);
+  expect(await service.fetchDownload("med_9")).toBeUndefined();
+  state.status = "ready";
+  // The person pressed play: no reload needed.
+  expect(await service.fetchDownload("med_9")).toBe("https://b/ready");
+  // A ready address is kept when the feed says it is ready.
+  state.status = "processing";
+  service.refresh("med_9");
+  expect(service.download("med_9")).toBe("https://b/ready");
+
+  const other = processing({ status: "processing" }, () => NOW);
+  expect(await other.fetchDownload("med_9")).toBeUndefined();
+  other.refresh("med_9");
+  // Dropped: the next look asks the server.
+  expect(other.download("med_9")).toBeUndefined();
+});

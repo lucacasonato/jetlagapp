@@ -146,6 +146,7 @@ function setup(options: {
   let clock = options.now?.() ?? T0;
   const downloads = new Map<string, string>();
   const dropped: string[] = [];
+  const refreshed: string[] = [];
   let picks = 0;
   const feed = new FeedController({
     game,
@@ -157,6 +158,7 @@ function setup(options: {
         return Promise.resolve();
       },
       fileOf: (id: string) => options.files?.[id],
+      refresh: (id: string) => void refreshed.push(id),
       uploadOf: () => undefined,
       thumb: () => undefined,
       download: (id: string) => downloads.get(id),
@@ -220,6 +222,7 @@ function setup(options: {
     },
     downloads,
     dropped,
+    refreshed,
     picks: () => picks,
     retried: () => retried,
     reject(record: OutboxRecord) {
@@ -616,4 +619,37 @@ test("the outbox opens the choices of a failed file in its channel", () => {
   const t = setup({ records: [record], files: FILES });
   expect(t.feed.openFileFailure(record.requestId)).toBe("everyone");
   expect(t.ready().failure?.id).toBe(`msg_${record.requestId}`);
+});
+
+test("a voice message becomes playable for others when the server says it is ready, without a reload", () => {
+  const posted = item("MessagePosted", T0, {
+    messageId: "msg_v",
+    channel: "everyone",
+    recipients: null,
+    author: ANA,
+    body: { kind: "voice", mediaId: "med_v", duration: "PT4S" },
+    replyTo: null,
+    softBlockOverridden: null,
+  });
+  const t = setup({ items: [posted] });
+  const voice = () =>
+    (t.ready().items.at(-1) as unknown as { content: { ready: boolean } })
+      .content;
+  // Still processing: nothing to play yet.
+  expect(voice().ready).toBe(false);
+  t.setItems([
+    posted,
+    item("MediaReady", T0.add({ seconds: 5 }), {
+      messageId: "msg_v",
+      mediaId: "med_v",
+      width: null,
+      height: null,
+      duration: "PT4S",
+      waveform: [1, 2, 3],
+    }),
+  ]);
+  // The stream said so: the bubble can play, and an address held from while
+  // it was processing is dropped so the server's copy loads.
+  expect(voice().ready).toBe(true);
+  expect(t.refreshed).toEqual(["med_v"]);
 });
