@@ -87,6 +87,10 @@ export const SOURCES = {
   annLines: "ann-lines",
   annPoints: "ann-points",
   annDraft: "ann-draft",
+  edAreas: "ed-areas",
+  edEdges: "ed-edges",
+  edHandles: "ed-handles",
+  edStations: "ed-stations",
 } as const;
 
 /** GL layer ids the surface switches by id. Basemap layers have their own. */
@@ -149,6 +153,22 @@ export const GL = {
   draftLine: "overlay-draft-line",
   draftVertices: "overlay-draft-vertices",
   draftTotal: "overlay-draft-total",
+  edResultFill: "overlay-ed-result-fill",
+  edSubtractFill: "overlay-ed-subtract-fill",
+  edPreviewFill: "overlay-ed-preview-fill",
+  edDrawingFill: "overlay-ed-drawing-fill",
+  edCasing: "overlay-ed-casing",
+  edGlow: "overlay-ed-glow",
+  edPartEdge: "overlay-ed-part-edge",
+  edResultEdge: "overlay-ed-result-edge",
+  edSubtractEdge: "overlay-ed-subtract-edge",
+  edPreviewEdge: "overlay-ed-preview-edge",
+  edDrawingEdge: "overlay-ed-drawing-edge",
+  edMidpoints: "overlay-ed-midpoints",
+  edVertices: "overlay-ed-vertices",
+  edStationRings: "overlay-ed-station-rings",
+  edStations: "overlay-ed-stations",
+  edStationLabels: "overlay-ed-station-labels",
 } as const;
 
 export const divisionLine = (level: DivisionLevel) =>
@@ -947,6 +967,7 @@ export function overlayLayers(
   });
 
   layers.push(...annotationLayers(o, on("annotations")));
+  layers.push(...editorLayers(o));
 
   // Players.
   const roleFill = (hider: string, seeker: string) =>
@@ -1449,3 +1470,275 @@ function annotationLayers(
     },
   ];
 }
+
+/**
+ * The map editor (02 §1.3–1.6, DS-11): the border as it will be (a faint
+ * fill and the game border's edge), the parts it is made of (thin edges, a
+ * subtracted part hatched like an exclusion with a dashed red edge), the
+ * selected part glowing amber with its corners (discs) and the middles of its
+ * edges (small hollow discs, a press inserts a corner), the part being drawn,
+ * a boundary previewed before import (dashed blue), and the editor's stations
+ * with a ring in the colour of a highlighted line or of an issue. None of
+ * these is toggled: they are the editor's tools.
+ */
+function editorLayers(o: OverlayOptions): LayerSpecification[] {
+  const e = o.palette.editor;
+  const casing = o.palette.base.land;
+  const role = (...roles: string[]): ExpressionSpecification => [
+    "in",
+    ["get", "role"],
+    ["literal", roles],
+  ];
+  const textFont = [...o.fonts.medium];
+  return [
+    {
+      id: GL.edResultFill,
+      type: "fill",
+      source: SOURCES.edAreas,
+      filter: role("result"),
+      paint: { "fill-color": e.fill },
+    },
+    {
+      id: GL.edSubtractFill,
+      type: "fill",
+      source: SOURCES.edAreas,
+      filter: role("subtract"),
+      paint: { "fill-pattern": "hatch" },
+    },
+    {
+      id: GL.edPreviewFill,
+      type: "fill",
+      source: SOURCES.edAreas,
+      filter: role("preview"),
+      paint: { "fill-color": e.preview, "fill-opacity": 0.08 },
+    },
+    {
+      id: GL.edDrawingFill,
+      type: "fill",
+      source: SOURCES.edAreas,
+      filter: role("drawing"),
+      paint: { "fill-color": e.selected, "fill-opacity": 0.14 },
+    },
+    {
+      id: GL.edGlow,
+      type: "line",
+      source: SOURCES.edEdges,
+      filter: ["all", role("part", "subtract"), ["get", "selected"]],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": e.selected,
+        "line-width": 10,
+        "line-opacity": 0.45,
+        "line-blur": 1,
+      },
+    },
+    {
+      id: GL.edCasing,
+      type: "line",
+      source: SOURCES.edEdges,
+      filter: role("result"),
+      layout: { "line-join": "round" },
+      paint: { "line-color": casing, "line-width": 5.5 },
+    },
+    {
+      id: GL.edPartEdge,
+      type: "line",
+      source: SOURCES.edEdges,
+      filter: role("part"),
+      layout: { "line-join": "round" },
+      paint: {
+        "line-color": [
+          "case",
+          ["get", "selected"],
+          e.selected,
+          e.edge,
+        ] as ExpressionSpecification,
+        "line-width": ["case", ["get", "selected"], 2, 1],
+        "line-opacity": ["case", ["get", "selected"], 1, 0.35],
+        "line-dasharray": [2, 2],
+      },
+    },
+    {
+      id: GL.edResultEdge,
+      type: "line",
+      source: SOURCES.edEdges,
+      filter: role("result"),
+      layout: { "line-join": "round" },
+      paint: { "line-color": e.edge, "line-width": 2.5 },
+    },
+    {
+      id: GL.edSubtractEdge,
+      type: "line",
+      source: SOURCES.edEdges,
+      filter: role("subtract"),
+      layout: { "line-join": "round" },
+      paint: {
+        "line-color": e.subtract,
+        "line-width": ["case", ["get", "selected"], 2.5, 2],
+        "line-dasharray": [2.5, 1.5],
+      },
+    },
+    {
+      id: GL.edPreviewEdge,
+      type: "line",
+      source: SOURCES.edEdges,
+      filter: role("preview"),
+      layout: { "line-join": "round" },
+      paint: {
+        "line-color": e.preview,
+        "line-width": 2,
+        "line-dasharray": [3, 2],
+      },
+    },
+    {
+      id: GL.edDrawingEdge,
+      type: "line",
+      source: SOURCES.edEdges,
+      filter: role("drawing"),
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": e.selected, "line-width": 2.5 },
+    },
+    // The editor's stations: a ring under the station image for a
+    // highlighted line, an issue, or a station picked for a merge.
+    {
+      id: GL.edStationRings,
+      type: "circle",
+      source: SOURCES.edStations,
+      filter: [
+        "any",
+        ["!=", ["get", "highlight"], ""],
+        ["!=", ["get", "issue"], ""],
+        ["get", "picked"],
+      ],
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 7, 15, 12],
+        "circle-color": "rgba(0,0,0,0)",
+        "circle-stroke-width": 3,
+        "circle-stroke-color": [
+          "case",
+          ["==", ["get", "issue"], "error"],
+          e.issueError,
+          ["==", ["get", "issue"], "warning"],
+          e.issueWarning,
+          ["get", "picked"],
+          e.selected,
+          ["get", "highlight"],
+        ] as ExpressionSpecification,
+      },
+    },
+    {
+      id: GL.edStations,
+      type: "symbol",
+      source: SOURCES.edStations,
+      layout: {
+        "icon-image": ["get", "icon"],
+        "icon-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          8,
+          0.18,
+          11,
+          0.26,
+          13,
+          0.4,
+          15,
+          0.62,
+          17,
+          0.85,
+        ],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": false,
+        "symbol-sort-key": [
+          "case",
+          ["get", "selected"],
+          3,
+          ["==", ["get", "state"], "excluded"],
+          0,
+          1,
+        ],
+      },
+      paint: {},
+    },
+    {
+      id: GL.edStationLabels,
+      type: "symbol",
+      source: SOURCES.edStations,
+      minzoom: 13,
+      layout: {
+        "text-field": ["get", "name"],
+        "text-font": textFont,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 12, 11, 16, 13],
+        "text-anchor": "top",
+        "text-offset": [0, 0.9],
+        "text-optional": true,
+        "text-padding": 6,
+        "text-max-width": 9,
+      },
+      paint: {
+        "text-color": [
+          "case",
+          ["==", ["get", "state"], "excluded"],
+          mix(o.palette.base.label.text, o.palette.base.land, 0.45),
+          o.palette.base.label.text,
+        ] as ExpressionSpecification,
+        "text-halo-color": o.palette.base.label.halo,
+        "text-halo-width": 1.8,
+      },
+    },
+    // Handles last, so they are on top and take the press.
+    {
+      id: GL.edMidpoints,
+      type: "circle",
+      source: SOURCES.edHandles,
+      filter: role("mid"),
+      paint: {
+        // 16 pt across with its edge on touch looks.
+        "circle-radius": ["case", ["get", "touch"], 6.5, 4],
+        "circle-color": e.handle,
+        "circle-opacity": 0.9,
+        "circle-stroke-color": e.handleEdge,
+        "circle-stroke-width": 1.5,
+        "circle-stroke-opacity": 0.7,
+      },
+    },
+    {
+      id: GL.edVertices,
+      type: "circle",
+      source: SOURCES.edHandles,
+      filter: role("vertex", "first", "point"),
+      paint: {
+        // Fingers get corners 24 pt across with their edge (the first and the
+        // selected one a little larger); the hit area is 44 pt.
+        "circle-radius": [
+          "case",
+          ["==", ["get", "role"], "first"],
+          ["case", ["get", "touch"], 11, 9],
+          ["get", "selected"],
+          ["case", ["get", "touch"], 11, 8],
+          ["case", ["get", "touch"], 9.5, 6],
+        ],
+        "circle-color": [
+          "case",
+          ["all", ["get", "selected"], ["==", ["get", "role"], "vertex"]],
+          e.selected,
+          e.handle,
+        ] as ExpressionSpecification,
+        "circle-stroke-color": [
+          "case",
+          ["==", ["get", "role"], "vertex"],
+          ["case", ["get", "selected"], e.handle, e.handleEdge],
+          e.selected,
+        ] as ExpressionSpecification,
+        "circle-stroke-width": 2.5,
+      },
+    },
+  ];
+}
+
+/** The editor's layers a press can hit. */
+export const EDITOR_HIT_LAYERS = {
+  vertex: GL.edVertices,
+  midpoint: GL.edMidpoints,
+  station: GL.edStations,
+} as const;

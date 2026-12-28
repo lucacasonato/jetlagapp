@@ -162,6 +162,10 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
     [SOURCES.annLines]: geojson({ tolerance: 0.2 }),
     [SOURCES.annPoints]: geojson({ buffer: 32, tolerance: 0 }),
     [SOURCES.annDraft]: geojson({ tolerance: 0 }),
+    [SOURCES.edAreas]: geojson({ tolerance: 0.2 }),
+    [SOURCES.edEdges]: geojson({ tolerance: 0.2 }),
+    [SOURCES.edHandles]: geojson({ buffer: 32, tolerance: 0 }),
+    [SOURCES.edStations]: geojson({ buffer: 16, tolerance: 0 }),
     [SOURCES.players]: geojson({ buffer: 16, tolerance: 0 }),
   };
   if (options.basemap !== null) {

@@ -14,10 +14,12 @@ import type {
   DraftProps,
   ScreenPoint,
 } from "./annotations.ts";
+import { type EditorData, EMPTY_EDITOR } from "./editor.ts";
 import { outsideMask } from "./geometry.ts";
 import { drawImages } from "./images.ts";
 import {
   ANNOTATION_HIT_LAYERS,
+  EDITOR_HIT_LAYERS,
   filtersFor,
   GL,
   IMAGE_RATIO,
@@ -52,14 +54,15 @@ export interface CameraState {
  * Space kept free around fitted bounds, in pixels: one number for every side,
  * or one per side (to keep the area clear of the map's controls).
  */
-export type CameraPadding =
-  | number
-  | {
-    readonly top: number;
-    readonly right: number;
-    readonly bottom: number;
-    readonly left: number;
-  };
+export type CameraPadding = number | PaddingSides;
+
+/** Space kept clear on each side, for a sheet or a panel over the map. */
+export interface PaddingSides {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+}
 
 /**
  * Fitted bounds clear of the map's control column at the end (with room for
@@ -87,6 +90,12 @@ export type MapHit =
   | { readonly kind: "player"; readonly id: string }
   | { readonly kind: "zone"; readonly id: string }
   | { readonly kind: "annotation"; readonly id: string }
+  /** A corner handle of the border being edited: the part and the corner. */
+  | { readonly kind: "vertex"; readonly id: string; readonly index: number }
+  /** The middle of an edge of that part: a corner can be inserted after `index`. */
+  | { readonly kind: "midpoint"; readonly id: string; readonly index: number }
+  /** A station of the map editor. */
+  | { readonly kind: "editStation"; readonly id: string }
   | { readonly kind: "none" };
 
 /** What a tap can hit. */
@@ -96,6 +105,8 @@ export type HitTarget = Exclude<MapHit["kind"], "none">;
 export interface SurfacePointer {
   readonly point: ScreenPoint;
   readonly at: Position;
+  /** A finger, not a mouse or a pen. */
+  readonly touch?: boolean | undefined;
 }
 
 /**
@@ -113,6 +124,16 @@ export interface SurfaceListener {
   readonly strokeEnd?: (() => void) | undefined;
   /** A second finger came down or the browser took the pointer. */
   readonly strokeCancel?: (() => void) | undefined;
+  /**
+   * A pointer went down outside freehand mode. Returning `true` takes the
+   * drag (a corner handle): the map does not pan, and the `drag*` calls get
+   * the pointer until it is up.
+   */
+  readonly dragStart?: ((pointer: SurfacePointer) => boolean) | undefined;
+  readonly dragMove?: ((pointer: SurfacePointer) => void) | undefined;
+  readonly dragEnd?: ((cancelled: boolean) => void) | undefined;
+  /** The cursor over a point (mouse only), or `undefined` for the map's own. */
+  readonly cursor?: ((point: ScreenPoint) => string | undefined) | undefined;
 }
 
 /** The words MapLibre puts on its own elements, from the message catalog. */
@@ -330,6 +351,7 @@ export class MapSurface {
   #candidates: MultiPoly = [];
   #annotations: AnnotationData | undefined;
   #draft: FeatureCollection<DraftGeometry, DraftProps> | undefined;
+  #editor: EditorData = EMPTY_EDITOR;
   readonly #listeners = new Set<SurfaceListener>();
   #freehand = false;
   #hovered: string | undefined;
@@ -363,7 +385,9 @@ export class MapSurface {
     const camera = "bounds" in options.camera
       ? {
         bounds: [...options.camera.bounds] as [number, number, number, number],
-        fitBoundsOptions: { padding: options.camera.padding ?? FIT_PADDING },
+        fitBoundsOptions: {
+          padding: { ...padded(options.camera.padding ?? FIT_PADDING) },
+        },
       }
       : {
         center: [...options.camera.center] as [number, number],
@@ -456,8 +480,14 @@ export class MapSurface {
         if (this.#destroyed) return;
         const hit = this.hitAt(point, ["annotation"]);
         const id = hit.kind === "annotation" ? hit.id : undefined;
+        let wanted: string | undefined;
+        for (const listener of this.#listeners) {
+          wanted ??= listener.cursor?.(point);
+        }
         map.getCanvas().style.cursor = this.#freehand
           ? "crosshair"
+          : wanted !== undefined
+          ? wanted
           : id === undefined
           ? ""
           : "pointer";
@@ -486,15 +516,48 @@ export class MapSurface {
     const pointer = (event: PointerEvent): SurfacePointer => {
       const box = target.getBoundingClientRect();
       const point = { x: event.clientX - box.left, y: event.clientY - box.top };
-      return { point, at: this.unproject(point) };
+      return {
+        point,
+        at: this.unproject(point),
+        touch: event.pointerType === "touch",
+      };
     };
     const cancel = () => {
       if (active === undefined) return;
       active = undefined;
       for (const listener of this.#listeners) listener.strokeCancel?.();
     };
+    let dragging: SurfaceListener | undefined;
+    let dragPointer: number | undefined;
+    const endDrag = (cancelled: boolean) => {
+      const listener = dragging;
+      dragging = undefined;
+      dragPointer = undefined;
+      if (this.#options.interactive && !this.#freehand) {
+        this.#map.dragPan.enable();
+      }
+      listener?.dragEnd?.(cancelled);
+    };
     target.addEventListener("pointerdown", (event) => {
-      if (!this.#freehand) return;
+      if (!this.#freehand) {
+        if (dragging !== undefined) {
+          // A second finger while dragging a handle: drop the drag.
+          endDrag(true);
+          return;
+        }
+        if (!event.isPrimary || event.button !== 0) return;
+        const at = pointer(event);
+        for (const listener of this.#listeners) {
+          if (listener.dragStart?.(at) === true) {
+            dragging = listener;
+            dragPointer = event.pointerId;
+            this.#map.dragPan.disable();
+            target.setPointerCapture(event.pointerId);
+            return;
+          }
+        }
+        return;
+      }
       if (active !== undefined) {
         // A second finger: this is a pinch, not a line.
         cancel();
@@ -507,16 +570,27 @@ export class MapSurface {
       for (const listener of this.#listeners) listener.strokeStart?.(at);
     });
     target.addEventListener("pointermove", (event) => {
+      if (dragging !== undefined && event.pointerId === dragPointer) {
+        dragging.dragMove?.(pointer(event));
+        return;
+      }
       if (event.pointerId !== active) return;
       const at = pointer(event);
       for (const listener of this.#listeners) listener.strokeMove?.(at);
     });
     target.addEventListener("pointerup", (event) => {
+      if (dragging !== undefined && event.pointerId === dragPointer) {
+        endDrag(false);
+        return;
+      }
       if (event.pointerId !== active) return;
       active = undefined;
       for (const listener of this.#listeners) listener.strokeEnd?.();
     });
     target.addEventListener("pointercancel", (event) => {
+      if (dragging !== undefined && event.pointerId === dragPointer) {
+        endDrag(true);
+      }
       if (event.pointerId === active) cancel();
     });
   }
@@ -571,22 +645,31 @@ export class MapSurface {
    * What is under a screen point, among `targets`. Players come first, then
    * annotations, stations, places and zones.
    */
-  hitAt(point: ScreenPoint, targets: readonly HitTarget[]): MapHit {
-    const radius = 14;
+  hitAt(
+    point: ScreenPoint,
+    targets: readonly HitTarget[],
+    radius = 14,
+  ): MapHit {
     const box: [[number, number], [number, number]] = [
       [point.x - radius, point.y - radius],
       [point.x + radius, point.y + radius],
     ];
     const layersOf: Record<HitTarget, readonly string[]> = {
+      vertex: [EDITOR_HIT_LAYERS.vertex],
+      midpoint: [EDITOR_HIT_LAYERS.midpoint],
       player: [GL.players],
       annotation: ANNOTATION_HIT_LAYERS,
+      editStation: [EDITOR_HIT_LAYERS.station],
       station: [GL.stations],
       poi: [GL.pois],
       zone: [GL.zonesFill],
     };
     const order: readonly HitTarget[] = [
+      "vertex",
+      "midpoint",
       "player",
       "annotation",
+      "editStation",
       "station",
       "poi",
       "zone",
@@ -602,17 +685,29 @@ export class MapSurface {
     if (present.length === 0) return { kind: "none" };
     const features = this.#map.queryRenderedFeatures(box, { layers: present });
     // By target first, then in the order MapLibre found them (topmost first).
-    let best: { kind: HitTarget; id: string; rank: number } | undefined;
+    let best:
+      | { kind: HitTarget; id: string; index: number; rank: number }
+      | undefined;
     for (const f of features) {
       const kind = kindOf.get(f.layer.id);
       if (kind === undefined) continue;
       const rank = order.indexOf(kind);
       if (best === undefined || rank < best.rank) {
-        best = { kind, id: String(f.properties["id"] ?? f.id ?? ""), rank };
+        const handle = kind === "vertex" || kind === "midpoint";
+        best = {
+          kind,
+          id: String(
+            (handle ? f.properties["partId"] : f.properties["id"]) ?? f.id ??
+              "",
+          ),
+          index: Number(f.properties["index"] ?? 0),
+          rank,
+        };
       }
     }
-    return best === undefined
-      ? { kind: "none" }
+    if (best === undefined) return { kind: "none" };
+    return best.kind === "vertex" || best.kind === "midpoint"
+      ? { kind: best.kind, id: best.id, index: best.index }
       : { kind: best.kind, id: best.id };
   }
 
@@ -657,6 +752,7 @@ export class MapSurface {
     }
     if (all) this.#flushOverlays();
     if (all) this.#flushAnnotations();
+    if (all) this.#flushEditor();
     if ((all || this.#playersDirty) && this.#players !== undefined) {
       this.#source(SOURCES.players)?.setData(this.#players.points as never);
       this.#source(SOURCES.halos)?.setData(this.#players.halos as never);
@@ -698,6 +794,21 @@ export class MapSurface {
   setAnnotations(data: AnnotationData): void {
     this.#annotations = data;
     this.#flushAnnotations();
+  }
+
+  #flushEditor(): void {
+    if (this.#destroyed) return;
+    const e = this.#editor;
+    this.#source(SOURCES.edAreas)?.setData(e.areas as never);
+    this.#source(SOURCES.edEdges)?.setData(e.edges as never);
+    this.#source(SOURCES.edHandles)?.setData(e.handles as never);
+    this.#source(SOURCES.edStations)?.setData(e.stations as never);
+  }
+
+  /** The map editor's border, handles and stations (`editorData`). */
+  setEditor(data: EditorData): void {
+    this.#editor = data;
+    this.#flushEditor();
   }
 
   /** The drawing in progress (`draftData`). */
@@ -846,7 +957,7 @@ export class MapSurface {
           target.bounds[3],
         ]],
         {
-          padding: target.padding ?? FIT_PADDING,
+          padding: this.#fitting(padded(target.padding ?? FIT_PADDING)),
           duration,
           bearing: 0,
           maxZoom: 17,
@@ -860,6 +971,24 @@ export class MapSurface {
       ...(target.bearing === undefined ? {} : { bearing: target.bearing }),
       duration,
     });
+  }
+
+  /**
+   * Padding that leaves room to fit something: a sheet taller than the map
+   * leaves a strip at the top, never nothing.
+   */
+  #fitting(p: PaddingSides): PaddingSides {
+    const canvas = this.#map.getCanvas();
+    const room = (size: number, a: number, b: number): number =>
+      a + b <= size - 64 ? 1 : Math.max(0, (size - 64) / (a + b));
+    const v = room(canvas.clientHeight, p.top, p.bottom);
+    const h = room(canvas.clientWidth, p.left, p.right);
+    return {
+      top: p.top * v,
+      bottom: p.bottom * v,
+      left: p.left * h,
+      right: p.right * h,
+    };
   }
 
   zoomBy(delta: number): void {
@@ -942,6 +1071,12 @@ export class MapSurface {
     if (this.#hoverFrame !== undefined) cancelAnimationFrame(this.#hoverFrame);
     this.#map.remove();
   }
+}
+
+function padded(padding: CameraPadding): PaddingSides {
+  return typeof padding === "number"
+    ? { top: padding, bottom: padding, left: padding, right: padding }
+    : padding;
 }
 
 function toError(error: { message: string }): Error {

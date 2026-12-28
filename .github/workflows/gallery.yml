@@ -76,6 +76,11 @@ concurrency:
 # (e2e/map-annotations.interaction.spec.ts) have projects and a job of their
 # own per browser: one map drawn on in software GL and one phone map, plus DOM
 # checks, about 15 seconds of tests on a laptop.
+# The map editor stories (DS-11: shell, border, transit, stations, review)
+# add 26 stories, a few seconds of axe per shard. Their map tests
+# (e2e/map-editor.interaction.spec.ts) have projects and a job of their own
+# per browser: one border drawn, dragged and edited by keyboard in software
+# GL, one phone map, and the panels with MapLibre held back.
 # Chromium screenshots every variant of every story, split in three; WebKit
 # and Firefox take the interaction tests and the core variants.
 # Baselines are committed per browser (apps/gallery/e2e/__screenshots__/
@@ -189,6 +194,16 @@ jobs:
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               --project=webkit-annotations
+          - id: editor-chromium
+            name: map editor chromium
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=chromium-editor
+          - id: editor-webkit
+            name: map editor webkit
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=webkit-editor
           # Visual regression on Chromium.
           - id: visual-1
             name: visual chromium 1/3
