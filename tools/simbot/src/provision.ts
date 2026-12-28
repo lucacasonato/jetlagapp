@@ -40,13 +40,15 @@ export async function provision(options: {
   const manifest = await fsReader("monaco")(
     `${REAL_MAP_PINS.monaco}.manifest.json`,
   );
-  await maps.put(
-    `maps/pm/${mapVersionId}/${map.manifestSha256}.manifest.json`,
-    manifest,
-  );
+  const manifestPath =
+    `maps/pm/${mapVersionId}/${map.manifestSha256}.manifest.json`;
+  await maps.put(manifestPath, manifest);
+  // The basemap too: the clients read it through the map access (SRV-16).
   for (const file of map.manifest.files) {
-    if (file.status !== "present" || file.role === "basemap") continue;
-    await maps.put(file.path, map.files.get(file.path)!);
+    if (file.status !== "present") continue;
+    const bytes = map.files.get(file.path);
+    if (bytes === undefined) continue;
+    await maps.put(file.path, bytes);
   }
   const owner = userIds[0];
   if (owner === undefined) throw new RangeError("no users to provision");
@@ -64,5 +66,10 @@ export async function provision(options: {
     `INSERT OR IGNORE INTO player_map_versions (id, map_id, version, definition_json, status)
      VALUES (?, ?, 1, '{}', 'ready')`,
   ).run(mapVersionId, `map_${mapVersionId}`);
+  // The map access signs links to the files the manifest names.
+  db.prepare(
+    `UPDATE player_map_versions SET manifest_path = ?, manifest_sha256 = ?
+     WHERE id = ?`,
+  ).run(manifestPath, map.manifestSha256, mapVersionId);
   return { mapVersionId };
 }

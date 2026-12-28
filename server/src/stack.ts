@@ -22,7 +22,8 @@ import type { Auth } from "./auth/mod.ts";
 import type { Config } from "./config.ts";
 import type { Storage } from "./db/mod.ts";
 import { createDrivers, type Drivers } from "./drivers/mod.ts";
-import type { BlobStore } from "./drivers/blob.ts";
+import { type BlobStore, canPresign } from "./drivers/blob.ts";
+import { DevPresignedStore } from "./maps/dev-access.ts";
 import { S3BlobStore } from "./drivers/s3-blob.ts";
 import { S3ObjectStorage } from "./drivers/s3.ts";
 import { AnnotationService } from "./annotations/mod.ts";
@@ -160,8 +161,13 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
 
   // Map versions the pipeline published. Railway gives each bucket its own
   // credentials, so the maps bucket has its own variables.
+  // The local stack keeps maps in the file store, which cannot sign links;
+  // the api serves them itself there (`maps/dev-access.ts`).
+  const unsignedMaps = config.appEnv === "local" && !canPresign(drivers.blob)
+    ? new DevPresignedStore(drivers.blob, clock)
+    : drivers.blob;
   const mapsStore = options.mapsStore ??
-    (config.mapsS3 === undefined ? drivers.blob : new S3BlobStore(
+    (config.mapsS3 === undefined ? unsignedMaps : new S3BlobStore(
       new S3ObjectStorage({
         ...config.mapsS3,
         ...(config.s3?.caFile === undefined

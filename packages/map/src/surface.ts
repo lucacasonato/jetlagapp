@@ -48,8 +48,32 @@ export interface CameraState {
   readonly bearing: number;
 }
 
+/**
+ * Space kept free around fitted bounds, in pixels: one number for every side,
+ * or one per side (to keep the area clear of the map's controls).
+ */
+export type CameraPadding =
+  | number
+  | {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+  };
+
+/**
+ * Fitted bounds clear of the map's control column at the end (with room for
+ * a region label at the area's edge) and of the credits at the bottom.
+ */
+export const CONTROLS_CLEAR_PADDING: CameraPadding = {
+  top: 24,
+  right: 128,
+  bottom: 48,
+  left: 24,
+};
+
 export type CameraTarget =
-  | { readonly bounds: Bbox; readonly padding?: number | undefined }
+  | { readonly bounds: Bbox; readonly padding?: CameraPadding | undefined }
   | {
     readonly center: Position;
     readonly zoom?: number | undefined;
@@ -164,6 +188,111 @@ type Pm = typeof import("pmtiles");
 
 let loaded: Promise<{ gl: MapLibre; pm: Pm }> | undefined;
 let protocol: InstanceType<Pm["Protocol"]> | undefined;
+let software: boolean | undefined;
+
+/** A first, one-pixel draw slower than this means the GPU is the CPU. */
+const SLOW_DRAW_MS = 150;
+
+/** Where the answer is kept, so a reload does not ask again. */
+const SLOW_GL_KEY = "jetlag.map.slowGl";
+
+/**
+ * Times the first draw of one pixel with the plainest program. Browsers that
+ * hide the renderer (WebKit names it "Apple GPU" on Linux too) are judged by
+ * it: a GPU takes well under 100 ms, Mesa's llvmpipe about 300 ms as it
+ * compiles the program for the CPU. It is as small as it can be: on a CPU
+ * renderer this is time the page cannot use.
+ */
+function slowDraws(gl: WebGL2RenderingContext): boolean {
+  const start = performance.now();
+  const shader = (type: number, source: string) => {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    return s;
+  };
+  const program = gl.createProgram()!;
+  gl.attachShader(
+    program,
+    shader(
+      gl.VERTEX_SHADER,
+      "#version 300 es\nvoid main(){gl_Position=vec4(0.,0.,0.,1.);gl_PointSize=1.;}",
+    ),
+  );
+  gl.attachShader(
+    program,
+    shader(
+      gl.FRAGMENT_SHADER,
+      "#version 300 es\nprecision mediump float;out vec4 c;void main(){c=vec4(1.);}",
+    ),
+  );
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  gl.viewport(0, 0, 1, 1);
+  gl.drawArrays(gl.POINTS, 0, 1);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  return performance.now() - start > SLOW_DRAW_MS;
+}
+
+/**
+ * WebKit on Linux names every renderer "Apple GPU", which no Linux machine
+ * has, so nothing can be told from it; and Mesa keeps compiled programs on
+ * disk, so a first draw can be quick on the CPU too. There it counts as the
+ * CPU: in practice that is a virtual machine or a test runner, and the map
+ * is still a button press away.
+ */
+function hiddenOnLinux(renderer: string): boolean {
+  // The user agent claims a Mac there too; the platform does not.
+  const platform = navigator.platform;
+  return /apple gpu/i.test(renderer) && /linux/i.test(platform);
+}
+
+function storedAnswer(): boolean | undefined {
+  try {
+    const kept = localStorage.getItem(SLOW_GL_KEY);
+    return kept === null ? undefined : kept === "1";
+  } catch {
+    return undefined;
+  }
+}
+
+function keepAnswer(slow: boolean): void {
+  try {
+    localStorage.setItem(SLOW_GL_KEY, slow ? "1" : "0");
+  } catch {
+    // Not kept: the next page load asks again.
+  }
+}
+
+/**
+ * Whether WebGL runs on the CPU (SwiftShader, llvmpipe and the like): by the
+ * renderer's name where the browser gives it, else by the cost of a first
+ * draw. Asked once per device and kept.
+ */
+export function softwareGl(): boolean {
+  if (software !== undefined) return software;
+  const kept = storedAnswer();
+  software = kept ?? false;
+  if (kept !== undefined) return software;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (gl === null) return software;
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const renderer = String(
+      info === null
+        ? gl.getParameter(gl.RENDERER)
+        : gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+    );
+    software =
+      /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|mesa offscreen/i
+        .test(renderer) || hiddenOnLinux(renderer) || slowDraws(gl);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    keepAnswer(software);
+  } catch {
+    // No answer: draw as on a GPU.
+  }
+  return software;
+}
 
 function libraries(): Promise<{ gl: MapLibre; pm: Pm }> {
   // MapLibre finds its worker next to its own file, which a bundler moves.
@@ -174,6 +303,10 @@ function libraries(): Promise<{ gl: MapLibre; pm: Pm }> {
     import("maplibre-gl/dist/maplibre-gl-worker.mjs?url"),
   ]).then(([gl, pm, worker]) => {
     gl.setWorkerUrl(worker.default);
+    // Each worker parses the whole worker bundle when it starts. A game map
+    // is one city: two are plenty. MapLibre ends them when the last map goes,
+    // so nothing of the map runs on a tab that does not show one.
+    gl.setWorkerCount(2);
     protocol = new pm.Protocol();
     gl.addProtocol("pmtiles", protocol.tile);
     return { gl, pm };
@@ -204,6 +337,7 @@ export class MapSurface {
   #settled = false;
   #flushTimer: ReturnType<typeof setTimeout> | undefined;
   #playersDirty = false;
+  #playersKey = "";
   #destroyed = false;
   #styleReady: Promise<void> = Promise.resolve();
 
@@ -220,6 +354,7 @@ export class MapSurface {
   static async create(options: MapSurfaceOptions): Promise<MapSurface> {
     const { gl, pm } = await libraries();
     registerBasemap(pm, options.basemap);
+    const software = softwareGl();
     const camera = "bounds" in options.camera
       ? {
         bounds: [...options.camera.bounds] as [number, number, number, number],
@@ -243,14 +378,17 @@ export class MapSurface {
       maxZoom: MAX_ZOOM,
       interactive: options.interactive,
       attributionControl: false,
-      canvasContextAttributes: { antialias: true },
+      // Multisampling and label fades cost little on a GPU and a great deal
+      // when WebGL runs on the CPU (no GPU, or one the browser refused).
+      canvasContextAttributes: { antialias: !software },
       maxPitch: 0,
       pitchWithRotate: false,
       dragRotate: false,
       touchPitch: false,
       locale: { "Map.Title": options.labels.map },
-      reduceMotion: options.reducedMotion,
-      fadeDuration: options.reducedMotion ? 0 : 150,
+      // An animated move on the CPU is a run of slow frames: it jumps.
+      reduceMotion: options.reducedMotion || software,
+      fadeDuration: options.reducedMotion || software ? 0 : 150,
     });
     // Two-finger rotation stays (the compass resets it); nothing tilts.
     map.touchZoomRotate.enableRotation();
@@ -598,6 +736,12 @@ export class MapSurface {
 
   /** Players are sent at most twice a second; the last call before a send wins. */
   setPlayers(data: PlayerData): void {
+    // The view sends the players with every tick of the clock. The same data
+    // again (no players, or no age that changed) would only redraw the map,
+    // which on a phone or in software GL is the expensive part.
+    const key = JSON.stringify(data);
+    if (key === this.#playersKey) return;
+    this.#playersKey = key;
     this.#players = data;
     this.#playersDirty = true;
     if (this.#flushTimer !== undefined) return;
@@ -679,7 +823,9 @@ export class MapSurface {
 
   /** Moves the camera. A reduced-motion surface jumps. */
   moveTo(target: CameraTarget, animate = true): void {
-    const duration = animate && !this.#options.reducedMotion ? MOVE_MS : 0;
+    const duration = animate && !this.#options.reducedMotion && !softwareGl()
+      ? MOVE_MS
+      : 0;
     if ("bounds" in target) {
       this.#map.fitBounds(
         [[target.bounds[0], target.bounds[1]], [

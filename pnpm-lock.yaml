@@ -334,9 +334,15 @@ importers:
       '@jetlag/client':
         specifier: workspace:*
         version: link:../../packages/client
+      '@jetlag/geo':
+        specifier: workspace:*
+        version: link:../../packages/geo
       '@jetlag/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@jetlag/map':
+        specifier: workspace:*
+        version: link:../../packages/map
       '@jetlag/rules':
         specifier: workspace:*
         version: link:../../packages/rules
