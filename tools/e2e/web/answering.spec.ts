@@ -1,9 +1,10 @@
 // Answering questions (SCR-11, 03 §5.6, §9.4) against the local stack on the
 // sim clock. A seeker asks from the Questions tab; the hider answers on the
 // question's page: the computed answer, an asserted one, Curse of the
-// Trickster's lie, a photo, the Veto and Randomize cards, and an answer sent
-// without a connection. The seekers' side is checked after each. Copy is
-// draft, so the checks use roles, landmarks and test ids, not wording.
+// Trickster's lie, a photo (as it is, and with details hidden), the Veto and
+// Randomize cards, and an answer sent without a connection. The seekers' side
+// is checked after each. Copy is draft, so the checks use roles, landmarks
+// and test ids, not wording.
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { gameView, sendIntent, sessionOf } from "../src/accounts.ts";
 import { e2eEnv } from "../src/env.ts";
@@ -22,6 +23,7 @@ import {
   showTab,
   storedText,
 } from "../src/game-setup.ts";
+import { drag, pixelsOf, testPicture } from "../src/photo.ts";
 import { hand, showHand, takeDraw } from "./hand-steps.ts";
 
 /** A 1 by 1 picture. The app cuts it to size and hashes what it makes of it. */
@@ -29,6 +31,24 @@ const PICTURE = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
 );
+
+/** Where the redaction spec draws, as shares of the picture. */
+const BOX = { from: [0.55, 0.1], to: [0.92, 0.4] } as const;
+const STROKE: readonly (readonly [number, number])[] = [
+  [0.1, 0.78],
+  [0.2, 0.78],
+  [0.3, 0.78],
+  [0.45, 0.78],
+];
+/** Pixel centres of stripes (8 px wide) as shares of a 1200 by 800 picture. */
+const stripe = (n: number, y: number): [number, number] => [
+  (n * 8 + 4) / 1200,
+  y,
+];
+const STROKE_SAMPLES = [20, 21, 30, 31, 40, 41, 50, 51].map((n) =>
+  stripe(n, 0.78)
+);
+const STRIPE_SAMPLES = [20, 21, 30, 31, 40, 41].map((n) => stripe(n, 0.92));
 
 /** Presses a button that asks twice: the first press asks, the second confirms. */
 async function pressTwice(page: Page, name: RegExp): Promise<void> {
@@ -213,12 +233,16 @@ test.describe("answering questions", () => {
       mimeType: "image/png",
       buffer: PICTURE,
     });
-    await expect(hider.getByTestId("photo-preview")).toBeVisible();
-    const send = capture.getByRole("button", { name: /^send photo$/i });
+    // The picture opens in the redactor. Send waits for the rule's tick, and
+    // with nothing hidden it sends the picture as it is.
+    const editor = hider.getByTestId("photo-redactor");
+    await expect(editor).toHaveAttribute("data-ready", "true");
+    const send = editor.getByRole("button", { name: /^send photo/i });
     await expect(send).toBeDisabled();
-    await hider.getByTestId("photo-sheet").getByRole("checkbox").check();
+    await editor.getByRole("checkbox").check();
     await expect(send).toBeEnabled();
     await send.click();
+    await expect(editor).toHaveCount(0);
 
     // The answer counts once the intent is in. The hider sees the picture go
     // up, and the seekers see it arrive.
@@ -263,7 +287,119 @@ test.describe("answering questions", () => {
     ).rejects.toThrow();
   });
 
+  test("a photo answer with details hidden: the marks are in the uploaded pixels", async ({ browser }) => {
+    const { game, hider, seeker } = await playUntilSeeking(browser, {
+      position: SEEKERS,
+      hiderPosition: HIDER,
+    });
+    await askAndOpen(seeker, hider, "photo");
+    await openQuestionPage(seeker);
+
+    await hider.getByTestId("photo-capture").locator("input[type=file]")
+      .first().setInputFiles({
+        name: "sign.png",
+        mimeType: "image/png",
+        buffer: await testPicture(hider),
+      });
+    const editor = hider.getByTestId("photo-redactor");
+    await expect(editor).toHaveAttribute("data-ready", "true");
+    // The reminder shows the first time in the run.
+    const reminder = editor.getByTestId("redact-reminder");
+    await expect(reminder).toBeVisible();
+
+    // A box over the sign, and the pixelate brush across the stripes. The
+    // reminder stays while drawing, so the picture does not move under the
+    // mouse.
+    const picture = editor.getByRole("img");
+    await editor.getByRole("button", { name: /^box$/i }).click();
+    await expect(editor.getByRole("button", { name: /^box$/i }))
+      .toHaveAttribute("aria-pressed", "true");
+    await drag(hider, picture, [BOX.from, BOX.to]);
+    await expect(editor).toHaveAttribute("data-marks", "1");
+    await editor.getByRole("button", { name: /^pixelate$/i }).click();
+    await drag(hider, picture, STROKE);
+    await expect(editor).toHaveAttribute("data-marks", "2");
+    // Undo takes back the stroke; it is drawn again.
+    await editor.getByRole("button", { name: /^undo$/i }).click();
+    await expect(editor).toHaveAttribute("data-marks", "1");
+    await drag(hider, picture, STROKE);
+    await expect(editor).toHaveAttribute("data-marks", "2");
+    // Dismissed, it goes; the marks stay where they were drawn.
+    await reminder.getByRole("button", { name: /dismiss/i }).click();
+
+    await expect(reminder).toHaveCount(0);
+
+    await editor.getByRole("checkbox").check();
+    await editor.getByRole("button", { name: /^send photo$/i }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(hider.getByTestId("answer-receipt")).toBeVisible();
+
+    // The file the hider's device uploaded, as its owner reads it back: the
+    // sign is black, the stripes under the stroke are one colour per cell,
+    // the rest is as it was, and nothing but the picture is in the file.
+    await expect(seeker.getByTestId("photo-answer")).toBeVisible();
+    const env = e2eEnv();
+    const seekerSession = await sessionOf(
+      seeker.context(),
+      env,
+      game.seeker.email,
+    );
+    const hiderSession = await sessionOf(
+      hider.context(),
+      env,
+      game.hider.email,
+    );
+    const answered = (await gameView(seekerSession, game.gameId)).streams
+      .flatMap((s) => s.items).find((item) => item.type === "QuestionAnswered");
+    const mediaId = (answered?.data["answer"] as { mediaIds: string[] })
+      .mediaIds[0]!;
+    let url: string | undefined;
+    await expect(async () => {
+      const view = await hiderSession.call<
+        { download: { url: string } | null }
+      >(
+        "GET",
+        `/v1/media/${mediaId}`,
+      );
+      url = view.download?.url;
+      expect(url).toBeDefined();
+    }).toPass({ timeout: 30_000 });
+    const file = await hider.context().request.get(url!);
+    expect(file.ok()).toBe(true);
+
+    const bytes = await file.body();
+    expect(bytes.includes("Exif")).toBe(false);
+    expect(bytes.includes("GPS")).toBe(false);
+    const read = await pixelsOf(seeker, bytes, [
+      // Inside the box.
+      [0.7, 0.24],
+      [0.62, 0.18],
+      [0.86, 0.32],
+      // Sky, outside every mark.
+      [0.2, 0.15],
+      // Along the stroke: neighbouring stripes, 8 px apart.
+      ...STROKE_SAMPLES,
+      // Stripes below the stroke, untouched.
+      ...STRIPE_SAMPLES,
+    ]);
+    const [box1, box2, box3, sky, ...rest] = read;
+    for (const [r, g, b] of [box1!, box2!, box3!]) {
+      expect(Math.max(r, g, b)).toBeLessThan(40);
+    }
+    expect(sky![2]).toBeGreaterThan(180);
+    const stroke = rest.slice(0, STROKE_SAMPLES.length).map((p) => p[0]);
+    const stripes = rest.slice(STROKE_SAMPLES.length).map((p) => p[0]);
+    // Stripes alternate black and white; the stroke made them grey.
+    expect(Math.max(...stripes)).toBeGreaterThan(200);
+    expect(Math.min(...stripes)).toBeLessThan(50);
+    expect(
+      stroke.every((value) => value > 70 && value < 190),
+      `stroke samples ${JSON.stringify(stroke)}`,
+    ).toBe(true);
+  });
+
   /** A table whose hider holds one card of `card`, earned by one answer. */
+
   async function tableWith(browser: Browser, card: "veto" | "randomize") {
     const table = await playUntilSeeking(browser, {
       position: SEEKERS,

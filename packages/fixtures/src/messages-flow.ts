@@ -51,6 +51,18 @@ export const flowMessages = {
     captionWithheld: ref("fixture.flow.mediaCaptionWithheld"),
     open: ref("fixture.flow.openMedia"),
   },
+  redact: {
+    alt: ref("fixture.flow.redactAlt"),
+    reminderTitle: ref("fixture.flow.redactReminderTitle"),
+    reminderBody: ref("fixture.flow.redactReminderBody"),
+    confirm: ref("fixture.flow.redactConfirm"),
+    rule: ref("fixture.flow.redactRule"),
+    send: ref("fixture.flow.redactSend"),
+    skip: ref("fixture.flow.redactSkip"),
+    done: ref("fixture.flow.redactDone"),
+    open: ref("fixture.flow.redactOpen"),
+    hint: ref("fixture.flow.redactHint"),
+  },
 } as const;
 
 /** "The radius is {radius}." with a rules value, shown in the game's units. */

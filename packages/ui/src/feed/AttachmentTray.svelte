@@ -3,7 +3,9 @@
   videos and a location, each with a way to remove it and, while its upload
   runs, its progress. The upload starts when the file is attached, so by the
   time the message is sent most of it has arrived (03 §9.6). A failed upload
-  has a retry.
+  has a retry. A picture marked `redactable` has a small "Hide details" chip
+  in its bottom corner, which calls `onRedact`; with `redacted` it reads
+  "Hidden".
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
@@ -17,9 +19,11 @@
     items: readonly AttachmentItem[];
     onRemove?: ((id: string) => void) | undefined;
     onRetry?: ((id: string) => void) | undefined;
+    /** Opens the redactor on a picture. */
+    onRedact?: ((id: string) => void) | undefined;
   }
 
-  const { items, onRemove, onRetry }: Props = $props();
+  const { items, onRemove, onRetry, onRedact }: Props = $props();
 
   const messages = getMessagesContext();
 </script>
@@ -37,7 +41,28 @@
               <Text msg={item.name} role="caption" tone="secondary" maxLines={1} />
             </span>
           {/if}
-          {#if item.upload !== undefined && item.upload.state !== "ready"}
+          {#if item.redactable === true && onRedact !== undefined}
+            <span class="redact" data-redacted={item.redacted === true || undefined}>
+              <Pressable
+                label={{
+                  key: item.redacted === true ? "feed.attachments.redactedLabel" : "feed.attachments.redactLabel",
+                  params: { name: messages.resolve(item.name) },
+                }}
+                radius="pill"
+                hitSlop="outset"
+                onPress={() => onRedact(item.id)}
+              >
+                <span class="redact-face">
+                  {#if item.redacted === true}
+                    <Icon name="ui.check" size="sm" />
+                    <span aria-hidden="true"><Text msg={{ key: "feed.attachments.redacted" }} role="caption" tone="inherit" maxLines={1} /></span>
+                  {:else}
+                    <Icon name="ui.eyeOff" size="sm" />
+                  {/if}
+                </span>
+              </Pressable>
+            </span>
+          {:else if item.upload !== undefined && item.upload.state !== "ready"}
             <span class="progress">
               <UploadProgress upload={item.upload} variant="ring" onRetry={onRetry === undefined ? undefined : () => onRetry(item.id)} />
             </span>
@@ -111,7 +136,37 @@
     box-sizing: border-box;
   }
 
+  /* A small chip in the bottom corner: optional, so the picture stays
+     recognisable. Its target reaches past it. Once something is hidden it
+     says so. */
+  .redact {
+    position: absolute;
+    inset-inline-start: var(--wp-space-100);
+    inset-block-end: var(--wp-space-100);
+    display: flex;
+  }
+
+  .redact-face {
+    display: flex;
+    align-items: center;
+    gap: var(--wp-space-050);
+    min-inline-size: calc(var(--wp-size-icon-sm) + var(--wp-space-100) * 2);
+    block-size: calc(var(--wp-size-icon-sm) + var(--wp-space-100) * 2);
+    padding-inline: var(--wp-space-100);
+    box-sizing: border-box;
+    border-radius: var(--wp-radius-pill);
+    background: color-mix(in srgb, var(--wp-ref-black) 62%, transparent);
+    color: var(--wp-ref-white);
+  }
+
+  .redact[data-redacted] .redact-face {
+    padding-inline-end: var(--wp-space-200);
+  }
+
+
+
   .progress {
+
     position: absolute;
     inset: 0;
     display: flex;

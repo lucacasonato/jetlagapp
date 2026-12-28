@@ -97,6 +97,21 @@
   {/snippet}
 </Story>
 
+<!-- A hider's pictures for a channel seekers read: a small "Hide details" chip, and "Hidden" once something is hidden. -->
+<Story name="HideDetails">
+  {#snippet template()}
+    {@const pictures = storyMedia(2)}
+    <AttachmentTray
+      items={[
+        { id: "a", kind: "image", src: pictures[0]!.src, name: feedMessages.name.photo, redactable: true },
+        { id: "b", kind: "image", src: pictures[1]!.src, name: feedMessages.name.photo, redactable: true, redacted: true },
+      ]}
+      onRemove={none}
+      onRedact={none}
+    />
+  {/snippet}
+</Story>
+
 <Story name="UploadStates">
   {#snippet template()}
     <Stack gap="300">

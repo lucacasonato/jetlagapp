@@ -12,6 +12,7 @@ import type { FeedController } from "./controllers/feed.ts";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
 import { HandUi, type HandUiState } from "./hand-ui.ts";
 import type { PhotoUploads } from "./controllers/photo-uploads.ts";
+import type { RedactReminder } from "./controllers/redact.ts";
 
 export class GameRuntime {
   readonly controller: GameController;
@@ -21,6 +22,8 @@ export class GameRuntime {
   readonly feed: FeedController;
   /** The uploads of photo answers: they go on when the page is left. */
   readonly photos: PhotoUploads;
+  /** Whether the redactor's reminder was shown in a run, for every screen. */
+  readonly reminder: RedactReminder;
   readonly #follow: () => void;
   readonly #followUi: () => void;
 
@@ -28,10 +31,13 @@ export class GameRuntime {
     controller: GameController,
     feed: FeedController,
     photos: PhotoUploads,
+    reminder: RedactReminder,
   ) {
     this.controller = controller;
     this.feed = feed;
     this.photos = photos;
+    this.reminder = reminder;
+
     this.#follow = createSubscriber((update) => controller.onChange(update));
     this.#followUi = createSubscriber((update) => this.handUi.onChange(update));
   }
