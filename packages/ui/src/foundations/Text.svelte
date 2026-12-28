@@ -99,6 +99,8 @@
       <strong>{@render nodes(node.children)}</strong>
     {:else if node.name === "i"}
       <em>{@render nodes(node.children)}</em>
+    {:else if node.name === "nowrap"}
+      <span class="nowrap">{@render nodes(node.children)}</span>
     {:else}
       {@render nodes(node.children)}
     {/if}
@@ -430,4 +432,13 @@
   }
 
 
+
+  /* Kept on one line when it fits (an email address, a station name); an
+     inline-block moves to the next line whole, and only something longer
+     than a full line breaks inside. */
+  .nowrap {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
 </style>

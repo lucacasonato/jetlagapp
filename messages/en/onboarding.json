@@ -1,6 +1,6 @@
 {
   "onboarding.otp.title": "Check your email",
-  "onboarding.otp.instruction": "We sent a {$length :integer}-digit code to {#b}{$email}{/b}.",
+  "onboarding.otp.instruction": "We sent a {$length :integer}-digit code to {#b}{#nowrap}{$email}{/nowrap}{/b}.",
   "onboarding.otp.label": "Code from the email",
   "onboarding.otp.resend": "Send a new code",
   "onboarding.otp.resendIn": "Send a new code in {$time}",
