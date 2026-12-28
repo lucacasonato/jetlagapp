@@ -132,6 +132,8 @@ export interface SignInDeps {
   /** Server time, for the resend cooldown. */
   now: () => Temporal.Instant;
   locale: string;
+  /** Told after each sign-in, once the session is kept: the other tabs. */
+  signedIn?: (arrival: Arrival) => void;
 }
 
 /** A plausible address. The api checks it properly. */
@@ -483,14 +485,13 @@ export class SignInFlow {
     this.#write(DEVICE_KEY, signedIn.deviceId);
     if (signedIn.isNewUser) this.#write(ONBOARDING_KEY, "profile");
     this.forgetPending();
-    return {
-      kind: "signedIn",
-      arrival: {
-        method,
-        isNewUser: signedIn.isNewUser,
-        hasPasskey: signedIn.hasPasskey,
-      },
+    const arrival: Arrival = {
+      method,
+      isNewUser: signedIn.isNewUser,
+      hasPasskey: signedIn.hasPasskey,
     };
+    this.#d.signedIn?.(arrival);
+    return { kind: "signedIn", arrival };
   }
 
   /** `{ deviceId }` of an earlier sign-in on this install, or nothing. */

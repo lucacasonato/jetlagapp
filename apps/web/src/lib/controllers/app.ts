@@ -46,6 +46,7 @@ import { reportProbe } from "./probe.ts";
 import { restoreSession, tokenStoreFor } from "./session.ts";
 import { SignInFlow } from "./sign-in.ts";
 import { socialFor, webSocial } from "./social.ts";
+import { quietChannel, tabChannel, TabSync } from "./tab-sync.ts";
 import { browserEnv, webBackend } from "./web-permissions.ts";
 import {
   clientHeader,
@@ -90,6 +91,8 @@ export interface App {
   readonly appearance: AppearanceSetting;
   /** Email code, passkeys, Apple and Google (SCR-01). */
   readonly signIn: SignInFlow;
+  /** Sign-ins and sign-outs of the other tabs of this browser (web only). */
+  readonly tabs: TabSync;
   /** The permission primers: `primers.ask("notifications")` (03 §3.4). */
   readonly primers: Primers;
   /** The WebSocket client. It connects when a game subscribes. */
@@ -235,6 +238,18 @@ async function build(): Promise<App> {
     if (state.kind === "signed_out") account.clear();
     void unlocks.session(state);
   });
+  // One web view in the shells: there are no other tabs to tell.
+  const tabs = new TabSync({
+    channel: native ? quietChannel : tabChannel({
+      broadcast: typeof BroadcastChannel === "function"
+        ? (name) => new BroadcastChannel(name)
+        : undefined,
+      storage: local,
+      window,
+    }),
+    auth: http.auth,
+    leave: (path) => location.assign(path),
+  });
   const signIn = new SignInFlow({
     api: http.api,
     prove: powProver(createWorkerPowSolver()),
@@ -255,6 +270,7 @@ async function build(): Promise<App> {
     store: local,
     now: () => http.serverClock.now(),
     locale,
+    signedIn: (arrival) => tabs.signedIn(arrival),
   });
   // TODO(NAT-06): in the shells the permission status and prompts come from the
   // bridge (`location.permissionStatus`, `push.permissionStatus`).
@@ -341,6 +357,7 @@ async function build(): Promise<App> {
     unlocks,
     appearance: new AppearanceSetting(local),
     signIn,
+    tabs,
     primers,
     realtime: realtimeClient,
     connectionExpected: () => expectation.expected(),

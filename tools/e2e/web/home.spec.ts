@@ -309,6 +309,26 @@ test.describe("profile", () => {
     await page.goto(`${env.webUrl}/profile`);
     await expect(page).toHaveURL(/\/welcome$/);
   });
+
+  test("signing out in one tab takes the other tabs to Welcome", async ({ page, context }) => {
+    await account(context);
+    await page.goto(`${env.webUrl}/`);
+    await expect(page.getByRole("navigation")).toBeVisible();
+    const other = await context.newPage();
+    await other.goto(`${env.webUrl}/profile`);
+    await expect(other.getByTestId("profile-home")).toBeVisible();
+
+    await other.getByTestId("sign-out").getByRole("button", {
+      name: "Sign out",
+    }).click();
+    await other.getByRole("dialog").getByRole("button", { name: "Sign out" })
+      .click();
+    await expect(other).toHaveURL(/\/welcome$/);
+    // The first tab was not touched.
+    await expect(page).toHaveURL(/\/welcome$/);
+    await page.goto(`${env.webUrl}/profile`);
+    await expect(page).toHaveURL(/\/welcome$/);
+  });
 });
 
 test.describe("rules", () => {
