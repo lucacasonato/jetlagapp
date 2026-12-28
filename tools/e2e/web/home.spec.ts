@@ -159,6 +159,9 @@ test.describe("games", () => {
     await expect(page).toHaveURL(new RegExp(`/rooms/${lobbyId}$`));
     await page.goBack();
 
+    // The screen loads again, and the card grows when the game's state lands
+    // above its button: press it once the card says what the viewer is doing.
+    await expect(live).toContainText(/You are (hiding|seeking)/);
     await live.getByRole("button", { name: "Return to game" }).click();
     await expect(page).toHaveURL(new RegExp(`/games/${game.gameId}$`));
     await context.close();
