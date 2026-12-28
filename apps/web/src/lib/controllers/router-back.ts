@@ -21,6 +21,11 @@ export interface RouterBackDeps {
   replace(path: string): void;
   /** The back chain of `@jetlag/ui`. */
   handleBack(): BackResult;
+  /**
+   * The iOS shell's native stack pops instead. `true` when it took
+   * the pop; the router follows when the shell says it is done.
+   */
+  nativePop?(): boolean;
 }
 
 export class RouterBack {
@@ -86,11 +91,17 @@ export class RouterBack {
       this.#popped = true;
       return;
     }
+    if (this.#deps.nativePop?.() === true) return;
     if (this.#depth > 0) {
       this.#own = true;
       this.#deps.back();
     } else if (fallback !== undefined) {
       this.#deps.replace(fallback);
     }
+  }
+
+  /** The next popstate is the native stack's own. */
+  skipNext(): void {
+    this.#own = true;
   }
 }

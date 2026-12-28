@@ -17,13 +17,19 @@ class JetlagViewController: CAPBridgeViewController {
         // Offline map packs (05 §4.6.6) have a scheme of their own: WebKit allows
         // one handler per scheme and Capacitor holds the one for `capacitor`.
         configuration.setURLSchemeHandler(PackSchemeHandler(), forURLScheme: PackSchemeHandler.scheme)
-        // The tab bar's inset reaches the page before its first layout (04 §3.5).
-        insetStore.install(in: configuration.userContentController)
-        configuration.userContentController.addUserScript(KeyboardInset.userScript)
+        // The user scripts go in `capacitorDidLoad`: Capacitor replaces this
+        // configuration's content controller with its own after this returns.
         return configuration
     }
 
     override func capacitorDidLoad() {
+        // The tab bar's and the keyboard's insets reach the page before its
+        // first layout (04 §3.5), through the controller the web view really
+        // uses. Before the first page load, which `viewDidLoad` starts.
+        if let controller = webView?.configuration.userContentController {
+            insetStore.install(in: controller)
+            controller.addUserScript(KeyboardInset.userScript)
+        }
         // The plugin finds `chrome` through the bridge's view controller.
         bridge?.registerPluginInstance(JetlagBridgePlugin())
         bridge?.registerPluginInstance(JetlagPushPlugin())
@@ -39,7 +45,19 @@ class JetlagViewController: CAPBridgeViewController {
             webView.isOpaque = false
             webView.backgroundColor = .appBackground
             webView.scrollView.backgroundColor = .appBackground
+            FormAccessoryBar.hide(in: webView)
         }
+        #if DEBUG
+        // UI tests: `-uiTestStartPath /rules/hiding` opens the app at a nested
+        // route, as a deep link at launch would.
+        if let path = UserDefaults.standard.string(forKey: "uiTestStartPath"),
+            let base = bridge?.config.serverURL,
+            let url = URL(string: path, relativeTo: base)
+        {
+            // After Capacitor's own first load, which `viewDidLoad` starts.
+            DispatchQueue.main.async { [weak self] in self?.webView?.load(URLRequest(url: url)) }
+        }
+        #endif
     }
 }
 
@@ -66,5 +84,36 @@ final class ScrollLock {
         let inset = scrollView.adjustedContentInset
         let rest = CGPoint(x: -inset.left, y: -inset.top)
         if scrollView.contentOffset != rest { scrollView.contentOffset = rest }
+    }
+}
+
+/// WebKit's bar above the keyboard (previous, next, Done) is not drawn: a
+/// field sits right on the keyboard, as in a native app. Its jobs are done
+/// elsewhere: a tap outside the field, the field's own action (Send) or the
+/// return key ends editing. The web view's content view answers no accessory
+/// view; there is no public switch for it.
+enum FormAccessoryBar {
+    @MainActor
+    static func hide(in webView: WKWebView) {
+        guard let content = webView.scrollView.subviews.first(where: {
+            String(describing: type(of: $0)).hasPrefix("WKContent")
+        }) else { return }
+        let base: AnyClass = type(of: content)
+        let name = "\(NSStringFromClass(base))_JetlagNoAccessory"
+        let subclass: AnyClass
+        if let existing = NSClassFromString(name) {
+            subclass = existing
+        } else {
+            guard let made = objc_allocateClassPair(base, name, 0),
+                  let method = class_getInstanceMethod(UIResponder.self, #selector(getter: UIResponder.inputAccessoryView))
+            else { return }
+            let none: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+            class_addMethod(
+                made, #selector(getter: UIResponder.inputAccessoryView),
+                imp_implementationWithBlock(none), method_getTypeEncoding(method))
+            objc_registerClassPair(made)
+            subclass = made
+        }
+        object_setClass(content, subclass)
     }
 }

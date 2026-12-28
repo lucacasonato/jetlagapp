@@ -649,6 +649,48 @@ export const BackProgress = named(
 );
 export type BackProgress = z.infer<typeof BackProgress>;
 
+// The native navigation stack (iOS): a `UINavigationController` owns the
+// screens and the one web view moves to the one on top (05 §1.4).
+export const NavStackBarItem = named(
+  "NavStackBarItem",
+  z.object({
+    id: z.string(),
+    icon: z.string().meta({ description: "Icon id or SF Symbol." }),
+    label: z.string().meta({ description: "The accessibility label." }),
+  }),
+);
+export type NavStackBarItem = z.infer<typeof NavStackBarItem>;
+
+export const NavStackEntry = named(
+  "NavStackEntry",
+  z.object({
+    route: z.string().meta({ description: "The path, with query." }),
+    title: z.string(),
+    barHidden: z.boolean().meta({
+      description: "The screen draws its own bar (a large title), or none.",
+    }),
+    trailing: z.array(NavStackBarItem).meta({
+      description: "Buttons at the end of the bar. `barItem` reports a tap.",
+    }),
+  }),
+);
+export type NavStackEntry = z.infer<typeof NavStackEntry>;
+
+export const NavStackPop = named(
+  "NavStackPop",
+  z.object({
+    route: z.string().meta({ description: "The route now on top." }),
+    count: nonNegInt.meta({ description: "How many screens went away." }),
+  }),
+);
+export type NavStackPop = z.infer<typeof NavStackPop>;
+
+export const NavStackBarItemTap = named(
+  "NavStackBarItemTap",
+  z.object({ id: z.string() }),
+);
+export type NavStackBarItemTap = z.infer<typeof NavStackBarItemTap>;
+
 export const NativeAction = named(
   "NativeAction",
   z.object({

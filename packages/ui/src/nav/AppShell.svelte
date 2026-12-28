@@ -101,6 +101,7 @@
   data-window={size}
   data-variant={variant}
   data-chrome={chrome}
+  data-bottom-bar={bottomBar || undefined}
 >
   {#if sideNav}
     <Sidebar
@@ -188,5 +189,24 @@
   .strip,
   .return {
     flex: none;
+  }
+
+  /* The strip is the top of the screen: it takes the top inset (its first
+     element pads for it and draws under the status bar), and the screens
+     below it do not pad for it again. An empty strip leaves it to them. */
+  .strip:not(:empty) {
+    --wp-strip-inset-top: var(--wp-inset-top, env(safe-area-inset-top, 0px));
+  }
+
+  .strip:not(:empty) + .panes {
+    --wp-inset-top: 0px;
+  }
+
+  /* A tab bar below the screens takes the bottom inset (the home
+     indicator): actions pinned to a screen's bottom do not pad for it again.
+     `--wp-safe-bottom` is what they pad by; without a tab bar it is unset and
+     they fall back to the inset. */
+  .shell[data-bottom-bar] .panes {
+    --wp-safe-bottom: 0px;
   }
 </style>

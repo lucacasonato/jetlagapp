@@ -105,6 +105,9 @@
   .banner {
     box-sizing: border-box;
     padding: var(--wp-space-300) var(--wp-space-400);
+    /* At the top of the screen (AppShell's strip) the colour runs under the
+       status bar and the text starts below it. */
+    padding-block-start: calc(var(--wp-space-300) + var(--wp-strip-inset-top, 0px));
     background: var(--wp-sys-role-neutral-solid);
     color: var(--wp-sys-role-neutral-on-solid);
     border-block-end: var(--wp-border-frame-chip) solid transparent;
@@ -123,6 +126,7 @@
 
   .banner[data-compact] {
     padding-block: var(--wp-space-200);
+    padding-block-start: calc(var(--wp-space-200) + var(--wp-strip-inset-top, 0px));
   }
 
   .inner {

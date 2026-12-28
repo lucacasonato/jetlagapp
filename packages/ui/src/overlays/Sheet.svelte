@@ -101,8 +101,13 @@
   let headerEl = $state<HTMLElement>();
   let inner = $state<HTMLElement>();
   let bodyEl = $state<HTMLElement>();
+  let roomEl = $state<HTMLElement>();
+  /** Measured where it shows; then, a frame later, free to animate. */
+  let placed = $state(false);
+  let settled = $state(false);
   /** The body scrolls, so it takes focus: keyboard users can scroll it. */
   let scrollable = $state(false);
+  const scrolls = $derived(scrollable || !placed);
   let measures = $state<Measures>({ available: 0, header: 0, content: 0 });
   let wide = $state(false);
 
@@ -111,7 +116,7 @@
 
   $effect(() => {
     if (
-      !frame || !headerEl || !inner || !bodyEl
+      !frame || !headerEl || !inner || !bodyEl || !roomEl
     ) {
       return;
     }
@@ -119,6 +124,7 @@
     const head = headerEl;
     const content = inner;
     const scroller = bodyEl;
+    const room = roomEl;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) ||
       16;
     const update = () => {
@@ -128,15 +134,28 @@
         content: head.offsetHeight + content.offsetHeight,
       };
       wide = area.clientWidth / rem >= SIDE_PANEL_REM;
-      scrollable = content.offsetHeight > scroller.clientHeight;
+      scrollable = content.offsetHeight + room.offsetHeight > scroller.clientHeight;
     };
     update();
-    const observer = new ResizeObserver(update);
+    // The observer reports after layout, so from the layer's place in the
+    // app root (the first `update` can run before it has moved there). The
+    // panel shows from then on, and moves with transitions a frame later.
+    let frameId = 0;
+    const observer = new ResizeObserver(() => {
+      update();
+      if (!placed) {
+        placed = true;
+        frameId = requestAnimationFrame(() => (settled = true));
+      }
+    });
     observer.observe(area);
     observer.observe(head);
     observer.observe(content);
     observer.observe(scroller);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frameId);
+    };
   });
 
   const heights = $derived(detentHeights(detentList, measures));
@@ -171,7 +190,9 @@
     if (!open || !docked || !frame) return;
     // A persistent panel is drawn over its positioned parent, a modal one
     // over the app root.
-    const host = persistent ? frame.offsetParent : findHost(frame);
+    // (`frame` is the measured area inside the frame: go up one.)
+    const outer = frame.parentElement ?? frame;
+    const host = persistent ? outer.offsetParent : findHost(outer);
     if (host === null) return;
     return reserveSidePanel(host, collapsed ? "collapsed" : "open");
   });
@@ -348,6 +369,8 @@
     data-layout={side ? "side" : "bottom"}
     data-docked={docked || undefined}
     data-detent={at}
+    data-placed={placed || undefined}
+    data-settled={settled || undefined}
     data-state={closing ? "closing" : "open"}
     data-dragging={live === undefined ? undefined : ""}
     data-persistent={persistent || undefined}
@@ -398,17 +421,22 @@
       </div>
       {@render header?.()}
     </div>
-    <!-- A body that scrolls takes focus, so the keyboard can scroll it. -->
+    <!-- A body that scrolls takes focus, so the keyboard can scroll it. Until
+      it is measured where it shows, whether it scrolls is not known: it
+      counts as scrolling, so it is never a scroll region out of reach. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       class="body"
       bind:this={bodyEl}
       inert={peeked || undefined}
-      role={scrollable ? "group" : undefined}
-      aria-labelledby={scrollable ? titleId : undefined}
-      tabindex={scrollable ? 0 : undefined}
+      role={scrolls ? "group" : undefined}
+      aria-labelledby={scrolls ? titleId : undefined}
+      tabindex={scrolls ? 0 : undefined}
     >
       <div class="inner" bind:this={inner}>{@render children()}</div>
+      <!-- The room under a floating tab bar: scrolled to the end, the last
+        content rests above the bar; before that it passes under it. -->
+      <div class="room" bind:this={roomEl} aria-hidden="true"></div>
     </div>
   </section>
   {#if collapsed}
@@ -433,7 +461,8 @@
 
 {#if persistent}
   {#if open}
-    <div class="frame" bind:this={frame} data-persistent>
+    <div class="frame" data-persistent>
+      <div class="area" bind:this={frame} aria-hidden="true"></div>
       {@render panel(false)}
     </div>
   {/if}
@@ -449,11 +478,11 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
         class="frame"
-        bind:this={frame}
         data-scrim={modalNow || undefined}
         data-state={state.closing ? "closing" : "open"}
         onclick={(event) => event.target === event.currentTarget && dismiss()}
       >
+        <div class="area" bind:this={frame} aria-hidden="true"></div>
         {@render panel(state.closing)}
       </div>
     {/snippet}
@@ -462,9 +491,23 @@
 
 <style>
   .frame {
+    /* The highest a bottom sheet reaches: a gap below the top inset (the
+       status bar), never into it. */
+    --sheet-top: calc(var(--wp-inset-top, env(safe-area-inset-top, 0px)) + var(--wp-space-300));
     position: absolute;
     inset: 0;
     overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* What the detents share out: the frame between that top and a floating
+     tab bar's room (the panel adds the room back below its detent). */
+  .area {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: var(--sheet-top);
+    inset-block-end: var(--wp-inset-bottom, 0px);
+    visibility: hidden;
     pointer-events: none;
   }
 
@@ -485,8 +528,12 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    block-size: var(--wp-sheet-height, auto);
-    max-block-size: 100%;
+    /* A tab bar the shell floats over the page (it sets `--wp-inset-bottom`
+       to the bar's room, else it is unset): the surface runs on behind it to
+       the bottom edge, and the detent's height is measured above it. Without
+       a detent height the sum is invalid and the panel sizes to its content. */
+    block-size: calc(var(--wp-sheet-height) + var(--wp-inset-bottom, 0px));
+    max-block-size: calc(100% - var(--sheet-top));
     overflow: hidden;
     border-start-start-radius: var(--wp-radius-xl);
     border-start-end-radius: var(--wp-radius-xl);
@@ -501,6 +548,20 @@
 
   .panel[data-persistent] {
     animation: none;
+  }
+
+  /* Until it is measured where it shows, the detents have no true height:
+     the panel waits, unseen and with its entrance held at the start, so it
+     first shows sliding in from the bottom edge at its height, not as a
+     sliver or in the middle of the page and then jumping. */
+  .panel:not([data-placed]) {
+    /* Not `visibility`: focus still moves into it as it opens. */
+    opacity: 0;
+    animation-play-state: paused;
+  }
+
+  .panel:not([data-settled]) {
+    transition: none;
   }
 
   .panel[data-state="closing"] {
@@ -521,6 +582,7 @@
     inset-inline-end: 0;
     inset-block: 0;
     block-size: 100%;
+    max-block-size: 100%;
     inline-size: min(26rem, 100%);
     border-radius: 0;
     border-start-start-radius: var(--wp-radius-xl);
@@ -699,6 +761,10 @@
   .inner {
     padding-inline: var(--wp-space-400);
     padding-block-end: var(--wp-space-600);
+  }
+
+  .room {
+    block-size: var(--wp-inset-bottom, 0px);
   }
 
   @keyframes scrim-in {

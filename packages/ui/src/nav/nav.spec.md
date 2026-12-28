@@ -119,6 +119,32 @@ history: show the ghost below).
   8 px slide, modal and sheet from the bottom. The router owns other pop
   transitions (View Transitions API); the screen only animates gestures.
 
+## Native stack (iOS shell)
+
+When the shell reports `navstack.v1`, a `UINavigationController` owns the
+screens and the one web view moves to the screen on top
+(`apps/web/src/lib/controllers/native-stack.ts`,
+`apps/ios/App/App/Nav/NativeStack.swift`). `setNativeStack(true)` makes every
+`StackScreen` leave the bar, the swipe, the entrance and the ghost to the shell.
+A root screen with a large title keeps its own bar: it collapses as the body
+scrolls, which the native one cannot follow. The bar's title and trailing
+actions go to the native bar.
+
+- A push covers the screen with a still, renders the new route under it, then
+  slides a native screen in with the web view. `focus()` calls are held
+  meanwhile (`FocusGate`) and made once the web view is on the new screen, so
+  the keyboard comes with it.
+- A native pop (back button, edge swipe) is followed by the router going back in
+  history; the still stays until the route is drawn. The keyboard leaves with
+  the screen; the page's keyboard inset is held until the pop ends.
+- A root screen (each tab's first screen) resets the stack. A deep link opens
+  with its parents (screens.ts) below it, each drawn once for its still.
+- `StackScreen` wants back only with `backBehaviour="confirm"`. While
+  `wantsBack()` is true (an open dialog, a form that asks), the swipe is off and
+  the back button sends `navstack.backRequested`, which runs `handleBack()`.
+- The full-width back swipe of iOS 26 is off: the page has horizontal drags
+  (maps, carousels).
+
 ## BackHandler and the back chain
 
 `BackHandler` (`onBack(): "handled" | "default"`, `enabled`) registers for its

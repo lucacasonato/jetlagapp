@@ -255,6 +255,58 @@ export const BRIDGE_METHODS = {
     sync: true,
   },
 
+  "navstack.cover": { capability: "navstack.v1", params: [], result: none },
+  "navstack.uncover": {
+    capability: "navstack.v1",
+    params: [],
+    result: none,
+    sync: true,
+  },
+  "navstack.push": {
+    capability: "navstack.v1",
+    params: [s.NavStackEntry],
+    result: none,
+  },
+  "navstack.replace": {
+    capability: "navstack.v1",
+    params: [s.NavStackEntry],
+    result: none,
+  },
+  "navstack.reset": {
+    capability: "navstack.v1",
+    params: [z.array(s.NavStackEntry)],
+    result: none,
+  },
+  "navstack.freeze": { capability: "navstack.v1", params: [], result: none },
+  "navstack.thaw": {
+    capability: "navstack.v1",
+    params: [],
+    result: none,
+    sync: true,
+  },
+  "navstack.capture": {
+    capability: "navstack.v1",
+    params: [z.number().int().min(0)],
+    result: none,
+  },
+  "navstack.pop": {
+    capability: "navstack.v1",
+    params: [z.number().int().min(1)],
+    result: none,
+  },
+  "navstack.update": {
+    capability: "navstack.v1",
+    params: [s.NavStackEntry],
+    result: none,
+    sync: true,
+  },
+  "navstack.setBackGuarded": {
+    capability: "navstack.v1",
+    params: [z.boolean()],
+    result: none,
+    sync: true,
+  },
+
   "ui.alert": {
     capability: "ui.native.v1",
     params: [s.NativeAlert],
@@ -386,6 +438,15 @@ export const BRIDGE_EVENTS = {
   "nav.backProgress": { capability: "nav.back.v1", payload: s.BackProgress },
   "nav.backCommit": { capability: "nav.back.v1", payload: z.object({}) },
   "nav.backCancel": { capability: "nav.back.v1", payload: z.object({}) },
+  "navstack.didPop": { capability: "navstack.v1", payload: s.NavStackPop },
+  "navstack.backRequested": {
+    capability: "navstack.v1",
+    payload: z.object({}),
+  },
+  "navstack.barItem": {
+    capability: "navstack.v1",
+    payload: s.NavStackBarItemTap,
+  },
   "app.urlOpen": { capability: "app.urlOpen.v1", payload: s.UrlOpen },
   "app.stateChange": {
     capability: "app.stateChange.v1",

@@ -133,6 +133,14 @@ test.describe("Dialog", () => {
 });
 
 test.describe("Sheet", () => {
+  test("a sheet whose screen is replaced while open leaves no copy behind", async ({ page }) => {
+    await open(page, "overlays-sheet--remounted");
+    await expect(page.getByTestId("remounts")).toHaveText(/^\W*3\W*$/);
+    await expect(page.locator("[data-wp-layer]")).toHaveCount(1);
+    await expect(page.getByRole("dialog", { name: "Question details" }))
+      .toHaveCount(1);
+  });
+
   test("opens as a modal, the grabber steps through detents, Escape returns focus", async ({ page }) => {
     await open(page, "overlays-sheet--trigger");
     const trigger = page.getByRole("button", { name: "Open", exact: true });

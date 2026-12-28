@@ -6,7 +6,11 @@ import WebKit
 enum NavInset {
     /// JavaScript that sets both variables. With `dispatch` it also fires a
     /// `navinset` event on `window`, for pages that animate in script.
-    static func script(inset: CGFloat, duration: TimeInterval, dispatch: Bool) -> String {
+    /// `easing` is the bar's own (ease-in-out), or the keyboard's when the
+    /// keyboard covers or uncovers the bar.
+    static func script(
+        inset: CGFloat, duration: TimeInterval, easing: String = "ease-in-out", dispatch: Bool
+    ) -> String {
         let event = dispatch
             ? "window.dispatchEvent(new CustomEvent('navinset',{detail:{bottom:\(inset),duration:\(duration)}}));"
             : ""
@@ -15,6 +19,7 @@ enum NavInset {
         (function(){\
         function apply(){var r=document.documentElement;if(!r)return false;\
         r.style.setProperty('--wp-inset-duration','\(duration)s');\
+        r.style.setProperty('--wp-inset-easing','\(easing)');\
         r.style.setProperty('--wp-inset-bottom','\(inset)px');\
         \(event)return true;}\
         if(!apply()){new MutationObserver(function(_,o){if(apply())o.disconnect();}).observe(document,{childList:true});}\
@@ -30,16 +35,27 @@ enum NavInset {
 enum KeyboardInset {
     /// JavaScript that sets both variables. With `dispatch` it also fires a
     /// `keyboardinset` event on `window`.
-    static func script(inset: CGFloat, duration: TimeInterval, dispatch: Bool) -> String {
+    /// The keyboard's own animation curve (7) as CSS: the page's padding then
+    /// moves with the keyboard's edge, with no easing of its own on top.
+    static let keyboardEasing = "cubic-bezier(0.17,0.59,0.4,0.77)"
+
+    static func script(
+        inset: CGFloat, duration: TimeInterval, easing: String = keyboardEasing, dispatch: Bool
+    ) -> String {
         let event = dispatch
             ? "window.dispatchEvent(new CustomEvent('keyboardinset',{detail:{bottom:\(inset),duration:\(duration)}}));"
             : ""
+        // A snap is laid out at once: a change that follows before the next
+        // frame (the AutoFill bar, a few milliseconds behind the keyboard)
+        // then moves on from the snapped place, not from where it started.
+        let commit = duration == 0 ? "void r.offsetHeight;" : ""
         return """
         (function(){\
         function apply(){var r=document.documentElement;if(!r)return false;\
         r.style.setProperty('--wp-keyboard-duration','\(duration)s');\
+        r.style.setProperty('--wp-keyboard-easing','\(easing)');\
         r.style.setProperty('--wp-keyboard-inset','\(inset)px');\
-        \(event)return true;}\
+        \(commit)\(event)return true;}\
         if(!apply()){new MutationObserver(function(_,o){if(apply())o.disconnect();}).observe(document,{childList:true});}\
         })();
         """

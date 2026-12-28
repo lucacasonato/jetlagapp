@@ -426,17 +426,24 @@
     position: sticky;
     inset-block-end: 0;
     z-index: 1;
-    padding-block-end: env(safe-area-inset-bottom);
+    padding-block-end: var(--wp-safe-bottom, env(safe-area-inset-bottom, 0px));
   }
 
+  /* A floating group, not a band: the list fades out under it into the
+     page's own surface, as content does under iOS's floating controls, and
+     the actions sit right above the tab bar. */
   .bar-inner {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--wp-space-200);
     box-sizing: border-box;
-    padding: var(--wp-space-100) var(--wp-space-400);
-    background: var(--wp-sys-surface-raised);
+    padding: var(--wp-space-400) var(--wp-space-400) var(--wp-space-200);
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--wp-sys-surface-base) 0%, transparent),
+      var(--wp-sys-surface-base) var(--wp-space-400)
+    );
   }
 
   /* Both actions sit on the page's 16 pt inset: a text button's own padding

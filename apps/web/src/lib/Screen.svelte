@@ -50,18 +50,21 @@
     id,
     title: titleOverride,
     children,
-    bar = true,
+    bar: wantsBar = true,
     large = true,
     trailing,
     onboarding = false,
   }: Props = $props();
 
-  const { app, back } = getAppContext();
+  const { app, back, nativeStack } = getAppContext();
   const messages = getMessagesContext();
 
   const screen = $derived(screenById(id));
   const parent = $derived(parentPath(screen, page.params));
   const root = $derived(screen.parent === undefined);
+  // A game's tabs have no title bar: the role banner above them and the tab
+  // bar say where you are, and nothing may sit over the banner.
+  const bar = $derived(wantsBar && !(root && screen.context === "game"));
   const title = $derived(titleOverride ?? screen.title);
 
   const wide = new MediaQuery(WIDE_QUERY, false);
@@ -95,6 +98,26 @@
     ),
   ]);
 
+  const largeTitle = $derived(large && root && app.look !== "web");
+
+  // The native stack's bar: the title and the actions. A large title stays
+  // in the page, so the native bar is hidden then.
+  $effect(() => {
+    nativeStack?.setScreen(
+      {
+        title: messages.resolve(title),
+        barHidden: !bar || ownHeader || largeTitle,
+        trailing: (trailing ?? []).map((action) => ({
+          id: action.id,
+          icon: action.icon,
+          label: messages.resolve(action.label),
+          onPress: action.onPress,
+        })),
+      },
+      (key) => messages.resolve(key),
+    );
+  });
+
   // Reports and the page title name the screen the user is on.
   $effect(() => {
     app.setRoute(reportRoute(screen));
@@ -121,7 +144,7 @@
   {onBack}
   {...trailing === undefined ? {} : { trailing }}
   ghostBelow={parent !== undefined}
-  largeTitle={large && root && app.look !== "web"}
+  {largeTitle}
   animateEnter={!root}
   bar={bar && !ownHeader}
 >

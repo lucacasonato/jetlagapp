@@ -32,6 +32,17 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "navSetTabs", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "navSelect", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "navSetTabBarHidden", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackCover", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackUncover", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackPush", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackReplace", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackReset", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackFreeze", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackThaw", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackCapture", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackPop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackUpdate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "navstackSetBackGuarded", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uiAlert", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uiActionSheet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uiMenu", returnType: CAPPluginReturnPromise),
@@ -64,6 +75,7 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     override public func load() {
         connectChrome()
+        connectNavStack()
         let emitter = PluginEmitter(plugin: self)
         Task { @MainActor in
             MediaCaptureService.shared.onAudioLevel = { level in
@@ -107,7 +119,12 @@ final class PluginEmitter: @unchecked Sendable {
 /// Capabilities compiled into this binary. Each is an id the generated
 /// `BridgeProtocol.allCapabilities` defines.
 enum NativeCapabilities {
-    static let supported: [String] = [
+    /// The native navigation stack, unless it is switched off in Settings.
+    static var supported: [String] {
+        always + (NativeStackSettings.enabled ? ["navstack.v1"] : [])
+    }
+
+    private static let always: [String] = [
         // The live-update plugin is linked into the shell. The TypeScript side
         // implements the `liveUpdate` group on top of it.
         "liveUpdate.v1",
