@@ -38,6 +38,10 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "uiPickDateTime", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "uiOpenSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareShare", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hapticsImpact", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hapticsNotify", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hapticsSelection", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appearanceSet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationPermissionStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationRequestPermission", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationStartSession", returnType: CAPPluginReturnPromise),
@@ -134,6 +138,9 @@ enum NativeCapabilities {
         "ui.dateTimePicker.v1",
         "ui.openSettings.v1",
         "share.v1",
+        // The system feedback generators, and the native chrome following the appearance setting.
+        "haptics.v1",
+        "appearance.v1",
         // The run's Live Activity (05 §8.1). iOS only.
         "liveActivity.v1",
         // Implemented in TypeScript from page visibility.

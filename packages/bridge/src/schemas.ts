@@ -732,6 +732,15 @@ export const HapticNotifyKind = named(
 );
 export type HapticNotifyKind = z.infer<typeof HapticNotifyKind>;
 
+// --- Appearance -------------------------------------------------------------
+
+/** The appearance setting: follow the system, or always light or dark. */
+export const AppearanceMode = named(
+  "AppearanceMode",
+  z.enum(["system", "light", "dark"]),
+);
+export type AppearanceMode = z.infer<typeof AppearanceMode>;
+
 export const SharePayload = named(
   "SharePayload",
   z.object({

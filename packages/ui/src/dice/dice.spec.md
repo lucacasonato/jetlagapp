@@ -36,12 +36,14 @@ emblem (sun, moon). The brass coin is tossed towards the viewer, spins end over
 end with its reeded edge showing, falls onto the result, bounces once and
 wobbles flat (`CoinMotion`). With reduced motion the side fades in.
 
+Both play a selection tick through the haptics service when the result lands,
+with the motion or without it.
+
 ## What remains for `stable`
 
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
 - Dice with more than six sides (the rules need none yet).
-- The roll haptic is not built.
 - The Jammed Door and Gambler's Feet re-rolls (repeated rolls with a history)
   are a screen concern on top of this component.

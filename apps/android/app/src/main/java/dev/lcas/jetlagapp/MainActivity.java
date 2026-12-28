@@ -1,10 +1,12 @@
 package dev.lcas.jetlagapp;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import androidx.activity.BackEventCompat;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 import dev.lcas.jetlagapp.bridge.JetlagBridgePlugin;
@@ -28,12 +30,31 @@ public class MainActivity extends BridgeActivity {
         if (route != null && route.startsWith(getBridge().getLocalUrl())) {
             getBridge().getWebView().post(() -> getBridge().getWebView().loadUrl(route));
         }
-        EdgeToEdge.enable(this);
+        applyAppearance();
         webBack = new WebBackCallback();
         getOnBackPressedDispatcher().addCallback(this, webBack);
     }
 
     private WebBackCallback webBack;
+
+    /**
+     * The system bars and the web view's background in the current night mode. The
+     * activity handles `uiMode` itself, so a change of the appearance setting (or of the
+     * system's, under `system`) arrives here instead of recreating it.
+     */
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyAppearance();
+    }
+
+    private void applyAppearance() {
+        // `auto` styles the bar icons from the configuration's night mode at the time of the call.
+        EdgeToEdge.enable(this);
+        int background = ContextCompat.getColor(this, R.color.app_background);
+        getWindow().getDecorView().setBackgroundColor(background);
+        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(background);
+    }
 
     /**
      * The page says whether it would take a back request (`nav.setBackHandled`). The

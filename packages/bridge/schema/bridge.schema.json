@@ -1807,6 +1807,14 @@
         "error"
       ]
     },
+    "AppearanceMode": {
+      "type": "string",
+      "enum": [
+        "system",
+        "light",
+        "dark"
+      ]
+    },
     "SharePayload": {
       "type": "object",
       "properties": {
@@ -2558,6 +2566,16 @@
       "capability": "haptics.v1",
       "fireAndForget": true,
       "params": [],
+      "result": null
+    },
+    "appearance.set": {
+      "capability": "appearance.v1",
+      "fireAndForget": true,
+      "params": [
+        {
+          "$ref": "#/$defs/AppearanceMode"
+        }
+      ],
       "result": null
     },
     "share.share": {

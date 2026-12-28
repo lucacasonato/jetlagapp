@@ -1,6 +1,7 @@
 package dev.lcas.jetlagapp
 
 import android.app.Application
+import dev.lcas.jetlagapp.bridge.device.Appearance
 import dev.lcas.jetlagapp.bridge.location.AppForeground
 import dev.lcas.jetlagapp.diagnostics.CrashReporter
 import dev.lcas.jetlagapp.diagnostics.SessionEnds
@@ -14,5 +15,7 @@ class JetlagApplication : Application() {
         // How the previous session ended, for `diagnostics.lastSessionEnd`.
         SessionEnds.start(this)
         registerActivityLifecycleCallbacks(AppForeground)
+        // The kept appearance setting, before the first activity draws.
+        Appearance.applyStored(this)
     }
 }

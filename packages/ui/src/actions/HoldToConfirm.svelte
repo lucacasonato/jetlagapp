@@ -17,6 +17,7 @@
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
   import { controlRef } from "../context/control-messages.ts";
+  import { useHaptics } from "../context/haptics.ts";
   import { useLook } from "../context/look.ts";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
@@ -77,11 +78,17 @@
   // A pointer press ends in a click. The click is not an activation.
   let pointerSeen = false;
 
+  // A hold or a slide that completes lands with a light impact.
+  const haptics = useHaptics();
+
   const hold = createHold({
     get durationMs() {
       return durationMs;
     },
-    onConfirm: () => onConfirm(),
+    onConfirm: () => {
+      haptics.impact("light");
+      onConfirm();
+    },
     onCancel: () => onCancel?.(),
     onChange: (state) => (holdState = state),
   });
@@ -198,7 +205,10 @@
       {disabledReason}
       {fullWidth}
       describedby={showHint ? hintId : undefined}
-      onSlide={() => onConfirm()}
+      onSlide={() => {
+        haptics.impact("light");
+        onConfirm();
+      }}
       onActivate={activate}
     />
   {:else}

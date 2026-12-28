@@ -11,13 +11,14 @@
   minutes) the recording stops and is handed over.
 
   The panel covers the nearest positioned ancestor, so in the composer it
-  replaces the field while recording. Haptics (start, lock, cancel) go out
-  through `onHaptic`; the shell plays them.
+  replaces the field while recording. Its haptics (start, lock, cancel, stop)
+  play through the haptics service and are also reported through `onHaptic`.
 -->
 <script lang="ts">
   import IconButton from "../actions/IconButton.svelte";
   import { getAnnouncer } from "../a11y/announcer.ts";
   import { getMessagesContext } from "../context/messages.ts";
+  import { useHaptics } from "../context/haptics.ts";
   import { useLook } from "../context/look.ts";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
@@ -72,6 +73,7 @@
   const messages = getMessagesContext();
   const look = useLook();
   const announcer = getAnnouncer();
+  const haptics = useHaptics();
 
   let rec = $state<RecorderState>(IDLE);
   let elapsed = $state(Temporal.Duration.from({ seconds: 0 }));
@@ -107,6 +109,7 @@
         );
         break;
       case "finish":
+        haptics.impact("light");
         source.stop().then((voice) => onRecorded(voice, { limit: effect.reason === "limit" }), () => onError?.());
         if (effect.reason === "limit") announcer?.announce({ key: "feed.recorder.limitReached" });
         break;
@@ -116,6 +119,9 @@
         if (effect.reason === "cancelled") announcer?.announce({ key: "feed.recorder.cancelled" });
         break;
       case "haptic":
+        if (effect.kind === "start") haptics.impact("medium");
+        else if (effect.kind === "lock") haptics.impact("light");
+        else haptics.notify("warning");
         onHaptic?.(effect.kind);
         if (effect.kind === "lock") announcer?.announce({ key: "feed.recorder.locked" });
         if (effect.kind === "start") announcer?.announce({ key: "feed.recorder.recording" });

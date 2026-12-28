@@ -23,6 +23,8 @@ import dev.lcas.jetlagapp.bridge.auth.PlatformSignIn
 import dev.lcas.jetlagapp.bridge.courier.Courier
 import dev.lcas.jetlagapp.bridge.courier.CourierStatuses
 import dev.lcas.jetlagapp.bridge.courier.CourierStore
+import dev.lcas.jetlagapp.bridge.device.Appearance
+import dev.lcas.jetlagapp.bridge.device.Haptics
 import dev.lcas.jetlagapp.bridge.location.LocationControl
 import dev.lcas.jetlagapp.bridge.location.LocationEvents
 import dev.lcas.jetlagapp.bridge.location.LocationKit
@@ -704,6 +706,36 @@ class JetlagBridgePlugin : Plugin() {
         }
     }
 
+    // --- Haptics and appearance ---------------------------------------------
+    // Fire and forget: the call resolves at once and the work runs on the main thread.
+
+    @PluginMethod
+    fun hapticsImpact(call: PluginCall) {
+        val style = decode<HapticImpactStyle>(call, "style") ?: return
+        call.resolve()
+        bridge.webView.post { Haptics.impact(bridge.webView, style) }
+    }
+
+    @PluginMethod
+    fun hapticsNotify(call: PluginCall) {
+        val kind = decode<HapticNotifyKind>(call, "kind") ?: return
+        call.resolve()
+        bridge.webView.post { Haptics.notify(bridge.webView, kind) }
+    }
+
+    @PluginMethod
+    fun hapticsSelection(call: PluginCall) {
+        call.resolve()
+        bridge.webView.post { Haptics.selection(bridge.webView) }
+    }
+
+    @PluginMethod
+    fun appearanceSet(call: PluginCall) {
+        val mode = decode<AppearanceMode>(call, "mode") ?: return
+        call.resolve()
+        activity.runOnUiThread { Appearance.set(context, mode) }
+    }
+
     // --- Diagnostics (05 §9.4) ----------------------------------------------
 
     @PluginMethod
@@ -785,6 +817,9 @@ object NativeCapabilities {
         "ui.dateTimePicker.v1",
         "ui.openSettings.v1",
         "share.v1",
+        // Haptic feedback on the web view, and the native chrome following the appearance setting.
+        "haptics.v1",
+        "appearance.v1",
         // Implemented in TypeScript from page visibility.
         "app.stateChange.v1",
         // How the last session ended and lost web view processes (05 §9.4).

@@ -14,6 +14,7 @@
   middle of a word onto a second line.
 -->
 <script lang="ts">
+  import { useHaptics } from "../context/haptics.ts";
   import { getMessagesContext } from "../context/messages.ts";
   import { useLook } from "../context/look.ts";
   import Icon from "../foundations/Icon.svelte";
@@ -44,6 +45,7 @@
   const messages = getMessagesContext();
   const look = useLook();
   const name = $props.id();
+  const haptics = useHaptics();
 
   const isOff = (option: ChoiceOption): boolean => disabled || option.disabled === true;
 </script>
@@ -69,6 +71,7 @@
         disabled={disabled || option.disabled}
         onchange={() => {
           value = option.value;
+          haptics.selection();
           onChange?.(option.value);
         }}
       />

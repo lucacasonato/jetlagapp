@@ -31,6 +31,7 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = .appBackground
         content.chrome = self
         addChild(content)
         content.view.frame = view.bounds
@@ -56,6 +57,13 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
         center.addObserver(
             self, selector: #selector(keyboardWillChange(_:)),
             name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        // The kept appearance setting, before the first frame: the window is
+        // known here and nothing has been drawn yet.
+        if let window = view.window { Appearance.apply(to: window) }
     }
 
     override func viewDidLayoutSubviews() {
