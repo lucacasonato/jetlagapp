@@ -305,6 +305,23 @@ export const themes = {
         "glyph": "#202F40",
         "pin": "#FFFFFF"
       },
+      "annotation": {
+        "ink": "#1D4FB8",
+        "casing": "#FFFFFF",
+        "noteFill": "#1D4FB81F",
+        "focus": "#3A7119",
+        "focusFill": "#3A711929",
+        "eliminateHatch": "#202F4066",
+        "selected": "#E0A020",
+        "mark": {
+          "glyph": "#FFFFFF",
+          "cleared": "#4A8A22",
+          "eliminated": "#5B6878",
+          "suspect": "#B07F00",
+          "photoMatch": "#4A8A22",
+          "photoMismatch": "#BD282C"
+        }
+      },
       "base": {
         "land": "#F0F0F0",
         "water": "#D6E2FF",
@@ -1370,6 +1387,23 @@ export const themes = {
         "glyph": "#F0F0F0",
         "pin": "#202F40"
       },
+      "annotation": {
+        "ink": "#8AB4FF",
+        "casing": "#141D28",
+        "noteFill": "#8AB4FF29",
+        "focus": "#86C65E",
+        "focusFill": "#86C65E33",
+        "eliminateHatch": "#FFFFFF59",
+        "selected": "#FFBF40",
+        "mark": {
+          "glyph": "#141D28",
+          "cleared": "#86C65E",
+          "eliminated": "#AEB8C4",
+          "suspect": "#FFBF40",
+          "photoMatch": "#86C65E",
+          "photoMismatch": "#FF7A7C"
+        }
+      },
       "base": {
         "land": "#18232F",
         "water": "#0A1D47",
@@ -2434,6 +2468,23 @@ export const themes = {
       "poi": {
         "glyph": "#202F40",
         "pin": "#FFFFFF"
+      },
+      "annotation": {
+        "ink": "#173F94",
+        "casing": "#FFFFFF",
+        "noteFill": "#1D4FB81F",
+        "focus": "#3A7119",
+        "focusFill": "#3A711929",
+        "eliminateHatch": "#202F4066",
+        "selected": "#E0A020",
+        "mark": {
+          "glyph": "#FFFFFF",
+          "cleared": "#4A8A22",
+          "eliminated": "#5B6878",
+          "suspect": "#B07F00",
+          "photoMatch": "#4A8A22",
+          "photoMismatch": "#BD282C"
+        }
       },
       "base": {
         "land": "#FFFFFF",

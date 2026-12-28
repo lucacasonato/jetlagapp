@@ -3,6 +3,25 @@
 // the only part that touches MapLibre, and it loads MapLibre when first used.
 
 export {
+  ANNOTATION_MARKS,
+  ANNOTATION_POINT_LIMITS,
+  ANNOTATION_PURPOSES,
+  type AnnotationData,
+  annotationData,
+  type AnnotationDataOptions,
+  type AnnotationDraft,
+  type AnnotationInput,
+  type AnnotationKind,
+  type AnnotationMark,
+  type AnnotationPurpose,
+  type AnnotationShape,
+  draftData,
+  freehandLine,
+  pathLengthM,
+  type ScreenPoint,
+  simplifyIndexes,
+} from "./annotations.ts";
+export {
   defaultVisible,
   LAYER_GROUP_IDS,
   type LayerAvailability,
@@ -142,12 +161,15 @@ export {
   type CameraState,
   type CameraTarget,
   FIT_PADDING,
+  type HitTarget,
   type MapHit,
   MapSurface,
   type MapSurfaceOptions,
   MAX_ZOOM,
   MIN_ZOOM,
   type SurfaceLabels,
+  type SurfaceListener,
+  type SurfacePointer,
 } from "./surface.ts";
 export {
   type HiderZone,

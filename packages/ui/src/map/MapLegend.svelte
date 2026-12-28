@@ -145,7 +145,7 @@
   /* Above the credits, which sit in the corner. */
   .legend[data-placement="overlay"] {
     position: absolute;
-    inset-block-end: calc(var(--wp-size-target-min) + var(--wp-space-200));
+    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-size-target-min) + var(--wp-space-200));
     inset-inline-start: var(--wp-space-300);
     z-index: 2;
     inline-size: min(calc(100% - 2 * var(--wp-space-300)), 18rem);
@@ -153,7 +153,7 @@
 
   .opener {
     position: absolute;
-    inset-block-end: calc(var(--wp-size-target-min) + var(--wp-space-200));
+    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-size-target-min) + var(--wp-space-200));
     inset-inline-start: var(--wp-space-300);
     z-index: 2;
     display: inline-flex;

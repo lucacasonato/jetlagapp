@@ -7,5 +7,15 @@
   "maps.player.label.*",
   "maps.summary.zone.*",
   "maps.controls.*",
-  "maps.diagram.label.*"
+  "maps.diagram.label.*",
+  "maps.annotation.tool.*",
+  "maps.annotation.toolName.*",
+  "maps.annotation.hint.*",
+  "maps.annotation.mark.*",
+  "maps.annotation.purpose.*",
+  "maps.annotation.purposeHelp.*",
+  "maps.annotation.editor.title.*",
+  "maps.annotation.list.area.*",
+  "maps.annotation.list.areaNote.*",
+  "maps.annotation.list.station.*"
 ]

@@ -81,7 +81,6 @@ test.describe("pictures", () => {
       const { hider, seeker } = await playUntilSeeking(browser, {
         position: SEEKERS,
         hiderPosition: HIDER,
-        reload: true,
         ...device,
       });
       await askFromCatalog(seeker, "measuring");
@@ -101,6 +100,8 @@ test.describe("pictures", () => {
         "queued",
         { timeout: 15_000 },
       );
+      // The banner shows once the connection has been gone for its grace (5 s).
+      await hider.getByText("Your answer has not been delivered").waitFor();
       await shoot(hider, look, "hider-not-delivered");
 
       await hider.context().setOffline(false);
@@ -118,7 +119,6 @@ test.describe("pictures", () => {
       const { hider, seeker } = await playUntilSeeking(browser, {
         position: SEEKERS,
         hiderPosition: { ...HIDER, accuracy: 500 },
-        reload: true,
         ...device,
       });
       await askFromCatalog(seeker, "radar");
@@ -161,7 +161,6 @@ test.describe("pictures", () => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: HIDER,
-      reload: true,
       game: {
         deck: { veto: 1, randomize: 1 },
       },
@@ -195,7 +194,6 @@ test.describe("pictures", () => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: HIDER,
-      reload: true,
       game: {
         expansion: true,
         deck: { x_curse_trickster: 1, curse_right_turn: 1 },

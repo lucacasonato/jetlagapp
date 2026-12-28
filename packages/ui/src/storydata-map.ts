@@ -17,6 +17,7 @@ import {
   type RealFixtureMap,
 } from "@jetlag/fixtures";
 import {
+  type AnnotationInput,
   areaShare,
   type BasemapSource,
   buildScene,
@@ -596,4 +597,176 @@ export function storyElimination(
     share: areaShare(masks.mask as MultiPoly, border),
     asked: used.map((u) => u.geometry),
   };
+}
+
+// ---- Seekers' annotations (DS-24) -----------------------------------------------
+
+/** A hand-drawn wobble from `a` to `b`, as a freehand line would come out. */
+function wobble(a: Position, b: Position, steps: number): Position[] {
+  const out: Position[] = [];
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const sway = Math.sin(t * Math.PI * 3) * 0.12;
+    out.push([a[0] + dx * t - dy * sway, a[1] + dy * t + dx * sway]);
+  }
+  return out;
+}
+
+/** A rough ring of `corners` around a point, `r` degrees across. */
+function blob(
+  center: Position,
+  r: number,
+  corners: number,
+  turn = 0,
+): Position[] {
+  const k = Math.cos(center[1] * Math.PI / 180);
+  return Array.from({ length: corners }, (_, i) => {
+    const angle = turn + 2 * Math.PI * i / corners;
+    const rr = r * (0.8 + 0.25 * Math.sin(i * 2.3));
+    return [
+      center[0] + Math.cos(angle) * rr / k,
+      center[1] + Math.sin(angle) * rr,
+    ] as Position;
+  });
+}
+
+/** Story annotation ids, as the contract makes them (`ann_<uuid>`). */
+/** The seekers' own words on the story label (user text, never translated). */
+const STORY_LABEL = "Harbour side";
+
+const annId = (n: number): string =>
+  `ann_00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+/**
+ * One annotation of every kind and every mark and purpose, around the middle
+ * of the Monaco map: what a seeker team draws in an afternoon. The words are
+ * the seekers' own (user text). One pin is not synced yet.
+ */
+export function storyAnnotations(map: StoryMap): AnnotationInput[] {
+  const spots = spread(map, 12);
+  const at = (i: number) => spots[i % spots.length]!.at;
+  const marks = [
+    "cleared",
+    "eliminated",
+    "suspect",
+    "photo_match",
+    "photo_mismatch",
+  ] as const;
+  const out: AnnotationInput[] = [
+    {
+      id: annId(1),
+      shape: {
+        kind: "area",
+        purpose: "eliminate",
+        ring: blob(near(at(2), -0.0015, 0.0006), 0.0011, 7),
+        note: "Checked the whole block",
+      },
+    },
+    {
+      id: annId(2),
+      shape: {
+        kind: "area",
+        purpose: "focus",
+        ring: blob(near(at(7), 0.0012, -0.0004), 0.0012, 6, 0.4),
+        note: null,
+      },
+    },
+    {
+      id: annId(3),
+      shape: {
+        kind: "area",
+        purpose: "note",
+        ring: blob(near(at(5), -0.0016, -0.0009), 0.0008, 5, 1.1),
+        note: "Too many tourists",
+      },
+    },
+    {
+      id: annId(4),
+      shape: {
+        kind: "line",
+        points: wobble(
+          near(at(3), 0.0006, 0.0002),
+          near(at(6), 0.0008, -0.0002),
+          36,
+        ),
+        note: "Bus 2 route we took",
+      },
+    },
+    {
+      id: annId(5),
+      shape: {
+        kind: "pin",
+        point: near(at(4), -0.0004, 0.0003),
+        note: "Meet at the fountain",
+      },
+    },
+    {
+      id: annId(6),
+      shape: { kind: "pin", point: near(at(8), 0.0006, 0.0002), note: null },
+      pending: true,
+    },
+    {
+      id: annId(7),
+      shape: {
+        kind: "label",
+        point: near(at(5), 0.0012, 0.0007),
+        text: STORY_LABEL,
+      },
+    },
+  ];
+  marks.forEach((mark, i) => {
+    out.push({
+      id: annId(10 + i),
+      shape: {
+        kind: "station",
+        stationId: spots[(3 + i) % spots.length]!.id,
+        mark,
+        note: mark === "suspect" ? "Hider likes this one" : null,
+      },
+    });
+  });
+  return out;
+}
+
+/** The camera over the story annotations: all of them, as close as they fit. */
+export function storyAnnotationCamera(map: StoryMap): CameraTarget {
+  const stations = new Map(
+    map.scene.stations.features.map((
+      f,
+    ) => [f.properties.id, f.geometry.coordinates]),
+  );
+  const points = storyAnnotations(map).flatMap((a): Position[] => {
+    const s = a.shape;
+    switch (s.kind) {
+      case "pin":
+      case "label":
+        return [s.point];
+      case "line":
+        return [...s.points];
+      case "area":
+        return [...s.ring];
+      case "station": {
+        const at = stations.get(s.stationId);
+        return at === undefined ? [] : [at];
+      }
+    }
+  });
+  const lons = points.map((p) => p[0]);
+  const lats = points.map((p) => p[1]);
+  return {
+    bounds: [
+      Math.min(...lons),
+      Math.min(...lats),
+      Math.max(...lons),
+      Math.max(...lats),
+    ],
+    padding: FIT_PADDING * 1.5,
+  };
+}
+
+/** A new annotation id, as the client makes it from the create's idempotency key. */
+export function storyAnnotationId(n: number): string {
+  return annId(100 + n);
 }

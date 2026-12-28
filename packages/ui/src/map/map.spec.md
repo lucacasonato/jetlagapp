@@ -26,7 +26,8 @@ stations and 20,000 places stays smooth. The table's components are:
 | `MapLegend`, `LayerToggle`, `MapControls`, `MapSummary`, `MapAttribution` | same names                                                                                                                           |
 
 Not in this task: `MeasureTool`, `PlayerTrail`, `PinMarker`, `CurseAidOverlay`,
-`AnnotationLayer`, `MiniMap`, the authoring tools (DS-11).
+`MiniMap`, the authoring tools (DS-11). The annotation components are in
+`annotation.spec.md` (DS-24).
 
 ## Question overlays (DS-10b)
 

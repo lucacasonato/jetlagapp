@@ -50,12 +50,17 @@ export const iconNames = [
   "game.share",
   "game.trophy",
   "game.user",
+  "map.area",
   "map.compass",
+  "map.draw",
   "map.fit",
+  "map.label",
   "map.layers",
   "map.legend",
   "map.locate",
   "map.locateFollow",
+  "map.measure",
+  "map.station",
   "nav.back",
   "nav.backArrow",
   "nav.cards",
@@ -89,6 +94,7 @@ export const iconNames = [
   "ui.sliders",
   "ui.success",
   "ui.torch",
+  "ui.undo",
   "ui.warning",
   "ui.zoomIn",
   "ui.zoomOut"
@@ -161,12 +167,17 @@ export const iconGroups = {
     "game.user"
   ],
   "map": [
+    "map.area",
     "map.compass",
+    "map.draw",
     "map.fit",
+    "map.label",
     "map.layers",
     "map.legend",
     "map.locate",
-    "map.locateFollow"
+    "map.locateFollow",
+    "map.measure",
+    "map.station"
   ],
   "nav": [
     "nav.back",
@@ -212,6 +223,7 @@ export const iconGroups = {
     "ui.sliders",
     "ui.success",
     "ui.torch",
+    "ui.undo",
     "ui.warning",
     "ui.zoomIn",
     "ui.zoomOut"

@@ -7,6 +7,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import {
+  closeContexts,
   declareFirstStation,
   holdConfirm,
   moveClock,
@@ -30,6 +31,8 @@ async function expectSummary(...pages: Page[]): Promise<void> {
 }
 
 test.describe("the end of a run", () => {
+  test.afterEach(closeContexts);
+
   test("end game, a disputed claim, a confirmed one, the summary and the next run", async ({ browser }) => {
     const { game, hider, seeker } = await playUntilSeeking(browser);
 

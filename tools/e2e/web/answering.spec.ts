@@ -76,7 +76,6 @@ test.describe("answering questions", () => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: HIDER,
-      reload: true,
     });
     await askAndOpen(seeker, hider, "radar");
 
@@ -120,7 +119,6 @@ test.describe("answering questions", () => {
     const { hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: { ...HIDER, accuracy: 500 },
-      reload: true,
     });
     await askAndOpen(seeker, hider, "radar", { ...HIDER, accuracy: 500 });
     await openQuestionPage(seeker);
@@ -146,7 +144,6 @@ test.describe("answering questions", () => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: HIDER,
-      reload: true,
       game: {
         expansion: true,
         deck: { x_curse_trickster: 1, curse_right_turn: 1 },
@@ -202,7 +199,6 @@ test.describe("answering questions", () => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: HIDER,
-      reload: true,
     });
     await askAndOpen(seeker, hider, "photo");
     await openQuestionPage(seeker);
@@ -272,7 +268,6 @@ test.describe("answering questions", () => {
     const table = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: HIDER,
-      reload: true,
       game: { deck: { [card]: 1 } },
     });
     await askFromCatalog(table.seeker, "radar");
@@ -340,7 +335,6 @@ test.describe("answering questions", () => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
       hiderPosition: HIDER,
-      reload: true,
     });
     await askAndOpen(seeker, hider, "radar");
     const panel = hider.getByTestId("answer-panel");
