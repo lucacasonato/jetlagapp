@@ -2,6 +2,7 @@ import { getMessagesContext } from "../context/messages.ts";
 import {
   formatBytes,
   formatCount,
+  formatDay,
   formatDistance,
   formatDuration,
   formatInstant,
@@ -17,6 +18,7 @@ export interface Formatters {
   readonly duration: Rest<typeof formatDuration>;
   readonly instant: Rest<typeof formatInstant>;
   readonly zoned: Rest<typeof formatZoned>;
+  readonly day: Rest<typeof formatDay>;
   readonly distance: Rest<typeof formatDistance>;
   readonly relativeTime: Rest<typeof formatRelativeTime>;
   readonly count: Rest<typeof formatCount>;
@@ -34,6 +36,7 @@ export function getFormatters(): Formatters {
     duration: (...a) => formatDuration(messages.formatContext, ...a),
     instant: (...a) => formatInstant(messages.formatContext, ...a),
     zoned: (...a) => formatZoned(messages.formatContext, ...a),
+    day: (...a) => formatDay(messages.formatContext, ...a),
     distance: (...a) => formatDistance(messages.formatContext, ...a),
     relativeTime: (...a) => formatRelativeTime(messages.formatContext, ...a),
     count: (...a) => formatCount(messages.formatContext, ...a),

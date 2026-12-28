@@ -14,8 +14,14 @@
     there is one, otherwise at the latest.
   - `onViewedLatest` tells the screen the id of the last item once the viewer
     has seen it, for the read marker.
+  - A day pill ("Today", "Yesterday", "Sat, Dec 27") stands above the first
+    item of each calendar day in the viewer's zone, and above the "new
+    messages" line when both fall on the same spot. While the viewer scrolls
+    through a day, a copy of its pill floats at the top; the next day's pill
+    pushes it out.
   Items are `role="article"` in a `role="feed"`, so a screen reader can move
-  by message. Call `scrollToItem(id)` to jump to an item.
+  by message, and day pills are headings. Call `scrollToItem(id)` to jump to
+  an item.
 -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -23,8 +29,12 @@
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
   import { getAnnouncer } from "../a11y/announcer.ts";
+  import { getClockContext } from "../context/clock.ts";
   import { getMessagesContext } from "../context/messages.ts";
   import Spinner from "../display/Spinner.svelte";
+  import { viewerTimeZone } from "../format/formatters.ts";
+  import DayPill from "./DayPill.svelte";
+  import { dayOf, feedDays } from "./days.ts";
   import EmptyState from "../feedback/EmptyState.svelte";
   import type { Snippet } from "svelte";
   import type { Attachment } from "svelte/attachments";
@@ -48,6 +58,10 @@
     label?: string | undefined;
     /** A fixed server time for delivery statuses, for pictures and tests. */
     now?: Temporal.Instant | undefined;
+    /** The zone days are counted in. Defaults to the viewer's (the device's). */
+    timeZone?: string | undefined;
+    /** The level of the day headings in the screen's outline. */
+    dayLevel?: 2 | 3 | 4 | 5 | 6;
   }
 
   const {
@@ -60,10 +74,20 @@
     card,
     label,
     now,
+    timeZone,
+    dayLevel = 3,
   }: Props = $props();
 
   const messages = getMessagesContext();
   const announcer = getAnnouncer();
+  const clock = getClockContext();
+
+  const zone = $derived(timeZone ?? viewerTimeZone(messages.formatContext));
+  // An ISO date, so the clock's tick every second redraws nothing until the
+  // day changes.
+  const todayIso = $derived(dayOf(now ?? clock?.now() ?? Temporal.Now.instant(), zone).toString());
+  const today = $derived(Temporal.PlainDate.from(todayIso));
+  const days = $derived(feedDays(items, zone));
 
   const ESTIMATE = 72;
   const OVERSCAN = 600;
@@ -87,7 +111,20 @@
     void version;
     return visibleWindow({ keys, heights, estimate: ESTIMATE, scrollTop, viewport, overscan: OVERSCAN });
   });
-  const shown = $derived(items.slice(view.start, view.end));
+  // A message after a day pill starts a new run, even from the same author.
+  const startsRun = (item: FeedItem | undefined): boolean => item === undefined || days.startsDay.has(item.id);
+  const rows = $derived(
+    items.slice(view.start, view.end).map((item, i) => {
+      const at = view.start + i;
+      const next = items[at + 1];
+      return {
+        item,
+        starts: days.startsDay.get(item.id),
+        grouped: !startsRun(item) && continuesGroup(items[at - 1], item),
+        groupedWithNext: !startsRun(next) && continuesGroup(item, next),
+      };
+    }),
+  );
   const showPill = $derived(!stuck && items.length > 0);
 
   const observer = typeof ResizeObserver === "undefined"
@@ -154,7 +191,57 @@
     onLoadOlder?.();
   }
 
+  // The floating day pill. Its day is the day of the topmost item on screen.
+  // It shows while that day's own pill is above the top edge, and the next
+  // day's pill pushes it up as it arrives. Read from the drawn items, so it
+  // follows measured heights without any sums of its own.
+  let floatDay = $state<string | undefined>(undefined);
+  let floatShown = $state(false);
+  let floatShift = $state(0);
+  let floatHeight = $state(0);
+  let floatGap = $state(0);
+  let floatTop = $state<HTMLElement>();
+
+  function placeFloating(): void {
+    const el = scroller;
+    if (el === undefined) return;
+    const edge = el.getBoundingClientRect().top + floatGap;
+    const slots = el.querySelectorAll<HTMLElement>(":scope > [data-day]");
+    let current: HTMLElement | undefined;
+    let next: HTMLElement | undefined;
+    for (const slot of slots) {
+      if (current === undefined) {
+        if (slot.getBoundingClientRect().bottom > edge) current = slot;
+      } else if (slot.dataset["dayStart"] !== undefined) {
+        next = slot;
+        break;
+      }
+    }
+    const own = current?.querySelector<HTMLElement>("[data-day-pill]");
+    // Nothing drawn, or the day's own pill is on screen at the top.
+    floatShown = current !== undefined && !(own != null && own.getBoundingClientRect().top >= edge);
+    if (current === undefined || !floatShown) return;
+    floatDay = current.dataset["day"];
+    const pill = next?.querySelector<HTMLElement>("[data-day-pill]");
+    const room = pill === undefined || pill === null ? Infinity : pill.getBoundingClientRect().top - edge;
+    floatShift = Math.min(0, room - floatHeight - floatGap);
+  }
+
+  $effect(() => {
+    if (floatTop === undefined) return;
+    floatGap = parseFloat(getComputedStyle(floatTop).insetBlockStart) || 0;
+  });
+
+  // Place it again whenever what is drawn changes.
+  $effect(() => {
+    void view;
+    void days;
+    void loadingOlder;
+    void tick().then(placeFloating);
+  });
+
   function onScroll(): void {
+    placeFloating();
     const el = scroller;
     if (el === undefined) return;
     scrollTop = el.scrollTop;
@@ -252,30 +339,54 @@
         </div>
       {/if}
       <div class="space" style:--space={view.before} aria-hidden="true"></div>
-      {#each shown as item, i (item.id)}
+      {#each rows as { item, starts, grouped, groupedWithNext }, i (item.id)}
         <div
-          class="item"
+          class="slot"
           role="article"
           aria-posinset={view.start + i + 1}
           aria-setsize={hasOlder ? -1 : items.length}
-          data-id={item.id}
-          data-type={item.type}
-          data-grouped={continuesGroup(items[view.start + i - 1], item) || undefined}
+          data-day={days.dayOf.get(item.id)}
+          data-day-start={starts === undefined ? undefined : ""}
           {@attach measure(item.id)}
         >
-          <FeedItemView
-            {item}
-            grouped={continuesGroup(items[view.start + i - 1], item)}
-            groupedWithNext={continuesGroup(item, items[view.start + i + 1])}
-            {actions}
-            {card}
-            {now}
-          />
+          <!-- Inside the article: a feed holds only articles. -->
+          {#if starts !== undefined}
+            <div class="day">
+              <DayPill day={Temporal.PlainDate.from(starts)} {today} level={dayLevel} />
+            </div>
+          {/if}
+          <div
+            class="item"
+            data-id={item.id}
+            data-type={item.type}
+            data-grouped={grouped || undefined}
+          >
+            <FeedItemView
+              {item}
+              {grouped}
+              {groupedWithNext}
+              {actions}
+              {card}
+              {now}
+            />
+          </div>
         </div>
       {/each}
       <div class="space" style:--space={view.after} aria-hidden="true"></div>
     {/if}
   </div>
+
+  {#if items.length > 0}
+    <div
+      bind:this={floatTop}
+      bind:offsetHeight={floatHeight}
+      class="float"
+      data-shown={(floatShown && floatDay !== undefined) || undefined}
+      style:--shift={floatShift}
+    >
+      <DayPill day={Temporal.PlainDate.from(floatDay ?? todayIso)} {today} floating />
+    </div>
+  {/if}
 
   {#if showPill}
     <div class="pill">
@@ -343,6 +454,26 @@
 
   .item[data-type="card"] {
     padding-block: var(--wp-space-200);
+  }
+
+  .day {
+    padding-block: var(--wp-space-300) var(--wp-space-100);
+  }
+
+  /* The day pill that floats at the top. It never takes a press. */
+  .float {
+    position: absolute;
+    inset-block-start: var(--wp-space-200);
+    inset-inline: var(--wp-space-300);
+    display: flex;
+    justify-content: center;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(calc(var(--shift) * 1px));
+  }
+
+  .float[data-shown] {
+    visibility: visible;
   }
 
   .older {

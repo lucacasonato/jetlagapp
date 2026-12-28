@@ -11,7 +11,8 @@
   import { failureMessage } from "#lib/controllers/failure.ts";
   import { storageOrUndefined } from "#lib/controllers/identity.ts";
   import { takeReturn } from "#lib/controllers/return-to.ts";
-  import { pathAfterSignIn } from "#lib/controllers/sign-in.ts";
+  import { type Arrival, pathAfterSignIn } from "#lib/controllers/sign-in.ts";
+  import { waitForSignInElsewhere } from "#lib/controllers/tab-sync.ts";
   import { catalog } from "#lib/messages.ts";
   import Screen from "#lib/Screen.svelte";
   import CodeView from "../../../../views/CodeView.svelte";
@@ -36,6 +37,8 @@
   let error = $state<ReturnType<typeof failureMessage> | undefined>();
   let resendNotice = $state<ReturnType<typeof failureMessage> | undefined>();
   let codeInput = $state<HTMLInputElement | undefined>();
+  /** The code this screen waits for; a new one replaces it. */
+  let challengeId = start?.challengeId;
 
   onMount(() => {
     if (start === undefined) {
@@ -45,7 +48,32 @@
     // Ready to type, and to take the code the browser or the keyboard offers.
     // The app moved the focus, so there is no focus ring.
     focusWithoutRing(codeInput);
+    // The link in the same email, opened in another tab, signs this one in too.
+    return waitForSignInElsewhere({
+      sync: app.tabs,
+      auth: app.http.auth,
+      pendingGone: () => flow.pending()?.challengeId !== challengeId,
+      profileStepPending: () => flow.profileStepPending(),
+      window,
+      document,
+      arrive: (arrival) => {
+        if (phase !== "verified") void proceed(arrival);
+      },
+    });
   });
+
+  /** On as the sign-in says: the passkey or name step, or where it started. */
+  async function proceed(arrival: Arrival): Promise<void> {
+    phase = "verified";
+    await goto(
+      pathAfterSignIn(arrival, () =>
+        takeReturn(
+          Temporal.Now.instant(),
+          storageOrUndefined("sessionStorage"),
+        )),
+      { replaceState: true },
+    );
+  }
 
   async function submit(code: string): Promise<void> {
     phase = "verifying";
@@ -53,15 +81,7 @@
     const outcome = await flow.verifyCode(code);
     switch (outcome.kind) {
       case "signedIn":
-        phase = "verified";
-        await goto(
-          pathAfterSignIn(outcome.arrival, () =>
-            takeReturn(
-              Temporal.Now.instant(),
-              storageOrUndefined("sessionStorage"),
-            )),
-          { replaceState: true },
-        );
+        await proceed(outcome.arrival);
         return;
       case "wrong":
         attemptsLeft = outcome.attemptsLeft;
@@ -83,6 +103,7 @@
     resendNotice = undefined;
     const outcome = await flow.resend();
     if (outcome.kind === "sent") {
+      challengeId = outcome.pending.challengeId;
       resendAvailableAt = Temporal.Instant.from(
         outcome.pending.resendAvailableAt,
       );

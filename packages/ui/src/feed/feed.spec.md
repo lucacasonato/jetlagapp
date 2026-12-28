@@ -30,7 +30,8 @@ the screen (SCR-09) maps one to the other.
   screen. An `unread` item is the "new messages" line and the list opens on it.
   `onViewedLatest(id)` is for the read marker. `role="feed"` with
   `role="article"` items; `scrollToItem(id)` is exported for the catch-up jump
-  links. Rich card payloads come in as the `card` snippet.
+  links. Rich card payloads come in as the `card` snippet. Day pills (`DayPill`)
+  separate calendar days and float at the top while scrolling.
 - `MessageBubble`: the frame every message shares. Own and other, grouped,
   edited, deleted, reply preview, reactions, delivery. Queued bubbles have a
   dashed outline and `DeliveryStatus` says why. One "More actions" menu holds
@@ -76,8 +77,15 @@ the screen (SCR-09) maps one to the other.
   keep the recording for review.
 - "Edit window" and "who may delete" are the screen's: `FeedActions.canEdit` and
   `canDelete` take the message.
-- Day dividers are not drawn. They need the room's zone and a rule for when a
-  day changes, which the screen knows.
+- Day pills are counted in the viewer's zone (the device's, `timeZone` overrides
+  it), not the room's: they answer "when did I see this". The rules are in
+  `days.ts` (pure, unit tested): a pill above the first item of each day, above
+  the "new messages" line when both fall on one spot, "Today" and "Yesterday"
+  from the clock, the year only when it is not this year. The pill is a heading
+  inside the first article of its day, because a `feed` may hold only articles.
+  A copy floats at the top while the viewer scrolls through the day; it is read
+  from the drawn items, so it follows measured heights, and the next day's pill
+  pushes it out.
 - `:jl:duration` with `style=digital largestUnit=minute` writes `00:42`. A voice
   message and the recorder timer use it.
 - Reconciliation and catch-up lines come in as `SystemItem`s the sync layer

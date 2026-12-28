@@ -400,6 +400,23 @@ test.describe("magic link", () => {
     await expectHome(tab);
   });
 
+  test("the tab waiting on the code moves on when the link signs in another tab", async ({ page, context }) => {
+    const to = address("link-waiting");
+    const known = await startEmailSignIn(page, to);
+    const path = await linkPath(to, known);
+    const tab = await context.newPage();
+    await tab.goto(`${env.webUrl}${path}`);
+    await expect(tab.getByTestId("sign-in-passkey")).toBeVisible();
+    // Nothing was typed in the first tab: it took the session from the cookie
+    // and is at the same step.
+    await expect(page.getByTestId("sign-in-passkey")).toBeVisible();
+    await expect(page).toHaveURL(`${env.webUrl}/sign-in/passkey`);
+    await skipPasskey(page);
+    await giveName(page, "Grace");
+    await skipUnlock(page);
+    await expectHome(page);
+  });
+
   test("another device is asked first and only signs in when it agrees", async ({ page, browser }) => {
     const to = address("link-other");
     const known = await startEmailSignIn(page, to);

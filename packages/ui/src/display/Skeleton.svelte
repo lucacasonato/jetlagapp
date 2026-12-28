@@ -53,8 +53,10 @@
     );
     background-repeat: no-repeat;
     background-size: 60% 100%;
-    background-position: -60% 0;
-    animation: shimmer calc(var(--wp-motion-duration-deliberate) * 5) ease-in-out infinite;
+    /* The 60%-wide highlight starts fully off the left edge (-150%) and ends
+       fully off the right (250%), so the loop restarts on an empty block. */
+    background-position: -150% 0;
+    animation: shimmer calc(var(--wp-motion-duration-deliberate) * 5) linear infinite;
   }
 
   .line {
@@ -84,7 +86,7 @@
 
   @keyframes shimmer {
     to {
-      background-position: 160% 0;
+      background-position: 250% 0;
     }
   }
 </style>

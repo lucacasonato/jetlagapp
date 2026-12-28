@@ -4,6 +4,7 @@
 
 import {
   avatarSvg,
+  FIXTURE_TIME_ZONE,
   fixtureEpoch,
   fixtureStaticMap,
   fixtureThumbs,
@@ -210,6 +211,68 @@ export function storyFeed(): FeedItem[] {
       delivery: { state: "queued", queuedAt: at(10) },
     }),
   ];
+}
+
+/**
+ * A feed over several days, in the fixture zone, seen at `storyDaysNow()`:
+ * last year, earlier this week, yesterday up to a minute before midnight,
+ * then the "new messages" line and the catch-up card right after midnight,
+ * where the "Today" pill goes above both.
+ */
+export function storyDays(): FeedItem[] {
+  const [me, ana, ben] = storyAuthors() as [
+    FeedAuthor,
+    FeedAuthor,
+    FeedAuthor,
+  ];
+  const at = (iso: string) =>
+    Temporal.ZonedDateTime.from(`${iso}[${FIXTURE_TIME_ZONE}]`).toInstant();
+  const text = (
+    id: string,
+    author: FeedAuthor,
+    when: string,
+    content: string,
+  ): MessageItem => ({
+    type: "message",
+    id,
+    at: at(when),
+    author,
+    own: author.id === me.id,
+    content: { kind: "text", blocks: plainBlocks(content) },
+  });
+  return [
+    text("d1", ana, "2025-12-31T23:40", CHAT.short),
+    text("d2", ana, "2026-01-01T00:05", CHAT.hello),
+    {
+      type: "system",
+      id: "d3",
+      at: at("2026-06-10T09:00"),
+      event: "runStarted",
+    },
+    text("d4", ben, "2026-06-10T09:12", CHAT.short),
+    text("d5", me, "2026-06-12T18:30", CHAT.hello),
+    text("d6", ana, "2026-06-12T23:59", CHAT.short),
+    { type: "unread", id: "d7", count: 3 },
+    {
+      type: "system",
+      id: "d8",
+      at: at("2026-06-13T00:01"),
+      event: "runStarted",
+      variant: "catchUp",
+      away: Temporal.Duration.from({ hours: 7 }),
+      counts: [{ kind: "messages", count: 3, targetId: "d9" }],
+    },
+    text("d9", ana, "2026-06-13T00:01", CHAT.short),
+    text("d10", ben, "2026-06-13T07:45", CHAT.hello),
+    text("d11", me, "2026-06-13T08:30", CHAT.short),
+  ];
+}
+
+/** When `storyDays` is seen: the morning of the fixture day. */
+export function storyDaysNow(): Temporal.Instant {
+  return Temporal.ZonedDateTime.from(
+    `2026-06-13T09:00[${FIXTURE_TIME_ZONE}]`,
+  ).toInstant();
 }
 
 /** A page of earlier messages for the "load older" story. */

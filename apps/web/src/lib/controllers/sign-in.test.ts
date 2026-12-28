@@ -242,6 +242,29 @@ test("a right code signs in, remembers the device and ends the wait", async () =
   expect(flow.profileStepPending()).toBe(false);
 });
 
+test("a sign-in is told to the other tabs once the session is kept", async () => {
+  const told: unknown[] = [];
+  const made = setup({
+    email: {
+      start: () =>
+        Promise.resolve({
+          challengeId: "vch_1",
+          expiresAt: "2026-12-25T10:10:00Z",
+        }),
+      verify: () => Promise.resolve(session({ isNewUser: true })),
+    },
+  }, {
+    signedIn: (arrival) => told.push({ arrival, adopted: made.adopted.length }),
+  });
+  await made.flow.sendCode("ada@example.test");
+  expect(told).toEqual([]);
+  await made.flow.verifyCode("123456");
+  expect(told).toEqual([{
+    arrival: { method: "email", isNewUser: true, hasPasskey: false },
+    adopted: 1,
+  }]);
+});
+
 test("a wrong code says how many tries are left", async () => {
   const { flow, adopted } = await withPending(() =>
     Promise.reject(problem("auth.code_invalid", { attemptsLeft: 3 }))
