@@ -79,10 +79,11 @@ inside the real app window alike.
   arrow keys step either way. The close button is there whenever the sheet can
   be dismissed. Escape closes.
 - **Kinds.** Modal (default): scrim, inert background, trap. `blocking`: modal
-  and not dismissible, with "Peek" lowering it to the header and "Show"
-  restoring it; while peeked it is not modal and the page behind works.
-  `persistent`: not a layer, drawn over its positioned parent, no scrim, Escape
-  lowers it (or closes it when `dismissible`).
+  and not dismissible, and it adds `peek`: dragging or the grabber lowers it to
+  the header and a tap on the header raises it again; while peeked it is not
+  modal and the page behind works. `persistent`: not a layer, drawn over its
+  positioned parent, no scrim, Escape lowers it (or closes it when
+  `dismissible`).
 - **Wide windows** (52 rem and up): a side panel at the end edge, no detents, no
   grabber.
 - A body that scrolls is focusable, so the keyboard can scroll it. A peeked
@@ -143,9 +144,8 @@ detent snap, destructive confirm.
 
 ## Message keys
 
-`common.action.close`, `common.sheet.peek`, `common.sheet.unpeek`,
-`a11y.sheet.expand`, `a11y.sheet.collapse`. Dialog, Popover, Menu and Tooltip
-text comes from props.
+`common.action.close`, `a11y.sheet.expand`, `a11y.sheet.collapse`. Dialog,
+Popover, Menu and Tooltip text comes from props.
 
 ## Remaining for `stable`
 

@@ -27,8 +27,6 @@ export const UI_MESSAGE_KEYS = {
   details: "common.action.details",
   why: "common.action.why",
   moreActions: "common.action.moreActions",
-  peek: "common.sheet.peek",
-  unpeek: "common.sheet.unpeek",
   expandSheet: "a11y.sheet.expand",
   collapseSheet: "a11y.sheet.collapse",
   breadcrumbs: "a11y.breadcrumbs.label",

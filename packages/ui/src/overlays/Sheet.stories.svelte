@@ -35,7 +35,7 @@
   {/snippet}
 </Story>
 
-<!-- Blocking: it cannot be dismissed. "Peek" lowers it to the header. -->
+<!-- Blocking: it cannot be dismissed. Drag it or use the grabber to lower it to the header; tap the header to raise it. -->
 <Story name="Blocking">
   {#snippet template()}
     <SheetDemo initiallyOpen blocking />

@@ -13,8 +13,8 @@
   - modal (default): a layer with a scrim. The app behind is inert, Tab stays
     inside, Escape closes, focus returns to what opened it.
   - `blocking`: modal and not dismissible, for a decision that has to be made.
-    A "Peek" button lowers it to the header so the map behind can be used,
-    and "Show" brings it back.
+    Lowered to the header (a drag or the grabber), it lets the map behind be
+    used; a tap on the header raises it again.
   - `persistent`: not modal. It sits over its positioned parent (the map)
     with draggable detents and no scrim, like the in-game status sheet.
     Escape lowers it, or closes it when `dismissible`.
@@ -27,7 +27,6 @@
   import { getThemeContext } from "../context/theme.ts";
   import Text from "../foundations/Text.svelte";
   import Pressable from "../foundations/Pressable.svelte";
-  import Button from "../actions/Button.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import type { TextContent } from "../msg.ts";
@@ -154,6 +153,7 @@
   );
 
   function set(next: Detent): void {
+    if (next === "peek" && at !== "peek") before = at;
     detent = next;
   }
 
@@ -179,13 +179,9 @@
     onDismiss?.();
   }
 
-  function togglePeek(): void {
-    if (at === "peek") {
-      set(before !== undefined && before !== "peek" ? before : first ?? at);
-    } else {
-      before = at;
-      set("peek");
-    }
+  /** A tap on the header of a peeked sheet raises it to where it was. */
+  function raise(): void {
+    set(before !== undefined && before !== "peek" ? before : first ?? at);
   }
 
   function escape(): void {
@@ -203,6 +199,8 @@
     lastTime: number;
     velocity: number;
     captured: boolean;
+    /** Started on the grabber, whose own press handles a tap. */
+    grabber: boolean;
   }
   let drag: Drag | undefined;
   const DRAG_START = 6;
@@ -212,9 +210,11 @@
     if (event.button !== 0 || drag !== undefined || !canDrag) return;
     const target = event.target;
     // The buttons in the header take presses. The grabber also starts a drag.
+    const grabber = target instanceof Element &&
+      target.closest(".grabber") !== null;
     if (
       target instanceof Element && target.closest("button") !== null &&
-      target.closest(".grabber") === null
+      !grabber
     ) return;
     drag = {
       id: event.pointerId,
@@ -224,6 +224,7 @@
       lastTime: event.timeStamp,
       velocity: 0,
       captured: false,
+      grabber,
     };
     // Move and release are heard on the window: a drag leaves the header at once.
     window.addEventListener("pointermove", move);
@@ -258,7 +259,11 @@
     drag = undefined;
     const ended = live;
     live = undefined;
-    if (!done.captured || ended === undefined) return;
+    if (!done.captured || ended === undefined) {
+      // A tap, not a drag: on a peeked sheet it raises it.
+      if (!done.captured && !done.grabber && peeked) raise();
+      return;
+    }
     const result = snap({
       heights,
       height: ended,
@@ -332,13 +337,6 @@
       <div class="title-row">
         <Text msg={title} role="title3" as="h2" id={titleId} />
         <span class="header-actions">
-          {#if blocking}
-            <Button
-              variant="tertiary"
-              label={peeked ? messages.ui.unpeek : messages.ui.peek}
-              onPress={togglePeek}
-            />
-          {/if}
           {#if canDismiss}
             <IconButton icon="ui.close" label={messages.ui.close} onPress={dismiss} />
           {/if}
