@@ -294,12 +294,8 @@ test.describe("web push", () => {
     await reader.goto(`${env.webUrl}/welcome`);
     await controlled(reader);
 
-    // Chromium sometimes drops a push that the DevTools protocol hands to a
-    // worker that was just stopped, so an empty list asks for it again. The
-    // tag makes a repeat replace the notification instead of adding one.
-    let attempts = 0;
-    await expect.poll(async () => {
-      const shown = await reader.evaluate(async () => {
+    const notifications = () =>
+      reader.evaluate(async () => {
         const registration = await navigator.serviceWorker.ready;
         const list = await registration.getNotifications();
         return list.map((n) => ({
@@ -311,9 +307,24 @@ test.describe("web push", () => {
           image: (n as unknown as { image?: string }).image ?? "",
         }));
       });
-      if (shown.length === 0 && attempts++ < 8) await deliver(payload);
-      return shown;
-    }, { timeout: 20_000, intervals: [500] }).toEqual([{
+    // Chromium sometimes drops a push that the DevTools protocol hands to a
+    // worker that was just stopped, which can happen to any of the pushes
+    // here, so a push that has not shown yet is handed over again. The tag
+    // makes a repeat replace the notification instead of adding one.
+    const shownAfter = <T>(
+      data: string,
+      read: (list: Awaited<ReturnType<typeof notifications>>) => T,
+      arrived: (value: T) => boolean,
+      timeout?: number,
+    ) => {
+      let attempts = 0;
+      return expect.poll(async () => {
+        const value = read(await notifications());
+        if (!arrived(value) && attempts++ < 8) await deliver(data);
+        return value;
+      }, { ...(timeout === undefined ? {} : { timeout }), intervals: [500] });
+    };
+    await shownAfter(payload, (l) => l, (l) => l.length > 0, 20_000).toEqual([{
       title: PUSH.title,
       body: PUSH.body,
       tag: PUSH.tag,
@@ -323,31 +334,20 @@ test.describe("web push", () => {
     }]);
 
     // A second push with the same tag replaces the first.
-    await cdpReader.send("ServiceWorker.deliverPushMessage", {
-      origin,
-      registrationId,
-      data: JSON.stringify({ ...PUSH, body: "2:00 to answer" }),
-    });
-    await expect.poll(() =>
-      reader.evaluate(async () =>
-        (await (await navigator.serviceWorker.ready).getNotifications()).map(
-          (n) => n.body,
-        )
-      )
+    const second = JSON.stringify({ ...PUSH, body: "2:00 to answer" });
+    await deliver(second);
+    await shownAfter(
+      second,
+      (l) => l.map((n) => n.body),
+      (bodies) => !bodies.includes(PUSH.body),
     ).toEqual(["2:00 to answer"]);
 
     // No payload at all: still a notification, with the generic text.
-    await cdpReader.send("ServiceWorker.deliverPushMessage", {
-      origin,
-      registrationId,
-      data: "",
-    });
-    await expect.poll(() =>
-      reader.evaluate(async () =>
-        (await (await navigator.serviceWorker.ready).getNotifications()).map(
-          (n) => n.title,
-        ).sort()
-      )
+    await deliver("");
+    await shownAfter(
+      "",
+      (l) => l.map((n) => n.title).sort(),
+      (titles) => titles.includes("Check your game"),
     ).toContain("Check your game");
     await context.close();
     await browser.close();

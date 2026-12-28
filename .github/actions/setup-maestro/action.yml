@@ -14,8 +14,8 @@ runs:
       shell: bash
       run: |
         {
-          echo "MAESTRO_VERSION=2.13.0"
-          echo "MAESTRO_SHA256=ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+          echo "MAESTRO_VERSION=2.14.0"
+          echo "MAESTRO_SHA256=8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500"
         } >> "$GITHUB_ENV"
     # The zip is 350 MB; the unpacked copy is what is cached.
     - id: cache

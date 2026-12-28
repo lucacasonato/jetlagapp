@@ -1,12 +1,11 @@
 // What a browser suite needs to play a game against the local stack: a started
 // game made by bots (`tools/simbot/src/seed-game.ts`, under Deno) and browser contexts signed in
-// as two of its players. The sign-in uses the api like the app does; only the
-// UI for it (SCR-01) is not built yet, so the page calls the same routes.
+// as two of its players. The sign-in calls the same routes as the app's sign-in
+// screen, from the browser context's request API (see `signIn`).
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { solvePow } from "@jetlag/api/pow";
 import {
   type Browser,
   type BrowserContext,
@@ -18,10 +17,12 @@ import {
 import {
   askAndAnswer,
   gameView,
+  sendCode,
   sendIntent,
   type Session,
   sessionOf,
   signIn as apiSignIn,
+  WEB_CLIENT,
 } from "./accounts.ts";
 import { SimClockClient } from "./clock.ts";
 import { e2eEnv } from "./env.ts";
@@ -146,8 +147,16 @@ export async function seedGame(
 }
 
 /**
- * Signs the page's browser context in by email code, as the sign-in screen
- * does. The refresh cookie lands in the context, and the app picks it up.
+ * Signs the page's browser context in by email code, through the same routes
+ * as the sign-in screen. The refresh cookie lands in the context, and the app
+ * picks it up on the next page load: every caller navigates next.
+ *
+ * The calls go through the context's request API, which shares the page's
+ * cookies, not through a page of the app. Loading the app first only to call
+ * the api cost a full boot per player, and that boot refreshes the session: a
+ * refresh still in flight when the cookie is set, then cancelled by the next
+ * navigation, left the cookie with a token the api had already rotated. With
+ * no page of the app open there is nothing to race.
  *
  * An account without a display name is sent to the profile step by the app
  * (SCR-01), so one that has none gets `name`. Pass `name: null` to keep it
@@ -161,82 +170,42 @@ export async function signIn(
   const name = options.name === undefined ? "E2E Player" : options.name;
   const env = e2eEnv();
   const mail = new MailpitClient(env.mailpitUrl);
-  await page.goto(`${env.webUrl}/welcome`);
-  // Let the app finish starting before the sign-in. Its boot asks the api to
-  // refresh the session. If that request goes out after the cookie is set and
-  // the next navigation cancels it, the api has already rotated the token and
-  // the cookie holds the old one: the next page load is signed out.
-  await page.getByRole("heading", { level: 1 }).waitFor();
-  const post = (
-    path: string,
-    body: unknown,
-    options: { method?: string; token?: string } = {},
-  ) =>
-    page.evaluate(
-      async ({ path, body, key, method, token }) => {
-        const response = await fetch(path, {
-          method,
-          headers: {
-            "content-type": "application/json",
-            "idempotency-key": key,
-            "x-client": "web/e2e (bundle e2e; bridge 1.0; os web; locale en)",
-            ...(token === undefined
-              ? {}
-              : { authorization: `Bearer ${token}` }),
-          },
-          body: JSON.stringify(body),
-        });
-        if (!response.ok) {
-          throw new Error(
-            `${path} ${response.status} ${await response.text()}`,
-          );
-        }
-        return await response.json() as Record<string, unknown>;
-      },
-      {
-        path,
-        body,
-        key: uuidv7(),
-        method: options.method ?? "POST",
-        token: options.token,
-      },
-    );
+  const request = page.context().request;
+  const headers = (write: boolean, token?: string) => ({
+    origin: env.webUrl,
+    "x-client": WEB_CLIENT,
+    ...(write ? { "idempotency-key": uuidv7() } : {}),
+    ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+  });
   const known = await mail.knownIds(email);
   // The api sends no code without a proof of work (SEC-02).
-  const asked = await post("/v1/auth/email/challenge", { email }) as {
-    challenge: string;
-    difficulty: number;
-  };
-  const started = await post("/v1/auth/email/start", {
-    email,
-    purpose: "signin",
-    locale: "en",
-    proof: {
-      kind: "pow",
-      challenge: asked.challenge,
-      answer: solvePow(asked.challenge, asked.difficulty),
-    },
-  });
+  const { challengeId } = await sendCode(request, env, email);
   const { code } = await mail.waitForCode(email, { ignore: known });
-  const session = await post("/v1/auth/email/verify", {
-    challengeId: started["challengeId"],
-    code,
+  const verified = await request.post(`${env.webUrl}/v1/auth/email/verify`, {
+    headers: headers(true),
+    data: { challengeId, code },
   });
+  if (!verified.ok()) {
+    throw new Error(
+      `email verify ${verified.status()} ${await verified.text()}`,
+    );
+  }
   if (name === null) return;
   // Only an account that has no name yet: seeded players keep theirs.
-  const token = session["accessToken"] as string;
-  const profile = await page.evaluate(
-    async ({ token }) =>
-      await (await fetch("/v1/me", {
-        headers: {
-          authorization: `Bearer ${token}`,
-          "x-client": "web/e2e (bundle e2e; bridge 1.0; os web; locale en)",
-        },
-      })).json() as { displayName: string | null },
-    { token },
-  );
+  const token = (await verified.json() as { accessToken: string }).accessToken;
+  const me = await request.get(`${env.webUrl}/v1/me`, {
+    headers: headers(false, token),
+  });
+  if (!me.ok()) throw new Error(`me ${me.status()} ${await me.text()}`);
+  const profile = await me.json() as { displayName: string | null };
   if (profile.displayName === null) {
-    await post("/v1/me", { displayName: name }, { method: "PATCH", token });
+    const patched = await request.patch(`${env.webUrl}/v1/me`, {
+      headers: headers(true, token),
+      data: { displayName: name },
+    });
+    if (!patched.ok()) {
+      throw new Error(`me ${patched.status()} ${await patched.text()}`);
+    }
   }
 }
 
