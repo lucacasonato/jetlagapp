@@ -11,6 +11,9 @@
   - `inline` (web look on a phone): the actions follow the content.
   - `panel` (any look, wide window): a centred panel. The title and the way
     back are inside it; the screen draws no top bar (`OnboardingHeader`).
+
+  Where the frame draws the title (web look, wide windows), the way back sits
+  at its start, on the title's first line.
 -->
 <script lang="ts">
   import { Heading, IconButton, Text, useLook } from "@jetlag/ui";
@@ -57,7 +60,9 @@
             />
           </span>
         {/if}
-        <Heading msg={header.title} level={1} />
+        <div class="title">
+          <Heading msg={header.title} level={1} />
+        </div>
       </div>
     {/if}
     <div class="content">
@@ -98,18 +103,31 @@
     padding-block: var(--wp-space-400);
   }
 
+  /* The way back and the title on one line, as in a top bar. Back comes
+     first, so a screen reader says "Back" before the heading. */
   .header {
     display: flex;
-    flex-direction: column;
     align-items: flex-start;
     gap: var(--wp-space-100);
   }
 
-  /* The arrow lines up with the title and the content, as in a top bar: the
-     rest of its touch target reaches into the margin. */
+  /* The arrow lines up with the content's edge: the rest of its touch target
+     reaches into the margin. The box is one line of the title tall, so the
+     arrow is centred on the first line however far the title wraps; the
+     target overflows it above and below. */
   .back {
     display: inline-flex;
+    flex: none;
+    align-items: center;
+    block-size: 1lh;
     margin-inline-start: calc((var(--wp-size-icon-md) - var(--wp-size-target-min)) / 2);
+    font-size: var(--wp-type-title1-size);
+    line-height: var(--wp-type-title1-line);
+  }
+
+  .title {
+    flex: 1;
+    min-inline-size: 0;
   }
 
   .content {
