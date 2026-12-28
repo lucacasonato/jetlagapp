@@ -54,6 +54,8 @@
     iosPress?: "dim" | "highlight";
     /** Description element ids for assistive technology. */
     describedby?: string | undefined;
+    /** Keyboard shortcuts that do the same (`aria-keyshortcuts`). */
+    keyshortcuts?: string | undefined;
     element?: HTMLButtonElement | undefined;
     children: Snippet;
   }
@@ -71,6 +73,7 @@
     morph = false,
     iosPress = "dim",
     describedby,
+    keyshortcuts,
     element = $bindable(),
     children,
   }: Props = $props();
@@ -117,6 +120,7 @@
   aria-current={current}
   aria-label={label === undefined ? undefined : messages.resolve(label)}
   aria-describedby={describedBy}
+  aria-keyshortcuts={keyshortcuts}
   onclick={press}
 >
   <StateLayer

@@ -36,7 +36,8 @@ export type MapLayerId =
   | "players:seekers"
   | "hider:zone"
   | "hider:candidates"
-  | "revealed";
+  | "revealed"
+  | "annotations";
 
 export const POI_LAYER_IDS: readonly MapLayerId[] = POI_CATEGORY_KEYS.map(
   (key): MapLayerId => `pois:${key}`,
@@ -82,6 +83,10 @@ export const SOURCES = {
   qLines: "q-lines",
   qPoints: "q-points",
   qLabels: "q-labels",
+  annAreas: "ann-areas",
+  annLines: "ann-lines",
+  annPoints: "ann-points",
+  annDraft: "ann-draft",
 } as const;
 
 /** GL layer ids the surface switches by id. Basemap layers have their own. */
@@ -126,6 +131,24 @@ export const GL = {
   cones: "overlay-player-cones",
   players: "overlay-players",
   ages: "overlay-player-ages",
+  annAreaFill: "overlay-ann-area-fill",
+  annAreaHatch: "overlay-ann-area-hatch",
+  annGlowArea: "overlay-ann-glow-area",
+  annGlowLine: "overlay-ann-glow-line",
+  annAreaCasing: "overlay-ann-area-casing",
+  annAreaEdge: "overlay-ann-area-edge",
+  annAreaEdgeDashed: "overlay-ann-area-edge-dashed",
+  annLineCasing: "overlay-ann-line-casing",
+  annLine: "overlay-ann-line",
+  annGlowPoint: "overlay-ann-glow-point",
+  annGlowPin: "overlay-ann-glow-pin",
+  annMarks: "overlay-ann-marks",
+  annPins: "overlay-ann-pins",
+  annLabels: "overlay-ann-labels",
+  draftFill: "overlay-draft-fill",
+  draftLine: "overlay-draft-line",
+  draftVertices: "overlay-draft-vertices",
+  draftTotal: "overlay-draft-total",
 } as const;
 
 export const divisionLine = (level: DivisionLevel) =>
@@ -923,6 +946,8 @@ export function overlayLayers(
     paint: {},
   });
 
+  layers.push(...annotationLayers(o, on("annotations")));
+
   // Players.
   const roleFill = (hider: string, seeker: string) =>
     [
@@ -1038,6 +1063,36 @@ export function overlayLayers(
   return layers;
 }
 
+/** The GL layers of the seekers' annotations, which the `annotations` toggle switches. */
+export const ANNOTATION_GL_LAYERS: readonly string[] = [
+  GL.annAreaFill,
+  GL.annAreaHatch,
+  GL.annGlowArea,
+  GL.annGlowLine,
+  GL.annAreaCasing,
+  GL.annAreaEdge,
+  GL.annAreaEdgeDashed,
+  GL.annLineCasing,
+  GL.annLine,
+  GL.annGlowPoint,
+  GL.annGlowPin,
+  GL.annMarks,
+  GL.annPins,
+  GL.annLabels,
+];
+
+/** The layers a tap or a hover can hit, topmost first. */
+export const ANNOTATION_HIT_LAYERS: readonly string[] = [
+  GL.annLabels,
+  GL.annPins,
+  GL.annMarks,
+  GL.annLine,
+  GL.annAreaEdge,
+  GL.annAreaEdgeDashed,
+  GL.annAreaFill,
+  GL.annAreaHatch,
+];
+
 /** Layer ids that a toggle switches through `visibility` (the rest use filters). */
 export const VISIBILITY_LAYERS: Readonly<
   Partial<Record<MapLayerId, readonly string[]>>
@@ -1062,6 +1117,7 @@ export const VISIBILITY_LAYERS: Readonly<
     GL.qLabelsBelow,
   ],
   stations: [GL.stations, GL.stationLabels],
+  annotations: ANNOTATION_GL_LAYERS,
   transitLines: [GL.transitCasing, GL.transitLine, GL.transitLabel],
   metroLines: [GL.metroCasing, GL.metroLine, GL.metroLabel],
   "adminDivisions:1": [divisionLine(1), divisionLabel(1)],
@@ -1069,3 +1125,327 @@ export const VISIBILITY_LAYERS: Readonly<
   "adminDivisions:3": [divisionLine(3), divisionLabel(3)],
   "adminDivisions:4": [divisionLine(4), divisionLabel(4)],
 };
+
+/**
+ * The seekers' annotations (02 §4.6) and the drawing in progress. A pen in the
+ * ink colour, cased in the ground colour like the transit lines, so a drawing
+ * reads on any basemap. Manual constraints look hand-made: an eliminate area
+ * is crosshatched with a dashed edge (the engine's mask has a single hatch), a
+ * station mark is a badge with a glyph. The selected annotation has a glow in
+ * the focus colour and a hovered one a fainter glow; not yet synced ones are
+ * faded. The draft is drawn in the focus colour and is never toggled off.
+ */
+function annotationLayers(
+  o: OverlayOptions,
+  visibility: "visible" | "none",
+): LayerSpecification[] {
+  const a = o.palette.annotation;
+  const halo = a.casing;
+  const layout = { visibility } as const;
+  const kind = (k: string): ExpressionSpecification => [
+    "==",
+    ["get", "kind"],
+    k,
+  ];
+  const purpose = (k: string): ExpressionSpecification => [
+    "==",
+    ["get", "purpose"],
+    k,
+  ];
+  const emphasised: ExpressionSpecification = [">=", ["get", "emphasis"], 1];
+  const faded = (value: number): ExpressionSpecification => [
+    "case",
+    ["get", "pending"],
+    value * 0.55,
+    value,
+  ];
+  const glowOpacity: ExpressionSpecification = [
+    "match",
+    ["get", "emphasis"],
+    2,
+    0.4,
+    0.2,
+  ];
+  const plus = (base: number, step: number): ExpressionSpecification => [
+    "+",
+    base,
+    ["*", ["get", "emphasis"], step],
+  ];
+  const glow = (id: string, source: string): LayerSpecification => ({
+    id,
+    type: "line",
+    source,
+    filter: emphasised,
+    layout: { ...layout, "line-join": "round", "line-cap": "round" },
+    paint: {
+      "line-color": a.selected,
+      "line-width": 12,
+      "line-opacity": glowOpacity,
+      "line-blur": 1,
+    },
+  });
+  const textFont = [...o.fonts.medium];
+  return [
+    {
+      id: GL.annAreaFill,
+      type: "fill",
+      source: SOURCES.annAreas,
+      filter: ["!", purpose("eliminate")],
+      layout,
+      paint: {
+        "fill-color": [
+          "match",
+          ["get", "purpose"],
+          "focus",
+          a.focusFill,
+          a.noteFill,
+        ],
+        "fill-opacity": faded(1),
+        "fill-antialias": false,
+      },
+    },
+    {
+      id: GL.annAreaHatch,
+      type: "fill",
+      source: SOURCES.annAreas,
+      filter: purpose("eliminate"),
+      layout,
+      paint: { "fill-pattern": "ann:eliminate", "fill-opacity": faded(1) },
+    },
+    glow(GL.annGlowArea, SOURCES.annAreas),
+    glow(GL.annGlowLine, SOURCES.annLines),
+    {
+      id: GL.annAreaCasing,
+      type: "line",
+      source: SOURCES.annAreas,
+      layout: { ...layout, "line-join": "round" },
+      paint: {
+        "line-color": halo,
+        "line-width": ["match", ["get", "purpose"], "focus", 6, 5],
+        "line-opacity": faded(0.8),
+      },
+    },
+    {
+      id: GL.annAreaEdge,
+      type: "line",
+      source: SOURCES.annAreas,
+      filter: ["!", purpose("eliminate")],
+      layout: { ...layout, "line-join": "round" },
+      paint: {
+        "line-color": [
+          "match",
+          ["get", "purpose"],
+          "focus",
+          a.focus,
+          a.ink,
+        ],
+        "line-width": [
+          "match",
+          ["get", "purpose"],
+          "focus",
+          plus(3, 0.5),
+          plus(2, 0.5),
+        ],
+        "line-opacity": faded(1),
+      },
+    },
+    {
+      id: GL.annAreaEdgeDashed,
+      type: "line",
+      source: SOURCES.annAreas,
+      filter: purpose("eliminate"),
+      layout: { ...layout, "line-join": "round" },
+      paint: {
+        "line-color": a.ink,
+        "line-width": plus(2, 0.5),
+        "line-dasharray": [3, 2],
+        "line-opacity": faded(1),
+      },
+    },
+    {
+      id: GL.annLineCasing,
+      type: "line",
+      source: SOURCES.annLines,
+      layout: { ...layout, "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": halo,
+        "line-width": plus(6.5, 1),
+        "line-opacity": faded(0.9),
+      },
+    },
+    {
+      id: GL.annLine,
+      type: "line",
+      source: SOURCES.annLines,
+      layout: { ...layout, "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": a.ink,
+        "line-width": plus(3.5, 1),
+        "line-opacity": faded(1),
+      },
+    },
+    {
+      id: GL.annGlowPoint,
+      type: "circle",
+      source: SOURCES.annPoints,
+      filter: ["all", emphasised, kind("station")],
+      layout,
+      paint: {
+        "circle-radius": 20,
+        "circle-color": a.selected,
+        "circle-opacity": ["match", ["get", "emphasis"], 2, 0.25, 0.12],
+        "circle-stroke-color": a.selected,
+        "circle-stroke-width": ["match", ["get", "emphasis"], 2, 2.5, 1.5],
+      },
+    },
+    {
+      id: GL.annGlowPin,
+      type: "circle",
+      source: SOURCES.annPoints,
+      filter: ["all", emphasised, kind("pin")],
+      layout,
+      paint: {
+        "circle-radius": 17,
+        "circle-translate": [0, -17],
+        "circle-color": a.selected,
+        "circle-opacity": ["match", ["get", "emphasis"], 2, 0.25, 0.12],
+        "circle-stroke-color": a.selected,
+        "circle-stroke-width": ["match", ["get", "emphasis"], 2, 2.5, 1.5],
+      },
+    },
+    {
+      // A badge at the upper right of the station, so the station's own
+      // state (ruled out, possible) stays readable under it.
+      id: GL.annMarks,
+      type: "symbol",
+      source: SOURCES.annPoints,
+      filter: kind("station"),
+      layout: {
+        ...layout,
+        "icon-image": ["concat", "ann:mark:", ["get", "mark"]],
+        "icon-offset": [9, -9],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": false,
+        "symbol-sort-key": ["get", "emphasis"],
+      },
+      paint: { "icon-opacity": faded(1) },
+    },
+    {
+      id: GL.annPins,
+      type: "symbol",
+      source: SOURCES.annPoints,
+      filter: kind("pin"),
+      layout: {
+        ...layout,
+        "icon-image": "ann:pin",
+        "icon-anchor": "bottom",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": false,
+        "symbol-sort-key": ["get", "emphasis"],
+        "text-field": ["get", "text"],
+        "text-font": textFont,
+        "text-size": 12,
+        "text-anchor": "left",
+        "text-offset": [1.2, -1.4],
+        "text-max-width": 10,
+        "text-optional": true,
+      },
+      paint: {
+        "icon-opacity": faded(1),
+        "text-color": a.ink,
+        "text-halo-color": halo,
+        "text-halo-width": 2,
+        "text-opacity": faded(1),
+      },
+    },
+    {
+      // A label is the person's own words on a plate, so it does not read as
+      // a basemap name. It always draws: they put it there.
+      id: GL.annLabels,
+      type: "symbol",
+      source: SOURCES.annPoints,
+      filter: kind("label"),
+      layout: {
+        ...layout,
+        "icon-image": [
+          "match",
+          ["get", "emphasis"],
+          2,
+          "ann:label-selected",
+          "ann:label",
+        ],
+        "icon-text-fit": "both",
+        "icon-text-fit-padding": [3, 8, 3, 8],
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": false,
+        "text-field": ["get", "text"],
+        "text-font": textFont,
+        "text-size": 13,
+        "text-max-width": 12,
+        "text-line-height": 1.15,
+        "text-allow-overlap": true,
+        "text-ignore-placement": false,
+        "symbol-sort-key": ["get", "emphasis"],
+      },
+      paint: {
+        "text-color": a.ink,
+        "icon-opacity": faded(1),
+        "text-opacity": faded(1),
+      },
+    },
+    // The drawing in progress.
+    {
+      id: GL.draftFill,
+      type: "fill",
+      source: SOURCES.annDraft,
+      filter: ["==", ["get", "role"], "preview"],
+      paint: { "fill-color": a.selected, "fill-opacity": 0.12 },
+    },
+    {
+      id: GL.draftLine,
+      type: "line",
+      source: SOURCES.annDraft,
+      filter: ["==", ["get", "role"], "path"],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": a.selected,
+        "line-width": ["match", ["get", "tool"], "line", 3.5, 2.5],
+      },
+    },
+    {
+      id: GL.draftVertices,
+      type: "circle",
+      source: SOURCES.annDraft,
+      filter: ["in", ["get", "role"], ["literal", ["vertex", "first"]]],
+      paint: {
+        "circle-radius": ["match", ["get", "role"], "first", 9, 5],
+        "circle-color": halo,
+        "circle-stroke-color": a.selected,
+        "circle-stroke-width": 2.5,
+      },
+    },
+    {
+      id: GL.draftTotal,
+      type: "symbol",
+      source: SOURCES.annDraft,
+      filter: ["all", ["==", ["get", "role"], "vertex"], [
+        "!=",
+        ["get", "text"],
+        "",
+      ]],
+      layout: {
+        "icon-image": "chip",
+        "icon-text-fit": "both",
+        "icon-text-fit-padding": [2, 6, 2, 6],
+        "icon-allow-overlap": true,
+        "text-field": ["get", "text"],
+        "text-font": textFont,
+        "text-size": 12,
+        "text-anchor": "bottom",
+        "text-offset": [0, -1.1],
+        "text-allow-overlap": true,
+      },
+      paint: { "text-color": o.palette.base.label.text },
+    },
+  ];
+}

@@ -313,6 +313,136 @@
           }
         }
       },
+      "annotation": {
+        "$description": "Seekers' annotations (02 4.6, DS-24): the seekers' own accent, cased in white on the light map and near-black on the dark one, so a drawing reads as theirs over transit lines. Manual constraints (eliminate areas, station marks) look hand-made: dashed edges and badges, never the engine's single hatch.",
+        "ink": {
+          "$type": "color",
+          "$value": "{wp.sys.role.seeker.accent}",
+          "$description": "Pins, freehand lines, labels, note and eliminate edges. 3.5 px lines with a casing"
+        },
+        "casing": {
+          "$type": "color",
+          "$value": "{wp.ref.white}",
+          "$description": "Casing under every annotation line, edge and plate",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.ink.950}"
+            }
+          }
+        },
+        "noteFill": {
+          "$type": "color",
+          "$value": "#1D4FB81F",
+          "$description": "Note area: ink 12%",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#8AB4FF29"
+            }
+          }
+        },
+        "focus": {
+          "$type": "color",
+          "$value": "{wp.ref.green.600}",
+          "$description": "Focus area: 3 px solid edge",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.green.300}"
+            }
+          }
+        },
+        "focusFill": {
+          "$type": "color",
+          "$value": "#3A711929",
+          "$description": "Focus area fill: green 16%",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#86C65E33"
+            }
+          }
+        },
+        "eliminateHatch": {
+          "$type": "color",
+          "$value": "#202F4066",
+          "$description": "Eliminate area: crosshatch (both diagonals) over the eliminated fill, with a dashed ink edge",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#FFFFFF59"
+            }
+          }
+        },
+        "selected": {
+          "$type": "color",
+          "$value": "{wp.ref.amber.500}",
+          "$description": "Glow under the selected annotation, and the drawing in progress: apart from the ink in both schemes",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "{wp.ref.amber.400}"
+            }
+          }
+        },
+        "mark": {
+          "glyph": {
+            "$type": "color",
+            "$value": "{wp.ref.white}",
+            "$description": "Glyph on a station mark badge",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.950}"
+              }
+            }
+          },
+          "cleared": {
+            "$type": "color",
+            "$value": "{wp.ref.green.500}",
+            "$description": "Badge with a check",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.green.300}"
+              }
+            }
+          },
+          "eliminated": {
+            "$type": "color",
+            "$value": "{wp.ref.ink.600}",
+            "$description": "Badge with a cross",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.ink.400}"
+              }
+            }
+          },
+          "suspect": {
+            "$type": "color",
+            "$value": "{wp.ref.amber.600}",
+            "$description": "Badge with a question mark",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.amber.400}"
+              }
+            }
+          },
+          "photoMatch": {
+            "$type": "color",
+            "$value": "{wp.ref.green.500}",
+            "$description": "Badge with a camera and a check",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.green.300}"
+              }
+            }
+          },
+          "photoMismatch": {
+            "$type": "color",
+            "$value": "{wp.ref.red.600}",
+            "$description": "Badge with a camera and a cross",
+            "$extensions": {
+              "app.jetlag.modes": {
+                "dark": "{wp.ref.red.300}"
+              }
+            }
+          }
+        }
+      },
       "base": {
         "$description": "Basemap colours (02 2.8). Muted on purpose: the game overlays carry the colour. The map style mixes these into the whole basemap palette, so a basemap has this many inputs and no more.",
         "land": {

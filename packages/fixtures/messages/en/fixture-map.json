@@ -24,5 +24,6 @@
   "fixture.map.question.voronoi": "Matching: the area whose nearest museum is the seekers' nearest museum. The hider is inside it.",
   "fixture.map.question.measuring": "Measuring: the area within the seekers' distance of a park. The hider is inside it, so closer.",
   "fixture.map.question.tentacle": "Tentacles: the region of one museum within {$radius :jl:distance} of the seekers. The hider is in it.",
-  "fixture.map.question.divisionMatch": "Matching: the seekers' own neighbourhood. The hider is in it too."
+  "fixture.map.question.divisionMatch": "Matching: the seekers' own neighbourhood. The hider is in it too.",
+  "fixture.map.annotation.open": "Open the editor again"
 }

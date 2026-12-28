@@ -213,7 +213,7 @@
 
   /* Android: round buttons at the bottom end, the thumb's corner. */
   .controls[data-look="android"][data-placement="overlay"] {
-    inset-block-end: var(--wp-space-400);
+    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-400));
     inset-inline-end: var(--wp-space-400);
   }
 
