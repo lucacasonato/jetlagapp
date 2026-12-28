@@ -2,8 +2,9 @@
   The reactions under a message (04 §5.6): one chip for each emoji with its
   count, highlighted when the viewer reacted. With `onToggle` a chip is a
   toggle button; without it (a spectator, a read-only channel) the chips are
-  plain. The name of a chip is the emoji and the count, and the pressed state
-  says whether it is the viewer's own.
+  plain. A chip shows the emoji and the count; its name also says how many
+  reacted and whether the viewer is one of them, and the pressed state says
+  whether pressing it takes the viewer's reaction back.
 -->
 <script lang="ts">
   import Chip from "../display/Chip.svelte";
@@ -29,6 +30,10 @@
     {#each reactions as reaction (reaction.emoji)}
       <Chip
         label={{ key: "feed.reaction.chip", params: { emoji: reaction.emoji, count: reaction.count } }}
+        accessibleLabel={{
+          key: reaction.own ? "feed.reaction.chipLabelOwn" : "feed.reaction.chipLabel",
+          params: { emoji: reaction.emoji, count: reaction.count },
+        }}
         selected={reaction.own}
         onPress={onToggle === undefined ? undefined : () => onToggle(reaction.emoji)}
       />

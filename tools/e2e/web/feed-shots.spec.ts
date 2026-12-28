@@ -108,8 +108,14 @@ test.describe("pictures", () => {
       await expect(seeker.getByText("Not yet. We are at the port."))
         .toBeVisible();
       await say(seeker, "Straight on. I can see the sign.");
-      await more(seeker, 0);
-      await seeker.getByRole("menuitem", { name: "React" }).last().click();
+      // The web reacts from the reaction button, the phones from the held
+      // message's pill (which "More actions" opens too).
+      if (look === "web") {
+        await seeker.getByRole("button", { name: "Add reaction" }).nth(0)
+          .click();
+      } else {
+        await more(seeker, 0);
+      }
       await seeker.getByRole("button", { name: /react with .?🔥/i }).click();
       await more(seeker, 1);
       await seeker.getByRole("menuitem", { name: "Reply" }).last().click();

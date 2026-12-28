@@ -55,6 +55,8 @@ export const MAX_VOICE_DURATION = Temporal.Duration.from({ minutes: 5 });
 export const MAX_LABEL_LENGTH = 200;
 export const MAX_MENTIONS = 10;
 export const MAX_REACTIONS_PER_MESSAGE = 24;
+/** One member can react to one message with up to three different emoji. */
+export const MAX_REACTIONS_PER_MEMBER = 3;
 
 // ---------------------------------------------------------------------------
 // Message bodies

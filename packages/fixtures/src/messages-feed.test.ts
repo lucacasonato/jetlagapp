@@ -16,6 +16,7 @@ const readouts = [
   feedReadout.permissionAsked(1),
   feedReadout.retried(1),
   feedReadout.loaded(1),
+  feedReadout.lastAction("reply"),
   feedReadout.haptics(""),
   feedReadout.lastDuration(one),
   feedReadout.playing(one),

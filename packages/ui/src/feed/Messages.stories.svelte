@@ -10,7 +10,6 @@
   import MediaMessage from "./MediaMessage.svelte";
   import MessageBubble from "./MessageBubble.svelte";
   import ReactionBar from "./ReactionBar.svelte";
-  import ReactionPicker from "./ReactionPicker.svelte";
   import RichCardMessage from "./RichCardMessage.svelte";
   import { plainBlocks } from "./rich.ts";
   import SystemEventMessage from "./SystemEventMessage.svelte";
@@ -233,7 +232,6 @@
     <Stack gap="300">
       <ReactionBar reactions={[{ emoji: "\u{1F44D}", count: 3, own: true }, { emoji: "\u{1F602}", count: 1, own: false }]} onToggle={none} />
       <ReactionBar reactions={[{ emoji: "\u{1F44D}", count: 3, own: true }]} />
-      <ReactionPicker selected={["\u{1F44D}"]} onPick={none} />
     </Stack>
   {/snippet}
 </Story>
