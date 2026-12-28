@@ -12,6 +12,14 @@ test("heights are sorted and sized from the available space", () => {
   ]);
 });
 
+test("tall is between medium and large", () => {
+  expect(detentHeights(["large", "tall", "medium"], measures)).toEqual([
+    { detent: "medium", height: 400 },
+    { detent: "tall", height: 496 },
+    { detent: "large", height: 680 },
+  ]);
+});
+
 test("fit is the content, capped at large", () => {
   expect(detentHeights(["fit"], measures)[0]?.height).toBe(300);
   expect(

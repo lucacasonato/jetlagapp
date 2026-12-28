@@ -99,6 +99,7 @@
   let actionButton = $state<HTMLButtonElement>();
   let reactButton = $state<HTMLButtonElement>();
   let bubbleElement = $state<HTMLElement>();
+  let messageElement = $state<HTMLElement>();
   /** Web: the action menu, and the quick reactions over the bubble. */
   let menuOpen = $state(false);
   let pillOpen = $state(false);
@@ -243,6 +244,7 @@
 </script>
 
 <div
+  bind:this={messageElement}
   class="message"
   data-own={own || undefined}
   data-grouped={grouped || undefined}
@@ -401,6 +403,7 @@
     <ReactionPopup
       bind:open={pillOpen}
       anchor={bubbleElement}
+      frame={messageElement}
       trigger={reactButton}
       {own}
       reactions={prefs.defaults}

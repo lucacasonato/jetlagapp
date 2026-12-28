@@ -99,8 +99,10 @@
 </div>
 
 <style>
+  /* Emoji about 34 pt in 44 pt slots, as in WhatsApp and Signal. */
   .pill {
     --cell: 2.75rem;
+    --glyph: 2.125rem;
     display: inline-flex;
     align-self: flex-start;
     inline-size: max-content;
@@ -130,7 +132,6 @@
   }
 
   .pill[data-look="web"] {
-    --cell: 2.5rem;
     gap: 0;
   }
 
@@ -160,14 +161,14 @@
 
   .glyph {
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    font-size: calc(var(--cell) * 0.64);
+    font-size: var(--glyph);
     line-height: 1;
     transition: scale var(--wp-motion-duration-fast) var(--wp-motion-easing-out);
   }
 
+  /* The viewer's own reaction sits on a soft tint, as in WhatsApp. */
   .choice[data-selected] {
-    background: var(--wp-sys-role-neutral-container);
-    box-shadow: inset 0 0 0 var(--wp-border-frame-chip) var(--wp-accent);
+    background: color-mix(in srgb, var(--wp-accent) 18%, transparent);
   }
 
   .more {
@@ -190,7 +191,7 @@
     }
 
     .choice[data-selected]:hover {
-      background: var(--wp-sys-role-neutral-container);
+      background: color-mix(in srgb, var(--wp-accent) 24%, transparent);
     }
   }
 

@@ -26,8 +26,6 @@
 
   interface Props {
     label: TextContent;
-    /** A fuller name for assistive technology, when the text is terse. */
-    accessibleLabel?: TextContent | undefined;
     variant?: "filter" | "input" | "suggestion";
     selected?: boolean;
     icon?: IconName | undefined;
@@ -39,7 +37,6 @@
 
   const {
     label,
-    accessibleLabel,
     variant = "filter",
     selected = false,
     icon,
@@ -88,7 +85,6 @@
     <Pressable
       {onPress}
       {disabled}
-      label={accessibleLabel}
       hitSlop="outset"
       pressed={variant === "filter" ? selected : undefined}
     >

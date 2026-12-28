@@ -1,8 +1,10 @@
 <!--
-  The quick reactions on the web (03 §6.2): the pill floats above the message
-  whose reaction button was pressed, lined up with its start (or its end, for
-  the viewer's own). "+" swaps it for the full picker in a popover, which is a
-  sheet in a narrow window.
+  The quick reactions on the web (03 §6.2): the pill floats beside the top of
+  the bubble whose reaction button was pressed, as in Signal (after it, or
+  before it for the viewer's own). Where there is no room beside it, it goes
+  above the whole message, name and all, so it never covers the text. "+"
+  swaps it for the full picker in a popover, which is a sheet in a narrow
+  window.
 
   Not modal: focus moves into the pill, Escape or a press outside closes it,
   and focus goes back to the button that opened it.
@@ -18,8 +20,10 @@
 
   interface Props {
     open?: boolean;
-    /** The message it floats over. */
+    /** The bubble it floats beside. */
     anchor: HTMLElement | undefined;
+    /** The whole message, name included: it floats above it when there is no room beside. */
+    frame?: HTMLElement | undefined;
     /** The button that opened it: a press on it is not a press outside. */
     trigger?: HTMLElement | undefined;
     own?: boolean;
@@ -31,6 +35,7 @@
   let {
     open = $bindable(false),
     anchor,
+    frame,
     trigger,
     own = false,
     reactions,
@@ -43,17 +48,38 @@
   let position = $state<{ x: number; y: number }>();
   let picking = $state(false);
 
-  const placement = $derived(own ? "top-end" : "top-start");
+  /** Space kept between the pill and the window's edge. */
+  const EDGE = 8;
+  const GAP = 6;
+  let beside = $state(true);
+  const placement = $derived(
+    beside ? (own ? "start-start" : "end-start") : own ? "top-end" : "top-start",
+  );
+  /** Beside means after the hover buttons, which stay in reach. */
+  const side = $derived(trigger?.parentElement ?? anchor);
+  const target = $derived(beside ? side : frame ?? anchor);
+
+  // Beside the bubble if the pill fits between it and the edge of the window.
+  $effect(() => {
+    if (!open || !panel || !side) return;
+    const host = panel.closest<HTMLElement>("[data-wp-layer]") ?? document.documentElement;
+    const bubble = side.getBoundingClientRect();
+    const area = host.getBoundingClientRect();
+    const rtl = theme.dir === "rtl";
+    const towardsEnd = own === rtl;
+    const room = towardsEnd ? area.right - bubble.right : bubble.left - area.left;
+    beside = room >= panel.offsetWidth + GAP + EDGE;
+  });
 
   $effect(() => {
-    if (!open || !panel || !anchor) return;
+    if (!open || !panel || !target) return;
     return trackPosition({
-      anchor,
+      anchor: target,
       floating: panel,
       placement: parsePlacement(placement),
       rtl: theme.dir === "rtl",
-      distance: 6,
-      clearance: 8,
+      distance: GAP,
+      clearance: EDGE,
       onPosition: (result) => (position = result),
     });
   });
@@ -99,7 +125,7 @@
 <Popover
   bind:open={picking}
   {anchor}
-  placement={placement}
+  placement={own ? "top-end" : "top-start"}
   title={{ key: "feed.reaction.pickerTitle" }}
 >
   <EmojiPicker {selected} onPick={pick} layout="popover" />

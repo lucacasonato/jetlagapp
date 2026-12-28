@@ -23,6 +23,7 @@
   import Overlay from "../overlays/Overlay.svelte";
   import Sheet from "../overlays/Sheet.svelte";
   import { pixels } from "../overlays/anchored.ts";
+  import { DETENT_SHARE } from "../overlays/detents.ts";
   import EmojiPicker from "./EmojiPicker.svelte";
   import { layoutFocus, type FocusLayout } from "./focus-layout.ts";
   import ReactionPill from "./ReactionPill.svelte";
@@ -123,8 +124,8 @@
       },
       pill: onReact === undefined ? undefined : { width: pillWidth, height: pillHeight },
       menu: picking || items.length === 0 ? undefined : { width: menuWidth, height: menuHeight },
-      // The picker sheet opens at half the height: what is lifted stays above it.
-      floor: picking ? area.height * 0.5 : undefined,
+      // The picker sheet opens at its tall detent: what is lifted stays above it.
+      floor: picking ? area.height * (1 - DETENT_SHARE.tall) : undefined,
       own,
       rtl: getComputedStyle(layer).direction === "rtl",
     });
@@ -269,7 +270,7 @@
     bind:open={picking}
     title={{ key: "feed.reaction.pickerTitle" }}
     size="large"
-    detents={["medium", "large"]}
+    detents={["tall", "large"]}
     onDismiss={close}
   >
     <EmojiPicker {selected} onPick={react} layout="sheet" />

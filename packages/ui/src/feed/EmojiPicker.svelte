@@ -24,6 +24,7 @@
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
   import { untrack } from "svelte";
+  import { focusWithoutRing } from "../a11y/focus-modality.ts";
   import Button from "../actions/Button.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import { useLook } from "../context/look.ts";
@@ -334,7 +335,9 @@
   $effect(() => {
     if (layout !== "popover" || !searchInput) return;
     const input = searchInput;
-    const frame = requestAnimationFrame(() => input.focus());
+    // Like other focus the app moves, it shows the focused field, not the
+    // keyboard ring.
+    const frame = requestAnimationFrame(() => focusWithoutRing(input));
     return () => cancelAnimationFrame(frame);
   });
 
@@ -504,9 +507,14 @@
 </div>
 
 <style>
+  /* Phones: seven to a row, emoji about 32 pt, as in WhatsApp. The web
+     popover: eight to a row, a little smaller. The chosen emoji sit on a
+     soft tint, never a ring. */
   .picker {
-    --cell: 2.75rem;
-    --glyph: 1.75rem;
+    --cell: 3rem;
+    --glyph: 2rem;
+    --columns: 7;
+    --chosen: color-mix(in srgb, var(--wp-accent) 18%, transparent);
     --picker-bg: var(--wp-sys-surface-raised);
     --edge: var(--wp-space-400);
     display: flex;
@@ -514,9 +522,10 @@
     min-inline-size: 0;
   }
 
-  .picker[data-look="web"] {
+  .picker[data-layout="popover"] {
     --cell: 2.25rem;
-    --glyph: 1.5rem;
+    --glyph: 1.625rem;
+    --columns: 8;
   }
 
   /* In a sheet the body scrolls: the search and the bar stick to its edges,
@@ -637,19 +646,19 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--cell), 1fr));
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     justify-items: center;
   }
 
   .cell {
     display: inline-grid;
     place-items: center;
-    inline-size: var(--cell);
-    block-size: var(--cell);
+    inline-size: min(100%, var(--cell));
+    aspect-ratio: 1;
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--wp-radius-md);
+    border-radius: var(--wp-radius-pill);
     background: transparent;
     color: inherit;
     cursor: pointer;
@@ -663,8 +672,7 @@
   }
 
   .cell[data-selected] {
-    background: var(--wp-sys-role-neutral-container);
-    box-shadow: inset 0 0 0 var(--wp-border-frame-chip) var(--wp-accent);
+    background: var(--chosen);
   }
 
   @media (hover: hover) {
@@ -683,19 +691,13 @@
     outline-offset: calc(var(--wp-focus-width) * -1);
   }
 
-  .slots {
-    grid-template-columns: repeat(auto-fill, var(--cell));
-    gap: var(--wp-space-100);
-    justify-content: start;
-  }
-
+  /* The six slots are faintly filled; the one being changed is tinted. */
   .slot {
-    box-shadow: inset 0 0 0 1px var(--wp-sys-border-subtle);
+    background: color-mix(in srgb, currentColor 6%, transparent);
   }
 
   .slot[data-current] {
-    background: var(--wp-accent-container);
-    box-shadow: inset 0 0 0 var(--wp-border-frame-chip) var(--wp-accent);
+    background: var(--chosen);
   }
 
   .tones {
@@ -704,9 +706,12 @@
     gap: var(--wp-space-100);
   }
 
+  .tones .cell {
+    inline-size: var(--cell);
+  }
+
   .tone[aria-checked="true"] {
-    background: var(--wp-accent-container);
-    box-shadow: inset 0 0 0 var(--wp-border-frame-chip) var(--wp-accent);
+    background: var(--chosen);
   }
 
   .tabs {
