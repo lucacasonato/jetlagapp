@@ -70,6 +70,12 @@ concurrency:
 # projects and jobs of their own, 2 shards per browser, so the jobs of the
 # DS-10a map tests keep their time: four maps in software GL and a few DOM
 # checks, expected at about 60 to 100 seconds of tests in all, split in two.
+# The annotation stories (DS-24: layer, toolbar, editor, list) add 16 stories
+# and 128 axe runs, about 6 seconds on a laptop, a few seconds per shard on a
+# runner, so the shard count stays. Their map tests
+# (e2e/map-annotations.interaction.spec.ts) have projects and a job of their
+# own per browser: one map drawn on in software GL and one phone map, plus DOM
+# checks, about 15 seconds of tests on a laptop.
 # Chromium screenshots every variant of every story, split in three; WebKit
 # and Firefox take the interaction tests and the core variants.
 # Baselines are committed per browser (apps/gallery/e2e/__screenshots__/
@@ -173,6 +179,16 @@ jobs:
             run: >-
               pnpm --filter @jetlag/gallery exec playwright test
               --project=webkit-overlays --shard=$SHARD
+          - id: annotations-chromium
+            name: map annotations chromium
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=chromium-annotations
+          - id: annotations-webkit
+            name: map annotations webkit
+            run: >-
+              pnpm --filter @jetlag/gallery exec playwright test
+              --project=webkit-annotations
           # Visual regression on Chromium.
           - id: visual-1
             name: visual chromium 1/3

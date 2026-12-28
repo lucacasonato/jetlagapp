@@ -4,6 +4,9 @@
   OpenStreetMap credit is always visible on the map, because its licence asks
   for that. The button next to it opens the full list with the licences.
 
+  While a tall bar covers the bottom of the map (an annotation selection or
+  hint), the credit folds into the button, which opens the full list.
+
   The entries are data from the map version and are not translated.
 -->
 <script lang="ts">
@@ -12,6 +15,7 @@
   import { userText } from "../msg.ts";
   import IconButton from "../actions/IconButton.svelte";
   import type { MapAttributionEntry } from "./map.ts";
+  import { getMapViewContext } from "./map-context.ts";
 
   interface Props {
     entries: readonly MapAttributionEntry[];
@@ -24,11 +28,15 @@
   const uid = $props.id();
   const panelId = `${uid}-panel`;
   const headline = $derived(entries.find((e) => e.kind === "osm") ?? entries[0]);
+  // A tall bar at the bottom of the map (an annotation selection) folds the
+  // credit into its button, which still opens every credit.
+  const view = getMapViewContext();
+  const folded = $derived(placement === "overlay" && !expanded && view?.bottomCrowded === true);
 </script>
 
 <aside class="credits" data-placement={placement} data-expanded={expanded || undefined}>
   <div class="bar">
-    {#if headline !== undefined}
+    {#if headline !== undefined && !folded}
       <span class="line"><Text msg={userText(headline.text)} role="caption" tone="inherit" maxLines={1} /></span>
     {/if}
     <button
@@ -71,7 +79,7 @@
 
   .credits[data-placement="overlay"] {
     position: absolute;
-    inset-block-end: var(--wp-space-100);
+    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-100));
     inset-inline-start: var(--wp-space-100);
     z-index: 2;
   }

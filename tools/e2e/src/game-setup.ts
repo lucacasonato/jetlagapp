@@ -354,13 +354,6 @@ export async function playUntilSeeking(
     /** How many players in all. Default two. */
     players?: number;
     game?: Parameters<typeof seedGame>[0];
-    /**
-     * Open both pages again once the hiding period is over. A page's idea of
-     * the server's time trails the sim clock after it jumps by minutes, and an
-     * answer's fix must be newer than the question: a spec that answers asks
-     * for the pages to take the time again.
-     */
-    reload?: boolean;
   } = {},
 ) {
   const clock = new SimClockClient(e2eEnv().apiUrl);
@@ -390,11 +383,11 @@ export async function playUntilSeeking(
   }).toPass();
   await hider.getByTestId("declare-station").getByRole("button").click();
   await expect(hider.getByTestId("declared-station")).toBeVisible();
-  if (options.reload === true) {
-    await moveClock(clock, "PT30M", [hider, seeker]);
-  } else {
-    await clock.advance("PT30M");
-  }
+  // Both pages open again once the hiding period is over. The jump closes
+  // their sockets, a page left to reconnect on its own backs off (and its
+  // token has expired on the sim clock), and its idea of the server's time
+  // trails the sim clock: an answer's fix must be newer than the question.
+  await moveClock(clock, "PT30M", [hider, seeker]);
   await expect(seeker.getByTestId("seeking-panel")).toBeVisible();
   return { game, hider, seeker, clock };
 }
@@ -458,14 +451,15 @@ export async function moveClock(
 
 /**
  * Presses a guarded button (a hold on the web, a swipe on phones) the way a
- * keyboard does: Enter shows Confirm and Cancel, and Confirm is pressed. A
- * pointer click is only the start of a hold.
+ * keyboard does: Enter shows Confirm and Cancel, and Enter on Confirm presses
+ * it. A pointer click is only the start of a hold, and a click can miss when
+ * the screen above grows as the page catches up (a key cannot).
  */
 export async function holdConfirm(wrapper: Locator): Promise<void> {
   const button = wrapper.getByRole("button");
   await button.focus();
   await button.press("Enter");
-  await wrapper.getByRole("group").getByRole("button").first().click();
+  await wrapper.getByRole("group").getByRole("button").first().press("Enter");
 }
 
 /** Everything the page keeps on this device: IndexedDB, local and session storage. */

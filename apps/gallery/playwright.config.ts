@@ -19,6 +19,8 @@ const MAP = /map\.interaction\.spec/;
 // The overlay tests (DS-10b) are map tests too, and have the same projects
 // with a name of their own, so the jobs of the DS-10a tests keep their time.
 const OVERLAYS = /map-overlays\.interaction\.spec/;
+// The annotation tests (DS-24) as well: drawing on one map, and one phone map.
+const ANNOTATIONS = /map-annotations\.interaction\.spec/;
 
 // The suites run against the static Storybook build (`pnpm build`), served
 // by e2e/serve.ts, so what is tested is what is deployed.
@@ -57,7 +59,7 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: [MAP, OVERLAYS],
+      testIgnore: [MAP, OVERLAYS, ANNOTATIONS],
     },
     {
       name: "chromium-map",
@@ -69,6 +71,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       testMatch: OVERLAYS,
     },
+    {
+      name: "chromium-annotations",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: ANNOTATIONS,
+    },
     // WebKit and Firefox take the interaction tests and only the core
     // variants of each story (tagged @core in visual.spec.ts). Axe runs on
     // the DOM, so once is enough.
@@ -76,7 +83,7 @@ export default defineConfig({
       name: "webkit",
       use: { ...devices["Desktop Safari"] },
       grep: CORE,
-      testIgnore: [/a11y\.spec/, MAP, OVERLAYS],
+      testIgnore: [/a11y\.spec/, MAP, OVERLAYS, ANNOTATIONS],
     },
     {
       name: "webkit-map",
@@ -87,6 +94,11 @@ export default defineConfig({
       name: "webkit-overlays",
       use: { ...devices["Desktop Safari"] },
       testMatch: OVERLAYS,
+    },
+    {
+      name: "webkit-annotations",
+      use: { ...devices["Desktop Safari"] },
+      testMatch: ANNOTATIONS,
     },
     {
       name: "firefox",

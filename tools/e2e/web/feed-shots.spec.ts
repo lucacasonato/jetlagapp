@@ -209,8 +209,12 @@ test.describe("pictures", () => {
       );
       await say(seeker, "Going underground now.");
       await say(seeker, "Back in a few minutes.");
+      // The offline banner shows once the connection has been gone for its
+      // grace (5 s): the picture has it.
+      const waiting = seeker.getByRole("button", { name: /waiting changes/i });
+      await waiting.waitFor();
       await shoot(seeker, look, "10-offline-queued");
-      await seeker.getByRole("button", { name: /waiting changes/i }).click();
+      await waiting.click();
       await expect(seeker.getByTestId("outbox")).toBeVisible();
       await shoot(seeker, look, "11-outbox");
       await seeker.goBack();

@@ -646,6 +646,30 @@ export { default as MapControls } from "./map/MapControls.svelte";
 export { default as MapSummary } from "./map/MapSummary.svelte";
 export { default as MapAttribution } from "./map/MapAttribution.svelte";
 export { default as AnswerExplanationVisual } from "./map/AnswerExplanationVisual.svelte";
+export { default as AnnotationLayer } from "./map/AnnotationLayer.svelte";
+export { default as AnnotationToolbar } from "./map/AnnotationToolbar.svelte";
+export { default as AnnotationEditor } from "./map/AnnotationEditor.svelte";
+export { default as AnnotationList } from "./map/AnnotationList.svelte";
+export {
+  ANNOTATION_TOOLS,
+  annotationCamera,
+  type AnnotationDraft,
+  type AnnotationInput,
+  type AnnotationMark,
+  type AnnotationPlacement,
+  type AnnotationPurpose,
+  type AnnotationShape,
+  type AnnotationTool,
+  closeDraft,
+  describeAnnotation,
+  draftsPoints,
+  measuredM,
+  stationNames,
+  toolIcon,
+  toolKey,
+  undoDraft,
+} from "./map/annotation.ts";
+export { getMapViewContext, type MapViewContext } from "./map/map-context.ts";
 export {
   defaultControls,
   MAP_CONTROLS,
