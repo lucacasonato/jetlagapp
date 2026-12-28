@@ -26,6 +26,7 @@ export const LAYER_GROUP_IDS = [
   "adminDivisions",
   "boundaries",
   "questions",
+  "notes",
 ] as const;
 export type LayerGroupId = (typeof LAYER_GROUP_IDS)[number];
 
@@ -48,6 +49,8 @@ export interface LayerAvailability {
   readonly zones: readonly ZoneVariant[];
   /** The question overlays the screen puts on the map (DS-10b), if any. */
   readonly overlays?: readonly (typeof OVERLAY_LAYER_IDS)[number][] | undefined;
+  /** The seekers' annotations (DS-24). Seekers only (D6). */
+  readonly annotations?: boolean | undefined;
 }
 
 const ZONE_LAYER_OF: Readonly<Record<ZoneVariant, MapLayerId>> = {
@@ -129,6 +132,8 @@ export function layerGroups(
     OVERLAY_LAYER_IDS.filter((id) => available.overlays?.includes(id) ?? false)
       .map((id) => ({ id })),
   );
+
+  add("notes", available.annotations === true ? [{ id: "annotations" }] : []);
 
   return groups;
 }

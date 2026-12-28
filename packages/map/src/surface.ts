@@ -6,15 +6,18 @@
 // MapLibre is loaded when the first surface is made, so a screen without a
 // map does not pay for it.
 
-import type {
-  GeoJSONSource,
-  Map as GlMap,
-  MapGeoJSONFeature,
-} from "maplibre-gl";
+import type { GeoJSONSource, Map as GlMap } from "maplibre-gl";
 import type { Source as PmSource } from "pmtiles";
+import type {
+  AnnotationData,
+  DraftGeometry,
+  DraftProps,
+  ScreenPoint,
+} from "./annotations.ts";
 import { outsideMask } from "./geometry.ts";
 import { drawImages } from "./images.ts";
 import {
+  ANNOTATION_HIT_LAYERS,
   filtersFor,
   GL,
   IMAGE_RATIO,
@@ -26,7 +29,12 @@ import { mapPalette, type MapTheme } from "./palette.ts";
 import { type OverlayData, singleArea } from "./overlays.ts";
 import type { MultiPoly } from "./diagram.ts";
 import type { PlayerData } from "./players.ts";
-import type { MapScene, Position, StationState } from "./scene.ts";
+import type {
+  FeatureCollection,
+  MapScene,
+  Position,
+  StationState,
+} from "./scene.ts";
 import { withStationStates } from "./scene.ts";
 import { type BasemapSource, buildStyle } from "./style.ts";
 import type { ZoneData } from "./zones.ts";
@@ -54,7 +62,34 @@ export type MapHit =
   | { readonly kind: "poi"; readonly id: string }
   | { readonly kind: "player"; readonly id: string }
   | { readonly kind: "zone"; readonly id: string }
+  | { readonly kind: "annotation"; readonly id: string }
   | { readonly kind: "none" };
+
+/** What a tap can hit. */
+export type HitTarget = Exclude<MapHit["kind"], "none">;
+
+/** A pointer on the map: where on the screen and where on the ground. */
+export interface SurfacePointer {
+  readonly point: ScreenPoint;
+  readonly at: Position;
+}
+
+/**
+ * What a component on the map (the annotation layer) hears. `tap` returns
+ * `true` when it used the tap, and then the screen's `onTap` does not get it.
+ * The `stroke*` calls get one-finger drags while the surface is in freehand
+ * mode.
+ */
+export interface SurfaceListener {
+  readonly tap?: ((pointer: SurfacePointer) => boolean) | undefined;
+  /** The annotation under the mouse, or `undefined` (mouse only). */
+  readonly hover?: ((id: string | undefined) => void) | undefined;
+  readonly strokeStart?: ((pointer: SurfacePointer) => void) | undefined;
+  readonly strokeMove?: ((pointer: SurfacePointer) => void) | undefined;
+  readonly strokeEnd?: (() => void) | undefined;
+  /** A second finger came down or the browser took the pointer. */
+  readonly strokeCancel?: (() => void) | undefined;
+}
 
 /** The words MapLibre puts on its own elements, from the message catalog. */
 export interface SurfaceLabels {
@@ -81,6 +116,13 @@ export interface MapSurfaceOptions {
   readonly onError?: ((error: Error) => void) | undefined;
   /** Called with the number of tiles loading, to show a loading state. */
   readonly onLoading?: ((loading: boolean) => void) | undefined;
+  /**
+   * `true` once everything given has been drawn (MapLibre's `idle`: tiles,
+   * the game's data and symbol placement), `false` when new data is on its
+   * way. Tiles can be in before the data is drawn, so this is what "done"
+   * means for a picture or a test.
+   */
+  readonly onSettled?: ((settled: boolean) => void) | undefined;
 }
 
 export interface BenchmarkResult {
@@ -153,6 +195,13 @@ export class MapSurface {
   #questions: OverlayData | undefined;
   #eliminated: MultiPoly = [];
   #candidates: MultiPoly = [];
+  #annotations: AnnotationData | undefined;
+  #draft: FeatureCollection<DraftGeometry, DraftProps> | undefined;
+  readonly #listeners = new Set<SurfaceListener>();
+  #freehand = false;
+  #hovered: string | undefined;
+  #hoverFrame: number | undefined;
+  #settled = false;
   #flushTimer: ReturnType<typeof setTimeout> | undefined;
   #playersDirty = false;
   #destroyed = false;
@@ -242,33 +291,189 @@ export class MapSurface {
     map.on("dataloading", loading);
     map.on("idle", loading);
     map.on("sourcedata", loading);
-    map.on("click", (event) => o.onTap?.(this.#hit(event.point)));
+    map.on("idle", () => this.#settle(true));
+    map.on("dataloading", () => this.#settle(false));
+    // The first `idle` can come before this listener; ask for another frame.
+    map.triggerRepaint();
+    map.on("click", (event) => {
+      const pointer: SurfacePointer = {
+        point: { x: event.point.x, y: event.point.y },
+        at: [event.lngLat.lng, event.lngLat.lat],
+      };
+      for (const listener of this.#listeners) {
+        if (listener.tap?.(pointer) === true) return;
+      }
+      o.onTap?.(this.#hit(event.point));
+    });
+    map.on("mousemove", (event) => {
+      if (this.#hoverFrame !== undefined) return;
+      const point = { x: event.point.x, y: event.point.y };
+      this.#hoverFrame = requestAnimationFrame(() => {
+        this.#hoverFrame = undefined;
+        if (this.#destroyed) return;
+        const hit = this.hitAt(point, ["annotation"]);
+        const id = hit.kind === "annotation" ? hit.id : undefined;
+        map.getCanvas().style.cursor = this.#freehand
+          ? "crosshair"
+          : id === undefined
+          ? ""
+          : "pointer";
+        if (id === this.#hovered) return;
+        this.#hovered = id;
+        for (const listener of this.#listeners) listener.hover?.(id);
+      });
+    });
+    map.getCanvas().addEventListener("mouseleave", () => {
+      if (this.#hovered === undefined) return;
+      this.#hovered = undefined;
+      for (const listener of this.#listeners) listener.hover?.(undefined);
+    });
+    this.#wireStrokes();
     o.onCamera?.(this.camera());
   }
 
-  #hit(point: { x: number; y: number }): MapHit {
+  /**
+   * One-finger drags as strokes, while in freehand mode. Pointer events on the
+   * canvas container cover mouse, pen and touch; the map's own drag is off
+   * then, and two fingers still zoom (the stroke is dropped).
+   */
+  #wireStrokes(): void {
+    const target = this.#map.getCanvasContainer();
+    let active: number | undefined;
+    const pointer = (event: PointerEvent): SurfacePointer => {
+      const box = target.getBoundingClientRect();
+      const point = { x: event.clientX - box.left, y: event.clientY - box.top };
+      return { point, at: this.unproject(point) };
+    };
+    const cancel = () => {
+      if (active === undefined) return;
+      active = undefined;
+      for (const listener of this.#listeners) listener.strokeCancel?.();
+    };
+    target.addEventListener("pointerdown", (event) => {
+      if (!this.#freehand) return;
+      if (active !== undefined) {
+        // A second finger: this is a pinch, not a line.
+        cancel();
+        return;
+      }
+      if (!event.isPrimary || event.button !== 0) return;
+      active = event.pointerId;
+      target.setPointerCapture(event.pointerId);
+      const at = pointer(event);
+      for (const listener of this.#listeners) listener.strokeStart?.(at);
+    });
+    target.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== active) return;
+      const at = pointer(event);
+      for (const listener of this.#listeners) listener.strokeMove?.(at);
+    });
+    target.addEventListener("pointerup", (event) => {
+      if (event.pointerId !== active) return;
+      active = undefined;
+      for (const listener of this.#listeners) listener.strokeEnd?.();
+    });
+    target.addEventListener("pointercancel", (event) => {
+      if (event.pointerId === active) cancel();
+    });
+  }
+
+  #settle(now: boolean): void {
+    if (now === this.#settled) return;
+    this.#settled = now;
+    this.#options.onSettled?.(now);
+  }
+
+  /** Listens to taps, hovers and strokes. Returns the function that stops it. */
+  listen(listener: SurfaceListener): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  /**
+   * How the map takes gestures while a drawing tool is on. `taps`: taps are
+   * points, so a double tap does not zoom. `freehand`: a one-finger drag
+   * draws (to the `stroke*` listeners) instead of moving the map; pinch
+   * still zooms. `none` gives the map its gestures back.
+   */
+  setDrawing(mode: "none" | "taps" | "freehand"): void {
+    if (this.#destroyed) return;
+    const map = this.#map;
+    const freehand = mode === "freehand";
+    this.#freehand = freehand;
+    const interactive = this.#options.interactive;
+    if (freehand) map.dragPan.disable();
+    else if (interactive) map.dragPan.enable();
+    if (mode !== "none") map.doubleClickZoom.disable();
+    else if (interactive) map.doubleClickZoom.enable();
+    map.getCanvas().style.cursor = freehand ? "crosshair" : "";
+    // Touch scrolling of the page would take the stroke.
+    map.getCanvasContainer().style.touchAction = freehand ? "none" : "";
+  }
+
+  /** Where a ground position is on the screen. */
+  project(at: Position): ScreenPoint {
+    const p = this.#map.project([at[0], at[1]]);
+    return { x: p.x, y: p.y };
+  }
+
+  /** The ground position under a screen point. */
+  unproject(point: ScreenPoint): Position {
+    const at = this.#map.unproject([point.x, point.y]);
+    return [at.lng, at.lat];
+  }
+
+  /**
+   * What is under a screen point, among `targets`. Players come first, then
+   * annotations, stations, places and zones.
+   */
+  hitAt(point: ScreenPoint, targets: readonly HitTarget[]): MapHit {
     const radius = 14;
     const box: [[number, number], [number, number]] = [
       [point.x - radius, point.y - radius],
       [point.x + radius, point.y + radius],
     ];
-    const present = [GL.players, GL.stations, GL.pois, GL.zonesFill].filter(
+    const layersOf: Record<HitTarget, readonly string[]> = {
+      player: [GL.players],
+      annotation: ANNOTATION_HIT_LAYERS,
+      station: [GL.stations],
+      poi: [GL.pois],
+      zone: [GL.zonesFill],
+    };
+    const order: readonly HitTarget[] = [
+      "player",
+      "annotation",
+      "station",
+      "poi",
+      "zone",
+    ];
+    const kindOf = new Map<string, HitTarget>();
+    for (const t of order) {
+      if (!targets.includes(t)) continue;
+      for (const id of layersOf[t]) kindOf.set(id, t);
+    }
+    const present = [...kindOf.keys()].filter(
       (id) => this.#map.getLayer(id) !== undefined,
     );
+    if (present.length === 0) return { kind: "none" };
     const features = this.#map.queryRenderedFeatures(box, { layers: present });
-    const first: MapGeoJSONFeature | undefined = features[0];
-    if (first === undefined) return { kind: "none" };
-    const id = String(first.properties["id"] ?? first.id ?? "");
-    switch (first.layer.id) {
-      case GL.players:
-        return { kind: "player", id };
-      case GL.stations:
-        return { kind: "station", id };
-      case GL.pois:
-        return { kind: "poi", id };
-      default:
-        return { kind: "zone", id };
+    // By target first, then in the order MapLibre found them (topmost first).
+    let best: { kind: HitTarget; id: string; rank: number } | undefined;
+    for (const f of features) {
+      const kind = kindOf.get(f.layer.id);
+      if (kind === undefined) continue;
+      const rank = order.indexOf(kind);
+      if (best === undefined || rank < best.rank) {
+        best = { kind, id: String(f.properties["id"] ?? f.id ?? ""), rank };
+      }
     }
+    return best === undefined
+      ? { kind: "none" }
+      : { kind: best.kind, id: best.id };
+  }
+
+  #hit(point: ScreenPoint): MapHit {
+    return this.hitAt(point, ["player", "station", "poi", "zone"]);
   }
 
   #installImages(): void {
@@ -307,6 +512,7 @@ export class MapSurface {
       this.#source(SOURCES.zoneLabels)?.setData(this.#zones.labels as never);
     }
     if (all) this.#flushOverlays();
+    if (all) this.#flushAnnotations();
     if ((all || this.#playersDirty) && this.#players !== undefined) {
       this.#source(SOURCES.players)?.setData(this.#players.points as never);
       this.#source(SOURCES.halos)?.setData(this.#players.halos as never);
@@ -333,6 +539,28 @@ export class MapSurface {
     this.#source(SOURCES.candidates)?.setData(
       singleArea(this.#candidates) as never,
     );
+  }
+
+  #flushAnnotations(): void {
+    if (this.#destroyed) return;
+    const a = this.#annotations;
+    this.#source(SOURCES.annAreas)?.setData((a?.areas ?? EMPTY) as never);
+    this.#source(SOURCES.annLines)?.setData((a?.lines ?? EMPTY) as never);
+    this.#source(SOURCES.annPoints)?.setData((a?.points ?? EMPTY) as never);
+    this.#source(SOURCES.annDraft)?.setData((this.#draft ?? EMPTY) as never);
+  }
+
+  /** The seekers' annotations (02 §4.6). */
+  setAnnotations(data: AnnotationData): void {
+    this.#annotations = data;
+    this.#flushAnnotations();
+  }
+
+  /** The drawing in progress (`draftData`). */
+  setDraft(data: FeatureCollection<DraftGeometry, DraftProps>): void {
+    this.#draft = data;
+    if (this.#destroyed) return;
+    this.#source(SOURCES.annDraft)?.setData(data as never);
   }
 
   /** Question geometry as the rulebook diagrams draw it (04 §5.7). */
@@ -419,6 +647,8 @@ export class MapSurface {
     this.#theme = theme;
     this.#basemap = basemap;
     this.#lang = lang;
+    // A new style draws everything again.
+    this.#settle(false);
     this.#styleReady = this.#styleReady.then(async () => {
       if (this.#destroyed) return;
       const { pm } = await libraries();
@@ -548,7 +778,9 @@ export class MapSurface {
 
   destroy(): void {
     this.#destroyed = true;
+    this.#listeners.clear();
     if (this.#flushTimer !== undefined) clearTimeout(this.#flushTimer);
+    if (this.#hoverFrame !== undefined) cancelAnimationFrame(this.#hoverFrame);
     this.#map.remove();
   }
 }
