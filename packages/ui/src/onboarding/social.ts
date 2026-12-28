@@ -90,6 +90,20 @@ export function socialTitleKey(
   provider: SocialProvider,
   wording: SocialWording,
 ): string {
-  const suffix = wording === "continue" ? "Continue" : "";
-  return `onboarding.social.${provider}${suffix}`;
+  return SOCIAL_TITLE_KEYS[provider][wording];
 }
+
+// Literal keys, so the catalog check sees each one used.
+const SOCIAL_TITLE_KEYS: Record<
+  SocialProvider,
+  Record<SocialWording, string>
+> = {
+  apple: {
+    signIn: "onboarding.social.apple",
+    continue: "onboarding.social.appleContinue",
+  },
+  google: {
+    signIn: "onboarding.social.google",
+    continue: "onboarding.social.googleContinue",
+  },
+};
