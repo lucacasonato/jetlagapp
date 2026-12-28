@@ -287,6 +287,62 @@ test.describe("Sheet", () => {
     );
     await expect(page.getByRole("button", { name: "Expand sheet" }))
       .toHaveCount(0);
+    // A modal sheet is not docked: nothing to hide.
+    await expect(page.getByRole("button", { name: "Hide panel" }))
+      .toHaveCount(0);
+  });
+
+  test("a blocking side panel keeps its room and collapses to a tab", async ({ page }) => {
+    await open(page, "overlays-sheet--side-panel", {}, [1400, 900]);
+    const sheet = page.getByRole("dialog", { name: "Question details" });
+    await expect(sheet).toHaveAttribute("data-layout", "side");
+    await expect(screen(page)).toHaveAttribute("inert", "");
+    await expect(page.getByRole("button", { name: /^(Peek|Show)$/ }))
+      .toHaveCount(0);
+    // The page reflows beside the panel: nothing of it is under the panel.
+    const right = async () => {
+      const box = (await screen(page).boundingBox())!;
+      return box.x + box.width;
+    };
+    const panelLeft = (await sheet.boundingBox())!.x;
+    expect(await right()).toBeLessThanOrEqual(panelLeft);
+
+    // Hide panel: a tab at the edge, with focus, and the page is usable.
+    const hide = sheet.getByRole("button", { name: "Hide panel" });
+    await hide.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeHidden();
+    const tab = page.getByRole("button", { name: "Question details" });
+    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAccessibleDescription("Show panel");
+    await expect(screen(page)).not.toHaveAttribute("inert", "");
+    await expect.poll(right).toBeGreaterThan(panelLeft + 100);
+    expect(await right()).toBeLessThanOrEqual((await tab.boundingBox())!.x);
+    await page.getByRole("button", { name: "Ask a question" }).click();
+    // Escape does not dismiss a blocking sheet, collapsed or not.
+    await page.keyboard.press("Escape");
+    await expect(tab).toBeVisible();
+
+    // The tab brings it back: modal again, focus on Hide panel.
+    await tab.focus();
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeVisible();
+    await expect(hide).toBeFocused();
+    await expect(screen(page)).toHaveAttribute("inert", "");
+    await expect.poll(right).toBeLessThanOrEqual(panelLeft);
+  });
+
+  test("a persistent side panel collapses with Escape and comes back with a click", async ({ page }) => {
+    await open(page, "overlays-sheet--persistent", {}, [1400, 900]);
+    const sheet = page.getByRole("region", { name: "Question details" });
+    await expect(sheet).toHaveAttribute("data-layout", "side");
+    await sheet.getByRole("button", { name: "Hide panel" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    const tab = page.getByRole("button", { name: "Question details" });
+    await expect(tab).toBeFocused();
+    await tab.click();
+    await expect(sheet).toBeVisible();
   });
 });
 

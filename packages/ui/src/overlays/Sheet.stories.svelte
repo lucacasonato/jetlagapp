@@ -42,6 +42,20 @@
   {/snippet}
 </Story>
 
+<!-- Blocking, lowered: the header on a phone, a slim tab at the edge on a wide window. The page behind works. -->
+<Story name="Blocking lowered">
+  {#snippet template()}
+    <SheetDemo initiallyOpen blocking initialDetent="peek" page />
+  {/snippet}
+</Story>
+
+<!-- On a wide window a blocking or persistent sheet is a side panel that keeps its room: the page reflows beside it. "Hide panel" collapses it to a tab. -->
+<Story name="Side panel">
+  {#snippet template()}
+    <SheetDemo initiallyOpen blocking page />
+  {/snippet}
+</Story>
+
 <!-- Persistent: not modal, no scrim, three detents. The page behind stays usable. -->
 <Story name="Persistent">
   {#snippet template()}

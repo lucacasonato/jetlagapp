@@ -29,6 +29,8 @@ export const UI_MESSAGE_KEYS = {
   moreActions: "common.action.moreActions",
   expandSheet: "a11y.sheet.expand",
   collapseSheet: "a11y.sheet.collapse",
+  hidePanel: "a11y.sheet.hidePanel",
+  showPanel: "a11y.sheet.showPanel",
   breadcrumbs: "a11y.breadcrumbs.label",
   notifications: "a11y.toast.region",
   /** Navigation host components (DS-05). */
