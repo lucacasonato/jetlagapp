@@ -3,6 +3,11 @@
 The providers' own artwork for `SocialSignInButton`. Do not redraw, recolour,
 stretch or crop it.
 
+The titles next to the marks use the app's button type, not the fonts the
+guidelines name (Google Sans Medium; Apple's system font at 43% of the button
+height). That is the product owner's decision (2026-12-28), so the app ships no
+Google Sans font (`@fontsource/google-sans` was removed).
+
 ## `google-g.svg`
 
 - Source:

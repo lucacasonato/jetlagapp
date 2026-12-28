@@ -2192,7 +2192,6 @@
         "packageJson": {
           "dependencies": [
             "npm:@fontsource-variable/archivo@5.3.1",
-            "npm:@fontsource/google-sans@5.3.5",
             "npm:@fontsource/roboto@5.3.1",
             "npm:@types/node@26.6.12",
             "npm:style-dictionary@5.8.1",

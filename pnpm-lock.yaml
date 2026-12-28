@@ -576,9 +576,6 @@ importers:
       '@fontsource-variable/archivo':
         specifier: 5.3.1
         version: 5.3.1
-      '@fontsource/google-sans':
-        specifier: 5.3.5
-        version: 5.3.5
       '@fontsource/roboto':
         specifier: 5.3.1
         version: 5.3.1
@@ -1104,9 +1101,6 @@ packages:
 
   '@fontsource-variable/archivo@5.3.1':
     resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
-
-  '@fontsource/google-sans@5.3.5':
-    resolution: {integrity: sha512-dQKLc00qvToZkqxFUO5h2z08Oq3ES1oH3wvAlJNSNx8iDItT+1O/D503JQQA5HOihvbca+wqPZ1H8wyV4NPsiA==}
 
   '@fontsource/roboto@5.3.1':
     resolution: {integrity: sha512-tkzW42hwQnrcWdr3yjZldgTslD3z9l8z93BE478r/hAWTDKoq4fZR6tgAaGVheYH8j+M/ffa8R8iaDPsau2fyw==}
@@ -3938,8 +3932,6 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/archivo@5.3.1': {}
-
-  '@fontsource/google-sans@5.3.5': {}
 
   '@fontsource/roboto@5.3.1': {}
 

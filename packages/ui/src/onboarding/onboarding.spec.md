@@ -58,11 +58,14 @@ look; the component's header lists each rule and the page it comes from.
   and, without `variant`, one fill: Apple black and Google dark on light themes,
   Apple white and Google light on dark ones. Apple black is never used on a dark
   page.
-- Google: the kit's colours as tokens (`--wp-sys-sign-in-*`), Google Sans Medium
-  (`@fontsource/google-sans`) 14/20, the "G" 20 by 20 and padding 12/10/12 (iOS
-  16/12/16), all scaled by height / 40.
-- Apple: the logo file at the button's full height, the title in the system font
-  at 43% of the height, at least 8% of the width free after it.
+- Google: the kit's colours as tokens (`--wp-sys-sign-in-*`), the "G" 20 by 20
+  and padding 12/10/12 (iOS 16/12/16), all scaled by height / 40.
+- Apple: the logo file at the button's full height, at least 8% of the width
+  free after the title.
+- Titles: the app's button type (`Text role="button"`), the same font, size and
+  weight as the passkey and email buttons. This is the product owner's decision
+  and overrides both guidelines' type rules (Google Sans Medium 14/20; Apple's
+  title at 43% of the height).
 - The marks are decoration; the button is named by its title. `loading` puts the
   spinner in the logo's place. `SocialSignInList` lists the buttons for the
   current look: Google first on Android, Apple first on iOS and web.
