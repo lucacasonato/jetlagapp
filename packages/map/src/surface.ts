@@ -190,22 +190,21 @@ let loaded: Promise<{ gl: MapLibre; pm: Pm }> | undefined;
 let protocol: InstanceType<Pm["Protocol"]> | undefined;
 let software: boolean | undefined;
 
-/**
- * Whether WebGL runs on the CPU (SwiftShader, llvmpipe and the like). Asked
- * once, on a throwaway canvas; a browser that hides the renderer counts as a
- * GPU.
- */
-/** A warm draw slower than this means the GPU is the CPU. */
-const SLOW_DRAW_MS = 50;
+/** A first, one-pixel draw slower than this means the GPU is the CPU. */
+const SLOW_DRAW_MS = 150;
+
+/** Where the answer is kept, so a reload does not ask again. */
+const SLOW_GL_KEY = "jetlag.map.slowGl";
 
 /**
- * Times a small shaded draw. Browsers that hide the renderer's name (WebKit
- * says "WebKit WebGL" whatever it runs on) are judged by what a draw costs:
- * once warm, a GPU does it in a few milliseconds and a CPU renderer
- * (llvmpipe, SwiftShader) in hundreds. The first round compiles and is not
- * counted.
+ * Times the first draw of one pixel with the plainest program. Browsers that
+ * hide the renderer (WebKit names it "Apple GPU" on Linux too) are judged by
+ * it: a GPU takes well under 100 ms, Mesa's llvmpipe about 300 ms as it
+ * compiles the program for the CPU. It is as small as it can be: on a CPU
+ * renderer this is time the page cannot use.
  */
 function slowDraws(gl: WebGL2RenderingContext): boolean {
+  const start = performance.now();
   const shader = (type: number, source: string) => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, source);
@@ -217,44 +216,64 @@ function slowDraws(gl: WebGL2RenderingContext): boolean {
     program,
     shader(
       gl.VERTEX_SHADER,
-      "#version 300 es\nin vec2 p;out vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}",
+      "#version 300 es\nvoid main(){gl_Position=vec4(0.,0.,0.,1.);gl_PointSize=1.;}",
     ),
   );
   gl.attachShader(
     program,
     shader(
       gl.FRAGMENT_SHADER,
-      "#version 300 es\nprecision highp float;in vec2 v;out vec4 c;void main(){float a=0.;for(int i=0;i<16;i++)a+=sin(v.x*float(i))*cos(v.y*float(i));c=vec4(a,v,1.);}",
+      "#version 300 es\nprecision mediump float;out vec4 c;void main(){c=vec4(1.);}",
     ),
   );
   gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) return false;
   gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-    gl.STATIC_DRAW,
-  );
-  const at = gl.getAttribLocation(program, "p");
-  gl.enableVertexAttribArray(at);
-  gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  const pixel = new Uint8Array(4);
-  const round = () => {
-    const start = performance.now();
-    for (let i = 0; i < 2; i++) {
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    }
-    return performance.now() - start;
-  };
-  round();
-  return round() > SLOW_DRAW_MS;
+  gl.viewport(0, 0, 1, 1);
+  gl.drawArrays(gl.POINTS, 0, 1);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  return performance.now() - start > SLOW_DRAW_MS;
 }
 
+/**
+ * WebKit on Linux names every renderer "Apple GPU", which no Linux machine
+ * has, so nothing can be told from it; and Mesa keeps compiled programs on
+ * disk, so a first draw can be quick on the CPU too. There it counts as the
+ * CPU: in practice that is a virtual machine or a test runner, and the map
+ * is still a button press away.
+ */
+function hiddenOnLinux(renderer: string): boolean {
+  // The user agent claims a Mac there too; the platform does not.
+  const platform = navigator.platform;
+  return /apple gpu/i.test(renderer) && /linux/i.test(platform);
+}
+
+function storedAnswer(): boolean | undefined {
+  try {
+    const kept = localStorage.getItem(SLOW_GL_KEY);
+    return kept === null ? undefined : kept === "1";
+  } catch {
+    return undefined;
+  }
+}
+
+function keepAnswer(slow: boolean): void {
+  try {
+    localStorage.setItem(SLOW_GL_KEY, slow ? "1" : "0");
+  } catch {
+    // Not kept: the next page load asks again.
+  }
+}
+
+/**
+ * Whether WebGL runs on the CPU (SwiftShader, llvmpipe and the like): by the
+ * renderer's name where the browser gives it, else by the cost of a first
+ * draw. Asked once per device and kept.
+ */
 export function softwareGl(): boolean {
   if (software !== undefined) return software;
-  software = false;
+  const kept = storedAnswer();
+  software = kept ?? false;
+  if (kept !== undefined) return software;
   try {
     const gl = document.createElement("canvas").getContext("webgl2");
     if (gl === null) return software;
@@ -266,8 +285,9 @@ export function softwareGl(): boolean {
     );
     software =
       /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|mesa offscreen/i
-        .test(renderer) || slowDraws(gl);
+        .test(renderer) || hiddenOnLinux(renderer) || slowDraws(gl);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
+    keepAnswer(software);
   } catch {
     // No answer: draw as on a GPU.
   }
@@ -284,10 +304,9 @@ function libraries(): Promise<{ gl: MapLibre; pm: Pm }> {
   ]).then(([gl, pm, worker]) => {
     gl.setWorkerUrl(worker.default);
     // Each worker parses the whole worker bundle when it starts. A game map
-    // is one city: two are plenty, one when WebGL runs on the CPU (which then
-    // needs every core it can get). MapLibre ends them when the last map
-    // goes, so nothing of the map runs on a tab that does not show one.
-    gl.setWorkerCount(softwareGl() ? 1 : 2);
+    // is one city: two are plenty. MapLibre ends them when the last map goes,
+    // so nothing of the map runs on a tab that does not show one.
+    gl.setWorkerCount(2);
     protocol = new pm.Protocol();
     gl.addProtocol("pmtiles", protocol.tile);
     return { gl, pm };
