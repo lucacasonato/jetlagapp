@@ -1,7 +1,8 @@
 <!--
   The lobby (03 §4.4, L2): the room, an invite, the teams, the offline map,
   the readiness checks and "Before you start", with the actions for this
-  player at the bottom. Teams form here and the host starts the game. A view:
+  player at the bottom. Teams form here and the host starts the game. The host
+  can remove a team; a team with players asks first. A view:
   everything comes in as props, every action goes out as a callback.
 -->
 <script lang="ts">
@@ -40,6 +41,7 @@
     onReady: (ready: boolean) => void;
     onAddTeam: () => void;
     onShuffle: () => void;
+    onRemoveTeam: (teamId: string) => void;
     onStart: () => void;
     onOpenInvite: () => void;
     onCopy: (url: string) => void | Promise<void>;
@@ -60,6 +62,7 @@
     onReady,
     onAddTeam,
     onShuffle,
+    onRemoveTeam,
     onStart,
     onOpenInvite,
     onCopy,
@@ -75,6 +78,25 @@
 
   let inviteOpen = $state(false);
   let confirmOpen = $state(false);
+  /** The team the host is asked about, while the dialog is up. */
+  let removing = $state<{ id: string; name: string; players: number } | undefined>();
+  let removeOpen = $state(false);
+
+  /** An empty team goes at once. One with players asks first. */
+  function removeTeam(teamId: string): void {
+    const entry = data.teams.find((t) => t.team.id === teamId);
+    if (entry === undefined) return;
+    if (entry.players.length === 0) {
+      onRemoveTeam(teamId);
+      return;
+    }
+    removing = { id: teamId, name: messages.resolve(entry.team.name), players: entry.players.length };
+    removeOpen = true;
+  }
+
+  function confirmRemove(): void {
+    if (removing !== undefined) onRemoveTeam(removing.id);
+  }
 
   function openInvite(): void {
     inviteOpen = true;
@@ -156,6 +178,7 @@
               unassigned={data.unassigned}
               editable={data.isHost}
               onMove={(userId, to) => onMove(userId, to)}
+              onRemoveTeam={data.isHost ? removeTeam : undefined}
             />
           {/if}
 
@@ -297,6 +320,19 @@
     { label: { key: "lobby.start.button" }, onPress: onStart },
   ]}
 />
+
+{#if removing !== undefined}
+  <Dialog
+    bind:open={removeOpen}
+    destructive
+    title={{ key: "lobby.teams.removeTitle", params: { team: removing.name } }}
+    body={{ key: "lobby.teams.removeBody", params: { count: removing.players } }}
+    actions={[
+      { label: { key: "common.action.cancel" }, cancel: true },
+      { label: { key: "lobby.teams.removeConfirm" }, variant: "destructive", onPress: confirmRemove },
+    ]}
+  />
+{/if}
 
 <style>
   .lobby {

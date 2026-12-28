@@ -162,6 +162,7 @@
       onReady={(ready) => void model.setReady(ready)}
       onAddTeam={() => void model.addTeam()}
       onShuffle={() => void model.shuffle()}
+      onRemoveTeam={(teamId) => void model.removeTeam(teamId)}
       onStart={() => void model.startGame()}
       onOpenInvite={() => void model.openInvite()}
       onCopy={copy}

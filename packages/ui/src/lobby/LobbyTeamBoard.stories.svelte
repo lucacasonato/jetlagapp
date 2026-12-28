@@ -11,7 +11,7 @@
   });
 </script>
 
-<!-- Move players with the menu on each row (or drag a row onto a team), and the order with the arrows. -->
+<!-- Move players with the menu on each row (or drag a row onto a team), the order with the arrows, and remove a team with its "…" menu. -->
 <Story name="Interactive">
   {#snippet template()}
     <BoardDemo />

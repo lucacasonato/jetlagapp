@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
-import { ApiProblemError } from "@jetlag/client";
-import { type LobbyApi, LobbyModel, type Timers } from "./lobby.ts";
+import { ApiProblemError, NetworkError } from "@jetlag/client";
+import {
+  type LobbyApi,
+  LobbyModel,
+  type Timers,
+  withoutTeam,
+  withTeam,
+} from "./lobby.ts";
 import { problemText } from "./problem-text.ts";
 import type { RoomView } from "./rooms.ts";
 import { COUNT_FROM, StartSequence } from "./start-sequence.ts";
@@ -97,6 +103,11 @@ function setup(over: Partial<LobbyApi> = {}) {
         calls.push(`team:${input.name}:${input.color}`);
         return Promise.resolve({});
       },
+      delete: (input: { teamId: string }) => {
+        calls.push(`removeTeam:${input.teamId}`);
+        room = withoutTeam(room, input.teamId);
+        return Promise.resolve({ teamId: input.teamId });
+      },
       shuffle: () => Promise.resolve(room),
     },
     start: () => {
@@ -188,6 +199,143 @@ test("adding a team uses the next name and colour", async () => {
   await model.start();
   await model.addTeam();
   expect(calls).toContain("team:Team 2:team-2");
+});
+
+/** Two teams, Ada on the Reds and Bo on the Blues. */
+const twoTeams = {
+  ...base,
+  teams: [
+    { id: "tem_a", name: "Reds", color: "team-1", orderHint: 0 },
+    { id: "tem_b", name: "Blues", color: "team-2", orderHint: 1 },
+  ],
+  members: [
+    { ...base.members[0]!, teamId: "tem_a" },
+    {
+      ...base.members[0]!,
+      userId: "bo",
+      membershipId: "mbr_bo",
+      role: "member",
+      teamId: "tem_b",
+    },
+  ],
+} as RoomView;
+
+function problem(
+  code: ApiProblemError["code"],
+  status = 409,
+): ApiProblemError {
+  return new ApiProblemError({
+    type: "about:blank",
+    status,
+    code,
+    params: {},
+    requestId: "r",
+  });
+}
+
+/** A lobby on `twoTeams` whose team removal does `remove`. */
+async function twoTeamLobby(remove?: (input: { teamId: string }) => unknown) {
+  const lobby = setup(
+    remove === undefined ? {} : {
+      teams: {
+        create: () => Promise.resolve({}),
+        shuffle: () => Promise.resolve(twoTeams),
+        delete: remove,
+      },
+    } as never,
+  );
+  lobby.setRoom(twoTeams);
+  await lobby.model.start();
+  return lobby;
+}
+
+const teamIds = (model: LobbyModel) => model.state.room?.teams.map((t) => t.id);
+const teamOf = (model: LobbyModel, userId: string) =>
+  model.state.room?.members.find((m) => m.userId === userId)?.teamId;
+
+test("removing a team shows it gone at once, before the server answers", async () => {
+  let release!: () => void;
+  const { model } = await twoTeamLobby((input) =>
+    new Promise((resolve) => {
+      release = () => resolve({ teamId: input.teamId });
+    })
+  );
+  const removing = model.removeTeam("tem_b");
+  expect(teamIds(model)).toEqual(["tem_a"]);
+  expect(teamOf(model, "bo")).toBeNull();
+  expect(model.state.busy.has("removeTeam:tem_b")).toBe(true);
+  release();
+  await removing;
+  expect(model.state.busy.size).toBe(0);
+  expect(model.state.actionError).toBeUndefined();
+});
+
+test("a removed team's players read as unassigned from the server", async () => {
+  const { model, calls } = await twoTeamLobby();
+  await model.removeTeam("tem_b");
+  expect(calls.slice(-2)).toEqual(["removeTeam:tem_b", "get"]);
+  expect(teamIds(model)).toEqual(["tem_a"]);
+  expect(teamOf(model, "bo")).toBeNull();
+});
+
+test("a refused removal puts the team and its players back and keeps the error", async () => {
+  const { model } = await twoTeamLobby(() =>
+    Promise.reject(new NetworkError(new TypeError("offline")))
+  );
+  await model.removeTeam("tem_b");
+  expect(teamIds(model)).toEqual(["tem_a", "tem_b"]);
+  expect(teamOf(model, "bo")).toBe("tem_b");
+  expect(problemText(model.state.actionError)).toEqual({
+    key: "error.offline.needs_connection",
+  });
+});
+
+test("a team that is already gone counts as removed", async () => {
+  const { model, setRoom } = await twoTeamLobby(() =>
+    Promise.reject(problem("room.team_not_found", 404))
+  );
+  setRoom(withoutTeam(twoTeams, "tem_b"));
+  await model.removeTeam("tem_b");
+  expect(model.state.actionError).toBeUndefined();
+  expect(teamIds(model)).toEqual(["tem_a"]);
+});
+
+test("a removal refused because the game started shows the started room", async () => {
+  const { model, setRoom } = await twoTeamLobby(() =>
+    Promise.reject(problem("room.already_started"))
+  );
+  setRoom({ ...twoTeams, status: "started" } as RoomView);
+  await model.removeTeam("tem_b");
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(model.state.phase).toBe("started");
+  expect(model.state.room?.teams).toHaveLength(2);
+});
+
+test("a player moved while a removal fails stays where they went", () => {
+  const gone = withoutTeam(twoTeams, "tem_b");
+  const moved = {
+    ...gone,
+    members: gone.members.map((m) =>
+      m.userId === "bo" ? { ...m, teamId: "tem_a" } : m
+    ),
+  } as RoomView;
+  const back = withTeam(moved, twoTeams.teams[1]!, new Set(["bo"]));
+  expect(back.teams.map((t) => t.id)).toEqual(["tem_a", "tem_b"]);
+  expect(back.members.find((m) => m.userId === "bo")?.teamId).toBe("tem_a");
+});
+
+test("a new team after a removal does not repeat a name", async () => {
+  const { model, calls, setRoom } = setup();
+  setRoom({
+    ...base,
+    teams: [
+      { id: "tem_a", name: "Team 1", color: "team-1", orderHint: 0 },
+      { id: "tem_c", name: "Team 3", color: "team-3", orderHint: 2 },
+    ],
+  } as RoomView);
+  await model.start();
+  await model.addTeam();
+  expect(calls).toContain("team:Team 4:team-3");
 });
 
 test("starting reads the room as started and stops reading", async () => {

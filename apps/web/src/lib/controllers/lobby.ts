@@ -1,5 +1,5 @@
 // The lobby of one room (03 §4.3-4.5, L2): loads it, keeps it fresh, and does
-// what the player asks (move, ready, shuffle, invite, start). A controller:
+// what the player asks (move, ready, shuffle, remove a team, invite, start). A controller:
 // it holds the state and talks to the api (V2-17). The Svelte component that
 // draws it subscribes to `state`. Plain TypeScript, so a test drives it with
 // a fake api and fake timers.
@@ -21,6 +21,7 @@ export interface LobbyApi {
   start: Rooms["start"];
   teams: {
     create: Rooms["teams"]["create"];
+    delete: Rooms["teams"]["delete"];
     shuffle: Rooms["teams"]["shuffle"];
   };
   members: { update: Rooms["members"]["update"] };
@@ -263,14 +264,51 @@ export class LobbyModel {
     const room = this.#state.room;
     if (room === undefined) return;
     const index = room.teams.length;
+    // After a removal the count can name a team that is still there.
+    const names = new Set(room.teams.map((team) => team.name));
+    let number = index + 1;
+    while (names.has(this.#o.teamName(number))) number++;
     await this.#change("team", async () => {
       await this.#o.api.teams.create({
         roomId: this.#o.roomId,
-        name: this.#o.teamName(index + 1),
+        name: this.#o.teamName(number),
         color: teamColor(index),
       });
       this.#take(await this.#o.api.get({ roomId: this.#o.roomId }));
     });
+  }
+
+  /**
+   * The host removes a team; its players become unassigned. The board shows
+   * it gone at once. If the server refuses, the team and its players come
+   * back and the error shows. A team that is already gone counts as removed.
+   */
+  async removeTeam(teamId: string): Promise<void> {
+    const before = this.#state.room;
+    const team = before?.teams.find((t) => t.id === teamId);
+    if (before === undefined || team === undefined) return;
+    const members = new Set(
+      before.members.filter((m) => m.teamId === teamId).map((m) => m.userId),
+    );
+    this.#set({ room: withoutTeam(before, teamId) });
+    let removed = false;
+    const done = await this.#change(`removeTeam:${teamId}`, async () => {
+      try {
+        await this.#o.api.teams.delete({ roomId: this.#o.roomId, teamId });
+      } catch (error) {
+        if (problemCode(error) !== "room.team_not_found") throw error;
+      }
+      removed = true;
+      try {
+        this.#take(await this.#o.api.get({ roomId: this.#o.roomId }));
+      } catch {
+        // The team is gone; the next read brings the rest.
+      }
+    });
+    if (done || removed) return;
+    const room = this.#state.room;
+    if (room === undefined) return;
+    this.#set({ room: withTeam(room, team, members) });
   }
 
   async shuffle(): Promise<void> {
@@ -347,6 +385,38 @@ export class LobbyModel {
       this.#set({ invite: { kind: "failed", error } });
     }
   }
+}
+
+type RoomTeam = RoomView["teams"][number];
+
+/** The room without the team, its players unassigned. */
+export function withoutTeam(room: RoomView, teamId: string): RoomView {
+  return {
+    ...room,
+    teams: room.teams.filter((t) => t.id !== teamId),
+    members: room.members.map((m) =>
+      m.teamId === teamId ? { ...m, teamId: null } : m
+    ),
+  };
+}
+
+/**
+ * The team put back, with those of its players who are still unassigned. A
+ * player moved somewhere else meanwhile stays there.
+ */
+export function withTeam(
+  room: RoomView,
+  team: RoomTeam,
+  members: ReadonlySet<string>,
+): RoomView {
+  if (room.teams.some((t) => t.id === team.id)) return room;
+  return {
+    ...room,
+    teams: [...room.teams, team],
+    members: room.members.map((m) =>
+      members.has(m.userId) && m.teamId === null ? { ...m, teamId: team.id } : m
+    ),
+  };
 }
 
 /** Whether a failed change means the room has moved on (started, or closed). */
