@@ -30,6 +30,8 @@
   "onboarding.passkey.error": "The passkey did not work. Try again or use the email code.",
   "onboarding.social.apple": "Sign in with Apple",
   "onboarding.social.google": "Sign in with Google",
+  "onboarding.social.appleContinue": "Continue with Apple",
+  "onboarding.social.googleContinue": "Continue with Google",
   "onboarding.social.error": "Sign-in failed. Try again.",
   "onboarding.welcome.title": "Welcome",
   "onboarding.link.title": "Signing you in",

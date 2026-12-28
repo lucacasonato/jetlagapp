@@ -6,6 +6,12 @@ declare module "*.svg?raw" {
   export default content;
 }
 
+// An SVG's URL, for files that must stay byte for byte (Apple's logo).
+declare module "*.svg?url" {
+  const url: string;
+  export default url;
+}
+
 interface ImportMeta {
   glob<T = unknown>(
     pattern: string,

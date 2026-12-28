@@ -61,6 +61,7 @@
         {#each providers as provider (provider)}
           <SocialSignInButton
             {provider}
+            wording="continue"
             loading={busy === provider}
             error={failed === provider}
             onPress={() => onProvider(provider)}

@@ -1,0 +1,41 @@
+{
+  "wp": {
+    "ref": {
+      "signIn": {
+        "$description": "Colours the sign-in providers fix in their button guidelines. Used only by the sign-in buttons, the same in every theme.",
+        "google": {
+          "strokeLight": {
+            "$type": "color",
+            "$value": "#747775",
+            "$description": "Google light theme stroke"
+          },
+          "strokeDark": {
+            "$type": "color",
+            "$value": "#8E918F",
+            "$description": "Google dark theme stroke"
+          },
+          "textLight": {
+            "$type": "color",
+            "$value": "#1F1F1F",
+            "$description": "Google light and neutral theme text"
+          },
+          "textDark": {
+            "$type": "color",
+            "$value": "#E3E3E3",
+            "$description": "Google dark theme text"
+          },
+          "fillDark": {
+            "$type": "color",
+            "$value": "#131314",
+            "$description": "Google dark theme fill"
+          },
+          "fillNeutral": {
+            "$type": "color",
+            "$value": "#F2F2F2",
+            "$description": "Google neutral theme fill"
+          }
+        }
+      }
+    }
+  }
+}

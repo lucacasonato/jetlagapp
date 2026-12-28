@@ -46,50 +46,40 @@ actions at the bottom of the height given.
 
 ## SocialSignInButton
 
-`provider` (`apple`, `google`), `variant` (provider styles), `loading`, `error`,
-`mark`, `onPress`. Labels from the catalog. Provider rules override the brand
-look.
+`provider` (`apple`, `google`), `variant` (the provider's own styles: Apple
+`black`, `white`, `outline`; Google `light`, `dark`, `neutral`), `wording`
+(`continue`, the default, to match "Continue with email", or `signIn`),
+`loading`, `error`, `onPress`. The providers' guidelines override the brand
+look; the component's header lists each rule and the page it comes from.
 
-The provider's mark is the official file for the provider and `variant`, loaded
-from `marks/` (below) and drawn before the label at the height of a large icon.
-Until a file is added the button shows an empty dashed placeholder
-(`data-placeholder`) in its place; the component never draws a logo itself.
-`mark` is a snippet that replaces the file. The mark is hidden from assistive
-technology: the button is named by its text. While `loading` the spinner takes
-the mark's place. `SocialSignInList` lists the buttons for the current look:
-Google first on Android, Apple first on iOS and web.
+- Both buttons have one height (`--wp-size-target-primary`, the app's large
+  button), the container's width (at least 140, never narrower than the title),
+  one shape (pill on iOS and Android, Google's 4-at-40 rectangle on the web)
+  and, without `variant`, one fill: Apple black and Google dark on light themes,
+  Apple white and Google light on dark ones. Apple black is never used on a dark
+  page.
+- Google: the kit's colours as tokens (`--wp-sys-sign-in-*`), Google Sans Medium
+  (`@fontsource/google-sans`) 14/20, the "G" 20 by 20 and padding 12/10/12 (iOS
+  16/12/16), all scaled by height / 40.
+- Apple: the logo file at the button's full height, the title in the system font
+  at 43% of the height, at least 8% of the width free after it.
+- The marks are decoration; the button is named by its title. `loading` puts the
+  spinner in the logo's place. `SocialSignInList` lists the buttons for the
+  current look: Google first on Android, Apple first on iOS and web.
 
-### Assets the product owner adds
-
-Download the files from the providers' own kits, do not redraw or recolour them,
-and add them to `packages/ui/src/onboarding/marks/` as SVG with exactly these
-names. Each one is the mark for the button `variant` in its name.
-
-| File                 | Variant   | Source and what to take                                                                                                                              |
-| -------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apple-black.svg`    | `black`   | Apple, "Sign in with Apple" in the Human Interface Guidelines and the Apple logo from Apple's design resources: the logo for a black button (light). |
-| `apple-white.svg`    | `white`   | Same kit: the logo for a white button (dark).                                                                                                        |
-| `apple-outline.svg`  | `outline` | Same kit: the logo for a white button with an outline (dark).                                                                                        |
-| `google-light.svg`   | `light`   | Google, "Sign in with Google" branding guidelines: the "G" logo for the light theme.                                                                 |
-| `google-dark.svg`    | `dark`    | Same kit: the "G" logo for the dark theme.                                                                                                           |
-| `google-neutral.svg` | `neutral` | Same kit: the "G" logo for the neutral theme.                                                                                                        |
-
-Check each file against the guidelines of the day (minimum size, clear space,
-corner radius, the wording next to the mark) and note the date and the kit
-version in the commit that adds them. Both providers' rules say the button text
-and the mark must not be altered. The native shells use the platform sign-in
-buttons (NAT), so these files are for the web only.
-
-Nothing else needs wiring: the button picks up `marks/<provider>-<variant>.svg`
-by name as soon as the file exists.
+The assets, their sources and their terms are in `marks/README.md`: Google's "G"
+from its kit, and Apple's left-aligned "Large" logos (white and black, byte for
+byte, under Apple's artwork licence, which the product owner accepted). The
+component never draws a logo itself. The native shells use the platform sign-in
+buttons (NAT), so these are for the web.
 
 ## What remains for `stable`
 
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
-- SocialSignInButton: the six official files above are added. Each provider's
-  exact size, colour and spacing rules need a person to check against the files.
+- SocialSignInButton: the Apple button is checked against Apple's own button at
+  the same size.
 - PermissionPrimer: illustrations per platform; the copy needs a person's review
   against the real system prompts on iOS and Android; the browser help per
   browser.

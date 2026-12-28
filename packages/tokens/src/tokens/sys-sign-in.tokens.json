@@ -1,0 +1,61 @@
+{
+  "wp": {
+    "sys": {
+      "signIn": {
+        "$description": "Sign-in button colours that Apple's and Google's guidelines fix. The same in every theme: the button picks its style, not the theme.",
+        "apple": {
+          "black": {
+            "fill": { "$type": "color", "$value": "{wp.ref.black}" },
+            "text": { "$type": "color", "$value": "{wp.ref.white}" }
+          },
+          "white": {
+            "fill": { "$type": "color", "$value": "{wp.ref.white}" },
+            "text": { "$type": "color", "$value": "{wp.ref.black}" }
+          },
+          "outline": {
+            "fill": { "$type": "color", "$value": "{wp.ref.white}" },
+            "text": { "$type": "color", "$value": "{wp.ref.black}" },
+            "stroke": { "$type": "color", "$value": "{wp.ref.black}" }
+          }
+        },
+        "google": {
+          "light": {
+            "fill": { "$type": "color", "$value": "{wp.ref.white}" },
+            "text": {
+              "$type": "color",
+              "$value": "{wp.ref.signIn.google.textLight}"
+            },
+            "stroke": {
+              "$type": "color",
+              "$value": "{wp.ref.signIn.google.strokeLight}"
+            }
+          },
+          "dark": {
+            "fill": {
+              "$type": "color",
+              "$value": "{wp.ref.signIn.google.fillDark}"
+            },
+            "text": {
+              "$type": "color",
+              "$value": "{wp.ref.signIn.google.textDark}"
+            },
+            "stroke": {
+              "$type": "color",
+              "$value": "{wp.ref.signIn.google.strokeDark}"
+            }
+          },
+          "neutral": {
+            "fill": {
+              "$type": "color",
+              "$value": "{wp.ref.signIn.google.fillNeutral}"
+            },
+            "text": {
+              "$type": "color",
+              "$value": "{wp.ref.signIn.google.textLight}"
+            }
+          }
+        }
+      }
+    }
+  }
+}
