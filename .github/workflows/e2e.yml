@@ -122,11 +122,10 @@ jobs:
       HOME: /root
       # S3 and Mailpit are the service containers below, reached by their
       # names. The S3 server is on plain http: it starts before the checkout,
-      # so it can't have the mkcert certificate. That is fine while no suite
-      # has a browser talk to the bucket: a page on https can't call an http
-      # host except `localhost` (mixed content).
-      # TODO(PLAT-12 follow-up): serve the bucket on https (or behind
-      # `localhost`) once a web suite uploads from the page.
+      # so it can't have the mkcert certificate. A page on https can't call an
+      # http host except `localhost` (mixed content), so the stack puts an
+      # https proxy on `localhost` in front of it (tools/dev-stack/src/
+      # s3-proxy.ts), and that origin is the one the api and the pages use.
       JETLAG_S3_ENDPOINT: http://s3:9000
       JETLAG_MAILPIT_URL: http://mailpit:8025
       JETLAG_MAILPIT_SMTP: mailpit:1025

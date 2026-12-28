@@ -167,7 +167,8 @@ export const GPX_DIR = `${ROOT}packages/fixtures/gpx`;
 
 export const URLS = {
   api: `https://localhost:${PORTS.api}`,
-  s3: EXTERNAL.s3 ?? `https://localhost:${PORTS.s3}`,
+  /** The origin of the bucket, as the api, the apps and the browsers reach it. */
+  s3: `https://localhost:${PORTS.s3}`,
   mailpit: EXTERNAL.mailpit?.url ?? `http://localhost:${PORTS.mailpitUi}`,
   pipeline: `http://localhost:${PORTS.pipeline}`,
   devIdp: `http://localhost:${PORTS.devIdp}`,
