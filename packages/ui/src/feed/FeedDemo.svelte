@@ -4,6 +4,7 @@
   ones. It plays the part of the screen that owns the data (SCR-09).
 -->
 <script lang="ts">
+  import { FIXTURE_TIME_ZONE } from "@jetlag/fixtures";
   import { feedMessages, feedReadout } from "@jetlag/fixtures/messages";
   import Button from "../actions/Button.svelte";
   import Inline from "../foundations/Inline.svelte";
@@ -11,7 +12,7 @@
   import Text from "../foundations/Text.svelte";
   import MediaViewer from "../media/MediaViewer.svelte";
   import type { MediaItem } from "../media/media.ts";
-  import { storyAuthors, storyFeed, storyOlder } from "../storydata-feed.ts";
+  import { storyAuthors, storyDays, storyDaysNow, storyFeed, storyOlder } from "../storydata-feed.ts";
   import { storyClockStart } from "../storydata-game.ts";
   import ClockStage from "../time/ClockStage.svelte";
   import type { FeedActions, FeedItem, MessageItem } from "./feed.ts";
@@ -19,14 +20,14 @@
   import { plainBlocks } from "./rich.ts";
 
   interface Props {
-    scenario?: "mixed" | "empty" | "short";
+    scenario?: "mixed" | "empty" | "short" | "days";
   }
 
   const { scenario = "mixed" }: Props = $props();
 
   // svelte-ignore state_referenced_locally
   let items = $state<FeedItem[]>(
-    scenario === "empty" ? [] : scenario === "short" ? storyFeed().slice(0, 4) : storyFeed(),
+    scenario === "empty" ? [] : scenario === "short" ? storyFeed().slice(0, 4) : scenario === "days" ? storyDays() : storyFeed(),
   );
   let pages = $state(0);
   let loading = $state(false);
@@ -36,7 +37,8 @@
   let viewerIndex = $state(0);
   let located = $state(false);
 
-  const start = storyClockStart().add({ hours: 1 });
+  // svelte-ignore state_referenced_locally
+  const start = scenario === "days" ? storyDaysNow() : storyClockStart().add({ hours: 1 });
   const [me, ana] = storyAuthors();
 
   function update(id: string, change: (item: MessageItem) => MessageItem): void {
@@ -132,6 +134,7 @@
         loadingOlder={loading}
         onLoadOlder={loadOlder}
         now={start}
+        timeZone={scenario === "days" ? FIXTURE_TIME_ZONE : undefined}
       />
     </div>
     <Text msg={feedReadout.loaded(pages)} role="footnote" tone="secondary" />

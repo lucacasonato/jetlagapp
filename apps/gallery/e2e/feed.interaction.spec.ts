@@ -652,4 +652,75 @@ test.describe("FeedList", () => {
     await open(page, "feed-feedlist--empty");
     await expect(page.getByText("No messages yet.")).toBeVisible();
   });
+
+  test("a heading for each day, with the year only for last year", async ({ page }) => {
+    await open(page, "feed-feedlist--days");
+    // The list opens on the unread line: the drawn window is the newer days.
+    await scrollTo(page, "top");
+    const days = scroller(page).getByRole("heading", { level: 3 });
+    await expect(days).toHaveText([
+      rx("Wed, Dec 31, 2025"),
+      rx("Thu, Jan 1"),
+      rx("Wed, Jun 10"),
+      "Yesterday",
+      "Today",
+    ]);
+    await expect(days.first().locator("time")).toHaveAttribute(
+      "datetime",
+      "2025-12-31",
+    );
+  });
+
+  test("the day pill sits above the new messages line on the same spot", async ({ page }) => {
+    await open(page, "feed-feedlist--days");
+    const today = scroller(page).getByRole("heading", { name: "Today" });
+    const line = scroller(page).getByRole("separator");
+    await expect(line).toContainText("3 new messages");
+    const before = await today.evaluate((heading) => {
+      const separator = document.querySelector("[role='separator']")!;
+      return Boolean(
+        heading.compareDocumentPosition(separator) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+    expect(before).toBe(true);
+    const [pill, divider] = await Promise.all([
+      today.boundingBox(),
+      line.boundingBox(),
+    ]);
+    expect(pill!.y + pill!.height).toBeLessThanOrEqual(divider!.y);
+  });
+
+  test("while scrolling, the day floats at the top and the next day pushes it out", async ({ page }) => {
+    await open(page, "feed-feedlist--days");
+    const floating = page.locator("[data-floating]");
+    await scrollTo(page, "top");
+    // At the top the first day's own pill shows, so nothing floats.
+    await expect(floating).toBeHidden();
+    // Scroll the "Yesterday" pill a little past the top edge.
+    await scroller(page).evaluate((el) => {
+      const pill = el.querySelector("[data-day-pill='2026-06-12']")!;
+      el.scrollTop += pill.getBoundingClientRect().top -
+        el.getBoundingClientRect().top + 24;
+    });
+    await expect(floating).toBeVisible();
+    await expect(floating).toHaveText("Yesterday");
+    await expect(floating).toHaveAttribute("aria-hidden", "true");
+
+    // The "Today" pill arrives just under the top: it pushes "Yesterday" up.
+    await scroller(page).evaluate((el) => {
+      const pill = el.querySelector("[data-day-pill='2026-06-13']")!;
+      el.scrollTop += pill.getBoundingClientRect().top -
+        el.getBoundingClientRect().top - 16;
+    });
+    const today = page.locator("[data-day-pill='2026-06-13']");
+    await expect(floating).toHaveText("Yesterday");
+    await expect(async () => {
+      const [above, below] = await Promise.all([
+        floating.boundingBox(),
+        today.boundingBox(),
+      ]);
+      expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y + 0.5);
+    }).toPass();
+  });
 });
