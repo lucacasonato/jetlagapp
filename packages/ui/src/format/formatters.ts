@@ -60,6 +60,28 @@ export function formatZoned(
   return formatDatetime(zoned, options, c);
 }
 
+/** The viewer's own zone: the device's, whatever the room's zone is. */
+export function viewerTimeZone(c: FormatContext): string {
+  return c.deviceTimeZone ?? Temporal.Now.timeZoneId();
+}
+
+/**
+ * A calendar day with its weekday, as the locale writes it: "Sat, Dec 27" in
+ * `en`, "Sat 27 Dec" in `en-GB`. `year: true` adds the year.
+ */
+export function formatDay(
+  c: FormatContext,
+  date: Temporal.PlainDate,
+  options: { readonly year?: boolean } = {},
+): string {
+  return date.toLocaleString(c.locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(options.year === true ? { year: "numeric" } : {}),
+  });
+}
+
 /**
  * A length. A rules value (`PairedLength`) takes the member for the game's
  * unit system and is not converted (D8). A computed length is given in

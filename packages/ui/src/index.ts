@@ -117,12 +117,14 @@ export {
   type DurationUnit,
   formatBytes,
   formatCount,
+  formatDay,
   formatDistance,
   formatDuration,
   formatInstant,
   formatRelativeTime,
   type FormatStyle,
   formatZoned,
+  viewerTimeZone,
 } from "./format/formatters.ts";
 export { type Formatters, getFormatters } from "./format/context.ts";
 

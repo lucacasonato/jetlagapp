@@ -17,6 +17,13 @@
   {/snippet}
 </Story>
 
+<!-- Several days in the room's zone: a pill above each day, the year only for last year, and "Today" above the new messages line and the catch-up card right after midnight. Scroll up: the day's pill floats at the top until the next one pushes it out. -->
+<Story name="Days">
+  {#snippet template()}
+    <FeedDemo scenario="days" />
+  {/snippet}
+</Story>
+
 <Story name="Short">
   {#snippet template()}
     <FeedDemo scenario="short" />
