@@ -33,7 +33,10 @@
     fill,
     gameTabs,
     ref,
+    originOf,
+    questionPath,
     screenForRoute,
+    tabOf,
     type ThirdTab,
     thirdTabOf,
   } from "./screens.ts";
@@ -83,9 +86,12 @@
   const snapshot = $derived(runtime.snapshot);
   const ready = $derived(snapshot.kind === "ready" ? snapshot : undefined);
   const screen = $derived(screenForRoute(page.route.id));
+  // A question stays on the tab it was opened over (03 §1.1).
+  const origin = $derived(originOf(page.url.searchParams));
+  const selected = $derived(tabOf(screen, page.url.searchParams));
 
   let remembered = $state<ThirdTab>("questions");
-  const named = $derived(thirdTabOf(screen));
+  const named = $derived(origin === undefined ? thirdTabOf(screen) : undefined);
   $effect(() => {
     if (named !== undefined) remembered = named;
   });
@@ -117,10 +123,10 @@
     // A question opens its card; the other items have no detail yet.
     const item = ready?.strip.find((candidate) => candidate.id === id);
     if (item?.kind === "question") {
-      void goto(fill("/games/:gameId/questions/:questionId", {
-        ...page.params,
-        questionId: id,
-      }));
+      const from = selected === "map" || selected === "feed"
+        ? selected
+        : undefined;
+      void goto(questionPath(page.params, id, from));
     }
   }
 
@@ -180,13 +186,13 @@
 {#snippet shell()}
   <NativeTabs
     items={nativeNav}
-    value={screen?.tab}
+    value={selected}
     onSelect={open}
     onReselect={open}
   />
   <AppShell
     {nav}
-    value={screen?.tab}
+    value={selected}
     variant="game"
     chrome={app.chrome}
     navLabel={ref("a11y.nav.game")}

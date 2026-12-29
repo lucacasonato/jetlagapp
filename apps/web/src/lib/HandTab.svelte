@@ -9,7 +9,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { fill } from "./screens.ts";
+  import { questionPath } from "./screens.ts";
   import HandPanel from "../views/HandPanel.svelte";
 
   const runtime = getGameRuntime();
@@ -23,10 +23,7 @@
   function play(id: string): void {
     const question = hand?.pendingQuestionId;
     if (question !== undefined && hand?.answerCards.includes(id) === true) {
-      void goto(fill("/games/:gameId/questions/:questionId", {
-        ...page.params,
-        questionId: question,
-      }));
+      void goto(questionPath(page.params, question));
       return;
     }
     handUi.play(id);

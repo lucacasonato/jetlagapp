@@ -14,7 +14,7 @@
   import { storageOrUndefined } from "./controllers/identity.ts";
   import { linkReactionPrefs } from "./controllers/reaction-prefs.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { fill } from "./screens.ts";
+  import { fill, questionPath } from "./screens.ts";
   import FeedView from "../views/FeedView.svelte";
   import GameStateFrame from "../views/GameStateFrame.svelte";
 
@@ -105,10 +105,7 @@
   }
 
   function openQuestion(id: string): void {
-    void goto(fill("/games/:gameId/questions/:questionId", {
-      ...page.params,
-      questionId: id.replace(/^question-/, ""),
-    }));
+    void goto(questionPath(page.params, id.replace(/^question-/, ""), "feed"));
   }
 
   function send(options: { override: boolean }): void {

@@ -16,7 +16,7 @@
     type QuestionsSnapshot,
   } from "./controllers/questions.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { fill } from "./screens.ts";
+  import { fill, questionPath } from "./screens.ts";
   import AskSheet from "../views/AskSheet.svelte";
   import QuestionsView from "../views/QuestionsView.svelte";
   import WhatCountsSheet from "../views/WhatCountsSheet.svelte";
@@ -66,10 +66,7 @@
   function openQuestion(id: string): void {
     // A question still in the outbox has no page yet.
     if (ready?.history.find((q) => q.id === id)?.state === "queued") return;
-    void goto(fill("/games/:gameId/questions/:questionId", {
-      ...page.params,
-      questionId: id,
-    }));
+    void goto(questionPath(page.params, id));
   }
 </script>
 

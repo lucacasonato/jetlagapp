@@ -380,4 +380,30 @@ test.describe("answering questions", () => {
     );
     void game;
   });
+
+  test("a question opened from the Feed keeps the Feed selected, and back returns to it", async ({ browser }) => {
+    const { hider, seeker } = await playUntilSeeking(browser, {
+      position: SEEKERS,
+      hiderPosition: HIDER,
+    });
+    await askFromCatalog(seeker, "radar");
+
+    const bar = hider.getByRole("navigation");
+    const tab = (name: RegExp) => bar.getByRole("button", { name });
+    await tab(/feed/i).click();
+    const feed = hider.getByTestId("feed-tab");
+    await expect(feed).toBeVisible();
+    await expect(tab(/feed/i)).toHaveAttribute("aria-current", "page");
+
+    await feed.locator("article[data-category=radar]").first().click();
+    await expect(hider.getByTestId("question-detail")).toBeVisible();
+    // The question is a page over the Feed, not the Hand tab.
+    await expect(tab(/feed/i)).toHaveAttribute("aria-current", "page");
+    await expect(tab(/hand/i)).not.toHaveAttribute("aria-current", "page");
+
+    await hider.goBack();
+    await expect(feed).toBeVisible();
+    await expect(hider.getByTestId("question-detail")).toBeHidden();
+    await expect(tab(/feed/i)).toHaveAttribute("aria-current", "page");
+  });
 });

@@ -480,8 +480,64 @@ export function fill(path: string, params: Params): string {
   return done === "" ? "/" : done;
 }
 
+/**
+ * The tab a question was opened from, when it was not the third one. A
+ * question belongs to the tab it was opened over (03 §1.1): the page is the
+ * same, the tab that stays selected and where back goes without history are
+ * the tab's. The third tab is the default, so a link or a push names nothing.
+ */
+export type Origin = "map" | "feed";
+
+/** `URLSearchParams`, or the router's read-only one. */
+export type Search = { get(name: string): string | null };
+
+const ORIGIN_PARAM = "from";
+
+/** The origin a URL names, or `undefined` for anything else. */
+export function originOf(
+  search: Search | undefined,
+): Origin | undefined {
+  const value = search?.get(ORIGIN_PARAM);
+  return value === "map" || value === "feed" ? value : undefined;
+}
+
+/** The URL of a question's page, opened from `from` (the third tab names none). */
+export function questionPath(
+  params: Params,
+  questionId: string,
+  from?: Origin,
+): string {
+  const path = fill("/games/:gameId/questions/:questionId", {
+    ...params,
+    questionId,
+  });
+  return from === undefined ? path : `${path}?${ORIGIN_PARAM}=${from}`;
+}
+
+const ORIGIN_PATH: Readonly<Record<Origin, string>> = {
+  map: g,
+  feed: `${g}/feed`,
+};
+
+/** The tab that stays selected on a screen. */
+export function tabOf(
+  screen: Screen | undefined,
+  search?: Search,
+): AppTab | GameTab | undefined {
+  if (screen?.id === "gameQuestion") return originOf(search) ?? screen.tab;
+  return screen?.tab;
+}
+
 /** Where back goes from a screen without history, or `undefined` for a root. */
-export function parentPath(screen: Screen, params: Params): string | undefined {
+export function parentPath(
+  screen: Screen,
+  params: Params,
+  search?: Search,
+): string | undefined {
+  if (screen.id === "gameQuestion") {
+    const origin = originOf(search);
+    if (origin !== undefined) return fill(ORIGIN_PATH[origin], params);
+  }
   return screen.parent === undefined ? undefined : fill(screen.parent, params);
 }
 
