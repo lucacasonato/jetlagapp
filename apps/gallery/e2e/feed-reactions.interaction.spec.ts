@@ -359,27 +359,41 @@ test.describe("media messages on a phone", () => {
 async function watchLayers(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const corner: string[] = [];
-    const settle: { filled: boolean; to: string[] }[] = [];
+    const settle: { filled: boolean; risen: boolean; home: string }[] = [];
     Object.assign(globalThis, { __corner: corner, __settle: settle });
+    // The moment the layer starts to close, however briefly it lasts: the
+    // copy is still there, and it heads back to where the message is.
+    new MutationObserver((records) => {
+      for (const record of records) {
+        const focus = record.target as HTMLElement;
+        if (
+          !focus.classList.contains("focus") ||
+          focus.dataset["state"] !== "closing" || settle.length > 0
+        ) continue;
+        const lifted = focus.querySelector<HTMLElement>(".lifted");
+        if (lifted === null) continue;
+        const style = getComputedStyle(lifted);
+        settle.push({
+          filled: lifted.childElementCount > 0,
+          risen: focus.hasAttribute("data-risen"),
+          home: `${
+            Math.round(Number.parseFloat(style.getPropertyValue("--from-x")))
+          }px ${
+            Math.round(Number.parseFloat(style.getPropertyValue("--from-y")))
+          }px`,
+        });
+      }
+    }).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-state"],
+    });
     const tick = () => {
       for (const el of document.querySelectorAll("[data-wp-layer] *")) {
         const layer = el.closest("[data-wp-layer]")!;
         const origin = layer.getBoundingClientRect();
         const box = el.getBoundingClientRect();
         if (box.width < 4 || box.height < 4) continue;
-        if (
-          el.classList.contains("lifted") && settle.length === 0 &&
-          el.closest("[data-state='closing']") !== null
-        ) {
-          const to = el.getAnimations().flatMap((animation) => {
-            const frames = (animation.effect as KeyframeEffect).getKeyframes();
-            const end = frames.at(-1) as Record<string, unknown> | undefined;
-            return typeof end?.["translate"] === "string"
-              ? [end["translate"] as string]
-              : [];
-          });
-          settle.push({ filled: el.childElementCount > 0, to });
-        }
         const x = box.left - origin.left;
         const y = box.top - origin.top;
         if (x > 8 || y > 8) continue;
@@ -455,18 +469,10 @@ test.describe("closing the held message", () => {
       // message.
       const settle = await page.evaluate(() =>
         (globalThis as unknown as {
-          __settle: { filled: boolean; to: string[] }[];
+          __settle: { filled: boolean; risen: boolean; home: string }[];
         }).__settle
       );
-      expect(settle).toHaveLength(1);
-      expect(settle[0]!.filled).toBe(true);
-      const to = settle[0]!.to.map((value) =>
-        value.split(" ").map((part) =>
-          `${Math.round(Number.parseFloat(part))}px`
-        )
-          .join(" ")
-      );
-      expect(to).toContain(home);
+      expect(settle).toEqual([{ filled: true, risen: true, home }]);
     });
   }
 });
