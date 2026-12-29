@@ -38,6 +38,7 @@ import {
   type ZoneChange,
   zonesOf,
 } from "./game-map-model.ts";
+import type { ManualConstraint } from "./annotation-model.ts";
 import type { MapSource } from "./stations.ts";
 import type {
   EliminationView,
@@ -54,6 +55,17 @@ export interface GameMapControllerOptions {
   elimination: () => EliminationService;
   /** `undefined`: the device cannot say where it is. */
   location: LocationSource | undefined;
+  /**
+   * The seekers' manual constraints (02 §4.6): drawn "eliminate" areas and
+   * station marks. A hider's client has none.
+   */
+  manual?: ManualSource | undefined;
+}
+
+/** Where the elimination reads the seekers' manual constraints. */
+export interface ManualSource {
+  constraints(): readonly ManualConstraint[];
+  onChange(listener: () => void): () => void;
 }
 
 interface Loaded {
@@ -73,6 +85,8 @@ export class GameMapController {
   #failed = false;
   #loading = false;
   #unwatchGame: (() => void) | undefined;
+  #unwatchManual: (() => void) | undefined;
+  #manualKey = "";
   #stopLocation: (() => void) | undefined;
   #own: OwnLocation = "off";
   #ownFix: OwnFix | undefined;
@@ -106,6 +120,14 @@ export class GameMapController {
   start(): void {
     this.#stopped = false;
     this.#unwatchGame = this.#o.game.onChange(() => this.#recompute());
+    // The manual constraints change the elimination, not the rest of the map.
+    this.#unwatchManual = this.#o.manual?.onChange(() => {
+      const key = JSON.stringify(this.#o.manual?.constraints() ?? []);
+      if (key === this.#manualKey) return;
+      this.#manualKey = key;
+      this.#refresh();
+    });
+    this.#manualKey = JSON.stringify(this.#o.manual?.constraints() ?? []);
     this.#refresh();
   }
 
@@ -113,6 +135,8 @@ export class GameMapController {
     this.#stopped = true;
     this.#unwatchGame?.();
     this.#unwatchGame = undefined;
+    this.#unwatchManual?.();
+    this.#unwatchManual = undefined;
     this.#stopLocation?.();
     this.#stopLocation = undefined;
     this.#service?.dispose();
@@ -396,6 +420,9 @@ export class GameMapController {
       game.facts,
       changes,
       (p) => index.stations.index.nearest(p, 1)[0]?.id,
+      // Only a seeker has drawn anything; the hider's "seekers' view" is the
+      // public inputs alone (02 §3.3).
+      game.model.role === "seeker" ? this.#o.manual?.constraints() : undefined,
     );
     const key = JSON.stringify(input);
     if (key === this.#inputKey) return;

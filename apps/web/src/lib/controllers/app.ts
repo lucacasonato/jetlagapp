@@ -7,6 +7,7 @@ import {
   type JetlagBridge,
 } from "@jetlag/bridge";
 import {
+  annotationIntentSender,
   BLOB_CACHE_PREFIX,
   BlobCache,
   type BlobCacheFactory,
@@ -26,6 +27,7 @@ import {
   RealtimeClient,
   startNative,
   wipeDurable,
+  withAnnotations,
   withFeed,
 } from "@jetlag/client";
 import { intentClass } from "@jetlag/rules";
@@ -41,6 +43,7 @@ import { pickLocale } from "../messages.ts";
 import { localeUnits, measurementLocale } from "@jetlag/i18n";
 import type { UnitSystem } from "@jetlag/rules";
 import { Account } from "./account.ts";
+import { AnnotationReceipts } from "./annotation-receipts.ts";
 import { AppearanceSetting, followAppearance } from "./appearance.ts";
 import { hapticsFor, playOutcomes } from "./haptics.ts";
 import { describeErrorsForNativeLog } from "./native-console.ts";
@@ -155,6 +158,8 @@ export interface App {
   connectionExpected(): boolean;
   /** A game screen is open. Call the result when it closes. */
   followGame(): () => void;
+  /** What the server answered to the seekers' annotation writes (02 §7.4). */
+  readonly annotationReceipts: AnnotationReceipts;
   onConnectionExpected(listener: (expected: boolean) => void): () => void;
   /**
    * The signed-in account's offline store: the outbox and one local copy per
@@ -397,6 +402,7 @@ async function build(): Promise<App> {
   // Not awaited: the harness reads it from the api, the page does not need it.
   void reportProbe(base, platform);
 
+  const annotationReceipts = new AnnotationReceipts();
   let realtime: RealtimeClient | undefined;
   const expectation = new ConnectionExpectation();
   const realtimeClient = (): RealtimeClient => {
@@ -477,7 +483,13 @@ async function build(): Promise<App> {
         serverClock: http.serverClock,
         connectivity,
         send: withFeed(
-          gameIntentSender(http.api.games),
+          withAnnotations(
+            gameIntentSender(http.api.games),
+            annotationIntentSender(
+              http.api.games.annotations,
+              (gameId, receipt) => annotationReceipts.emit(gameId, receipt),
+            ),
+          ),
           feedIntentSender(http.api.games.feed, media),
         ),
         streamPage: (input) => http.api.games.streamPage(input),
@@ -541,6 +553,7 @@ async function build(): Promise<App> {
     realtime: realtimeClient,
     connectionExpected: () => expectation.expected(),
     followGame: () => expectation.follow(),
+    annotationReceipts,
     onConnectionExpected: (listener) => expectation.onChange(listener),
     store,
     scope,

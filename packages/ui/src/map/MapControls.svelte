@@ -1,7 +1,9 @@
 <!--
   The buttons on the map (04 §5.7): zoom, my location, north, the whole game
-  area, layers and legend. They only report presses. The screen moves the map
-  (`MapHandle`) and owns what is open: `layersOpen` and `legendOpen` must be
+  area, layers and legend, and for the seekers one that opens their drawing
+  tools (`annotate`, never in a look's defaults). They only report presses.
+  The screen moves the map (`MapHandle`) and owns what is open: `layersOpen`
+  and `legendOpen` must be
   the open state the layer list and legend themselves bind, so a ✕, Escape
   or a press outside shows on the buttons too.
 
@@ -40,6 +42,8 @@
     canZoomOut?: boolean;
     layersOpen?: boolean;
     legendOpen?: boolean;
+    /** The drawing tools are open (the annotate button is pressed). */
+    annotateOpen?: boolean;
     placement?: "overlay" | "inline";
     onZoomIn?: (() => void) | undefined;
     onZoomOut?: (() => void) | undefined;
@@ -48,6 +52,7 @@
     onFit?: (() => void) | undefined;
     onLayers?: (() => void) | undefined;
     onLegend?: (() => void) | undefined;
+    onAnnotate?: (() => void) | undefined;
     /** The layers button, for a popover to point at. */
     layersElement?: HTMLButtonElement | undefined;
     /** The legend button, for the legend to tell a press on it from one outside. */
@@ -63,6 +68,7 @@
     canZoomOut = true,
     layersOpen = false,
     legendOpen = false,
+    annotateOpen = false,
     placement = "overlay",
     onZoomIn,
     onZoomOut,
@@ -71,6 +77,7 @@
     onFit,
     onLayers,
     onLegend,
+    onAnnotate,
     layersElement = $bindable(),
     legendElement = $bindable(),
   }: Props = $props();
@@ -136,6 +143,13 @@
       label={{ key: "maps.controls.legend" }}
       selected={legendOpen}
       onPress={onLegend ?? noop}
+    /></span>
+  {:else if control === "annotate"}
+    <span class="item"><IconButton
+      icon="map.draw"
+      label={{ key: "maps.controls.annotate" }}
+      selected={annotateOpen}
+      onPress={onAnnotate ?? noop}
     /></span>
   {/if}
 {/snippet}

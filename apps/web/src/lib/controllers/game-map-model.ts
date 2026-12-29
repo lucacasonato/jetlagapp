@@ -31,6 +31,7 @@ import type { MapPlayer } from "@jetlag/ui";
 import type { RoomFacts } from "./room-facts.ts";
 import type { ViewerRole } from "./game-model.ts";
 import { metresOf } from "./ask-location.ts";
+import type { ManualConstraint } from "./annotation-model.ts";
 
 /** A zone change as the viewer was sent it: seekers get no centre. */
 export interface ZoneChange {
@@ -71,7 +72,13 @@ export function availabilityOf(
         overlays,
       };
     case "seeker":
-      return { players: ["self", "team"], zones: revealed, overlays };
+      // The seekers' own notes and drawings (02 §3.2): theirs alone.
+      return {
+        players: ["self", "team"],
+        zones: revealed,
+        overlays,
+        annotations: run !== undefined,
+      };
     case "spectator":
       return { players: [], zones: revealed, overlays };
   }
@@ -313,6 +320,7 @@ export function eliminationInputOf(
   facts: RoomFacts,
   zoneChanges: readonly ZoneChange[],
   nearestStation: (p: { lat: number; lon: number }) => string | undefined,
+  manual: readonly ManualConstraint[] = [],
 ): EliminationInput {
   const moves = zoneChanges.filter((z) => z.cause === "move").map((z) =>
     z.validFrom
@@ -337,6 +345,18 @@ export function eliminationInputOf(
         q.answer.publicProvenance === "asserted_location_unavailable",
       inEndGame: false,
       spec: { kind: "question", asked, answer },
+    });
+  }
+  // The seekers' own drawn areas and station marks (02 §4.6). They apply to
+  // the zone epoch in play, and each can be switched off.
+  for (const m of manual) {
+    constraints.push({
+      id: m.id,
+      generation: moves.length,
+      enabled: m.enabled,
+      possiblyFalse: false,
+      inEndGame: false,
+      spec: m.spec,
     });
   }
   // TODO(SCR-13): constraints from public curse and powerup events

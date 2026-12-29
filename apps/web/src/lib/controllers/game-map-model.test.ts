@@ -264,3 +264,42 @@ for (const answer of ["yes", "no"] as const) {
     expect(input.constraints[0]!.spec).toMatchObject({ answer });
   });
 }
+
+test("only a seeker's map offers the annotations layer (02 §3.2)", () => {
+  const seeking = run({});
+  const options = { revealedZone: false, questions: true };
+  expect(availabilityOf("seeker", seeking, options).annotations).toBe(true);
+  expect(availabilityOf("hider", seeking, options).annotations).toBeUndefined();
+  expect(availabilityOf("spectator", seeking, options).annotations)
+    .toBeUndefined();
+  // Not before there is a run to draw on.
+  expect(availabilityOf("seeker", undefined, options).annotations).toBe(false);
+});
+
+test("the seekers' manual constraints join the elimination input, in the zone epoch in play", () => {
+  const input = eliminationInputOf(
+    run({ questions: [question({})] }),
+    facts,
+    [{ validFrom: T("10:50:00"), radiusFactor: 1, cause: "move" }],
+    () => "stn_1",
+    [
+      {
+        id: "manual:ann_a",
+        annotationId: "ann_a",
+        kind: "station",
+        enabled: true,
+        spec: { kind: "stations", ids: ["stn_2"], relation: "except" },
+      },
+      {
+        id: "manual:ann_b",
+        annotationId: "ann_b",
+        kind: "area",
+        enabled: false,
+        spec: { kind: "eliminate_area", polygons: [] },
+      },
+    ],
+  );
+  expect(input.constraints.map((c) => [c.id, c.generation, c.enabled])).toEqual(
+    [["q1", 0, true], ["manual:ann_a", 1, true], ["manual:ann_b", 1, false]],
+  );
+});

@@ -23,6 +23,7 @@
     type Position,
   } from "@jetlag/map";
   import {
+    annotationCamera,
     Banner,
     Button,
     defaultControls,
@@ -40,7 +41,13 @@
     useLook,
   } from "@jetlag/ui";
   import { type Snippet, untrack } from "svelte";
-  import type { GameMapSnapshot } from "./game-map.ts";
+  import type {
+    AnnotationActions,
+    AnnotationsView,
+    GameMapSnapshot,
+  } from "./game-map.ts";
+  import MapAnnotations from "./MapAnnotations.svelte";
+  import StationMarks from "./StationMarks.svelte";
   import { ref } from "../lib/screens.ts";
 
   interface Props {
@@ -69,6 +76,12 @@
      * follows the player to where it was put.
      */
     onGround?: ((at: Position) => boolean) | undefined;
+    /**
+     * The seekers' annotations and what can be done with them. Seekers only:
+     * a hider's map is never given any (02 §4.6, D6).
+     */
+    annotations?: AnnotationsView | undefined;
+    annotationActions?: AnnotationActions | undefined;
     /** Drawn over the map in every state (the location simulator's chip). */
     overlay?: Snippet | undefined;
     onLocate: (on: boolean) => void;
@@ -92,6 +105,8 @@
     details,
     onPick = () => {},
     onGround,
+    annotations,
+    annotationActions,
     overlay,
     onLocate,
     onRetry,
@@ -150,14 +165,54 @@
   let layersButton = $state<HTMLButtonElement>();
   let legendButton = $state<HTMLButtonElement>();
   let height = $state(0);
+  let width = $state(0);
+  // The seekers' drawing tools are open.
+  let annotateOpen = $state(false);
+  // On a wide map the tools are a rail in the corner that holds the map rules
+  // button and the status chip: while it is open they give way to it.
+  const railed = $derived(annotateOpen && width >= 640);
   // A short map has no room for the web look's whole group: the whole-area
-  // and compass buttons go.
-  const controls = $derived<readonly MapControl[]>(
-    look.value === "web" && height > 0 && height < 26 * 16
-      ? ["zoom", "locate", "layers", "legend"]
-      : defaultControls(look.value),
-  );
+  // and compass buttons go. Seekers have one more button, for their notes.
+  const controls = $derived<readonly MapControl[]>([
+    ...(look.value === "web" && height > 0 && height < 26 * 16
+      ? (["zoom", "locate", "layers", "legend"] as const)
+      : defaultControls(look.value)),
+    ...(annotations === undefined ? [] : (["annotate"] as const)),
+  ]);
 
+  // The list asked for an annotation to be shown: the camera goes to it.
+  const stationPositions = $derived(
+    new Map(
+      ready?.scene.stations.features.map((
+        f,
+      ) => [f.properties.id, f.geometry.coordinates] as const) ?? [],
+    ),
+  );
+  let focusedAt = 0;
+  $effect(() => {
+    const ask = annotations?.focus;
+    if (ask === undefined || ask.n === focusedAt || handle === undefined) {
+      return;
+    }
+    focusedAt = ask.n;
+    const found = annotations?.annotations.find((a) => a.id === ask.id);
+    const target = found === undefined
+      ? undefined
+      : annotationCamera(found, (id) => stationPositions.get(id));
+    if (target !== undefined) {
+      following = false;
+      handle.moveTo(target);
+    }
+  });
+
+
+  const stationNames = $derived(
+    new Map(
+      ready?.scene.stations.features.map((
+        f,
+      ) => [f.properties.id, f.properties.name] as const) ?? [],
+    ),
+  );
 
   const own = $derived(ready?.players.find((p) => p.group === "self"));
   // Following moves the camera to each new fix. The zoom is read without
@@ -180,6 +235,15 @@
   const summaryId = $props.id();
 </script>
 
+{#snippet marks(d: FeatureDetails)}
+  {#if d.kind === "station" && annotations !== undefined && annotationActions !== undefined}
+    <StationMarks
+      current={annotations.marks.get(d.id)}
+      onMark={(mark) => annotationActions.onMark(d.id, mark)}
+    />
+  {/if}
+{/snippet}
+
 <!-- The data attributes say what is drawn, for tests and reports. -->
 <div
   class="map"
@@ -197,12 +261,30 @@
   data-applied={ready?.elimination?.applied}
   data-questions={ready?.questions.length}
   data-shading={ready?.shading.join(" ")}
+  data-annotations={annotations?.annotations.length}
+  data-annotations-pending={annotations?.annotations.filter((a) => a.pending === true).length}
+  data-shaded={ready?.elimination === undefined
+  ? undefined
+  : ready.elimination.eliminatedShare.toFixed(4)}
   data-layers={[...visible].sort().join(" ")}
+  data-annotating={railed || undefined}
   bind:clientHeight={height}
+  bind:clientWidth={width}
 >
   <!-- Over the map in every state: drawn, waiting to be asked for, loading. -->
   {#if status !== undefined}
     <div class="status">{@render status()}</div>
+  {/if}
+  {#if annotations?.notice !== undefined && annotationActions !== undefined}
+    <div class="problem" data-testid="annotation-problem">
+      <Banner
+        tone="warning"
+        title={ref("game.notes.problem.title")}
+        body={annotations.notice}
+        dismissible
+        onDismiss={annotationActions.onDismissNotice}
+      />
+    </div>
   {/if}
   {#if ready !== undefined && !drawing}
     <!-- WebGL runs on the CPU here: starting the map blocks the page for
@@ -279,6 +361,8 @@
         locateDisabled={ready.own === "none" || ready.own === "denied"}
         {layersOpen}
         {legendOpen}
+        {annotateOpen}
+        onAnnotate={() => (annotateOpen = !annotateOpen)}
         bind:layersElement={layersButton}
         bind:legendElement={legendButton}
         onZoomIn={() => handle?.zoomIn()}
@@ -305,6 +389,26 @@
           onPress={onMapRules}
         />
       </div>
+      {#if annotations !== undefined && annotationActions !== undefined}
+        <MapAnnotations
+          annotations={annotations.annotations}
+          drawn={annotations.drawn}
+          selected={annotations.selected}
+          open={annotateOpen}
+          canUndo={annotations.canUndo}
+          stationName={(id) => stationNames.get(id)}
+          edit={annotations.edit}
+          onSelect={(id) => {
+            // A tap on a note opens the tools, so it can be edited or deleted.
+            if (id !== undefined) annotateOpen = true;
+            annotationActions.onSelect(id);
+          }}
+          onCreate={annotationActions.onCreate}
+          onUpdate={annotationActions.onUpdate}
+          onDelete={annotationActions.onDelete}
+          onUndo={annotationActions.onUndo}
+        />
+      {/if}
       <MapLegend
         sections={legend}
         bind:expanded={legendOpen}
@@ -315,7 +419,13 @@
       <MapAttribution entries={ready.attribution} placement="overlay" />
     </MapView>
     <!-- Beside the map, not in it: on a wide window it takes its room. -->
-    <FeatureDetail {details} onClose={() => onPick(undefined)} />
+    <FeatureDetail
+      {details}
+      onClose={() => onPick(undefined)}
+      actions={annotations !== undefined && annotationActions !== undefined
+      ? marks
+      : undefined}
+    />
     <LayerToggle
       {groups}
       values={visible}
@@ -372,6 +482,11 @@
     box-shadow: var(--wp-elevation-2-shadow);
   }
 
+  .map[data-annotating] .rules,
+  .map[data-annotating] .status {
+    display: none;
+  }
+
   .map[data-look="web"] .rules {
     border-radius: var(--wp-radius-sm);
   }
@@ -390,6 +505,15 @@
   .status > :global(*) {
     pointer-events: auto;
     max-inline-size: 100%;
+  }
+
+  /* What the server refused, under the chip. */
+  .problem {
+    position: absolute;
+    inset-block-start: calc(var(--wp-space-300) * 2 + var(--wp-size-target-min));
+    inset-inline: var(--wp-space-300);
+    z-index: 3;
+    max-inline-size: 28rem;
   }
 
   .summary {

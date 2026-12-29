@@ -25,6 +25,7 @@ import {
 } from "@jetlag/rules";
 import type { ActiveItem } from "@jetlag/ui";
 import { ref } from "../screens.ts";
+import type { AnnotationFeed } from "./annotations.ts";
 import { cardViewOf } from "./cards.ts";
 import { waitingFor } from "./correction-model.ts";
 import { deriveCurses } from "./curse-model.ts";
@@ -349,6 +350,20 @@ export class GameController {
   async submit(input: Omit<IntentInput, "game">): Promise<OutboxRecord> {
     if (this.#store === undefined) throw new Error("the game is not open");
     return await this.#store.outbox.submit({ ...input, game: this.#o.gameId });
+  }
+
+  /**
+   * The seekers' annotation frames and connections of this game, once it is
+   * open (02 §4.6). Only a seeker's store listens to them; the server sends
+   * no annotation to anyone else.
+   */
+  annotationFeed(): AnnotationFeed | undefined {
+    const sync = this.#sync;
+    if (sync === undefined) return undefined;
+    return {
+      onItems: (listener) => sync.onAnnotations(listener),
+      onSubscribed: (listener) => sync.onSubscribed(listener),
+    };
   }
 
   /** The outbox record of a request, as it is now. */

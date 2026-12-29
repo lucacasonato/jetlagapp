@@ -8,6 +8,10 @@
 // refuses (`state_unsafe_mutation`), and the shell would fail to render.
 import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
+import type {
+  AnnotationController,
+  AnnotationsSnapshot,
+} from "./controllers/annotations.ts";
 import type { CorrectionDesk } from "./controllers/correction-desk.ts";
 import type { CurseDesk } from "./controllers/curse-desk.ts";
 import type { FeedController } from "./controllers/feed.ts";
@@ -53,6 +57,12 @@ export class GameRuntime {
   readonly takeovers = new Takeovers();
   readonly #followTakeovers: () => void;
   readonly #followMap: () => void;
+  /**
+   * The seekers' map annotations (02 §4.6): off for anyone who is not a
+   * seeker of the run being played.
+   */
+  readonly annotations: AnnotationController;
+  readonly #followAnnotations: () => void;
 
   constructor(
     controller: GameController,
@@ -62,8 +72,13 @@ export class GameRuntime {
     map: GameMapController,
     desk: CurseDesk,
     corrections: CorrectionDesk,
+    annotations: AnnotationController,
   ) {
     this.controller = controller;
+    this.annotations = annotations;
+    this.#followAnnotations = createSubscriber((update) =>
+      annotations.onChange(update)
+    );
     this.feed = feed;
     this.photos = photos;
     this.reminder = reminder;
@@ -194,7 +209,14 @@ export class GameRuntime {
     return this.map.snapshot();
   }
 
+  /** The seekers' annotations as they are now. Reading it in a template follows it. */
+  get annotationsSnapshot(): AnnotationsSnapshot {
+    this.#followAnnotations();
+    return this.annotations.snapshot();
+  }
+
   dispose(): void {
+    this.annotations.stop();
     this.map.stop();
     this.desk.stop();
     this.corrections.stop();

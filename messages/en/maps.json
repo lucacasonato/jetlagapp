@@ -135,6 +135,7 @@
   "maps.controls.layers": "Layers",
   "maps.controls.legend": "Legend",
   "maps.controls.noFix": "Your location is not available yet.",
+  "maps.controls.annotate": "Draw on the map",
   "maps.annotation.toolbar.label": "Drawing tools",
   "maps.annotation.tool.pin": "Pin",
   "maps.annotation.tool.line": "Line",

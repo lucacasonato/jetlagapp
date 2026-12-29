@@ -13,6 +13,7 @@
 import type { zGameView } from "@jetlag/api";
 import type { z } from "zod";
 import type {
+  AnnotationItem,
   LocItem,
   StreamCursor,
   StreamItem,
@@ -112,6 +113,10 @@ interface ResyncInfo {
 }
 
 type Listener = () => void;
+type AnnotationListener = (
+  run: string,
+  items: readonly AnnotationItem[],
+) => void;
 
 export class GameSync<S, E> implements GameHandler {
   readonly game: string;
@@ -129,6 +134,8 @@ export class GameSync<S, E> implements GameHandler {
   readonly #thinner: LocationThinner;
   readonly #heads = new Map<string, number>();
   readonly #listeners = new Set<Listener>();
+  readonly #annotationListeners = new Set<AnnotationListener>();
+  readonly #subscribedListeners = new Set<Listener>();
   /** Loading of history after `subscribed`. `apply` waits for it. */
   #loading: Promise<void> = Promise.resolve();
   #failure: unknown;
@@ -253,6 +260,24 @@ export class GameSync<S, E> implements GameHandler {
     return () => this.#listeners.delete(listener);
   }
 
+  /**
+   * Seekers' annotations that changed (the `anns` frame, 02 §4.6). Not stored
+   * here: the annotation store keeps them, for seekers only.
+   */
+  onAnnotations(listener: AnnotationListener): () => void {
+    this.#annotationListeners.add(listener);
+    return () => this.#annotationListeners.delete(listener);
+  }
+
+  /**
+   * The server accepted a subscription: after every connection, so a store
+   * that missed frames lists what changed since.
+   */
+  onSubscribed(listener: Listener): () => void {
+    this.#subscribedListeners.add(listener);
+    return () => this.#subscribedListeners.delete(listener);
+  }
+
   /** True while any stream is behind the head the server announced. */
   catchingUp(): boolean {
     for (const [stream, head] of this.#heads) {
@@ -264,6 +289,8 @@ export class GameSync<S, E> implements GameHandler {
   close(): void {
     this.#unwatchOutbox();
     this.#listeners.clear();
+    this.#annotationListeners.clear();
+    this.#subscribedListeners.clear();
   }
 
   // -- GameHandler -----------------------------------------------------------
@@ -323,6 +350,7 @@ export class GameSync<S, E> implements GameHandler {
   subscribed(
     info: { view: View; streams: readonly { stream: string; head: number }[] },
   ): void {
+    for (const listener of [...this.#subscribedListeners]) listener();
     this.#heads.clear();
     for (const { stream, head } of info.streams) this.#heads.set(stream, head);
     this.#failure = undefined;
@@ -342,6 +370,12 @@ export class GameSync<S, E> implements GameHandler {
     if (passed.length === 0) return;
     for (const item of passed) this.#locations.set(item.subject, item);
     this.#changed();
+  }
+
+  annotations(run: string, items: readonly AnnotationItem[]): void {
+    for (const listener of [...this.#annotationListeners]) {
+      listener(run, items);
+    }
   }
 
   ended(_reason: "left" | "forbidden"): void {

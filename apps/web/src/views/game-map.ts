@@ -9,7 +9,14 @@ import type {
   StationState,
   ZoneInput,
 } from "@jetlag/map";
-import type { MapAttributionEntry, MapPlayer } from "@jetlag/ui";
+import type { MsgRef } from "@jetlag/i18n";
+import type {
+  AnnotationInput,
+  AnnotationMark,
+  AnnotationShape,
+  MapAttributionEntry,
+  MapPlayer,
+} from "@jetlag/ui";
 import type { HistoryItem } from "./questions.ts";
 
 /** What the elimination shows, for the summary and the station marks. */
@@ -60,6 +67,37 @@ export type GameMapSnapshot =
   | { readonly kind: "loading" }
   | { readonly kind: "unavailable" }
   | GameMapReady;
+
+/** What the map shows of the seekers' annotations. Seekers only (D6). */
+export interface AnnotationsView {
+  /** Every annotation, for the toolbar's selection and the editor. */
+  readonly annotations: readonly AnnotationInput[];
+  /** What the layer draws. */
+  readonly drawn: readonly AnnotationInput[];
+  readonly selected: string | undefined;
+  readonly canUndo: boolean;
+  /** The mark on each station, by station id. */
+  readonly marks: ReadonlyMap<string, AnnotationMark>;
+  /** Something the server refused, in words. */
+  readonly notice: MsgRef | undefined;
+  /** The list asked for this annotation to be shown, or edited. */
+  readonly focus: { readonly id: string; readonly n: number } | undefined;
+  readonly edit: { readonly id: string; readonly n: number } | undefined;
+}
+
+export interface AnnotationActions {
+  readonly onSelect: (id: string | undefined) => void;
+  readonly onCreate: (shape: AnnotationShape) => void;
+  readonly onUpdate: (id: string, shape: AnnotationShape) => void;
+  readonly onDelete: (id: string) => void;
+  readonly onUndo: () => void;
+  /** Mark a station, or take its mark off (`undefined`). */
+  readonly onMark: (
+    stationId: string,
+    mark: AnnotationMark | undefined,
+  ) => void;
+  readonly onDismissNotice: () => void;
+}
 
 /** The location simulator, as the Game tab offers it (test builds only). */
 export interface SimulationView {

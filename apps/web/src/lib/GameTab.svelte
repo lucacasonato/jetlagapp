@@ -16,7 +16,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { currentRun } from "@jetlag/rules";
-  import { Banner, Stack } from "@jetlag/ui";
+  import { Banner, stationNames, Stack } from "@jetlag/ui";
   import { type Component, onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import type { ActionState, DeclareState } from "./controllers/game.ts";
@@ -35,6 +35,7 @@
   import GamePanel from "../views/GamePanel.svelte";
   import GameTabLayout from "../views/GameTabLayout.svelte";
   import HidingPanel from "../views/HidingPanel.svelte";
+  import MapNotes from "../views/MapNotes.svelte";
   import MovePanel from "../views/MovePanel.svelte";
   import PauseLog from "../views/PauseLog.svelte";
   import PlanningPanel from "../views/PlanningPanel.svelte";
@@ -82,6 +83,10 @@
     runtime.snapshot.kind === "ready" ? runtime.snapshot : undefined,
   );
   const map = $derived(runtime.mapSnapshot);
+  const notes = $derived(runtime.annotationsSnapshot);
+  const stationNameOf = $derived(
+    map.kind === "ready" ? stationNames(map.scene.stations) : new Map(),
+  );
   const run = $derived(
     ready?.model.status === "completed" ? undefined : ready?.model.run,
   );
@@ -270,6 +275,29 @@
           onOpenQuestion={(id) => void goto(questionPath(page.params, id))}
         />
       </Stack>
+    {/if}
+    <!-- The seekers' notes on the map: only a seeker's controller has any. -->
+    {#if notes.kind === "ready" && ready.model.role === "seeker"}
+      <MapNotes
+        annotations={notes.annotations}
+        selected={notes.selected}
+        pending={notes.pending}
+        rules={notes.constraints.map((c) => ({
+          annotationId: c.annotationId,
+          enabled: c.enabled,
+        }))}
+        stationName={(id) => stationNameOf.get(id)}
+        onShow={(id) => {
+          runtime.annotations.show(id);
+          void goto(fill("/games/:gameId", page.params));
+        }}
+        onEdit={(id) => {
+          runtime.annotations.edit(id);
+          void goto(fill("/games/:gameId", page.params));
+        }}
+        onDelete={(id) => void runtime.annotations.remove(id)}
+        onToggle={(id) => runtime.annotations.toggle(id)}
+      />
     {/if}
   {/if}
 {/snippet}

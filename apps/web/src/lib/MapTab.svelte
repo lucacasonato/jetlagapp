@@ -19,13 +19,29 @@
   } from "./controllers/map-layers.ts";
   import type { SimulatedLocation } from "./controllers/simulated-location.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { fill } from "./screens.ts";
+  import { marksOf } from "./controllers/annotation-model.ts";
+  import { fill, ref } from "./screens.ts";
+  import type { AnnotationActions, AnnotationsView } from "../views/game-map.ts";
   import GameMapView from "../views/GameMapView.svelte";
   import MapStatusChip from "../views/MapStatusChip.svelte";
   import { mapStatusOf } from "./controllers/map-status.ts";
 
   const runtime = getGameRuntime();
   const { app } = getAppContext();
+
+  /** What a refused note says: the server's word for it, or a plain one. */
+  function problemOf(code: string) {
+    switch (code) {
+      case "annotation.limit":
+        return ref("error.annotation.limit");
+      case "annotation.not_found":
+        return ref("error.annotation.not_found");
+      case "annotation.id_conflict":
+        return ref("error.annotation.id_conflict");
+      default:
+        return ref("game.notes.problem.body");
+    }
+  }
   // Asked once: whether WebGL runs on the CPU here (see `GameMapView`).
   const slowGl = typeof document === "undefined" ? false : softwareGl();
 
@@ -91,6 +107,37 @@
   const status = $derived(
     ready === undefined ? undefined : mapStatusOf(ready, drawn?.outsideZoneM),
   );
+
+  // The seekers' notes and drawings (02 §4.6). Only a seeker's controller has
+  // any, and only a seeker's map is given them.
+  const notes = $derived(runtime.annotationsSnapshot);
+  const annotations = $derived.by((): AnnotationsView | undefined => {
+    if (notes.kind !== "ready" || ready?.model.role !== "seeker") {
+      return undefined;
+    }
+    return {
+      annotations: notes.annotations,
+      drawn: notes.drawn,
+      selected: notes.selected,
+      canUndo: notes.canUndo,
+      marks: new Map(
+        [...marksOf(notes.annotations)].map(([id, m]) => [id, m.mark]),
+      ),
+      notice: notes.notice === undefined ? undefined : problemOf(notes.notice),
+      focus: notes.focus,
+      edit: notes.edit,
+    };
+  });
+  const annotationActions: AnnotationActions = {
+    onSelect: (id) => runtime.annotations.select(id),
+    onCreate: (shape) => void runtime.annotations.create(shape),
+    onUpdate: (id, shape) => void runtime.annotations.update(id, shape),
+    onDelete: (id) => void runtime.annotations.remove(id),
+    onUndo: () => void runtime.annotations.undo(),
+    onMark: (stationId, mark) =>
+      void runtime.annotations.markStation(stationId, mark),
+    onDismissNotice: () => runtime.annotations.dismissNotice(),
+  };
 </script>
 
 {#snippet simulator()}
@@ -127,6 +174,8 @@
         simulated.place({ lat: at[1], lon: at[0] });
         return true;
       }}
+      {annotations}
+      {annotationActions}
       overlay={simulated === undefined ? undefined : simulator}
       onLocate={(on) => runtime.map.locate(on)}
       onRetry={() => runtime.map.retry()}

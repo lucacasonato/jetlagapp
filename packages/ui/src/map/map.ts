@@ -64,6 +64,8 @@ export const MAP_CONTROLS = [
   "fit",
   "layers",
   "legend",
+  /** Opens the seekers' drawing tools. Never in a look's defaults: a screen adds it. */
+  "annotate",
 ] as const;
 export type MapControl = (typeof MAP_CONTROLS)[number];
 
