@@ -217,6 +217,9 @@ function timers() {
   };
 }
 
+/** The microtasks that deliver a position have run. */
+const flush = () => Promise.resolve().then(() => Promise.resolve());
+
 const clockOf = (instant: () => Temporal.Instant) => instant;
 
 /** A simulator with timers that only move when a test says so. */
@@ -250,6 +253,7 @@ describe("in front of the device's position", () => {
     const heard: LocationEvent[] = [];
     source.watch((event) => heard.push(event));
     sim.place({ lat: 43.73, lon: 7.42 });
+    await flush();
     expect(heard).toEqual([{
       kind: "fix",
       fix: {
@@ -276,16 +280,17 @@ describe("in front of the device's position", () => {
     expect(event.kind === "fix" && event.fix.fixAt.equals(clock)).toBe(true);
   });
 
-  it("starts with the position kept from before a reload", () => {
+  it("starts with the position kept from before a reload", async () => {
     const storage = memory({ [STORAGE_KEY]: '{"lat":5,"lon":6}' });
     const sim = fresh(storage);
     const heard: LocationEvent[] = [];
     sim.override(device().source, () => NOW).watch((e) => heard.push(e));
+    await flush();
     expect(heard).toHaveLength(1);
     expect(heard[0]).toMatchObject({ kind: "fix", fix: { lat: 5, lon: 6 } });
   });
 
-  it("follows a new click, and keeps the fix young while it is on", () => {
+  it("follows a new click, and keeps the fix young while it is on", async () => {
     const clock = timers();
     const sim = fresh(undefined, clock);
     const source = sim.override(device().source, () => NOW);
@@ -294,9 +299,11 @@ describe("in front of the device's position", () => {
     expect(clock.count()).toBe(0);
     sim.place({ lat: 1, lon: 2 });
     sim.place({ lat: 3, lon: 4 });
+    await flush();
     expect(heard.map((e) => e.kind === "fix" && e.fix.lat)).toEqual([1, 3]);
     expect(clock.count()).toBe(1);
     clock.tick();
+    await flush();
     expect(heard).toHaveLength(3);
     expect(HEARTBEAT_MS).toBeLessThan(10_000);
   });
@@ -310,7 +317,7 @@ describe("in front of the device's position", () => {
     sim.place({ lat: 1, lon: 2 });
     sim.stop();
     expect(clock.count()).toBe(0);
-    await Promise.resolve();
+    await flush();
     expect(heard.at(-1)).toEqual(real.fix(10, 20));
     real.emit(real.fix(7, 8));
     expect(heard.at(-1)).toEqual(real.fix(7, 8));
@@ -336,9 +343,103 @@ describe("in front of the device's position", () => {
     const source = sim.override(undefined, () => NOW);
     const heard: LocationEvent[] = [];
     source.watch((event) => heard.push(event));
+    await flush();
     expect(heard).toEqual([{ kind: "unavailable" }]);
     expect(await source.current()).toEqual({ kind: "unavailable" });
     sim.place({ lat: 1, lon: 2 });
+    await flush();
     expect(heard.at(-1)).toMatchObject({ kind: "fix", fix: { lat: 1 } });
+  });
+
+  it("never answers inside the call that asked, so a screen that starts its watch while it works out its state does not loop", async () => {
+    const sim = fresh(undefined);
+    sim.place({ lat: 1, lon: 2 });
+    const source = sim.override(device().source, () => NOW);
+    let starts = 0;
+    let watching: (() => void) | undefined;
+    // What the questions screens do: start the watch when a recompute finds
+    // none, and recompute on every position it hears.
+    const recompute = (): void => {
+      if (watching !== undefined) return;
+      starts++;
+      if (starts > 5) throw new Error("the watch was started again and again");
+      watching = source.watch(() => recompute());
+    };
+    recompute();
+    await flush();
+    expect(starts).toBe(1);
+    watching?.();
+  });
+
+  it("says nothing to a watch that has ended", async () => {
+    const sim = fresh(undefined);
+    const heard: LocationEvent[] = [];
+    const stop = sim.override(undefined, () => NOW).watch((e) => heard.push(e));
+    stop();
+    await flush();
+    expect(heard).toEqual([]);
+  });
+});
+
+describe("sent to the server", () => {
+  const sent = () => {
+    const fixes: { lat: number; lon: number; accuracyM: number }[] = [];
+    return {
+      fixes,
+      send: (fix: { lat: number; lon: number; accuracyM: number }) => {
+        fixes.push(fix);
+        return Promise.resolve();
+      },
+    };
+  };
+
+  it("goes out when a position is placed, again as it stays young, and ends with it", () => {
+    const clock = timers();
+    const sim = fresh(undefined, clock);
+    const out = sent();
+    const stop = sim.uplink({ now: () => NOW, send: out.send });
+    expect(out.fixes).toEqual([]);
+    sim.arm();
+    expect(out.fixes).toEqual([]);
+    sim.place({ lat: 1, lon: 2 });
+    expect(out.fixes).toHaveLength(1);
+    expect(out.fixes[0]).toMatchObject({ lat: 1, lon: 2 });
+    clock.tick();
+    expect(out.fixes).toHaveLength(2);
+    sim.place({ lat: 3, lon: 4 });
+    expect(out.fixes.at(-1)).toMatchObject({ lat: 3, lon: 4 });
+    sim.stop();
+    expect(clock.count()).toBe(0);
+    const total = out.fixes.length;
+    clock.tick();
+    expect(out.fixes).toHaveLength(total);
+    stop();
+  });
+
+  it("starts with the position kept from before a reload", () => {
+    const out = sent();
+    const sim = fresh(memory({ [STORAGE_KEY]: '{"lat":5,"lon":6}' }));
+    const stop = sim.uplink({ now: () => NOW, send: out.send });
+    expect(out.fixes).toHaveLength(1);
+    stop();
+  });
+
+  it("a refused upload is not an error: the next one tries again", async () => {
+    const clock = timers();
+    const sim = fresh(undefined, clock);
+    let calls = 0;
+    const stop = sim.uplink({
+      now: () => NOW,
+      send: () => {
+        calls++;
+        return Promise.reject(new Error("refused"));
+      },
+    });
+    sim.place({ lat: 1, lon: 2 });
+    clock.tick();
+    await flush();
+    expect(calls).toBe(2);
+    stop();
+    expect(clock.count()).toBe(0);
   });
 });

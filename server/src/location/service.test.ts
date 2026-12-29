@@ -449,3 +449,43 @@ Deno.test("the stored time of a sample is its capture time", async () => {
   );
   await h.stop();
 });
+
+const ingestOf = (
+  h: Awaited<ReturnType<typeof locationHarness>>,
+  fixes: ReturnType<typeof fix>[],
+) =>
+  h.loc.ingest({
+    gameId: GAME,
+    userId: "usr_cy",
+    membership: "cy",
+    batch: { game: GAME, batchSeq: 0, fixes },
+  });
+
+Deno.test("a made-up position is dropped unless the server allows them (production never does)", async () => {
+  const h = await locationHarness();
+  const out = await ingestOf(h, [fix(ago(h, 2), 47.1, 8.1, { sim: true })]);
+  assert(out.ok);
+  assertEquals([out.accepted, out.dropped], [0, 1]);
+  h.loc.flush();
+  assertEquals(h.loc.latestFix(GAME, "usr_cy"), undefined);
+  await h.stop();
+});
+
+Deno.test("a server that allows them keeps a made-up position, and it wins over the phone's own for a while", async () => {
+  const h = await locationHarness({ allowSimulated: true });
+  const kept = await ingestOf(h, [fix(ago(h, 4), 47.1, 8.1, { sim: true })]);
+  assert(kept.ok);
+  assertEquals(kept.accepted, 1);
+  // The phone's real position arrives next: it does not replace the made-up one.
+  const real = await ingestOf(h, [fix(ago(h, 1), 52.5, 13.4)]);
+  assert(real.ok);
+  assertEquals([real.accepted, real.dropped], [0, 1]);
+  h.loc.flush();
+  assertEquals(h.loc.latestFix(GAME, "usr_cy")!.lat, 47.1);
+  // Once the simulator has been quiet for a while, the real ones count again.
+  await h.sim.advance(sec(30));
+  const later = await ingestOf(h, [fix(ago(h, 1), 52.5, 13.4)]);
+  assert(later.ok);
+  assertEquals(later.accepted, 1);
+  await h.stop();
+});

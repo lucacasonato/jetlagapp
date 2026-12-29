@@ -103,7 +103,29 @@
     void runtime.controller.start();
     runtime.feed.start();
     runtime.map.start();
+    // A made-up position (local and staging) goes to the server too, which
+    // reads positions for the end game, the tracker and the hider's anchor.
+    let batch = 0;
+    const stopUplink = import.meta.env.JETLAG_SIMULATED_LOCATION === "1"
+      ? app.simulatedLocation?.uplink({
+        now: () => app.http.serverClock.now(),
+        send: (fix) =>
+          app.http.api.games.uploadLocations({
+            gameId,
+            batchSeq: batch++,
+            fixes: [{
+              at: fix.at.toString({ fractionalSecondDigits: 3 }),
+              lat: fix.lat,
+              lng: fix.lon,
+              acc: fix.accuracyM,
+              src: "fg",
+              sim: true,
+            }],
+          }),
+      })
+      : undefined;
     return () => {
+      stopUplink?.();
       unfollow();
       runtime.dispose();
     };

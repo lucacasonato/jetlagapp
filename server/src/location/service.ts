@@ -82,6 +82,12 @@ export interface LocationServiceOptions {
    * answer checks run on it). It must not throw or wait.
    */
   kept?: (gameId: string, membership: string) => void;
+  /**
+   * Keep the made-up positions of the location simulator (`sim: true`)? Only a
+   * server that is not in production does, so a solo tester can play both
+   * sides. Default: no, and they are dropped like any fix that is refused.
+   */
+  allowSimulated?: boolean;
   /** How often the queue is written. Default 2 s. */
   flushEvery?: Temporal.Duration;
   /** Silence before the resume push. Default 5 min (03 N34). */
@@ -102,6 +108,13 @@ export const IGNORE_ACCURACY_M = 200;
 /** A fix this far ahead of the server clock is a clock error. */
 export const MAX_FUTURE: Temporal.Duration = Temporal.Duration.from({
   seconds: 30,
+});
+/**
+ * While an account has sent a made-up position this recently, its real ones
+ * are ignored (a phone's own sharing runs on beside the simulator).
+ */
+export const SIMULATED_WINS_FOR: Temporal.Duration = Temporal.Duration.from({
+  seconds: 20,
 });
 /** The write queue holds this many samples at most (the database is down). */
 const MAX_QUEUE = 20_000;
@@ -139,6 +152,8 @@ export class LocationService implements LocationIngest {
   readonly #o: LocationServiceOptions;
   readonly #store: LocationStore;
   readonly #watches = new Map<string, Watch>();
+  /** When each account last sent a made-up position (a server that allows them). */
+  readonly #simulatedAt = new Map<string, Temporal.Instant>();
   #queue: Sample[] = [];
   #flushTimer: Cancel | undefined;
   #sweepTimer: Cancel | undefined;
@@ -211,8 +226,16 @@ export class LocationService implements LocationIngest {
   ): Sample[] {
     const latestAllowed = now.add(MAX_FUTURE);
     const byAt = new Map<string, Sample>();
+    const allowSimulated = this.#o.allowSimulated === true;
+    const simulatedAt = this.#simulatedAt.get(`${gameId}:${userId}`);
+    const simulating = simulatedAt !== undefined &&
+      Temporal.Duration.compare(simulatedAt.until(now), SIMULATED_WINS_FOR) < 0;
     for (const fix of fixes) {
       if (fix.acc > IGNORE_ACCURACY_M) continue;
+      if (fix.sim === true) {
+        if (!allowSimulated) continue;
+        this.#simulatedAt.set(`${gameId}:${userId}`, now);
+      } else if (simulating) continue;
       const at = Temporal.Instant.from(fix.at);
       if (Temporal.Instant.compare(at, latestAllowed) > 0) continue;
       if (!sharingAt(facts, at)) continue;

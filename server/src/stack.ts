@@ -249,6 +249,8 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     notify: (gameId, game, membership, notification) =>
       push.notifyMember(gameId, game, membership, notification),
     kept: (gameId, membership) => late.checks?.onFix(gameId, membership),
+    // The location simulator's made-up positions: never in production.
+    allowSimulated: config.appEnv !== "production",
     logger,
   });
   late.locations = locations;

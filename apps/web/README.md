@@ -126,9 +126,13 @@ Option+L, or "Stop simulating" on the chip, goes back to the real position. The
 Game tab's Map section has the same, for a phone with no keyboard. The position
 is kept per tab session (`sessionStorage`) and reaches everything that asks
 where the device is: the map's dot and following, distances, a place's details,
-the position of a shared location and of a radar or thermometer answer. The page
-does not upload positions itself, so nothing is marked as simulated; the shells'
-background session reads the real position.
+the position of a shared location and of a radar or thermometer answer. The
+game's server reads positions too (the end game, the tracker, a hider's anchor,
+what it works out when a question is asked), so the page also sends the made-up
+position every few seconds, marked `sim: true`. A server with
+`APP_ENV=production` drops those fixes; any other keeps them, and for 20 seconds
+after one it ignores the account's real fixes (a shell's own sharing runs on
+beside the simulator). That is what lets one tester play both sides.
 
 It is in the dev server and in builds with `JETLAG_APP_ENV=local|staging`. Any
 other build leaves the code out (`vite.config.ts` replaces

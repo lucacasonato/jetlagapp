@@ -109,6 +109,11 @@ export const zFix = z.object({
   alt: z.number().optional(),
   altAcc: z.number().min(0).optional(),
   src: z.enum(["fg", "bg", "sig"]),
+  /**
+   * A made-up position of the location simulator (a test tool). Only a server
+   * that is not in production keeps it; production drops it.
+   */
+  sim: z.literal(true).optional(),
 });
 export type Fix = z.infer<typeof zFix>;
 

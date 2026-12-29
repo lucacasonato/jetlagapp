@@ -31,6 +31,12 @@ export const SIMULATED_ACCURACY_M = 5;
 /** A real watch reports about once a second; this keeps the fix young. */
 export const HEARTBEAT_MS = 5000;
 
+/**
+ * How often the server is told. The first one can leave before the page has
+ * learned the server's time, and it is the next that is right.
+ */
+export const UPLINK_MS = 3000;
+
 function readPoint(
   text: string | null | undefined,
 ): SimulatedPoint | undefined {
@@ -142,6 +148,51 @@ export class SimulatedLocation {
   }
 
   /**
+   * Sends the made-up position to the server while one is set, as the game
+   * reads positions there too (the end game, the tracker, a hider's anchor).
+   * The server keeps it only when it is not in production. It is sent at once
+   * and again every `UPLINK_MS`, so it stays young. Best effort: a refused
+   * or lost upload is tried again with the next. Returns the way to stop.
+   */
+  uplink(options: {
+    now: () => Temporal.Instant;
+    send: (fix: {
+      at: Temporal.Instant;
+      lat: number;
+      lon: number;
+      accuracyM: number;
+    }) => Promise<unknown>;
+  }): () => void {
+    let timer: unknown;
+    const push = (): void => {
+      const point = this.#point;
+      if (point === undefined) return;
+      void options.send({
+        at: options.now(),
+        lat: point.lat,
+        lon: point.lon,
+        accuracyM: SIMULATED_ACCURACY_M,
+      }).catch(() => {});
+    };
+    const sync = (): void => {
+      if (this.#point === undefined) {
+        if (timer !== undefined) this.#clearInterval(timer);
+        timer = undefined;
+        return;
+      }
+      timer ??= this.#setInterval(push, UPLINK_MS);
+      push();
+    };
+    const off = this.onChange(sync);
+    sync();
+    return () => {
+      off();
+      if (timer !== undefined) this.#clearInterval(timer);
+      timer = undefined;
+    };
+  }
+
+  /**
    * `real`, until a position is simulated, then that position. `now` is the
    * server's clock: a made-up fix is always taken at this moment, which is
    * what the rules ask of an answer.
@@ -163,9 +214,17 @@ export class SimulatedLocation {
       watch: (listener) => {
         let stopReal: (() => void) | undefined;
         let timer: unknown;
+        let live = true;
+        // Never in the call that asked: a screen starts its watch while it
+        // works out its state, and an answer inside `watch()` would work it
+        // out again, for ever. The device's own source answers later too.
+        const deliver = (event: LocationEvent): void =>
+          queueMicrotask(() => {
+            if (live) listener(event);
+          });
         const beat = (): void => {
           const point = this.#point;
-          if (point !== undefined) listener(fix(point));
+          if (point !== undefined) deliver(fix(point));
         };
         const sync = (): void => {
           const point = this.#point;
@@ -176,9 +235,9 @@ export class SimulatedLocation {
               // Back to the device: it has a position to give right now.
               if (real !== undefined) {
                 void real.current().then((event) => {
-                  if (this.#point === undefined) listener(event);
+                  if (this.#point === undefined) deliver(event);
                 });
-              } else listener({ kind: "unavailable" });
+              } else deliver({ kind: "unavailable" });
             }
             return;
           }
@@ -186,7 +245,7 @@ export class SimulatedLocation {
           beat();
         };
         if (real === undefined) {
-          if (this.#point === undefined) listener({ kind: "unavailable" });
+          if (this.#point === undefined) deliver({ kind: "unavailable" });
         } else {
           stopReal = real.watch((event) => {
             // The device goes on reporting while it is overridden.
@@ -196,6 +255,7 @@ export class SimulatedLocation {
         const off = this.onChange(sync);
         sync();
         return () => {
+          live = false;
           off();
           if (timer !== undefined) this.#clearInterval(timer);
           stopReal?.();
