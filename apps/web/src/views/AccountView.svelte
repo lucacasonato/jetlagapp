@@ -42,6 +42,12 @@
     onRevert: () => void;
     onInput: () => void;
     onSignOut: () => void;
+    /** Sign out was pressed: the controller counts what is unsent, then opens the dialog. */
+    onAskSignOut: () => void;
+    /** The dialog is open. */
+    confirming?: boolean;
+    /** Changes not sent yet: signing out drops them, so the dialog says so. */
+    unsent?: number;
     onRevoke: (deviceId: string) => void;
   }
 
@@ -57,10 +63,12 @@
     onRevert,
     onInput,
     onSignOut,
+    onAskSignOut,
+    confirming = $bindable(false),
+    unsent = 0,
     onRevoke,
   }: Props = $props();
 
-  let confirming = $state(false);
 
   /** Saves a name that was changed. Leaving the field or Enter does it. */
   function save(): void {
@@ -158,7 +166,7 @@
     <div class="head"></div>
     <List label={{ key: "profile.signOut.action" }}>
       <ListSection>
-        <ListItem title={{ key: "profile.account.signOutHere" }} onPress={() => (confirming = true)} chevron={false} />
+        <ListItem title={{ key: "profile.account.signOutHere" }} onPress={onAskSignOut} chevron={false} />
       </ListSection>
     </List>
   </section>
@@ -167,7 +175,7 @@
 <Dialog
   bind:open={confirming}
   title={{ key: "profile.signOut.title" }}
-  body={{ key: "profile.signOut.body" }}
+  body={unsent > 0 ? { key: "profile.signOut.unsent", params: { count: unsent } } : { key: "profile.signOut.body" }}
   actions={[
     { label: { key: "common.action.cancel" }, cancel: true },
     { label: { key: "profile.signOut.action" }, variant: "destructive", onPress: onSignOut },

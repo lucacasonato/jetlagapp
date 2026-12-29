@@ -30,6 +30,15 @@ export function saveReturn(
   }
 }
 
+/** Drops a saved path: it was meant for the person who left. */
+export function forgetReturn(store: Store | undefined): void {
+  try {
+    store?.removeItem(KEY);
+  } catch {
+    // Nothing was stored.
+  }
+}
+
 /** The saved path if it is still fresh. It is removed either way. */
 export function takeReturn(
   now: Temporal.Instant,

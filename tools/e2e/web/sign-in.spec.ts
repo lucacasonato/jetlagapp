@@ -128,7 +128,7 @@ async function signInWithProvider(
   })
     .click();
   await page.getByRole("button", {
-    name: exact(`onboarding.social.${provider}`),
+    name: exact(`onboarding.social.${provider}Continue`),
   })
     .click();
   // The dev issuer lists fixture accounts (05 §17.4).

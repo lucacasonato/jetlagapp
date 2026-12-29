@@ -76,6 +76,12 @@ export class GhostTrail {
     }
   }
 
+  /** Forgets every copy: the screens belonged to someone who left. */
+  clear(): void {
+    this.#entries.clear();
+    this.#pending = undefined;
+  }
+
   /** The ghost of the entry before the current one, if there is a true one. */
   below(): Ghost | undefined {
     return this.#index === undefined

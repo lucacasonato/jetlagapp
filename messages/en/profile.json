@@ -15,6 +15,7 @@
   "profile.signOut.action": "Sign out",
   "profile.signOut.title": "Sign out?",
   "profile.signOut.body": "You will need your email or a passkey to sign in again.",
+  "profile.signOut.unsent": ".input {$count :integer} .match $count one {{{$count} change hasn't been sent yet. Sign out anyway?}} * {{{$count} changes haven't been sent yet. Sign out anyway?}}",
   "profile.error.title": "Profile did not load",
   "profile.error.body": "Check your connection and try again.",
   "profile.account.nameLabel": "Display name",

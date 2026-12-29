@@ -13,6 +13,7 @@
   import { failureMessage, failureOf } from "./controllers/failure.ts";
   import { deviceRows, hereOf, nameProblem } from "./controllers/profile.ts";
   import { signOutAndLeave } from "./controllers/sign-out.ts";
+  import { readUnsent } from "./controllers/unsent.ts";
   import { catalog } from "./messages.ts";
   import { getProfileLayout } from "./profile-layout.ts";
   import Screen from "./Screen.svelte";
@@ -92,6 +93,16 @@
     await loadDevices();
   }
 
+  let unsent = $state(0);
+  let confirming = $state(false);
+
+  // The offline store is not opened for this: the count is read from the
+  // device's own, and only when Sign out is pressed.
+  async function askSignOut(): Promise<void> {
+    unsent = await readUnsent(app.durable);
+    confirming = true;
+  }
+
   onMount(() => {
     void load();
     return () => clearTimeout(savedTimer);
@@ -117,6 +128,9 @@
         nameError = undefined;
         saved = false;
       }}
+      {unsent}
+      bind:confirming
+      onAskSignOut={() => void askSignOut()}
       onSignOut={() =>
         void signOutAndLeave(app, (path) => location.assign(path))}
       onRevoke={(id) => void revoke(id)}

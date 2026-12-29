@@ -48,6 +48,12 @@ export class StepUp {
     this.#d = deps;
   }
 
+  /** The account is gone: a code asked for it is not for the next one. */
+  reset(): void {
+    this.#challengeId = undefined;
+    this.#d.passkeys.cancel();
+  }
+
   passkeysSupported(): boolean {
     return this.#d.passkeys.supported();
   }

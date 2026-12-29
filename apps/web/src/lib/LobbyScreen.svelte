@@ -19,6 +19,7 @@
   import { problemText } from "./controllers/problem-text.ts";
   import { StartSequence, type SequenceState } from "./controllers/start-sequence.ts";
   import { storageOrUndefined } from "./controllers/identity.ts";
+  import { INVITE_KEY } from "./controllers/user-storage.ts";
   import Screen from "./Screen.svelte";
   import { ref } from "./screens.ts";
 
@@ -31,13 +32,12 @@
   const { app } = getAppContext();
   const messages = getMessagesContext();
 
-  const KEEP = "jl.invite.";
 
   /** The invite made for this tab, kept in its session so a reload reuses it. */
   const invites: InviteStore = {
     load(id) {
       try {
-        const text = storageOrUndefined("sessionStorage")?.getItem(KEEP + id);
+        const text = storageOrUndefined("sessionStorage")?.getItem(INVITE_KEY + id);
         return text == null ? undefined : JSON.parse(text);
       } catch {
         return undefined;
@@ -45,7 +45,7 @@
     },
     save(id, invite) {
       try {
-        storageOrUndefined("sessionStorage")?.setItem(KEEP + id, JSON.stringify(invite));
+        storageOrUndefined("sessionStorage")?.setItem(INVITE_KEY + id, JSON.stringify(invite));
       } catch {
         // Without storage the invite lasts until the page does.
       }
