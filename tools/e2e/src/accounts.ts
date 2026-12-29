@@ -337,6 +337,13 @@ export interface MapSeed {
   } | null;
   visibility?: "private" | "public";
   recommendedSize?: "S" | "M" | "L";
+  /**
+   * What the version holds, by category: the deck builder reads it. Absent:
+   * the version says nothing, and the deck is the standard one.
+   */
+  featureCounts?: Record<string, number>;
+  /** The validation report warns that Street View coverage is limited. */
+  limitedStreetView?: boolean;
 }
 
 /** Maps owned by `ownerId`, with a content-addressed version each. */
@@ -370,9 +377,16 @@ export function seedMaps(
       versions.set(map.id, id);
       const facts = {
         report: {
-          entries: [],
+          entries: map.limitedStreetView === true
+            ? [{
+              code: "NO_STREET_VIEW",
+              severity: "warning",
+              params: {},
+              featureRefs: [],
+            }]
+            : [],
           errors: 0,
-          warnings: 0,
+          warnings: map.limitedStreetView === true ? 1 : 0,
           infos: 0,
           blocksPublishing: false,
         },
@@ -380,7 +394,7 @@ export function seedMaps(
         stats: {
           stationCount: map.stations,
           areaM2: 1_000_000,
-          featureCounts: {},
+          featureCounts: map.featureCounts ?? {},
         },
         gameDataBytes: 1000,
       };

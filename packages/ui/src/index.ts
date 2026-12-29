@@ -670,6 +670,20 @@ export {
   type PowerupChoice,
   type PowerupEffect,
 } from "./curses/powerup.ts";
+// Deck builder (SCR-05b)
+export { default as DeckBuilder } from "./deck/DeckBuilder.svelte";
+export { default as DeckRatioBar } from "./deck/DeckRatioBar.svelte";
+export type {
+  DeckAdviceModel,
+  DeckBucket,
+  DeckBucketModel,
+  DeckBuilderActions,
+  DeckBuilderModel,
+  DeckCardModel,
+  DeckFilterModel,
+  DeckGroupModel,
+  DeckPresetModel,
+} from "./deck/deck.ts";
 export { default as DiceRoller } from "./dice/DiceRoller.svelte";
 export { default as CoinFlip } from "./dice/CoinFlip.svelte";
 export { COIN_SIDES, type CoinSide, type RollSource } from "./dice/dice.ts";

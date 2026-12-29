@@ -8,6 +8,7 @@
   import {
     Banner,
     Button,
+    DeckBuilder,
     EmptyState,
     FlowStepper,
     Heading,
@@ -30,6 +31,11 @@
   }
 
   const { model, actions }: Props = $props();
+
+  /** The builder opens at its top, wherever the page was scrolled. */
+  function atTop(node: HTMLElement): void {
+    node.scrollIntoView({ block: "start" });
+  }
 
   const current = $derived(model.stepIds[model.step] as StepId);
   const title = (id: StepId) => model.steps[model.stepIds.indexOf(id)]!.title;
@@ -64,6 +70,12 @@
   {/if}
 {/snippet}
 
+{#snippet deckBuilder(builder: NonNullable<typeof model.deckBuilder>)}
+  <div data-testid="deck-page" {@attach atTop}>
+    <DeckBuilder model={builder} actions={actions.deck} stickyFoot />
+  </div>
+{/snippet}
+
 {#if model.locked}
   <div class="locked" data-testid="room-create-locked">
     <EmptyState
@@ -72,6 +84,10 @@
       body={ref("rooms.create.locked.body")}
       action={{ label: ref("rooms.create.locked.action"), onPress: actions.onUnlock }}
     />
+  </div>
+{:else if model.wide && model.deckBuilder !== undefined}
+  <div class="wide-deck" data-testid="room-create">
+    {@render deckBuilder(model.deckBuilder)}
   </div>
 {:else if model.wide}
   <div class="wide" data-testid="room-create">
@@ -110,10 +126,17 @@
   </div>
 {:else}
   <div class="narrow" data-testid="room-create">
-    <FlowStepper steps={model.steps} current={model.step} />
-    <div class="body">
-      {@render step(current, false)}
+    {#if model.deckBuilder === undefined}
+      <FlowStepper steps={model.steps} current={model.step} backSlot={false} />
+    {/if}
+    <div class="body" data-deck={model.deckBuilder !== undefined || undefined}>
+      {#if model.deckBuilder !== undefined}
+        {@render deckBuilder(model.deckBuilder)}
+      {:else}
+        {@render step(current, false)}
+      {/if}
     </div>
+    {#if model.deckBuilder === undefined}
     <footer class="foot">
       <Stack gap="200">
         {@render failure()}
@@ -145,6 +168,7 @@
         </div>
       </Stack>
     </footer>
+    {/if}
   </div>
 {/if}
 
@@ -159,6 +183,10 @@
   .body {
     flex: 1;
     padding: var(--wp-space-200) var(--wp-space-400) var(--wp-space-600);
+  }
+
+  .body[data-deck] {
+    padding-block-end: 0;
   }
 
   .actions {
@@ -184,6 +212,11 @@
     grid-template-columns: minmax(0, 1fr) 22rem;
     gap: var(--wp-space-800);
     align-items: start;
+    max-inline-size: 70rem;
+    padding: var(--wp-space-400) var(--wp-space-600) var(--wp-space-1000);
+  }
+
+  .wide-deck {
     max-inline-size: 70rem;
     padding: var(--wp-space-400) var(--wp-space-600) var(--wp-space-1000);
   }

@@ -41,6 +41,8 @@ function setup(options: {
   products?: string[];
   create?: () => Promise<{ id: string }>;
   stations?: number;
+  /** What the version says it holds. Absent: it says nothing. */
+  featureCounts?: Record<string, number>;
   maps?: unknown[];
 } = {}) {
   const calls: Calls = { created: [], contexts: [], navigated: [] };
@@ -63,7 +65,13 @@ function setup(options: {
     },
     mapVersions: {
       get: () =>
-        Promise.resolve({ stats: { stationCount: options.stations ?? 312 } }),
+        Promise.resolve({
+          stats: {
+            stationCount: options.stations ?? 312,
+            featureCounts: options.featureCounts ?? {},
+          },
+          report: { entries: [] },
+        }),
     },
     rooms: {
       create: (input: unknown, call: unknown) => {
@@ -282,4 +290,126 @@ test("a play-now room has no days and needs no schedule", async () => {
   await settle();
   controller.actions.onPlayNow(true);
   expect(controller.model.review.issues).toEqual([]);
+});
+
+// -- the deck (SCR-05b) ---------------------------------------------------------
+
+const NO_BRIDGES = {
+  museum: 4,
+  post_office: 2,
+  commercial_airport: 1,
+  body_of_water: 5,
+};
+
+type Sent = { deck: { entries: { defId: string; count: number }[] } | null };
+
+test("the standard deck is sent as null", async () => {
+  const { controller, calls } = await filled({ products: ["base", "exp1"] });
+  expect(controller.model.rules.deck.total).toBe(180);
+  controller.actions.onCreate();
+  await settle();
+  expect((calls.created[0] as Sent).deck).toBeNull();
+});
+
+test("the builder opens over the steps, and its counts save to the room", async () => {
+  const { controller, calls } = await filled();
+  expect(controller.model.deckBuilder).toBeUndefined();
+  controller.actions.onDeckOpen();
+  expect(controller.model.deckBuilder).toBeDefined();
+  controller.actions.deck.onCount("veto", 1);
+  const veto = controller.model.deckBuilder!.groups
+    .flatMap((g) => g.cards).find((c) => c.id === "veto");
+  expect(veto?.count).toBe(1);
+  expect(controller.model.deckBuilder!.total).toBe(97);
+  expect(controller.model.rules.deck.total).toBe(97);
+  controller.actions.deck.onDone();
+  expect(controller.model.deckBuilder).toBeUndefined();
+  controller.actions.onCreate();
+  await settle();
+  const sent = (calls.created[0] as Sent).deck!;
+  expect(sent.entries.find((e) => e.defId === "veto")?.count).toBe(1);
+  expect(sent.entries.reduce((n, e) => n + e.count, 0)).toBe(97);
+});
+
+test("the map's facts take cards out of the deck before the host opens it", async () => {
+  const { controller, calls } = await filled({
+    products: ["base", "exp1"],
+    featureCounts: NO_BRIDGES,
+  });
+  expect(controller.model.rules.deck.total).toBe(179);
+  controller.actions.onDeckOpen();
+  expect(controller.model.deckBuilder!.mapNote).toBeDefined();
+  controller.actions.onCreate();
+  await settle();
+  const sent = (calls.created[0] as Sent).deck!;
+  expect(sent.entries.find((e) => e.defId === "curse_bridge_troll")?.count)
+    .toBe(0);
+  expect(sent.entries.find((e) => e.defId === "x_curse_planespotter")?.count)
+    .toBe(1);
+});
+
+test("the host can put back a card the map took out", async () => {
+  const { controller, calls } = await filled({ featureCounts: NO_BRIDGES });
+  controller.actions.onDeckOpen();
+  controller.actions.deck.onCount("curse_bridge_troll", 1);
+  controller.actions.onCreate();
+  await settle();
+  expect((calls.created[0] as Sent).deck).toBeNull();
+});
+
+test("a preset starts the deck over and a filter acts on the cards it shows", async () => {
+  const { controller } = await filled({ products: ["base", "exp1"] });
+  controller.actions.onDeckOpen();
+  controller.actions.deck.onPreset("base_expansion_balanced");
+  expect(controller.model.deckBuilder!.preset).toBe("base_expansion_balanced");
+  expect(controller.model.deckBuilder!.customised).toBe(true);
+  controller.actions.deck.onFilter("money");
+  expect(controller.model.deckBuilder!.match?.shown).toBeGreaterThan(0);
+  controller.actions.deck.onFilterRemove();
+  expect(controller.model.deckBuilder!.match?.inDeck).toBe(0);
+  controller.actions.deck.onFilter("money");
+  expect(controller.model.deckBuilder!.match).toBeUndefined();
+  controller.actions.deck.onReset();
+  expect(controller.model.deckBuilder!.customised).toBe(false);
+  expect(controller.model.deckBuilder!.total).toBe(180);
+});
+
+test("turning the expansion off drops its cards from the deck", async () => {
+  const { controller, calls } = await filled({ products: ["base", "exp1"] });
+  controller.actions.deck.onCount("x_time_trap", 2);
+  controller.actions.onExpansion(false);
+  expect(controller.model.rules.deck.total).toBe(100);
+  controller.actions.onCreate();
+  await settle();
+  expect((calls.created[0] as Sent).deck).toBeNull();
+});
+
+test("an empty deck stops the rules step and the create", async () => {
+  const { controller, calls } = await filled();
+  controller.actions.onDeckOpen();
+  for (
+    const card of controller.model.deckBuilder!.groups.flatMap((g) => g.cards)
+  ) controller.actions.deck.onCount(card.id, 0);
+  expect(controller.model.deckBuilder!.problem).toBeDefined();
+  controller.actions.deck.onDone();
+  controller.actions.onCreate();
+  await settle();
+  expect(calls.created).toHaveLength(0);
+  expect(controller.model.rules.deck.problem).toEqual({
+    key: "rooms.create.problem.deckEmpty",
+  });
+  expect(controller.model.stepIds[controller.model.step]).toBe("rules");
+});
+
+test("a different map checks the deck again", async () => {
+  const { controller } = await filled({
+    products: ["base", "exp1"],
+    featureCounts: NO_BRIDGES,
+  });
+  controller.actions.deck.onCount("curse_bridge_troll", 1);
+  expect(controller.model.rules.deck.total).toBe(180);
+  controller.actions.onSelectMap("map_1");
+  await settle();
+  // Same map and facts: the host's change to a card the map speaks of is dropped.
+  expect(controller.model.rules.deck.total).toBe(179);
 });

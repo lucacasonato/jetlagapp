@@ -1,10 +1,19 @@
 <!--
   Step 3: rules, deck and privacy (03 §4.2). Rotations and how long positions
-  are kept are steppers; the rest are switches. The deck is the standard one
-  here; changing it is SCR-05b.
+  are kept are steppers; the rest are switches. The deck is a line with its mix
+  and a way into the deck builder.
 -->
 <script lang="ts">
-  import { Divider, KeyValue, Stack, Stepper, Switch, Text } from "@jetlag/ui";
+  import {
+    Button,
+    DeckRatioBar,
+    Divider,
+    KeyValue,
+    Stack,
+    Stepper,
+    Switch,
+    Text,
+  } from "@jetlag/ui";
   import { ref } from "#lib/screens.ts";
   import type { RoomCreateActions, RulesStepModel } from "./types.ts";
 
@@ -18,6 +27,7 @@
       | "onInAppDice"
       | "onRequireOfflinePack"
       | "onRetentionDays"
+      | "onDeckOpen"
     >;
   }
 
@@ -77,8 +87,27 @@
 
   <Divider />
 
-  <KeyValue
-    layout="inline"
-    items={[{ key: ref("rooms.create.deck.label"), value: model.deck }]}
-  />
+  <Stack gap="300">
+    <KeyValue
+      layout="inline"
+      items={[{ key: ref("rooms.create.deck.label"), value: model.deck.line }]}
+    />
+    <DeckRatioBar buckets={model.deck.buckets} total={model.deck.total} compact />
+    {#if model.deck.problem !== undefined}
+      <Text msg={model.deck.problem} role="callout" tone="danger" />
+    {/if}
+    <div class="deck-action">
+      <Button
+        variant="secondary"
+        label={ref("rooms.deck.customise")}
+        onPress={actions.onDeckOpen}
+      />
+    </div>
+  </Stack>
 </Stack>
+
+<style>
+  .deck-action {
+    display: flex;
+  }
+</style>

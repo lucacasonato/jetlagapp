@@ -17,6 +17,7 @@ import {
   systemRandom,
   uuidv7,
 } from "@jetlag/client";
+import type { DeckPresetId } from "@jetlag/rules";
 import type { MsgRef } from "@jetlag/ui";
 import { z } from "zod";
 import type {
@@ -33,6 +34,16 @@ import {
   type RoomCreateState,
 } from "./room-create-model.ts";
 import {
+  type FilterId,
+  mapDeckInputOf,
+  STANDARD_DECK,
+  withCount,
+  withMapFacts,
+  withPreset,
+  withShown,
+} from "./room-deck.ts";
+import {
+  deckInputsOf,
   initialDraft,
   type MapChoice,
   type RoomDraft,
@@ -118,6 +129,8 @@ export class RoomCreateController {
       submitting: false,
       failure: undefined,
       locked: false,
+      deckOpen: false,
+      deckFilters: [],
       attempted: false,
       deviceZone: deps.deviceZone,
     };
@@ -206,13 +219,24 @@ export class RoomCreateController {
       const current = this.#state.draft.map;
       if (current?.versionId !== choice.versionId) return;
       const stationCount = detail.stats.stationCount;
+      const deckInput = mapDeckInputOf(detail);
+      const draft = this.#state.draft;
       // A version without facts says 0: unknown, not an empty map.
-      if (stationCount <= 0) return;
-      const map = { ...current, stationCount };
+      const known = stationCount > 0;
+      const map: MapChoice = {
+        ...current,
+        ...(known ? { stationCount } : {}),
+        deckInput,
+      };
       this.#draft(
-        this.#state.draft.sizeTouched
-          ? { map }
-          : { map, size: sizeForStations(stationCount) },
+        {
+          map,
+          // The map's facts decide the cards again (01 §5.6).
+          deck: withMapFacts(deckInputsOf(draft), deckInput),
+          ...(known && !draft.sizeTouched
+            ? { size: sizeForStations(stationCount) }
+            : {}),
+        },
         false,
       );
     } catch {
@@ -243,6 +267,7 @@ export class RoomCreateController {
     const draft = this.#state.draft;
     this.#draft({
       map: choice,
+      deck: withMapFacts(deckInputsOf(draft), undefined),
       confirmDeprecated: false,
       ...(draft.nameTouched
         ? {}
@@ -390,6 +415,45 @@ export class RoomCreateController {
       }),
     onHardOutChoice: (choice) =>
       this.#draft({ hardOut: { ...this.#state.draft.hardOut, choice } }),
+    onDeckOpen: () => this.#patch({ deckOpen: true, deckFilters: [] }),
+    deck: {
+      onCount: (id, count) =>
+        this.#draft({
+          deck: withCount(deckInputsOf(this.#state.draft), id, count),
+        }),
+      onPreset: (id) =>
+        this.#draft({
+          deck: withPreset(
+            deckInputsOf(this.#state.draft),
+            id as DeckPresetId,
+          ),
+        }),
+      onFilter: (id) => {
+        const active = this.#state.deckFilters;
+        const next = active.includes(id as FilterId)
+          ? active.filter((filter) => filter !== id)
+          : [...active, id as FilterId];
+        this.#patch({ deckFilters: next });
+      },
+      onFilterRemove: () =>
+        this.#draft({
+          deck: withShown(
+            deckInputsOf(this.#state.draft),
+            this.#state.deckFilters,
+            false,
+          ),
+        }),
+      onFilterRestore: () =>
+        this.#draft({
+          deck: withShown(
+            deckInputsOf(this.#state.draft),
+            this.#state.deckFilters,
+            true,
+          ),
+        }),
+      onReset: () => this.#draft({ deck: STANDARD_DECK }),
+      onDone: () => this.#patch({ deckOpen: false, deckFilters: [] }),
+    },
     onGoTo: (step) => {
       if (step >= 0 && step < this.#state.step) {
         this.#patch({ step, attempted: false });
