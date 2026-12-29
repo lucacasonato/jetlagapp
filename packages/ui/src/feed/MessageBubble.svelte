@@ -116,7 +116,6 @@
     x: number;
     y: number;
     timer: ReturnType<typeof setTimeout> | undefined;
-    held: boolean;
     swiping: boolean;
   } | undefined;
   let pull = $state(0);
@@ -133,20 +132,20 @@
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      held: false,
       swiping: false,
       timer: !holdable
         ? undefined
         : setTimeout(() => {
           if (gesture === undefined) return;
-          gesture.held = true;
-          openFocus();
+          // The layer takes over the press: its release is the layer's.
+          gesture = undefined;
+          openFocus(true);
         }, HOLD),
     };
   }
 
   function move(event: PointerEvent): void {
-    if (gesture === undefined || event.pointerId !== gesture.id || gesture.held) return;
+    if (gesture === undefined || event.pointerId !== gesture.id) return;
     const rtl = getComputedStyle(event.currentTarget as Element).direction === "rtl";
     const dx = (event.clientX - gesture.x) * (rtl ? -1 : 1);
     const dy = event.clientY - gesture.y;
@@ -192,8 +191,12 @@
   /** Something to show on a long press: reactions or actions. */
   const holdable = $derived(!deleted && (entries.length > 0 || onReact !== undefined));
 
-  function openFocus(): void {
+  /** The layer was opened by a press that is still down. */
+  let focusHeld = $state(false);
+
+  function openFocus(held = false): void {
     haptics.impact("medium");
+    focusHeld = held;
     focusOpen = true;
   }
 
@@ -216,7 +219,8 @@
     if (touchLook) {
       if (!holdable) return;
       event.preventDefault();
-      if (!focusOpen) openFocus();
+      // A touch's context menu comes while the finger is still down.
+      if (!focusOpen) openFocus(gesture !== undefined);
       return;
     }
     if (entries.length === 0) return;
@@ -378,6 +382,7 @@
   {#if holdable}
     <MessageFocus
       bind:open={focusOpen}
+      held={focusHeld}
       source={bubbleElement}
       label={accessibleName}
       {own}

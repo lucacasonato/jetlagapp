@@ -204,6 +204,79 @@ test.describe("web look", () => {
   });
 });
 
+/**
+ * The picker never scrolls sideways: its scroller is no wider than itself,
+ * and nothing around it (the sheet, the popover, the layer) has moved.
+ */
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const result = await page.evaluate(() => {
+    const cell = document.querySelector("[data-emoji-cell]");
+    if (cell === null) return "no emoji";
+    let node: Element | null = cell.parentElement;
+    let scroller: Element | undefined;
+    const moved: string[] = [];
+    while (node !== null) {
+      const style = getComputedStyle(node);
+      if (
+        scroller === undefined &&
+        (style.overflowY === "auto" || style.overflowY === "scroll")
+      ) {
+        scroller = node;
+      }
+      if (node.scrollLeft !== 0) moved.push(node.className);
+      node = node.parentElement;
+    }
+    if (scroller === undefined) return "no scroller";
+    if (scroller.scrollWidth > scroller.clientWidth) {
+      return `scroller ${scroller.scrollWidth} > ${scroller.clientWidth}`;
+    }
+    return moved.length === 0 ? "ok" : `scrolled: ${moved.join(", ")}`;
+  });
+  expect(result).toBe("ok");
+}
+
+/** Moves around the grid with the keys, which scrolls it. */
+async function walkGrid(page: Page): Promise<void> {
+  const dialog = picker(page);
+  await expect(dialog.getByRole("heading", { name: "Flags" })).toBeAttached();
+  await dialog.getByRole("combobox", { name: "Search emoji" }).focus();
+  await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await expect(dialog.locator("[data-emoji-cell]").last()).toBeFocused();
+}
+
+test.describe("the picker never scrolls sideways", () => {
+  for (const [width, height] of [[1280, 860], [390, 844]] as const) {
+    test(`web at ${width}`, async ({ page }) => {
+      await open(page, "feed-reactions--interactive", {}, [width, height]);
+      await press(
+        message(page, "other").getByRole("button", { name: "Add reaction" }),
+      );
+      await press(pill(page).getByRole("button", { name: "More reactions" }));
+      await expect(picker(page)).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await walkGrid(page);
+      await expectNoSidewaysScroll(page);
+      const [panel, search] = await Promise.all([
+        picker(page).boundingBox(),
+        picker(page).getByRole("combobox", { name: "Search emoji" })
+          .boundingBox(),
+      ]);
+      expect(search!.x).toBeGreaterThanOrEqual(panel!.x);
+    });
+  }
+
+  test("the iOS sheet", async ({ page }) => {
+    await open(page, "feed-reactions--picker-open", { look: "ios" }, PHONE);
+    await expect(picker(page)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await walkGrid(page);
+    await expectNoSidewaysScroll(page);
+  });
+});
+
 test.describe("phone looks", () => {
   for (const look of ["ios", "android"] as const) {
     test(`${look}: holding a message lifts it with the pill and the actions`, async ({ page }) => {
@@ -276,6 +349,57 @@ test.describe("phone looks", () => {
     await page.mouse.click(20, 820);
     await expect(layer).toHaveCount(0);
   });
+
+  for (const look of ["ios", "android"] as const) {
+    test(`${look}: after a long press the release and its click do not close the layer`, async ({ page }) => {
+      await open(page, "feed-reactions--interactive", { look }, PHONE);
+      const other = message(page, "other");
+      const bubble = other.getByRole("group").first();
+      const box = (await bubble.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      const layer = page.getByRole("dialog", { name: /, / });
+      await expect(layer).toBeVisible();
+      await page.mouse.up();
+      // What a phone sends after lifting the finger: the touch end, then a
+      // mouse down, up and click (and on Android a context menu) where the
+      // finger was, which is now inside the layer (here a reaction).
+      const target = await page.evaluate(([px, py]) => {
+        const element = document.elementFromPoint(px!, py!)!;
+        element.dispatchEvent(
+          new Event("touchend", { bubbles: true, cancelable: true }),
+        );
+        for (const type of ["mousedown", "mouseup", "click", "contextmenu"]) {
+          element.dispatchEvent(
+            new MouseEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              clientX: px!,
+              clientY: py!,
+              // A tap's click counts one press, as a mouse click does.
+              detail: 1,
+            }),
+          );
+        }
+        return element.closest("button")?.getAttribute("aria-label") ??
+          element.className;
+      }, [x, y]);
+      expect(target).not.toBe("");
+      await expect(layer).toBeVisible();
+      await expect(pill(page)).toBeVisible();
+      await expect(chip(other, "\u{1F44D}")).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+      // A deliberate tap afterwards still closes it.
+      await expect(async () => {
+        await page.mouse.click(20, 820);
+        await expect(layer).toHaveCount(0, { timeout: 250 });
+      }).toPass();
+    });
+  }
 
   test("+ opens the picker sheet; a flag from it is added and both close", async ({ page }) => {
     await open(page, "feed-reactions--held", { look: "ios" }, PHONE);

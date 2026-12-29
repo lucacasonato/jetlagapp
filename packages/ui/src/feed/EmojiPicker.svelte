@@ -156,6 +156,7 @@
   let ownScroller = $state<HTMLElement>();
   let searchInput = $state<HTMLInputElement>();
   let searchHeight = $state(0);
+  let tabsHeight = $state(0);
   /** The `data-key` of the emoji that Tab lands on. */
   let activeKey = $state<string>();
 
@@ -181,8 +182,29 @@
   function focusCell(button: HTMLButtonElement | undefined): void {
     if (button === undefined) return;
     activeKey = button.dataset["key"];
-    button.focus();
-    button.scrollIntoView({ block: "nearest" });
+    // `scrollIntoView` would also scroll the overlay layer and the popover
+    // sideways: only the picker's own scroller moves, and only up and down.
+    button.focus({ preventScroll: true });
+    reveal(button, "nearest");
+  }
+
+  /**
+   * Scrolls the picker's scroller (never anything around it) so `element` is
+   * in sight below the search and above the category bar, when they stick.
+   */
+  function reveal(element: HTMLElement, mode: "nearest" | "start"): void {
+    const area = scroller();
+    if (!area) return;
+    const box = area.getBoundingClientRect();
+    const target = element.getBoundingClientRect();
+    const sticky = layout === "sheet";
+    const top = box.top + (sticky ? searchHeight : 0);
+    const bottom = box.bottom - (sticky ? tabsHeight : 0);
+    if (mode === "start" || target.top < top) {
+      area.scrollTop += target.top - top;
+    } else if (target.bottom > bottom) {
+      area.scrollTop += target.bottom - bottom;
+    }
   }
 
   /** The emoji in the next row up or down whose centre is nearest. */
@@ -286,7 +308,8 @@
     if (tab === "recent") {
       area?.scrollTo({ top: 0 });
     } else {
-      headingOf(tab)?.scrollIntoView({ block: "start" });
+      const heading = headingOf(tab);
+      if (heading) reveal(heading, "start");
     }
     // From the keyboard, focus goes on to the section's first emoji.
     if (event.detail === 0) {
@@ -371,7 +394,6 @@
   class="picker"
   data-layout={layout}
   data-look={look.value}
-  style:--search-h="{searchHeight}px"
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="search" bind:offsetHeight={searchHeight} onkeydown={searchKey}>
@@ -485,6 +507,7 @@
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <div
     class="tabs"
+    bind:offsetHeight={tabsHeight}
     role="toolbar"
     aria-label={messages.resolve({ key: "feed.emoji.sections" })}
     onkeydown={tabKey}
@@ -512,7 +535,7 @@
      soft tint, never a ring. */
   .picker {
     --cell: 3rem;
-    --glyph: 2rem;
+    --glyph: 2.25rem;
     --columns: 7;
     --chosen: color-mix(in srgb, var(--wp-accent) 18%, transparent);
     --picker-bg: var(--wp-sys-surface-raised);
@@ -524,7 +547,7 @@
 
   .picker[data-layout="popover"] {
     --cell: 2.25rem;
-    --glyph: 1.625rem;
+    --glyph: 1.75rem;
     --columns: 8;
   }
 
@@ -549,10 +572,6 @@
     padding-block-end: calc(var(--wp-space-100) + var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)));
   }
 
-  .picker[data-layout="sheet"] .heading {
-    scroll-margin-block-start: var(--search-h);
-  }
-
   /* A panel of its own: search, the scroller, the bar. */
   /* Eight columns in a popover; the whole width in a narrow window's sheet. */
   .picker[data-layout="popover"] {
@@ -570,6 +589,7 @@
   .picker[data-layout="popover"] .scroller {
     flex: 1;
     min-block-size: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
     margin-inline: calc(var(--wp-space-200) * -1);
@@ -651,8 +671,9 @@
   }
 
   .cell {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     inline-size: min(100%, var(--cell));
     aspect-ratio: 1;
     margin: 0;
@@ -665,9 +686,16 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* A fixed box for each emoji, at least 8 px inside its cell's circle;
+     at 85 % of the box even the widest emoji fonts fit it. */
   .glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--glyph);
+    block-size: var(--glyph);
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    font-size: var(--glyph);
+    font-size: calc(var(--glyph) * 0.85);
     line-height: 1;
   }
 

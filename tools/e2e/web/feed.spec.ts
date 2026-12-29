@@ -305,26 +305,11 @@ test.describe("chat in Everyone", () => {
     await expect(reply).toBeVisible();
     await expect(reply).toContainText("Heading for the port");
 
-    // A reaction from the pill shows on both sides, and one from the full
-    // picker too: any emoji, here a region's flag.
+    // A reaction from the pill shows on both sides.
     await react(seeker, bubble(seeker, "Which side of it?"), "🔥");
     await expect(
       bubble(hider, "Which side of it?").getByText("🔥"),
     ).toBeVisible();
-    await reactFromPicker(
-      hider,
-      bubble(hider, "Which side of it?"),
-      "scotland",
-      "flag: Scotland",
-    );
-    await expect(
-      bubble(seeker, "Which side of it?").getByText("🏴󠁧󠁢󠁳󠁣󠁴󠁿"),
-    ).toBeVisible();
-    // Picked again from the pill, the seeker's own reaction is taken back.
-    await react(seeker, bubble(seeker, "Which side of it?"), "🔥");
-    await expect(
-      bubble(hider, "Which side of it?").getByText("🔥"),
-    ).toHaveCount(0);
 
     // The author edits within the window; everyone sees "edited".
     await action(seeker, bubble(seeker, "Heading for the port"), "Edit");
@@ -343,6 +328,82 @@ test.describe("chat in Everyone", () => {
     }).click();
     await expect(hider.getByText("Message deleted").first()).toBeVisible();
     await expect(hider.getByText("Heading for the harbour")).toHaveCount(0);
+  });
+
+  test("any emoji from the picker reaches the other side, and the pill takes a reaction back", async ({ browser }) => {
+    const { hider, seeker } = await playUntilSeeking(browser, {
+      position: SEEKERS,
+    });
+    await openFeed(seeker);
+    await openFeed(hider);
+    await say(seeker, "Which side of it?");
+    await expect(bubble(hider, "Which side of it?")).toBeVisible();
+
+    // Any emoji from the full picker, here a region's flag.
+    await reactFromPicker(
+      hider,
+      bubble(hider, "Which side of it?"),
+      "scotland",
+      "flag: Scotland",
+    );
+    await expect(
+      bubble(seeker, "Which side of it?").getByText("🏴󠁧󠁢󠁳󠁣󠁴󠁿"),
+    ).toBeVisible();
+
+    // Picked twice from the pill, the seeker's own reaction is taken back.
+    await react(seeker, bubble(seeker, "Which side of it?"), "🔥");
+    await expect(
+      bubble(hider, "Which side of it?").getByText("🔥"),
+    ).toBeVisible();
+    await react(seeker, bubble(seeker, "Which side of it?"), "🔥");
+    await expect(
+      bubble(hider, "Which side of it?").getByText("🔥"),
+    ).toHaveCount(0);
+  });
+
+  test("on a phone, a held message stays open when the finger lifts, and its pill reacts", async ({ browser, browserName }) => {
+    test.skip(
+      browserName !== "chromium",
+      "a held touch is driven through the DevTools protocol",
+    );
+    await new SimClockClient(e2eEnv().apiUrl).advance("PT2M");
+    const game = await seedGame();
+    const hider = await openGame(browser, game.hider.email, game.gameId);
+    const seeker = await openGame(browser, game.seeker.email, game.gameId, {
+      look: {
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        deviceScaleFactor: 2,
+      },
+      context: { viewport: { width: 390, height: 844 }, isMobile: true },
+    });
+    await openFeed(hider);
+    await openFeed(seeker);
+    await say(hider, "Over by the fountain");
+    const message = bubble(seeker, "Over by the fountain").getByRole("group")
+      .first();
+    await expect(message).toBeVisible();
+
+    // Hold, then lift: the release and the click the browser sends after it
+    // land inside the layer, which stays open.
+    const box = (await message.boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const cdp = await seeker.context().newCDPSession(seeker);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
+    });
+    const pill = seeker.getByRole("toolbar", { name: "Quick reactions" });
+    await expect(pill).toBeVisible();
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await pill.getByRole("button", { name: /react with .?🔥/iu }).tap();
+    await expect(pill).toHaveCount(0);
+    await expect(
+      bubble(hider, "Over by the fountain").getByText("🔥"),
+    ).toBeVisible();
   });
 
   test("a message in Markdown shows as formatting", async ({ browser }) => {
