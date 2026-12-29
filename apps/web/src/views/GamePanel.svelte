@@ -1,14 +1,15 @@
 <!--
-  The Game tab (03 §2.7, G19): the run first (`run`: its panel, from the
-  zone to the timers), then the standings, the players, the runs that have a
-  result and the way out of the shell. A view: props in, callbacks out (V2-17).
+  The Game tab (03 §2.7, G19): during a run its panel, the day timers and the
+  pause control, then the players, the standings, the pauses and the runs that
+  have a result; once the game is over the standings and the runs come first.
+  The corrections and the way out of the shell close it. A view: props in,
+  callbacks out (V2-17).
 -->
 <script lang="ts">
   import type { Standings } from "@jetlag/rules";
   import {
     Badge,
     Banner,
-    Heading,
     List,
     ListItem,
     ScoreBoard,
@@ -20,6 +21,7 @@
   import { ref } from "../lib/screens.ts";
   import type { Snippet } from "svelte";
   import type { PlayersView } from "../lib/controllers/players-model.ts";
+  import GameSection from "./GameSection.svelte";
   import type { SimulationView } from "./game-map.ts";
   import SimulationEntry from "./SimulationEntry.svelte";
   import type { RunListEntry } from "./types.ts";
@@ -33,6 +35,8 @@
     run?: Snippet | undefined;
     /** The day timers and the pause control, under the run. */
     days?: Snippet | undefined;
+    /** The log of pauses. */
+    pauses?: Snippet | undefined;
     /** Every team and its members. */
     players?: PlayersView | undefined;
     /** Test builds only: the location simulator, for a phone with no keys. */
@@ -55,6 +59,7 @@
     runs,
     run,
     days,
+    pauses,
     players,
     simulation,
     testing,
@@ -67,6 +72,56 @@
   }: Props = $props();
 </script>
 
+{#snippet standingsSection()}
+  <GameSection title={ref("game.gamePanel.standings")}>
+    <div data-testid="standings">
+      <ScoreBoard {standings} {teams} {gameEnded} />
+    </div>
+  </GameSection>
+{/snippet}
+
+{#snippet playersSection()}
+  {#if players !== undefined}
+    <TeamRoster {players} {takingAnchor} {onTakeAnchor} />
+  {/if}
+{/snippet}
+
+{#snippet runsSection()}
+  <GameSection title={ref("game.gamePanel.runs")}>
+    {#if runs.length === 0}
+      <Text msg={ref("game.gamePanel.noRuns")} role="body" tone="secondary" />
+    {:else}
+      <div data-testid="run-list">
+        <List label={ref("game.gamePanel.runs")}>
+          {#each runs as run (run.id)}
+            <ListItem
+              title={ref("game.gamePanel.run", {
+                index: run.index,
+                team: run.team,
+              })}
+              chevron
+              onPress={() => onOpenRun(run.id)}
+            >
+              {#snippet trailing()}
+                <Text
+                  msg={ref("game.score.value", { value: run.total })}
+                  role="bodyStrong"
+                  numeric
+                />
+              {/snippet}
+            </ListItem>
+          {/each}
+        </List>
+      </div>
+    {/if}
+  </GameSection>
+{/snippet}
+
+<!--
+  One column with one width and one gap between sections, in the order of what
+  the player needs. A run's status and actions come first while it is on, the
+  result once the game is over. The corrections and the way out close the page.
+-->
 <div class="page" data-testid="game-panel">
   <Stack gap="500" padding="400">
     <!-- A request that needs this player's answer comes first (03 §5.13). -->
@@ -83,22 +138,21 @@
         />
       </div>
     {/if}
-    {#if run !== undefined}
-      <section class="run" data-testid="run-panel">{@render run()}</section>
-    {/if}
 
-    {#if days !== undefined}{@render days()}{/if}
-
-    <Stack gap="200">
-      <Heading msg={ref("game.gamePanel.standings")} level={2} />
-      <div data-testid="standings">
-        <ScoreBoard {standings} {teams} {gameEnded} />
-      </div>
-    </Stack>
-
-
-    {#if players !== undefined}
-      <TeamRoster {players} {takingAnchor} {onTakeAnchor} />
+    {#if gameEnded}
+      {@render standingsSection()}
+      {@render runsSection()}
+      {@render playersSection()}
+      {#if pauses !== undefined}{@render pauses()}{/if}
+    {:else}
+      {#if run !== undefined}
+        <section class="run" data-testid="run-panel">{@render run()}</section>
+      {/if}
+      {#if days !== undefined}{@render days()}{/if}
+      {@render playersSection()}
+      {@render standingsSection()}
+      {#if pauses !== undefined}{@render pauses()}{/if}
+      {@render runsSection()}
     {/if}
 
     {#if simulation !== undefined}
@@ -106,64 +160,32 @@
     {/if}
 
     <Stack gap="200">
-      <Heading msg={ref("game.gamePanel.runs")} level={2} />
-      {#if runs.length === 0}
-        <Text
-          msg={ref("game.gamePanel.noRuns")}
-          role="body"
-          tone="secondary"
-        />
-      {:else}
-        <div data-testid="run-list">
-          <List label={ref("game.gamePanel.runs")}>
-            {#each runs as run (run.id)}
-              <ListItem
-                title={ref("game.gamePanel.run", {
-                  index: run.index,
-                  team: run.team,
-                })}
-                chevron
-                onPress={() => onOpenRun(run.id)}
-              >
-                {#snippet trailing()}
-                  <Text
-                    msg={ref("game.score.value", { value: run.total })}
-                    role="bodyStrong"
-                    numeric
-                  />
-                {/snippet}
-              </ListItem>
-            {/each}
-          </List>
-        </div>
-      {/if}
+      <div data-testid="corrections-row">
+        <List label={ref("game.gamePanel.corrections")}>
+          <ListItem
+            title={ref("game.gamePanel.corrections")}
+            subtitle={ref("game.gamePanel.correctionsHint")}
+            chevron
+            onPress={onOpenCorrections}
+          >
+            {#snippet trailing()}
+              <Badge count={waiting} tone="accent" />
+            {/snippet}
+          </ListItem>
+        </List>
+      </div>
+
+      <div data-testid="exit-game">
+        <List label={ref("game.gamePanel.exit")}>
+          <ListItem
+            title={ref("game.gamePanel.exit")}
+            subtitle={ref("game.gamePanel.exitHint")}
+            chevron
+            onPress={onExit}
+          />
+        </List>
+      </div>
     </Stack>
-
-    <div data-testid="corrections-row">
-      <List label={ref("game.gamePanel.corrections")}>
-        <ListItem
-          title={ref("game.gamePanel.corrections")}
-          subtitle={ref("game.gamePanel.correctionsHint")}
-          chevron
-          onPress={onOpenCorrections}
-        >
-          {#snippet trailing()}
-            <Badge count={waiting} tone="accent" />
-          {/snippet}
-        </ListItem>
-      </List>
-    </div>
-
-    <div data-testid="exit-game">
-      <List label={ref("game.gamePanel.exit")}>
-        <ListItem
-          title={ref("game.gamePanel.exit")}
-          subtitle={ref("game.gamePanel.exitHint")}
-          chevron
-          onPress={onExit}
-        />
-      </List>
-    </div>
   </Stack>
 </div>
 

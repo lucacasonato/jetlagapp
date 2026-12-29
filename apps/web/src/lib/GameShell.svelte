@@ -238,6 +238,8 @@
   );
 </script>
 
+<!-- Once the game is over there is no strip: the shell then leaves the top
+     inset to the screens, which would otherwise scroll under the status bar. -->
 {#snippet strip()}
   {#if ready !== undefined && !ready.ended}
     <RoleBanner
@@ -309,7 +311,7 @@
     variant="game"
     chrome={app.chrome}
     navLabel={ref("a11y.nav.game")}
-    activeStripSlot={ready === undefined ? undefined : strip}
+    activeStripSlot={ready === undefined || ready.ended ? undefined : strip}
     {content}
     onChange={open}
     onReselect={open}
