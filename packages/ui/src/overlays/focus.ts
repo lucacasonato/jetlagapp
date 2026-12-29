@@ -89,7 +89,14 @@ export function focusInitial(layer: HTMLElement): void {
   });
 }
 
-/** Puts focus back where it was, if that element is still in the page. */
+/**
+ * Puts focus back where it was, if that element is still in the page. The
+ * page stays where it is: the element was in sight when the layer opened,
+ * and scrolling to it would jump everything under a layer that is still
+ * fading out.
+ */
 export function restoreFocus(target: HTMLElement | null): void {
-  if (target !== null && target.isConnected) target.focus();
+  if (target !== null && target.isConnected) {
+    target.focus({ preventScroll: true });
+  }
 }

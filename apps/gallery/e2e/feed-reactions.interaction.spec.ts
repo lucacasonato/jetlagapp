@@ -351,6 +351,126 @@ test.describe("media messages on a phone", () => {
   });
 });
 
+/**
+ * Watches the overlay layers every frame from the page's start: anything
+ * drawn at a layer's top-left corner, and, when the held message starts to
+ * close, where its lifted copy is headed.
+ */
+async function watchLayers(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const corner: string[] = [];
+    const settle: { filled: boolean; to: string[] }[] = [];
+    Object.assign(globalThis, { __corner: corner, __settle: settle });
+    const tick = () => {
+      for (const el of document.querySelectorAll("[data-wp-layer] *")) {
+        const layer = el.closest("[data-wp-layer]")!;
+        const origin = layer.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        if (box.width < 4 || box.height < 4) continue;
+        if (
+          el.classList.contains("lifted") && settle.length === 0 &&
+          el.closest("[data-state='closing']") !== null
+        ) {
+          const to = el.getAnimations().flatMap((animation) => {
+            const frames = (animation.effect as KeyframeEffect).getKeyframes();
+            const end = frames.at(-1) as Record<string, unknown> | undefined;
+            return typeof end?.["translate"] === "string"
+              ? [end["translate"] as string]
+              : [];
+          });
+          settle.push({ filled: el.childElementCount > 0, to });
+        }
+        const x = box.left - origin.left;
+        const y = box.top - origin.top;
+        if (x > 8 || y > 8) continue;
+        if (el.matches(".backdrop, .focus, .safe, .frame, .layer")) continue;
+        let shown = true;
+        for (
+          let n: Element | null = el;
+          n !== null && n !== layer;
+          n = n.parentElement
+        ) {
+          const style = getComputedStyle(n);
+          if (
+            style.visibility === "hidden" || Number(style.opacity) < 0.05 ||
+            style.clipPath !== "none"
+          ) shown = false;
+        }
+        if (shown) corner.push(`${el.tagName}.${el.className} at ${x},${y}`);
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+test.describe("closing the held message", () => {
+  test.use({ hasTouch: true, reducedMotion: "no-preference" });
+
+  for (const how of ["an emoji", "a tap outside"] as const) {
+    test(`with ${how}: nothing is drawn at the corner, and the message settles back`, async ({ page }) => {
+      await watchLayers(page);
+      await open(
+        page,
+        "feed-reactions--interactive",
+        { look: "android" },
+        PHONE,
+      );
+      const bubble = message(page, "other").getByRole("group").first();
+      const start = (await bubble.boundingBox())!;
+      await page.mouse.move(
+        start.x + start.width / 2,
+        start.y + start.height / 2,
+      );
+      await page.mouse.down();
+      const layer = page.getByRole("dialog", { name: /, / });
+      await expect(layer).toBeVisible();
+      await page.mouse.up();
+      await expect(pill(page)).toBeVisible();
+      // Where the message is in the layer: what the copy goes back to.
+      const home = await page.evaluate(([x, y]) => {
+        const origin = document.querySelector("[data-wp-layer] .focus")!
+          .closest("[data-wp-layer]")!.getBoundingClientRect();
+        return `${Math.round(x! - origin.left)}px ${
+          Math.round(y! - origin.top)
+        }px`;
+      }, [start.x, start.y]);
+      if (how === "an emoji") {
+        await pill(page).getByRole("button", {
+          name: /React with .*\u{1F44D}/u,
+        })
+          .tap();
+      } else {
+        await expect(async () => {
+          await page.mouse.click(20, 820);
+          await expect(layer).toHaveCount(0, { timeout: 250 });
+        }).toPass();
+      }
+      await expect(layer).toHaveCount(0);
+      const corner = await page.evaluate(() =>
+        (globalThis as unknown as { __corner: string[] }).__corner
+      );
+      expect(corner).toEqual([]);
+      // The copy was still there when the close began, heading back to the
+      // message.
+      const settle = await page.evaluate(() =>
+        (globalThis as unknown as {
+          __settle: { filled: boolean; to: string[] }[];
+        }).__settle
+      );
+      expect(settle).toHaveLength(1);
+      expect(settle[0]!.filled).toBe(true);
+      const to = settle[0]!.to.map((value) =>
+        value.split(" ").map((part) =>
+          `${Math.round(Number.parseFloat(part))}px`
+        )
+          .join(" ")
+      );
+      expect(to).toContain(home);
+    });
+  }
+});
+
 test.describe("the picker never scrolls sideways", () => {
   for (const [width, height] of [[1280, 860], [390, 844]] as const) {
     test(`web at ${width}`, async ({ page }) => {
