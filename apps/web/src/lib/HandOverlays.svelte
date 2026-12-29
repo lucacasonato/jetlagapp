@@ -69,8 +69,8 @@
     if (await controller.playCard(id, chosen, discardIds)) {
       handUi.closePlay();
       handUi.closeDetails();
-      // The Move window is on the Map tab, where the countdown is.
-      if (moves) void goto(`/games/${page.params["gameId"] ?? ""}`);
+      // The Move window is in the Game tab, with the run's panel.
+      if (moves) void goto(`/games/${page.params["gameId"] ?? ""}/score`);
     }
   }
 

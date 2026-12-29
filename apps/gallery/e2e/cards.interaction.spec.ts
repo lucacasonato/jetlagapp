@@ -547,14 +547,14 @@ test.describe("CurseCastFlow", () => {
       .toHaveAttribute("aria-pressed", "true");
     await next.click();
 
-    // Review: the card as the seekers will see it, then the keyboard's two-step cast.
+    // Review: the card as the seekers will see it, then the keyboard's held cast.
     await expect(flow.getByText("This is what the seekers will see."))
       .toBeVisible();
     await expect(readout(page, "casts")).toHaveText(rx("0:2"));
     await flow.getByRole("button", { name: "Cast curse" }).focus();
-    await page.keyboard.press("Enter");
-    await flow.getByRole("button", { name: "Cast curse" }).last().click();
+    await page.keyboard.down("Enter");
     await expect(readout(page, "casts")).toHaveText(rx("1:2"));
+    await page.keyboard.up("Enter");
     await expect(dialog(page)).toHaveCount(0);
   });
 
@@ -682,10 +682,10 @@ test.describe("PowerupPlayFlow", () => {
       flow.getByText(named("You discard your 3 cards, * 20 minutes *")),
     ).toBeVisible();
     await flow.getByRole("button", { name: "Move now" }).focus();
-    await page.keyboard.press("Enter");
-    await flow.getByRole("button", { name: "Move now" }).last().click();
+    await page.keyboard.down("Enter");
     await expect(flow.getByRole("heading", { name: "Move window" }))
       .toBeVisible();
+    await page.keyboard.up("Enter");
     await expect(flow.getByRole("timer")).toContainText("20:00");
     await expect(flow.getByText("The seekers are frozen")).toBeVisible();
   });
@@ -763,10 +763,11 @@ test.describe("PauseOverlay", () => {
       ),
     ).toBeVisible();
     // One control, a hold (a swipe on phones): no button that resumes at once.
+    // The keyboard holds Enter on it.
     await overlay.getByRole("button", { name: "Resume now" }).focus();
-    await page.keyboard.press("Enter");
-    await overlay.getByRole("button", { name: "Resume now" }).last().click();
+    await page.keyboard.down("Enter");
     await expect(readout(page, "pause")).toHaveText(rx("false|0|1|true"));
+    await page.keyboard.up("Enter");
   });
 
   test("chat closes the overlay", async ({ page }) => {
@@ -829,9 +830,9 @@ test.describe("RestPeriodScreen", () => {
     await expect(warning.getByText("The scheduled start is later."))
       .toBeVisible();
     await screen.getByRole("button", { name: "Start game day" }).last().focus();
-    await page.keyboard.press("Enter");
-    await screen.getByRole("button", { name: "Start game day" }).last().click();
+    await page.keyboard.down("Enter");
     await expect(readout(page, "rest")).toHaveText(rx("false|1|0"));
+    await page.keyboard.up("Enter");
   });
 
   test("a player cannot start the day", async ({ page }) => {

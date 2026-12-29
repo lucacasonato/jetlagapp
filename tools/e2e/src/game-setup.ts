@@ -300,7 +300,8 @@ export async function openGame(
     email,
     options.name === undefined ? {} : { name: options.name },
   );
-  await page.goto(`${env.webUrl}/games/${gameId}`);
+  // The run's panel and actions are in the Game tab: games open there.
+  await page.goto(`${env.webUrl}/games/${gameId}/score`);
   // The app has traded the refresh cookie for a session once the shell shows.
   // Leaving before that would abandon a rotated token.
   await page.getByRole("navigation").waitFor();
@@ -433,16 +434,20 @@ export async function moveClock(
 }
 
 /**
- * Presses a guarded button (a hold on the web, a swipe on phones) the way a
- * keyboard does: Enter shows Confirm and Cancel, and Enter on Confirm presses
- * it. A pointer click is only the start of a hold, and a click can miss when
- * the screen above grows as the page catches up (a key cannot).
+ * Confirms a guarded button (a hold on the web, a swipe on phones) the way a
+ * keyboard does: Enter, held on the focused control until it has filled (or
+ * the slider's thumb has reached the end). A pointer hold can miss when the
+ * screen above grows as the page catches up; a key on the focused control
+ * cannot.
  */
 export async function holdConfirm(wrapper: Locator): Promise<void> {
   const button = wrapper.getByRole("button");
   await button.focus();
-  await button.press("Enter");
-  await wrapper.getByRole("group").getByRole("button").first().press("Enter");
+  const page = wrapper.page();
+  await page.keyboard.down("Enter");
+  // The hold is 600 ms; a little more lets it land.
+  await page.waitForTimeout(900);
+  await page.keyboard.up("Enter");
 }
 
 /** Everything the page keeps on this device: IndexedDB, local and session storage. */

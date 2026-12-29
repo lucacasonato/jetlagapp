@@ -147,8 +147,9 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
     [SOURCES.transit]: geojson(),
     [SOURCES.metro]: geojson(),
     // Points that change rarely and are many: coarser tiles are enough.
-    [SOURCES.stations]: geojson({ buffer: 16, tolerance: 0 }),
-    [SOURCES.pois]: geojson({ buffer: 16, tolerance: 0 }),
+    // Feature state (the hover and selected ring) keys on the feature's id.
+    [SOURCES.stations]: geojson({ buffer: 16, tolerance: 0, promoteId: "id" }),
+    [SOURCES.pois]: geojson({ buffer: 16, tolerance: 0, promoteId: "id" }),
     [SOURCES.zones]: geojson(),
     [SOURCES.zoneLabels]: geojson(),
     [SOURCES.halos]: geojson(),

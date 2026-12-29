@@ -155,6 +155,23 @@ test.describe("The default map", () => {
 
 // Each of these needs a map of its own: another theme, look or data. Axe runs
 // over the ones that look different from the default map.
+/**
+ * Waits until the map has taken its size beside the details panel (the
+ * canvas follows the frame a frame later) and drawn there.
+ */
+async function steady(page: Page): Promise<void> {
+  const view = page.locator("[data-map-state]");
+  const canvas = page.locator("canvas").first();
+  await expect.poll(async () => {
+    const [v, c] = await Promise.all([
+      view.boundingBox(),
+      canvas.boundingBox(),
+    ]);
+    return v !== null && c !== null && Math.abs(v.width - c.width) < 1;
+  }).toBe(true);
+  await expect(view).toHaveAttribute("data-settled", "true");
+}
+
 test.describe("Other maps", () => {
   test.skip(({ browserName }) => browserName === "firefox", NO_WEBGL2);
 
@@ -189,6 +206,7 @@ test.describe("Other maps", () => {
   test("a tap on another station shows that one's details", async ({ page }) => {
     await open(page, "map-featuredetail--on-the-map");
     await ready(page);
+    await steady(page);
     const card = page.getByTestId("feature-detail");
     await expect(card).toContainText("Museum");
     // The camera is on a station, in the middle of the map.
@@ -197,6 +215,69 @@ test.describe("Other maps", () => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(card).toContainText("Station");
     await expect(card).not.toContainText("Museum");
+  });
+
+  test("on a wide window the details are a side panel at the end, beside the map", async ({ page }) => {
+    await open(page, "map-featuredetail--on-the-map");
+    await ready(page);
+    const panel = page.getByRole("region").filter({
+      has: page.getByTestId("feature-detail"),
+    });
+    await expect(panel).toHaveAttribute("data-layout", "side");
+    const map = (await page.locator("[data-map-state]").boundingBox())!;
+    const side = (await panel.boundingBox())!;
+    // The map gives the panel its room: they do not overlap.
+    expect(map.x + map.width).toBeLessThanOrEqual(side.x + 1);
+  });
+
+  test("a station rings under the mouse and while its details are open", async ({ page }) => {
+    await open(page, "map-featuredetail--on-the-map");
+    await ready(page);
+    await steady(page);
+    const view = page.locator("[data-map-state]");
+    // The museum's details are open: it keeps its ring.
+    await expect(view).toHaveAttribute("data-selected", /^poi:/);
+    const canvas = page.locator("canvas").first();
+    const box = (await canvas.boundingBox())!;
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    // Over the station in the middle: a ring and a pointer.
+    await page.mouse.move(centre.x, centre.y);
+    await expect(view).toHaveAttribute("data-hovered", /^station:/);
+    await expect(canvas).toHaveCSS("cursor", "pointer");
+    // Off it, and off the map: no ring, the map's own cursor.
+    await page.mouse.move(box.x + 8, box.y + box.height - 8);
+    await expect(view).not.toHaveAttribute("data-hovered", /./);
+    await page.mouse.move(centre.x, centre.y);
+    await expect(view).toHaveAttribute("data-hovered", /^station:/);
+    await page.mouse.move(box.x + box.width / 2, box.y - 30);
+    await expect(view).not.toHaveAttribute("data-hovered", /./);
+    // A tap selects it: the ring moves to the station and stays.
+    await page.mouse.click(centre.x, centre.y);
+    await expect(view).toHaveAttribute("data-selected", /^station:/);
+    await page.mouse.move(box.x + 8, box.y + box.height - 8);
+    await expect(view).toHaveAttribute("data-selected", /^station:/);
+    // Closed: nothing is ringed.
+    await page.keyboard.press("Escape");
+    await expect(view).not.toHaveAttribute("data-selected", /./);
+  });
+
+  test("a touch device has no hover ring", async ({ browser }, { project }) => {
+    const context = await newGalleryContext(browser, project, {
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    await open(page, "map-featuredetail--on-the-map", { look: "ios" }, PHONE);
+    await ready(page);
+    const canvas = page.locator("canvas").first();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(300);
+    await expect(page.locator("[data-map-state]")).not.toHaveAttribute(
+      "data-hovered",
+      /./,
+    );
+    await context.close();
   });
 
   test("place icons stay at every zoom", async ({ page }) => {
@@ -361,7 +442,8 @@ test.describe("Around the map", () => {
       const card = page.getByTestId("feature-detail");
       await expect(card).toContainText("Museum");
       if (close === "✕") {
-        await card.getByRole("button", { name: "Close" }).click();
+        await page.getByRole("region").filter({ has: card })
+          .getByRole("button", { name: "Close" }).click();
       } else if (close === "Escape") {
         await page.keyboard.press("Escape");
       } else {

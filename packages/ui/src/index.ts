@@ -321,12 +321,17 @@ export { default as SizePill } from "./game/SizePill.svelte";
 export { default as SizeValue } from "./game/SizeValue.svelte";
 export { default as DynamicUnit } from "./game/DynamicUnit.svelte";
 export { default as TeamBadge } from "./game/TeamBadge.svelte";
+export { default as TeamRoster } from "./game/TeamRoster.svelte";
 export { default as PlayerAvatarStack } from "./game/PlayerAvatarStack.svelte";
 export { default as PlayerRow } from "./game/PlayerRow.svelte";
 export { default as RoleBanner } from "./game/RoleBanner.svelte";
 export {
   type LocationSharing,
   type PlayerView,
+  type RosterLocation,
+  type RosterPlayer,
+  type RosterTeam,
+  type RosterView,
   SIZE_NAMES,
   type SizeName,
   TEAM_SLOTS,

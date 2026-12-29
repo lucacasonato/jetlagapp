@@ -378,15 +378,32 @@ export class GameController {
     await this.#sendRun("DisputeFound", {}, "found_pending");
   }
 
+  /**
+   * A member of a hider team of several makes themself the team's location
+   * anchor (01 E-17): the computed answers use their fix from then on.
+   */
+  async takeLocationAnchor(): Promise<void> {
+    const snapshot = this.#snapshot;
+    if (snapshot.kind !== "ready") return;
+    await this.#sendRun(
+      "SetLocationAnchor",
+      { membershipId: snapshot.facts.viewer },
+      ["hiding_period", "seeking"],
+    );
+  }
+
   async #sendRun(
     type: string,
     payload: IntentInput["payload"],
-    phase: "seeking" | "found_pending",
+    phase: "seeking" | "found_pending" | readonly string[],
   ): Promise<void> {
     const snapshot = this.#snapshot;
     if (snapshot.kind !== "ready" || this.#store === undefined) return;
     const run = snapshot.model.run;
-    if (run === undefined || run.phase !== phase) return;
+    const phases: readonly string[] = typeof phase === "string"
+      ? [phase]
+      : phase;
+    if (run === undefined || !phases.includes(run.phase)) return;
     try {
       await this.#store.outbox.submit({
         game: this.#o.gameId,

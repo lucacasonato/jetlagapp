@@ -98,6 +98,12 @@ export type MapHit =
   | { readonly kind: "editStation"; readonly id: string }
   | { readonly kind: "none" };
 
+/** A station or a place, as feature state and the details know it. */
+export interface PointRef {
+  readonly kind: "station" | "poi";
+  readonly id: string;
+}
+
 /** What a tap can hit. */
 export type HitTarget = Exclude<MapHit["kind"], "none">;
 
@@ -158,6 +164,11 @@ export interface MapSurfaceOptions {
   readonly onTap?: ((hit: MapHit) => void) | undefined;
   /** The person moved the map (drag, pinch, keys), as opposed to the code. */
   readonly onGesture?: (() => void) | undefined;
+  /**
+   * The station or place under the mouse changed (`undefined`: none). Never
+   * on a device without hover.
+   */
+  readonly onHover?: ((hit: PointRef | undefined) => void) | undefined;
   readonly onError?: ((error: Error) => void) | undefined;
   /** Called with the number of tiles loading, to show a loading state. */
   readonly onLoading?: ((loading: boolean) => void) | undefined;
@@ -383,6 +394,10 @@ export class MapSurface {
   readonly #listeners = new Set<SurfaceListener>();
   #freehand = false;
   #hovered: string | undefined;
+  /** The station or place under the mouse, ringed through feature state. */
+  #hoverPoint: PointRef | undefined;
+  /** The one whose details are open, ringed until they close. */
+  #selectedPoint: PointRef | undefined;
   #hoverFrame: number | undefined;
   #settled = false;
   /**
@@ -508,6 +523,14 @@ export class MapSurface {
         if (this.#destroyed) return;
         const hit = this.hitAt(point, ["annotation"]);
         const id = hit.kind === "annotation" ? hit.id : undefined;
+        const over = this.#canHover && id === undefined && !this.#freehand
+          ? this.hitAt(point, ["station", "poi"])
+          : { kind: "none" as const };
+        this.#hoverOver(
+          over.kind === "station" || over.kind === "poi"
+            ? { kind: over.kind, id: over.id }
+            : undefined,
+        );
         let wanted: string | undefined;
         for (const listener of this.#listeners) {
           wanted ??= listener.cursor?.(point);
@@ -516,7 +539,7 @@ export class MapSurface {
           ? "crosshair"
           : wanted !== undefined
           ? wanted
-          : id === undefined
+          : id === undefined && this.#hoverPoint === undefined
           ? ""
           : "pointer";
         if (id === this.#hovered) return;
@@ -525,6 +548,7 @@ export class MapSurface {
       });
     });
     map.getCanvas().addEventListener("mouseleave", () => {
+      this.#hoverOver(undefined);
       if (this.#hovered === undefined) return;
       this.#hovered = undefined;
       for (const listener of this.#listeners) listener.hover?.(undefined);
@@ -655,6 +679,40 @@ export class MapSurface {
     map.getCanvas().style.cursor = freehand ? "crosshair" : "";
     // Touch scrolling of the page would take the stroke.
     map.getCanvasContainer().style.touchAction = freehand ? "none" : "";
+  }
+
+  /** Only a device with a mouse or a pen hovers: a touch never rings. */
+  get #canHover(): boolean {
+    return typeof matchMedia === "function" &&
+      matchMedia("(hover: hover)").matches;
+  }
+
+  #pointState(point: PointRef | undefined, key: string, on: boolean): void {
+    if (point === undefined) return;
+    const source = point.kind === "station" ? SOURCES.stations : SOURCES.pois;
+    if (this.#map.getSource(source) === undefined) return;
+    this.#map.setFeatureState({ source, id: point.id }, { [key]: on });
+  }
+
+  #hoverOver(point: PointRef | undefined): void {
+    const was = this.#hoverPoint;
+    if (was?.kind === point?.kind && was?.id === point?.id) return;
+    this.#pointState(was, "hover", false);
+    this.#hoverPoint = point;
+    this.#pointState(point, "hover", true);
+    this.#options.onHover?.(point);
+  }
+
+  /**
+   * Rings the station or place whose details are open (`undefined`: none).
+   * The ring stays while they are open.
+   */
+  setSelected(point: PointRef | undefined): void {
+    const was = this.#selectedPoint;
+    if (was?.kind === point?.kind && was?.id === point?.id) return;
+    this.#pointState(was, "selected", false);
+    this.#selectedPoint = point;
+    this.#pointState(point, "selected", true);
   }
 
   /** Where a ground position is on the screen. */
@@ -963,6 +1021,8 @@ export class MapSurface {
       await done;
       this.#installImages();
       this.#flush(true);
+      // A new style starts without feature state: ring the selected again.
+      this.#pointState(this.#selectedPoint, "selected", true);
     }).finally(() => {
       this.#restyling--;
       // The `idle` after the new style's first frame settles the map.

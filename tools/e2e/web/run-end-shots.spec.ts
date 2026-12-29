@@ -84,7 +84,7 @@ test.describe("pictures", () => {
       });
 
       await moveClock(clock, "PT20M", [hider, seeker]);
-      await hider.getByTestId("start-end-game").getByRole("button").click();
+      await holdConfirm(hider.getByTestId("start-end-game"));
       await expect(hider.getByTestId("end-game-started")).toBeVisible(WAIT);
       await shoot([a], look, "2-end-game");
 

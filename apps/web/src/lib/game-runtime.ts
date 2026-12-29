@@ -9,7 +9,9 @@
 import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 import type { FeedController } from "./controllers/feed.ts";
+import type { GameMapController } from "./controllers/game-map.ts";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
+import type { GameMapSnapshot } from "../views/game-map.ts";
 import type { MapLayerId } from "@jetlag/map";
 import { HandUi, type HandUiState } from "./hand-ui.ts";
 import { MapLayerChoices } from "./controllers/map-layers.ts";
@@ -21,11 +23,14 @@ export class GameRuntime {
   readonly controller: GameController;
   /** Which card sheet is open, shared by the Hand tab and the overlays. */
   readonly handUi = new HandUi();
-  /**
-   * Which map layers the player switched: chosen in the Game tab, drawn by
-   * the Map tab.
-   */
+  /** Which map layers the player switched, kept while the game is open. */
   readonly layers = new MapLayerChoices();
+  /**
+   * The game's map (SCR-08): drawn by the Map tab. The Game tab reads from
+   * it too: the run's newest question and how far the hider is outside their
+   * zone. One for the game, so the location the player turned on stays on.
+   */
+  readonly map: GameMapController;
   /** The feed lives with the game, so a voice message plays across tabs. */
   readonly feed: FeedController;
   /** The uploads of photo answers: they go on when the page is left. */
@@ -39,17 +44,20 @@ export class GameRuntime {
   /** Which of the takeovers of a pause, a rest or a day start the viewer closed. */
   readonly takeovers = new Takeovers();
   readonly #followTakeovers: () => void;
+  readonly #followMap: () => void;
 
   constructor(
     controller: GameController,
     feed: FeedController,
     photos: PhotoUploads,
     reminder: RedactReminder,
+    map: GameMapController,
   ) {
     this.controller = controller;
     this.feed = feed;
     this.photos = photos;
     this.reminder = reminder;
+    this.map = map;
 
     this.#follow = createSubscriber((update) => controller.onChange(update));
     this.#followUi = createSubscriber((update) => this.handUi.onChange(update));
@@ -63,6 +71,7 @@ export class GameRuntime {
       const timer = setInterval(update, 1000);
       return () => clearInterval(timer);
     });
+    this.#followMap = createSubscriber((update) => map.onChange(update));
   }
 
   /** The game as it is now. Reading it in a template or an effect follows it. */
@@ -99,7 +108,14 @@ export class GameRuntime {
     return this.layers.changed;
   }
 
+  /** The map as it is now. Reading it in a template follows it. */
+  get mapSnapshot(): GameMapSnapshot {
+    this.#followMap();
+    return this.map.snapshot();
+  }
+
   dispose(): void {
+    this.map.stop();
     this.feed.stop();
     this.photos.stop();
     this.controller.stop();

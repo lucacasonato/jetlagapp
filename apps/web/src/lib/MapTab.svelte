@@ -1,229 +1,116 @@
 <!--
-  The Map tab body (controller): picks what the status panel shows from the
-  game's snapshot, runs the map's controller (SCR-08) and wires the views to
-  both.
+  The Map tab body (controller): the game's map, full screen (SCR-08). The
+  run's panel and actions are in the Game tab; over the map there is only a
+  slim chip with what must be glanceable (outside the zone, the run's clock),
+  which opens the Game tab. The map's controller lives with the game
+  (`GameRuntime.map`).
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { createEliminationService, systemLocalClock } from "@jetlag/client";
   import { distanceOrigin, featureDetails, softwareGl } from "@jetlag/map";
-  import { Banner, Stack } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
-  import { browserLocation } from "./controllers/ask-location.ts";
-  import { GameMapController } from "./controllers/game-map.ts";
   import { HIDER_OFF_AT_START } from "./controllers/game-map-model.ts";
-  import { mapLayersOf, seekersViewOn } from "./controllers/map-layers.ts";
+  import {
+    legendOf,
+    mapLayersOf,
+    seekersViewOn,
+  } from "./controllers/map-layers.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { questionPath, ref } from "./screens.ts";
+  import { fill } from "./screens.ts";
   import GameMapView from "../views/GameMapView.svelte";
-  import type { GameMapSnapshot } from "../views/game-map.ts";
-  import type { ActionState, DeclareState } from "./controllers/game.ts";
-  import HidingPanel from "../views/HidingPanel.svelte";
-  import MapTabLayout from "../views/MapTabLayout.svelte";
-  import MovePanel from "../views/MovePanel.svelte";
-  import PlanningPanel from "../views/PlanningPanel.svelte";
-  import RunActions from "../views/RunActions.svelte";
-  import SeekingPanel from "../views/SeekingPanel.svelte";
-  import type {
-    ActionView,
-    DeclareView,
-    EndStateView,
-  } from "../views/types.ts";
+  import MapStatusChip from "../views/MapStatusChip.svelte";
+  import { mapStatusOf } from "./controllers/map-status.ts";
 
   const runtime = getGameRuntime();
-  const { controller } = runtime;
   const { app } = getAppContext();
   // Asked once: whether WebGL runs on the CPU here (see `GameMapView`).
   const slowGl = typeof document === "undefined" ? false : softwareGl();
 
-  const mapController = new GameMapController({
-    game: controller,
-    maps: app.maps,
-    elimination: () => createEliminationService(),
-    location: browserLocation({
-      geolocation: typeof navigator === "undefined"
-        ? undefined
-        : navigator.geolocation,
-      serverNow: () => app.http.serverClock.now(),
-      localNow: () => systemLocalClock.wall(),
-    }),
-  });
-  let map = $state.raw<GameMapSnapshot>(mapController.snapshot());
+  const map = $derived(runtime.mapSnapshot);
   // Player ages are measured against a clock that moves.
   let clock = $state(app.http.serverClock.now());
   onMount(() => {
-    const off = mapController.onChange(() => {
-      map = mapController.snapshot();
-    });
-    mapController.start();
+    // The elimination runs while the map is on screen.
+    runtime.map.drawn(true);
     const timer = setInterval(() => {
       clock = app.http.serverClock.now();
     }, 1000);
     return () => {
       clearInterval(timer);
-      off();
-      mapController.stop();
+      runtime.map.drawn(false);
     };
   });
 
   const snapshot = $derived(runtime.snapshot);
   const ready = $derived(snapshot.kind === "ready" ? snapshot : undefined);
-  const run = $derived(ready?.model.run);
+  const drawn = $derived(map.kind === "ready" ? map : undefined);
 
-  function declareView(state: DeclareState, declared: string | undefined): DeclareView {
-    return {
-      declared,
-      pending: state.kind === "pending" ? state.stationId : undefined,
-      rejected: state.kind === "rejected",
-    };
-  }
-
-  function actionView(state: ActionState): ActionView {
-    return {
-      pending: state.kind === "pending",
-      rejected: state.kind === "rejected",
-    };
-  }
-
-  // The end game, a found claim or scoring: that state comes first.
-  const ending = $derived(
-    ready?.end !== undefined &&
-      (ready.end.endGameStarted || ready.end.claim !== undefined ||
-        ready.end.settling),
-  );
-
-  const declare = $derived(
-    ready === undefined ? undefined : declareView(ready.declare, run?.station ?? undefined),
-  );
-  const stationsView = $derived(ready?.stations ?? { kind: "idle" as const });
-  const move = $derived(run?.move);
-
-  // The layers the player chose in the Game tab.
   const layers = $derived(
     mapLayersOf(
-      map.kind === "ready" ? map : undefined,
+      drawn,
       ready?.model.role === "hider" ? HIDER_OFF_AT_START : [],
       runtime.layerChoices,
     ),
   );
+  const legend = $derived(legendOf(drawn, layers.visible, clock));
   $effect(() => {
-    mapController.seekersView(seekersViewOn(layers.visible));
+    runtime.map.seekersView(seekersViewOn(layers.visible));
   });
 
   // The tapped station or place. Distances are from the player while their
   // location is on, else from the hiding zone's centre.
   let picked = $state<{ kind: "station" | "poi"; id: string } | undefined>();
   const details = $derived.by(() => {
-    if (picked === undefined || map.kind !== "ready") return undefined;
-    const own = map.players.find((p) => p.group === "self");
+    if (picked === undefined || drawn === undefined) return undefined;
+    const own = drawn.players.find((p) => p.group === "self");
     return featureDetails(
-      map.scene,
+      drawn.scene,
       picked,
-      distanceOrigin(own?.position, map.zones),
+      distanceOrigin(own?.position, drawn.zones),
     );
   });
+
+  const status = $derived(
+    ready === undefined ? undefined : mapStatusOf(ready, drawn?.outsideZoneM),
+  );
 </script>
 
-{#snippet actions(end: EndStateView)}
-  {#if ready !== undefined}
-    <RunActions
-      role={ready.model.role}
-      state={end}
-      endGame={actionView(ready.actions.endGame)}
-      claim={actionView(ready.actions.claim)}
-      onEndGame={() => void controller.declareEndGame()}
-      onClaim={() => void controller.claimFound()}
+{#snippet chip()}
+  {#if status !== undefined}
+    <MapStatusChip
+      {status}
+      onOpen={() => void goto(fill("/games/:gameId/score", page.params))}
     />
   {/if}
 {/snippet}
 
-{#snippet mapView()}
-  <GameMapView
-    {map}
-    now={clock}
-    groups={layers.groups}
-    visible={layers.visible}
-    {details}
-    onPick={(hit) => (picked = hit)}
-    onLocate={(on) => mapController.locate(on)}
-    onRetry={() => mapController.retry()}
-    slowGl={slowGl}
-  />
-{/snippet}
-
-{#snippet pinned()}
-  {#if ready?.end !== undefined}{@render actions(ready.end)}{/if}
-{/snippet}
-
-{#if ready !== undefined && run !== undefined && declare !== undefined}
-  <!-- The run's actions stay at the bottom while seeking, above the tabs. -->
-  <MapTabLayout
-    map={mapView}
-    actions={run.phase !== "planning" && run.phase !== "hiding_period" &&
-        move === undefined && ready.end !== undefined &&
-        (ending || !run.stationOpen)
-      ? pinned
-      : undefined}
-  >
-    {#if run.phase === "planning"}
-      <PlanningPanel
-        role={ready.model.role}
-        team={ready.hiderTeam}
-        starting={ready.starting}
-        onStart={() => void controller.startHiding()}
-      />
-    {:else if move !== undefined}
-      <MovePanel
-        role={ready.model.role}
-        move={{
-          timer: move.timer,
-          original: ready.moveNames.original,
-          declared: ready.moveNames.declared,
-        }}
-        stations={stationsView}
-        declare={declareView(ready.declare, move.declared ?? undefined)}
-        onDeclare={(id) => void controller.declareStation(id)}
-        onRetryStations={() => controller.retryStations()}
-      />
-    {:else if run.phase === "hiding_period"}
-      <HidingPanel
-        role={ready.model.role}
-        team={ready.hiderTeam}
-        timer={run.hiding}
-        stations={stationsView}
-        {declare}
-        stationName={ready.stationName}
-        onDeclare={(id) => void controller.declareStation(id)}
-        onRetryStations={() => controller.retryStations()}
-      />
-    {:else}
-      <Stack gap="400">
-        {#if map.kind === "ready" && map.outsideZoneM !== undefined}
-          <div data-testid="outside-zone">
-            <Banner
-              tone="warning"
-              title={ref("game.map.outsideZone", {
-                distance: { metres: map.outsideZoneM },
-              })}
-            />
-          </div>
-        {/if}
-        <SeekingPanel
-          role={ready.model.role}
-          clock={run.clock}
-          confirming={run.stationOpen}
-          confirmUntil={run.confirmUntil}
-          startedAt={undefined}
-          stationName={ready.stationName}
-          quiet={ending}
-          latest={map.kind === "ready" ? map.latest : undefined}
-          now={clock}
-          onOpenQuestion={(id) =>
-            void goto(questionPath(page.params, id, "map"))}
-        />
-      </Stack>
-    {/if}
-  </MapTabLayout>
+{#if ready !== undefined}
+  <div class="tab" data-testid="map-tab">
+    <GameMapView
+      {map}
+      now={clock}
+      groups={layers.groups}
+      visible={layers.visible}
+      {legend}
+      onLayers={(ids, on) => runtime.layers.set(ids, on)}
+      onMapRules={() =>
+        void goto(fill("/games/:gameId/map-rules/:categoryId?", page.params))}
+      status={status === undefined ? undefined : chip}
+      {details}
+      onPick={(hit) => (picked = hit)}
+      onLocate={(on) => runtime.map.locate(on)}
+      onRetry={() => runtime.map.retry()}
+      {slowGl}
+    />
+  </div>
 {/if}
+
+<style>
+  .tab {
+    position: relative;
+    block-size: 100%;
+    min-block-size: 20rem;
+  }
+</style>

@@ -43,6 +43,7 @@
     MapSurface,
     type MultiPoly,
     overlayData,
+    type PointRef,
     playerData,
     type QuestionOverlay,
     type StalenessTier,
@@ -98,6 +99,11 @@
     onTap?: ((hit: MapHit) => void) | undefined;
     /** The person moved the map themselves (so following should stop). */
     onGesture?: (() => void) | undefined;
+    /**
+     * The station or place whose details are open: it keeps a ring. The one
+     * under the mouse gets the same ring and a pointer cursor (no touch).
+     */
+    selected?: PointRef | undefined;
     onState?: ((state: MapState) => void) | undefined;
     children?: Snippet | undefined;
   }
@@ -122,6 +128,7 @@
     onCamera,
     onTap,
     onGesture,
+    selected,
     onState,
     children,
   }: Props = $props();
@@ -136,6 +143,8 @@
   let basemapFailed = $state(false);
   let tilesLoading = $state(true);
   let settled = $state(false);
+  /** The station or place under the mouse, for tests and reports. */
+  let hovered = $state<PointRef>();
   /** How many stations and places are on screen, once the map settles. */
   let drawn = $state<{ stations: number; pois: number }>();
   let live = $state<CameraState>();
@@ -218,6 +227,9 @@
       },
       onTap: (hit) => onTap?.(hit),
       onGesture: () => onGesture?.(),
+      onHover: (point) => {
+        hovered = point;
+      },
       onLoading: (loading) => {
         tilesLoading = loading;
       },
@@ -274,6 +286,10 @@
 
   $effect(() => {
     surface?.setVisible(visible);
+  });
+
+  $effect(() => {
+    surface?.setSelected(selected);
   });
 
   $effect(() => {
@@ -379,6 +395,8 @@
   data-map-state={phase}
   data-tiles={tilesLoading ? "loading" : "idle"}
   data-settled={settled}
+  data-hovered={hovered === undefined ? undefined : `${hovered.kind}:${hovered.id}`}
+  data-selected={selected === undefined ? undefined : `${selected.kind}:${selected.id}`}
   data-stations-drawn={drawn?.stations}
   data-pois-drawn={drawn?.pois}
   data-source={source}

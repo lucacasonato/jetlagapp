@@ -20,7 +20,7 @@
   });
 </script>
 
-<!-- Hold until the button fills (web), or swipe the thumb to the end (iOS, Android). Enter or Space shows Cancel and Confirm instead. -->
+<!-- Hold until the button fills (web), or swipe the thumb to the end (iOS, Android). There is no button to tap instead: the keyboard holds Space or Enter, and a screen reader's activation confirms after reading the consequence. -->
 <Story name="Default">
   {#snippet template(args)}
     {@const { onConfirm: _onConfirm, onCancel: _onCancel, label: _label, ...props } = args}
