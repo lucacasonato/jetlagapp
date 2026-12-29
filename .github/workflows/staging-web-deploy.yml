@@ -1,0 +1,112 @@
+name: Staging web deploy
+
+# Deploys the web app (apps/web) to the Railway Website `web` in staging after
+# CI and Web have passed on a push to main. Production is not touched: it
+# deploys from `web-release.yml` on a `web-v*` tag.
+#
+# The api and the media worker deploy from main through Railway's GitHub source
+# (deploy/railway/railway.ts), not from here.
+#
+# CI and Web each trigger this workflow when they finish. A run does nothing
+# until both have succeeded for the commit (Web is skipped by its path filter
+# for some commits, then CI alone is enough), and nothing when the commit is no
+# longer the head of main, so only the latest main deploys.
+#
+# Needs the repository secret RAILWAY_STAGING_TOKEN, a Railway project token
+# for the staging environment of the jetlagapp project (docs/ci-auth.md,
+# "Staging web deploy"). Without it the job does nothing. The build variable
+# JETLAG_BUCKET_ORIGINS_STAGING is a repository variable: the staging media and
+# maps bucket origins.
+on:
+  workflow_run:
+    workflows: [CI, Web]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+# One deploy at a time. A newer commit waits and replaces an older pending one;
+# a running deploy is never cancelled mid-upload.
+concurrency:
+  group: staging-web-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: build and deploy the staging Website
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_STAGING_TOKEN }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      JETLAG_PUBLIC_API_URL: https://api.staging.hideandseek.lcas.dev
+      JETLAG_BUCKET_ORIGINS: ${{ vars.JETLAG_BUCKET_ORIGINS_STAGING }}
+    steps:
+      - name: no token configured
+        if: ${{ env.RAILWAY_TOKEN == '' }}
+        run: echo "::notice::RAILWAY_STAGING_TOKEN is not set, the staging Website is not deployed"
+      - name: CI and Web passed, and this is the head of main
+        id: ready
+        if: ${{ env.RAILWAY_TOKEN != '' }}
+        timeout-minutes: 3
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if [ -z "$JETLAG_BUCKET_ORIGINS" ]; then
+            echo "::error::the repository variable JETLAG_BUCKET_ORIGINS_STAGING is not set"
+            exit 1
+          fi
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$head" != "$SHA" ]; then
+            echo "::notice::$SHA is not the head of main ($head), skipping"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          go=true
+          for wf in ci.yml web.yml; do
+            # The newest push run of the workflow on this commit, if any.
+            run=$(gh run list --repo "$REPO" --workflow "$wf" --commit "$SHA" \
+              --event push --limit 1 --json status,conclusion \
+              --jq '.[0] // empty | "\(.status) \(.conclusion)"')
+            case "$wf:$run" in
+              "web.yml:") echo "web.yml did not run for this commit" ;;
+              "ci.yml:") echo "::notice::ci.yml has no run for $SHA, skipping"; go=false ;;
+              *:"completed success") echo "$wf passed" ;;
+              *) echo "::notice::$wf is '$run', skipping (its completion runs this again)"; go=false ;;
+            esac
+          done
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        timeout-minutes: 3
+        with:
+          ref: ${{ env.SHA }}
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        timeout-minutes: 5
+        with:
+          install_args: node pnpm deno
+      - run: pnpm install --frozen-lockfile
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        timeout-minutes: 5
+      - name: Build the web app
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        timeout-minutes: 5
+        env:
+          JETLAG_BUNDLE_ID: ${{ env.SHA }}
+        run: pnpm --filter @jetlag/web run build
+      - name: Deploy the staging Website
+        if: ${{ steps.ready.outputs.go == 'true' }}
+        timeout-minutes: 8
+        run: |
+          set -eu
+          npm install --global @railway/cli@5.91.2
+          # RAILWAY_TOKEN is a project token scoped to the staging environment.
+          railway up apps/web/build --path-as-root --website \
+            --environment staging --service web --ci

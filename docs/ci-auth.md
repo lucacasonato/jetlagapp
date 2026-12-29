@@ -154,6 +154,22 @@ access token of an admin session with the `release` or `deploy` scope. That is
 the interactive path, and it is audited as the admin. (The admin CLI keeps its
 token in the OS keychain and has no command that prints it yet.)
 
+## Staging web deploy
+
+`staging-web-deploy.yml` deploys the web app to the staging Website after CI and
+Web pass on main. Railway has no OIDC login, so it is the one stored deploy
+credential here: a Railway **project token** for the staging environment only
+(it cannot touch production).
+
+1. Railway, project `jetlagapp`, Settings, Tokens: create a token for the
+   `staging` environment.
+2. `gh secret set RAILWAY_STAGING_TOKEN` (repository secret) and paste it.
+3. Repository variable `JETLAG_BUCKET_ORIGINS_STAGING`: the staging media and
+   maps bucket origins (already set).
+
+The api and the media worker are not deployed from here: staging builds them
+from `main` through Railway's GitHub source, production has none.
+
 ## What this does not cover
 
 - A person who can push to `main` can change a workflow, but not what GitHub
