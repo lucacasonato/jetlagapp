@@ -1,6 +1,11 @@
 import type { BBoxDeg } from "@jetlag/maps-protocol";
 import { readSeq } from "./features/seq.ts";
 import { type FeatureTools, ProcessFeatureTools } from "./features/tools.ts";
+import { duckdbPreamble } from "./resources.ts";
+import { download } from "./sources.ts";
+
+/** A GLO-30 tile is about 40 MB; anything far larger is not one. */
+const DEM_TILE_MAX_BYTES = 256 * 1024 * 1024;
 
 /** What the build needs from the command-line tools. Tests replace it with a fake. */
 export interface Tools {
@@ -29,14 +34,16 @@ export interface Tools {
   // ---- Physical layers (MAP-04b) ----
 
   /**
-   * Cuts `input` to the bbox. `smart` also keeps every multipolygon relation
-   * that touches the bbox complete, so lakes that cross the edge stay whole.
+   * Cuts `input` to the bbox. `smart` also keeps every relation of
+   * `relationTypes` (default: multipolygons) that touches the bbox complete,
+   * so lakes that cross the edge stay whole.
    */
   extract(
     input: string,
     output: string,
     bbox: BBoxDeg,
     strategy: "complete_ways" | "smart",
+    relationTypes?: readonly string[],
   ): Promise<void>;
   /**
    * Selects OSM objects with `osmium tags-filter` expressions and writes them as
@@ -113,6 +120,14 @@ export class ToolError extends Error {
   }
 }
 
+const TRACE = (() => {
+  try {
+    return Deno.env.get("TOOL_TRACE") === "1";
+  } catch {
+    return false;
+  }
+})();
+
 async function exec(
   command: string,
   args: string[],
@@ -120,6 +135,7 @@ async function exec(
   cwd?: string,
 ): Promise<{ stdout: string; stderr: string }> {
   let output: Deno.CommandOutput;
+  const started = performance.now();
   try {
     output = await new Deno.Command(command, {
       args,
@@ -134,6 +150,20 @@ async function exec(
       throw new ToolError(command, 127, "command not found");
     }
     throw error;
+  }
+  if (TRACE) {
+    // For profiling builds: which tool ran how long. Never on in tests.
+    console.error(JSON.stringify({
+      event: "tool.exec",
+      command,
+      what: args.filter((a) => !a.startsWith("-")).slice(0, 3).join(" ")
+        .slice(-160),
+      ms: Math.round(performance.now() - started),
+      ...(output.success ? {} : {
+        exit: output.code,
+        stderr: new TextDecoder().decode(output.stderr).slice(-600),
+      }),
+    }));
   }
   const decoder = new TextDecoder();
   const stdout = decoder.decode(output.stdout);
@@ -270,12 +300,15 @@ export class ProcessTools implements Tools {
     output: string,
     bbox: BBoxDeg,
     strategy: "complete_ways" | "smart",
+    relationTypes: readonly string[] = ["multipolygon"],
   ): Promise<void> {
     await exec("osmium", [
       "extract",
       `--bbox=${bboxArg(bbox)}`,
       `--strategy=${strategy}`,
-      ...(strategy === "smart" ? ["-S", "types=multipolygon"] : []),
+      ...(strategy === "smart"
+        ? ["-S", `types=${relationTypes.join(",")}`]
+        : []),
       "--overwrite",
       "-o",
       output,
@@ -346,8 +379,12 @@ export class ProcessTools implements Tools {
   }
 
   async duckdb(run: DuckdbRun): Promise<string> {
-    const file = `${run.database}.${++scripts}.sql`;
-    await Deno.writeTextFile(file, run.script);
+    // The first table the script makes names the file, for the tool trace.
+    const label =
+      /CREATE (?:OR REPLACE )?(?:TEMP )?TABLE (\w+)/i.exec(run.script)
+        ?.[1] ?? "q";
+    const file = `${run.database}.${++scripts}.${label}.sql`;
+    await Deno.writeTextFile(file, (await duckdbPreamble()) + run.script);
     try {
       // GDAL writes next to its working directory when it creates a FlatGeobuf
       // file with an index, so that has to be somewhere we may write.
@@ -373,7 +410,7 @@ export class ProcessTools implements Tools {
     const out = `${path}.read.geojsonseq`;
     const dir = path.slice(0, path.lastIndexOf("/")) || "/";
     // GDAL writes GeoJSON text sequences, one feature per line, geometry in degrees.
-    const script = `LOAD spatial;
+    const script = `${await duckdbPreamble()}LOAD spatial;
 SET geometry_always_xy = true;
 COPY (SELECT * FROM ST_Read(${sqlLiteral(path)})) TO ${
       sqlLiteral(out)
@@ -401,17 +438,23 @@ COPY (SELECT * FROM ST_Read(${sqlLiteral(path)})) TO ${
     if (request.sources.length === 0) return new Float32Array(pixels);
     const dir = request.scratchDir;
     const vrt = `${dir}/dem.vrt`;
-    // Only the .tif is read from a URL (no probing for sidecar files). Not
-    // GDAL_DISABLE_READDIR_ON_OPEN: it stops gdalwarp from creating its output.
-    const env = { CPL_VSIL_CURL_ALLOWED_EXTENSIONS: ".tif" };
     if (!await exists(vrt)) {
-      const list = `${dir}/dem-sources.txt`;
-      await Deno.writeTextFile(
-        list,
-        request.sources.map((s) => s.startsWith("http") ? `/vsicurl/${s}` : s)
-          .join("\n") + "\n",
+      // Every window reads the same few tiles (about 40 MB each), so they are
+      // fetched once instead of by range in every gdalwarp.
+      const local = await Promise.all(
+        request.sources.map(async (s, i) => {
+          if (!s.startsWith("http")) return s;
+          const path = `${dir}/dem-source-${i}.tif`;
+          await download(s, path, {
+            maxBytes: DEM_TILE_MAX_BYTES,
+            source: "dem",
+          });
+          return path;
+        }),
       );
-      await exec("gdalbuildvrt", ["-q", "-input_file_list", list, vrt], env);
+      const list = `${dir}/dem-sources.txt`;
+      await Deno.writeTextFile(list, local.join("\n") + "\n");
+      await exec("gdalbuildvrt", ["-q", "-input_file_list", list, vrt]);
     }
     // A new directory per window: the output is never created over a deleted file.
     const windowDir = await Deno.makeTempDir({ dir, prefix: "window-" });
@@ -435,7 +478,7 @@ COPY (SELECT * FROM ST_Read(${sqlLiteral(path)})) TO ${
       "ENVI",
       vrt,
       out,
-    ], env);
+    ]);
     const bytes = await Deno.readFile(out);
     await Deno.remove(windowDir, { recursive: true });
     if (bytes.length !== pixels * 4) {

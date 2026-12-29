@@ -7,10 +7,15 @@ import {
   TRANSIT_MODES,
 } from "@jetlag/geo/format";
 import type { BuildEventBody } from "@jetlag/maps-protocol";
-import { objectKey, runBuild } from "./build.ts";
+import { frameBoxOf, nearBoxOf, objectKey, runBuild } from "./build.ts";
+import { pad } from "./features/step.ts";
+import { expandBbox } from "./physical/geometry.ts";
 import { PIPELINE_VERSION } from "./config.ts";
 import { StepFailure } from "./errors.ts";
-import { COPERNICUS_ATTRIBUTION } from "./physical/constants.ts";
+import {
+  COPERNICUS_ATTRIBUTION,
+  STREET_BUFFER_M,
+} from "./physical/constants.ts";
 import { DEM_SNAPSHOT_ID } from "./physical/mod.ts";
 import { TransitInputs } from "@jetlag/maps-protocol";
 import { QUESTIONS } from "@jetlag/rules";
@@ -157,8 +162,8 @@ Deno.test("building the same inputs again reuses everything", async () => {
     assertEquals(second.manifestPath, first.manifestPath);
     assertEquals(second.cached, true);
     assertEquals(deps.store.writes.length, writes);
-    // Only the header timestamp was read.
-    assertEquals(deps.tools.calls.slice(toolCalls), ["replicationTimestamp"]);
+    // No tool ran: the cached cuts carry the region's timestamp.
+    assertEquals(deps.tools.calls.slice(toolCalls), []);
     // The skipped steps still report, as cached, so a progress bar completes.
     const finished = events.filter((e) => e.type === "step.finished");
     assertEquals(finished.length, 8);
@@ -203,6 +208,40 @@ Deno.test("another basemap build is a new version but reuses the cached extract"
         objectKey(other.manifestPath),
       ),
     );
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a rebuild with the same border reuses the cut and not the region", async () => {
+  const deps = await makeDeps();
+  try {
+    const first = await runBuild(await testRequest(), deps, () => {});
+    const calls = deps.tools.calls.length;
+    const downloads: string[] = [];
+    const store = deps.store;
+    const downloadTo = store.downloadTo.bind(store);
+    store.downloadTo = (key, path) => {
+      downloads.push(key);
+      return downloadTo(key, path);
+    };
+    const events: BuildEventBody[] = [];
+    const other = await runBuild(
+      await testRequest({ ...TEST_INPUTS, basemapBuild: "20261223" }),
+      deps,
+      (e) => events.push(e),
+    );
+    assert(other.mapVersionId !== first.mapVersionId);
+    // Same region file, same timestamp: only the basemap changed the snapshot.
+    const later = deps.tools.calls.slice(calls);
+    assert(!later.includes("replicationTimestamp"));
+    assertEquals(deps.tools.extracts.length, 2 * 4 - 2);
+    assert(!downloads.some((k) => k.startsWith("sources/osm/")));
+    assert(downloads.some((k) => k.endsWith("/near.osm.pbf")));
+    const clip = events.find((e) =>
+      e.type === "step.finished" && e.step === "clip"
+    );
+    assert(clip?.type === "step.finished" && clip.cached);
   } finally {
     await deps.cleanup();
   }
@@ -1022,5 +1061,61 @@ Deno.test("the metro line layer: a file, and a metro_line:<id> entry per line in
     );
   } finally {
     await deps.cleanup();
+  }
+});
+
+const contains = (outer: readonly number[], inner: readonly number[]) =>
+  outer[0]! <= inner[0]! && outer[1]! <= inner[1]! &&
+  outer[2]! >= inner[2]! && outer[3]! >= inner[3]!;
+
+Deno.test("the clip step cuts the extract to the frame, then the near box, before the layers", async () => {
+  const deps = await makeDeps();
+  try {
+    await runBuild(await testRequest(), deps, () => {});
+    const bbox = TEST_INPUTS.border.bbox;
+    const [frame, near, ...rest] = deps.tools.extracts;
+    // Both cuts keep multipolygons and boundaries whole.
+    for (const cut of [frame!, near!]) {
+      assertEquals(cut.strategy, "smart");
+      assertEquals(cut.relationTypes, ["multipolygon", "boundary"]);
+    }
+    assertEquals(frame!.bbox, frameBoxOf(bbox));
+    assertEquals(near!.bbox, nearBoxOf(bbox));
+    assert(contains(frame!.bbox, near!.bbox));
+    assert(contains(near!.bbox, expandBbox(bbox, STREET_BUFFER_M)));
+    assert(contains(near!.bbox, pad(bbox)));
+    // Physical cuts the same frame again, and its streets box from the near cut.
+    assertEquals(rest.map((e) => e.bbox), [
+      frameBoxOf(bbox),
+      expandBbox(bbox, STREET_BUFFER_M),
+    ]);
+    const calls = deps.tools.calls;
+    assert(calls.indexOf("clip") < calls.indexOf("exportTransit"));
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("the near box contains the categories' box near the poles", () => {
+  const bbox: [number, number, number, number] = [10, 84.99, 11, 84.999];
+  const near = nearBoxOf(bbox);
+  assert(contains(near, pad(bbox)));
+  assert(contains(near, expandBbox(bbox, STREET_BUFFER_M)));
+});
+
+Deno.test("building the layers in parallel publishes the same objects", async () => {
+  const sequential = await makeDeps();
+  const parallel = await makeDeps({ parallelLayers: true });
+  try {
+    const a = await runBuild(await testRequest(), sequential, () => {});
+    const b = await runBuild(await testRequest(), parallel, () => {});
+    assertEquals(b.manifestSha256, a.manifestSha256);
+    assertEquals(
+      [...parallel.store.objects.keys()].sort(),
+      [...sequential.store.objects.keys()].sort(),
+    );
+  } finally {
+    await sequential.cleanup();
+    await parallel.cleanup();
   }
 });

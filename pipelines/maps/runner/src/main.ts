@@ -7,6 +7,7 @@ import { createLogger } from "./log.ts";
 import { selftest } from "./selftest.ts";
 import { FsStore, S3Store } from "./store.ts";
 import { ProcessTools } from "./tools.ts";
+import { canRunLayersInParallel, resources } from "./resources.ts";
 import { syncCatalog } from "./transit/catalog.ts";
 
 const USAGE = `usage: maps-pipeline <command>
@@ -20,19 +21,39 @@ const USAGE = `usage: maps-pipeline <command>
 
 const now = () => Temporal.Now.instant();
 
-function services() {
+async function services() {
   const config = parseConfig(Deno.env.toObject());
   const logger = createLogger(now);
   const store = config.storeDir !== undefined
     ? new FsStore(config.storeDir)
     : new S3Store(config.s3!);
   const tools = new ProcessTools();
-  const deps = { store, tools, config, now, logger };
+  const r = await resources();
+  // Builds that run at the same time share the container.
+  const share = {
+    cpus: r.cpus,
+    memoryBytes: r.memoryBytes === null
+      ? null
+      : r.memoryBytes / config.concurrency,
+  };
+  const deps = {
+    store,
+    tools,
+    config,
+    now,
+    logger,
+    parallelLayers: canRunLayersInParallel(share),
+  };
+  logger.info("resources", {
+    cpus: r.cpus,
+    memoryBytes: r.memoryBytes ?? undefined,
+    parallelLayers: deps.parallelLayers,
+  });
   return { config, logger, deps };
 }
 
 async function serve(): Promise<void> {
-  const { config, logger, deps } = services();
+  const { config, logger, deps } = await services();
   const jobs = new JobManager({
     run: (request, emit) => runBuild(request, deps, emit),
     now,
@@ -58,7 +79,7 @@ async function serve(): Promise<void> {
 }
 
 async function runOne(file: string): Promise<void> {
-  const { deps } = services();
+  const { deps } = await services();
   const request = BuildRequest.parse(JSON.parse(await Deno.readTextFile(file)));
   let seq = 0;
   const summary = await runBuild(request, deps, (body) => {
@@ -68,7 +89,7 @@ async function runOne(file: string): Promise<void> {
 }
 
 async function catalogSync(commit: string | undefined): Promise<void> {
-  const { deps, logger } = services();
+  const { deps, logger } = await services();
   const snapshot = await syncCatalog(deps.store, now, undefined, commit);
   logger.info("catalog.synced", {
     commit: snapshot.commit,

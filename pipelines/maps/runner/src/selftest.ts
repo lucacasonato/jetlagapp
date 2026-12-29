@@ -6,7 +6,8 @@ import {
 import { runBuild } from "./build.ts";
 import type { RunnerConfig } from "./config.ts";
 import { createLogger } from "./log.ts";
-import { physicalSelftest } from "./physical/selftest.ts";
+import { PHYSICAL_INPUTS, physicalSelftest } from "./physical/selftest.ts";
+import { assertCutChangesNothing } from "./clip-equivalence.ts";
 import { MemoryStore } from "./store.ts";
 import { ProcessTools } from "./tools.ts";
 
@@ -138,6 +139,23 @@ export async function selftest(
       { store: new MemoryStore(), tools, config, now, logger },
       log,
     );
+    // Cutting the extract to the map first changes no published byte. The
+    // fixture's objects reach 10 km past the border, beyond the near cut.
+    for (
+      const req of [
+        request,
+        await makeBuildRequest("selftest-physical", PHYSICAL_INPUTS),
+      ]
+    ) {
+      await assertCutChangesNothing(req, {
+        tools,
+        config,
+        now,
+        logger,
+        fetchFn,
+      });
+    }
+    log("clip selftest ok: the cut extract builds the same objects");
   } catch (error) {
     // The build error says which step failed; the causes say why.
     for (let e: unknown = error; e instanceof Error; e = e.cause) {

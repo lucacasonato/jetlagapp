@@ -171,6 +171,36 @@ export interface DemOptions {
   onZoom?: (z: number, tiles: number) => void;
 }
 
+/** Strips sampled at the same time: each is a gdalwarp that mostly waits on the network. */
+const DEM_PARALLEL_STRIPS = 4;
+
+/**
+ * Samples the strips, `DEM_PARALLEL_STRIPS` at a time, in request order.
+ * The first strip of a build sets up the source list, so it runs alone.
+ */
+async function sampleStrips(
+  tools: Pick<Tools, "elevation">,
+  requests: readonly ElevationRequest[],
+  firstOfBuild: boolean,
+): Promise<Float32Array[]> {
+  const out: Float32Array[] = new Array(requests.length);
+  let next = 0;
+  if (firstOfBuild && requests.length > 0) {
+    out[0] = await tools.elevation(requests[0]!);
+    next = 1;
+  }
+  const worker = async () => {
+    while (next < requests.length) {
+      const i = next++;
+      out[i] = await tools.elevation(requests[i]!);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: DEM_PARALLEL_STRIPS }, worker),
+  );
+  return out;
+}
+
 /** Cuts the map's DEM into Terrarium tiles and packs them as PMTiles. */
 export async function buildDem(options: DemOptions): Promise<DemResult> {
   const { bbox, sources, tools, scratchDir } = options;
@@ -183,8 +213,9 @@ export async function buildDem(options: DemOptions): Promise<DemResult> {
     const range = tileRange(bbox, z);
     const columns = range.x1 - range.x0 + 1;
     const width = columns * TILE_SIZE;
+    const requests: ElevationRequest[] = [];
     for (let y = range.y0; y <= range.y1; y++) {
-      const request: ElevationRequest = {
+      requests.push({
         sources,
         extent: mercatorExtent(z, range.x0, range.x1, y),
         width,
@@ -193,8 +224,16 @@ export async function buildDem(options: DemOptions): Promise<DemResult> {
         // pixels are larger than the source's.
         resampling: z === DEM_CANONICAL_ZOOM ? "bilinear" : "average",
         scratchDir,
-      };
-      const strip = await tools.elevation(request);
+      });
+    }
+    const strips = await sampleStrips(
+      tools,
+      requests,
+      z === DEM_CANONICAL_ZOOM,
+    );
+    for (let i = 0; i < requests.length; i++) {
+      const y = range.y0 + i;
+      const strip = strips[i]!;
       if (strip.length !== width * TILE_SIZE) {
         throw new BuildFailure("internal", { what: "dem.strip" });
       }

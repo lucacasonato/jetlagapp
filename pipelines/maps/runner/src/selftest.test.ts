@@ -33,7 +33,10 @@ Deno.test({
       new URL("../fixtures", import.meta.url).pathname,
       (line) => lines.push(line),
     );
-    if (!lines.at(-1)?.startsWith("physical selftest ok")) {
+    if (
+      !lines.some((l) => l.startsWith("physical selftest ok")) ||
+      !lines.at(-1)?.startsWith("clip selftest ok")
+    ) {
       throw new Error(lines.at(-1));
     }
   },
