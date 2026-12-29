@@ -344,6 +344,14 @@ export const mapsRouter = {
           );
         })
       ),
+      region: os.maps.draft.region.handler(({ context, input }) =>
+        mapped(async () => ({
+          region: await authoringOf(context).draftRegion(
+            userOf(context).userId,
+            input.mapId,
+          ),
+        }))
+      ),
     },
     builds: {
       start: os.maps.builds.start.handler(({ context, input }) =>

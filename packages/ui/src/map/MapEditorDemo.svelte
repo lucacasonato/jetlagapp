@@ -32,6 +32,7 @@
     type BorderPartMode,
     type BorderPartView,
     type BoundarySearchState,
+    BUILD_STEPS,
     type BuildView,
     type DraftSaveState,
     type EditorStep,
@@ -43,6 +44,7 @@
     type TransitSystemView,
   } from "./map-editor.ts";
   import type { MapHandle } from "./map.ts";
+  import { CameraFollow } from "./camera-follow.ts";
   import BorderEditor from "./BorderEditor.svelte";
   import DraftStatus from "./DraftStatus.svelte";
   import MapAttribution from "./MapAttribution.svelte";
@@ -87,6 +89,8 @@
     acknowledgedAll?: boolean;
     changelog?: string;
     publishState?: PublishState;
+    /** A build runs: its progress arrives every quarter second. */
+    progress?: boolean;
   }
 
   const p: Props = $props();
@@ -279,9 +283,23 @@
     if (!busy) framedCalm = true;
     if (!busy || !framedCalm) framePad = next;
   });
+  // A build's progress arriving remakes what the editor shows, as the
+  // screen's model does on every poll. The frame is the same each time, so
+  // the map must not move: and once the person zoomed, never by itself.
+  let ticks = $state(0);
+  $effect(() => {
+    if (p.progress !== true) return;
+    const timer = setInterval(() => {
+      ticks++;
+      build = { state: "running", step: BUILD_STEPS[ticks % BUILD_STEPS.length] };
+    }, 250);
+    return () => clearInterval(timer);
+  });
+  const follow = new CameraFollow();
   const camera = $derived.by((): CameraTarget | undefined => {
+    void ticks;
     if (step !== "border" || startBounds === undefined) return undefined;
-    return { bounds: startBounds, padding: framePad ?? pad };
+    return follow.target({ bounds: startBounds, padding: framePad ?? pad });
   });
   const pickedOnMap = $derived<ReadonlySet<string>>(
     step === "review" ? shownRefs : step === "stations" ? picked : new Set(),
@@ -350,6 +368,7 @@
   data-history={`${past.length}/${future.length}`}
   data-station-states={draft.stations.filter((s) => s.state === "excluded").length}
   data-highlighted={highlighted}
+  data-ticks={ticks}
 >
   <MapEditorShell
     title={userText("Monaco")}
@@ -381,7 +400,7 @@
       {/if}
     {/snippet}
     {#snippet canvas()}
-      <MapView scene={map.scene} basemap={map.basemap} {visible} {camera} bind:handle onCamera={(c) => (live = c)}>
+      <MapView scene={map.scene} basemap={map.basemap} {visible} {camera} bind:handle onCamera={(c) => (live = c)} onGesture={() => follow.moved()}>
         <MapEditorLayer
           parts={step === "border" || step === "review" ? draft.parts : []}
           {selectedPart}
@@ -408,8 +427,14 @@
         <MapControls
           controls={theme.look === "web" ? ["zoom", "compass", "fit"] : ["compass", "fit"]}
           bearing={live?.bearing ?? 0}
-          onZoomIn={() => handle?.zoomIn()}
-          onZoomOut={() => handle?.zoomOut()}
+          onZoomIn={() => {
+            follow.moved();
+            handle?.zoomIn();
+          }}
+          onZoomOut={() => {
+            follow.moved();
+            handle?.zoomOut();
+          }}
           onCompass={() => handle?.resetNorth()}
           onFit={() => handle?.fit()}
         />

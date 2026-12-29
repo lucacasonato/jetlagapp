@@ -45,6 +45,17 @@
   {/snippet}
 </Story>
 
+<!-- The border while a build runs: its progress arrives every quarter second. Zoom in and the map stays where it was put. -->
+<Story name="BorderBuilding">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <MapEditorDemo {map} step="border" build="running" progress />
+      {/snippet}
+    </StoryMap>
+  {/snippet}
+</Story>
+
 <!-- A part selected with a corner selected: its corners are handles to drag, the middles of its edges insert a corner, and the panel lists the corners as the keyboard and screen reader alternative. -->
 <Story name="BorderCorners">
   {#snippet template()}

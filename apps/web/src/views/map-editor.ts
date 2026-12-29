@@ -32,12 +32,21 @@ export const EDITOR_STEPS = [
 ] as const;
 export type EditorStepId = (typeof EDITOR_STEPS)[number];
 
-export type DraftGapId = "region" | "timeZone" | "border";
+export type DraftGapId = "timeZone" | "border";
 
 export interface MapEditorViewModel {
   readonly title: string;
   readonly description: string;
-  readonly region: string | undefined;
+  /** The Geofabrik region the border builds from (Review shows it). */
+  readonly region:
+    | {
+      readonly name: string;
+      readonly parentName?: string | undefined;
+      readonly bytes?: number | undefined;
+      readonly capBytes: number;
+      readonly overCap: boolean;
+    }
+    | undefined;
   readonly timeZone: string | undefined;
   readonly zones: readonly string[];
   readonly missing: readonly DraftGapId[];
@@ -73,6 +82,13 @@ export interface MapEditorViewModel {
   readonly places: readonly BoundaryResult[];
 
   readonly build: BuildView;
+  /**
+   * The statuses of the steps that show the build's map and of Review, from
+   * the current build's state (`mapStepStatus`, `reviewStepStatus`).
+   */
+  readonly transitStatus: "none" | "ok" | "warning" | "error";
+  readonly stationsStatus: "none" | "ok" | "warning" | "error";
+  readonly reviewStatus: "none" | "ok" | "warning" | "error";
   /** Why "Build draft" is disabled: the first thing the draft lacks. */
   readonly buildBlocker: MsgRef | undefined;
   readonly entries: readonly ValidationEntry[];
@@ -92,7 +108,6 @@ export interface MapEditorViewActions {
 
   setTitle(title: string): void;
   setDescription(description: string): void;
-  setRegion(region: string): void;
   setTimeZone(zone: string): void;
 
   setBorder(parts: readonly BorderPartView[]): void;

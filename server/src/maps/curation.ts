@@ -35,7 +35,7 @@ import type {
 } from "@jetlag/api";
 import type { Clock } from "@jetlag/time";
 import type { BlobStore } from "../drivers/blob.ts";
-import { buildInputsOf } from "./draft-doc.ts";
+import { buildInputsOf, withBuildRegion } from "./draft-doc.ts";
 import type { DraftStore, Editor } from "./drafts.ts";
 import { MapError } from "./errors.ts";
 import type { MapLibrary, Page } from "./library.ts";
@@ -223,6 +223,8 @@ export interface CurationOptions {
   /** The `maps` bucket. Without it the queues answer 503, deciding on drafts still works. */
   store?: BlobStore;
   newId?: () => string;
+  /** A build's region is picked from the border (`RegionFinder`). */
+  regionFromBorder?: boolean;
 }
 
 const keyOf = (category: string, id: string) => `${category}\0${id}`;
@@ -341,7 +343,11 @@ export class MapCuration {
     this.#drafts = options.drafts;
     this.#store = options.store;
     this.#newId = options.newId ?? (() => crypto.randomUUID());
+    this.#regionFromBorder = options.regionFromBorder === true;
   }
+
+  /** Builds take their region from the border, not from the draft. */
+  readonly #regionFromBorder: boolean;
 
   // ---- Reading ----
 
@@ -993,7 +999,11 @@ export class MapCuration {
       for (const m of s.members) stationOf.set(m, s);
     }
     const draft = this.#drafts.document(mapId);
-    const inputs = buildInputsOf(draft?.document ?? {});
+    const inputs = buildInputsOf(
+      this.#regionFromBorder
+        ? withBuildRegion(draft?.document ?? {}, row.inputs_json)
+        : draft?.document ?? {},
+    );
     return {
       buildId: row.id,
       matchesDraft: inputs.ok &&

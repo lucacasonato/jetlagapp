@@ -23,9 +23,8 @@
         <MapBasics
           title={TITLE}
           zones={ZONES}
-          missing={["region", "timeZone", "border"]}
+          missing={["timeZone", "border"]}
           onTitle={(t) => note(`title ${t}`)}
-          onRegion={(r) => note(`region ${r}`)}
           onTimeZone={(z) => note(`zone ${z}`)}
         />
       {/snippet}
@@ -41,7 +40,6 @@
         <MapBasics
           title={TITLE}
           description={DESCRIPTION}
-          region="europe/monaco"
           timeZone="Europe/Monaco"
           zones={ZONES}
           onDescription={(d) => note(`description ${d}`)}

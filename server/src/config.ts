@@ -142,8 +142,16 @@ export interface Config {
    * stub; `off` turns the search off (the route answers 503).
    */
   placeSearchUrl?: string;
-  /** Geofabrik's index of extracts, to name a found place's region. Default: Geofabrik. */
-  geofabrikIndexUrl?: string;
+  /**
+   * Geofabrik's download server (`GEOFABRIK_URL`): its index picks a map's
+   * region from the border at build time. Default: Geofabrik.
+   */
+  geofabrikUrl?: string;
+  /**
+   * The largest extract the map pipeline takes (`MAP_EXTRACT_CAP_MB`, the
+   * pipeline's `MAX_EXTRACT_MB`), so the editor warns before a build.
+   */
+  mapExtractCapBytes: number;
   /**
    * The media-worker service (05 §3.4). Unset: uploads stay `uploaded` and
    * nothing is processed.
@@ -536,7 +544,8 @@ const envSchema = z.object({
   MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
   PLACE_SEARCH_URL: z.union([z.literal("off"), z.url()]).optional(),
-  GEOFABRIK_INDEX_URL: z.url().optional(),
+  GEOFABRIK_URL: z.url().optional(),
+  MAP_EXTRACT_CAP_MB: z.coerce.number().int().min(1).default(2_048),
   MEDIA_WORKER_URL: z.url().optional(),
   MEDIA_WORKER_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
@@ -1046,9 +1055,10 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
         "",
       ),
     }),
-    ...(parsed.GEOFABRIK_INDEX_URL !== undefined && {
-      geofabrikIndexUrl: parsed.GEOFABRIK_INDEX_URL,
+    ...(parsed.GEOFABRIK_URL !== undefined && {
+      geofabrikUrl: parsed.GEOFABRIK_URL.replace(/\/+$/, ""),
     }),
+    mapExtractCapBytes: parsed.MAP_EXTRACT_CAP_MB * 1024 * 1024,
     mediaWorker: parsed.MEDIA_WORKER_URL !== undefined &&
         parsed.MEDIA_WORKER_TOKEN !== undefined
       ? {

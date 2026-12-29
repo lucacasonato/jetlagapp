@@ -2,7 +2,7 @@
   The review step (04 §5.7 `ValidationList` and `PublishDialog`, 02 §1.11,
   §1.12): build the draft, see what the checks found, and publish.
 
-  - Build: never built (a button, disabled with the reason while the draft
+  - Build: queued (waiting for a builder), never built (a button, disabled with the reason while the draft
     lacks what a build needs), running (the step and a progress bar),
     built from this draft, built but the draft changed since (build again),
     failed (why, and Try again).
@@ -88,6 +88,10 @@
     <LiveRegion>
       {#if build.state === "none"}
         <Text msg={{ key: "maps.editor.build.none" }} role="footnote" tone="secondary" />
+      {:else if build.state === "queued"}
+        <div class="running" data-queued>
+          <Text msg={{ key: "maps.editor.build.queued" }} role="bodyStrong" />
+        </div>
       {:else if build.state === "running"}
         <div class="running" data-step={build.step}>
           <Text
@@ -105,12 +109,14 @@
         </span>
       {/if}
     </LiveRegion>
-    {#if build.state === "running"}
+    {#if build.state === "running" || build.state === "queued"}
       <ProgressBar
         value={stepIndex - 1}
         max={BUILD_STEPS.length}
         label={{ key: "maps.editor.build.progress" }}
-        valueText={{ key: "maps.editor.build.running", params: { index: stepIndex, count: BUILD_STEPS.length } }}
+        valueText={build.state === "queued"
+          ? { key: "maps.editor.build.queued" }
+          : { key: "maps.editor.build.running", params: { index: stepIndex, count: BUILD_STEPS.length } }}
       />
     {:else if build.state === "stale"}
       <Banner
@@ -131,7 +137,6 @@
       <div class="row" data-build-blocked={buildBlocker === undefined ? undefined : true}>
         <Button
           variant="primary"
-          icon="ui.check"
           label={{ key: "maps.editor.build.start" }}
           disabled={buildBlocker !== undefined}
           disabledReason={buildBlocker}

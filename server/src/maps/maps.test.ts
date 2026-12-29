@@ -20,6 +20,7 @@ import { createApp } from "../server.ts";
 import { createTestAuth } from "../auth/testing.ts";
 import { buildGoldenMap, publishBundle } from "../geo/testing.ts";
 import { MapBuilds } from "./builds.ts";
+import { RegionFinder } from "./regions.ts";
 import {
   applyPatch,
   type BuildProgress,
@@ -132,6 +133,8 @@ async function setup(
     progress?: (userId: string, progress: BuildProgress) => void;
     /** A store that cannot sign, like the local files one. */
     unsigned?: boolean;
+    /** Picks the build's region from the border. */
+    regions?: RegionFinder;
   } = {},
 ) {
   const t = createTestAuth();
@@ -178,6 +181,8 @@ async function setup(
     store,
     rooms,
     ...(options.progress === undefined ? {} : { progress: options.progress }),
+    ...(options.regions === undefined ? {} : { regions: options.regions }),
+    extractCapBytes: 1_000_000,
   });
   rooms.attachMaps(maps.library);
   const app = createApp({
@@ -1557,6 +1562,82 @@ Deno.test("room creation pins versions through the map library", async () => {
     409,
     "map.version_unusable",
   );
+});
+
+Deno.test("a build's region comes from the border, not from what the draft says", async () => {
+  // A Geofabrik with Monaco round the border, inside a large Europe.
+  const ring = (w: number, s: number, e: number, n: number) => [
+    [w, s],
+    [e, s],
+    [e, n],
+    [w, n],
+    [w, s],
+  ];
+  const index = {
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: {
+          id: "europe",
+          name: "Europe",
+          urls: { pbf: "https://download.geofabrik.de/europe-latest.osm.pbf" },
+        },
+        geometry: { type: "Polygon", coordinates: [ring(-25, 34, 45, 72)] },
+      },
+      {
+        type: "Feature",
+        properties: {
+          id: "monaco",
+          name: "Monaco",
+          parent: "europe",
+          urls: {
+            pbf: "https://download.geofabrik.de/europe/monaco-latest.osm.pbf",
+          },
+        },
+        geometry: {
+          type: "Polygon",
+          coordinates: [ring(7.3, 43.6, 7.6, 43.9)],
+        },
+      },
+    ],
+  };
+  const regions = new RegionFinder({
+    url: "https://geofabrik.test",
+    fetchFn: ((input: URL | RequestInfo) => {
+      const url = new URL(String(input));
+      return Promise.resolve(
+        url.pathname === "/index-v1.json"
+          ? Response.json(index)
+          : new Response(null, { headers: { "content-length": "2000000" } }),
+      );
+    }) as typeof fetch,
+  });
+  const s = await setup({ regions });
+  const owner = s.user("Ada");
+  const map = await s.readyMap(owner);
+  // An old draft names a region by hand; the border decides.
+  await s.ok(
+    await s.call(owner, "POST", `/v1/maps/${map.id}/draft/edits`, {
+      baseRevision: map.revision,
+      patch: [{ op: "add", path: "/region", value: "europe/italy" }],
+    }),
+  );
+  const shown = await s.ok<{ region: Record<string, unknown> }>(
+    await s.call(owner, "GET", `/v1/maps/${map.id}/draft/region`),
+  );
+  assertEquals(shown.region, {
+    path: "europe/monaco",
+    name: "Monaco",
+    parentName: "Europe",
+    bytes: 2_000_000,
+    capBytes: 1_000_000,
+    overCap: true,
+  });
+  const built = await s.build(owner, map.id);
+  // Built from this draft: the stored region does not make it stale.
+  assertEquals(built.matchesDraft, true);
+  assertEquals(s.state.requests.at(-1)?.inputs.region, "europe/monaco");
 });
 
 Deno.test("a build is picked up again after the api restarted", async () => {

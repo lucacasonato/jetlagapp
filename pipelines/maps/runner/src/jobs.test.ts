@@ -115,6 +115,24 @@ Deno.test("a stream continues after the last seq it saw", async () => {
   assertEquals(await collect(jobs.events(request.inputHash, 4)), []);
 });
 
+Deno.test("a job that failed for good is not run again when submitted again", async () => {
+  const { runner, runs, release } = gatedRunner();
+  const jobs = manager(runner);
+  const request = await testRequest();
+  jobs.submit(request);
+  release(
+    new StepFailure("extract", new BuildFailure("map.too_large", { a: 1 })),
+  );
+  await collect(jobs.events(request.inputHash, 0));
+  // The same inputs fail the same way: the failed job comes back, no attempt.
+  const again = jobs.submit(request);
+  assertEquals(again.created, false);
+  assertEquals(again.status.state, "failed");
+  assertEquals(again.status.attempt, 1);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assertEquals(runs.length, 1);
+});
+
 Deno.test("a failed job reports the step and runs again when submitted again", async () => {
   const { runner, runs, release } = gatedRunner();
   const jobs = manager(runner);
@@ -122,13 +140,13 @@ Deno.test("a failed job reports the step and runs again when submitted again", a
   jobs.submit(request);
 
   release(
-    new StepFailure("snapshot", new BuildFailure("map.too_large", { a: 1 })),
+    new StepFailure("snapshot", new BuildFailure("tool.failed", { a: 1 })),
   );
   const first = await collect(jobs.events(request.inputHash, 0));
   const failed = first.at(-1)!;
   assert(failed.type === "job.failed");
   assertEquals(failed.step, "snapshot");
-  assertEquals(failed.code, "map.too_large");
+  assertEquals(failed.code, "tool.failed");
   assertEquals(failed.params, { a: 1 });
   assert(failed.logId.length > 0);
   assertEquals(jobs.status(request.inputHash)?.state, "failed");

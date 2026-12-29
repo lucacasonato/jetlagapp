@@ -16,7 +16,7 @@ import type { BlobStore } from "../drivers/blob.ts";
 import { instantFromDb, instantToDb } from "../db/time.ts";
 import { transaction } from "../db/transaction.ts";
 import type { Logger } from "../log.ts";
-import { buildInputsOf } from "./draft-doc.ts";
+import { buildInputsOf, withBuildRegion } from "./draft-doc.ts";
 import type { DraftStore } from "./drafts.ts";
 import { MapError } from "./errors.ts";
 import {
@@ -28,6 +28,8 @@ import {
 } from "./facts.ts";
 import type { MapLibrary, VersionRecord } from "./library.ts";
 import type { MapBuilds } from "./builds.ts";
+import type { Json } from "./patch.ts";
+import { borderRings, type BuildRegion, type RegionFinder } from "./regions.ts";
 
 /** One step of a build, as the author's editor is told (`map.build.progress`). */
 export interface BuildProgress {
@@ -162,7 +164,22 @@ export interface AuthoringOptions {
    * builds route is where an editor reads the state.
    */
   progress?: (userId: string, progress: BuildProgress) => void;
+  /**
+   * Picks the Geofabrik region from the border at build time (02 §2.2): the
+   * draft's own `region` is ignored when it can. Without it (tests, a stack
+   * offline) the draft's region is used as it is.
+   */
+  regions?: RegionFinder;
+  /** The largest extract the pipeline takes, for the review step's warning. */
+  extractCapBytes?: number;
   newId?: () => string;
+}
+
+/** The region a draft would build from, as the review step shows it. */
+export interface DraftRegion extends BuildRegion {
+  /** Over the pipeline's extract cap: the build would fail `map.too_large`. */
+  readonly overCap: boolean;
+  readonly capBytes: number;
 }
 
 export class MapAuthoring {
@@ -175,6 +192,8 @@ export class MapAuthoring {
   readonly #store: BlobStore;
   readonly #rooms: SandboxRooms;
   readonly #progress: AuthoringOptions["progress"];
+  readonly #regions: RegionFinder | undefined;
+  readonly #capBytes: number;
   readonly #newId: (prefix: string) => string;
 
   constructor(options: AuthoringOptions) {
@@ -187,6 +206,8 @@ export class MapAuthoring {
     this.#store = options.store;
     this.#rooms = options.rooms;
     this.#progress = options.progress;
+    this.#regions = options.regions;
+    this.#capBytes = options.extractCapBytes ?? 2_048 * 1024 * 1024;
     if (this.#progress !== undefined) {
       options.builds.onEvent((record, event) =>
         this.#relay(record.buildId, event)
@@ -239,7 +260,14 @@ export class MapAuthoring {
     this.#library.owned(userId, mapId);
     const draft = this.#drafts.document(mapId);
     if (draft === null) throw new MapError("map.not_found");
-    const parsed = buildInputsOf(draft.document);
+    // The region comes from the border, whatever the draft says (an old
+    // draft's hand-typed region, or none).
+    const region = await this.#regionOf(draft.document);
+    const parsed = buildInputsOf(
+      region === undefined
+        ? draft.document
+        : { ...draft.document as Record<string, Json>, region: region.path },
+    );
     if (!parsed.ok) {
       throw new MapError("map.draft_incomplete", {}, parsed.errors);
     }
@@ -296,6 +324,41 @@ export class MapAuthoring {
     return await this.getBuild(userId, mapId, id, 0);
   }
 
+  /**
+   * The Geofabrik region the draft's border would build from, with its size
+   * and whether that is over the pipeline's cap. `null` without a border, or
+   * when no extract holds it.
+   */
+  async draftRegion(
+    userId: string,
+    mapId: string,
+  ): Promise<DraftRegion | null> {
+    this.#library.owned(userId, mapId);
+    const draft = this.#drafts.document(mapId);
+    if (draft === null) throw new MapError("map.not_found");
+    const region = await this.#regionOf(draft.document);
+    if (region === undefined) return null;
+    return {
+      ...region,
+      capBytes: this.#capBytes,
+      overCap: region.bytes !== undefined && region.bytes > this.#capBytes,
+    };
+  }
+
+  async #regionOf(doc: unknown): Promise<BuildRegion | undefined> {
+    if (this.#regions === undefined) return undefined;
+    const rings = borderRings(doc);
+    if (rings.length === 0) return undefined;
+    try {
+      return await this.#regions.regionFor(rings);
+    } catch (error) {
+      this.#logger?.warn("map.region.index_failed", {
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
+      throw new MapError("server.unavailable");
+    }
+  }
+
   /** The state of a build. A finished one is read from the store once. */
   async getBuild(
     userId: string,
@@ -319,9 +382,10 @@ export class MapAuthoring {
     if (row.state !== "running") return record?.events ?? [];
     if (record === undefined) {
       // The api restarted while the build ran. The pipeline still has the
-      // job, and the same inputs find it.
+      // job: it is followed again as it is, never run again (a failed job
+      // stays failed).
       try {
-        record = await this.#builds.start(
+        record = await this.#builds.resume(
           JSON.parse(row.inputs_json) as BuildInputs,
           (row.previous_version_id ?? undefined) as MapVersionId | undefined,
         );
@@ -413,7 +477,11 @@ export class MapAuthoring {
     const draft = this.#drafts.document(row.map_id);
     let matchesDraft = false;
     if (draft !== null) {
-      const parsed = buildInputsOf(draft.document);
+      const parsed = buildInputsOf(
+        this.#regions === undefined
+          ? draft.document
+          : withBuildRegion(draft.document, row.inputs_json),
+      );
       matchesDraft = parsed.ok &&
         await computeInputHash(parsed.inputs) === row.input_hash;
     }
@@ -492,7 +560,11 @@ export class MapAuthoring {
       throw new MapError("map.build_not_ready");
     }
     const draft = this.#drafts.document(mapId);
-    const parsed = draft === null ? null : buildInputsOf(draft.document);
+    const parsed = draft === null ? null : buildInputsOf(
+      this.#regions === undefined
+        ? draft.document
+        : withBuildRegion(draft.document, fresh.inputs_json),
+    );
     if (
       parsed === null || !parsed.ok ||
       await computeInputHash(parsed.inputs) !== fresh.input_hash ||

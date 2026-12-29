@@ -18,6 +18,8 @@
     duplicatesOf,
     editorBasemap,
     editorScene,
+    mapStepStatus,
+    reviewStepStatus,
     partsOfDoc,
     stationCountFor,
     stationViews,
@@ -81,12 +83,17 @@
     const data = model.map?.data;
     const stations = stationViews(data, doc);
     const modes = doc.transit?.modes ?? TRANSIT_MODES;
+    // What the server says of the current build: queued, running, failed or
+    // built (a map on screen from an older build is not a success).
+    const build = buildViewOf(model.build);
+    const hasMap = model.map !== undefined;
+    const entries = model.build?.state === "succeeded" ? model.build.entries : [];
     // Before a build, a hosted world map; after one, its own basemap.
     const base = editorBasemap(model.map, fallbackUrl);
     return {
       title: model.title,
       description: model.description,
-      region: doc.region,
+      region: model.region,
       timeZone: doc.primaryTimeZone,
       zones,
       missing: draftGaps(doc),
@@ -110,9 +117,12 @@
       placeQuery: model.places.query,
       placeSearch: model.places.state,
       places: boundaryResults(model.places.results),
-      build: buildViewOf(model.build),
+      build,
+      transitStatus: mapStepStatus(build, hasMap, false),
+      stationsStatus: mapStepStatus(build, hasMap, stations.some((s) => s.issue !== undefined)),
+      reviewStatus: reviewStepStatus(build, entries),
       buildBlocker: buildBlocker(draftGaps(doc)),
-      entries: model.build?.state === "succeeded" ? model.build.entries : [],
+      entries,
       building: model.building,
       publishState: model.publish.state,
       publishedVersion: model.publish.version,
@@ -129,7 +139,6 @@
     dismissProblem: () => controller.dismissProblem(),
     setTitle: (title) => void controller.setTitle(title),
     setDescription: (d) => void controller.setDescription(d),
-    setRegion: (r) => controller.setRegion(r),
     setTimeZone: (z) => controller.setTimeZone(z),
     setBorder: (parts) => controller.setBorder(parts),
     searchPlaces: (query) => void controller.searchPlaces(query),

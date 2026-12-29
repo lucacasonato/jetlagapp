@@ -55,6 +55,17 @@ test("publish waits for a current build, no errors, every warning and a note", (
   expect(publishBlocker({ ...ok, build: { state: "stale" } })?.key).toBe(
     "maps.editor.publish.blocked.build",
   );
+  // A failed build says so, not "build first".
+  expect(
+    publishBlocker({
+      ...ok,
+      build: { state: "failed", failure: "tool.failed" },
+    })
+      ?.key,
+  ).toBe("maps.editor.publish.blocked.failed");
+  expect(publishBlocker({ ...ok, build: { state: "queued" } })?.key).toBe(
+    "maps.editor.publish.blocked.build",
+  );
   expect(
     publishBlocker({
       ...ok,

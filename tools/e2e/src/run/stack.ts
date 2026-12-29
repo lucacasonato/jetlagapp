@@ -117,7 +117,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
       BLOB_DIR: `${runDir}/blobs`,
       JETLAG_MAP_PIPELINE_URL: pipeline.url,
       JETLAG_PLACE_SEARCH_URL: places.url,
-      JETLAG_GEOFABRIK_INDEX_URL: `${places.url}/index-v1-nogeom.json`,
+      // Geofabrik's index and extract sizes, for the region of a border.
+      JETLAG_GEOFABRIK_URL: places.url,
       NO_COLOR: "1",
     },
     stdin: "null",

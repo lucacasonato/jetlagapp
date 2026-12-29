@@ -370,3 +370,26 @@ test.describe("A new map, before its first build", () => {
     );
   });
 });
+
+test.describe("While a build runs", () => {
+  test.skip(({ browserName }) => browserName === "firefox", NO_WEBGL2);
+
+  test("a build's progress arriving never snaps the zoom back", async ({ page }) => {
+    await open(page, "map-mapeditorshell--border-building");
+    await ready(page);
+    await settled(page);
+    const map = page.locator("[data-map-state]");
+    const demo = page.locator("[data-editor-demo]");
+    const framed = await map.getAttribute("data-zoom");
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(map).not.toHaveAttribute("data-zoom", framed!);
+    await settled(page);
+    const zoomed = await map.getAttribute("data-zoom");
+    // Progress updates arrive (a new step every quarter second).
+    const from = Number(await demo.getAttribute("data-ticks"));
+    await expect.poll(async () => Number(await demo.getAttribute("data-ticks")))
+      .toBeGreaterThan(from + 4);
+    await settled(page);
+    await expect(map).toHaveAttribute("data-zoom", zoomed!);
+  });
+});

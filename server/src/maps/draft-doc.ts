@@ -57,3 +57,23 @@ export function buildInputsOf(
     ),
   };
 }
+
+/**
+ * The draft as a build of it saw it: the region is the one the build picked
+ * from the border (`RegionFinder`), not one stored in the draft. A build
+ * matches the draft when the rest is the same: the same border gives the
+ * same region.
+ */
+export function withBuildRegion(doc: Json, buildInputsJson: string): Json {
+  let region: unknown;
+  try {
+    region = (JSON.parse(buildInputsJson) as { region?: unknown }).region;
+  } catch {
+    return doc;
+  }
+  if (
+    typeof region !== "string" || doc === null || typeof doc !== "object" ||
+    Array.isArray(doc)
+  ) return doc;
+  return { ...doc, region };
+}

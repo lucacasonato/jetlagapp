@@ -369,8 +369,6 @@ export const zPlace = z.object({
   name: z.string().min(1).max(200),
   /** `country`, `state`, `city`, … (Nominatim's address type). */
   kind: z.string().min(1).max(40),
-  /** The Geofabrik extract it is in (`europe/monaco`), when known. */
-  region: z.string().regex(/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/).max(200).optional(),
   context: z.string().max(200).optional(),
   bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   /** Polygons of closed rings, outer ring first. */
@@ -380,6 +378,22 @@ export const zPlace = z.object({
 export type PlaceView = z.infer<typeof zPlace>;
 
 export const MAX_PLACE_QUERY_CHARS = 120;
+
+/**
+ * The Geofabrik region a draft's border builds from (02 §2.2), picked by the
+ * server: names are Geofabrik's data, not catalog text.
+ */
+export const zDraftRegion = z.object({
+  /** `europe/italy/nord-ovest`. */
+  path: z.string(),
+  name: z.string(),
+  parentName: z.string().optional(),
+  /** The extract's download size, when Geofabrik said. */
+  bytes: z.number().int().min(0).optional(),
+  capBytes: z.number().int().min(0),
+  /** Over the pipeline's cap: a build would fail `map.too_large`. */
+  overCap: z.boolean(),
+}).strict();
 
 const userPolicy = { kind: "user", verified: true } as const;
 /** Writes need the base unlock (D10). */
@@ -541,6 +555,21 @@ export const mapRoutes = {
         "map.not_found",
         "auth.forbidden",
         "map.draft_locked",
+      ),
+    }),
+    region: route({
+      method: "GET",
+      path: "/v1/maps/{mapId}/draft/region",
+      summary:
+        "The Geofabrik region the draft's border builds from, with its size",
+      tags,
+      policy: authorPolicy,
+      input: mapParam,
+      output: z.object({ region: zDraftRegion.nullable() }).strict(),
+      errors: problemErrors(
+        "map.not_found",
+        "auth.forbidden",
+        "server.unavailable",
       ),
     }),
   },
