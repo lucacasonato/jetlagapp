@@ -6,7 +6,7 @@
   (`picker`), or its editor (`edit`).
 -->
 <script lang="ts">
-  import { feedReadout } from "@jetlag/fixtures/messages";
+  import { feedMessages, feedReadout } from "@jetlag/fixtures/messages";
   import { onMount, tick } from "svelte";
   import { setHapticsContext } from "../context/haptics.ts";
   import { getMessagesContext } from "../context/messages.ts";
@@ -15,7 +15,9 @@
   import { CHAT, storyAuthors, storyMedia, storyPeaks } from "../storydata-feed.ts";
   import { storyClockStart } from "../storydata-game.ts";
   import ClockStage from "../time/ClockStage.svelte";
-  import type { Reaction } from "./feed.ts";
+  import type { Reaction, ReplyPreview } from "./feed.ts";
+  import { type TextContent, userText, type UserText } from "../msg.ts";
+  import Composer from "./Composer.svelte";
   import MediaMessage from "./MediaMessage.svelte";
   import MessageBubble from "./MessageBubble.svelte";
   import VoiceMessage from "./VoiceMessage.svelte";
@@ -69,6 +71,15 @@
 
   const action = (name: string) => () => (last = name);
 
+  // The composer under the chat: a reply (a swipe, or Reply in the actions)
+  // shows what it answers there.
+  let draft = $state("");
+  let replyTo = $state<ReplyPreview>();
+  function reply(id: string, author: UserText, excerpt: TextContent): void {
+    last = "reply";
+    replyTo = { id, author, excerpt };
+  }
+
   let root = $state<HTMLElement>();
 
   const named = (scope: ParentNode | null | undefined, key: string) =>
@@ -112,7 +123,7 @@
           blocks={plainBlocks(CHAT.hello)}
           reactions={reactions["other"]}
           onReact={(emoji) => toggle("other", emoji)}
-          onReply={action("reply")}
+          onReply={() => reply("other", ana!.name, userText(CHAT.hello))}
           onCopy={action("copy")}
         />
       </div>
@@ -123,7 +134,7 @@
           blocks={plainBlocks(CHAT.long)}
           reactions={reactions["long"]}
           onReact={(emoji) => toggle("long", emoji)}
-          onReply={action("reply")}
+          onReply={() => reply("long", ben!.name, userText(CHAT.long))}
           onCopy={action("copy")}
         />
       </div>
@@ -135,7 +146,7 @@
           reactions={reactions["photo"]}
           onOpen={action("open")}
           onReact={(emoji) => toggle("photo", emoji)}
-          onReply={action("reply")}
+          onReply={() => reply("photo", ana!.name, feedMessages.name.photo)}
         />
       </div>
       <div data-demo="voice">
@@ -147,7 +158,7 @@
           reactions={reactions["voice"]}
           onPlay={action("play")}
           onReact={(emoji) => toggle("voice", emoji)}
-          onReply={action("reply")}
+          onReply={() => reply("voice", ben!.name, feedMessages.voiceExcerpt)}
         />
       </div>
       <div data-demo="own">
@@ -158,13 +169,19 @@
           blocks={plainBlocks(CHAT.short)}
           reactions={reactions["own"]}
           onReact={(emoji) => toggle("own", emoji)}
-          onReply={action("reply")}
+          onReply={() => reply("own", me!.name, userText(CHAT.short))}
           onCopy={action("copy")}
           onEdit={action("edit")}
           onDelete={action("delete")}
         />
       </div>
     </Stack>
+    <Composer
+      bind:value={draft}
+      {replyTo}
+      onSend={() => (draft = "")}
+      onClearReply={() => (replyTo = undefined)}
+    />
     <div class="readout">
       {#if last !== undefined}<Text msg={feedReadout.lastAction(last)} role="footnote" tone="secondary" />{/if}
       <Text msg={feedReadout.haptics(haptics.join(", "))} role="footnote" tone="secondary" />
