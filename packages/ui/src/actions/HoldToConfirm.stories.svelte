@@ -11,11 +11,10 @@
     title: "Primitives/HoldToConfirm",
     component: HoldToConfirm,
     parameters: { status: "beta" },
-    args: { variant: "destructive", durationMs: 600, mode: "hold" },
+    args: { variant: "destructive", durationMs: 600 },
     argTypes: {
       variant: { control: "select", options: BUTTON_VARIANTS },
       durationMs: { control: { type: "number", min: 100, max: 2000, step: 100 } },
-      mode: { control: "radio", options: ["hold", "twoStep"] },
     },
   });
 </script>
@@ -78,7 +77,6 @@
     <Grid columns={1} gap="500">
       <HoldToConfirm label={controlMessages.action.endGame} onConfirm={() => {}} />
       <HoldToConfirm variant="destructive" size="lg" label={controlMessages.action.endGame} onConfirm={() => {}} />
-      <HoldToConfirm mode="twoStep" label={controlMessages.action.endGame} onConfirm={() => {}} />
       <HoldToConfirm disabled label={controlMessages.action.endGame} onConfirm={() => {}} />
       <HoldToConfirm
         disabled

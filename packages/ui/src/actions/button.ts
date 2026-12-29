@@ -16,7 +16,7 @@ export const BUTTON_SIZES = ["md", "lg", "hero"] as const;
 export type ButtonSize = (typeof BUTTON_SIZES)[number];
 
 /** How an action is guarded (04 §5.2). */
-export const CONFIRM_MODES = ["none", "hold", "twoStep"] as const;
+export const CONFIRM_MODES = ["none", "hold"] as const;
 
 export type ConfirmMode = (typeof CONFIRM_MODES)[number];
 

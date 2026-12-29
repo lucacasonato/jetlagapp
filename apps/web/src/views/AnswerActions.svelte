@@ -77,7 +77,8 @@
         label={ref("ask.controls.cannotAnswer")}
         variant="ghost"
         fullWidth
-        confirm="twoStep"
+        confirm="hold"
+        consequence={ref("ask.controls.cannotAnswerHint")}
         onPress={onCannotAnswer}
       />
     {/if}
@@ -105,7 +106,8 @@
       })}
       size="hero"
       fullWidth
-      confirm="twoStep"
+      confirm="hold"
+      consequence={ref("game.answer.sendHint")}
       loading={busy}
       onPress={() => onSend(panel.proposal!.answer, {})}
     />

@@ -105,11 +105,19 @@ test.describe("OutboxSheet", () => {
     await expect(page.getByText("1 retry")).toBeVisible();
     await expect(rows.nth(1)).toContainText("Sending");
 
-    // Discard asks twice.
+    // Discard is held, with what it does, and a press does nothing.
     const discard = rows.nth(2).getByRole("button", { name: "Discard" });
     await press(discard);
-    await press(page.getByRole("button", { name: "Yes, discard" }));
+    await expect(rows).toHaveCount(4);
+    await expect(page.getByRole("button", { name: "Yes, discard" }))
+      .toHaveCount(0);
+    await expect(rows.nth(2)).toContainText(
+      "Deletes the unsent change from this device.",
+    );
+    await discard.focus();
+    await page.keyboard.down("Enter");
     await expect(rows).toHaveCount(3);
+    await page.keyboard.up("Enter");
     await expect(dialog).not.toContainText("Reaction");
   });
 
@@ -352,27 +360,31 @@ test.describe("Composer", () => {
     await expect(page.getByText("1 message sent")).toBeVisible();
   });
 
-  test("the soft block asks first and the override goes out with the message", async ({ page }) => {
+  test("the soft block is held through and the override goes out with the message", async ({ page }) => {
     await open(page, "feed-composer--soft-block");
     await expect(
       page.getByText(
         "The Curse of the Zipped Lip is active. Seekers may not speak.",
       ),
     ).toBeVisible();
-    await press(page.getByRole("button", { name: "Send message" }));
+    // The plain send is off, and Enter does not send through it.
+    await expect(page.getByRole("button", { name: "Send message" }))
+      .toHaveAttribute("aria-disabled", "true");
+    const field = page.getByRole("textbox", {
+      name: rx("Message to Everyone"),
+    });
+    await field.press("Enter");
     await expect(page.getByText("1 message sent")).toHaveCount(0);
-    await expect(page.getByRole("alert").filter({ hasText: "Send it anyway?" }))
-      .toBeVisible();
-    // The text is kept while it asks.
-    await expect(page.getByRole("textbox", { name: rx("Message to Everyone") }))
-      .toHaveValue("On my way");
-
-    await press(page.getByRole("button", { name: "Cancel" }));
-    await expect(page.getByRole("alert").filter({ hasText: "Send it anyway?" }))
-      .toHaveCount(0);
-    await press(page.getByRole("button", { name: "Send message" }));
-    await press(page.getByRole("button", { name: "Send anyway" }));
+    // A press of "Send anyway" is no hold. The text is kept.
+    const anyway = page.getByRole("button", { name: "Send anyway" });
+    await press(anyway);
+    await expect(page.getByText("1 message sent")).toHaveCount(0);
+    await expect(field).toHaveValue("On my way");
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    await anyway.focus();
+    await page.keyboard.down("Enter");
     await expect(page.getByText("1 message sent")).toBeVisible();
+    await page.keyboard.up("Enter");
     await expect(page.getByText("1 sent anyway")).toBeVisible();
   });
 

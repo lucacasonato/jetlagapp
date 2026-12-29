@@ -159,7 +159,8 @@ test.describe("RestPeriodScreen without a next day", () => {
       rest.getByText("No next game day is scheduled. The host starts it."),
     ).toBeVisible();
     await expect(rest.getByRole("timer", { name: /Starts in/ })).toHaveCount(0);
-    await rest.getByRole("button", { name: "Start game day" }).click();
     await expect(rest.getByText("Start the day now?")).toBeVisible();
+    await expect(rest.getByRole("button", { name: "Start game day" }))
+      .toBeVisible();
   });
 });

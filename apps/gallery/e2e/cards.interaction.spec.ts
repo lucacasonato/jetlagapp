@@ -820,7 +820,6 @@ test.describe("RestPeriodScreen", () => {
   test("the host starts the day after being told what it skips", async ({ page }) => {
     await open(page, "pause-restperiodscreen--host");
     const screen = page.getByRole("dialog", { name: "Day 1 is over" });
-    await screen.getByRole("button", { name: "Start game day" }).click();
     await expect(screen.getByText("Start the day now?")).toBeVisible();
     // What it skips is inside the warning, with the hold below it.
     const warning = screen.getByRole("status").filter({
@@ -829,7 +828,11 @@ test.describe("RestPeriodScreen", () => {
     await expect(warning.getByText("A team has not confirmed.")).toBeVisible();
     await expect(warning.getByText("The scheduled start is later."))
       .toBeVisible();
-    await screen.getByRole("button", { name: "Start game day" }).last().focus();
+    const start = screen.getByRole("button", { name: "Start game day" });
+    // A press is not a hold: nothing starts without holding.
+    await start.focus();
+    await page.keyboard.press("Enter");
+    await expect(readout(page, "rest")).toHaveText(rx("false|0|0"));
     await page.keyboard.down("Enter");
     await expect(readout(page, "rest")).toHaveText(rx("false|1|0"));
     await page.keyboard.up("Enter");

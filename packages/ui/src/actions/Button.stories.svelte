@@ -1,7 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
   import { fixtureMessages } from "@jetlag/fixtures/messages";
-  import { controlMessages } from "@jetlag/fixtures/controls-messages";
   import Counted from "../harness/Counted.svelte";
   import Inline from "../foundations/Inline.svelte";
   import Stack from "../foundations/Stack.svelte";
@@ -66,22 +65,6 @@
         <Button fullWidth label={fixtureMessages.action.long} onPress={() => {}} />
       </Stack>
     </Stack>
-  {/snippet}
-</Story>
-
-<!-- Two-step: the first press shows Cancel and Confirm. Hold: see HoldToConfirm. -->
-<Story name="Two step">
-  {#snippet template()}
-    <Counted>
-      {#snippet children(press)}
-        <Button
-          variant="destructive"
-          confirm="twoStep"
-          label={controlMessages.action.discard}
-          onPress={press}
-        />
-      {/snippet}
-    </Counted>
   {/snippet}
 </Story>
 

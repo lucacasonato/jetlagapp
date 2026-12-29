@@ -172,7 +172,6 @@ test.describe("game days", () => {
         name: /start game day/i,
       }),
     ).toHaveCount(0);
-    await rest(host).getByRole("button", { name: /start game day/i }).click();
     // It says who has not confirmed and that it is early.
     const skips = rest(host).locator("ul.skips li");
     await expect(skips).toHaveCount(3);

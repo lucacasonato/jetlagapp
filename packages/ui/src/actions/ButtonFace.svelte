@@ -1,6 +1,6 @@
 <!--
   The look of a button, with no confirmation logic (04 §5.2, §3.3). Button,
-  HoldToConfirm and the two-step pair are built on it. Use Button, not this.
+  HoldToConfirm is built on it. Use Button, not this.
 
   Press feedback, focus and the disabled-with-reason pattern come from
   Pressable. The variants map per look: primary is filled everywhere;

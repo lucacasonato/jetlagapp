@@ -461,6 +461,15 @@ export async function holdConfirm(wrapper: Locator): Promise<void> {
   await page.keyboard.up("Enter");
 }
 
+/** The hider holds "Send: {answer}" on the open question page. */
+export async function holdSendAnswer(page: Page): Promise<void> {
+  await holdConfirm(
+    page.locator(".hold").filter({
+      has: page.getByRole("button", { name: /^send: /i }),
+    }),
+  );
+}
+
 /** Everything the page keeps on this device: IndexedDB, local and session storage. */
 export async function storedText(page: Page): Promise<string> {
   return await page.evaluate(async () => {

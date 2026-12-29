@@ -7,9 +7,9 @@
     given; typing or attaching turns it into the send button.
   - Attach opens a small menu for the camera, the library and a location.
   - `replyTo` shows what is being answered, with a way to drop it.
-  - `softBlock` (the Zipped Lip) does not stop the person: pressing send asks
-    first, with the reason and "Send anyway", and the override goes out with
-    the message. The text is kept meanwhile.
+  - `softBlock` (the Zipped Lip) does not stop the person: the reason shows
+    above the field with "Send anyway", a hold (a slide on phones), in place
+    of the send button. The override goes out with the message.
   - `offline`: sending is still on. The line under the field says the message
     goes out when the connection is back, and it lands in the outbox.
   - `disabled` (a spectator, a read-only channel) keeps the field readable and
@@ -18,8 +18,9 @@
   On a touch device Enter makes a new line and the send button sends.
 -->
 <script lang="ts">
-  import IconButton from "../actions/IconButton.svelte";
   import Button from "../actions/Button.svelte";
+  import IconButton from "../actions/IconButton.svelte";
+  import HoldToConfirm from "../actions/HoldToConfirm.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
@@ -116,7 +117,6 @@
   let attachOpen = $state(false);
   let library = $state<HTMLInputElement>();
   let camera = $state<HTMLInputElement>();
-  let asking = $state(false);
   let recording = $state(false);
 
   const accept = $derived(attachKinds.map((kind) => `${kind}/*`).join(","));
@@ -131,26 +131,17 @@
     disabled ? "disabled" : sending ? "sending" : recording ? "recording" : attachments.length > 0 ? "attaching" : hasText ? "typing" : "idle",
   );
 
-  // A soft block is asked about again for every message.
-  $effect(() => {
-    if (softBlock === undefined) asking = false;
-  });
-
-  function send(): void {
+  function send(override = false): void {
     if (!canSend) return;
-    if (softBlock !== undefined && !asking) {
-      asking = true;
-      return;
-    }
-    onSend({ override: softBlock !== undefined });
-    asking = false;
+    onSend({ override });
   }
 
   function keydown(event: KeyboardEvent): void {
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
     if (matchMedia("(pointer: coarse)").matches) return;
     event.preventDefault();
-    send();
+    // A soft block is held through, not typed through.
+    if (softBlock === undefined) send();
   }
 
   const entries: readonly MenuEntry[] = $derived([
@@ -227,18 +218,18 @@
   {/if}
 
   {#if softBlock !== undefined}
-    <div class="notice" data-tone="warning" data-asking={asking || undefined} role={asking ? "alert" : "status"}>
+    <div class="notice" data-tone="warning" role="status">
       <Icon name="ui.warning" size="sm" />
       <span class="notice-text">
         <Text msg={softBlock.reason} role="footnote" tone="inherit" />
-        {#if asking}
-          <Text msg={{ key: "feed.composer.softBlockAsk" }} role="footnote" tone="inherit" />
-        {/if}
       </span>
-      {#if asking}
-        <Button label={{ key: "feed.composer.sendAnyway" }} variant="secondary" onPress={send} />
-        <Button label={{ key: "common.action.cancel" }} variant="ghost" onPress={() => (asking = false)} />
-      {/if}
+      <HoldToConfirm
+        label={{ key: "feed.composer.sendAnyway" }}
+        variant="secondary"
+        disabled={!canSend}
+        consequence={{ key: "feed.composer.softBlockAsk" }}
+        onConfirm={() => send(true)}
+      />
     </div>
   {/if}
 
@@ -297,9 +288,10 @@
         icon="feed.send"
         variant="filled"
         label={{ key: "feed.composer.send" }}
-        disabled={!canSend}
+        disabled={!canSend || softBlock !== undefined}
+        disabledReason={softBlock === undefined ? undefined : { key: "feed.composer.softBlockAsk" }}
         loading={sending}
-        onPress={send}
+        onPress={() => send()}
       />
     {/if}
   </div>
