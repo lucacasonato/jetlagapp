@@ -12,6 +12,7 @@
   import Text from "../foundations/Text.svelte";
   import MediaViewer from "../media/MediaViewer.svelte";
   import type { MediaItem } from "../media/media.ts";
+  import { thumbRect } from "../media/origin.ts";
   import { storyAuthors, storyDays, storyDaysNow, storyFeed, storyOlder } from "../storydata-feed.ts";
   import { storyClockStart } from "../storydata-game.ts";
   import ClockStage from "../time/ClockStage.svelte";
@@ -107,13 +108,18 @@
     onOpenMedia: (id, index) => {
       const item = items.find((candidate) => candidate.id === id);
       if (item?.type !== "message" || item.content.kind !== "media") return;
-      viewerItems = item.content.items.map((thumb) => ({
+      // The viewer pages through every picture of the conversation, in feed order.
+      const all = items.flatMap((candidate) =>
+        candidate.type === "message" && candidate.content.kind === "media" ? candidate.content.items : []
+      );
+      const opened = item.content.items[index];
+      viewerItems = all.map((thumb) => ({
         id: thumb.id,
         kind: thumb.kind,
         src: thumb.src ?? "",
         alt: thumb.alt,
       }));
-      viewerIndex = index;
+      viewerIndex = Math.max(0, all.findIndex((thumb) => thumb.id === opened?.id));
       viewer = true;
     },
     onOpenLocation: () => (located = true),
@@ -140,7 +146,12 @@
     <Text msg={feedReadout.loaded(pages)} role="footnote" tone="secondary" />
     {#if located}<Text msg={feedMessages.openedLocation} role="footnote" tone="secondary" />{/if}
   </Stack>
-  <MediaViewer bind:open={viewer} items={viewerItems} bind:index={viewerIndex} />
+  <MediaViewer
+    bind:open={viewer}
+    items={viewerItems}
+    bind:index={viewerIndex}
+    origin={(item) => thumbRect(item.id)}
+  />
 </ClockStage>
 
 <style>

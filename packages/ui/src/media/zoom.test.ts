@@ -32,6 +32,32 @@ test("zooming out to fit recentres the picture", () => {
   expect(back).toEqual(FIT);
 });
 
+// A stage that fills the screen, and a wide picture that fits between the bars.
+const screen = { width: 390, height: 844 };
+const wide = { width: 390, height: 260 };
+
+test("a picture smaller than the screen does not pan on the axis it does not fill", () => {
+  // At 2x the picture is 780 wide (over 390) and 520 tall (under 844).
+  const view = clampView({ scale: 2, x: 999, y: 999 }, screen, wide);
+  expect(view).toEqual({ scale: 2, x: 195, y: 0 });
+});
+
+test("zoomed far enough it fills the screen edge to edge and pans on both axes", () => {
+  // At 4x the picture is 1560 by 1040: it overflows the screen both ways.
+  const view = clampView({ scale: 4, x: -999, y: -999 }, screen, wide);
+  expect(view).toEqual({ scale: 4, x: -585, y: -98 });
+});
+
+test("at fit a picture that is smaller than the screen has nothing to pan", () => {
+  expect(pan(FIT, 50, 50, screen, wide)).toEqual(FIT);
+});
+
+test("without a content size the stage is the picture", () => {
+  expect(clampView({ scale: 2, x: 999, y: 0 }, stage)).toEqual(
+    clampView({ scale: 2, x: 999, y: 0 }, stage, stage),
+  );
+});
+
 test("the buttons double and halve", () => {
   expect(stepScale({ scale: 1, x: 0, y: 0 }, "in")).toBe(2);
   expect(stepScale({ scale: 4, x: 0, y: 0 }, "out")).toBe(2);

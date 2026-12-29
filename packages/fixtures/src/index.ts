@@ -6,6 +6,8 @@
 // from @jetlag/time first.
 export { FixtureRng } from "./seed.ts";
 export {
+  type FixturePhotos,
+  fixturePhotos,
   type FixturePictures,
   fixturePictures,
   fixtureStaticMap,

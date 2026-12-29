@@ -42,6 +42,7 @@ import {
   awayFor,
   CATCH_UP_AFTER,
   catchUpOf,
+  type ChannelFile,
   channelsOf,
   type ChatLog,
   feedItemsOf,
@@ -49,6 +50,7 @@ import {
   isMarkerRecord,
   isSoftBlock,
   lastMessageOf,
+  mediaOfChannel,
   messageIdOf,
   nameOrUnknown,
   type OfflineWindow,
@@ -163,7 +165,8 @@ export class FeedController {
   #redacting: { id: string; before: readonly RedactMark[] } | undefined;
   #heldCount = 0;
   readonly #fallbackReminder = memoryReminder();
-  #viewer: { id: string; index: number } | undefined;
+  /** The message the media viewer was opened from, and the file it shows. */
+  #viewer: { id: string; file: string | undefined } | undefined;
   #notice: TextContent | undefined;
   #failure: string | undefined;
   #restore: { n: number; channel: string; text: string } | undefined;
@@ -883,14 +886,46 @@ export class FeedController {
   // -- media viewer, places --------------------------------------------------
 
   openMedia(id: string, index: number): void {
-    this.#viewer = { id, index };
+    const file = this.#itemsOf(id)[index]?.mediaId;
+    this.#viewer = { id, file };
     this.#recompute();
-    // The files themselves load now: the bubble's picture is what shows
-    // meanwhile. A picture comes as its largest size, a video as its file.
-    for (const item of this.#itemsOf(id)) {
-      if (item.kind === "video") void this.#o.media.fetchDownload(item.mediaId);
-      else this.#o.media.large(item.mediaId);
+    this.#fetchAround(file);
+  }
+
+  /** The viewer moved to the file at `index` of the conversation's media. */
+  pageMedia(index: number): void {
+    if (this.#viewer === undefined) return;
+    const file = this.#channelMedia()[index]?.mediaId;
+    if (file === undefined) return;
+    this.#viewer = { ...this.#viewer, file };
+    this.#recompute();
+    this.#fetchAround(file);
+  }
+
+  /**
+   * The files load as the viewer comes to them: the one it shows and the
+   * neighbours a swipe lands on next, through the media service, so they go
+   * to and come from its cache. A picture comes as its largest size, a video
+   * as its file. The bubble's picture is what shows meanwhile.
+   */
+  #fetchAround(file: string | undefined): void {
+    const media = this.#channelMedia();
+    const at = media.findIndex((m) => m.mediaId === file);
+    if (at < 0) return;
+    for (const m of media.slice(Math.max(0, at - 1), at + 2)) {
+      if (m.kind === "video") void this.#o.media.fetchDownload(m.mediaId);
+      else this.#o.media.large(m.mediaId);
     }
+  }
+
+  /** Every file of the channel the viewer is in, in feed order. */
+  #channelMedia(): ChannelFile[] {
+    const game = this.#game();
+    if (game === undefined || this.#log === undefined) return [];
+    return mediaOfChannel(
+      shownMessages(this.#log, game.records, game.facts.viewer),
+      this.#channel,
+    );
   }
 
   closeMedia(): void {
@@ -1312,11 +1347,17 @@ export class FeedController {
     if (this.#viewer === undefined) return undefined;
     const message = messages.find((m) => m.id === this.#viewer!.id);
     if (message?.body.kind !== "media") return undefined;
-    const author = userText(people.get(message.author)?.name ?? "?");
-    const items: MediaItem[] = message.body.items.map((item) => {
-      // A picture: the largest size, over the bubble's own picture until it
-      // has loaded. A video plays its file, with the preview as its poster.
-      const large = item.kind === "image"
+    // Every file of the conversation, in feed order, not just this message's.
+    const media = mediaOfChannel(messages, message.channel);
+    const index = media.findIndex((m) => m.mediaId === this.#viewer!.file);
+    if (index < 0) return undefined;
+    const items: MediaItem[] = media.map((item, at) => {
+      const author = userText(people.get(item.author)?.name ?? "?");
+      // A picture the viewer is on or a swipe away: the largest size, over the
+      // bubble's own picture until it has loaded. Further ones keep to the
+      // bubble's, so paging through a long chat does not load all of it. A
+      // video plays its file, with the preview as its poster.
+      const large = item.kind === "image" && Math.abs(at - index) <= 1
         ? this.#o.media.large(item.mediaId)
         : undefined;
       const still = this.#o.media.picture(item.mediaId, BUBBLE_WIDTH);
@@ -1345,7 +1386,7 @@ export class FeedController {
         withheld: shown === undefined,
       };
     });
-    return { items, index: this.#viewer.index };
+    return { items, index };
   }
 
   /** The rich cards of the Everyone feed: the questions of every run. */

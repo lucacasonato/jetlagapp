@@ -56,7 +56,7 @@
   <div class="media">
     <ul class="grid" data-count={shown.length} style:--ratio={ratio}>
       {#each shown as thumb, i (thumb.id)}
-        <li class="cell">
+        <li class="cell" data-media-thumb={thumb.id}>
           {#snippet face()}
             {#if thumb.src !== undefined || thumb.placeholder !== undefined}
               <span class="picture">

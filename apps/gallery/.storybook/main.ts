@@ -9,6 +9,10 @@ const config: StorybookConfig = {
     "../src/**/*.stories.svelte",
   ],
   addons: ["@storybook/addon-a11y"],
+  // Real photographs for the media viewer's stories, at `/photos`.
+  staticDirs: [
+    { from: "../../../packages/fixtures/photos", to: "/photos" },
+  ],
   core: { disableTelemetry: true },
 };
 
