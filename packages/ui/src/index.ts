@@ -392,6 +392,7 @@ export {
   GhostTrail,
   setGhostSource,
 } from "./nav/ghosts.ts";
+export { nativeStack, setNativeStack } from "./nav/native-stack.ts";
 export {
   backCancel,
   backCommit,
@@ -403,6 +404,7 @@ export {
   type PredictiveTarget,
   registerBackHandler,
   registerPredictiveTarget,
+  subscribeBackWanted,
 } from "./nav/back.ts";
 export { type NativeTabModel, toNativeTabs } from "./nav/native-tabs.ts";
 export { watchKeyboardInset } from "./nav/keyboard.ts";

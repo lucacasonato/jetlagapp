@@ -25,6 +25,8 @@ import { createNativeMediaModule } from "./media.ts";
 import type { NativeMediaPlugin } from "./media.ts";
 import { createNativeNavModule } from "./nav.ts";
 import type { NativeNavPlugin } from "./nav.ts";
+import { createNativeNavStackModule } from "./navstack.ts";
+import type { NativeNavStackPlugin } from "./navstack.ts";
 import { createNativePacksModule } from "./packs.ts";
 import type { NativePacksPlugin } from "./packs.ts";
 import { createNativeSecureStoreModule } from "./secure-store.ts";
@@ -43,6 +45,7 @@ export interface NativeBridgePlugin
     NativePacksPlugin,
     NativeCourierPlugin,
     NativeNavPlugin,
+    NativeNavStackPlugin,
     NativeUiPlugin,
     NativeAuthPlugin,
     NativeDiagnosticsPlugin,
@@ -77,6 +80,7 @@ export async function createNativeBridge(
     createNativePacksModule(options.plugin, advertised),
     createNativeCourierModule(options.plugin, advertised),
     createNativeNavModule(options.plugin, advertised),
+    createNativeNavStackModule(options.plugin, advertised),
     createNativeUiModule(options.plugin, advertised),
     createNativeDiagnosticsModule(options.plugin, advertised),
     createNativeAuthModule(options.plugin, advertised),

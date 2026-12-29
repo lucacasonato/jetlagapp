@@ -12,6 +12,8 @@ import WebKit
 /// its bar at the top on iPad, and the page needs it at the bottom.
 final class NavChromeViewController: UIViewController, UITabBarDelegate {
     let content = JetlagViewController()
+    /// The native stack the web view moves through, when it is switched on.
+    private(set) var stack: NativeStackController?
     private let tabBar = UITabBar()
 
     /// Sends a tab event to the web layer. Set by `JetlagBridgePlugin`.
@@ -33,11 +35,19 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
         super.viewDidLoad()
         view.backgroundColor = .appBackground
         content.chrome = self
-        addChild(content)
-        content.view.frame = view.bounds
-        content.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(content.view)
-        content.didMove(toParent: self)
+        // The web view inside a native navigation stack (NativeStack.swift).
+        let host: UIViewController = NativeStackSettings.enabled ? NativeStackController(content: content) : content
+        stack = host as? NativeStackController
+        stack?.onPopEnded = { [weak self] in
+            guard let self, let pending = self.deferredKeyboard else { return }
+            self.deferredKeyboard = nil
+            self.keyboardWillChange(pending)
+        }
+        addChild(host)
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(host.view)
+        host.didMove(toParent: self)
 
         tabBar.delegate = self
         tabBar.translatesAutoresizingMaskIntoConstraints = false
@@ -155,17 +165,40 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
     private var effectiveInset: CGFloat { keyboardCovering ? 0 : barInset }
 
     /// Tells the page the inset, and remembers it for the next page load.
-    private func publishInset(duration: TimeInterval) {
+    private func publishInset(duration: TimeInterval, easing: String = "ease-in-out") {
         guard configured else { return }
         let inset = effectiveInset
         guard inset != lastPublishedInset else { return }
         lastPublishedInset = inset
         content.insetStore.remember(inset)
-        let script = NavInset.script(inset: inset, duration: duration, dispatch: true)
+        let script = NavInset.script(inset: inset, duration: duration, easing: easing, dispatch: true)
         content.webView?.evaluateJavaScript(script, completionHandler: nil)
     }
 
+    /// The keyboard's animation curve as CSS. It is curve 7 (the keyboard's
+    /// own), which has no public parameters; others map to their CSS names.
+    private static func easing(of note: Notification) -> String {
+        let raw = (note.userInfo?[UIResponder.keyboardAnimationCurveUserInfoKey] as? NSNumber)?.intValue ?? 7
+        switch UIView.AnimationCurve(rawValue: raw) {
+        case .easeInOut: return "ease-in-out"
+        case .easeIn: return "ease-in"
+        case .easeOut: return "ease-out"
+        case .linear: return "linear"
+        default: return KeyboardInset.keyboardEasing
+        }
+    }
+
+    /// A keyboard change that arrived while a pop was running.
+    private var deferredKeyboard: Notification?
+
     @objc private func keyboardWillChange(_ note: Notification) {
+        // During a native pop the keyboard leaves with the screen: the page
+        // keeps its layout until the pop is over, then takes the last change.
+        // A cancelled swipe brings the keyboard back, so the page never moves.
+        if let stack, stack.popping {
+            deferredKeyboard = note
+            return
+        }
         guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         let frame = view.convert(end, from: nil)
         let hiding = note.name == UIResponder.keyboardWillHideNotification
@@ -175,13 +208,25 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
         // How far the keyboard reaches up into the page from its bottom edge.
         let inset = hiding || frame.height == 0 ? 0 : max(0, view.bounds.maxY - frame.minY).rounded()
         if inset != keyboardInset {
+            // A keyboard that opens: the page takes its height at once, so
+            // actions pinned above it are never behind it while it rises (a
+            // message to the page arrives a frame or two late). Any other
+            // change follows the keyboard with its duration and curve: one
+            // that closes, and one that grows while open. The AutoFill bar
+            // ("Passwords") comes in a second change a few frames after the
+            // first; snapped too, it moved pinned actions twice.
+            let opening = keyboardInset == 0 && inset > 0
             keyboardInset = inset
-            let script = KeyboardInset.script(inset: inset, duration: duration, dispatch: true)
+            let script = KeyboardInset.script(
+                inset: inset, duration: opening ? 0 : duration, easing: Self.easing(of: note), dispatch: true)
             content.webView?.evaluateJavaScript(script, completionHandler: nil)
         }
         guard covering != keyboardCovering else { return }
         keyboardCovering = covering
-        publishInset(duration: duration)
+        // The tab bar's room goes with the keyboard in the same step: at once
+        // as it opens (else the page's bottom rises by the keyboard and the
+        // bar, then drops back), with its curve as it closes.
+        publishInset(duration: covering ? 0 : duration, easing: Self.easing(of: note))
     }
 }
 
@@ -195,6 +240,7 @@ enum NavIcons {
         "nav.chat": "bubble.left.and.bubble.right",
         "nav.me": "person.crop.circle",
         "ui.locationPin": "mappin.and.ellipse",
+        "feed.retry": "arrow.clockwise",
     ]
 
     static func image(for icon: String) -> UIImage? {

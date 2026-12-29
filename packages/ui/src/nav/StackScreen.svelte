@@ -48,6 +48,7 @@
   } from "./back.ts";
   import { currentGhost, markPopArrival, takePopArrival } from "./ghosts.ts";
   import { prefersReducedMotion } from "./motion.ts";
+  import { nativeStack } from "./native-stack.ts";
   import { getStackHostContext } from "./stack-context.ts";
   import {
     alongDirection,
@@ -109,10 +110,16 @@
     leading,
     trailing = [],
     largeTitle = false,
-    bar = true,
+    bar: wantsBar = true,
     animateEnter = true,
     children,
   }: Props = $props();
+
+  // The shell's native stack draws the bar and the transitions. A large
+  // title stays in the page: it collapses as the body scrolls, which the
+  // native one cannot follow.
+  const native = nativeStack();
+  const bar = $derived(wantsBar && (!native || largeTitle));
 
   const theme = getThemeContext();
   const uid = $props.id();
@@ -121,7 +128,7 @@
   // The screen that an animated pop returns to is already in place as a
   // ghost: it does not enter again.
   // svelte-ignore state_referenced_locally
-  const enters = animateEnter && !takePopArrival();
+  const enters = animateEnter && !native && !takePopArrival();
 
   let root = $state<HTMLElement>();
   let body = $state<HTMLElement>();
@@ -131,7 +138,8 @@
 
   const dir = $derived<1 | -1>(theme.dir === "rtl" ? -1 : 1);
   const swipeable = $derived(
-    theme.look === "ios" && presentation === "push" && onBack !== undefined,
+    !native && theme.look === "ios" && presentation === "push" &&
+      onBack !== undefined,
   );
 
   // Swipe state: the offset along the reading direction, in pixels.
@@ -256,7 +264,14 @@
 
   onMount(() => {
     if (onBack === undefined) return;
-    const stopHandler = registerBackHandler(ownBack);
+    // In the native stack a plain pop is the shell's: only a question
+    // ("leave this form?") makes the screen want back, which stops the swipe.
+    const stopHandler = native
+      ? registerBackHandler(
+        ownBack,
+        () => backBehaviour === "confirm" && confirm !== undefined,
+      )
+      : registerBackHandler(ownBack);
     const stopTarget = registerPredictiveTarget({
       progress(p, edge) {
         if (prefersReducedMotion(theme)) return;
@@ -536,7 +551,10 @@
        and a focused field scrolls into view above it, inside this body. */
     padding-block-end: var(--wp-keyboard-inset, 0px);
     scroll-padding-block-end: var(--wp-keyboard-inset, 0px);
-    transition: padding-block-end var(--wp-keyboard-duration, 0s) ease-out;
+    /* The iOS shell sets the keyboard's own duration and curve: no easing of
+       its own on top. */
+    transition: padding-block-end var(--wp-keyboard-duration, 0s)
+      var(--wp-keyboard-easing, ease-out);
   }
 
   /* The keyboard covers the home indicator. */

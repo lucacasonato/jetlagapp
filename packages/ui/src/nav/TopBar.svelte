@@ -71,6 +71,7 @@
   data-look={theme.look}
   data-large={large || undefined}
   data-collapsed={(large && collapsed) || undefined}
+  data-bare={(onBack === undefined && leading === undefined && trailing.length === 0) || undefined}
 >
   <div class="row">
     <div class="lead">
@@ -199,6 +200,25 @@
 
   .top[data-collapsed] {
     border-block-end: 1px solid var(--wp-sys-border-subtle);
+  }
+
+  /* iOS, a large title with nothing beside it (a tab's root): the empty row
+     above it only holds the title once it has collapsed. Until then the
+     title sits just under the status bar. */
+  .top[data-look="ios"][data-large][data-bare] .row {
+    max-block-size: var(--wp-size-target-min);
+    overflow: hidden;
+    transition: min-block-size var(--wp-motion-duration-base) var(--wp-motion-easing-standard),
+      max-block-size var(--wp-motion-duration-base) var(--wp-motion-easing-standard);
+  }
+
+  .top[data-look="ios"][data-large][data-bare]:not([data-collapsed]) .row {
+    min-block-size: 0;
+    max-block-size: 0;
+  }
+
+  .top[data-look="ios"][data-large][data-bare]:not([data-collapsed]) .large-inner {
+    padding-block-start: var(--wp-space-200);
   }
 
   /* iOS: blurred material, a centred inline title. */

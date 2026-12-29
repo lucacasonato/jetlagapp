@@ -54,8 +54,8 @@ jobs:
     name: iOS XCUITests (simulator)
     runs-on: macos-26
     # About 20 minutes when it runs: dependencies 2, the Debug build 10 to 12
-    # (SwiftPM cached), the tests 5 (build of the test target, boot, seven
-    # tests of about 12 seconds each).
+    # (SwiftPM cached), the simulator's boot up to 4, the warm-up 1, the tests
+    # 5 (build of the test target, seven tests of about 12 seconds each).
     timeout-minutes: 40
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
@@ -84,12 +84,28 @@ jobs:
           JETLAG_NATIVE_WEB: check
           JETLAG_NAV_CHECK: "1"
         run: pnpm native:build:ios Debug
+      # Picks the simulator and waits until it has booted (its first boot on a
+      # runner migrates data: about 4 minutes). It was part of the XCUITests
+      # step's 12 minutes; the two steps share them now.
+      - name: Boot the simulator
+        id: simulator
+        timeout-minutes: 5
+        run: |
+          id=$(apps/native/scripts/ci-ios-simulator.sh)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      # The first launch on a fresh simulator starts WebKit cold (40 s on a
+      # runner): done once here, so no test's wait includes it.
+      - name: Warm up the simulator
+        timeout-minutes: 5
+        run: |
+          apps/native/scripts/ci-ios-warm-up.sh "${{ steps.simulator.outputs.id }}" \
+            apps/ios/build/Build/Products/Debug-iphonesimulator/App.app
       - name: XCUITests
-        timeout-minutes: 12
+        timeout-minutes: 7
         run: |
           cd apps/ios/App
           xcodebuild test -project App.xcodeproj -scheme AppUITests \
-            -destination "id=$(../../native/scripts/ci-ios-simulator.sh)" \
+            -destination "id=${{ steps.simulator.outputs.id }}" \
             -derivedDataPath ../build -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/AppUITests.xcresult" \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual

@@ -977,6 +977,57 @@ public struct NavSelect: Codable, Sendable, Equatable {
     }
 }
 
+public struct NavStackBarItem: Codable, Sendable, Equatable {
+    public var id: String
+    /// Icon id or SF Symbol.
+    public var icon: String
+    /// The accessibility label.
+    public var label: String
+
+    public init(id: String, icon: String, label: String) {
+        self.id = id
+        self.icon = icon
+        self.label = label
+    }
+}
+
+public struct NavStackBarItemTap: Codable, Sendable, Equatable {
+    public var id: String
+
+    public init(id: String) {
+        self.id = id
+    }
+}
+
+public struct NavStackEntry: Codable, Sendable, Equatable {
+    /// The path, with query.
+    public var route: String
+    public var title: String
+    /// The screen draws its own bar (a large title), or none.
+    public var barHidden: Bool
+    /// Buttons at the end of the bar. `barItem` reports a tap.
+    public var trailing: [NavStackBarItem]
+
+    public init(route: String, title: String, barHidden: Bool, trailing: [NavStackBarItem]) {
+        self.route = route
+        self.title = title
+        self.barHidden = barHidden
+        self.trailing = trailing
+    }
+}
+
+public struct NavStackPop: Codable, Sendable, Equatable {
+    /// The route now on top.
+    public var route: String
+    /// How many screens went away.
+    public var count: Int
+
+    public init(route: String, count: Int) {
+        self.route = route
+        self.count = count
+    }
+}
+
 public struct NetworkChange: Codable, Sendable, Equatable {
     public var online: Bool
     public var connection: NetworkChangeConnection
@@ -1539,6 +1590,7 @@ public enum BridgeProtocol {
         "media.video.v1",
         "nav.back.v1",
         "nav.v1",
+        "navstack.v1",
         "packs.v1",
         "push.events.v1",
         "push.local.v1",
@@ -1601,6 +1653,17 @@ public enum BridgeProtocol {
         "nav.setTabBarHidden": BridgeMethodInfo(capability: "nav.v1", fireAndForget: true),
         "nav.exitApp": BridgeMethodInfo(capability: "nav.back.v1", fireAndForget: true),
         "nav.setBackHandled": BridgeMethodInfo(capability: "nav.back.v1", fireAndForget: true),
+        "navstack.cover": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: false),
+        "navstack.uncover": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: true),
+        "navstack.push": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: false),
+        "navstack.replace": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: false),
+        "navstack.reset": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: false),
+        "navstack.freeze": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: false),
+        "navstack.thaw": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: true),
+        "navstack.capture": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: false),
+        "navstack.pop": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: false),
+        "navstack.update": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: true),
+        "navstack.setBackGuarded": BridgeMethodInfo(capability: "navstack.v1", fireAndForget: true),
         "ui.alert": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
         "ui.actionSheet": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
         "ui.menu": BridgeMethodInfo(capability: "ui.native.v1", fireAndForget: false),
@@ -1636,6 +1699,9 @@ public enum BridgeProtocol {
         "nav.backProgress": "nav.back.v1",
         "nav.backCommit": "nav.back.v1",
         "nav.backCancel": "nav.back.v1",
+        "navstack.didPop": "navstack.v1",
+        "navstack.backRequested": "navstack.v1",
+        "navstack.barItem": "navstack.v1",
         "app.urlOpen": "app.urlOpen.v1",
         "app.stateChange": "app.stateChange.v1",
         "app.memoryWarning": "app.memoryWarning.v1",

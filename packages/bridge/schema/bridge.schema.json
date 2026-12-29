@@ -1633,6 +1633,90 @@
       ],
       "additionalProperties": false
     },
+    "NavStackBarItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string",
+          "description": "Icon id or SF Symbol."
+        },
+        "label": {
+          "type": "string",
+          "description": "The accessibility label."
+        }
+      },
+      "required": [
+        "id",
+        "icon",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "NavStackEntry": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string",
+          "description": "The path, with query."
+        },
+        "title": {
+          "type": "string"
+        },
+        "barHidden": {
+          "type": "boolean",
+          "description": "The screen draws its own bar (a large title), or none."
+        },
+        "trailing": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavStackBarItem"
+          },
+          "description": "Buttons at the end of the bar. `barItem` reports a tap."
+        }
+      },
+      "required": [
+        "route",
+        "title",
+        "barHidden",
+        "trailing"
+      ],
+      "additionalProperties": false
+    },
+    "NavStackPop": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string",
+          "description": "The route now on top."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "How many screens went away."
+        }
+      },
+      "required": [
+        "route",
+        "count"
+      ],
+      "additionalProperties": false
+    },
+    "NavStackBarItemTap": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
     "NativeAction": {
       "type": "object",
       "properties": {
@@ -2474,6 +2558,107 @@
       ],
       "result": null
     },
+    "navstack.cover": {
+      "capability": "navstack.v1",
+      "fireAndForget": false,
+      "params": [],
+      "result": null
+    },
+    "navstack.uncover": {
+      "capability": "navstack.v1",
+      "fireAndForget": true,
+      "params": [],
+      "result": null
+    },
+    "navstack.push": {
+      "capability": "navstack.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "$ref": "#/$defs/NavStackEntry"
+        }
+      ],
+      "result": null
+    },
+    "navstack.replace": {
+      "capability": "navstack.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "$ref": "#/$defs/NavStackEntry"
+        }
+      ],
+      "result": null
+    },
+    "navstack.reset": {
+      "capability": "navstack.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NavStackEntry"
+          }
+        }
+      ],
+      "result": null
+    },
+    "navstack.freeze": {
+      "capability": "navstack.v1",
+      "fireAndForget": false,
+      "params": [],
+      "result": null
+    },
+    "navstack.thaw": {
+      "capability": "navstack.v1",
+      "fireAndForget": true,
+      "params": [],
+      "result": null
+    },
+    "navstack.capture": {
+      "capability": "navstack.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ],
+      "result": null
+    },
+    "navstack.pop": {
+      "capability": "navstack.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      ],
+      "result": null
+    },
+    "navstack.update": {
+      "capability": "navstack.v1",
+      "fireAndForget": true,
+      "params": [
+        {
+          "$ref": "#/$defs/NavStackEntry"
+        }
+      ],
+      "result": null
+    },
+    "navstack.setBackGuarded": {
+      "capability": "navstack.v1",
+      "fireAndForget": true,
+      "params": [
+        {
+          "type": "boolean"
+        }
+      ],
+      "result": null
+    },
     "ui.alert": {
       "capability": "ui.native.v1",
       "fireAndForget": false,
@@ -2755,6 +2940,26 @@
         "type": "object",
         "properties": {},
         "additionalProperties": false
+      }
+    },
+    "navstack.didPop": {
+      "capability": "navstack.v1",
+      "payload": {
+        "$ref": "#/$defs/NavStackPop"
+      }
+    },
+    "navstack.backRequested": {
+      "capability": "navstack.v1",
+      "payload": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    "navstack.barItem": {
+      "capability": "navstack.v1",
+      "payload": {
+        "$ref": "#/$defs/NavStackBarItemTap"
       }
     },
     "app.urlOpen": {

@@ -643,6 +643,53 @@ data class NavSelect(
 )
 
 @Serializable
+data class NavStackBarItem(
+    val id: String,
+    /**
+     * Icon id or SF Symbol.
+     */
+    val icon: String,
+    /**
+     * The accessibility label.
+     */
+    val label: String,
+)
+
+@Serializable
+data class NavStackBarItemTap(
+    val id: String,
+)
+
+@Serializable
+data class NavStackEntry(
+    /**
+     * The path, with query.
+     */
+    val route: String,
+    val title: String,
+    /**
+     * The screen draws its own bar (a large title), or none.
+     */
+    val barHidden: Boolean,
+    /**
+     * Buttons at the end of the bar. `barItem` reports a tap.
+     */
+    val trailing: List<NavStackBarItem>,
+)
+
+@Serializable
+data class NavStackPop(
+    /**
+     * The route now on top.
+     */
+    val route: String,
+    /**
+     * How many screens went away.
+     */
+    val count: Long,
+)
+
+@Serializable
 data class NetworkChange(
     val online: Boolean,
     val connection: NetworkChangeConnection,
@@ -1034,6 +1081,7 @@ object BridgeProtocol {
         "media.video.v1",
         "nav.back.v1",
         "nav.v1",
+        "navstack.v1",
         "packs.v1",
         "push.events.v1",
         "push.local.v1",
@@ -1096,6 +1144,17 @@ object BridgeProtocol {
         "nav.setTabBarHidden" to BridgeMethodInfo("nav.v1", true),
         "nav.exitApp" to BridgeMethodInfo("nav.back.v1", true),
         "nav.setBackHandled" to BridgeMethodInfo("nav.back.v1", true),
+        "navstack.cover" to BridgeMethodInfo("navstack.v1", false),
+        "navstack.uncover" to BridgeMethodInfo("navstack.v1", true),
+        "navstack.push" to BridgeMethodInfo("navstack.v1", false),
+        "navstack.replace" to BridgeMethodInfo("navstack.v1", false),
+        "navstack.reset" to BridgeMethodInfo("navstack.v1", false),
+        "navstack.freeze" to BridgeMethodInfo("navstack.v1", false),
+        "navstack.thaw" to BridgeMethodInfo("navstack.v1", true),
+        "navstack.capture" to BridgeMethodInfo("navstack.v1", false),
+        "navstack.pop" to BridgeMethodInfo("navstack.v1", false),
+        "navstack.update" to BridgeMethodInfo("navstack.v1", true),
+        "navstack.setBackGuarded" to BridgeMethodInfo("navstack.v1", true),
         "ui.alert" to BridgeMethodInfo("ui.native.v1", false),
         "ui.actionSheet" to BridgeMethodInfo("ui.native.v1", false),
         "ui.menu" to BridgeMethodInfo("ui.native.v1", false),
@@ -1131,6 +1190,9 @@ object BridgeProtocol {
         "nav.backProgress" to "nav.back.v1",
         "nav.backCommit" to "nav.back.v1",
         "nav.backCancel" to "nav.back.v1",
+        "navstack.didPop" to "navstack.v1",
+        "navstack.backRequested" to "navstack.v1",
+        "navstack.barItem" to "navstack.v1",
         "app.urlOpen" to "app.urlOpen.v1",
         "app.stateChange" to "app.stateChange.v1",
         "app.memoryWarning" to "app.memoryWarning.v1",
