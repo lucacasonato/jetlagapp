@@ -39,7 +39,7 @@ import { buildDem, findDemSources } from "./dem.ts";
 import { areaVerdicts, attachDecisions } from "./decisions.ts";
 import { checkLayerFile, readFgbHeaderOf } from "./fgb.ts";
 import { aeqdProj, clipRegionOf, expandBbox } from "./geometry.ts";
-import { fetchLandZip } from "./land.ts";
+import { fetchLandZip, landCutKey } from "./land.ts";
 import * as sql from "./sql.ts";
 
 /** What the manifest needs to know about a file of this step. */
@@ -135,8 +135,19 @@ export { DEM_SNAPSHOT_ID };
 
 export interface PhysicalContext {
   inputs: BuildInputs;
-  /** The whole Geofabrik extract. */
+  /**
+   * The OSM extract: the whole Geofabrik extract, or a cut of it to the coast
+   * frame (`expandBbox(bbox, COAST_FRAME_M)`) that keeps multipolygons whole.
+   */
   source: string;
+  /**
+   * A cut of `source` to a box that contains the border plus
+   * `STREET_BUFFER_M`, for the borders and streets. Missing: they are cut
+   * from the frame.
+   */
+  near?: string;
+  /** Build the DEM while the vector layers are built (`BuildDeps.parallelLayers`). */
+  parallel?: boolean;
   /** `YYYY-MM-DD` of that extract. */
   extractDate: string;
   work: string;
@@ -148,13 +159,18 @@ export interface PhysicalContext {
   /**
    * Division polygons of game level 1 and 2, cut to the border plus a margin
    * (GeoJSON sequence), for the division borders. Missing: no such level.
+   * A promise when the feature step runs alongside.
    */
-  adminBorderSources?: Partial<Record<1 | 2, string>>;
+  adminBorderSources?:
+    | Partial<Record<1 | 2, string>>
+    | Promise<Partial<Record<1 | 2, string>>>;
   /**
    * Division polygons of each game level (GeoJSON sequence), for the land
    * coverage. Missing: the level has no coverage.
    */
-  adminCoverageSources?: Partial<Record<1 | 2 | 3 | 4, string>>;
+  adminCoverageSources?:
+    | Partial<Record<1 | 2 | 3 | 4, string>>
+    | Promise<Partial<Record<1 | 2 | 3 | 4, string>>>;
   /** Reports progress as a code and a count. */
   progress: (code: string, count?: number) => void;
 }
@@ -295,20 +311,52 @@ export async function buildPhysicalLayers(
     return (JSON.parse(out) as { n: number }[])[0]?.n ?? 0;
   };
 
+  // The DEM needs nothing of the vector layers: with the memory for it, it
+  // runs while they are built (`parallel`). Its progress is reported after
+  // theirs either way, in the order of a sequential build.
+  const demProgress: [string, number][] = [];
+  const buildDemFile = async () => {
+    const sources = await findDemSources(
+      ctx.config.demBase,
+      bbox,
+      ctx.fetchFn,
+    );
+    demProgress.push(["layers.dem_sources", sources.length]);
+    const dem = await buildDem({
+      bbox,
+      sources,
+      tools,
+      scratchDir: dir,
+      onZoom: (z, tiles) => demProgress.push([`layers.dem_z${z}`, tiles]),
+    });
+    const demPath = `${dir}/dem.pmtiles`;
+    await Deno.writeFile(demPath, dem.archive);
+    return { dem, demPath, described: await describe(demPath) };
+  };
+  const demTask = ctx.parallel ? buildDemFile() : null;
+  // Awaited below; this only keeps a failure from being unhandled meanwhile.
+  demTask?.catch(() => {});
+
   // 1. Land polygons for the frame.
   const landZip = `${dir}/land.zip`;
   const landCut = `${dir}/land.fgb`;
   progress("layers.land");
-  await fetchLandZip({
-    store: ctx.store,
-    settings: ctx.config,
-    extractDate: ctx.extractDate,
-    path: landZip,
-    now: ctx.now,
-    fetchFn: ctx.fetchFn,
-  });
-  await tools.cutLand(landZip, landCut, frame);
-  await Deno.remove(landZip);
+  // The cut is cached next to the month's zip: a rebuild of the same map
+  // does not fetch the whole zip (about 900 MB) again.
+  const cutKey = landCutKey(ctx.extractDate, frame);
+  if (!await ctx.store.downloadTo(cutKey, landCut)) {
+    await fetchLandZip({
+      store: ctx.store,
+      settings: ctx.config,
+      extractDate: ctx.extractDate,
+      path: landZip,
+      now: ctx.now,
+      fetchFn: ctx.fetchFn,
+    });
+    await tools.cutLand(landZip, landCut, frame);
+    await Deno.remove(landZip);
+    await ctx.store.putFile(cutKey, landCut, "application/octet-stream");
+  }
 
   // 2. OSM objects. Water comes from an extract of the frame that keeps
   //    multipolygon relations whole; borders and streets from a smaller one.
@@ -317,7 +365,7 @@ export async function buildPhysicalLayers(
   const nearPbf = `${dir}/near.osm.pbf`;
   await tools.extract(ctx.source, framePbf, frame, "smart");
   await tools.extract(
-    framePbf,
+    ctx.near ?? framePbf,
     nearPbf,
     expandBbox(bbox, STREET_BUFFER_M),
     "complete_ways",
@@ -373,8 +421,10 @@ export async function buildPhysicalLayers(
   const entries = [...LAYER_ENTRIES];
   const after = entries.findIndex((e) => e.id === "layer:international_border");
   const borderEntries: LayerEntry[] = [];
+  // The feature step may still be running: wait for its divisions only now.
+  const adminBorderSources = await ctx.adminBorderSources;
   for (const level of [1, 2] as const) {
-    const file = ctx.adminBorderSources?.[level];
+    const file = adminBorderSources?.[level];
     if (file !== undefined) borderEntries.push(adminBorderEntry(level, file));
     else {
       absent.push({
@@ -430,7 +480,7 @@ export async function buildPhysicalLayers(
     tools,
     database,
     params,
-    ctx.adminCoverageSources ?? {},
+    await ctx.adminCoverageSources ?? {},
   );
   const review = await readReview(tools, database);
   const orphans = attachDecisions(review, inputs.curation?.decisions ?? []);
@@ -438,25 +488,16 @@ export async function buildPhysicalLayers(
   progress("layers.review.body_of_water", review.bodyOfWater.length);
   await Deno.remove(database).catch(() => {});
 
-  // 4. The DEM.
-  const sources = await findDemSources(ctx.config.demBase, bbox, ctx.fetchFn);
-  progress("layers.dem_sources", sources.length);
-  const dem = await buildDem({
-    bbox,
-    sources,
-    tools,
-    scratchDir: dir,
-    onZoom: (z, tiles) => progress(`layers.dem_z${z}`, tiles),
-  });
-  const demPath = `${dir}/dem.pmtiles`;
-  await Deno.writeFile(demPath, dem.archive);
+  // 4. The DEM, started at the beginning when in parallel.
+  const { dem, demPath, described } = await (demTask ?? buildDemFile());
+  for (const [code, count] of demProgress) progress(code, count);
   artifacts.push({
     id: "dem",
     role: { role: "dem" },
     ext: "pmtiles",
     contentType: "application/octet-stream",
     path: demPath,
-    ...await describe(demPath),
+    ...described,
   });
 
   return {

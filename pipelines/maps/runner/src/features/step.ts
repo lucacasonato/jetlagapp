@@ -1,6 +1,6 @@
 // The `features` part of the `layers` step: admin divisions (02 §1.8) and the
-// point and line categories (02 §1.9, §1.10). It reads the unclipped OSM
-// extract, because boundaries and large parks must be whole to assemble.
+// point and line categories (02 §1.9, §1.10). Boundaries and large parks
+// must be whole to assemble, so it reads an extract that keeps them whole.
 //
 // The author's decisions (`inputs.curation`) are applied after the rules, on
 // every build.
@@ -112,7 +112,11 @@ export function withLandCoverage(
 
 export interface FeatureStepArgs {
   inputs: BuildInputs;
-  /** The unclipped regional extract. */
+  /**
+   * The OSM extract: the region, or a cut of it to a box that contains
+   * `pad(bbox)` and keeps the multipolygons and boundaries that touch the box
+   * whole (`nearBoxOf` in `build.ts`).
+   */
   source: string;
   work: string;
   store: ObjectStore;
@@ -120,7 +124,8 @@ export interface FeatureStepArgs {
   progress: (code: string, count?: number) => void;
 }
 
-function pad(bbox: BBoxDeg): BBoxDeg {
+/** The box the categories are exported from: the border's box plus `PAD_DEG`. */
+export function pad(bbox: BBoxDeg): BBoxDeg {
   return [
     Math.max(-180, bbox[0] - PAD_DEG),
     Math.max(-90, bbox[1] - PAD_DEG),

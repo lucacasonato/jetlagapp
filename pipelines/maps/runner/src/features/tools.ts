@@ -1,6 +1,7 @@
 import { type ClipArea, type ClipPolygon, LINE_TOLERANCE_M } from "@jetlag/geo";
 import type { BBoxDeg } from "@jetlag/maps-protocol";
 import { multiPolygonWkt } from "../physical/geometry.ts";
+import { duckdbPreamble } from "../resources.ts";
 
 /** What a layer is cut to: a box, or a polygon (WKT in lon/lat) inside the box. */
 export type ClipTarget = BBoxDeg | { bbox: BBoxDeg; wkt: string };
@@ -153,7 +154,7 @@ export class ProcessFeatureTools implements FeatureTools {
         sqlString((target as { wkt: string }).wkt)
       }))`;
     const extract = kind === "polygon" ? 3 : 2;
-    const sql = `
+    const sql = `${await duckdbPreamble()}
 LOAD spatial;
 SET geometry_always_xy = true;
 COPY (

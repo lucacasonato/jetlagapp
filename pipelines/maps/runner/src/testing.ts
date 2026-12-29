@@ -168,8 +168,26 @@ export class FakeTools implements Tools {
     return Promise.resolve({});
   }
 
-  async extract(_input: string, output: string): Promise<void> {
+  /** What each `extract` call was asked for, in order. */
+  extracts: {
+    bbox: BBoxDeg;
+    strategy: string;
+    relationTypes?: readonly string[];
+  }[] = [];
+
+  async extract(
+    _input: string,
+    output: string,
+    bbox: BBoxDeg,
+    strategy: string,
+    relationTypes?: readonly string[],
+  ): Promise<void> {
     this.#enter("extract");
+    this.extracts.push({
+      bbox,
+      strategy,
+      ...(relationTypes === undefined ? {} : { relationTypes }),
+    });
     await Deno.writeTextFile(output, "extract");
   }
 

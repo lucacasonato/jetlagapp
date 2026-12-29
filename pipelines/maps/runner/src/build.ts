@@ -8,6 +8,7 @@ import {
   parseArtifactKey,
 } from "@jetlag/geo/format";
 import {
+  type BBoxDeg,
   BUILD_STEPS,
   type BuildEventBody,
   type BuildInputs,
@@ -33,7 +34,7 @@ import {
   encodeCandidates,
   queueSize,
 } from "./features/output.ts";
-import { runFeatureStep, withLandCoverage } from "./features/step.ts";
+import { pad, runFeatureStep, withLandCoverage } from "./features/step.ts";
 import type { Logger } from "./log.ts";
 import {
   basemapSource,
@@ -58,9 +59,120 @@ import {
 } from "./transit/layer.ts";
 import { clipAreaOf } from "./area.ts";
 import { expandBbox } from "./physical/geometry.ts";
+import { COAST_FRAME_M, STREET_BUFFER_M } from "./physical/constants.ts";
 
 /** The basemap extract covers the border's box plus this margin (02 §2.6). */
 const BASEMAP_BUFFER_M = 2_000;
+
+/**
+ * Relations the cuts of the extract keep whole when they touch the box:
+ * lakes and parks (multipolygons) and divisions (boundaries) must assemble.
+ */
+const CUT_RELATION_TYPES = ["multipolygon", "boundary"] as const;
+
+/**
+ * The near cut covers the border's box plus this margin: more than the
+ * streets need (`STREET_BUFFER_M`), and more than the categories' `pad`.
+ */
+const NEAR_BUFFER_M = 2_000;
+
+/** The box of the coast frame (02 §2.3): the physical layers read it whole. */
+export function frameBoxOf(bbox: BBoxDeg): BBoxDeg {
+  return expandBbox(bbox, COAST_FRAME_M);
+}
+
+/**
+ * The box of the near cut: everything but the water reads only this. It
+ * contains the streets' box and the categories' box, whatever the latitude.
+ */
+export function nearBoxOf(bbox: BBoxDeg): BBoxDeg {
+  const boxes = [
+    expandBbox(bbox, NEAR_BUFFER_M),
+    expandBbox(bbox, STREET_BUFFER_M),
+    pad(bbox),
+  ];
+  return [
+    Math.min(...boxes.map((b) => b[0])),
+    Math.min(...boxes.map((b) => b[1])),
+    Math.max(...boxes.map((b) => b[2])),
+    Math.max(...boxes.map((b) => b[3])),
+  ];
+}
+
+/** The tool that writes the cuts, as pinned in the Dockerfile. Bump it with osmium. */
+const CUT_TOOL = "osmium-tool=1.18.0-1";
+
+/** Names the two cuts of a border box: the boxes, the relations kept, the tool. */
+export function cutIdOf(bbox: BBoxDeg): string {
+  return createHash("sha256")
+    .update(JSON.stringify({
+      frame: frameBoxOf(bbox),
+      near: nearBoxOf(bbox),
+      relations: CUT_RELATION_TYPES,
+      tool: CUT_TOOL,
+    }))
+    .digest("hex").slice(0, 32);
+}
+
+interface CutSidecar {
+  /** Of the region's extract, which the cuts do not carry reliably. */
+  replicationTimestamp: string;
+  frameBytes: number;
+  nearBytes: number;
+}
+
+/**
+ * Puts the cached cuts of the region at `frame` and `near`. Null when they
+ * are not cached (or a download came short), and the region is needed.
+ */
+async function fetchCachedCut(
+  store: ObjectStore,
+  key: string,
+  frame: string,
+  near: string,
+): Promise<(CutSidecar & { bytes: number }) | null> {
+  const bytes = await store.get(`${key}.json`);
+  if (!bytes) return null;
+  const sidecar = JSON.parse(new TextDecoder().decode(bytes)) as CutSidecar;
+  for (
+    const [name, path, size] of [
+      ["frame", frame, sidecar.frameBytes],
+      ["near", near, sidecar.nearBytes],
+    ] as const
+  ) {
+    if (
+      !await store.downloadTo(`${key}/${name}.osm.pbf`, path) ||
+      (await Deno.stat(path)).size !== size
+    ) return null;
+  }
+  return { ...sidecar, bytes: sidecar.frameBytes + sidecar.nearBytes };
+}
+
+/** Caches the cuts; the sidecar goes last and marks them complete. */
+async function storeCut(
+  store: ObjectStore,
+  key: string,
+  frame: string,
+  near: string,
+  replicationTimestamp: Temporal.Instant,
+): Promise<void> {
+  await store.putFile(
+    `${key}/frame.osm.pbf`,
+    frame,
+    "application/octet-stream",
+  );
+  await store.putFile(`${key}/near.osm.pbf`, near, "application/octet-stream");
+  const sidecar: CutSidecar = {
+    replicationTimestamp: replicationTimestamp.toString(),
+    frameBytes: (await Deno.stat(frame)).size,
+    nearBytes: (await Deno.stat(near)).size,
+  };
+  await store.putBytes(
+    `${key}.json`,
+    new TextEncoder().encode(JSON.stringify(sidecar)),
+    "application/json",
+  );
+}
 
 export interface BuildDeps {
   store: ObjectStore;
@@ -77,6 +189,12 @@ export interface BuildDeps {
   now: () => Temporal.Instant;
   logger: Logger;
   fetchFn?: typeof fetch;
+  /**
+   * Run the feature step and the physical layers at the same time. Only
+   * when the container has the memory for two osmium processes
+   * (`canRunLayersInParallel`).
+   */
+  parallelLayers?: boolean;
 }
 
 /** What a build reports while it runs. Sequence numbers and ids are added by the caller. */
@@ -310,14 +428,27 @@ export async function runBuild(
       return { value: await resolveExtract(config, inputs, deps.fetchFn) };
     });
 
-    // 2. The extract, from the S3 cache or from Geofabrik.
+    // 2. The extract, from the S3 cache or from Geofabrik. A map whose
+    //    border was built before needs only its cuts (step 3), not the region.
     const source = `${work}/source.osm.pbf`;
     const sourceKey = `sources/osm/${extract.region}/${extract.fileName}`;
-    const { snapshot, mapVersionId, feeds } = await step(
+    const frame = `${work}/frame.osm.pbf`;
+    const near = `${work}/near.osm.pbf`;
+    const cutKey = `sources/osm-cut/${extract.region}/${extract.fileName}/${
+      cutIdOf(inputs.border.bbox)
+    }`;
+    const { snapshot, mapVersionId, feeds, cutCached, timestamp } = await step(
       "extract",
       async () => {
-        const sidecarBytes = await store.get(`${sourceKey}.json`);
-        let cached = false;
+        const cut = await fetchCachedCut(store, cutKey, frame, near);
+        if (cut) {
+          progress("extract", {
+            code: "extract.cut_cache_hit",
+            bytes: cut.bytes,
+          });
+        }
+        const sidecarBytes = cut ? null : await store.get(`${sourceKey}.json`);
+        let cached = cut !== null;
         if (sidecarBytes) {
           const sidecar = JSON.parse(
             new TextDecoder().decode(sidecarBytes),
@@ -374,8 +505,11 @@ export async function runBuild(
           catalogCommit: inputs.transit.catalogCommit,
           progress: (code, extra) => progress("extract", { code, ...extra }),
         });
+        const timestamp = cut
+          ? Temporal.Instant.from(cut.replicationTimestamp)
+          : await tools.replicationTimestamp(source);
         const snapshot = makeSnapshot(
-          await tools.replicationTimestamp(source),
+          timestamp,
           inputs.basemapBuild,
           inputs.signals,
           feeds.map((f) => f.ref),
@@ -385,6 +519,8 @@ export async function runBuild(
             snapshot,
             feeds,
             mapVersionId: await versionIdOf(inputs, snapshot),
+            cutCached: cut !== null,
+            timestamp,
           },
           cached,
         };
@@ -456,12 +592,50 @@ export async function runBuild(
       );
     }
 
-    // 3. Cut the extract to the border.
+    // 3. Cut the extract to the map, once, before any heavy work: to the coast
+    //    frame for the water, to the border's surroundings for everything
+    //    else, and to the border for the transit layer. The two cuts are
+    //    cached by region file and border box.
     const clipped = `${work}/clip.osm.pbf`;
     await step("clip", async () => {
-      await tools.clip(source, clipped, inputs.border.bbox);
-      return { value: undefined };
+      const bbox = inputs.border.bbox;
+      if (!cutCached) {
+        // One read of the region, to the frame; the near box is cut from that.
+        await tools.extract(
+          source,
+          frame,
+          frameBoxOf(bbox),
+          "smart",
+          CUT_RELATION_TYPES,
+        );
+        await tools.extract(
+          frame,
+          near,
+          nearBoxOf(bbox),
+          "smart",
+          CUT_RELATION_TYPES,
+        );
+        // The region is not read again, and it is the largest file of the build.
+        await Deno.remove(source);
+        await storeCut(store, cutKey, frame, near, timestamp);
+      }
+      await tools.clip(near, clipped, bbox);
+      return { value: undefined, cached: cutCached };
     });
+
+    // The basemap extract only reads the network: it runs while the layers
+    // are built, and the basemap step waits for it.
+    const basemapPath = `${work}/basemap.pmtiles`;
+    const basemapTask = tools.basemapExtract(
+      basemapSource(config, inputs.basemapBuild),
+      basemapPath,
+      // The pack covers the box of the border plus a margin (02 §2.6), whatever
+      // the border's shape: the basemap is for display and for offline use.
+      expandBbox(inputs.border.bbox, BASEMAP_BUFFER_M),
+      inputs.basemapMaxZoom,
+    );
+    // Awaited in the basemap step; a failed build must not leave it unhandled.
+    basemapTask.catch(() => {});
 
     // 4. Layers: the transit layer (MAP-03), the feature step (MAP-04a) and
     //    the physical layers: coastline, water, borders, streets, DEM (MAP-04b).
@@ -502,53 +676,88 @@ export async function runBuild(
           code: "layers.orphaned_decisions",
           count: layer.orphans.length,
         });
-        // Boundaries and large parks must be whole, so this reads the unclipped extract.
-        const result = await runFeatureStep({
-          inputs,
-          source,
-          work,
-          store,
-          tools: tools.features,
-          progress: (code, count) =>
-            progress("layers", {
-              code: `layers.${code}`,
-              ...(count === undefined ? {} : { count }),
-            }),
-        });
-        progress("layers", {
-          code: "layers.features.review_queue",
-          count: queueSize(result),
-        });
-        // The metro lines are the line geometry of the patterns.
-        const metro = await writeMetroLayer(
-          layer.network,
-          clipAreaOf(inputs),
-          work,
-          tools.features,
-        );
-        progress("layers", {
-          code: "layers.metro_line",
-          count: metro?.features ?? 0,
-        });
-        // Sea, lakes and the DEM need the whole extract: lakes cross the border.
-        const physical = await buildPhysicalLayers({
-          inputs,
-          source,
-          extractDate: extract.date,
-          work,
-          store,
-          tools,
-          config,
-          now,
-          fetchFn: deps.fetchFn,
-          adminBorderSources: result.adminBorderSources,
-          adminCoverageSources: result.adminCoverageSources,
-          progress: (code, count) =>
-            progress(
-              "layers",
-              count === undefined ? { code } : { code, count },
-            ),
-        });
+        // Boundaries and large parks are whole in the near cut.
+        const featureTask = async () => {
+          const result = await runFeatureStep({
+            inputs,
+            source: near,
+            work,
+            store,
+            tools: tools.features,
+            progress: (code, count) =>
+              progress("layers", {
+                code: `layers.${code}`,
+                ...(count === undefined ? {} : { count }),
+              }),
+          });
+          progress("layers", {
+            code: "layers.features.review_queue",
+            count: queueSize(result),
+          });
+          // The metro lines are the line geometry of the patterns.
+          const metro = await writeMetroLayer(
+            layer.network,
+            clipAreaOf(inputs),
+            work,
+            tools.features,
+          );
+          progress("layers", {
+            code: "layers.metro_line",
+            count: metro?.features ?? 0,
+          });
+          return { result, metro };
+        };
+        // Sea and lakes need the whole frame: lakes cross the border.
+        const physicalTask = (
+          features: Promise<Awaited<ReturnType<typeof featureTask>>>,
+        ) => {
+          // A failed feature step is reported by the caller; physical may
+          // fail before it awaits these.
+          const border = features.then((f) => f.result.adminBorderSources);
+          const coverage = features.then((f) => f.result.adminCoverageSources);
+          border.catch(() => {});
+          coverage.catch(() => {});
+          return buildPhysicalLayers({
+            inputs,
+            source: frame,
+            near,
+            parallel: deps.parallelLayers ?? false,
+            extractDate: extract.date,
+            work,
+            store,
+            tools,
+            config,
+            now,
+            fetchFn: deps.fetchFn,
+            adminBorderSources: border,
+            adminCoverageSources: coverage,
+            progress: (code, count) =>
+              progress(
+                "layers",
+                count === undefined ? { code } : { code, count },
+              ),
+          });
+        };
+        // The two write to separate files; physical waits for the divisions
+        // only where it needs them. One after the other when memory is short.
+        let featured: Awaited<ReturnType<typeof featureTask>>;
+        let physical: PhysicalResult;
+        if (deps.parallelLayers) {
+          const features = featureTask();
+          const settled = await Promise.allSettled([
+            features,
+            physicalTask(features),
+          ]);
+          for (const s of settled) if (s.status === "rejected") throw s.reason;
+          featured = (settled[0] as PromiseFulfilledResult<typeof featured>)
+            .value;
+          physical = (settled[1] as PromiseFulfilledResult<PhysicalResult>)
+            .value;
+        } else {
+          featured = await featureTask();
+          physical = await physicalTask(Promise.resolve(featured));
+        }
+        const { result, metro } = featured;
         // The per-station feature index measures to every layer file just built.
         const layerFiles: Partial<Record<LayerFileKey, string>> = {};
         for (const out of result.layers) layerFiles[out.layer] = out.path;
@@ -633,18 +842,10 @@ export async function runBuild(
       gzip,
     );
 
-    // 6. Basemap extract.
-    const basemapPath = `${work}/basemap.pmtiles`;
+    // 6. Basemap extract, started before the layers.
     const basemap = await step("basemap", async () => {
       progress("basemap", { code: "basemap.extract" });
-      await tools.basemapExtract(
-        basemapSource(config, inputs.basemapBuild),
-        basemapPath,
-        // The pack covers the box of the border plus a margin (02 §2.6), whatever
-        // the border's shape: the basemap is for display and for offline use.
-        expandBbox(inputs.border.bbox, BASEMAP_BUFFER_M),
-        inputs.basemapMaxZoom,
-      );
+      await basemapTask;
       const sha256 = await hashFile(basemapPath);
       const bytes = (await Deno.stat(basemapPath)).size;
       const file: PresentFile = {
