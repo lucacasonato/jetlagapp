@@ -25,7 +25,7 @@ import {
   WEB_CLIENT,
 } from "./accounts.ts";
 import { SimClockClient } from "./clock.ts";
-import { e2eEnv } from "./env.ts";
+import { e2eEnv, RATE_LIMIT_BYPASS } from "./env.ts";
 import { MailpitClient } from "./mailpit.ts";
 import { fakeMicrophone } from "./microphone.ts";
 
@@ -124,6 +124,10 @@ export async function seedGame(
     need("E2E_BLOB_DIR"),
     "--ca",
     need("E2E_TLS_CA"),
+    // The bots talk to the api directly, not through the web server that adds
+    // the header for the pages, so they send it themselves.
+    "--bypass",
+    RATE_LIMIT_BYPASS.token,
     ...[
       ...(options.emails ?? [newEmail(), newEmail()]),
       ...Array.from({ length: extra }, () => newEmail()),

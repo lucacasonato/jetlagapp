@@ -20,7 +20,7 @@ import {
 } from "@playwright/test";
 import { signIn, uuidv7, WEB_CLIENT } from "../src/accounts.ts";
 import { SimClockClient } from "../src/clock.ts";
-import { e2eEnv } from "../src/env.ts";
+import { e2eEnv, RATE_LIMIT_BYPASS } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 import { dataDir } from "../src/provision.ts";
 
@@ -67,7 +67,11 @@ async function cli<T>(
   body?: unknown,
 ): Promise<{ status: number; body: T }> {
   const response = await request.post(`${env.apiUrl}${path}`, {
-    headers: { "x-client": WEB_CLIENT, "idempotency-key": uuidv7() },
+    headers: {
+      "x-client": WEB_CLIENT,
+      "idempotency-key": uuidv7(),
+      [RATE_LIMIT_BYPASS.header]: RATE_LIMIT_BYPASS.token,
+    },
     data: body ?? {},
   });
   return { status: response.status(), body: await response.json() as T };
