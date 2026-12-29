@@ -7,7 +7,7 @@
 //   deno run --allow-net --allow-read --allow-write --allow-env \
 //     tools/simbot/src/seed-game.ts --api <url> --mailpit <url> --data <dir> \
 //     --blobs <dir> --ca <rootCA.pem> --email a@x --email b@x \
-//     [--deck <defId>:<count>]... [--expansion 1]
+//     [--deck <defId>:<count>]... [--expansion 1] [--schedule <json>]
 //
 // `--deck` sets the room's deck (repeat it per card), so a browser suite knows
 // which cards the hider can draw. Without it the room has the bots' four curses.
@@ -18,7 +18,7 @@ import { systemClock } from "@jetlag/time";
 import { DatabaseSync } from "node:sqlite";
 import { insertEntitlement } from "../../../server/src/auth/entitlements.ts";
 import { Bot, type Failure } from "./bot.ts";
-import { openLobby } from "./lobby.ts";
+import { type LobbySchedule, openLobby } from "./lobby.ts";
 import { connectLocal, trusting } from "./stack.ts";
 
 function parse(args: readonly string[]): Map<string, string[]> {
@@ -87,6 +87,31 @@ const { mapVersionId } = await stack.provision(bots.map((bot) => bot.userId));
     db.close();
   }
 }
+/**
+ * The room's schedule from `--schedule`, a JSON object of offsets from the
+ * server's clock now, as ISO durations: `{"days":[{"startsIn":"-PT1H",
+ * "endsIn":"PT3H"}],"hardOutIn":"PT30H"}`. The times are made in the room's
+ * zone (Europe/Monaco), as the app makes them.
+ */
+async function scheduleOf(json: string): Promise<LobbySchedule> {
+  const spec = JSON.parse(json) as {
+    days: { startsIn: string; endsIn: string }[];
+    hardOutIn?: string;
+    hardOutRunPolicy?: "score_as_found" | "void_run";
+  };
+  const now = Temporal.Instant.from((await stack.clock.now()).now);
+  const at = (offset: string) =>
+    now.add(Temporal.Duration.from(offset)).toZonedDateTimeISO("Europe/Monaco")
+      .toString();
+  return {
+    days: spec.days.map((day) => ({
+      startsAt: at(day.startsIn),
+      endsAt: at(day.endsIn),
+    })),
+    hardOutAt: spec.hardOutIn === undefined ? null : at(spec.hardOutIn),
+    hardOutRunPolicy: spec.hardOutRunPolicy ?? "score_as_found",
+  };
+}
 const deck = (args.get("deck") ?? []).map((entry) => {
   const [defId, count] = entry.split(":");
   if (defId === undefined || count === undefined || !/^\d+$/.test(count)) {
@@ -98,7 +123,12 @@ const lobby = await openLobby(
   bots,
   mapVersionId,
   deck.length === 0 ? undefined : deck,
-  args.has("expansion") ? { expansion: true } : {},
+  {
+    ...(args.has("expansion") ? { expansion: true } : {}),
+    ...(args.has("schedule")
+      ? { schedule: await scheduleOf(one("schedule")) }
+      : {}),
+  },
 );
 
 console.log(JSON.stringify({

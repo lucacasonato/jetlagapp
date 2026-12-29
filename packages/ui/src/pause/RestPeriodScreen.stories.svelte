@@ -30,6 +30,15 @@
   {/snippet}
 </Story>
 
+<!-- The last scheduled day is over: nothing is scheduled next, so the host starts the day. -->
+<Story name="No next day">
+  {#snippet template()}
+    <ClockStage start={storyRest().now} scrub={false}>
+      <RestDemo host noNext />
+    </ClockStage>
+  {/snippet}
+</Story>
+
 <!-- The host can start the day. It lists what it skips and takes a hold. -->
 <Story name="Host">
   {#snippet template()}

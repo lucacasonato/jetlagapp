@@ -13,6 +13,7 @@ import type { GameController, GameSnapshot } from "./controllers/game.ts";
 import type { MapLayerId } from "@jetlag/map";
 import { HandUi, type HandUiState } from "./hand-ui.ts";
 import { MapLayerChoices } from "./controllers/map-layers.ts";
+import { Takeovers } from "./takeovers.ts";
 import type { PhotoUploads } from "./controllers/photo-uploads.ts";
 
 export class GameRuntime {
@@ -31,6 +32,10 @@ export class GameRuntime {
   readonly #follow: () => void;
   readonly #followUi: () => void;
   readonly #followLayers: () => void;
+  readonly #followClock: () => void;
+  /** Which of the takeovers of a pause, a rest or a day start the viewer closed. */
+  readonly takeovers = new Takeovers();
+  readonly #followTakeovers: () => void;
 
   constructor(
     controller: GameController,
@@ -45,12 +50,35 @@ export class GameRuntime {
     this.#followLayers = createSubscriber((update) =>
       this.layers.onChange(update)
     );
+    this.#followTakeovers = createSubscriber((update) =>
+      this.takeovers.onChange(update)
+    );
+    this.#followClock = createSubscriber((update) => {
+      const timer = setInterval(update, 1000);
+      return () => clearInterval(timer);
+    });
   }
 
   /** The game as it is now. Reading it in a template or an effect follows it. */
   get snapshot(): GameSnapshot {
     this.#follow();
     return this.controller.snapshot();
+  }
+
+  /**
+   * The server's time as this device estimates it, moving once a second while
+   * a template or an effect reads it. Day timers and the delivery of a pause
+   * follow it (03 §8).
+   */
+  get now(): Temporal.Instant {
+    this.#followClock();
+    return this.controller.now();
+  }
+
+  /** The takeovers the viewer closed. Reading it in a template follows it. */
+  get closedTakeovers(): ReadonlySet<string> {
+    this.#followTakeovers();
+    return this.takeovers.closed;
   }
 
   /** Which card sheet is open now. Reading it in a template follows it. */

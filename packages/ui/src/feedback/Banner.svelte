@@ -7,6 +7,7 @@
   delivered); everything else stays polite.
 -->
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
@@ -20,6 +21,8 @@
     tone?: FeedbackTone;
     title: TextContent;
     body?: TextContent | undefined;
+    /** More content under the body, such as a short list. */
+    children?: Snippet | undefined;
     actions?: readonly ActionSpec[];
     dismissible?: boolean;
     onDismiss?: (() => void) | undefined;
@@ -30,6 +33,7 @@
     tone = "info",
     title,
     body,
+    children,
     actions = [],
     dismissible = false,
     onDismiss,
@@ -49,6 +53,7 @@
     {#if body !== undefined}
       <Text msg={body} role="callout" tone="inherit" as="p" />
     {/if}
+    {@render children?.()}
     {#if actions.length > 0}
       <div class="actions">
         {#each actions as action, index (index)}

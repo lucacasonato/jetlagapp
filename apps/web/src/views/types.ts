@@ -3,9 +3,11 @@
 import type {
   CardPlayability,
   CardView,
+  GamePauseReason,
   HandLimit,
   PowerupChoice,
   PowerupEffect,
+  TextContent,
 } from "@jetlag/ui";
 import type { Station } from "../lib/station-list.ts";
 
@@ -121,4 +123,27 @@ export interface PlayPlanView {
   readonly choice?: PowerupChoice | undefined;
   readonly moveWindow?: Temporal.Duration | undefined;
   readonly copies?: Readonly<Record<string, CopyPlanView>> | undefined;
+}
+
+/** A game day timer: when the day (or the game) ends, in the room zone. */
+export interface DayTimerProps {
+  readonly kind: "dayEnd" | "hardOut";
+  readonly day: number;
+  readonly endsAt: Temporal.ZonedDateTime;
+}
+
+/** The two place names of "times in this game are the room time". */
+export interface ZoneNoteProps {
+  readonly room: string;
+  readonly device: string;
+}
+
+/** One pause in the Game tab log. */
+export interface PauseLogProps {
+  readonly id: string;
+  readonly name: TextContent;
+  readonly reason: GamePauseReason;
+  readonly at: Temporal.Instant;
+  /** Absent while the pause is open. */
+  readonly length: Temporal.Duration | undefined;
 }

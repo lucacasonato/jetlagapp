@@ -33,7 +33,8 @@
     /** The day that ended. */
     day: number;
     startedAt: Temporal.Instant;
-    nextStart: Temporal.ZonedDateTime;
+    /** The scheduled start of the next day. Without one, the host starts it. */
+    nextStart?: Temporal.ZonedDateTime | undefined;
     viewerTimeZone?: string | undefined;
     clocks?: readonly FrozenClock[];
     /** A map thumbnail of the saved position. */
@@ -52,6 +53,8 @@
     onStartDay?: (() => void) | undefined;
     onOpenChat?: (() => void) | undefined;
     onClose?: (() => void) | undefined;
+    /** Why the last action did not happen (no connection, refused by the server). */
+    notice?: TextContent | undefined;
   }
 
   let {
@@ -73,10 +76,17 @@
     onStartDay,
     onOpenChat,
     onClose,
+    notice,
   }: Props = $props();
 
   const messages = getMessagesContext();
   let confirming = $state(false);
+  let actionsEl = $state<HTMLElement>();
+  // The question and its hold are the point of the screen once it is asked:
+  // bring them into view, whatever is above.
+  $effect(() => {
+    if (confirming) actionsEl?.scrollIntoView({ block: "end" });
+  });
   const waiting = $derived(lines.filter((line) => line.confirmedBy === undefined));
 </script>
 
@@ -90,8 +100,12 @@
   <div class="content">
     <section class="next" aria-label={messages.resolve({ key: "game.rest.next" })}>
       <Text msg={{ key: "game.rest.next" }} role="label" tone="secondary" />
-      <ZonedTime value={nextStart} {viewerTimeZone} format="datetime" />
-      <Countdown kind="gameDay" label={{ key: "game.rest.startsIn" }} deadline={nextStart.toInstant()} size="l" />
+      {#if nextStart !== undefined}
+        <ZonedTime value={nextStart} {viewerTimeZone} format="datetime" />
+        <Countdown kind="gameDay" label={{ key: "game.rest.startsIn" }} deadline={nextStart.toInstant()} size="l" showBasis={false} />
+      {:else}
+        <Text msg={{ key: "game.rest.noNext" }} role="body" />
+      {/if}
     </section>
 
     {#if position !== undefined}
@@ -125,9 +139,11 @@
               <span class="what">
                 <Text msg={line.team} role="body" />
                 <Text
-                  msg={line.confirmedBy !== undefined
-                  ? { key: "game.rest.confirmedBy", params: { name: messages.resolve(line.confirmedBy) } }
-                  : { key: "game.rest.waiting" }}
+                  msg={line.confirmedBy === undefined
+                  ? { key: "game.rest.waiting" }
+                  : line.mine === true && inPosition
+                  ? { key: "game.rest.youConfirmed" }
+                  : { key: "game.rest.confirmedBy", params: { name: messages.resolve(line.confirmedBy) } }}
                   role="caption"
                   tone="secondary"
                 />
@@ -138,9 +154,7 @@
             </li>
           {/each}
         </ul>
-        {#if inPosition}
-          <Banner tone="success" title={{ key: "game.rest.confirmed" }} />
-        {:else if onInPosition !== undefined}
+        {#if !inPosition && onInPosition !== undefined}
           <Button
             label={{ key: positionCheck.state === "outside" ? "game.rest.confirmAnyway" : "game.rest.inPosition" }}
             size="lg"
@@ -151,21 +165,25 @@
       </section>
     {/if}
 
-    <div class="actions">
+    <div class="actions" bind:this={actionsEl}>
+      {#if notice !== undefined}
+        <Banner tone="warning" title={notice} />
+      {/if}
       {#if host && onStartDay !== undefined}
         {#if !confirming}
           <Button label={{ key: "game.rest.startOpen" }} variant="secondary" size="lg" fullWidth onPress={() => (confirming = true)} />
         {:else}
-          <Banner tone="warning" title={{ key: "game.rest.start.title" }} body={{ key: skipped.length > 0 ? "game.rest.start.bodySkips" : "game.rest.start.body" }} />
-          {#if skipped.length > 0}
-            <ul class="skips">
-              {#each skipped as item, index (index)}
-                <li><Text msg={item} role="callout" /></li>
-              {/each}
-            </ul>
-          {:else if waiting.length > 0}
-            <Text msg={{ key: "game.rest.start.waiting", params: { count: waiting.length } }} role="callout" />
-          {/if}
+          <Banner tone="warning" title={{ key: "game.rest.start.title" }} body={{ key: skipped.length > 0 ? "game.rest.start.bodySkips" : "game.rest.start.body" }}>
+            {#if skipped.length > 0}
+              <ul class="skips">
+                {#each skipped as item, index (index)}
+                  <li><Text msg={item} role="callout" tone="inherit" /></li>
+                {/each}
+              </ul>
+            {:else if waiting.length > 0}
+              <Text msg={{ key: "game.rest.start.waiting", params: { count: waiting.length } }} role="callout" tone="inherit" />
+            {/if}
+          </Banner>
           <HoldToConfirm
             label={{ key: "game.rest.start.confirm" }}
             size="lg"
@@ -209,8 +227,13 @@
     border-radius: var(--wp-radius-md);
   }
 
-  .lines,
   .skips {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lines {
     display: flex;
     flex-direction: column;
     gap: var(--wp-space-200);

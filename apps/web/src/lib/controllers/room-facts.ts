@@ -6,6 +6,8 @@ import type { Api } from "@jetlag/client";
 import {
   defaultRunSettings,
   type GameConfig,
+  gameMachine,
+  type GameState,
   initialGameState,
   initialPlayState,
   type MembershipId,
@@ -42,6 +44,12 @@ export interface RoomFacts {
     isHost: boolean;
   }[];
   readonly hidingOrder: readonly string[];
+  /**
+   * When the game started. A viewer's streams may not carry `GameStarted`, and
+   * the days and rests that follow need day 1 to be there. Facts cached before
+   * this field have none.
+   */
+  readonly startedAt?: string | undefined;
 }
 
 /** The part of a room view the shell needs. `undefined` for a room with no game. */
@@ -79,6 +87,7 @@ export function factsOf(room: RoomWire): RoomFacts | undefined {
       isHost: m.role === "owner",
     })),
     hidingOrder: room.game.hidingOrder,
+    startedAt: String(room.game.startedAt),
   };
 }
 
@@ -112,13 +121,36 @@ export function initialPlayStateOf(facts: RoomFacts): PlayState {
     hardOutRunPolicy: settings.schedule.hardOutRunPolicy,
   };
   return initialPlayState(
-    initialGameState(config),
+    startedGame(initialGameState(config), facts),
     defaultRunSettings(settings.size, settings.units, {
       rotations: settings.rotations,
       announceEndGameToSeekers: settings.announceEndGameToSeekers,
       diceMode: settings.inAppDice ? "either" : "physical",
     }),
   );
+}
+
+/**
+ * The game as `GameStarted` leaves it, for a game the room says has started.
+ * The first day is there for the pauses, rests and days that follow it.
+ */
+function startedGame(game: GameState, facts: RoomFacts): GameState {
+  if (facts.startedAt === undefined) return game;
+  const at = Temporal.Instant.from(facts.startedAt);
+  const first = game.config.schedule[0];
+  return gameMachine.evolve(game, {
+    type: "GameStarted",
+    at,
+    actor: "system",
+    payload: {
+      hidingOrder: facts.hidingOrder as readonly TeamId[],
+      rngSeedCommitment: "",
+      plannedEndAt: first !== undefined &&
+          Temporal.Instant.compare(first.endsAt.toInstant(), at) > 0
+        ? first.endsAt
+        : null,
+    },
+  } as never);
 }
 
 /** A team's name, for "Team Blue is hiding". */

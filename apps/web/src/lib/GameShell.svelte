@@ -12,6 +12,7 @@
     ActiveStrip,
     AppShell,
     GameContextProvider,
+    GameDayTimer,
     type NavItem,
     RoleBanner,
     StackHost,
@@ -41,6 +42,8 @@
     thirdTabOf,
   } from "./screens.ts";
   import HandOverlays from "./HandOverlays.svelte";
+  import PauseRest from "./PauseRest.svelte";
+  import { stoppedKey, timersOf } from "./controllers/multi-day-model.ts";
   import StationPrompt from "./StationPrompt.svelte";
   import GameStateFrame from "../views/GameStateFrame.svelte";
 
@@ -128,7 +131,20 @@
         : undefined;
       void goto(questionPath(page.params, id, from));
     }
+    // The pause or the rest opens again over the tab.
+    if (item?.kind === "freeze" && ready !== undefined) {
+      const key = stoppedKey(ready.state.game);
+      if (key !== undefined) runtime.takeovers.open(key);
+    }
   }
+
+  // The day timer joins the strip in the last half hour of a day, and the hard
+  // out in its last two hours (03 §8.1, §8.5).
+  const chips = $derived(
+    ready === undefined || ready.ended
+      ? []
+      : timersOf(ready.state.game, ready.facts, runtime.now).chips,
+  );
 
   const role = $derived(ready?.model.role);
   // Once the game is over nobody is hiding or seeking any more.
@@ -158,6 +174,18 @@
     {#if screen?.id !== "gameQuestion"}
       <ActiveStrip items={ready.strip} onSelect={select} />
     {/if}
+    {#if chips.length > 0}
+      <div class="chips" data-testid="day-chips">
+        {#each chips as chip (chip.kind)}
+          <GameDayTimer
+            day={chip.day}
+            endsAt={chip.endsAt}
+            kind={chip.kind}
+            variant="chip"
+          />
+        {/each}
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
@@ -176,6 +204,7 @@
         {@render children()}
         <HandOverlays />
         <StationPrompt />
+        <PauseRest />
       {/if}
     </Boundary>
   </StackHost>
@@ -219,3 +248,16 @@
     </GameContextProvider>
   {/if}
 </ThemeProvider>
+
+<style>
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wp-space-200);
+    box-sizing: border-box;
+    padding: var(--wp-space-100) var(--wp-space-300);
+    background: var(--wp-sys-surface-sunken);
+    border-block-end: var(--wp-border-frame-chip) solid
+      var(--wp-sys-border-default);
+  }
+</style>

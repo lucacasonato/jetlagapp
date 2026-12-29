@@ -42,16 +42,28 @@ thumbnail), `positionLabel`, `checkOpen`, `lines`, `positionCheck`,
 clock. The screen shows the chip in the last 30 minutes of a day and in the last
 two hours before the hard out.
 
+## PauseControl, PauseSheet, DayStartTakeover (SCR-14)
+
+`PauseControl` is the Game tab's "Pause game". `status` is `idle`, `sending`,
+`refused`, or `notDelivered`: the server has not received the pause, so the game
+is still running, and a red notice says to tell the others by call or message
+(03 §8.4) with "Try again now". `PauseSheet` asks for a reason (Safety is chosen
+when it opens) and an optional note of up to 200 characters, and "Pause now"
+needs no second confirmation. On a wide window `Sheet` is the side panel.
+`DayStartTakeover` is the short "Day 2 has started" (`FullScreenTakeover` kind
+`start`). `PauseOverlay` and `RestPeriodScreen` take a `notice` for the reason
+the last host action did not happen. `RestPeriodScreen`'s `nextStart` is
+optional: after the last scheduled day nothing is next and the host starts it.
+
 ## What remains for `stable`
 
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
-- The pause sheet (reason and note, "Pause now") and the "Pause not delivered"
-  state for an offline pause (03 §8.4) belong to SCR-14.
 - The resume check against the pause snapshot (distance, native pre-check) is
   passed in as `positionCheck`; the sheet that asks for it is not built.
 - The seeker's and the hider's saved positions are the screen's: who may see
   which is a RULES-12 projection, and a privacy review is open.
-- The 10-second resume countdown follows the server's `resumesAt`. A start
-  takeover for the day (`FullScreenTakeover` kind `start`) is the screen's.
+- The 10-second resume countdown follows the server's `resumesAt`. The rules
+  resume the game at once when the approvals are in, so the screen never sets
+  it. Nudge, and "Keep paused" to withdraw, have no intent or route yet.

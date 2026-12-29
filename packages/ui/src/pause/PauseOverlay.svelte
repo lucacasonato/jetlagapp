@@ -20,7 +20,7 @@
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
-  import type { UserText } from "../msg.ts";
+  import type { TextContent, UserText } from "../msg.ts";
   import Countdown from "../time/Countdown.svelte";
   import FrozenClocks from "./FrozenClocks.svelte";
   import { type FrozenClock, type GamePauseReason, PAUSE_REASON_KEYS, type ResumeRequirement } from "./pause.ts";
@@ -42,6 +42,8 @@
     onWithdraw?: (() => void) | undefined;
     onForceResume?: (() => void) | undefined;
     onOpenChat?: (() => void) | undefined;
+    /** Why the last action did not happen (no connection, refused by the server). */
+    notice?: TextContent | undefined;
   }
 
   let {
@@ -59,10 +61,10 @@
     onWithdraw,
     onForceResume,
     onOpenChat,
+    notice,
   }: Props = $props();
 
   const messages = getMessagesContext();
-  let confirming = $state(false);
   const missing = $derived(requirements.filter((requirement) => !requirement.done));
   const counting = $derived(resumesAt !== undefined);
   const ids = $props.id();
@@ -118,6 +120,9 @@
 
     {#if !counting}
       <div class="actions">
+        {#if notice !== undefined}
+          <Banner tone="warning" title={notice} />
+        {/if}
         {#if resumeRequested}
           <Banner tone="info" title={{ key: "game.pause.requested" }} />
           {#if onWithdraw !== undefined}
@@ -128,26 +133,12 @@
         {/if}
 
         {#if host && onForceResume !== undefined}
-          {#if !confirming}
-            <Button label={{ key: "game.pause.forceOpen" }} variant="secondary" size="lg" fullWidth onPress={() => (confirming = true)} />
-          {:else}
-            <Banner
-              tone="warning"
-              title={{ key: "game.pause.force.title" }}
-              body={{ key: missing.length > 0 ? "game.pause.force.bodyMissing" : "game.pause.force.body", params: { count: missing.length } }}
-            />
-            <HoldToConfirm
-              label={{ key: "game.pause.force.confirm" }}
-              size="lg"
-              fullWidth
-              onConfirm={() => {
-                confirming = false;
-                onForceResume();
-              }}
-              onCancel={() => (confirming = false)}
-            />
-            <Button label={{ key: "game.pause.force.cancel" }} variant="tertiary" onPress={() => (confirming = false)} />
-          {/if}
+          <Text
+            msg={{ key: missing.length > 0 ? "game.pause.force.bodyMissing" : "game.pause.force.body", params: { count: missing.length } }}
+            role="callout"
+            tone="secondary"
+          />
+          <HoldToConfirm label={{ key: "game.pause.force.confirm" }} variant="secondary" size="lg" fullWidth onConfirm={onForceResume} />
         {/if}
 
         {#if onOpenChat !== undefined}

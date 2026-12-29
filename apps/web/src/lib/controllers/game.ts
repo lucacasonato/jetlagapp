@@ -37,6 +37,8 @@ import {
   type RevealView,
 } from "./hand-actions.ts";
 import { deriveHand, type HandView, type PlayPlan } from "./hand-model.ts";
+import { LifecycleActions, type LifecycleState } from "./lifecycle-actions.ts";
+import { questionLeftWhileStopped } from "./multi-day-model.ts";
 import {
   deriveGame,
   type GameModel,
@@ -127,6 +129,8 @@ export interface GameReady {
   /** The hider team's hand. Never set for a seeker. */
   readonly hand: HandView | undefined;
   readonly handState: HandState;
+  /** What became of the host's overrides of a pause and of a rest. */
+  readonly lifecycle: LifecycleState;
   /** The stations of an open Move window, named. */
   readonly moveNames: {
     readonly original: string | undefined;
@@ -178,6 +182,7 @@ export class GameController {
   #sendingStart = false;
   #endKey: string | undefined;
   #actions: HandActions;
+  readonly #lifecycle: LifecycleActions;
   #play: PlayStatus = { kind: "idle" };
   /** Stream positions of direct draws that were here before the screen opened. */
   #revealFrom: number | undefined;
@@ -185,6 +190,10 @@ export class GameController {
 
   constructor(options: GameControllerOptions) {
     this.#o = options;
+    this.#lifecycle = new LifecycleActions({
+      submit: (input) => this.submit(input),
+      changed: () => this.#recompute(),
+    });
     this.#actions = new HandActions({
       gameId: options.gameId,
       outbox: () => this.#store?.outbox,
@@ -313,6 +322,11 @@ export class GameController {
       console.error(error);
     }
     this.#recompute();
+  }
+
+  /** Pause, resume and game day start (03 §8.3, §8.4). */
+  get lifecycle(): LifecycleActions {
+    return this.#lifecycle;
   }
 
   /** The server's time, as this device estimates it. */
@@ -662,6 +676,7 @@ export class GameController {
       strip: stripOf(state, model, now, records),
       teams: facts.teams.map((t) => ({ id: t.id, name: t.name })),
       hand,
+      lifecycle: this.#lifecycle.state,
       handState: hand === undefined ? IDLE_HAND : {
         keep: keepStatus(records, offerId),
         discard: discardStatus(records),
@@ -834,6 +849,7 @@ function stripOf(
     });
   }
   const question = pendingQuestion(state);
+  const frozen = questionLeftWhileStopped(state, now);
   if (question !== undefined && run?.phase === "seeking") {
     const undelivered = records.some((r) =>
       r.type === "SendAnswer" && r.subject === question.id &&
@@ -844,13 +860,25 @@ function stripOf(
       kind: "question",
       category: question.category as NonNullable<ActiveItem["category"]>,
       label: ref("game.returnBar.pendingQuestion"),
-      ...(question.deadline === null ? {} : {
-        timer: { kind: "answer" as const, deadline: question.deadline },
-      }),
+      ...(question.deadline !== null
+        ? { timer: { kind: "answer" as const, deadline: question.deadline } }
+        : frozen === undefined
+        ? {}
+        : {
+          // The deadline is kept while the game clock is stopped (03 §8.1).
+          timer: {
+            kind: "answer" as const,
+            deadline: now.add(frozen.left),
+            pausedAt: frozen.since,
+            remainingAtPause: frozen.left,
+            pausedReason: model.clock === "resting"
+              ? "rest" as const
+              : "game" as const,
+          },
+        }),
       ...(undelivered ? { notDelivered: true } : {}),
     });
   }
-  void now;
   return items;
 }
 

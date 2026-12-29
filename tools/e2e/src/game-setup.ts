@@ -87,6 +87,15 @@ export async function seedGame(
     players?: number;
     /** The room plays with the expansion. */
     expansion?: boolean;
+    /**
+     * Game days and a hard out, as offsets from the server clock now (ISO
+     * durations), made in the room's zone, Europe/Monaco.
+     */
+    schedule?: {
+      days: { startsIn: string; endsIn: string }[];
+      hardOutIn?: string;
+      hardOutRunPolicy?: "score_as_found" | "void_run";
+    };
   } = {},
 ): Promise<
   SeededGame & {
@@ -123,6 +132,9 @@ export async function seedGame(
       [defId, count],
     ) => ["--deck", `${defId}:${count}`]),
     ...(options.expansion === true ? ["--expansion", "1"] : []),
+    ...(options.schedule === undefined
+      ? []
+      : ["--schedule", JSON.stringify(options.schedule)]),
   ], { cwd: ROOT, maxBuffer: 10_000_000 });
   const line = stdout.trim().split("\n").at(-1) ?? "";
   const seeded = JSON.parse(line) as SeededGame & { failures: unknown[] };
