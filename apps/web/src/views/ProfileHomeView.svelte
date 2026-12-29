@@ -36,12 +36,17 @@
     admin?: boolean;
     onOpen: (path: string) => void;
     onSignOut: () => void;
+    /** Sign out was pressed: the controller counts what is unsent, then opens the dialog. */
+    onAskSignOut: () => void;
+    /** The dialog is open. */
+    confirming?: boolean;
+    /** Changes not sent yet: signing out drops them, so the dialog says so. */
+    unsent?: number;
   }
 
-  const { name, email, baseUnlocked, selected, admin = false, onOpen, onSignOut }: Props = $props();
+  let { name, email, baseUnlocked, selected, admin = false, onOpen, onSignOut, onAskSignOut, confirming = $bindable(false), unsent = 0 }: Props = $props();
 
   const messages = getMessagesContext();
-  let confirming = $state(false);
 
   const PAGES = [
     { id: "account", path: "/profile/account", title: { key: "profile.row.account" } },
@@ -92,7 +97,7 @@
     </ul>
 
     <div class="out" data-testid="sign-out">
-      <button class="link danger" type="button" onclick={() => (confirming = true)}>
+      <button class="link danger" type="button" onclick={onAskSignOut}>
         <Text msg={{ key: "profile.signOut.action" }} role="body" tone="inherit" />
       </button>
     </div>
@@ -162,7 +167,7 @@
     <div class="danger" data-testid="sign-out">
       <List label={{ key: "profile.signOut.action" }}>
         <ListSection>
-          <ListItem title={{ key: "profile.signOut.action" }} onPress={() => (confirming = true)} chevron={false} />
+          <ListItem title={{ key: "profile.signOut.action" }} onPress={onAskSignOut} chevron={false} />
         </ListSection>
       </List>
     </div>
@@ -172,7 +177,7 @@
 <Dialog
   bind:open={confirming}
   title={{ key: "profile.signOut.title" }}
-  body={{ key: "profile.signOut.body" }}
+  body={unsent > 0 ? { key: "profile.signOut.unsent", params: { count: unsent } } : { key: "profile.signOut.body" }}
   actions={[
     { label: { key: "common.action.cancel" }, cancel: true },
     { label: { key: "profile.signOut.action" }, variant: "destructive", onPress: onSignOut },

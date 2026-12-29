@@ -103,7 +103,7 @@ export class LocalStore {
 
     const stored = await durable.get(TABLE.meta, keyOf(OWNER));
     const wiped = stored !== undefined && stored !== owner;
-    if (wiped) await wipeAll(durable);
+    if (wiped) await wipeDurable(durable);
     if (stored !== owner) {
       await durable.commit([metaOp(OWNER, owner)]);
     }
@@ -268,7 +268,7 @@ export class LocalStore {
     this.outbox.stop();
     for (const game of this.#games.values()) game.close();
     this.#games.clear();
-    await wipeAll(this.#o.durable);
+    await wipeDurable(this.#o.durable);
   }
 
   close(): void {
@@ -283,7 +283,11 @@ export class LocalStore {
   }
 }
 
-async function wipeAll(durable: Durable): Promise<void> {
+/**
+ * Empties every table of the device's store: what an account left on a device
+ * that has not opened its `LocalStore` yet (a sign-out before any game).
+ */
+export async function wipeDurable(durable: Durable): Promise<void> {
   await durable.commit(
     Object.values(TABLE).map((table): DurableOp => ({
       op: "delPrefix",

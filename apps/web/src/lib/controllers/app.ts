@@ -25,6 +25,7 @@ import {
   powProver,
   RealtimeClient,
   startNative,
+  wipeDurable,
   withFeed,
 } from "@jetlag/client";
 import { intentClass } from "@jetlag/rules";
@@ -37,6 +38,8 @@ import { AppearanceSetting, followAppearance } from "./appearance.ts";
 import { hapticsFor, playOutcomes } from "./haptics.ts";
 import { describeErrorsForNativeLog } from "./native-console.ts";
 import { UnlockStore } from "./unlocks.ts";
+import { forgetInvites } from "./user-storage.ts";
+import { UserScope } from "./user-scope.ts";
 import { ConnectionExpectation } from "./expectation.ts";
 import { detectAvif } from "./image-support.ts";
 import { MediaService } from "./media-service.ts";
@@ -52,6 +55,7 @@ import {
 } from "./stations.ts";
 import { reportProbe } from "./probe.ts";
 import { restoreSession, tokenStoreFor } from "./session.ts";
+import { forgetReturn } from "./return-to.ts";
 import { SignInFlow } from "./sign-in.ts";
 import { StepUp } from "./step-up.ts";
 import { socialFor, webSocial } from "./social.ts";
@@ -132,6 +136,11 @@ export interface App {
    * game (05 §4.6.1). Opened on first use; throws when nobody is signed in.
    */
   store(): Promise<LocalStore>;
+  /**
+   * Everything the app holds for the signed-in account, and the one place that
+   * lets go of it when the account changes (`UserScope`).
+   */
+  readonly scope: UserScope;
   /** The map packs of the games' pinned versions. */
   readonly maps: MapSource;
   /** The official stations of a map version. */
@@ -265,10 +274,22 @@ async function build(): Promise<App> {
   // screen is right with no connection.
   const unlocks = new UnlockStore({ api: http.api, auth: http.auth, durable });
   await unlocks.prime({ unreachable });
+
+  // Whatever is built below for the account registers how it lets go. The
+  // session tells the scope who is signed in, first of all its listeners: an
+  // account that is left behind is gone from every piece before anything
+  // else hears of the next one.
+  const sessionStore = storageOrUndefined("sessionStorage");
+  const scope = new UserScope({
+    identity: userIdOf(await http.auth.state()),
+    report: (error) => reporter.report(error),
+  });
   http.auth.onChange((state) => {
-    if (state.kind === "signed_out") account.clear();
+    scope.observe(userIdOf(state));
     void unlocks.session(state);
   });
+  scope.register("account", () => account.clear());
+  scope.register("unlocks", () => unlocks.reset());
   // One web view in the shells: there are no other tabs to tell.
   const tabs = new TabSync({
     channel: native ? quietChannel : tabChannel({
@@ -338,6 +359,8 @@ async function build(): Promise<App> {
       realtime = created;
       // The connection state follows the socket, and the banner follows it.
       created.onState((state) => {
+        // A socket that was let go of says nothing about the next one.
+        if (realtime !== created) return;
         connectivity.setRealtime(state);
         expectation.socket(state);
       });
@@ -366,33 +389,39 @@ async function build(): Promise<App> {
     },
   });
   void detectAvif().then((supported) => media.supportAvif(supported));
-  // Signing out, or another account signing in, leaves nothing of the first.
-  let mediaOwner: string | undefined;
-  void http.auth.state().then((state) => {
-    mediaOwner ??= state.kind === "signed_in" ? state.userId : undefined;
-  });
-  http.auth.onChange((state) => {
-    const owner = state.kind === "signed_in" ? state.userId : undefined;
-    if (owner !== undefined && owner === mediaOwner) return;
-    mediaOwner = owner;
-    const idb = mediaDatabases();
-    void media.forget().then(() =>
-      owner === undefined && idb !== undefined
-        ? deleteBlobCaches(idb)
-        : undefined
-    );
-  });
   const maps = accessedMaps({
     access: (input) => http.api.mapVersions.access(input),
     apiBase: base,
     now: () => http.serverClock.now(),
   });
+  // Another account taking the session, or signing out, leaves nothing of the
+  // first: not its addresses, nor its pictures in memory and in the cache. Who
+  // signs out takes the cache databases with them.
+  scope.register("media", async ({ to }) => {
+    media.reset();
+    const idb = mediaDatabases();
+    await media.forget();
+    if (to === null && idb !== undefined) await deleteBlobCaches(idb);
+  });
+  scope.register("maps", () => maps.reset());
+  scope.register("sign-in", () => {
+    signIn.reset();
+    forgetReturn(sessionStore);
+    forgetInvites(sessionStore);
+  });
+  scope.register("step-up", () => stepUp.reset());
   let opened: Promise<LocalStore> | undefined;
-  const store = (): Promise<LocalStore> =>
-    opened ??= (async () => {
+  const store = (): Promise<LocalStore> => {
+    if (opened !== undefined) return opened;
+    const epoch = scope.epoch();
+    const opening: Promise<LocalStore> = (async () => {
+      // The account that left is emptied from the device before this one's
+      // store opens: the two would write to the same tables.
+      await scope.settled();
+      if (!scope.isCurrent(epoch)) throw new Error("the account changed");
       const state = await http.auth.state();
       if (state.kind !== "signed_in") throw new Error("not signed in");
-      const opening = await LocalStore.open({
+      const local = await LocalStore.open({
         durable,
         owner: state.userId,
         serverClock: http.serverClock,
@@ -406,16 +435,32 @@ async function build(): Promise<App> {
         classify: classifierFromRules(intentClass),
         onTokens: (listener) => http.auth.onTokens(listener),
       });
-      playOutcomes(opening.outbox, haptics);
+      // The account left while the store opened: `reset` empties it, and it
+      // is not wired to the socket or the haptics of the next one.
+      if (!scope.isCurrent(epoch)) return local;
+      playOutcomes(local.outbox, haptics);
       const socket = realtimeClient();
-      opening.attach(socket);
+      local.attach(socket);
       // It keeps one connection for the account; games subscribe on it.
       socket.start();
-      return opening;
+      return local;
     })().catch((error: unknown) => {
-      opened = undefined;
+      if (opened === opening) opened = undefined;
       throw error;
     });
+    opened = opening;
+    return opening;
+  };
+  scope.register("offline-store", async () => {
+    // Nothing of the account may be sent as the next one, or left for it.
+    const closing = opened;
+    opened = undefined;
+    realtime?.stop();
+    realtime = undefined;
+    const kept = await closing?.catch(() => undefined);
+    if (kept !== undefined) await kept.wipe();
+    else await wipeDurable(durable);
+  });
   return {
     config,
     apiBase: base,
@@ -445,10 +490,18 @@ async function build(): Promise<App> {
     followGame: () => expectation.follow(),
     onConnectionExpected: (listener) => expectation.onChange(listener),
     store,
+    scope,
     maps,
     stations: stationsOf(maps),
     setRoute(pattern) {
       currentRoute = pattern;
     },
   };
+}
+
+/** The account's id, or `null` when nobody is signed in. */
+function userIdOf(state: { kind: string; userId?: string }): string | null {
+  return state.kind === "signed_in" && state.userId !== undefined
+    ? state.userId
+    : null;
 }

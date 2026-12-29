@@ -40,6 +40,15 @@ export interface MapSource {
 
 export type MapAccess = Awaited<ReturnType<Api["mapVersions"]["access"]>>;
 
+/** A source that lets go of what it kept when the account changes. */
+export interface ResettableMapSource extends MapSource {
+  /**
+   * Forgets the links and the packs they opened: they were granted to the
+   * account that asked, and another one must ask for its own.
+   */
+  reset(): void;
+}
+
 /** Links are renewed this long before they stop working. */
 const RENEW_EARLY_MS = 60_000;
 
@@ -54,7 +63,7 @@ export function accessedMaps(options: {
   apiBase: string;
   now: () => Temporal.Instant;
   fetch?: typeof fetch;
-}): MapSource {
+}): ResettableMapSource {
   const fetcher = options.fetch ?? ((input, init) => fetch(input, init));
   const resolve = (url: string) => new URL(url, options.apiBase).href;
   const bytesAt = async (url: string): Promise<Uint8Array | null> => {
@@ -86,7 +95,9 @@ export function accessedMaps(options: {
     entry.access.then((access) => {
       entry.until = Temporal.Instant.from(String(access.expiresAt))
         .subtract({ milliseconds: RENEW_EARLY_MS });
-    }, () => accesses.delete(key));
+    }, () => {
+      if (accesses.get(key) === entry) accesses.delete(key);
+    });
     return entry.access;
   };
 
@@ -98,7 +109,10 @@ export function accessedMaps(options: {
         if (bytes === null) throw new Error("no manifest");
         return bytes;
       });
-      found.catch(() => manifests.delete(versionId));
+      const mine = found;
+      found.catch(() => {
+        if (manifests.get(versionId) === mine) manifests.delete(versionId);
+      });
       manifests.set(versionId, found);
     }
     return found;
@@ -106,6 +120,11 @@ export function accessedMaps(options: {
 
   const packs = new Map<string, Promise<MapPack>>();
   return {
+    reset() {
+      accesses.clear();
+      manifests.clear();
+      packs.clear();
+    },
     pack(mapVersionId, roomId) {
       let found = packs.get(mapVersionId);
       if (found === undefined) {
@@ -127,7 +146,10 @@ export function accessedMaps(options: {
           };
           return await loadMapPack(source);
         })();
-        found.catch(() => packs.delete(mapVersionId));
+        const mine = found;
+        found.catch(() => {
+          if (packs.get(mapVersionId) === mine) packs.delete(mapVersionId);
+        });
         packs.set(mapVersionId, found);
       }
       return found;

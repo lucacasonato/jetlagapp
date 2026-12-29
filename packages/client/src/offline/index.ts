@@ -98,5 +98,5 @@ export type {
   GameSyncOptions,
   WireGameView,
 } from "./game-sync.ts";
-export { LocalStore } from "./local-store.ts";
+export { LocalStore, wipeDurable } from "./local-store.ts";
 export type { Durability, LocalStoreOptions } from "./local-store.ts";

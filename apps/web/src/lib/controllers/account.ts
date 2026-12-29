@@ -21,6 +21,8 @@ export class Account {
   readonly #api: Pick<Api, "me">;
   #profile: Promise<Profile> | undefined;
   #admin: Promise<boolean> | undefined;
+  /** Counts the times the copy was dropped: a read that began before is stale. */
+  #generation = 0;
 
   constructor(api: Pick<Api, "me">) {
     this.#api = api;
@@ -28,11 +30,15 @@ export class Account {
 
   /** The profile, from the api the first time. A failed read is not kept. */
   profile(): Promise<Profile> {
-    this.#profile ??= this.#api.me.get()
-      .catch((error: unknown) => {
-        this.#profile = undefined;
-        throw error;
-      });
+    if (this.#profile === undefined) {
+      const reading: Promise<Profile> = this.#api.me.get()
+        .catch((error: unknown) => {
+          // Not the read of whoever is signed in now.
+          if (this.#profile === reading) this.#profile = undefined;
+          throw error;
+        });
+      this.#profile = reading;
+    }
     return this.#profile;
   }
 
@@ -41,24 +47,32 @@ export class Account {
    * approves a code of the admin CLI. A failed read is not kept.
    */
   isAdmin(): Promise<boolean> {
-    this.#admin ??= this.#api.me.admin()
-      .then((status) => status.admin)
-      .catch((error: unknown) => {
-        this.#admin = undefined;
-        throw error;
-      });
+    if (this.#admin === undefined) {
+      const reading: Promise<boolean> = this.#api.me.admin()
+        .then((status) => status.admin)
+        .catch((error: unknown) => {
+          if (this.#admin === reading) this.#admin = undefined;
+          throw error;
+        });
+      this.#admin = reading;
+    }
     return this.#admin;
   }
 
   /** Sets the display name (the profile step). */
   async saveName(text: string): Promise<Profile> {
+    const generation = this.#generation;
     const profile = await this.#api.me.update({ displayName: text.trim() });
-    this.#profile = Promise.resolve(profile);
+    // The account changed while the api answered: this is not its profile.
+    if (generation === this.#generation) {
+      this.#profile = Promise.resolve(profile);
+    }
     return profile;
   }
 
   /** Forgets the copy, after sign-out or when it may be out of date. */
   clear(): void {
+    this.#generation += 1;
     this.#profile = undefined;
     this.#admin = undefined;
   }

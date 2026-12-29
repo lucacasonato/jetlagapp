@@ -29,6 +29,7 @@
   import { RouterBack } from "./controllers/router-back.ts";
   import { leaveWhenSessionEnds } from "./controllers/session.ts";
   import { signingOut } from "./controllers/sign-out.ts";
+  import { isUnsent } from "./controllers/unsent.ts";
   import { screenForRoute } from "./screens.ts";
   import {
     BannerGrace,
@@ -128,6 +129,10 @@
     void nativeStack?.afterNavigate(navigation);
   });
 
+  // Which account the screens below were made for. Another account taking the
+  // session starts them again, so none keeps what the last one read.
+  let account = $state(0);
+
   /** The keyboard's height measured in the page; the iOS shell sets its own. */
   let keyboard = $state<number | undefined>(undefined);
 
@@ -144,6 +149,13 @@
         if (!next) connected = connectedState(sync);
       }),
       app.appearance.onChange((next) => (appearance = next)),
+      // The copies of the screens of an account that left are not shown to
+      // the next one, and the screens of an account that was replaced start
+      // again. A sign-out leaves by navigation, so nothing restarts for it.
+      app.scope.onSwitch((change) => {
+        ghosts.clear();
+        if (change.to !== null) account = change.epoch;
+      }),
       app.http.serverClock.onChange(() => {
         offset = app.http.serverClock.offset();
       }),
@@ -194,9 +206,7 @@
     watching = true;
     app.store().then((store) => {
       const update = () => {
-        const waiting = store.outbox.pending().filter((r) =>
-          r.type !== "MarkChannelRead" && r.type !== "MarkVoicePlayed"
-        );
+        const waiting = store.outbox.pending().filter(isUnsent);
         pending = waiting.length;
         outboxGame = waiting[0]?.game ?? null;
         const now = app.http.serverClock.now();
@@ -255,7 +265,9 @@
           data-keyboard-measured={keyboard !== undefined || undefined}
           style:--keyboard-measured={keyboard}
         >
-          {@render children()}
+          {#key account}
+            {@render children()}
+          {/key}
         </div>
         <PrimerHost />
       </ClockProvider>

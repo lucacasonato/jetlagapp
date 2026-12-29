@@ -189,6 +189,19 @@ export class SignInFlow {
     }
   }
 
+  /**
+   * The account is gone: a code that was asked for and a profile step that was
+   * not finished belonged to the person who left. The device's own id stays.
+   */
+  reset(): void {
+    this.forgetPending();
+    try {
+      this.#d.store?.removeItem(ONBOARDING_KEY);
+    } catch {
+      // Nothing was stored.
+    }
+  }
+
   /** Back to the email field: the address was wrong. */
   forgetPending(): void {
     try {

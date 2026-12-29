@@ -13,6 +13,7 @@
   import { getAppContext } from "./context.ts";
   import type { Profile } from "./controllers/account.ts";
   import { signOutAndLeave } from "./controllers/sign-out.ts";
+  import { readUnsent } from "./controllers/unsent.ts";
   import { ref } from "./screens.ts";
 
   interface Props {
@@ -28,6 +29,8 @@
   let failed = $state(false);
   let base = $state<boolean | undefined>(undefined);
   let admin = $state(false);
+  let unsent = $state(0);
+  let confirming = $state(false);
 
   async function load(): Promise<void> {
     failed = false;
@@ -56,6 +59,13 @@
     return stop;
   });
 
+  // The offline store is not opened for this: the count is read from the
+  // device's own, and only when Sign out is pressed.
+  async function askSignOut(): Promise<void> {
+    unsent = await readUnsent(app.durable);
+    confirming = true;
+  }
+
   // A full load, not a route change: the clients, the offline store and the
   // sockets of the account that left must not stay in memory for the next one.
   const leave = (path: string) => location.assign(path);
@@ -69,6 +79,9 @@
     {admin}
     {selected}
     onOpen={(path) => void goto(path)}
+    {unsent}
+    bind:confirming
+    onAskSignOut={() => void askSignOut()}
     onSignOut={() => void signOutAndLeave(app, leave)}
   />
 {:else if failed}

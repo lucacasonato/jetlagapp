@@ -187,9 +187,40 @@ export class MediaService implements FeedMedia {
   #cache: BlobCache | undefined;
   #cacheState: "closed" | "opening" | "open" = "closed";
   #cacheOpening: Promise<void> | undefined;
+  /** Counts the accounts the service has been for (`reset`). */
+  #generation = 0;
 
   constructor(options: MediaServiceOptions) {
     this.#o = options;
+  }
+
+  /**
+   * The account is gone: the addresses of its files (links that name its
+   * games), the pictures held for sending and their object URLs are dropped,
+   * and the shell's copies of the files not sent are discarded. A look at a
+   * file that was on its way answers into nothing.
+   */
+  reset(): void {
+    this.#generation += 1;
+    for (const [localId, url] of this.#locals) {
+      if (this.#transfers.get(localId)?.held !== undefined) {
+        URL.revokeObjectURL(url);
+      }
+    }
+    for (const [localId, transfer] of this.#transfers) {
+      if (transfer.held === undefined) {
+        void this.#o.bridge.discard(localId).catch(() => undefined);
+      }
+    }
+    this.#transfers.clear();
+    this.#addresses.clear();
+    this.#loading.clear();
+    this.#failedAt.clear();
+    this.#checks.clear();
+    this.#locals.clear();
+    this.#localLoading.clear();
+    this.#rechecked.clear();
+    this.#changed();
   }
 
   onChange(listener: Listener): () => void {
@@ -693,8 +724,11 @@ export class MediaService implements FeedMedia {
     const cache = this.#cache;
     if (cache === undefined || this.#busy.has(key)) return;
     this.#busy.add(key);
+    const generation = this.#generation;
     void cache.get(key).then((blob) => {
-      if (blob !== undefined) this.#keep(id, name, blob);
+      if (blob !== undefined && generation === this.#generation) {
+        this.#keep(id, name, blob);
+      }
     }).catch(() => {}).finally(() => {
       this.#busy.delete(key);
       this.#changed();
@@ -710,10 +744,13 @@ export class MediaService implements FeedMedia {
       this.#failedFrom.get(key) === url
     ) return;
     this.#busy.add(key);
+    const generation = this.#generation;
     const fetcher = this.#o.fetch ?? fetch;
     void fetcher(url).then(async (response) => {
       if (!response.ok) throw new Error(`http.${response.status}`);
       const blob = await response.blob();
+      // The account changed meanwhile: its file is neither shown nor kept.
+      if (generation !== this.#generation) return;
       this.#keep(id, name, blob);
       // The same bytes are kept for next time, and for no connection.
       await this.#cache?.put(cacheKey(id, name), blob).catch(() => {});
@@ -837,7 +874,9 @@ export class MediaService implements FeedMedia {
   }
 
   #load(mediaId: string): void {
+    const generation = this.#generation;
     const request = this.#o.api.get({ id: mediaId }).then((view) => {
+      if (generation !== this.#generation) return;
       const ends = [
         view.thumb?.expiresAt,
         view.download?.expiresAt,
@@ -869,8 +908,11 @@ export class MediaService implements FeedMedia {
       });
       this.#failedAt.delete(mediaId);
     }).catch(() => {
-      this.#failedAt.set(mediaId, this.#o.now());
+      if (generation === this.#generation) {
+        this.#failedAt.set(mediaId, this.#o.now());
+      }
     }).finally(() => {
+      if (generation !== this.#generation) return;
       this.#loading.delete(mediaId);
       this.#changed();
     });

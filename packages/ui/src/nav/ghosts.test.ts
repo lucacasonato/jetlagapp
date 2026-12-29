@@ -138,3 +138,17 @@ test("a pop arrival is taken once and expires", () => {
   vi.advanceTimersByTime(2500);
   expect(takePopArrival()).toBe(false);
 });
+
+test("clearing forgets every copy, so the next account sees none of the last one's screens", () => {
+  const { trail, go, below, start } = trailWithScreen();
+  start("games", 0);
+  go("game", 1);
+  expect(below()).toBe("games");
+  trail.clear();
+  expect(below()).toBeUndefined();
+  // Only screens left after the clear are kept.
+  go("rules", 2);
+  expect(below()).toBe("game");
+  go("games", 1, true);
+  expect(below()).toBeUndefined();
+});
