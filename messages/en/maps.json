@@ -93,6 +93,7 @@
   "maps.legend.exclusion": "Excluded area, hatched",
   "maps.legend.question.yes": "Yes side, solid",
   "maps.legend.question.no": "No side, hatched",
+  "maps.legend.question.noKept": "No side, where the hider is, solid",
   "maps.legend.question.hotter": "Hotter side, up chevrons",
   "maps.legend.question.colder": "Colder side, down chevrons",
   "maps.legend.question.tentacleHit": "Tentacle region the hider is in",

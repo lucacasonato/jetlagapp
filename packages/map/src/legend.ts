@@ -5,7 +5,7 @@
 import type { PointCategoryKey } from "@jetlag/geo/format";
 import type { DiagramOutcome, QuestionGeometry } from "./diagram.ts";
 import type { MapLayerId } from "./layers.ts";
-import { type OverlayMode, shownInMode } from "./overlays.ts";
+import { lookOf, type OverlayMode, shownInMode } from "./overlays.ts";
 import { MODE_STYLES } from "./layers.ts";
 import { DIAGRAM_OUTCOMES } from "./diagram.ts";
 import type { PlayerGroup, PlayerRole } from "./players.ts";
@@ -220,24 +220,33 @@ export function legendSections(input: LegendInput): readonly LegendSection[] {
 
   const questions: LegendEntry[] = [];
   const asked = visible.has("questions") ? input.questions ?? [] : [];
-  const outcomes = new Set<DiagramOutcome>();
+  // What is drawn: an outcome, or the "no" side of a result, which is kept
+  // (solid) and so is not the "no" side of a preview (hatched).
+  const outcomes = new Set<DiagramOutcome | "noKept">();
   const lines = new Set<string>();
   const points = new Set<string>();
   for (const q of asked) {
     for (const r of q.geometry.regions) {
       if (shownInMode(q.mode, r) && r.polygons.length > 0) {
-        outcomes.add(r.outcome);
+        outcomes.add(
+          r.outcome === "no" && lookOf(q.mode, r) !== r.outcome
+            ? "noKept"
+            : r.outcome,
+        );
       }
     }
     for (const l of q.geometry.lines) lines.add(l.kind);
     for (const p of q.geometry.points) points.add(p.kind);
   }
-  for (const outcome of DIAGRAM_OUTCOMES) {
+  for (const outcome of [...DIAGRAM_OUTCOMES, "noKept"] as const) {
     if (!outcomes.has(outcome)) continue;
     questions.push({
       id: `diagram:${outcome}`,
       key: `maps.legend.question.${outcome}`,
-      symbol: { kind: "diagram", outcome },
+      symbol: {
+        kind: "diagram",
+        outcome: outcome === "noKept" ? "yes" : outcome,
+      },
     });
   }
   if (lines.size > 0) {

@@ -59,6 +59,9 @@ category (`map.question.*`), which ties the shape to its question card.
 - `mode`: `preview` draws both outcomes, each labelled with what it would mean
   ("Hider here if yes"); `result` draws the answered side only (tentacle regions
   that were not the answer stay, they are public). Preview fills are fainter.
+  The hatched "no" look is the ruled-out look and belongs to a preview: in a
+  result the answered side is where the hider is, so a "no" answer draws the
+  "no" side solid (`lookOf`, legend entry `noKept`), never hatched.
 - Viewer: a `seeker` overlay has no hider position and its result label is
   "Hider is in this area". A hider overlay is `HiderPrivate<HiderOverlay>` (only
   `hiderPrivate()` makes one): it adds the hider's own dot with "Hider is here"

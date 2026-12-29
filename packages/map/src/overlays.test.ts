@@ -10,6 +10,7 @@ import {
   imageNames,
   layerGroups,
   legendSections,
+  lookOf,
   measuringGeometry,
   type MultiPoly,
   overlayData,
@@ -221,6 +222,68 @@ describe("overlay data", () => {
     expect(result.areas.features.map((f) => f.properties.outcome)).toEqual([
       "yes",
     ]);
+  });
+
+  test("a result never draws the answered side as ruled out, yes or no", () => {
+    for (const answer of ["yes", "no"] as const) {
+      const g = radarGeometry({
+        id: `r-${answer}`,
+        border,
+        anchor: middle,
+        radiusM: 400,
+        answer,
+      });
+      const far: Position = [middle[0] + 0.01, middle[1] + 0.01];
+      const result = overlayData(
+        [{ geometry: g, mode: "result", viewer: "seeker" }],
+        labelOf,
+      ).areas.features;
+      // Only the answered side is drawn, it holds the hider's area, and it is
+      // drawn solid: the grey hatch means ruled out.
+      expect(result).toHaveLength(1);
+      const [kept] = result;
+      expect(kept!.properties.outcome).toBe(answer);
+      expect(kept!.properties.look).toBe("yes");
+      const keptPolygons = kept!.geometry.coordinates as MultiPoly;
+      expect(inside(keptPolygons, middle)).toBe(answer === "yes");
+      expect(inside(keptPolygons, far)).toBe(answer === "no");
+    }
+  });
+
+  test("a preview keeps the hatch on the no side", () => {
+    expect(lookOf("preview", { outcome: "no", answered: true })).toBe("no");
+    expect(lookOf("preview", { outcome: "no", answered: false })).toBe("no");
+    expect(lookOf("result", { outcome: "no", answered: true })).toBe("yes");
+    expect(lookOf("result", { outcome: "hotter", answered: true })).toBe(
+      "hotter",
+    );
+    expect(lookOf("result", { outcome: "yes", answered: true })).toBe("yes");
+  });
+
+  test("the legend of a no result says the solid side is the no side", () => {
+    const g = radarGeometry({
+      id: "r-no",
+      border,
+      anchor: middle,
+      radiusM: 400,
+      answer: "no",
+    });
+    const sections = legendSections({
+      scene,
+      visible: new Set(["questions"] as const),
+      stationStates: new Set(),
+      players: [],
+      zones: [],
+      questions: [{ geometry: g, mode: "result" }],
+    });
+    const entries = sections.find((x) => x.id === "questions")!.entries;
+    const keys = entries.map((x) => x.key);
+    expect(keys).toContain("maps.legend.question.noKept");
+    expect(keys).not.toContain("maps.legend.question.no");
+    expect(entries.find((x) => x.id === "diagram:noKept")!.symbol).toEqual({
+      kind: "diagram",
+      outcome: "yes",
+    });
   });
 
   test("labels follow mode and viewer", () => {

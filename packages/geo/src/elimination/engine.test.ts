@@ -478,6 +478,59 @@ describe("mask polygons", () => {
     expect(inMask(at(1000, 500))).toBe(true);
   });
 
+  describe("a radar keeps the side the hider is on", () => {
+    // The radar is 5 km around c (0, 300). A point is kept when it is in a
+    // remaining zone (the candidates) and masked when the mask covers it.
+    const radarAnswered = (answer: "yes" | "no") =>
+      input([
+        constraint("q1", {
+          kind: "question",
+          asked: { question: "radar.r4", anchor: pin(0, 300) },
+          answer,
+        }),
+      ]);
+    const holds =
+      (area: readonly (readonly (readonly number[])[][])[]) => (p: LonLat) =>
+        area.some((poly) =>
+          pointInRing(p, poly[0]!) &&
+          !poly.slice(1).some((h) => pointInRing(p, h))
+        );
+    // At the seekers' station, and 8.9 km away from it (outside the radar).
+    const near = at(0, 300);
+    const far = at(-80, 300);
+
+    test("yes keeps the circle and masks everything outside it", () => {
+      const { mask, candidates } = engineOf("golden").mask(
+        radarAnswered("yes"),
+      );
+      expect(holds(candidates)(near)).toBe(true);
+      expect(holds(candidates)(far)).toBe(false);
+      expect(holds(mask)(near)).toBe(false);
+      expect(holds(mask)(far)).toBe(true);
+    });
+
+    test("no masks the circle and keeps everything outside it", () => {
+      const { mask, candidates } = engineOf("golden").mask(
+        radarAnswered("no"),
+      );
+      expect(holds(candidates)(near)).toBe(false);
+      expect(holds(candidates)(far)).toBe(true);
+      expect(holds(mask)(near)).toBe(true);
+      expect(holds(mask)(far)).toBe(false);
+    });
+
+    test("yes and no keep opposite stations", () => {
+      const engine = engineOf("golden");
+      const yes = engine.eliminate(radarAnswered("yes")).remaining;
+      const no = engine.eliminate(radarAnswered("no")).remaining;
+      expect(yes).toContain("st-c");
+      expect(no).not.toContain("st-c");
+      expect(no).toContain("st-a");
+      expect(yes).not.toContain("st-a");
+      expect(yes.filter((s) => no.includes(s))).toEqual([]);
+    });
+  });
+
   test("with every station remaining the mask holds all 14 zones as holes", () => {
     const { mask } = engineOf("golden").mask(input([]));
     expect(mask[0]!.length).toBe(1 + 14);

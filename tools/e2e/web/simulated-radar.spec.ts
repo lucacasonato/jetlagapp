@@ -106,5 +106,25 @@ for (
     const answered = (await gameView(session, game.gameId)).streams
       .flatMap((s) => s.items).find((item) => item.type === "QuestionAnswered");
     expect((answered?.data["answer"] as { kind: string }).kind).toBe(answer);
+
+    // The seekers' map keeps the side the hider is on. The Monaco fixture
+    // fits inside a 2 km radar around the seekers: after a "yes" every
+    // station is still possible, after a "no" the circle is ruled out and
+    // the stations beyond it remain. The side that stays is drawn solid in
+    // both, never hatched like what was ruled out.
+    await seeker.getByRole("navigation").getByRole("button", { name: /^map$/i })
+      .click();
+    const map = seeker.getByTestId("game-map");
+    await expect(map).toHaveAttribute("data-questions", "1");
+    await expect(map).toHaveAttribute("data-shading", "yes");
+    await expect(map).toHaveAttribute("data-applied", "1");
+    const [left, all] = (await map.getAttribute("data-remaining") ?? "0/0")
+      .split("/").map(Number);
+    expect(all).toBeGreaterThan(0);
+    if (answer === "yes") expect(left).toBe(all);
+    else {
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThan(all!);
+    }
   });
 }

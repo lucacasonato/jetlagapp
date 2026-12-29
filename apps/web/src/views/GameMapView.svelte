@@ -194,7 +194,9 @@
   data-remaining={ready?.elimination === undefined
   ? undefined
   : `${ready.elimination.remaining.remaining}/${ready.elimination.remaining.total}`}
+  data-applied={ready?.elimination?.applied}
   data-questions={ready?.questions.length}
+  data-shading={ready?.shading.join(" ")}
   data-layers={[...visible].sort().join(" ")}
   bind:clientHeight={height}
 >

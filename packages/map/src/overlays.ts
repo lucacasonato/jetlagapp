@@ -70,6 +70,22 @@ export function shownInMode(
     region.outcome === "tentacleOther";
 }
 
+/**
+ * How a region is filled. The outcome names the side of the question, not
+ * what the answer did to it: "no" is the ruled-out look (the mask's grey
+ * hatch) only while the answer is not known. In a result the answered side
+ * is where the hider is, so it is never drawn as ruled out: a "no" answer
+ * keeps the "no" side, and that side is solid like a kept "yes" side.
+ */
+export function lookOf(
+  mode: OverlayMode,
+  region: Pick<DiagramRegion, "answered" | "outcome">,
+): DiagramOutcome {
+  return mode === "result" && region.answered && region.outcome === "no"
+    ? "yes"
+    : region.outcome;
+}
+
 /** The label of a region, or none (tentacle options, other sides of a result). */
 export function regionLabel(
   variant: QuestionVariant,
@@ -100,6 +116,8 @@ export interface AreaProps {
   readonly id: string;
   readonly layerId: string;
   readonly outcome: DiagramOutcome;
+  /** The fill it is drawn with (`lookOf`). */
+  readonly look: DiagramOutcome;
   readonly category: QuestionCategory;
   readonly mode: OverlayMode;
 }
@@ -161,6 +179,7 @@ export function overlayData(
           id: r.id,
           layerId: QUESTION_LAYER,
           outcome: r.outcome,
+          look: lookOf(q.mode, r),
           category: g.category,
           mode: q.mode,
         },

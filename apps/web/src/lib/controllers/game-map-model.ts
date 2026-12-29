@@ -9,9 +9,11 @@ import type { AskedQuestion, Constraint, EliminationInput } from "@jetlag/geo";
 import {
   hiderPrivate,
   type LayerAvailability,
+  lookOf,
   type MultiPoly,
   type QuestionOverlay,
   radarGeometry,
+  shownInMode,
   thermometerGeometry,
   type ZoneInput,
 } from "@jetlag/map";
@@ -408,6 +410,22 @@ export function questionOverlaysOf(
     }
   }
   return overlays;
+}
+
+/**
+ * How each drawn side of the questions is filled (`lookOf`), in order. After
+ * a radar the side the hider is on is `yes` (solid), whatever the answer: the
+ * hatched `no` look is the ruled-out one.
+ */
+export function shadingOf(
+  questions: readonly QuestionOverlay[],
+): readonly string[] {
+  return questions.flatMap((q) =>
+    q.geometry.regions.filter((r) =>
+      shownInMode(q.mode, r) && r.polygons.length > 0
+    )
+      .map((r) => lookOf(q.mode, r))
+  );
 }
 
 function isPaired(

@@ -34,6 +34,7 @@ import {
   type OwnFix,
   playersOf,
   questionOverlaysOf,
+  shadingOf,
   type ZoneChange,
   zonesOf,
 } from "./game-map-model.ts";
@@ -351,6 +352,7 @@ export class GameMapController {
       players,
       zones,
       questions,
+      shading: shadingOf(questions),
       elimination: seeking ? this.#elimination : undefined,
       own: this.#own,
       focus: focus === undefined ? undefined : this.#same("focus", focus),
@@ -423,6 +425,7 @@ export class GameMapController {
             total: result.total,
           },
           eliminatedShare: areaShare(mask.mask, border),
+          applied: result.applied.length,
         };
       } catch (error) {
         console.error(error);

@@ -91,6 +91,7 @@ export {
   DIAGRAM_LABELS,
   type DiagramLabel,
   type HiderOverlay,
+  lookOf,
   type OverlayData,
   overlayData,
   type OverlayMode,
