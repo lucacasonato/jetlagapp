@@ -52,7 +52,8 @@ export function basemapFallbackUrl(env: CspEnv): string {
   } catch {
     throw new Error(`JETLAG_BASEMAP_FALLBACK_URL: "${value}" is not a URL`);
   }
-  const local = url.protocol === "http:" && url.hostname === "localhost";
+  const local = url.protocol === "http:" &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1");
   if (url.protocol !== "https:" && !local) {
     throw new Error(`JETLAG_BASEMAP_FALLBACK_URL: "${value}" must be https`);
   }
@@ -65,7 +66,10 @@ export const APPLE_ID_ORIGIN = "https://appleid.apple.com";
 
 export type Directives = Record<string, string[]>;
 
-/** `https://host[:port]`, or `http://localhost[:port]` for local builds. */
+/**
+ * `https://host[:port]`, or `http://localhost[:port]` or `127.0.0.1` for local
+ * builds.
+ */
 export function parseOrigin(value: string, name: string): string {
   let url: URL;
   try {
@@ -73,7 +77,8 @@ export function parseOrigin(value: string, name: string): string {
   } catch {
     throw new Error(`${name}: "${value}" is not a URL`);
   }
-  const local = url.protocol === "http:" && url.hostname === "localhost";
+  const local = url.protocol === "http:" &&
+    (url.hostname === "localhost" || url.hostname === "127.0.0.1");
   if (url.protocol !== "https:" && !local) {
     throw new Error(`${name}: "${value}" must be https`);
   }

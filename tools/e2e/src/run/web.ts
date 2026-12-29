@@ -46,7 +46,9 @@ export async function startWebApp(
       // A local build: it has the test tools (the simulated location).
       JETLAG_APP_ENV: "local",
       // Apple and Google sign-in go through the stack's dev issuer (05 §17.4).
-      JETLAG_DEV_IDP_URL: `http://localhost:${ports.devIdp}`,
+      // By address, not `localhost`: the app sends HSTS for `localhost`, and
+      // WebKit then upgrades the issuer's plain http to https, which fails.
+      JETLAG_DEV_IDP_URL: `http://127.0.0.1:${ports.devIdp}`,
     });
   }
   const url = `https://localhost:${ports.webPreview}`;

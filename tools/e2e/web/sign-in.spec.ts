@@ -9,14 +9,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { sendCode } from "../src/accounts.ts";
-import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv, RATE_LIMIT_BYPASS } from "../src/env.ts";
 import { MailpitClient } from "../src/mailpit.ts";
 import { VirtualAuthenticator } from "../src/webauthn.ts";
 
 const env = e2eEnv();
 const mail = new MailpitClient(env.mailpitUrl);
-const clock = new SimClockClient(env.apiUrl);
 
 const messageDir = fileURLToPath(
   new URL("../../../messages/en/", import.meta.url),
@@ -46,9 +44,6 @@ function escape(text: string): string {
 const counting = new RegExp(
   `^${escape(t("onboarding.otp.resendIn").split("{")[0]!)}\\W?\\d+:\\d\\d\\W?$`,
 );
-
-// The Apple and Google tests come first: the dev issuer signs with the system
-// clock, so they only work while the sim clock is close to it.
 
 let counter = 0;
 function address(label: string): string {
@@ -147,21 +142,11 @@ async function afterProvider(page: Page): Promise<"profile" | "home"> {
   return (await profile.isVisible()) ? "profile" : "home";
 }
 
-test.describe("Apple and Google", () => {
-  // The dev issuer signs tokens with the system clock, and the api checks them
-  // against its sim clock, which stands still. Bring the sim clock up to the
-  // real time. A suite that moved it far ahead (the smoke flow does) leaves
-  // tokens that are already expired: skip then.
-  test.beforeEach(async () => {
-    const { now } = await clock.now();
-    const sim = Date.parse(now);
-    if (sim < Date.now()) await clock.advanceTo(new Date().toISOString());
-    test.skip(
-      sim - Date.now() > 8 * 60_000,
-      "the sim clock was moved far ahead: the dev issuer's tokens are already expired",
-    );
-  });
-
+// The dev issuer dates its tokens by the api's sim clock (`DEV_IDP_CLOCK_URL`,
+// tools/dev-stack), which earlier specs of the shard move far ahead, so these
+// run wherever they are in the order. They must never skip: `@no-skip` makes
+// the run fail in CI if one does (src/no-skip-reporter.ts).
+test.describe("Apple and Google", { tag: "@no-skip" }, () => {
   test("Apple: the token and the authorization code reach the api", async ({ page }) => {
     // The client sends a `Request` object, whose body Playwright cannot read.
     await page.addInitScript(() => {
