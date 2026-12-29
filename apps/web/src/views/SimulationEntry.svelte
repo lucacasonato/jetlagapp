@@ -2,18 +2,21 @@
   The location simulator's entry in the Game tab (test builds only): for a
   phone with no keyboard shortcut. "Simulate location" arms the click and goes
   to the map; "Stop simulating" goes back to the real position. A view: props
-  in, callbacks out (V2-17).
+  in, callbacks out (V2-17). `extra` is the rest of the Testing section: other
+  test tools add their own entries under the simulator's.
 -->
 <script lang="ts">
   import { Heading, Icon, List, ListItem, Stack } from "@jetlag/ui";
+  import type { Snippet } from "svelte";
   import { ref } from "../lib/screens.ts";
   import type { SimulationView } from "./game-map.ts";
 
   interface Props {
     simulation: SimulationView;
+    extra?: Snippet | undefined;
   }
 
-  const { simulation }: Props = $props();
+  const { simulation, extra }: Props = $props();
 </script>
 
 <Stack gap="200">
@@ -42,4 +45,5 @@
       {/if}
     </List>
   </div>
+  {#if extra !== undefined}{@render extra()}{/if}
 </Stack>

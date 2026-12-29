@@ -27,6 +27,9 @@ const CORRECTION_TYPES: ReadonlySet<string> = new Set([
   "CurseClearDisputed",
 ]);
 
+/** What the test tools write (local and staging only). */
+const TESTING_TYPES: ReadonlySet<string> = new Set(["TestHidingSkipped"]);
+
 /** Every game event has a title in the catalog; the chat has none and is left out. */
 const KNOWN: ReadonlySet<string> = new Set(
   Object.keys(gameVisibility.rules).filter((type) =>
@@ -136,7 +139,11 @@ export function auditEntries(
       type: item.type,
       actor: actorOf(ctx, item.actor),
       detail,
-      group: CORRECTION_TYPES.has(item.type) ? "correction" : "play",
+      group: CORRECTION_TYPES.has(item.type)
+        ? "correction"
+        : TESTING_TYPES.has(item.type)
+        ? "testing"
+        : "play",
       supersededBy: item.logSeq === undefined
         ? undefined
         : replaced.get(item.logSeq),

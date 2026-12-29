@@ -78,6 +78,7 @@ export const OUTSIDE_VIEW: { [K in GameEvent["type"]]: OutsideView } = {
   },
   LocationAnchorChanged: { base: [], end_of_run: ["membershipId"] },
   HidingPeriodEnded: { base: [] },
+  TestHidingSkipped: { base: ["scheduledEndAt"] },
   ZoneChanged: {
     base: ["validFrom", "radiusFactor", "cause"],
     end_of_run: [

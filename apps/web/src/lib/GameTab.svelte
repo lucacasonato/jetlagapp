@@ -15,7 +15,7 @@
   import { page } from "$app/state";
   import { currentRun } from "@jetlag/rules";
   import { Banner, Stack } from "@jetlag/ui";
-  import { onMount } from "svelte";
+  import { type Component, onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import type { ActionState, DeclareState } from "./controllers/game.ts";
   import { waitingFor } from "./controllers/correction-model.ts";
@@ -52,6 +52,19 @@
   onMount(() => simulated?.onChange(() => {
     simulation = simulated.mode;
   }));
+  // "Skip the hiding period" sits in the same section, with the same gate. It
+  // is loaded after the page is up, and only in those builds.
+  let SkipHiding = $state.raw<Component>();
+  onMount(() => {
+    if (
+      import.meta.env.JETLAG_SIMULATED_LOCATION === "1" &&
+      simulated !== undefined
+    ) {
+      void import("./SkipHiding.svelte").then((loaded) => {
+        SkipHiding = loaded.default;
+      });
+    }
+  });
 
   // The newest question's age is measured against a clock that moves.
   let clock = $state(app.http.serverClock.now());
@@ -277,6 +290,10 @@
   {/if}
 {/snippet}
 
+{#snippet testing()}
+  {#if SkipHiding !== undefined}<SkipHiding />{/if}
+{/snippet}
+
 {#if ready !== undefined}
   <GameTabLayout actions={showActions ? actions : undefined}>
     <GamePanel
@@ -288,6 +305,7 @@
       run={run === undefined ? undefined : runPanel}
       {players}
       {takingAnchor}
+      testing={SkipHiding === undefined ? undefined : testing}
       simulation={simulated === undefined ? undefined : {
         mode: simulation,
         // The click that sets the position is on the map: go there.

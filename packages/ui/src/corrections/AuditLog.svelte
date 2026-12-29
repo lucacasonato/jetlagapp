@@ -59,6 +59,9 @@
               {#if entry.supersededBy !== undefined}
                 <Tag label={{ key: "game.audit.superseded" }} tone="warning" />
               {/if}
+              {#if entry.group === "testing"}
+                <Tag label={{ key: "game.audit.testing" }} tone="info" />
+              {/if}
               {#if entry.redacted}
                 <Tag label={{ key: "game.audit.notice" }} tone="neutral" />
               {/if}

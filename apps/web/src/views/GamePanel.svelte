@@ -37,6 +37,8 @@
     players?: PlayersView | undefined;
     /** Test builds only: the location simulator, for a phone with no keys. */
     simulation?: SimulationView | undefined;
+    /** Test builds only: more test tools, under the simulator. */
+    testing?: Snippet | undefined;
     takingAnchor?: boolean;
     onTakeAnchor?: (() => void) | undefined;
     /** Requests that wait for this viewer to agree. */
@@ -55,6 +57,7 @@
     days,
     players,
     simulation,
+    testing,
     takingAnchor = false,
     onTakeAnchor,
     waiting = 0,
@@ -99,7 +102,7 @@
     {/if}
 
     {#if simulation !== undefined}
-      <SimulationEntry {simulation} />
+      <SimulationEntry {simulation} extra={testing} />
     {/if}
 
     <Stack gap="200">

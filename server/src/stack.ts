@@ -213,6 +213,8 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
         latest: (g, u) => late.locations!.latestFix(g, u),
       },
     userOf: (gameId, membership) => late.rooms?.userOf(gameId, membership),
+    // The testing intents (skip the hiding period): never in production.
+    testTools: config.appEnv !== "production",
   });
 
   const notificationSettings = new NotificationSettingsStore(main);

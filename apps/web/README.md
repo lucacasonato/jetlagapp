@@ -140,6 +140,19 @@ other build leaves the code out (`vite.config.ts` replaces
 no `appEnv`, and `scripts/finish-build.ts` fails a production build that still
 carries it.
 
+### Skip the hiding period (local and staging only)
+
+In the same Testing section of the Game tab, "Skip the hiding period" (a hold,
+or a swipe on a phone) ends the rest of the hiding period now. It shows once
+this device knows the hider team has confirmed its station, which only the hider
+team's devices do. It sends `TestSkipHiding`, and the server's rules end the
+period by the code the timeout uses (`HidingPeriodEnded`, `ZoneChanged`, the
+feed line and the notifications), at the server's clock. A `TestHidingSkipped`
+line stays in the log, and the audit log marks it as testing. A server with
+`APP_ENV=production` refuses the intent (`error.test_tools_disabled`), and the
+page behind the button has the same build gate as the simulator
+(`lib/SkipHiding.svelte`, marked `data-skip-hiding` for `finish-build.ts`).
+
 ### Where the position comes from
 
 `lib/controllers/device-location.ts` is the one provider. In the iOS and Android

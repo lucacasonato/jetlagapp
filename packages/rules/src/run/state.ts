@@ -293,6 +293,13 @@ export type RunEvent =
   }>
   | RunEv<"LocationAnchorChanged", { membershipId: MembershipId }>
   | RunEv<"HidingPeriodEnded", Record<string, never>>
+  /**
+   * Testing only: a player cut the hiding period short (`TestSkipHiding`).
+   * It changes nothing by itself; the `HidingPeriodEnded` and `ZoneChanged`
+   * that follow in the same step are the ones a timeout makes. It stays in the
+   * log so the audit shows the period did not run out.
+   */
+  | RunEv<"TestHidingSkipped", { scheduledEndAt: Temporal.Instant | null }>
   | RunEv<"ZoneChanged", ZoneVersion>
   | RunEv<"EndGameDetected", {
     seekerId: MembershipId;
@@ -359,6 +366,7 @@ export const runVisibility = defineVisibility<RunEvent>({
   HiderStationDeclared: { visibility: "hider_team", reveals: REVEAL_AT_END },
   LocationAnchorChanged: { visibility: "hider_team", reveals: REVEAL_AT_END },
   HidingPeriodEnded: PUBLIC,
+  TestHidingSkipped: PUBLIC,
   ZoneChanged: {
     visibility: "hider_team",
     redact: (p) => pick(p, ["validFrom", "radiusFactor", "cause"]),
@@ -419,6 +427,10 @@ export type PlayStartGame = Intent<"StartGame", {
 
 export type RunIntent =
   | Intent<"StartHidingPeriod", Record<string, never>>
+  // Testing only: ends the hiding period now, once the station is declared.
+  // Refused unless the machine was built with `testTools` (a server that is
+  // not in production).
+  | Intent<"TestSkipHiding", Record<string, never>>
   | Intent<"DeclareStation", {
     stationId: StationId;
     /** The anchor's latest fresh fix, pinned by the server. */
@@ -465,6 +477,7 @@ export const RUN_INTENT_TYPES: ReadonlySet<string> = new Set<
   RunIntent["type"]
 >([
   "StartHidingPeriod",
+  "TestSkipHiding",
   "DeclareStation",
   "SetLocationAnchor",
   "DeclareEndGame",
