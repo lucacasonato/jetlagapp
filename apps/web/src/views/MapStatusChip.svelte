@@ -86,6 +86,23 @@
     cursor: pointer;
   }
 
+  /* The text is centred by its letters, not by its line box. A line box
+     holds the font's ascent and descent, and a display face in capitals and
+     the tabular figures of another sit high in theirs (most on Android), so
+     the chip's text was a pixel or two above the middle of the pill. Each run
+     of text is a block with a line the size of its font, and where the
+     browser can (`text-box`) its box is trimmed to the capitals' height. */
+  .chip :global(.text) {
+    display: block;
+    line-height: 1;
+  }
+
+  @supports (text-box: trim-both cap alphabetic) {
+    .chip :global(.text) {
+      text-box: trim-both cap alphabetic;
+    }
+  }
+
   .chip[data-kind="outside"] {
     background: var(--wp-sys-status-warning-container);
     color: var(--wp-sys-status-warning-fg);

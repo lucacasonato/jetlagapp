@@ -2,8 +2,10 @@
   The Game tab body (controller, 03 §2.7 G19): the current run first (the
   planning, hiding, Move or seeking panel, with the zone, the timers and the
   newest question), its actions pinned at the bottom (start the end game,
-  found), then the day timers and the pause control, the standings, the
-  players, the run summaries and the way out of the shell. The Map tab is
+  found), then the day timers and the pause control, the players, the
+  standings, the pauses, the run summaries and the way out of the shell (once
+  the game is over, the standings and the run summaries come first; the order
+  is `GamePanel`'s). The Map tab is
   the map alone. The rest of the tab (schedule, outbox) comes with its own
   tasks.
 
@@ -34,6 +36,7 @@
   import GameTabLayout from "../views/GameTabLayout.svelte";
   import HidingPanel from "../views/HidingPanel.svelte";
   import MovePanel from "../views/MovePanel.svelte";
+  import PauseLog from "../views/PauseLog.svelte";
   import PlanningPanel from "../views/PlanningPanel.svelte";
   import RunActions from "../views/RunActions.svelte";
   import SeekingPanel from "../views/SeekingPanel.svelte";
@@ -278,7 +281,6 @@
       {zone}
       {canPause}
       {pause}
-      {log}
       onDismissZone={() => {
         zoneClosed = true;
         void dismissal.write().catch((error: unknown) => console.error(error));
@@ -294,10 +296,15 @@
   {#if SkipHiding !== undefined}<SkipHiding />{/if}
 {/snippet}
 
+{#snippet pauses()}
+  <PauseLog {log} />
+{/snippet}
+
 {#if ready !== undefined}
   <GameTabLayout actions={showActions ? actions : undefined}>
     <GamePanel
       {days}
+      {pauses}
       standings={ready.board.standings}
       teams={ready.board.teams}
       gameEnded={ready.over !== undefined}

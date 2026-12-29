@@ -58,7 +58,6 @@
   "game.pause.notDelivered.retry": "Try again now",
   "game.pause.rejected": "The pause was refused. The game has already changed.",
   "game.pause.log.title": "Pauses",
-  "game.pause.log.empty": "Nobody has paused the game.",
   "game.pause.log.closed": "{$at :jl:datetime timeStyle=short}, paused for {$length :jl:duration}",
   "game.pause.log.open": "{$at :jl:datetime timeStyle=short}, paused now",
   "game.pause.need.pauser": "{$name}, who paused",
