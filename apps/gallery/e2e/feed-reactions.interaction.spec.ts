@@ -29,8 +29,10 @@ async function press(button: Locator): Promise<void> {
   await button.press("Enter");
 }
 
-const message = (page: Page, which: "other" | "long" | "own") =>
-  page.locator(`[data-demo="${which}"]`);
+const message = (
+  page: Page,
+  which: "other" | "long" | "photo" | "voice" | "own",
+) => page.locator(`[data-demo="${which}"]`);
 const chip = (scope: Locator, emoji: string) =>
   scope.getByRole("button", { name: new RegExp(`^\\P{L}*${emoji}`, "u") });
 const pill = (page: Page) =>
@@ -247,6 +249,108 @@ async function walkGrid(page: Page): Promise<void> {
   await expect(dialog.locator("[data-emoji-cell]").last()).toBeFocused();
 }
 
+/**
+ * Holds a press on `target` until the layer opens, lets go, and then sends
+ * what a phone sends after the finger lifts: a touch end, then a mouse down,
+ * up and click where the finger was.
+ */
+async function holdAndRelease(page: Page, target: Locator): Promise<void> {
+  const box = (await target.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(page.getByRole("dialog", { name: /, / })).toBeVisible();
+  await page.mouse.up();
+  await page.evaluate(([px, py]) => {
+    const element = document.elementFromPoint(px!, py!)!;
+    element.dispatchEvent(
+      new Event("touchend", { bubbles: true, cancelable: true }),
+    );
+    for (const type of ["mousedown", "mouseup", "click"]) {
+      element.dispatchEvent(
+        new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: px!,
+          clientY: py!,
+          detail: 1,
+        }),
+      );
+    }
+  }, [x, y]);
+}
+
+test.describe("media messages on a phone", () => {
+  test.use({ hasTouch: true });
+
+  for (const look of ["ios", "android"] as const) {
+    test(`${look}: a long press on a photo opens the layer; a tap opens the photo`, async ({ page }) => {
+      await open(page, "feed-reactions--interactive", { look }, PHONE);
+      const photo = message(page, "photo").getByRole("listitem").first();
+      await photo.scrollIntoViewIfNeeded();
+      await holdAndRelease(page, photo);
+      const layer = page.getByRole("dialog", { name: /, / });
+      await expect(layer).toBeVisible();
+      await expect(layer.getByRole("toolbar", { name: "Quick reactions" }))
+        .toBeVisible();
+      await expect(page.getByText(/Last action:\W*open/)).toHaveCount(0);
+      // The pill reacts to the photo.
+      await press(
+        layer.getByRole("button", { name: /React with .*\u{1F525}/u }),
+      );
+      await expect(layer).toHaveCount(0);
+      await expect(chip(message(page, "photo"), "\u{1F525}"))
+        .toHaveAttribute("aria-pressed", "true");
+      // A short tap is still the photo's own.
+      await photo.tap();
+      await expect(page.getByText(/Last action:\W*open/)).toBeVisible();
+    });
+  }
+
+  test("a long press on the voice play button opens the layer, a tap plays", async ({ page }) => {
+    await open(page, "feed-reactions--interactive", { look: "ios" }, PHONE);
+    const play = message(page, "voice").getByRole("button", {
+      name: /^Play voice message/,
+    });
+    await play.scrollIntoViewIfNeeded();
+    await holdAndRelease(page, play);
+    const layer = page.getByRole("dialog", { name: /, / });
+    await expect(layer).toBeVisible();
+    await expect(page.getByText(/Last action:\W*play/)).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(layer).toHaveCount(0);
+    await play.tap();
+    await expect(page.getByText(/Last action:\W*play/)).toBeVisible();
+  });
+
+  test("a real held touch on a photo (Chromium)", async ({ page, browserName }) => {
+    test.skip(
+      browserName !== "chromium",
+      "a held touch is driven through the DevTools protocol",
+    );
+    await open(page, "feed-reactions--interactive", { look: "ios" }, PHONE);
+    const photo = message(page, "photo").getByRole("listitem").first();
+    await photo.scrollIntoViewIfNeeded();
+    const box = (await photo.boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [point],
+    });
+    const layer = page.getByRole("dialog", { name: /, / });
+    await expect(layer).toBeVisible();
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(layer.getByRole("toolbar", { name: "Quick reactions" }))
+      .toBeVisible();
+    await expect(page.getByText(/Last action:\W*open/)).toHaveCount(0);
+  });
+});
+
 test.describe("the picker never scrolls sideways", () => {
   for (const [width, height] of [[1280, 860], [390, 844]] as const) {
     test(`web at ${width}`, async ({ page }) => {
@@ -284,6 +388,7 @@ test.describe("phone looks", () => {
       const bubble = message(page, "own").getByRole("group", {
         name: /^You, /,
       });
+      await bubble.scrollIntoViewIfNeeded();
       const box = (await bubble.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
