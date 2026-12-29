@@ -43,7 +43,7 @@
   );
   function rank(item: ActiveItem): number {
     if (item.kind === "question" || item.kind === "noQuestion") return 0;
-    return item.blocking === true ? 1 : 2;
+    return item.blocking === true || item.kind === "correction" ? 1 : 2;
   }
   const visible = $derived(ordered.slice(0, maxVisible));
   const hidden = $derived(ordered.length - visible.length);
@@ -54,6 +54,7 @@
     move: "time.clock",
     freeze: "time.pause",
     timeTraps: "time.hourglass",
+    correction: "game.flag",
   };
 
   function urgent(item: ActiveItem): boolean {
@@ -85,6 +86,7 @@
     move: "ask.strip.timerMove",
     freeze: "ask.strip.timerFreeze",
     timeTraps: "ask.strip.timerCurse",
+    correction: "ask.strip.timerCurse",
   } as const;
 </script>
 

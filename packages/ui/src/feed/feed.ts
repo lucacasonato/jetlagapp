@@ -176,6 +176,9 @@ export const SYSTEM_EVENT_KINDS = [
   "playerLeft",
   "gameDayEnded",
   "gameDayStarted",
+  "correctionProposed",
+  "correctionApplied",
+  "disputeOpened",
 ] as const;
 export type SystemEventKind = (typeof SYSTEM_EVENT_KINDS)[number];
 

@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./redact": "./src/media/redact.ts"
+    "./redact": "./src/media/redact.ts",
+    "./corrections": "./src/corrections/corrections.ts"
   },
   "scripts": {
     "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"

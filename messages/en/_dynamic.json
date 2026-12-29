@@ -41,5 +41,7 @@
   "maps.detail.visibility.*",
   "maps.editor.layerName.*",
   "game.cast.ineligible.*",
-  "game.cast.record.*"
+  "game.cast.record.*",
+  "game.corrections.kind.*",
+  "game.audit.event.*"
 ]

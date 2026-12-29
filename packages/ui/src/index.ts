@@ -720,6 +720,37 @@ export {
   type CelebrationPlan,
   celebrationPlan,
 } from "./results/celebration.ts";
+// Corrections, disputes and the audit log (SCR-15)
+export { default as CorrectionCard } from "./corrections/CorrectionCard.svelte";
+export { default as DisputeCard } from "./corrections/DisputeCard.svelte";
+export { default as CorrectionsPanel } from "./corrections/CorrectionsPanel.svelte";
+export { default as CorrectionFlow } from "./corrections/CorrectionFlow.svelte";
+export { default as AuditLog } from "./corrections/AuditLog.svelte";
+export {
+  type ApprovalLine,
+  type AuditEntryView,
+  type AuditGroup,
+  CLOSED_DRAFT,
+  type CorrectionsView,
+  type DisputeState,
+  type DisputeView,
+  MINUTES_MAX,
+  optionOf,
+  type PendingView,
+  PROPOSAL_KINDS,
+  PROPOSAL_STEPS,
+  type ProposalChoice,
+  type ProposalDraft,
+  type ProposalKindId,
+  type ProposalKindOption,
+  type ProposalStepId,
+  type ProposalTarget,
+  REASON_MAX,
+  type RequestStatus,
+  type RequestView,
+  stepReason,
+  targetOf,
+} from "./corrections/corrections.ts";
 
 export { default as MapView } from "./map/MapView.svelte";
 export { default as MapSymbol } from "./map/MapSymbol.svelte";

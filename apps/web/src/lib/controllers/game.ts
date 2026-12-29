@@ -26,6 +26,7 @@ import {
 import type { ActiveItem } from "@jetlag/ui";
 import { ref } from "../screens.ts";
 import { cardViewOf } from "./cards.ts";
+import { waitingFor } from "./correction-model.ts";
 import { deriveCurses } from "./curse-model.ts";
 import {
   discardStatus,
@@ -691,7 +692,14 @@ export class GameController {
           (r.status === "queued" || r.status === "sending") &&
           r.subject === run?.id
         ),
-      strip: stripOf(state, model, now, records, facts.settings.size),
+      strip: stripOf(
+        state,
+        model,
+        now,
+        records,
+        facts.settings.size,
+        waitingFor(state, facts, facts.viewer),
+      ),
       teams: facts.teams.map((t) => ({ id: t.id, name: t.name })),
       hand,
       lifecycle: this.#lifecycle.state,
@@ -851,8 +859,17 @@ function stripOf(
   now: Temporal.Instant,
   records: readonly OutboxRecord[],
   size: RoomFacts["settings"]["size"],
+  corrections: number,
 ): readonly ActiveItem[] {
   const items: ActiveItem[] = [];
+  // A request for a correction that waits for this player to agree.
+  if (corrections > 0) {
+    items.push({
+      id: "corrections",
+      kind: "correction",
+      label: ref("game.strip.corrections", { count: corrections }),
+    });
+  }
   const run = model.run;
   if (model.clock === "paused" || model.clock === "resting") {
     // The full-screen overlay says what happened. The strip keeps a quiet

@@ -26,6 +26,7 @@
   import EndOfRun from "./EndOfRun.svelte";
   import { createEliminationService } from "@jetlag/client";
   import { deviceLocation } from "./controllers/device-location.ts";
+  import { CorrectionDesk } from "./controllers/correction-desk.ts";
   import { CurseDesk } from "./controllers/curse-desk.ts";
   import { GameController } from "./controllers/game.ts";
   import { GameMapController } from "./controllers/game-map.ts";
@@ -47,6 +48,7 @@
     thirdTabOf,
   } from "./screens.ts";
   import CastOverlay from "./CastOverlay.svelte";
+  import CorrectionOverlay from "./CorrectionOverlay.svelte";
   import CursePrompt from "./CursePrompt.svelte";
   import HandOverlays from "./HandOverlays.svelte";
   import PauseRest from "./PauseRest.svelte";
@@ -93,6 +95,7 @@
       media: app.media,
       connectivity: app.connectivity,
     }),
+    new CorrectionDesk({ game, connectivity: app.connectivity }),
   );
 
   setGameRuntime(runtime);
@@ -184,6 +187,9 @@
         curseId: id.replace(/^curse-/, ""),
       }));
     }
+    if (item?.kind === "correction") {
+      void goto(fill("/games/:gameId/corrections", page.params));
+    }
     // The pause or the rest opens again over the tab.
     if (item?.kind === "freeze" && ready !== undefined) {
       const key = stoppedKey(ready.state.game);
@@ -257,6 +263,7 @@
         {@render children()}
         <HandOverlays />
         <CastOverlay />
+        <CorrectionOverlay />
         <StationPrompt />
         <CursePrompt />
         <!-- Last, so a pause or a rest is drawn over a blocking curse. -->

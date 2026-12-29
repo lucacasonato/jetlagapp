@@ -50,6 +50,9 @@ const SPEC_PATHS = [
   "/games/:gameId/score",
   "/games/:gameId/map-rules/:categoryId?",
   "/games/:gameId/outbox",
+  // SCR-15: corrections, disputes and the audit log (03 §5.13).
+  "/games/:gameId/corrections",
+  "/games/:gameId/audit",
   "/maps/:mapId/versions/:version/rules",
   "/maps/:mapId",
   "/maps/:mapId/edit",
