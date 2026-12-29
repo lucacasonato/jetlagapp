@@ -30,5 +30,18 @@
   "fixture.cards.numberLabel": "Rocks stacked",
   "fixture.cards.rollLabel": "Roll for the cost",
   "fixture.cards.coinLabel": "Oracle call",
-  "fixture.cards.dieLabel": "Door roll"
+  "fixture.cards.dieLabel": "Door roll",
+  "fixture.cards.timer.dwell": "Stay for",
+  "fixture.cards.timer.confirm": "Hider confirms in",
+  "fixture.cards.timer.finalWait": "Clears in",
+  "fixture.cards.timer.doorway": "Doorway at the station exit",
+  "fixture.cards.timer.finish": "Time to build",
+  "fixture.cards.requirement.stay": "The seekers stayed in the station",
+  "fixture.cards.constraint": "The next question has to be asked from a bridge.",
+  "fixture.cards.forced": "Take the next train back the way you came.",
+  "fixture.cards.watch": "A lemon fell.",
+  "fixture.cards.refusedClaim": "A claim is already open.",
+  "fixture.cards.instruction.stack": "Build a stack of rocks and show it.",
+  "fixture.cards.note.check": "The app checks where the seekers are when you cast.",
+  "fixture.cards.note.forfeit": "The seekers' next question gives you no cards."
 }

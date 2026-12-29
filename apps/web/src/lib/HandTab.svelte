@@ -8,6 +8,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { Banner } from "@jetlag/ui";
   import { getGameRuntime } from "./game-runtime.ts";
   import { questionPath } from "./screens.ts";
   import HandPanel from "../views/HandPanel.svelte";
@@ -26,9 +27,24 @@
       void goto(questionPath(page.params, question));
       return;
     }
+    if (hand?.cards.find((card) => card.id === id)?.kind === "curse") {
+      runtime.desk.openCast(id);
+      return;
+    }
     handUi.play(id);
   }
 </script>
+
+{#if runtime.notice !== undefined}
+  <div class="notice" data-testid="cast-notice">
+    <Banner
+      tone="info"
+      title={runtime.notice}
+      dismissible
+      onDismiss={() => runtime.desk.dismissNotice()}
+    />
+  </div>
+{/if}
 
 {#if hand !== undefined}
   <HandPanel
@@ -37,3 +53,12 @@
     onDetails={(id) => handUi.openDetails(id)}
   />
 {/if}
+
+<style>
+  .notice {
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 64rem;
+    padding: var(--wp-space-400) var(--wp-space-400) 0;
+  }
+</style>

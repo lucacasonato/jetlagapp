@@ -8,6 +8,7 @@
 // refuses (`state_unsafe_mutation`), and the shell would fail to render.
 import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
+import type { CurseDesk } from "./controllers/curse-desk.ts";
 import type { FeedController } from "./controllers/feed.ts";
 import type { GameMapController } from "./controllers/game-map.ts";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
@@ -39,6 +40,9 @@ export class GameRuntime {
   readonly reminder: RedactReminder;
   readonly #follow: () => void;
   readonly #followUi: () => void;
+  /** The cast sheet and the actions on curses, with their evidence. */
+  readonly desk: CurseDesk;
+  readonly #followDesk: () => void;
   readonly #followLayers: () => void;
   readonly #followClock: () => void;
   /** Which of the takeovers of a pause, a rest or a day start the viewer closed. */
@@ -52,6 +56,7 @@ export class GameRuntime {
     photos: PhotoUploads,
     reminder: RedactReminder,
     map: GameMapController,
+    desk: CurseDesk,
   ) {
     this.controller = controller;
     this.feed = feed;
@@ -72,6 +77,54 @@ export class GameRuntime {
       return () => clearInterval(timer);
     });
     this.#followMap = createSubscriber((update) => map.onChange(update));
+    this.desk = desk;
+    this.#followDesk = createSubscriber((update) => desk.onChange(update));
+  }
+
+  /**
+   * The curses of the run, the cast sheet and what is happening to each curse,
+   * as they are now. Reading any of them in a template or an effect follows the
+   * game and the desk.
+   */
+  get curses() {
+    this.#follow();
+    this.#followDesk();
+    return this.desk.curses();
+  }
+
+  get castModel() {
+    this.#follow();
+    this.#followDesk();
+    return this.desk.castModel();
+  }
+
+  get cast() {
+    this.#followDesk();
+    return this.desk.flow();
+  }
+
+  /** The files of the cast cost. */
+  get castEvidence() {
+    this.#followDesk();
+    return this.desk.castEvidence();
+  }
+
+  /** The files of one curse's clear. */
+  evidenceOf(scope: string) {
+    this.#followDesk();
+    return this.desk.uploads.items(scope);
+  }
+
+  /** What the actions on one curse are doing. */
+  statusOf(curseId: string) {
+    this.#follow();
+    this.#followDesk();
+    return this.desk.statusOf(curseId);
+  }
+
+  get notice() {
+    this.#followDesk();
+    return this.desk.notice;
   }
 
   /** The game as it is now. Reading it in a template or an effect follows it. */
@@ -116,6 +169,7 @@ export class GameRuntime {
 
   dispose(): void {
     this.map.stop();
+    this.desk.stop();
     this.feed.stop();
     this.photos.stop();
     this.controller.stop();

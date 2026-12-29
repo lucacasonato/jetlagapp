@@ -49,6 +49,16 @@
     }
   });
 
+  /** A curse is cast from its own sheet; every other card is played. */
+  function cast(id: string): void {
+    if (hand?.cards.find((card) => card.id === id)?.kind === "curse") {
+      handUi.closeDetails();
+      runtime.desk.openCast(id);
+      return;
+    }
+    handUi.play(id);
+  }
+
   function discard(): void {
     const id = runtime.ui.discarding;
     handUi.closeDiscard();
@@ -107,7 +117,7 @@
   <ForcedDiscardSheet
     open={forced}
     {hand}
-    onPlay={(id) => handUi.play(id)}
+    onPlay={(id) => cast(id)}
     onDiscard={(id) => handUi.askDiscard(id)}
     onDetails={(id) => handUi.openDetails(id)}
   />
@@ -120,7 +130,7 @@
     ? undefined
     : hand.clarifications[detailCard.id]}
     discarding={state.discard === "sending"}
-    onPlay={(id) => handUi.play(id)}
+    onPlay={(id) => cast(id)}
     onDiscard={(id) => handUi.askDiscard(id)}
     onClose={() => handUi.closeDetails()}
   />

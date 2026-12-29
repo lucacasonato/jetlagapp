@@ -626,7 +626,7 @@ test.describe("CurseCastFlow", () => {
 
   test("closing before the cast sends nothing", async ({ page }) => {
     await open(page, "curses-cursecastflow--discard-cost");
-    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await dialog(page).getByRole("button", { name: "Close" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(readout(page, "casts")).toHaveText(rx("0:0"));
   });

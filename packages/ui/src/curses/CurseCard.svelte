@@ -17,7 +17,6 @@
 <script lang="ts">
   import Button from "../actions/Button.svelte";
   import HiderCard from "../cards/HiderCard.svelte";
-  import Disclosure from "../containers/Disclosure.svelte";
   import Tag from "../display/Tag.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import Heading from "../foundations/Heading.svelte";
@@ -66,6 +65,10 @@
     actions?: readonly CardAction[] | undefined;
     /** Opens the detail. For the compact and feed variants. */
     onPress?: (() => void) | undefined;
+    /** `false`: no frame, for a card that sits in a sheet or a panel. */
+    framed?: boolean;
+    /** `false`: no state chip (a preview says what it is in words). */
+    showState?: boolean;
   }
 
   const {
@@ -86,6 +89,8 @@
     penalty,
     actions = [],
     onPress,
+    framed = true,
+    showState = true,
   }: Props = $props();
 
   const messages = getMessagesContext();
@@ -101,8 +106,14 @@
     params: { name: messages.resolve(name), state: messages.resolve({ key: STATE_KEYS[state] }) },
   });
   const ids = $props.id();
+  // One chip says the state. Blocking is the one that asks for attention; a
+  // pending or a running curse is neutral (04 §5.9.8).
   const tone = $derived(
-    state === "cleared" || state === "autoCleared" ? "success" : state === "penaltyAwarded" || state === "castQueued" ? "warning" : ended ? "neutral" : "danger",
+    state === "cleared" || state === "autoCleared"
+      ? "success"
+      : state === "penaltyAwarded" || state === "castQueued" || blocking
+      ? "warning"
+      : "neutral",
   );
 </script>
 
@@ -117,7 +128,7 @@
         {#if item.src !== undefined && item.kind !== "text" && item.kind !== "number"}
           <img class="image" src={item.src} alt={messages.resolve(item.alt)} />
         {:else}
-          <span class="note"><Icon name={item.kind === "video" ? "evidence.video" : "evidence.note"} size="md" label={item.alt} /></span>
+          <span class="note"><Icon name={item.kind === "video" ? "evidence.video" : item.kind === "photo" ? "feed.image" : "evidence.note"} size="md" label={item.alt} /></span>
         {/if}
         {#if item.caption !== undefined}
           <Text msg={item.caption} role="caption" tone="secondary" />
@@ -157,7 +168,7 @@
     </span>
   </article>
 {:else}
-  <article class="curse" data-variant={variant} data-state={state} data-viewer={viewer} data-blocking={blocking || undefined} aria-labelledby={`${ids}-name`}>
+  <article class="curse" data-variant={variant} data-state={state} data-viewer={viewer} data-blocking={blocking || undefined} data-framed={framed || undefined} aria-labelledby={`${ids}-name`}>
     <header class="head">
       <Icon name="card.curse" size="lg" />
       <div class="titles">
@@ -167,22 +178,23 @@
         {/if}
       </div>
       <span class="tags">
-        {@render stateTag()}
-        {#if blocking}
-          <Tag tone="danger" icon="ui.lock" label={{ key: "game.curse.blocks", params: { what: blocksWhat } }} />
+        {#if showState}
+          {@render stateTag()}
         {/if}
-        {#if viewer === "hider"}
+        {#if viewer === "hider" && showState}
           <Tag tone="neutral" icon="game.eye" label={{ key: "game.curse.youCast" }} />
         {/if}
       </span>
     </header>
 
     <div class="effect">
+      {#if blocking}
+        <Text msg={{ key: "game.curse.blocks", params: { what: blocksWhat } }} role="bodyStrong" />
+      {/if}
       <Text msg={text} role="body" />
       {#if variant === "full" && clarification !== undefined}
-        <Disclosure title={{ key: "game.curse.clarification" }} level={4}>
-          <Text msg={clarification} role="callout" tone="secondary" />
-        </Disclosure>
+        <Text msg={{ key: "game.curse.clarification" }} role="label" tone="secondary" />
+        <Text msg={clarification} role="callout" tone="secondary" />
       {/if}
     </div>
 
@@ -309,28 +321,25 @@
     box-sizing: border-box;
     inline-size: 100%;
     padding: var(--wp-space-400);
-    border: var(--wp-border-frame-card) solid var(--wp-sys-border-strong);
+    border: var(--wp-border-frame-card) solid var(--wp-sys-border-default);
     border-radius: var(--wp-radius-card);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
   }
 
-  /* Seekers get the danger-tinted card. */
-  .curse[data-viewer="seeker"] {
-    border-color: var(--wp-sys-status-danger-fg);
-  }
-
-  .curse[data-viewer="hider"] {
-    border-color: var(--wp-sys-card-curse-field);
-  }
-
   .curse[data-blocking] {
-    border-width: var(--wp-border-frame-takeover);
+    border-color: var(--wp-sys-status-warning-fg);
   }
 
-  .curse[data-state="castQueued"],
-  .curse[data-state="casting"] {
+  .curse[data-state="castQueued"] {
     border-style: dashed;
+  }
+
+  /* In a sheet or a panel the sheet is the frame. */
+  .curse:not([data-framed]):not(.compact) {
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
 
   .curse[data-state="cleared"],
@@ -419,6 +428,16 @@
     block-size: 5rem;
     object-fit: cover;
     border-radius: var(--wp-radius-sm);
+  }
+
+  .note {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 5rem;
+    block-size: 5rem;
+    border-radius: var(--wp-radius-sm);
+    background: var(--wp-sys-surface-sunken);
   }
 
   .picture {

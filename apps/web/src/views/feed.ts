@@ -2,6 +2,8 @@
 // from the game's snapshot; the view knows nothing of where they come from.
 import type {
   AttachmentItem,
+  CurseState,
+  CurseTimer,
   FeedItem,
   FeedPosition,
   MediaItem,
@@ -24,12 +26,23 @@ export interface ViewerView {
   readonly index: number;
 }
 
+/** A cast curse as the feed's card shows it. */
+export interface FeedCurse {
+  readonly name: TextContent;
+  readonly text: TextContent;
+  readonly state: CurseState;
+  readonly timers: readonly CurseTimer[];
+  readonly viewer: "hider" | "seeker";
+}
+
 export interface FeedViewState {
   readonly channels: readonly ChannelView[];
   readonly channel: string;
   readonly items: readonly FeedItem[];
   /** The question behind each question card, by item id. */
   readonly questions: ReadonlyMap<string, SeekerQuestion>;
+  /** The curse behind each curse card, by item id. */
+  readonly curses: ReadonlyMap<string, FeedCurse>;
   readonly canPost: boolean;
   readonly disabledReason: TextContent | undefined;
   readonly softBlock: SoftBlock | undefined;

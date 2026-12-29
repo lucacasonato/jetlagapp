@@ -42,7 +42,13 @@
     /** The pickers need a connection to upload, so say so when it is gone. */
     offline?: boolean | undefined;
     disabled?: boolean;
-    onPick: (files: File[], source: EvidenceSource) => void;
+    /** Files the component's own pickers made (the gallery, the browser). */
+    onPick?: ((files: File[], source: EvidenceSource) => void) | undefined;
+    /**
+     * The shell gets the file itself (the bridge's camera and library, which
+     * strip the metadata and make the hash): the buttons only ask for it.
+     */
+    onRequest?: ((source: EvidenceSource) => void) | undefined;
     onRemove?: ((id: string) => void) | undefined;
     onRetry?: ((id: string) => void) | undefined;
     onSubmit?: (() => void) | undefined;
@@ -57,6 +63,7 @@
     offline = false,
     disabled = false,
     onPick,
+    onRequest,
     onRemove,
     onRetry,
     onSubmit,
@@ -69,6 +76,16 @@
   const canSubmit = $derived(
     onSubmit !== undefined && items.length > 0 && state !== "capturing" && state !== "failed" && state !== "submitted",
   );
+  const SOURCE_LABELS = {
+    camera: "game.evidence.takePhoto",
+    video: "game.evidence.recordVideo",
+    library: "game.evidence.choose",
+  } as const;
+  const SOURCE_ICONS = {
+    camera: "permission.camera",
+    video: "evidence.video",
+    library: "feed.image",
+  } as const;
   const ids = $props.id();
   const summary = $derived(
     messages.resolve({ key: "game.evidence.summary", params: { count: items.length } }),
@@ -99,15 +116,24 @@
 
   <div class="pickers">
     {#if canAdd}
-      {#if sources.includes("camera")}
-        <MediaPicker label={{ key: "game.evidence.takePhoto" }} accept={["image"]} capture="environment" icon="permission.camera" fullWidth {multiple} {disabled} onPick={(files) => onPick(files, "camera")} />
-      {/if}
-      {#if sources.includes("video")}
-        <MediaPicker label={{ key: "game.evidence.recordVideo" }} accept={["video"]} capture="environment" icon="evidence.video" fullWidth {disabled} onPick={(files) => onPick(files, "video")} />
-      {/if}
-      {#if sources.includes("library")}
-        <MediaPicker label={{ key: "game.evidence.choose" }} accept={sources.includes("video") ? ["image", "video"] : ["image"]} {multiple} icon="feed.image" fullWidth {disabled} onPick={(files) => onPick(files, "library")} />
-      {/if}
+      {#each sources as source (source)}
+        {#if onRequest !== undefined}
+          <Button
+            label={{ key: SOURCE_LABELS[source] }}
+            variant="secondary"
+            icon={SOURCE_ICONS[source]}
+            fullWidth
+            {disabled}
+            onPress={() => onRequest(source)}
+          />
+        {:else if source === "camera"}
+          <MediaPicker label={{ key: "game.evidence.takePhoto" }} accept={["image"]} capture="environment" icon="permission.camera" fullWidth {multiple} {disabled} onPick={(files) => onPick?.(files, "camera")} />
+        {:else if source === "video"}
+          <MediaPicker label={{ key: "game.evidence.recordVideo" }} accept={["video"]} capture="environment" icon="evidence.video" fullWidth {disabled} onPick={(files) => onPick?.(files, "video")} />
+        {:else}
+          <MediaPicker label={{ key: "game.evidence.choose" }} accept={sources.includes("video") ? ["image", "video"] : ["image"]} {multiple} icon="feed.image" fullWidth {disabled} onPick={(files) => onPick?.(files, "library")} />
+        {/if}
+      {/each}
     {/if}
   </div>
 

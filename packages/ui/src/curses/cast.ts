@@ -28,6 +28,13 @@ export interface DiceCost {
   readonly source?: RollSource | undefined;
   readonly rolling?: boolean | undefined;
   readonly noEffectOn: readonly number[];
+  /**
+   * The app rolls the die when the curse is cast, so there is no result to
+   * show yet: the step can move on and says so.
+   */
+  readonly deferred?: boolean | undefined;
+  /** Takes back the choice to let the app roll. */
+  readonly onReset?: (() => void) | undefined;
   readonly onRoll?: (() => void) | undefined;
   readonly onEnter?: ((face: number) => void) | undefined;
 }
@@ -41,7 +48,26 @@ export interface PhysicalCost {
   readonly items: readonly EvidenceItem[];
   readonly sources?: readonly EvidenceSource[] | undefined;
   readonly offline?: boolean | undefined;
-  readonly onPick: (files: File[], source: EvidenceSource) => void;
+  /**
+   * A cost with a clock (Labyrinth, Bird Guide, Cairn): it starts first, then
+   * the evidence is made while the timer runs.
+   */
+  readonly timer?:
+    | {
+      readonly label: TextContent;
+      readonly duration: Temporal.Duration;
+      readonly startedAt: Temporal.Instant | undefined;
+      /** The cast follows at once and the cost cannot be given up. */
+      readonly immediate: boolean;
+      readonly starting?: boolean | undefined;
+      readonly onStart: () => void;
+    }
+    | undefined;
+  readonly onPick?:
+    | ((files: File[], source: EvidenceSource) => void)
+    | undefined;
+  /** The shell gets the file; the buttons only ask. */
+  readonly onRequest?: ((source: EvidenceSource) => void) | undefined;
   readonly onRemove?: ((id: string) => void) | undefined;
   readonly onRetry?: ((id: string) => void) | undefined;
 }
@@ -77,8 +103,15 @@ export interface CoinCost {
   readonly onEnter?: ((side: CoinSide) => void) | undefined;
 }
 
+/** Costs that ask for nothing now: what the server checks and what it takes. */
+export interface NoteCost {
+  readonly type: "note";
+  readonly lines: readonly TextContent[];
+}
+
 export type CastCost =
   | { readonly type: "none" }
+  | NoteCost
   | DiscardCost
   | DiceCost
   | PhysicalCost
@@ -111,6 +144,7 @@ export function costVerdict(
 ): CostVerdict {
   switch (cost.type) {
     case "none":
+    case "note":
       return { valid: true };
     case "discard":
       return constraintStatus(
@@ -123,7 +157,7 @@ export function costVerdict(
         ? { valid: true }
         : { valid: false, reason: "game.cast.invalid.discard" };
     case "dice":
-      return cost.result !== null
+      return cost.result !== null || cost.deferred === true
         ? { valid: true }
         : { valid: false, reason: "game.cast.invalid.dice" };
     case "coin":
@@ -131,6 +165,9 @@ export function costVerdict(
         ? { valid: true }
         : { valid: false, reason: "game.cast.invalid.coin" };
     case "physical": {
+      if (cost.timer !== undefined && cost.timer.startedAt === undefined) {
+        return { valid: false, reason: "game.cast.invalid.start" };
+      }
       const pending = cost.items.some((item) =>
         item.upload === "capturing" || item.upload === "uploading" ||
         item.upload === "queued" || item.upload === "failed"

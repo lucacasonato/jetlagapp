@@ -26,6 +26,7 @@ import {
 import type { ActiveItem } from "@jetlag/ui";
 import { ref } from "../screens.ts";
 import { cardViewOf } from "./cards.ts";
+import { deriveCurses } from "./curse-model.ts";
 import {
   discardStatus,
   HandActions,
@@ -690,7 +691,7 @@ export class GameController {
           (r.status === "queued" || r.status === "sending") &&
           r.subject === run?.id
         ),
-      strip: stripOf(state, model, now, records),
+      strip: stripOf(state, model, now, records, facts.settings.size),
       teams: facts.teams.map((t) => ({ id: t.id, name: t.name })),
       hand,
       lifecycle: this.#lifecycle.state,
@@ -849,6 +850,7 @@ function stripOf(
   model: GameModel,
   now: Temporal.Instant,
   records: readonly OutboxRecord[],
+  size: RoomFacts["settings"]["size"],
 ): readonly ActiveItem[] {
   const items: ActiveItem[] = [];
   const run = model.run;
@@ -894,6 +896,10 @@ function stripOf(
         }),
       ...(undelivered ? { notDelivered: true } : {}),
     });
+  }
+  // The live curses: the ones that block first (03 §5.10).
+  if (run?.phase === "seeking") {
+    items.push(...deriveCurses(state, { size, now }).strip);
   }
   return items;
 }

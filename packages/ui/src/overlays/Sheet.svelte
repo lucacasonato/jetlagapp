@@ -37,6 +37,7 @@
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
+  import Button from "../actions/Button.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import type { TextContent } from "../msg.ts";
@@ -407,8 +408,10 @@
         <Text msg={title} role="title3" as="h2" id={titleId} />
         <span class="header-actions">
           {#if collapsible}
-            <IconButton
+            <Button
+              variant="tertiary"
               icon="ui.chevronRight"
+              iconPosition="end"
               label={messages.ui.hidePanel}
               onPress={() => void collapse()}
               bind:element={hideButton}

@@ -49,6 +49,7 @@ function stateWith(
     endGame: null,
     move: null,
     deck: { ...emptyDeck(), hand, ...deck },
+    curses: { instances: [], casting: null, diceRolls: 0 },
     ...run,
   } as unknown as RunRecord;
   return { ...initialPlayStateOf(facts), runs: [record] };
@@ -86,14 +87,16 @@ test("cards the viewer cannot read are never shown", () => {
   expect(hidden.cards).toEqual([]);
 });
 
-test("time bonuses and curses say why they cannot be played", () => {
+test("time bonuses say why they cannot be played, and a curse is cast", () => {
   const hand = deriveHand(
     stateWith([card("t", "tb_2_3_5"), card("z", "curse_zoologist")]),
     ctx,
   )!;
   expect(hand.playability["t"]).toMatchObject({ playable: false });
-  expect(hand.playability["z"]).toMatchObject({ playable: false });
+  // A curse is cast from its own sheet: nothing blocks it here.
+  expect(hand.playability["z"]).toEqual({ playable: true });
   expect(hand.plans["t"]).toBeUndefined();
+  expect(hand.plans["z"]).toBeUndefined();
   // The curse has its clarification for the detail sheet.
   expect(hand.clarifications["z"]).toBeDefined();
 });
