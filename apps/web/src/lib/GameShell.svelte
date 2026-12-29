@@ -13,6 +13,7 @@
     AppShell,
     GameContextProvider,
     GameDayTimer,
+    getMessagesContext,
     type NavItem,
     RoleBanner,
     StackHost,
@@ -62,6 +63,7 @@
   const { gameId, children }: Props = $props();
 
   const { app } = getAppContext();
+  const messages = getMessagesContext();
 
   // The shell is made again for another game (the layout keys it by id).
   // svelte-ignore state_referenced_locally
@@ -73,6 +75,7 @@
     realtime: () => app.realtime(),
     stations: app.stations,
     now: () => app.http.serverClock.now(),
+    unnamed: (number) => messages.resolve(ref("game.player.unnamed", { number })),
   });
   const reminder = browserReminder();
   // svelte-ignore state_referenced_locally
