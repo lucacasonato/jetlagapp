@@ -49,6 +49,8 @@
 		A1B2C3D4E5F6A7B8C9D0E610 /* Courier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E611 /* Courier.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E700 /* NavChromeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E701 /* NavChromeViewController.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E710 /* NavInset.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E711 /* NavInset.swift */; };
+		A1B2C3D4E5F6A7B8C9D0AA10 /* NativeStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0AA11 /* NativeStack.swift */; };
+		A1B2C3D4E5F6A7B8C9D0AA12 /* Settings.bundle in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0AA13 /* Settings.bundle */; };
 		A1B2C3D4E5F6A7B8C9D0E720 /* NativeDialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E721 /* NativeDialogs.swift */; };
 		A1B2C3D4E5F6A7B8C9D0E730 /* JetlagBridgePlugin+Nav.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E731 /* JetlagBridgePlugin+Nav.swift */; };
 		A1B2C3D4E5F6A7B8C9D0F102 /* NavChromeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */; };
@@ -70,6 +72,7 @@
 		A1B2C3D4E5F6A7B8C9D0A022 /* AuthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A021 /* AuthTests.swift */; };
 		D4C12C0A2AAA248700AAC8B2 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = D4C12C0A2AAA248700AAC8B1 /* GoogleSignIn */; };
 		A1B2C3D4E5F6A7B8C9D0A031 /* AuthUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */; };
+		A1B2C3D4E5F6A7B8C9D0AA14 /* NativeStackUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0AA15 /* NativeStackUITests.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A17 /* SamplingPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A01 /* SamplingPlan.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A18 /* LocationQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A02 /* LocationQueue.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A19 /* LocationWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A03 /* LocationWire.swift */; };
@@ -134,6 +137,8 @@
 		A1B2C3D4E5F6A7B8C9D0E611 /* Courier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Courier.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E701 /* NavChromeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NavChromeViewController.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E711 /* NavInset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NavInset.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0AA11 /* NativeStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeStack.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0AA13 /* Settings.bundle */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.plug-in"; path = Settings.bundle; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E721 /* NativeDialogs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeDialogs.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E731 /* JetlagBridgePlugin+Nav.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Nav.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavChromeUITests.swift; sourceTree = "<group>"; };
@@ -164,6 +169,7 @@
 		A1B2C3D4E5F6A7B8C9D0A005 /* JetlagBridgePlugin+Auth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Auth.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0A021 /* AuthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthTests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthUITests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0AA15 /* NativeStackUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeStackUITests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A01 /* SamplingPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SamplingPlan.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A02 /* LocationQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocationQueue.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A03 /* LocationWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocationWire.swift"; sourceTree = "<group>"; };
@@ -300,6 +306,7 @@
 				A1B2C3D4E5F6A7B8C9D0E104 /* App.entitlements */,
 				A1B2C3D4E5F6A7B8C9D0E109 /* Localizable.xcstrings */,
 				A1B2C3D4E5F6A7B8C9D0E10A /* InfoPlist.xcstrings */,
+				A1B2C3D4E5F6A7B8C9D0AA13 /* Settings.bundle */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
@@ -380,6 +387,7 @@
 			children = (
 				A1B2C3D4E5F6A7B8C9D0E701 /* NavChromeViewController.swift */,
 				A1B2C3D4E5F6A7B8C9D0E711 /* NavInset.swift */,
+				A1B2C3D4E5F6A7B8C9D0AA11 /* NativeStack.swift */,
 				A1B2C3D4E5F6A7B8C9D0E721 /* NativeDialogs.swift */,
 				A1B2C3D4E5F6A7B8C9D0E731 /* JetlagBridgePlugin+Nav.swift */,
 			);
@@ -392,6 +400,7 @@
 				A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */,
 				A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */,
 				A1B2C3D4E5F6A7B8C9D0C721 /* SessionUITests.swift */,
+				A1B2C3D4E5F6A7B8C9D0AA15 /* NativeStackUITests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -650,6 +659,7 @@
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
 				A1B2C3D4E5F6A7B8C9D0E107 /* Localizable.xcstrings in Resources */,
 				A1B2C3D4E5F6A7B8C9D0E108 /* InfoPlist.xcstrings in Resources */,
+				A1B2C3D4E5F6A7B8C9D0AA12 /* Settings.bundle in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -730,6 +740,7 @@
 				A1B2C3D4E5F6A7B8C9D0E203 /* JetlagViewController.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E700 /* NavChromeViewController.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E710 /* NavInset.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0AA10 /* NativeStack.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E720 /* NativeDialogs.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E730 /* JetlagBridgePlugin+Nav.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0E301 /* JetlagPushPlugin.swift in Sources */,
@@ -782,6 +793,7 @@
 				A1B2C3D4E5F6A7B8C9D0F102 /* NavChromeUITests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0A031 /* AuthUITests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0C720 /* SessionUITests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0AA14 /* NativeStackUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

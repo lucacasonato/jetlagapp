@@ -1,5 +1,6 @@
 // Photo answers on the web (03 §5.6, 05 §3.4). The picture is re-encoded on
-// the device, which drops every piece of metadata, and its SHA-256 is
+// the device, which drops every piece of metadata, with the hider's
+// redactions burned into its pixels and its preview's, and its SHA-256 is
 // committed to the server before the bytes go up. The answer intent follows
 // at once; the bytes upload on their own and resume after a failure. The
 // server counts the answer as received when the intent arrives and holds the
@@ -8,6 +9,8 @@
 // TODO(NAT-07a): the shells capture with the native camera and upload in the
 // background (URLSession, WorkManager). This is the web path.
 import type { Api } from "@jetlag/client";
+import type { RedactMark } from "@jetlag/ui";
+import { burnMarks, stripJpegMetadata } from "./redact-pixels.ts";
 
 /** The photo is cut down to this many pixels on its long side. */
 const MAX_SIDE = 2048;
@@ -41,10 +44,11 @@ export async function sha256Hex(blob: Blob): Promise<string> {
     .join("");
 }
 
-function encode(
+async function encode(
   source: ImageBitmap,
   side: number,
   quality: number,
+  marks: readonly RedactMark[],
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const scale = Math.min(1, side / Math.max(source.width, source.height));
   const width = Math.max(1, Math.round(source.width * scale));
@@ -52,40 +56,66 @@ function encode(
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   if (context === null) throw new PhotoReadError("no canvas");
   context.drawImage(source, 0, 0, width, height);
-  return new Promise((resolve, reject) => {
+  if (marks.length > 0) {
+    // The marks go into the pixels before anything is encoded.
+    const pixels = context.getImageData(0, 0, width, height);
+    burnMarks(pixels, marks);
+    context.putImageData(pixels, 0, 0);
+  }
+  const encoded = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) =>
         blob === null
           ? reject(new PhotoReadError("could not encode"))
-          : resolve({ blob, width, height }),
+          : resolve(blob),
       MIME,
       quality,
     );
   });
+  // A canvas writes no metadata. This makes sure of it on every engine.
+  const bytes = stripJpegMetadata(new Uint8Array(await encoded.arrayBuffer()));
+  return { blob: new Blob([bytes], { type: MIME }), width, height };
 }
 
-/** Re-encodes a picked file and hashes it, with a preview for the server. */
-export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
+/** How a picture is prepared. Photo answers use the defaults. */
+export interface PrepareOptions {
+  /** The redactor's marks, burned into the picture and its preview. */
+  readonly marks?: readonly RedactMark[];
+  /** The long side, in pixels. */
+  readonly maxSide?: number;
+  readonly quality?: number;
+}
+
+/**
+ * Re-encodes a picked file and hashes it, with a preview for the server. The
+ * marks are burned in first, so neither file holds what they cover. The file
+ * is decoded upright, as the redactor showed it.
+ */
+export async function preparePhoto(
+  file: Blob,
+  options: PrepareOptions = {},
+): Promise<PreparedPhoto> {
+  const marks = options.marks ?? [];
   let source: ImageBitmap;
   try {
-    source = await createImageBitmap(file);
+    source = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch (error) {
     throw new PhotoReadError("could not decode", { cause: error });
   }
   try {
-    let side = MAX_SIDE;
-    let quality = 0.86;
-    let main = await encode(source, side, quality);
+    let side = options.maxSide ?? MAX_SIDE;
+    let quality = options.quality ?? 0.86;
+    let main = await encode(source, side, quality, marks);
     // A rare picture stays large: shrink until one PUT carries it.
     while (main.blob.size > MAX_BYTES && side > 640) {
       side = Math.round(side * 0.75);
       quality = Math.max(0.6, quality - 0.08);
-      main = await encode(source, side, quality);
+      main = await encode(source, side, quality, marks);
     }
-    const thumb = await encode(source, THUMB_SIDE, 0.7);
+    const thumb = await encode(source, THUMB_SIDE, 0.7, marks);
     return {
       blob: main.blob,
       sha256: await sha256Hex(main.blob),

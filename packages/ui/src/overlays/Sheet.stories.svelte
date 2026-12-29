@@ -63,6 +63,13 @@
   {/snippet}
 </Story>
 
+<!-- Open while its screen is replaced three times (a tab switch): one sheet stays. -->
+<Story name="Remounted">
+  {#snippet template()}
+    <SheetDemo initiallyOpen blocking remounts={3} />
+  {/snippet}
+</Story>
+
 <!-- Persistent: not modal, no scrim, three detents. The page behind stays usable. -->
 <Story name="Persistent">
   {#snippet template()}

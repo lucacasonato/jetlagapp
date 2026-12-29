@@ -417,7 +417,7 @@
     z-index: 1;
     border-block-start: var(--wp-border-frame-chip) solid var(--wp-sys-border-default);
     background: var(--wp-sys-surface-raised);
-    padding-block-end: env(safe-area-inset-bottom);
+    padding-block-end: var(--wp-safe-bottom, env(safe-area-inset-bottom, 0px));
   }
 
   .bar-inner {

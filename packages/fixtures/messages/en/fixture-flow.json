@@ -31,5 +31,15 @@
   "fixture.flow.mediaAltClip": "A short clip of a tram arriving",
   "fixture.flow.mediaAltWithheld": "The hider's photo",
   "fixture.flow.mediaCaptionWithheld": "Taken at the hiding spot",
-  "fixture.flow.openMedia": "Open media"
+  "fixture.flow.openMedia": "Open media",
+  "fixture.flow.redactAlt": "A street corner with a station sign",
+  "fixture.flow.redactReminderTitle": "Hide text, signs, station and street names.",
+  "fixture.flow.redactReminderBody": "Hide anything that gives away more than the question asks. The photo must still answer the question.",
+  "fixture.flow.redactConfirm": "My photo follows the rule",
+  "fixture.flow.redactRule": "Must include the entire tree.",
+  "fixture.flow.redactSend": "Send photo",
+  "fixture.flow.redactSkip": "Send without hiding anything",
+  "fixture.flow.redactDone": "Done",
+  "fixture.flow.redactOpen": "Edit photo",
+  "fixture.flow.redactHint": "Tick the rule first."
 }

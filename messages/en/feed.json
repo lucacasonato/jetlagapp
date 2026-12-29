@@ -162,5 +162,8 @@
   "feed.recorder.recording": "Recording started.",
   "feed.recorder.locked": "Recording locked. Use send or discard.",
   "feed.recorder.cancelled": "Recording discarded.",
-  "feed.recorder.limitReached": "Time limit reached. The recording stopped."
+  "feed.recorder.limitReached": "Time limit reached. The recording stopped.",
+  "feed.attachments.redactLabel": "Hide details in {$name}",
+  "feed.attachments.redacted": "Hidden",
+  "feed.attachments.redactedLabel": "Change what is hidden in {$name}"
 }

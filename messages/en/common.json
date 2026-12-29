@@ -66,5 +66,15 @@
   "common.placeholder.body": "This screen is not built yet.",
   "common.placeholder.param": "{$name}: {$value}",
   "common.action.reload": "Reload",
-  "common.action.goToGames": "Go to Games"
+  "common.action.goToGames": "Go to Games",
+  "common.redact.title": "Hide details",
+  "common.redact.undo": "Undo",
+  "common.redact.reset": "Reset",
+  "common.redact.tools": "Tools",
+  "common.redact.tool.pixelate": "Pixelate",
+  "common.redact.tool.box": "Box",
+  "common.redact.tool.move": "Move",
+  "common.redact.unreadable": "This photo could not be opened.",
+  "common.redact.more": "More",
+  "common.redact.less": "Less"
 }

@@ -15,6 +15,8 @@
     handleBack,
     setGhostSource,
     setHapticsContext,
+    setNativeStack,
+    subscribeBackWanted,
     ThemeProvider,
     UiMessagesProvider,
     watchKeyboardInset,
@@ -22,6 +24,8 @@
   import { onMount, type Snippet } from "svelte";
   import type { App } from "./controllers/app.ts";
   import { historyIndex } from "./controllers/history-index.ts";
+  import { FocusGate } from "./controllers/focus-gate.ts";
+  import { NativeStack } from "./controllers/native-stack.ts";
   import { RouterBack } from "./controllers/router-back.ts";
   import { leaveWhenSessionEnds } from "./controllers/session.ts";
   import { signingOut } from "./controllers/sign-out.ts";
@@ -64,13 +68,36 @@
   $effect(() => grace.set(bannerState(sync, connected)));
   // svelte-ignore state_referenced_locally
   let appearance = $state(app.appearance.value);
+  // The iOS shell's native navigation stack, when the shell offers it.
+  // svelte-ignore state_referenced_locally
+  const useNativeStack = app.bridge.capabilities.has("navstack.v1");
+  setNativeStack(useNativeStack);
+  let nativeStack: NativeStack | undefined;
   const back = new RouterBack({
     back: () => history.back(),
     replace: (path) => void goto(path, { replaceState: true }),
     handleBack,
+    nativePop: () => nativeStack?.pop() ?? false,
   });
+  if (useNativeStack) {
+    nativeStack = new NativeStack({
+      // svelte-ignore state_referenced_locally
+      bridge: app.bridge,
+      focus: new FocusGate(HTMLElement.prototype),
+      handleBack,
+      subscribeBackWanted,
+      replace: (path) => goto(path, { replaceState: true }),
+      go: (delta) => history.go(delta),
+      skipNextBack: () => back.skipNext(),
+      painted: () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        ),
+      historyIndex: () => historyIndex(history.state),
+    });
+  }
   // svelte-ignore state_referenced_locally
-  setAppContext({ app, back });
+  setAppContext({ app, back, nativeStack });
   // Components play feedback through the shell (05 §1.7); silent on the web.
   // svelte-ignore state_referenced_locally
   setHapticsContext(app.haptics);
@@ -83,16 +110,22 @@
   const ghosts = new GhostTrail();
   setGhostSource(() => ghosts.below());
   beforeNavigate((navigation) => {
+    // The native stack keeps stills of its own.
+    if (useNativeStack) return;
     if (["link", "goto", "popstate"].includes(navigation.type)) {
       ghosts.leaving();
     }
   });
+  beforeNavigate((navigation) => nativeStack?.beforeNavigate(navigation));
   afterNavigate((navigation) => {
     back.afterNavigate(navigation);
-    ghosts.arrived(
-      historyIndex(history.state),
-      navigation.type === "popstate",
-    );
+    if (!useNativeStack) {
+      ghosts.arrived(
+        historyIndex(history.state),
+        navigation.type === "popstate",
+      );
+    }
+    void nativeStack?.afterNavigate(navigation);
   });
 
   /** The keyboard's height measured in the page; the iOS shell sets its own. */

@@ -9,6 +9,7 @@ import type {
   SoftBlock,
   TextContent,
 } from "@jetlag/ui";
+import type { RedactorView } from "./redact.ts";
 
 export interface ChannelView {
   readonly id: string;
@@ -38,6 +39,14 @@ export interface FeedViewState {
   readonly attachments: readonly AttachmentItem[];
   /** The first time a hider records into a channel seekers read. */
   readonly voiceHint: boolean;
+  /**
+   * A hider writing where seekers read: pictures are picked on the page, so
+   * the redactor can hide details in them.
+   */
+  readonly pageAttach: boolean;
+  /** The redactor, open on an attached picture. */
+  readonly redactor: RedactorView | undefined;
+
   readonly viewer: ViewerView | undefined;
   /** What the last action could not do, in words. */
   readonly notice: TextContent | undefined;

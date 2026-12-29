@@ -58,5 +58,12 @@
   "game.answer.card.randomizeTitle": "Randomize this question?",
   "game.answer.card.randomizeBody": "The server picks another question of the same category. The seekers get it with a fresh deadline.",
   "game.answer.card.randomizeConfirm": "Randomize",
-  "game.answer.card.keep": "Keep the question"
+  "game.answer.card.keep": "Keep the question",
+  "game.answer.redact.reminderTitle": "Hide text, signs, station and street names.",
+  "game.answer.redact.reminderBody": "Hide anything that gives away more than the question asks. The photo must still answer the question.",
+  "game.answer.redact.confirm": "My photo follows this rule",
+  "game.answer.redact.sendAsIs": "Send without hiding anything",
+  "game.answer.redact.edit": "Hide details",
+  "game.answer.redact.alt": "The photo you picked",
+  "game.answer.redact.needConfirm": "Tick the rule first."
 }

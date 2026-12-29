@@ -9,6 +9,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
+import { gameView, sessionOf } from "../src/accounts.ts";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import {
@@ -18,6 +19,7 @@ import {
   seedGame,
   SEEKERS,
 } from "../src/game-setup.ts";
+import { drag, pixelsOf, testPicture } from "../src/photo.ts";
 
 test.afterEach(closeContexts);
 
@@ -150,6 +152,72 @@ test.describe("media", () => {
     const arrived = bubble(hider, "This corner");
     await expect(arrived).toBeVisible({ timeout: 30_000 });
     await expect(arrived).toContainText(/processing/i);
+  });
+
+  test("the hider hides details in a photo for Everyone before it goes", async ({ browser }) => {
+    const { game, hider, seeker } = await pair(browser);
+
+    // In a channel seekers read, the hider's pictures come through the page
+    // and offer "Hide details".
+    await hider.getByRole("button", { name: "Attach" }).click();
+    const chooser = hider.waitForEvent("filechooser");
+    await hider.getByRole("menuitem", { name: /library/i }).click();
+    await (await chooser).setFiles({
+      name: "corner.png",
+      mimeType: "image/png",
+      buffer: await testPicture(hider),
+    });
+    await hider.getByRole("button", { name: /^hide details in /i }).click();
+    const editor = hider.getByTestId("photo-redactor");
+    await expect(editor).toHaveAttribute("data-ready", "true");
+    await expect(editor.getByTestId("redact-reminder")).toBeVisible();
+    await expect(editor.getByRole("checkbox")).toHaveCount(0);
+    await editor.getByRole("button", { name: /^box$/i }).click();
+    await drag(hider, editor.getByRole("img"), [[0.55, 0.1], [0.92, 0.4]]);
+    await expect(editor).toHaveAttribute("data-marks", "1");
+    await editor.getByRole("button", { name: /^done$/i }).click();
+    await expect(editor).toHaveCount(0);
+    // The picture says its details are hidden, and can be opened again.
+    await expect(
+      hider.getByRole("button", { name: /^change what is hidden in /i }),
+    ).toBeVisible();
+
+    await field(hider).fill("Look up");
+    await hider.getByRole("button", { name: "Send message" }).click();
+    const sent = bubble(hider, "Look up");
+    await expect(sent).toBeVisible();
+    await expect(sent.locator("[data-delivery=queued], [data-delivery=failed]"))
+      .toHaveCount(0, { timeout: 30_000 });
+    await expect(bubble(seeker, "Look up")).toBeVisible({ timeout: 30_000 });
+
+    // The file that went up has the box burned in and no metadata.
+    const env = e2eEnv();
+    const session = await sessionOf(hider.context(), env, game.hider.email);
+    const posted = (await gameView(session, game.gameId)).streams
+      .flatMap((s) => s.items).find((item) =>
+        item.type === "MessagePosted" &&
+        (item.data["body"] as { kind?: string }).kind === "media"
+      );
+    const mediaId = (posted?.data["body"] as { items: { mediaId: string }[] })
+      .items[0]!.mediaId;
+    let url: string | undefined;
+    await expect(async () => {
+      const view = await session.call<{ download: { url: string } | null }>(
+        "GET",
+        `/v1/media/${mediaId}`,
+      );
+      url = view.download?.url;
+      expect(url).toBeDefined();
+    }).toPass({ timeout: 30_000 });
+    const file = await hider.context().request.get(url!);
+    const bytes = await file.body();
+    expect(bytes.includes("Exif")).toBe(false);
+    const [inside, sky] = await pixelsOf(hider, bytes, [[0.7, 0.24], [
+      0.2,
+      0.15,
+    ]]);
+    expect(Math.max(...inside!)).toBeLessThan(40);
+    expect(sky![2]).toBeGreaterThan(180);
   });
 
   test("a photo chosen offline waits with the message and goes out later", async ({ browser }) => {

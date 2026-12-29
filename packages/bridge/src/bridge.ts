@@ -162,6 +162,41 @@ export interface JetlagBridge {
     setBackHandled(handled: boolean): void;
   };
 
+  /**
+   * iOS: a native navigation stack with the one web view on top (05 §1.4).
+   * A push: `cover` (a still of the screen stays behind), the router renders
+   * the new route, then `push` slides a new screen in with the web view.
+   * After a native pop (`didPop`) the router renders that route and sends
+   * `uncover`. While back would be taken by the page (an open dialog, a form
+   * that asks first), `setBackGuarded(true)` stops the swipe and the back
+   * button sends `backRequested` instead of popping.
+   */
+  navstack: Listenable<"navstack"> & {
+    /** Freezes the screen on top behind a still. */
+    cover(): Promise<void>;
+    /** Takes the still away and shows the web view. */
+    uncover(): void;
+    /** Pushes a screen with the web view in it. The one below keeps its still. */
+    push(entry: s.NavStackEntry): Promise<void>;
+    /** Puts a screen in place of the top one, without animation. */
+    replace(entry: s.NavStackEntry): Promise<void>;
+    /**
+     * Replaces the whole stack. The last entry gets the web view. Screens
+     * already in the stack at the same place and route keep their stills.
+     */
+    reset(entries: s.NavStackEntry[]): Promise<void>;
+    /** Freezes the whole stack, bar included, behind a still. */
+    freeze(): Promise<void>;
+    thaw(): void;
+    /** Takes a still of the web view as the screen at `index` (0 is the bottom). */
+    capture(index: number): Promise<void>;
+    /** Pops screens with the native animation. `didPop` follows. */
+    pop(count: number): Promise<void>;
+    /** Updates the bar of the top screen. */
+    update(entry: s.NavStackEntry): void;
+    setBackGuarded(guarded: boolean): void;
+  };
+
   /** Native chrome. Text is rendered natively from message keys. */
   ui: {
     alert(alert: s.NativeAlert): Promise<string | null>;

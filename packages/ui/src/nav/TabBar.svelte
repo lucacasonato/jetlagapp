@@ -99,7 +99,8 @@
   .reserve {
     flex: none;
     block-size: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
-    transition: block-size var(--wp-inset-duration, 0s) ease-in-out;
+    transition: block-size var(--wp-inset-duration, 0s)
+      var(--wp-inset-easing, ease-in-out);
     pointer-events: none;
   }
 

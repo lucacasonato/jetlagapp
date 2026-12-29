@@ -133,6 +133,7 @@ service can be external alone. The stack still creates the buckets and still
 serves the api over the mkcert certificate
 (`pnpm dev:setup --skip-trust
 --skip-images` makes it without Docker). The S3
-server is plain http there, so a page can't use it from the browser (mixed
-content). `--pipeline` can't be combined with `JETLAG_S3_ENDPOINT`. See
+server is plain http there, so the stack serves it to the api and the browsers
+on `https://localhost:9443` through a small proxy (`src/s3-proxy.ts`).
+`--pipeline` can't be combined with `JETLAG_S3_ENDPOINT`. See
 `.github/workflows/e2e.yml`.

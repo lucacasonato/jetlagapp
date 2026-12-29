@@ -7,11 +7,17 @@
 // It belongs to the game shell, not to the tab: a voice message keeps playing
 // when the viewer goes to another tab, the "while you were offline" card is
 // kept, and the tab bar shows the unread count.
+//
+// A hider writing to a channel seekers read attaches pictures through the
+// page (`attachFiles`), not the bridge, so the redactor can hide details
+// before they go out: the original file stays here and the picture that is
+// sent is made from it with the marks burned in.
 import type { StreamItem } from "@jetlag/api/realtime";
 import { isBridgeError } from "@jetlag/bridge";
 import type { AudioRecording, MediaFile } from "@jetlag/bridge";
 import type { SyncState } from "@jetlag/client";
 import {
+  activeRun,
   chatSoftBlock,
   type MembershipId,
   parseChannel,
@@ -24,6 +30,7 @@ import type {
   FeedItem,
   MediaItem,
   RecordedVoice,
+  RedactMark,
   ReplyPreview,
   SystemItem,
   TextContent,
@@ -56,6 +63,13 @@ import {
 } from "./feed-model.ts";
 import type { GameController, GameReady } from "./game.ts";
 import type { MediaService } from "./media-service.ts";
+import { type PreparedPhoto, preparePhoto, releasePhoto } from "./photo.ts";
+import {
+  memoryReminder,
+  type RedactChange,
+  RedactDraft,
+  type RedactReminder,
+} from "./redact.ts";
 import { seekerView } from "./questions-model.ts";
 import { userText } from "./user-text.ts";
 import type { VoicePlayer } from "./voice-player.ts";
@@ -108,6 +122,17 @@ export interface FeedControllerOptions {
   openMap(): void;
   /** `true`: iOS maps links. */
   appleMaps: boolean;
+  /** Whether the redactor's reminder was shown in a run. */
+  reminder?: RedactReminder;
+}
+
+/** A picture the page attached, kept on this device until it is sent. */
+interface HeldPicture {
+  /** The file as picked. It never leaves the device. */
+  readonly original: Blob;
+  readonly prepared: PreparedPhoto;
+  /** The redactor's marks, kept for the next time it opens. */
+  edit: RedactDraft | undefined;
 }
 
 /** The largest edge of a picture sent in chat. */
@@ -132,6 +157,11 @@ export class FeedController {
   #replyTo: string | undefined;
   #editing: string | undefined;
   #attachments: MediaFile[] = [];
+  readonly #held = new Map<string, HeldPicture>();
+  /** The attachment open in the redactor, and its marks when it opened. */
+  #redacting: { id: string; before: readonly RedactMark[] } | undefined;
+  #heldCount = 0;
+  readonly #fallbackReminder = memoryReminder();
   #viewer: { id: string; index: number } | undefined;
   #notice: TextContent | undefined;
   #failure: string | undefined;
@@ -218,6 +248,7 @@ export class FeedController {
     this.#channel = next;
     this.#replyTo = undefined;
     this.#editing = undefined;
+    this.#releaseHeld(this.#attachments.map((f) => f.id));
     this.#attachments = [];
     this.#anchor = undefined;
     this.#decided.delete(next);
@@ -282,6 +313,7 @@ export class FeedController {
       ...(text.trim() === "" ? {} : { caption: text }),
     };
     this.#attachments = [];
+    this.#releaseHeld(files.map((f) => f.id), { keepUpload: true });
     this.#drafts.delete(channel);
     const replyTo = this.#replyTo;
     this.#replyTo = undefined;
@@ -412,8 +444,153 @@ export class FeedController {
 
   removeAttachment(id: string): void {
     this.#attachments = this.#attachments.filter((f) => f.id !== id);
+    this.#releaseHeld([id]);
     void this.#o.media.drop(id);
     this.#recompute();
+  }
+
+  /**
+   * Pictures picked on the page. Each is re-encoded here, which drops its
+   * metadata, and the original is kept for the redactor.
+   */
+  async attachFiles(files: readonly File[]): Promise<void> {
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) continue;
+      let prepared: PreparedPhoto;
+      try {
+        prepared = await preparePhoto(file, {
+          maxSide: MAX_EDGE,
+          quality: QUALITY,
+        });
+      } catch (error) {
+        console.error(error);
+        this.#notice = ref("game.feed.notice.unreadable");
+        this.#recompute();
+        continue;
+      }
+      if (this.#stopped) {
+        releasePhoto(prepared);
+        return;
+      }
+      const media = this.#heldFile(prepared);
+      this.#held.set(media.id, { original: file, prepared, edit: undefined });
+      this.#o.media.rememberHeld(media, prepared.blob, prepared.thumb.blob);
+      this.#attachments = [...this.#attachments, media].slice(0, 10);
+    }
+    this.#recompute();
+  }
+
+  #heldFile(prepared: PreparedPhoto): MediaFile {
+    this.#heldCount += 1;
+    return {
+      id: `page-${prepared.sha256.slice(0, 16)}-${this.#heldCount}`,
+      kind: "image",
+      mime: prepared.blob.type,
+      bytes: prepared.blob.size,
+      sha256: prepared.sha256,
+      thumbSha256: prepared.thumb.sha256,
+      width: prepared.width,
+      height: prepared.height,
+    };
+  }
+
+  #releaseHeld(
+    ids: readonly string[],
+    options: { keepUpload?: boolean } = {},
+  ): void {
+    for (const id of ids) {
+      const held = this.#held.get(id);
+      if (held === undefined) continue;
+      this.#held.delete(id);
+      releasePhoto(held.prepared);
+      held.edit?.release();
+      if (!options.keepUpload) void this.#o.media.drop(id);
+      if (this.#redacting?.id === id) this.#redacting = undefined;
+    }
+  }
+
+  /** Opens the redactor on an attached picture. */
+  openRedact(id: string): void {
+    const held = this.#held.get(id);
+    const game = this.#game();
+    if (held === undefined || game === undefined) return;
+    const run = activeRun(game.state)?.id;
+    held.edit ??= RedactDraft.open(
+      held.original,
+      this.#o.reminder ?? this.#fallbackReminder,
+      run === undefined ? undefined : `${game.model.gameId}:${run}`,
+    );
+    this.#redacting = { id, before: held.edit.marks };
+    this.#recompute();
+  }
+
+  redact(change: RedactChange): void {
+    const edit = this.#redactDraft();
+    if (edit === undefined || edit.busy) return;
+    edit.apply(change);
+    this.#recompute();
+  }
+
+  /** Leaves the redactor; the marks go back to what they were. */
+  cancelRedact(): void {
+    const edit = this.#redactDraft();
+    if (edit === undefined || edit.busy) return;
+    edit.marks = this.#redacting!.before;
+    edit.reminder = false;
+    this.#redacting = undefined;
+    this.#recompute();
+  }
+
+  /** Makes the picture again from the original with the marks burned in. */
+  async applyRedact(): Promise<void> {
+    const open = this.#redacting;
+    const held = open === undefined ? undefined : this.#held.get(open.id);
+    const edit = held?.edit;
+    if (
+      open === undefined || held === undefined || edit === undefined ||
+      edit.busy
+    ) return;
+    edit.busy = true;
+    this.#recompute();
+    let prepared: PreparedPhoto;
+    try {
+      prepared = await preparePhoto(held.original, {
+        marks: edit.marks,
+        maxSide: MAX_EDGE,
+        quality: QUALITY,
+      });
+    } catch (error) {
+      console.error(error);
+      edit.busy = false;
+      this.#notice = ref("game.feed.notice.unreadable");
+      this.#redacting = undefined;
+      this.#recompute();
+      return;
+    }
+    edit.busy = false;
+    edit.reminder = false;
+    this.#redacting = undefined;
+
+    // The attachment went out or was removed meanwhile.
+    const at = this.#attachments.findIndex((f) => f.id === open.id);
+    if (this.#stopped || at < 0) {
+      releasePhoto(prepared);
+      this.#recompute();
+      return;
+    }
+    const media = this.#heldFile(prepared);
+    this.#held.delete(open.id);
+    releasePhoto(held.prepared);
+    void this.#o.media.drop(open.id);
+    this.#held.set(media.id, { original: held.original, prepared, edit });
+    this.#o.media.rememberHeld(media, prepared.blob, prepared.thumb.blob);
+    this.#attachments = this.#attachments.map((f, i) => i === at ? media : f);
+    this.#recompute();
+  }
+
+  #redactDraft(): RedactDraft | undefined {
+    const open = this.#redacting;
+    return open === undefined ? undefined : this.#held.get(open.id)?.edit;
   }
 
   async shareLocation(): Promise<void> {
@@ -1031,6 +1208,14 @@ export class FeedController {
       editing,
       attachments: this.#attachments.map((file): AttachmentItem => ({
         id: file.id,
+        ...(this.#held.has(file.id)
+          ? {
+            src: this.#held.get(file.id)!.prepared.previewUrl,
+            redactable: hider,
+            redacted: (this.#held.get(file.id)!.edit?.marks.length ?? 0) > 0,
+          }
+          : {}),
+
         kind: file.kind === "video" ? "video" : "image",
         name: ref(
           file.kind === "video"
@@ -1047,6 +1232,10 @@ export class FeedController {
       })),
       // Seekers read Everyone and the Seekers channel; the hider's team does not.
       voiceHint: hider && channel === "everyone" && !this.#o.hint.seen(),
+      // The same channels take pictures through the page, for the redactor.
+      pageAttach: hider && channel === "everyone",
+      redactor: this.#redactDraft()?.view(),
+
       viewer: this.#viewerView(messages, people),
       notice: this.#notice,
       failure: this.#failure === undefined || failed === undefined

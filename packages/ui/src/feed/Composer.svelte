@@ -60,6 +60,10 @@
     onAttachLocation?: (() => void) | undefined;
     onRemoveAttachment?: ((id: string) => void) | undefined;
     onRetryAttachment?: ((id: string) => void) | undefined;
+    /** Opens the redactor on an attached picture marked `redactable`. */
+    onRedactAttachment?: ((id: string) => void) | undefined;
+    /** What the file inputs of `onAttach` offer. */
+    attachKinds?: readonly ("image" | "video")[];
     onClearReply?: (() => void) | undefined;
     onCancelEdit?: (() => void) | undefined;
     onDismissVoiceHint?: (() => void) | undefined;
@@ -86,6 +90,8 @@
     onAttachLocation,
     onRemoveAttachment,
     onRetryAttachment,
+    onRedactAttachment,
+    attachKinds = ["image", "video"],
     onClearReply,
     onCancelEdit,
     onDismissVoiceHint,
@@ -100,7 +106,9 @@
   let asking = $state(false);
   let recording = $state(false);
 
+  const accept = $derived(attachKinds.map((kind) => `${kind}/*`).join(","));
   const hasText = $derived(value.trim() !== "");
+
   const uploading = $derived(attachments.some((a) => a.upload !== undefined && a.upload.state !== "ready" && a.upload.state !== "failed"));
   const canSend = $derived(!disabled && !sending && (hasText || attachments.length > 0));
   const showMic = $derived(voice !== undefined && !hasText && attachments.length === 0);
@@ -221,7 +229,7 @@
     </div>
   {/if}
 
-  <AttachmentTray items={attachments} onRemove={onRemoveAttachment} onRetry={onRetryAttachment} />
+  <AttachmentTray items={attachments} onRemove={onRemoveAttachment} onRetry={onRetryAttachment} onRedact={onRedactAttachment} />
 
   {#if disabled && disabledReason !== undefined}
     <div class="notice" data-tone="neutral" role="status">
@@ -295,8 +303,8 @@
   </div>
 
   {#if onAttach !== undefined}
-    <input bind:this={library} class="file" type="file" accept="image/*,video/*" multiple tabindex="-1" aria-hidden="true" onchange={picked} />
-    <input bind:this={camera} class="file" type="file" accept="image/*,video/*" capture="environment" tabindex="-1" aria-hidden="true" onchange={picked} />
+    <input bind:this={library} class="file" type="file" accept={accept} multiple tabindex="-1" aria-hidden="true" onchange={picked} />
+    <input bind:this={camera} class="file" type="file" accept={accept} capture="environment" tabindex="-1" aria-hidden="true" onchange={picked} />
   {/if}
 </div>
 

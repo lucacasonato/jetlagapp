@@ -251,6 +251,13 @@ export { default as RulesSnippet } from "./reference/RulesSnippet.svelte";
 export type { RulesBlock, RulesCell } from "./reference/rules.ts";
 export { default as MediaViewer } from "./media/MediaViewer.svelte";
 export type { MediaItem, MediaKind } from "./media/media.ts";
+export { default as PhotoRedactor } from "./media/PhotoRedactor.svelte";
+export {
+  cellSize,
+  type RedactMark,
+  type RedactPoint,
+  type RedactTool,
+} from "./media/redact.ts";
 export { default as QrScanner } from "./media/QrScanner.svelte";
 export {
   createNativeQrSource,
@@ -392,6 +399,7 @@ export {
   GhostTrail,
   setGhostSource,
 } from "./nav/ghosts.ts";
+export { nativeStack, setNativeStack } from "./nav/native-stack.ts";
 export {
   backCancel,
   backCommit,
@@ -403,6 +411,7 @@ export {
   type PredictiveTarget,
   registerBackHandler,
   registerPredictiveTarget,
+  subscribeBackWanted,
 } from "./nav/back.ts";
 export { type NativeTabModel, toNativeTabs } from "./nav/native-tabs.ts";
 export { watchKeyboardInset } from "./nav/keyboard.ts";

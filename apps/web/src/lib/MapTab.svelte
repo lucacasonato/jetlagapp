@@ -16,7 +16,7 @@
   import { HIDER_OFF_AT_START } from "./controllers/game-map-model.ts";
   import { mapLayersOf, seekersViewOn } from "./controllers/map-layers.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { fill, questionPath, ref } from "./screens.ts";
+  import { questionPath, ref } from "./screens.ts";
   import GameMapView from "../views/GameMapView.svelte";
   import type { GameMapSnapshot } from "../views/game-map.ts";
   import type { ActionState, DeclareState } from "./controllers/game.ts";

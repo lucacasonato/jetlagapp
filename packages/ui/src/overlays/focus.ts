@@ -60,6 +60,9 @@ export const INITIAL_FOCUS_ATTRIBUTE = "data-initial-focus";
  * Moves focus into a layer: the element marked `data-initial-focus`, else the
  * first focusable element, else the panel itself (`data-overlay-panel`, which
  * has `tabindex="-1"`).
+ * It does not scroll: the layer places its content itself, and a panel that is
+ * still sliding in from off screen would otherwise scroll its frame (an
+ * `overflow: hidden` box scrolls for focus too) and stand out of place.
  */
 export function focusInitial(layer: HTMLElement): void {
   const marked = layer.querySelector<HTMLElement>(
@@ -72,16 +75,18 @@ export function focusInitial(layer: HTMLElement): void {
       ? marked
       : focusables(marked)[0];
     if (target !== undefined && isVisible(target)) {
-      target.focus();
+      target.focus({ preventScroll: true });
       return;
     }
   }
   const first = focusables(layer)[0];
   if (first !== undefined) {
-    first.focus();
+    first.focus({ preventScroll: true });
     return;
   }
-  layer.querySelector<HTMLElement>("[data-overlay-panel]")?.focus();
+  layer.querySelector<HTMLElement>("[data-overlay-panel]")?.focus({
+    preventScroll: true,
+  });
 }
 
 /** Puts focus back where it was, if that element is still in the page. */

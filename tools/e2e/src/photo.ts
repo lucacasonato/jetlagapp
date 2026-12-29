@@ -2,7 +2,7 @@
 // a canvas in the browser and returned as JPEG bytes. It is made, not stored,
 // so the repository holds no image, and it has enough in it (sky, buildings,
 // lit windows, a road) to look like a photo in the pictures for the review.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 export async function samplePhoto(page: Page): Promise<Buffer> {
   const url = await page.evaluate(() => {
@@ -70,4 +70,76 @@ export async function samplePhoto(page: Page): Promise<Buffer> {
     return canvas.toDataURL("image/jpeg", 0.85);
   });
   return Buffer.from(url.split(",")[1]!, "base64");
+}
+
+// Pictures and helpers for the redaction specs.
+
+/**
+ * A picture with things to hide: sky, a red sign with a name on it, and
+ * black and white stripes, 1200 by 800, as PNG.
+ */
+export async function testPicture(page: Page): Promise<Buffer> {
+  const url = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 800;
+    const g = canvas.getContext("2d")!;
+    g.fillStyle = "rgb(60, 140, 230)";
+    g.fillRect(0, 0, 1200, 480);
+    g.fillStyle = "rgb(200, 30, 30)";
+    g.fillRect(720, 120, 336, 160);
+    g.fillStyle = "#fff";
+    g.font = "bold 64px sans-serif";
+    g.fillText("CENTRAL", 750, 225);
+    for (let x = 0; x < 1200; x += 8) {
+      g.fillStyle = (x / 8) % 2 === 0 ? "#fff" : "#000";
+      g.fillRect(x, 480, 8, 320);
+    }
+    return canvas.toDataURL("image/png");
+  });
+  return Buffer.from(url.split(",")[1]!, "base64");
+}
+
+/** Drags the mouse through points given as shares of an element's box. */
+export async function drag(
+  page: Page,
+  target: Locator,
+  points: readonly (readonly [number, number])[],
+): Promise<void> {
+  const box = (await target.boundingBox())!;
+  const at = ([x, y]: readonly [number, number]) =>
+    [box.x + x * box.width, box.y + y * box.height] as const;
+  const [first, ...rest] = points;
+  await page.mouse.move(...at(first!));
+  await page.mouse.down();
+  for (const point of rest) await page.mouse.move(...at(point), { steps: 8 });
+  await page.mouse.up();
+}
+
+/** Decodes a picture in the page and reads the colour at shares of its size. */
+export async function pixelsOf(
+  page: Page,
+  bytes: Buffer,
+  points: readonly (readonly [number, number])[],
+): Promise<[number, number, number][]> {
+  return await page.evaluate(async ({ data, points }) => {
+    const raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(
+      new Blob([raw], { type: "image/jpeg" }),
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const g = canvas.getContext("2d")!;
+    g.drawImage(image, 0, 0);
+    return points.map(([x, y]) => {
+      const p = g.getImageData(
+        Math.floor(x * image.width),
+        Math.floor(y * image.height),
+        1,
+        1,
+      ).data;
+      return [p[0]!, p[1]!, p[2]!] as [number, number, number];
+    });
+  }, { data: bytes.toString("base64"), points });
 }

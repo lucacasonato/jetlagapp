@@ -102,6 +102,10 @@ export interface AttachmentItem {
   /** What it is, for the remove button and the picture's text. */
   readonly name: TextContent;
   readonly upload?: UploadInfo | undefined;
+  /** A picture the viewer may hide details in before sending. */
+  readonly redactable?: boolean | undefined;
+  /** Details in it are hidden already. */
+  readonly redacted?: boolean | undefined;
 }
 
 // -- messages ---------------------------------------------------------------
