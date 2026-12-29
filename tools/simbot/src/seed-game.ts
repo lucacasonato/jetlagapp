@@ -7,7 +7,8 @@
 //   deno run --allow-net --allow-read --allow-write --allow-env \
 //     tools/simbot/src/seed-game.ts --api <url> --mailpit <url> --data <dir> \
 //     --blobs <dir> --ca <rootCA.pem> --email a@x --email b@x \
-//     [--deck <defId>:<count>]... [--expansion 1] [--schedule <json>]
+//     [--deck <defId>:<count>]... [--expansion 1] [--schedule <json>] \
+//     [--bypass <e2e rate-limit token>]
 //
 // `--deck` sets the room's deck (repeat it per card), so a browser suite knows
 // which cards the hider can draw. Without it the room has the bots' four curses.
@@ -41,6 +42,25 @@ const one = (name: string): string => {
 const emails = args.get("email") ?? [];
 if (emails.length < 2) throw new Error("a game needs two --email");
 
+/**
+ * `fetch` that sends the e2e rate-limit bypass token (`--bypass`, from the
+ * runner), as the web server does for the pages. A local or test api honours
+ * it; without the flag nothing is added.
+ */
+function bypassing(
+  base: typeof fetch,
+  token: string | undefined,
+): typeof fetch {
+  if (token === undefined) return base;
+  return ((input: Request | URL | string, init?: RequestInit) => {
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    );
+    headers.set("x-e2e-rate-limit-bypass", token);
+    return base(input, { ...init, headers });
+  }) as typeof fetch;
+}
+
 const stack = connectLocal({
   apiUrl: one("api"),
   mailpitUrl: one("mailpit"),
@@ -55,7 +75,7 @@ const bots = emails.map((email, i) =>
     name: `player${i + 1}`,
     email,
     apiUrl: stack.apiUrl,
-    fetch: stack.fetch,
+    fetch: bypassing(stack.fetch, args.get("bypass")?.[0]),
     inbox: stack.inbox,
     onFailure: (failure) => failures.push(failure),
   })
