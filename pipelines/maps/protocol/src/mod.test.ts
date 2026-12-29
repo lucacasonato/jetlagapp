@@ -19,6 +19,35 @@ const INPUTS: BuildInputs = {
   transit: TransitInputs.parse({}),
 };
 
+Deno.test("the drawn border and exclusion zones are inputs, checked and optional", async () => {
+  const ring = [[7.41, 43.72], [7.44, 43.72], [7.44, 43.75]];
+  const drawn = BuildInputs.parse({
+    ...INPUTS,
+    border: { ...INPUTS.border, shapes: [{ id: "p1", mode: "add", ring }] },
+    exclusions: [{ id: "z1", ring, label: "Building site" }],
+  });
+  assertEquals(drawn.border.shapes?.length, 1);
+  if (await computeInputHash(drawn) === await computeInputHash(INPUTS)) {
+    throw new Error("the shapes must change the hash");
+  }
+  // Two corners are not an area, and a mode is add or subtract.
+  assertThrows(() =>
+    BuildInputs.parse({
+      ...INPUTS,
+      border: {
+        ...INPUTS.border,
+        shapes: [{ id: "p1", mode: "add", ring: ring.slice(0, 2) }],
+      },
+    })
+  );
+  assertThrows(() =>
+    BuildInputs.parse({
+      ...INPUTS,
+      border: { ...INPUTS.border, shapes: [{ id: "p1", mode: "union", ring }] },
+    })
+  );
+});
+
 Deno.test("the input hash is stable and depends on every input", async () => {
   const hash = await computeInputHash(INPUTS);
   assertEquals(hash, await computeInputHash({ ...INPUTS }));

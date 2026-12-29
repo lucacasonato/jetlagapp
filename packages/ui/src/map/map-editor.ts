@@ -41,6 +41,31 @@ export type DraftSaveState =
   | "conflict"
   | "readOnly";
 
+// ---- Exclusion zones ----
+
+/** A zone nobody should enter (02 §1.4): its outline and the author's label. */
+export interface ExclusionView {
+  readonly id: string;
+  /** The outer ring, without repeating the first point. */
+  readonly ring: readonly Position[];
+  /** Author content: "Construction site". */
+  readonly label?: string | undefined;
+}
+
+// ---- Versions ----
+
+/** A published version of a map, as the version list shows it (02 §1.12). */
+export interface MapVersionRow {
+  readonly id: string;
+  readonly number: number;
+  readonly lifecycle: "current" | "superseded" | "deprecated";
+  readonly publishedAt: Temporal.Instant | undefined;
+  /** Author content, required on publish. */
+  readonly changelog: string;
+  readonly stationCount: number;
+  readonly areaM2: number;
+}
+
 // ---- Border ----
 
 /** What a press on the map does in the border step. */

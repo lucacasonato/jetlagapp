@@ -8,11 +8,13 @@ import {
   EXTERNAL,
   type ExternalServices,
   managedServices,
+  PIPELINE_TOKEN,
   portsFor,
   ROOT,
   TLS,
 } from "../../../dev-stack/src/config.ts";
 import { RATE_LIMIT_BYPASS } from "../env.ts";
+import { startFixturePipeline } from "./fixture-pipeline.ts";
 
 /** Same flags as the `dev:stack` task in the root `deno.json`. */
 const devStackFlags = () => [
@@ -78,6 +80,12 @@ export async function startStack(options: StackOptions): Promise<Stack> {
   await Deno.remove(runDir, { recursive: true }).catch(() => {});
   await Deno.mkdir(`${runDir}/blobs`, { recursive: true });
   await Deno.mkdir(options.artifactsDir, { recursive: true });
+  // Map builds answer with the Monaco fixture (`fixture-pipeline.ts`).
+  const pipeline = startFixturePipeline({
+    port: portsFor(options.offset).pipeline,
+    blobDir: `${runDir}/blobs`,
+    token: PIPELINE_TOKEN,
+  });
 
   const args = [
     "run",
@@ -104,6 +112,7 @@ export async function startStack(options: StackOptions): Promise<Stack> {
       E2E_RATE_LIMIT_BYPASS: RATE_LIMIT_BYPASS.token,
       DATA_DIR: dataDir,
       BLOB_DIR: `${runDir}/blobs`,
+      JETLAG_MAP_PIPELINE_URL: pipeline.url,
       NO_COLOR: "1",
     },
     stdin: "null",
@@ -178,6 +187,7 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     }, 120_000);
     await exited;
     clearTimeout(timeout);
+    await pipeline.stop();
   };
 
   const timeoutMs = options.ios || options.android ? 25 * 60_000 : 5 * 60_000;

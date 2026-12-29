@@ -183,6 +183,14 @@ export const SMTP = {
 /** Must match `PIPELINE_TOKEN` of the `map-pipeline` service in `compose.yaml`. */
 export const PIPELINE_TOKEN = "jetlag-dev-pipeline-token";
 
+/**
+ * A map pipeline that runs outside the stack (`JETLAG_MAP_PIPELINE_URL`):
+ * the e2e suites' fixture pipeline, which answers every build with the
+ * Monaco fixture. It takes `PIPELINE_TOKEN`. `--pipeline` wins over it.
+ */
+export const EXTERNAL_PIPELINE: string | undefined =
+  readEnv("JETLAG_MAP_PIPELINE_URL") || undefined;
+
 /** Must match the flags of the `s3` service in `compose.yaml`. */
 export const S3_CREDENTIALS = {
   accessKeyId: "jetlag-dev",

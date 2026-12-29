@@ -1,5 +1,8 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import { page } from "$app/state";
+  import MapEditorScreen from "#lib/MapEditorScreen.svelte";
 </script>
 
-<Screen id="mapEditor" />
+{#key page.params["mapId"]}
+  <MapEditorScreen mapId={page.params["mapId"] ?? ""} />
+{/key}

@@ -725,6 +725,9 @@ export { default as TransitPicker } from "./map/TransitPicker.svelte";
 export { default as StationEditor } from "./map/StationEditor.svelte";
 export { default as ValidationList } from "./map/ValidationList.svelte";
 export { default as DraftStatus } from "./map/DraftStatus.svelte";
+export { default as ExclusionEditor } from "./map/ExclusionEditor.svelte";
+export { default as MapBasics } from "./map/MapBasics.svelte";
+export { default as MapVersionList } from "./map/MapVersionList.svelte";
 export {
   type BorderPart,
   type BorderPartMode,
@@ -740,6 +743,8 @@ export {
   type EditorStep,
   EXCLUDE_REASONS,
   type ExcludeReason,
+  type ExclusionView,
+  type MapVersionRow,
   MAX_CHANGELOG_CHARS,
   nameLength,
   publishBlocker,

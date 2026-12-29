@@ -8,7 +8,8 @@
     of the map's size when there is one.
   - Import a boundary: a search (an OSM admin area: "Switzerland", "King
     County"), results with their kind and area, each to add or to cut out.
-    Hovering or focusing a result previews it on the map.
+    Hovering or focusing a result previews it on the map. Only when the
+    screen can search (`onSearch`).
   - The parts the border is made of, in order: select one, turn an added part
     into a cut-out and back, delete it.
   - The corners of the selected part, the list alternative to the handles on
@@ -206,6 +207,7 @@
     {/if}
   </section>
 
+  {#if onSearch !== undefined}
   <section class="section" aria-labelledby="border-import">
     <Text msg={{ key: "maps.editor.border.importTitle" }} role="headline" as="h3" id="border-import" />
     <SearchField
@@ -266,6 +268,7 @@
       </ul>
     {/if}
   </section>
+  {/if}
 
   <section class="section" aria-labelledby="border-parts">
     <Text msg={{ key: "maps.editor.border.partsTitle", params: { count: parts.length } }} role="headline" as="h3" id="border-parts" />

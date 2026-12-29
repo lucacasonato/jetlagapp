@@ -67,7 +67,7 @@ export class MapAccessSigner {
   }
 
   async access(
-    version: VersionRecord,
+    version: Pick<VersionRecord, "manifestPath" | "manifestSha256">,
     options: { part?: AccessPart } = {},
   ): Promise<VersionAccess> {
     const store = this.#store;

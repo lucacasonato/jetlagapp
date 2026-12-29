@@ -15,6 +15,7 @@
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
   import Checkbox from "../inputs/Checkbox.svelte";
+  import type { TextContent } from "../msg.ts";
   import { sortedEntries, type ValidationEntry, type ValidationSeverity, validationKey } from "./map-editor.ts";
 
   interface Props {
@@ -26,17 +27,37 @@
     onShow?: ((index: number) => void) | undefined;
     onFix?: ((index: number) => void) | undefined;
     onAcknowledge?: ((index: number, acknowledged: boolean) => void) | undefined;
+    /** What an entry is about ("Museums"), listed under its card's title. */
+    subjectOf?: ((entry: ValidationEntry) => TextContent | undefined) | undefined;
   }
 
-  const { entries, acknowledged, shown, onShow, onFix, onAcknowledge }: Props = $props();
+  const { entries, acknowledged, shown, subjectOf, onShow, onFix, onAcknowledge }: Props = $props();
 
   const SEVERITIES: readonly ValidationSeverity[] = ["error", "warning", "info"];
+  type Item = { entry: ValidationEntry; index: number };
+  /** Entries of one code are one card: one title, the subjects listed, one checkbox. */
   const groups = $derived(
-    SEVERITIES.map((severity) => ({
-      severity,
-      items: sortedEntries(entries).filter((e) => e.entry.severity === severity),
-    })).filter((g) => g.items.length > 0),
+    SEVERITIES.map((severity) => {
+      const items = sortedEntries(entries).filter((e) => e.entry.severity === severity);
+      const cards: Item[][] = [];
+      const byCode = new Map<string, Item[]>();
+      for (const item of items) {
+        const card = byCode.get(item.entry.code);
+        if (card !== undefined) card.push(item);
+        else {
+          const made = [item];
+          byCode.set(item.entry.code, made);
+          cards.push(made);
+        }
+      }
+      return { severity, count: items.length, cards };
+    }).filter((g) => g.count > 0),
   );
+  const subjects = (card: readonly Item[]): TextContent[] =>
+    card.flatMap(({ entry }) => {
+      const s = subjectOf?.(entry);
+      return s === undefined ? [] : [s];
+    });
   const icon = (s: ValidationSeverity) => s === "error" ? "ui.error" : s === "warning" ? "ui.warning" : "ui.info";
 
   function params(entry: ValidationEntry): Record<string, string | number> {
@@ -56,19 +77,36 @@
   {#each groups as group (group.severity)}
     <section class="group" data-severity={group.severity} aria-labelledby={`validation-${group.severity}`}>
       <Text
-        msg={{ key: `maps.editor.validation.group.${group.severity}`, params: { count: group.items.length } }}
+        msg={{ key: `maps.editor.validation.group.${group.severity}`, params: { count: group.count } }}
         role="label"
         as="h3"
         id={`validation-${group.severity}`}
       />
       <ul class="entries">
-        {#each group.items as { entry, index } (index)}
-          <li class="entry" data-code={entry.code} data-severity={entry.severity} data-shown={index === shown || undefined}>
+        {#each group.cards as card (card[0]!.index)}
+          {const entry = $derived(card[0]!.entry)}
+          {const index = $derived(card[0]!.index)}
+          {const named = $derived(subjects(card))}
+          {const indexes = $derived(card.map((c) => c.index))}
+          <li
+            class="entry"
+            data-code={entry.code}
+            data-severity={entry.severity}
+            data-count={card.length}
+            data-shown={indexes.includes(shown ?? -1) || undefined}
+          >
             <span class="icon" data-severity={entry.severity}>
               <Icon name={icon(entry.severity)} label={{ key: `maps.editor.validation.severity.${entry.severity}` }} />
             </span>
             <div class="text">
               <Text msg={{ key: validationKey(entry.code, "title"), params: params(entry) }} role="bodyStrong" />
+              {#if named.length > 0}
+                <ul class="subjects" data-subjects>
+                  {#each named as subject, i (i)}
+                    <li><Text msg={subject} role="callout" /></li>
+                  {/each}
+                </ul>
+              {/if}
               <Text msg={{ key: validationKey(entry.code, "body"), params: params(entry) }} role="footnote" tone="secondary" />
               <div class="actions">
                 {#if entry.featureRefs.length > 0 && onShow !== undefined}
@@ -86,9 +124,13 @@
               </div>
               {#if acknowledged !== undefined && entry.severity === "warning"}
                 <Checkbox
-                  label={{ key: "maps.editor.validation.acknowledge" }}
-                  checked={acknowledged.has(index)}
-                  onChange={(checked) => onAcknowledge?.(index, checked)}
+                  label={{
+                    key: card.length === 1 ? "maps.editor.validation.acknowledge" : "maps.editor.validation.acknowledgeAll",
+                  }}
+                  checked={indexes.every((i) => acknowledged.has(i))}
+                  onChange={(checked) => {
+                    for (const i of indexes) onAcknowledge?.(i, checked);
+                  }}
                 />
               {/if}
             </div>
@@ -185,5 +227,25 @@
 
   .actions:empty {
     display: none;
+  }
+
+  .subjects {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: var(--wp-space-050) var(--wp-space-300);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .subjects li {
+    display: flex;
+    min-inline-size: 0;
+  }
+
+  .subjects li::before {
+    content: "·";
+    margin-inline-end: var(--wp-space-100);
+    color: var(--wp-sys-text-secondary);
   }
 </style>

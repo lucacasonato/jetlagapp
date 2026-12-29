@@ -444,6 +444,29 @@ export class MapAuthoring {
     };
   }
 
+  /**
+   * Where the files of a succeeded build are, for the editor's map: its
+   * stations, lines and basemap before anything is published. The build
+   * need not match the draft: the editor shows the last one it has.
+   */
+  async buildFiles(
+    userId: string,
+    mapId: string,
+    buildId: string,
+  ): Promise<{ manifestPath: string; manifestSha256: string }> {
+    this.#library.owned(userId, mapId);
+    await this.#sync(this.#buildRow(mapId, buildId));
+    const row = this.#buildRow(mapId, buildId);
+    if (row.state !== "succeeded" || row.summary_json === null) {
+      throw new MapError("map.build_not_ready");
+    }
+    const summary = JSON.parse(row.summary_json) as BuildSummary;
+    return {
+      manifestPath: summary.manifestPath,
+      manifestSha256: summary.manifestSha256,
+    };
+  }
+
   #buildRow(mapId: string, buildId: string): BuildRow {
     const row = this.#db.prepare(
       "SELECT * FROM map_builds WHERE id = ? AND map_id = ?",

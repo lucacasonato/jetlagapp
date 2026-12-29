@@ -12,6 +12,19 @@
   });
 
   const NOTE = "Added the ferry quay and merged the two Casino stops.";
+
+  const empty = (category: string) => ({
+    code: "CATEGORY_EMPTY",
+    severity: "warning" as const,
+    params: { category },
+    featureRefs: [],
+  });
+  const GROUPED = [
+    empty("museum"),
+    { code: "STALE_SOURCE", severity: "warning" as const, params: {}, featureRefs: [] },
+    empty("zoo"),
+    empty("golf_course"),
+  ];
 </script>
 
 <!-- Never built: build to check the draft. Publish says why it cannot go. -->
@@ -82,6 +95,24 @@
           acknowledged={new Set([1])}
           onAcknowledge={(i, on) => note(`ack ${i} ${on}`)}
           onShow={(i) => note(`show ${i}`)}
+        />
+      {/snippet}
+    </EditorPanelFrame>
+  {/snippet}
+</Story>
+
+<!-- Checks of one kind: one card names what each is about, with one checkbox for all of them. -->
+<Story name="Grouped">
+  {#snippet template()}
+    <EditorPanelFrame>
+      {#snippet content(_map, note)}
+        <DraftStatus
+          build={{ state: "succeeded" }}
+          entries={GROUPED}
+          acknowledged={new Set()}
+          subjectOf={(e) =>
+            typeof e.params["category"] === "string" ? { key: `maps.editor.layerName.${e.params["category"]}` } : undefined}
+          onAcknowledge={(i, on) => note(`ack ${i} ${on}`)}
         />
       {/snippet}
     </EditorPanelFrame>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import MapsScreen from "#lib/MapsScreen.svelte";
 </script>
 
-<Screen id="maps" />
+<MapsScreen />

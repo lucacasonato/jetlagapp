@@ -355,6 +355,21 @@ export const mapsRouter = {
           )
         )
       ),
+      access: os.maps.builds.access.handler(({ context, input }) =>
+        mapped(async () => {
+          const access = mapsOf(context).access;
+          if (access === undefined) throw new MapError("server.unavailable");
+          const files = await authoringOf(context).buildFiles(
+            userOf(context).userId,
+            input.mapId,
+            input.buildId,
+          );
+          return await access.access(
+            files,
+            input.part === undefined ? {} : { part: input.part },
+          );
+        })
+      ),
     },
     publish: os.maps.publish.handler(({ context, input }) =>
       mapped(async () => {
