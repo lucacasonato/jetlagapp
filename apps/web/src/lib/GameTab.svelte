@@ -42,6 +42,16 @@
   const { controller } = runtime;
   const { app } = getAppContext();
 
+  // The simulated location's entry, for a phone with no keyboard. Only local
+  // and staging builds have one (the literal test drops it from production).
+  const simulated = import.meta.env.JETLAG_SIMULATED_LOCATION === "1"
+    ? app.simulatedLocation
+    : undefined;
+  let simulation = $state(simulated?.mode ?? "off");
+  onMount(() => simulated?.onChange(() => {
+    simulation = simulated.mode;
+  }));
+
   // The newest question's age is measured against a clock that moves.
   let clock = $state(app.http.serverClock.now());
   onMount(() => {
@@ -277,6 +287,15 @@
       run={run === undefined ? undefined : runPanel}
       {players}
       {takingAnchor}
+      simulation={simulated === undefined ? undefined : {
+        mode: simulation,
+        // The click that sets the position is on the map: go there.
+        onArm: () => {
+          simulated.arm();
+          void goto(fill("/games/:gameId", page.params));
+        },
+        onStop: () => simulated.stop(),
+      }}
       onTakeAnchor={() => void takeAnchor()}
       onOpenRun={(runId) =>
       void goto(fill("/games/:gameId/runs/:runId", { ...page.params, runId }))}

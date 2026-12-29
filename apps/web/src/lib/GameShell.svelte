@@ -24,8 +24,8 @@
   import NativeTabs from "./NativeTabs.svelte";
   import { getAppContext } from "./context.ts";
   import EndOfRun from "./EndOfRun.svelte";
-  import { createEliminationService, systemLocalClock } from "@jetlag/client";
-  import { browserLocation } from "./controllers/ask-location.ts";
+  import { createEliminationService } from "@jetlag/client";
+  import { deviceLocation } from "./controllers/device-location.ts";
   import { GameController } from "./controllers/game.ts";
   import { GameMapController } from "./controllers/game-map.ts";
   import { createFeedController } from "./controllers/feed-setup.ts";
@@ -82,13 +82,7 @@
       game,
       maps: app.maps,
       elimination: () => createEliminationService(),
-      location: browserLocation({
-        geolocation: typeof navigator === "undefined"
-          ? undefined
-          : navigator.geolocation,
-        serverNow: () => app.http.serverClock.now(),
-        localNow: () => systemLocalClock.wall(),
-      }),
+      location: deviceLocation(app),
     }),
   );
 

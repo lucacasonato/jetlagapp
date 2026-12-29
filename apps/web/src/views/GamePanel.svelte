@@ -18,6 +18,8 @@
   import { ref } from "../lib/screens.ts";
   import type { Snippet } from "svelte";
   import type { PlayersView } from "../lib/controllers/players-model.ts";
+  import type { SimulationView } from "./game-map.ts";
+  import SimulationEntry from "./SimulationEntry.svelte";
   import type { RunListEntry } from "./types.ts";
 
   interface Props {
@@ -31,6 +33,8 @@
     days?: Snippet | undefined;
     /** Every team and its members. */
     players?: PlayersView | undefined;
+    /** Test builds only: the location simulator, for a phone with no keys. */
+    simulation?: SimulationView | undefined;
     takingAnchor?: boolean;
     onTakeAnchor?: (() => void) | undefined;
     onOpenRun: (runId: string) => void;
@@ -45,6 +49,7 @@
     run,
     days,
     players,
+    simulation,
     takingAnchor = false,
     onTakeAnchor,
     onOpenRun,
@@ -70,6 +75,10 @@
 
     {#if players !== undefined}
       <TeamRoster {players} {takingAnchor} {onTakeAnchor} />
+    {/if}
+
+    {#if simulation !== undefined}
+      <SimulationEntry {simulation} />
     {/if}
 
     <Stack gap="200">

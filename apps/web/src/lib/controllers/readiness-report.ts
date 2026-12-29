@@ -1,6 +1,8 @@
 // What this browser tells the lobby about itself (03 §4.4): notifications,
 // location, the offline map and the cached map data. The host's lobby shows
 // these as readiness rows.
+import type { JetlagBridge } from "@jetlag/bridge";
+import { shellGeolocationState } from "./web-permissions.ts";
 import type { ReadinessReport } from "./rooms.ts";
 
 /** The browser's answers, as the platform gives them. `undefined`: no such API. */
@@ -40,15 +42,26 @@ export function reportOf(
   };
 }
 
-/** Reads the permissions this browser has. Missing APIs are left out. */
-export async function browserFacts(): Promise<BrowserFacts> {
+/**
+ * Reads the permissions this browser has. Missing APIs are left out. In a
+ * shell the location permission is the app's, read from the bridge.
+ */
+export async function browserFacts(
+  shell?: Pick<JetlagBridge["location"], "permissionStatus">,
+): Promise<BrowserFacts> {
   const facts: BrowserFacts = {};
   if (typeof Notification !== "undefined") {
     facts.notifications = Notification.permission;
   }
   try {
-    const status = await navigator.permissions?.query({ name: "geolocation" });
-    if (status !== undefined) facts.geolocation = status.state;
+    if (shell !== undefined) {
+      facts.geolocation = await shellGeolocationState(shell);
+    } else {
+      const status = await navigator.permissions?.query({
+        name: "geolocation",
+      });
+      if (status !== undefined) facts.geolocation = status.state;
+    }
   } catch {
     // Safari before 16 and some webviews cannot answer.
   }

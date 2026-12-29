@@ -131,6 +131,53 @@ describe("native location", () => {
     );
   });
 
+  it("reads the foreground position from the shell, one fix or a watch", async () => {
+    const fix = {
+      at: "2026-12-24T12:00:00.000Z",
+      lat: 47.37,
+      lon: 8.54,
+      acc: 6,
+    };
+    const locationGetCurrent = vi.fn(() => Promise.resolve(fix));
+    const locationStartWatch = vi.fn(() => Promise.resolve());
+    const locationStopWatch = vi.fn(() => Promise.resolve());
+    const bridge = await createNativeBridge({
+      plugin: plugin(["location.foreground.v1"], {
+        locationGetCurrent,
+        locationStartWatch,
+        locationStopWatch,
+      }),
+    });
+    expect(bridge.capabilities.has("location.foreground.v1")).toBe(true);
+    expect(await bridge.location.getCurrent(20_000)).toEqual(fix);
+    expect(locationGetCurrent).toHaveBeenCalledWith({ maxAgeMs: 20_000 });
+    await bridge.location.startWatch();
+    await bridge.location.stopWatch();
+    expect(locationStartWatch).toHaveBeenCalledTimes(1);
+    expect(locationStopWatch).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a foreground position that is not valid, and one the shell denies", async () => {
+    const bridge = await createNativeBridge({
+      plugin: plugin(["location.foreground.v1"], {
+        locationGetCurrent: () => Promise.resolve({ lat: 200 }),
+        locationStartWatch: () => Promise.resolve(),
+        locationStopWatch: () => Promise.resolve(),
+      }),
+    });
+    await expect(bridge.location.getCurrent(0)).rejects.toThrow();
+    const denied = await createNativeBridge({
+      plugin: plugin(["location.foreground.v1"], {
+        locationGetCurrent: () =>
+          Promise.reject({ code: "permissionDenied", message: "location" }),
+        locationStartWatch: () => Promise.resolve(),
+        locationStopWatch: () => Promise.resolve(),
+      }),
+    });
+    const error = await denied.location.getCurrent(0).catch((e: unknown) => e);
+    expect(isBridgeError(error, "permissionDenied")).toBe(true);
+  });
+
   it("stays unsupported when the shell does not advertise it", async () => {
     const bridge = await createNativeBridge({ plugin: plugin([]) });
     expect(bridge.capabilities.has("location.session.v1")).toBe(false);

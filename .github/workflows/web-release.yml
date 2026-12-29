@@ -107,6 +107,9 @@ jobs:
           # The maps and media buckets the page reads from and uploads to (its
           # policy). Without them the browser blocks every upload.
           JETLAG_BUCKET_ORIGINS: ${{ vars.JETLAG_BUCKET_ORIGINS }}
+          # `staging` builds in the test tools (the simulated location). Unset
+          # is production: the build leaves them out and fails if they are in.
+          JETLAG_APP_ENV: ${{ vars.JETLAG_APP_ENV }}
         run: |
           set -eu
           # The switch. CLI-01 adds apps/web; until then the placeholder web

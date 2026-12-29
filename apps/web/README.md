@@ -84,14 +84,44 @@ pnpm --filter @jetlag/web build     # build/: static files, SPA fallback in inde
 Settings are environment variables at build time, and end up in
 `build/config.json` and in the policy:
 
-| Variable                  | Meaning                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------- |
-| `JETLAG_PUBLIC_API_URL`   | Origin of the api. Unset: the page's own origin (dev and preview proxy)       |
-| `JETLAG_BUCKET_ORIGINS`   | Comma separated bucket origins that clients upload to and read from           |
-| `JETLAG_BUNDLE_ID`        | Names the build: source maps and error reports use it                         |
-| `JETLAG_DEV_IDP_URL`      | Local and staging: the dev issuer behind Sign in with Apple and Google        |
-| `JETLAG_APPLE_CLIENT_ID`  | The Apple Services ID. Set, it adds Apple's script and endpoint to the policy |
-| `JETLAG_GOOGLE_CLIENT_ID` | The Google OAuth client id for the web                                        |
+| Variable                  | Meaning                                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `JETLAG_PUBLIC_API_URL`   | Origin of the api. Unset: the page's own origin (dev and preview proxy)                                  |
+| `JETLAG_BUCKET_ORIGINS`   | Comma separated bucket origins that clients upload to and read from                                      |
+| `JETLAG_BUNDLE_ID`        | Names the build: source maps and error reports use it                                                    |
+| `JETLAG_DEV_IDP_URL`      | Local and staging: the dev issuer behind Sign in with Apple and Google                                   |
+| `JETLAG_APPLE_CLIENT_ID`  | The Apple Services ID. Set, it adds Apple's script and endpoint to the policy                            |
+| `JETLAG_GOOGLE_CLIENT_ID` | The Google OAuth client id for the web                                                                   |
+| `JETLAG_APP_ENV`          | `local`, `staging` or `production` (unset is production). Test tools are built in only for the first two |
+
+### Simulated location (local and staging only)
+
+On the in-game Map tab, Alt/Option+L arms "set location": the next click on the
+map is where this device is. Alt/Option+L again, or Esc, cancels. Shift+Alt/
+Option+L, or "Stop simulating" on the chip, goes back to the real position. The
+Game tab's Map section has the same, for a phone with no keyboard. The position
+is kept per tab session (`sessionStorage`) and reaches everything that asks
+where the device is: the map's dot and following, distances, a place's details,
+the position of a shared location and of a radar or thermometer answer. The page
+does not upload positions itself, so nothing is marked as simulated; the shells'
+background session reads the real position.
+
+It is in the dev server and in builds with `JETLAG_APP_ENV=local|staging`. Any
+other build leaves the code out (`vite.config.ts` replaces
+`import.meta.env.JETLAG_SIMULATED_LOCATION` with `"0"`), `config.json` then has
+no `appEnv`, and `scripts/finish-build.ts` fails a production build that still
+carries it.
+
+### Where the position comes from
+
+`lib/controllers/device-location.ts` is the one provider. In the iOS and Android
+shells it reads the shell's own location service through `bridge.location`
+(`getCurrent`, `startWatch` and `location.fix` events, capability
+`location.foreground.v1`), the one the run's background sharing uses, so the OS
+asks once, in the app's name, and not a second time for the web view's origin.
+On the web, and in a shell too old to have the capability, it reads
+`navigator.geolocation`. The permission primers and the lobby's readiness row
+read the shell's permission the same way.
 
 The live-update channel is not a build setting: the native shell holds it
 (`apps/native/capacitor.config.ts`), and `startNative` reads it from there.

@@ -702,6 +702,13 @@ export { default as FeatureDetail } from "./map/FeatureDetail.svelte";
 export { default as MapControls } from "./map/MapControls.svelte";
 export { default as MapSummary } from "./map/MapSummary.svelte";
 export { default as MapAttribution } from "./map/MapAttribution.svelte";
+export { default as LocationSimulator } from "./map/LocationSimulator.svelte";
+export {
+  type SimulatorAction,
+  simulatorAction,
+  type SimulatorKeyEvent,
+  type SimulatorMode,
+} from "./map/simulator.ts";
 export { default as AnswerExplanationVisual } from "./map/AnswerExplanationVisual.svelte";
 export { default as AnnotationLayer } from "./map/AnnotationLayer.svelte";
 export { default as AnnotationToolbar } from "./map/AnnotationToolbar.svelte";

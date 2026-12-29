@@ -2198,6 +2198,32 @@
         "$ref": "#/$defs/LocationPermission"
       }
     },
+    "location.getCurrent": {
+      "capability": "location.foreground.v1",
+      "fireAndForget": false,
+      "params": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ],
+      "result": {
+        "$ref": "#/$defs/Fix"
+      }
+    },
+    "location.startWatch": {
+      "capability": "location.foreground.v1",
+      "fireAndForget": false,
+      "params": [],
+      "result": null
+    },
+    "location.stopWatch": {
+      "capability": "location.foreground.v1",
+      "fireAndForget": false,
+      "params": [],
+      "result": null
+    },
     "location.startSession": {
       "capability": "location.session.v1",
       "fireAndForget": false,

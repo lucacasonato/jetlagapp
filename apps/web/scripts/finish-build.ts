@@ -19,6 +19,10 @@
 //                           and Google buttons (05 §17.4).
 //   JETLAG_APPLE_CLIENT_ID, JETLAG_GOOGLE_CLIENT_ID
 //                           the web client ids of the providers.
+//   JETLAG_APP_ENV          local, staging or production (unset: production).
+//                           The test tools (the simulated location) are built
+//                           into the first two; a production build that has
+//                           them fails here.
 //
 // The Content Security Policy itself is written into the fallback page by
 // SvelteKit from the same variables (`vite.config.ts`).
@@ -29,6 +33,11 @@ import {
   dropScriptHashes,
   externalizeBootstrap,
 } from "../src/build/bootstrap.ts";
+import {
+  allowsTestTools,
+  appEnvOf,
+  testToolMarksIn,
+} from "../src/build/app-env.ts";
 import { headersFile, runtimeConfig } from "../src/build/deploy.ts";
 import {
   inlineScripts,
@@ -80,6 +89,22 @@ if (release) {
     throw new Error(
       `build/index.html allows inline script:\n${bad.join("\n")}`,
     );
+  }
+
+  // Test tools are for local and staging. A production build that still has
+  // their code must not ship.
+  if (!allowsTestTools(appEnvOf(process.env["JETLAG_APP_ENV"]))) {
+    const leaked: string[] = [];
+    for await (const path of files(out)) {
+      if (!/\.(js|html)$/.test(path)) continue;
+      const marks = testToolMarksIn(await readFile(path, "utf8"));
+      if (marks.length > 0) leaked.push(`${path}: ${marks.join(", ")}`);
+    }
+    if (leaked.length > 0) {
+      throw new Error(
+        `a production build has test tools in it:\n${leaked.join("\n")}`,
+      );
+    }
   }
 
   await writeFile(`${out}_headers`, headersFile(process.env));

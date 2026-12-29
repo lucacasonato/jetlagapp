@@ -10,6 +10,7 @@ import {
   type CspEnv,
   parseOrigin,
 } from "./csp.ts";
+import { type AppEnv, appEnvOf } from "./app-env.ts";
 import { headerRule, securityHeaders, serializePolicy } from "./security.ts";
 
 export interface BuildEnv extends CspEnv {
@@ -22,6 +23,13 @@ export interface BuildEnv extends CspEnv {
   JETLAG_DEV_IDP_URL?: string | undefined;
   /** The Google OAuth client id of the web app. */
   JETLAG_GOOGLE_CLIENT_ID?: string | undefined;
+  /**
+   * Which environment this build is for: `local`, `staging` or `production`
+   * (the api's `APP_ENV`). Unset is `production`, so a build that forgot to say
+   * is the safe one. Test-only tools (the simulated location) are built into
+   * `local` and `staging` and nowhere else.
+   */
+  JETLAG_APP_ENV?: string | undefined;
 }
 
 /** Where Apple and Google sign-in go on the web. Every part is optional. */
@@ -32,16 +40,24 @@ export interface SocialConfig {
   googleClientId?: string;
 }
 
+export { type AppEnv } from "./app-env.ts";
+
 /** What `config.json` holds. `src/lib/config.ts` reads it. */
 export interface RuntimeConfig {
   /** Origin of the api. Empty: the page's own origin (a dev or preview proxy). */
   apiUrl: string;
   bundleId: string;
+  /**
+   * `local` or `staging`. Left out in production, so a `config.json` without
+   * it is a production one.
+   */
+  appEnv?: AppEnv;
   /** Left out when no sign-in provider is configured. */
   social?: SocialConfig;
 }
 
 export function runtimeConfig(env: BuildEnv): RuntimeConfig {
+  const appEnv = appEnvOf(env.JETLAG_APP_ENV);
   const social: SocialConfig = {
     ...(env.JETLAG_DEV_IDP_URL
       ? {
@@ -58,6 +74,7 @@ export function runtimeConfig(env: BuildEnv): RuntimeConfig {
   return {
     apiUrl: apiOrigin(env) ?? "",
     bundleId: env.JETLAG_BUNDLE_ID || "dev",
+    ...(appEnv === "production" ? {} : { appEnv }),
     ...(Object.keys(social).length > 0 ? { social } : {}),
   };
 }

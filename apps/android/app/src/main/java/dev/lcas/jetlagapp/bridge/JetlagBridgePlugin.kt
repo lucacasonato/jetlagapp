@@ -28,6 +28,7 @@ import dev.lcas.jetlagapp.bridge.courier.CourierStatuses
 import dev.lcas.jetlagapp.bridge.courier.CourierStore
 import dev.lcas.jetlagapp.bridge.device.Appearance
 import dev.lcas.jetlagapp.bridge.device.Haptics
+import dev.lcas.jetlagapp.bridge.location.ForegroundLocation
 import dev.lcas.jetlagapp.bridge.location.LocationControl
 import dev.lcas.jetlagapp.bridge.location.LocationEvents
 import dev.lcas.jetlagapp.bridge.location.LocationKit
@@ -92,6 +93,7 @@ class JetlagBridgePlugin : Plugin() {
     private lateinit var packs: PackDownloads
     private lateinit var courier: Courier
     private lateinit var locationControl: LocationControl
+    private lateinit var foregroundLocation: ForegroundLocation
     private var audio: AudioCapture? = null
 
     override fun load() {
@@ -110,6 +112,7 @@ class JetlagBridgePlugin : Plugin() {
             notifyListeners("courierFailed", JSObject().put("id", id).put("problemCode", problemCode))
         }
         locationControl = LocationControl(context)
+        foregroundLocation = ForegroundLocation(context)
         LocationEvents.onFix = { fix -> notifyListeners("locationFix", JSObject(bridgeJson.encodeToString(fix))) }
         LocationEvents.onStatus = { status -> notifyListeners("locationStatus", JSObject(bridgeJson.encodeToString(status))) }
     }
@@ -584,6 +587,38 @@ class JetlagBridgePlugin : Plugin() {
         call.resolve(JSObject(bridgeJson.encodeToString(locationPermission())))
     }
 
+    // The page's own position (05 §8.1): the shell's location service, not the web view's.
+    @PluginMethod
+    fun locationGetCurrent(call: PluginCall) {
+        if (!locationControl.hasPermission()) return call.reject(MediaException.permissionDenied("location"))
+        val maxAgeMs = (call.getInt("maxAgeMs") ?: 0).toLong()
+        try {
+            foregroundLocation.current(maxAgeMs) { fix ->
+                if (fix == null) call.reject(MediaException.failed("no position found"))
+                else call.resolve(JSObject(bridgeJson.encodeToString(fix)))
+            }
+        } catch (e: SecurityException) {
+            call.reject(MediaException.permissionDenied("location"))
+        }
+    }
+
+    @PluginMethod
+    fun locationStartWatch(call: PluginCall) {
+        if (!locationControl.hasPermission()) return call.reject(MediaException.permissionDenied("location"))
+        try {
+            foregroundLocation.startWatch()
+            call.resolve()
+        } catch (e: SecurityException) {
+            call.reject(MediaException.permissionDenied("location"))
+        }
+    }
+
+    @PluginMethod
+    fun locationStopWatch(call: PluginCall) {
+        foregroundLocation.stopWatch()
+        call.resolve()
+    }
+
     @PluginMethod
     fun locationStartSession(call: PluginCall) {
         val config = decode<LocationSessionConfig>(call, "config") ?: return
@@ -911,6 +946,8 @@ object NativeCapabilities {
         "media.localUrl.v1",
         // Location sharing: a `location` foreground service with a local queue and direct uploads (05 §8.1).
         "location.permission.v1",
+        // The page's own position: the app's one location source (no web view prompt).
+        "location.foreground.v1",
         "location.session.v1",
         "location.fix.v1",
         "location.status.v1",

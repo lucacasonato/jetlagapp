@@ -1,4 +1,10 @@
 import { expect, test } from "vitest";
+import {
+  allowsTestTools,
+  appEnvOf,
+  SIMULATED_LOCATION_MARK,
+  testToolMarksIn,
+} from "./app-env.ts";
 import { bucketOrigins, contentSecurityPolicy, parseOrigin } from "./csp.ts";
 import { headersFile, runtimeConfig } from "./deploy.ts";
 import { headersFor, parseHeaders } from "./headers.ts";
@@ -83,6 +89,42 @@ test("config.json names the sign-in providers a build has", () => {
   // The dev issuer is a local address, never a plain http host elsewhere.
   expect(() => runtimeConfig({ JETLAG_DEV_IDP_URL: "http://idp.example.com" }))
     .toThrow();
+});
+
+test("test tools are built into local and staging and never into production", () => {
+  // Nothing said is production: a build that forgot is the safe one.
+  expect(appEnvOf(undefined)).toBe("production");
+  expect(appEnvOf("")).toBe("production");
+  expect(allowsTestTools(appEnvOf(undefined))).toBe(false);
+  expect(allowsTestTools(appEnvOf("production"))).toBe(false);
+  expect(allowsTestTools(appEnvOf("local"))).toBe(true);
+  expect(allowsTestTools(appEnvOf("staging"))).toBe(true);
+  // A typo does not slip through as one or the other.
+  expect(() => appEnvOf("prod")).toThrow(/JETLAG_APP_ENV/);
+  // An old `config.json` has no environment.
+  expect(allowsTestTools(undefined)).toBe(false);
+});
+
+test("config.json names its environment, and production names none", () => {
+  expect(runtimeConfig({ JETLAG_APP_ENV: "staging" }).appEnv).toBe("staging");
+  expect(runtimeConfig({ JETLAG_APP_ENV: "local" }).appEnv).toBe("local");
+  // The same file a production build has always written.
+  expect(runtimeConfig({ JETLAG_APP_ENV: "production" })).toEqual({
+    apiUrl: "",
+    bundleId: "dev",
+  });
+  expect("appEnv" in runtimeConfig({})).toBe(false);
+});
+
+test("a production bundle with the simulator in it is found", () => {
+  expect(testToolMarksIn("const a = 1;")).toEqual([]);
+  expect(
+    testToolMarksIn(`sessionStorage.getItem("${SIMULATED_LOCATION_MARK}")`),
+  )
+    .toEqual([SIMULATED_LOCATION_MARK]);
+  expect(testToolMarksIn("<div data-location-simulator></div>")).toEqual([
+    "data-location-simulator",
+  ]);
 });
 
 test("Apple's script is allowed only in a build that has an Apple client id", () => {

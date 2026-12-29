@@ -161,7 +161,8 @@ export interface MapSurfaceOptions {
   readonly reducedMotion: boolean;
   readonly labels: SurfaceLabels;
   readonly onCamera?: ((camera: CameraState) => void) | undefined;
-  readonly onTap?: ((hit: MapHit) => void) | undefined;
+  /** A tap that no component took: what is under it, and where on the ground. */
+  readonly onTap?: ((hit: MapHit, at: Position) => void) | undefined;
   /** The person moved the map (drag, pinch, keys), as opposed to the code. */
   readonly onGesture?: (() => void) | undefined;
   /**
@@ -513,7 +514,7 @@ export class MapSurface {
       for (const listener of this.#listeners) {
         if (listener.tap?.(pointer) === true) return;
       }
-      o.onTap?.(this.#hit(event.point));
+      o.onTap?.(this.#hit(event.point), pointer.at);
     });
     map.on("mousemove", (event) => {
       if (this.#hoverFrame !== undefined) return;

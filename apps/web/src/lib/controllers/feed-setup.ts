@@ -4,6 +4,7 @@
 // that touches `window`.
 import { systemLocalClock } from "@jetlag/client";
 import type { App } from "./app.ts";
+import { deviceLocation } from "./device-location.ts";
 import { FeedController } from "./feed.ts";
 import type { GameController } from "./game.ts";
 import type { RedactReminder } from "./redact.ts";
@@ -39,17 +40,14 @@ export function createFeedController(
     now: () => app.http.serverClock.now(),
     syncClock: () => app.http.syncClock(),
     player,
-    locate: () =>
-      new Promise((resolve) => {
-        if (typeof navigator === "undefined" || !navigator.geolocation) {
-          return resolve(undefined);
-        }
-        navigator.geolocation.getCurrentPosition(
-          (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
-          () => resolve(undefined),
-          { enableHighAccuracy: true, timeout: 10_000 },
-        );
-      }),
+    // The same position every screen reads: the shell's, the browser's or a
+    // made-up one (`device-location.ts`).
+    locate: async () => {
+      const event = await deviceLocation(app)?.current(0);
+      return event?.kind === "fix"
+        ? { lat: event.fix.lat, lon: event.fix.lon }
+        : undefined;
+    },
     openExternal: (url) => {
       globalThis.open(url, "_blank", "noopener");
     },

@@ -22,6 +22,10 @@ import { defineConfig } from "vite";
 //                        shows how the last session ended and the count of lost
 //                        web view processes (placeholder/diagnostics-check.ts,
 //                        NAT-08b)
+//   JETLAG_FOREGROUND_LOCATION_CHECK=1
+//                        reads the page's own position through the shell and
+//                        counts calls to the web view's geolocation, which must
+//                        be none (placeholder/foreground-location-check.ts)
 //   JETLAG_AUTH_CHECK=1  shows buttons that call the sign-in bridge (passkeys, Apple,
 //                        Google) and send the answers to the api; a URL instead
 //                        of 1 names the api (placeholder/auth-check.ts, NAT-06)
@@ -50,6 +54,8 @@ export default defineConfig({
       locationCheck: process.env["JETLAG_LOCATION_CHECK"] ?? null,
       navCheck: process.env["JETLAG_NAV_CHECK"] === "1",
       diagnosticsCheck: process.env["JETLAG_DIAGNOSTICS_CHECK"] === "1",
+      foregroundLocationCheck:
+        process.env["JETLAG_FOREGROUND_LOCATION_CHECK"] === "1",
       authCheck: authCheckBase(process.env["JETLAG_AUTH_CHECK"]),
     }),
   },
