@@ -38,6 +38,8 @@ import {
   simulatedLocationOn,
 } from "../config.ts";
 import { pickLocale } from "../messages.ts";
+import { localeUnits, measurementLocale } from "@jetlag/i18n";
+import type { UnitSystem } from "@jetlag/rules";
 import { Account } from "./account.ts";
 import { AppearanceSetting, followAppearance } from "./appearance.ts";
 import { hapticsFor, playOutcomes } from "./haptics.ts";
@@ -105,6 +107,13 @@ export interface App {
   /** `native`: the iOS shell draws the tab bar over the page (05 §1.4). */
   readonly chrome: Chrome;
   readonly locale: string;
+  /**
+   * The device's full locale for measurements (`en-GB`, not the catalog's
+   * `en`): the first preferred language with a region, else the system's.
+   */
+  readonly measurementLocale: string;
+  /** The device's unit system, for a viewer with no units preference. */
+  readonly deviceUnits: UnitSystem;
   readonly bridge: JetlagBridge;
   /** The service worker's side of the page. `undefined` in the shells. */
   readonly shell: WebShell["updater"];
@@ -188,6 +197,10 @@ async function build(): Promise<App> {
   const base = apiBase(config, location.origin, native);
   const local = storageOrUndefined("localStorage");
   const locale = pickLocale(navigator.languages ?? [navigator.language]);
+  const measuring = measurementLocale(
+    navigator.languages ?? [navigator.language],
+    Intl.DateTimeFormat().resolvedOptions().locale,
+  );
 
   let bridge: JetlagBridge;
   let shell: WebShell["updater"];
@@ -507,6 +520,8 @@ async function build(): Promise<App> {
     look,
     chrome,
     locale,
+    measurementLocale: measuring,
+    deviceUnits: localeUnits(measuring),
     bridge,
     shell,
     http,

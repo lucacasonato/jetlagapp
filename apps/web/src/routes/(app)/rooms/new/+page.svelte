@@ -22,7 +22,8 @@
   const controller = new RoomCreateController({
     api: app.http.api,
     navigate: (path) => void goto(path),
-    locale: app.locale,
+    locale: app.measurementLocale,
+    units: app.account.units,
     deviceZone: Temporal.Now.timeZoneId(),
     initialMapId: page.url.searchParams.get("mapId") ?? undefined,
   });

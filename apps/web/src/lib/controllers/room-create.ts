@@ -62,7 +62,10 @@ export type RoomCreateApi = Pick<Api, "rooms" | "maps" | "mapVersions" | "me">;
 export interface RoomCreateDeps {
   api: RoomCreateApi;
   navigate(path: string): void;
+  /** The device's full locale (`en-GB`): the units without a preference. */
   locale: string;
+  /** The account's units preference (Settings), when known. */
+  units?: "metric" | "imperial" | undefined;
   deviceZone: string;
   /** `?mapId=` from the address: "Create room with this map". */
   initialMapId?: string | undefined;
@@ -115,6 +118,7 @@ export class RoomCreateController {
     // The schedule starts with one empty game day to fill in.
     const draft = initialDraft({
       locale: deps.locale,
+      units: deps.units,
       timeZone: deps.deviceZone,
       expansionUnlocked: false,
     });

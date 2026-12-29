@@ -10,6 +10,7 @@ import {
   type RoomCreate,
   type RoomSize,
 } from "@jetlag/api";
+import { localeUnits } from "@jetlag/i18n";
 import type { MapDeckInput } from "@jetlag/rules";
 import { zTimeZone } from "@jetlag/time";
 import {
@@ -70,22 +71,19 @@ export interface RoomDraft {
   readonly hardOut: HardOutInput;
 }
 
-const IMPERIAL_REGIONS = ["US", "LR", "MM"];
-
-/** Imperial for en-US, metric otherwise (03 §4.2 step 2). */
+/**
+ * The locale's measurement system (03 §4.2 step 2): imperial for en-US,
+ * metric for en-GB, en-AU and most of the world (`localeUnits`).
+ */
 export function unitsForLocale(locale: string): Units {
-  try {
-    const region = new Intl.Locale(locale).maximize().region;
-    return region !== undefined && IMPERIAL_REGIONS.includes(region)
-      ? "imperial"
-      : "metric";
-  } catch {
-    return "metric";
-  }
+  return localeUnits(locale);
 }
 
 export function initialDraft(options: {
+  /** The device's full locale (`en-GB`), for the units without a preference. */
   locale: string;
+  /** The account's units preference, when known. */
+  units?: Units | undefined;
   timeZone: string;
   expansionUnlocked: boolean;
 }): RoomDraft {
@@ -96,7 +94,8 @@ export function initialDraft(options: {
     nameTouched: false,
     size: "M",
     sizeTouched: false,
-    units: unitsForLocale(options.locale),
+    // The host's preference first, else their device's measurement system.
+    units: options.units ?? unitsForLocale(options.locale),
     timeZone: options.timeZone,
     rotations: 1,
     expansion: options.expansionUnlocked,

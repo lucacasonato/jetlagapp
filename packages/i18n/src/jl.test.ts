@@ -2,10 +2,13 @@ import { expect, test } from "vitest";
 import type { PairedLength, PairedSpeed } from "@jetlag/rules";
 import type { TimeZoneId } from "@jetlag/time";
 import {
+  areaIn,
   formatDatetime as formatDatetimeRaw,
   formatDistance,
   formatDuration,
   formatSpeed,
+  localeUnits,
+  measurementLocale,
 } from "./jl.ts";
 import { Out, pick, plain } from "./runtime.ts";
 import { integer, string } from "./functions.ts";
@@ -159,4 +162,42 @@ test("Out isolates placeholders and falls back on errors", () => {
   const none = new Out({ locale: "en", bidiIsolation: "none" });
   none.x(string(c, "x"), "$s");
   expect(plain(none.parts)).toBe("x");
+});
+
+test("the default units come from the locale's measurement system", () => {
+  // Imperial in the United States (and Liberia, Myanmar) only.
+  expect(localeUnits("en-US")).toBe("imperial");
+  expect(localeUnits("en-LR")).toBe("imperial");
+  expect(localeUnits("my-MM")).toBe("imperial");
+  for (const locale of ["en-GB", "en-AU", "en-IE", "de-DE", "it-IT", "fr-CH"]) {
+    expect(localeUnits(locale), locale).toBe("metric");
+  }
+  // A bare language is its most likely region.
+  expect(localeUnits("en")).toBe("imperial");
+  expect(localeUnits("de")).toBe("metric");
+  expect(localeUnits("not a locale")).toBe("metric");
+});
+
+test("the device's measurement locale is the first one with a region", () => {
+  // The app's catalog locale is a bare `en`; the device says more.
+  expect(measurementLocale(["en", "en-GB"], "en-US")).toBe("en-GB");
+  expect(measurementLocale(["en"], "en-AU")).toBe("en-AU");
+  expect(measurementLocale(["de-CH", "en-US"], "de-CH")).toBe("de-CH");
+  expect(measurementLocale(["en"], "en")).toBe("en");
+  expect(measurementLocale([], undefined)).toBe("en");
+});
+
+test("areas take the unit for their size", () => {
+  expect(areaIn(5_000, "metric")).toEqual({ unit: "m2", value: 5_000 });
+  expect(areaIn(250_000, "metric")).toEqual({ unit: "ha", value: 25 });
+  expect(areaIn(10_000, "metric")).toEqual({ unit: "ha", value: 1 });
+  expect(areaIn(129_000_000, "metric")).toEqual({ unit: "km2", value: 129 });
+  expect(areaIn(1_000_000, "metric").unit).toBe("km2");
+  const acres = areaIn(40_468.564_224, "imperial");
+  expect(acres.unit).toBe("acre");
+  expect(acres.value).toBeCloseTo(10);
+  const square = areaIn(129_000_000, "imperial");
+  expect(square.unit).toBe("sqmi");
+  expect(square.value).toBeCloseTo(49.81, 2);
+  expect(areaIn(2_589_988.110_336, "imperial").unit).toBe("sqmi");
 });

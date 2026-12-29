@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { areaM2, borderResult, MIN_RING_POINTS, type Position } from "@jetlag/map";
-  import { localeUnits } from "@jetlag/i18n";
+  import { areaMessage, unitsOf } from "./area.ts";
   import Button from "../actions/Button.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import Icon from "../foundations/Icon.svelte";
@@ -53,18 +53,10 @@
 
   const messages = getMessagesContext();
   const noop = (): void => {};
-  const imperial = $derived(
-    (messages.formatContext.units ?? localeUnits(messages.locale)) === "imperial",
-  );
-  const SQ_MI = 2_589_988.11;
+  // The viewer's units: m², ha or km²; acres or sq mi, by size.
+  const units = $derived(unitsOf(messages.formatContext));
   function area(ring: readonly Position[]): MsgRef {
-    const m2 = areaM2(borderResult([{ id: "z", mode: "add", ring }]));
-    // Zones are small: hectares and acres below a square kilometre or mile.
-    if (imperial && m2 < SQ_MI) return { key: "maps.editor.area.acres", params: { area: m2 / 4_046.856 } };
-    if (!imperial && m2 < 1_000_000) return { key: "maps.editor.area.ha", params: { area: m2 / 10_000 } };
-    return imperial
-      ? { key: "maps.editor.area.sqMi", params: { area: m2 / SQ_MI } }
-      : { key: "maps.editor.area.km2", params: { area: m2 / 1_000_000 } };
+    return areaMessage(areaM2(borderResult([{ id: "z", mode: "add", ring }])), units);
   }
   const nameOf = (zone: ExclusionView, i: number): MsgRef =>
     zone.label !== undefined && zone.label !== ""

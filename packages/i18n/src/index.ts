@@ -28,6 +28,8 @@ export {
   string,
 } from "./functions.ts";
 export {
+  areaIn,
+  type AreaUnit,
   formatDatetime,
   formatDistance,
   formatDuration,
@@ -37,6 +39,7 @@ export {
   jlDuration,
   jlSpeed,
   localeUnits,
+  measurementLocale,
 } from "./jl.ts";
 export { ev, Out, pick, plain } from "./runtime.ts";
 export { Catalog, messageFunctionName } from "./catalog.ts";

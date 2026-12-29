@@ -9,7 +9,9 @@
 -->
 <script lang="ts">
   import {
+    areaMessage,
     Banner,
+    getMessagesContext,
     Button,
     Heading,
     KeyValue,
@@ -18,6 +20,7 @@
     type MsgRef,
     Select,
     Text,
+    unitsOf,
     userText,
   } from "@jetlag/ui";
 
@@ -53,6 +56,7 @@
 
   const latest = $derived(versions.find((v) => v.lifecycle === "current") ?? versions[0]);
   const VISIBILITIES = ["private", "unlisted", "public"] as const;
+  const messages = getMessagesContext();
 </script>
 
 {#snippet main(where: string)}
@@ -95,7 +99,7 @@
           <KeyValue
             items={[
               { key: { key: "maps.detail.stations" }, value: { key: "maps.detail.stationCount", params: { count: latest.stationCount } }, numeric: true },
-              { key: { key: "maps.editor.area.title" }, value: { key: "maps.editor.area.km2", params: { area: latest.areaM2 / 1_000_000 } }, numeric: true },
+              { key: { key: "maps.editor.area.title" }, value: areaMessage(latest.areaM2, unitsOf(messages.formatContext)), numeric: true },
             ]}
           />
           <Button

@@ -14,6 +14,8 @@
   import Menu from "../overlays/Menu.svelte";
   import { userText } from "../msg.ts";
   import type { MapVersionRow } from "./map-editor.ts";
+  import { getMessagesContext } from "../context/messages.ts";
+  import { areaMessage, unitsOf } from "./area.ts";
 
   interface Props {
     versions: readonly MapVersionRow[];
@@ -33,6 +35,11 @@
   let menuFor = $state<string>();
   const anchors = $state<Record<string, HTMLButtonElement | undefined>>({});
   const menuVersion = $derived(versions.find((v) => v.id === menuFor));
+
+  // Areas in the viewer's units ("129 km²", "49.8 sq mi").
+  const messages = getMessagesContext();
+  const areaText = (m2: number): string =>
+    messages.resolve(areaMessage(m2, unitsOf(messages.formatContext)));
 </script>
 
 <div class="versions" data-version-list>
@@ -61,10 +68,10 @@
           </div>
           <Text
             msg={v.publishedAt === undefined
-              ? { key: "maps.versions.meta", params: { stations: v.stationCount, area: v.areaM2 / 1_000_000 } }
+              ? { key: "maps.versions.meta", params: { stations: v.stationCount, area: areaText(v.areaM2) } }
               : {
                 key: "maps.versions.metaAt",
-                params: { at: v.publishedAt, stations: v.stationCount, area: v.areaM2 / 1_000_000 },
+                params: { at: v.publishedAt, stations: v.stationCount, area: areaText(v.areaM2) },
               }}
             role="footnote"
             tone="secondary"
