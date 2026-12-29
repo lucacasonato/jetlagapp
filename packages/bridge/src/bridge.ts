@@ -170,10 +170,11 @@ export interface JetlagBridge {
     exitApp(): void;
     /**
      * Android: whether the web layer would take a back request now (an open
-     * overlay, or a screen or handler that wants it). The shell takes back
-     * events only while this is `true`; otherwise the system handles back, so
-     * its back-to-home animation plays at the root. Starts `false`. Send it
-     * again whenever the answer changes.
+     * overlay, or a screen or handler that wants it). The shell sends back
+     * events only while this is `true`; otherwise it moves the app to the
+     * background itself, without asking the page. (The system's own handling
+     * would finish the activity, and the page and its route with it.) Starts
+     * `false`. Send it again whenever the answer changes.
      */
     setBackHandled(handled: boolean): void;
   };

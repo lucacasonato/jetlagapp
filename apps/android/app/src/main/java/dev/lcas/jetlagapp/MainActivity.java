@@ -59,12 +59,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * The page says whether it would take a back request (`nav.setBackHandled`). The
-     * callback is on only then: with it off, the system handles back, and plays its
-     * back-to-home animation at the root. Off until the page says otherwise.
+     * The page says whether it would take a back request (`nav.setBackHandled`).
+     * When it would not, the shell leaves by itself (`moveTaskToBack`), without
+     * asking the page. Off until the page says otherwise.
      */
     public void setWebBackHandled(boolean handled) {
-        if (webBack != null) webBack.setEnabled(handled);
+        if (webBack != null) webBack.webTakesBack = handled;
     }
 
     private JetlagBridgePlugin bridgePlugin() {
@@ -73,23 +73,32 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * Back goes to the web router (05 §1.4): the three-button back as one event, the
-     * predictive gesture (API 34+, or 33 with the developer option) as progress,
-     * commit and cancel. Registered after Capacitor's own callback, so it runs first.
-     * The callback is disabled until the page reports that it would take back
-     * (`setWebBackHandled`), so before it starts, with a page without the bridge, and
-     * at the root of the app the system does what it always did.
+     * Back is the shell's, always: the callback is never off. The system's own
+     * handling of back at the root of a `singleTask` launcher activity finishes
+     * it, and the page, the route and what is typed are gone when the app opens
+     * again. So the shell decides what happens to every back request:
+     *
+     * - The page takes it (`setWebBackHandled(true)`: an open overlay, a screen
+     *   that goes back, a tab bar that goes to its first tab). The shell sends it
+     *   as one event (three-button back), or as progress, commit and cancel
+     *   (the predictive gesture, API 34+, or 33 with the developer option). The
+     *   page answers by going back, or by calling `exitApp` when nothing took it.
+     * - The page would not take it, does not listen yet, or is gone (a lost
+     *   render process): the shell moves the task to the background, as Home
+     *   does. The activity stays, and so does the page in it.
      */
     private class WebBackCallback extends OnBackPressedCallback {
         private boolean gesture = false;
+        /** The page said it would take a back request now. */
+        boolean webTakesBack = false;
 
         WebBackCallback() {
-            super(false);
+            super(true);
         }
 
         private JetlagBridgePlugin listening() {
             JetlagBridgePlugin plugin = bridgePlugin();
-            return plugin != null && plugin.hasBackListener() ? plugin : null;
+            return plugin != null && webTakesBack && plugin.hasBackListener() ? plugin : null;
         }
 
         private static String edge(BackEventCompat event) {
@@ -111,21 +120,19 @@ public class MainActivity extends BridgeActivity {
 
         @Override
         public void handleOnBackCancelled() {
-            JetlagBridgePlugin plugin = listening();
+            JetlagBridgePlugin plugin = bridgePlugin();
             if (gesture && plugin != null) plugin.emitBackCancel();
             gesture = false;
         }
 
         @Override
         public void handleOnBackPressed() {
-            JetlagBridgePlugin plugin = listening();
             boolean wasGesture = gesture;
             gesture = false;
-            if (plugin == null) {
-                // Not ours: let the callbacks below (Capacitor's) take it.
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
-                setEnabled(true);
+            // A gesture the page started is the page's to finish, whatever it says now.
+            JetlagBridgePlugin plugin = wasGesture ? bridgePlugin() : listening();
+            if (plugin == null || !plugin.hasBackListener()) {
+                moveTaskToBack(true);
             } else if (wasGesture) {
                 plugin.emitBackCommit();
             } else {

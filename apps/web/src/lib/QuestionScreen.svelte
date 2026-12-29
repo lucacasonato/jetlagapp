@@ -56,8 +56,13 @@
   });
 
   function openQuestion(id: string): void {
-    // The replacement opens from the same tab as the question it replaces.
-    void goto(questionPath(page.params, id, originOf(page.url.searchParams)));
+    // The replacement opens from the same tab as the question it replaces, in
+    // its place: back goes to where the first one was opened from, and never
+    // between the two questions.
+    void goto(
+      questionPath(page.params, id, originOf(page.url.searchParams)),
+      { replaceState: true },
+    );
   }
 </script>
 

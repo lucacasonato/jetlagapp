@@ -10,6 +10,7 @@
   import {
     Announcer,
     ClockProvider,
+    connectNativeBack,
     ConnectionStatusBanner,
     FullScreenOverlays,
     GhostTrail,
@@ -187,6 +188,10 @@
       document.removeEventListener("visibilitychange", resumed);
       grace.stop();
     });
+    // Android: the shell sends back requests to the back chain, and leaves the
+    // app for what the chain does not take (`connectNativeBack`).
+    const stopBack = connectNativeBack(app.bridge);
+    if (stopBack !== null) stops.push(stopBack);
     // A tapped notification opens its route (03 §1.4, §7.1). On the web the
     // service worker reports taps when a window is already open, and opens a
     // closed app at the route. The shells report taps over the bridge, a cold

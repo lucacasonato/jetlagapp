@@ -39,6 +39,8 @@
     type RecorderState,
     slide,
   } from "./recorder.ts";
+  import BackHandler from "../nav/BackHandler.svelte";
+  import type { BackResult } from "../nav/back.ts";
   import RecorderView from "./RecorderView.svelte";
   import { type VoiceHaptic, VOICE_HAPTICS } from "./voice-haptics.ts";
 
@@ -298,6 +300,14 @@
     };
   });
 
+  // The system back discards a recording, as Escape does: back never leaves
+  // the screen with a recording in it.
+  function discardOnBack(): BackResult {
+    origin = undefined;
+    dispatch({ type: "cancel" });
+    return "handled";
+  }
+
   // Escape discards a recording, held or locked.
   function keydown(event: KeyboardEvent): void {
     if (event.key !== "Escape" || rec.phase === "idle" || event.defaultPrevented) return;
@@ -309,6 +319,7 @@
 </script>
 
 <svelte:window onkeydown={keydown} />
+<BackHandler enabled={rec.phase !== "idle"} onBack={discardOnBack} />
 
 <RecorderView
   phase={rec.phase}
