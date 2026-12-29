@@ -3,14 +3,14 @@
   a flat bar that reaches the screen edges, a pill behind the icon of the
   selected item, labels always shown, three to five items. It has the same
   props as `TabBar`, and draws itself on every platform (Android has no native
-  bar). It gets out of the way of an on-screen keyboard, and pads for the
-  gesture-navigation inset.
+  bar). It folds away under an on-screen keyboard (`KeyboardFold`), and pads
+  for the gesture-navigation inset.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
   import { getThemeContext } from "../context/theme.ts";
   import type { TextContent } from "../msg.ts";
-  import { watchKeyboard } from "./keyboard.ts";
+  import KeyboardFold from "./KeyboardFold.svelte";
   import NavButton from "./NavButton.svelte";
   import type { NavItem } from "./types.ts";
 
@@ -32,21 +32,13 @@
   const selected = $derived(
     items.some((item) => item.id === value) ? value : items[0]?.id,
   );
-  let keyboardOpen = $state(false);
-
-  $effect(() =>
-    watchKeyboard((open) => {
-      keyboardOpen = open;
-    })
-  );
-
   function press(id: string): void {
     if (id === selected) onReselect?.(id);
     else onChange?.(id);
   }
 </script>
 
-{#if !keyboardOpen}
+<KeyboardFold>
   <nav
     class="bar"
     data-look={theme.look}
@@ -65,7 +57,7 @@
       {/each}
     </ul>
   </nav>
-{/if}
+</KeyboardFold>
 
 <style>
   .bar {

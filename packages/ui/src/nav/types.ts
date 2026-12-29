@@ -69,6 +69,16 @@ export interface BackConfirm {
 /** Window width where each class starts, in rem so the font scale moves it. */
 export const WINDOW_CLASS_REM = { medium: 37.5, expanded: 52.5 } as const;
 
+/**
+ * Window height under which the game strip folds away while the keyboard is
+ * open (a phone in landscape), in rem like the width classes.
+ */
+export const SHORT_WINDOW_REM = 32;
+
+/** The media query for a window under `SHORT_WINDOW_REM`. */
+export const shortWindowQuery = (): string =>
+  `(max-height: ${SHORT_WINDOW_REM}rem)`;
+
 /** The class of a width in rem. */
 export function windowClassFor(widthRem: number): WindowClass {
   if (widthRem >= WINDOW_CLASS_REM.expanded) return "expanded";

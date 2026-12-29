@@ -14,6 +14,7 @@ import dev.lcas.jetlagapp.bridge.packs.PackStore;
 import dev.lcas.jetlagapp.bridge.packs.PackWebViewClient;
 import dev.lcas.jetlagapp.diagnostics.WebViewRecovery;
 import dev.lcas.jetlagapp.push.JetlagPushPlugin;
+import dev.lcas.jetlagapp.shell.WebInsetsPlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -22,6 +23,7 @@ public class MainActivity extends BridgeActivity {
         // Local plugins have to be registered before super.onCreate loads the bridge.
         registerPlugin(JetlagBridgePlugin.class);
         registerPlugin(JetlagPushPlugin.class);
+        registerPlugin(WebInsetsPlugin.class);
         super.onCreate(savedInstanceState);
         // Serves offline map packs to the page (05 §4.6.6); everything else is Capacitor's.
         getBridge().setWebViewClient(new PackWebViewClient(getBridge(), new PackStore(this)));

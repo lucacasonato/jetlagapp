@@ -106,6 +106,57 @@ test.describe("TabBar", () => {
     await expect(material.getByRole("button", { name: /^Map/ }))
       .toHaveAttribute("aria-current", "page");
   });
+
+  test("folds away while a shell reports a keyboard, and comes back", async ({ page }) => {
+    // What the iOS and Android shells do before the page runs, and as the
+    // keyboard opens and closes.
+    await page.addInitScript(() => {
+      document.addEventListener("readystatechange", () => {
+        document.documentElement.style.setProperty(
+          "--wp-keyboard-inset",
+          "0px",
+        );
+      }, { once: true });
+    });
+    await open(
+      page,
+      "navigation-navigationbar--default",
+      { look: "android" },
+      PHONE,
+    );
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    const keyboard = (bottom: number) =>
+      page.evaluate((b) => {
+        document.documentElement.style.setProperty(
+          "--wp-keyboard-inset",
+          `${b}px`,
+        );
+        globalThis.dispatchEvent(
+          new CustomEvent("keyboardinset", {
+            detail: { bottom: b, duration: 0 },
+          }),
+        );
+      }, bottom);
+    // The fold around the bar: `KeyboardFold`'s outer element.
+    const fold = nav.locator("xpath=../..");
+    const height = () =>
+      nav.evaluate((el) =>
+        el.parentElement?.getBoundingClientRect().height ?? -1
+      );
+
+    await expect(nav).toBeVisible();
+    const unfolded = await height();
+    expect(unfolded).toBeGreaterThan(40);
+
+    await keyboard(300);
+    // Still in the page, folded to nothing and out of reach.
+    await expect.poll(height).toBe(0);
+    await expect(fold).toHaveAttribute("inert", "");
+
+    await keyboard(0);
+    await expect.poll(height).toBe(unfolded);
+    await expect(fold).not.toHaveAttribute("inert");
+  });
 });
 
 test.describe("TabBar with native chrome", () => {
@@ -724,6 +775,62 @@ test.describe("AppShell", () => {
     expect(strip.y + strip.height).toBeLessThanOrEqual(main.y + 1);
     expect(main.y + main.height).toBeLessThanOrEqual(back.y + 1);
     expect(back.y + back.height).toBeLessThanOrEqual(bar.y + 1);
+  });
+
+  test("in a short window the strip folds away while a shell reports a keyboard", async ({ page }) => {
+    await page.addInitScript(() => {
+      document.addEventListener("readystatechange", () => {
+        document.documentElement.style.setProperty(
+          "--wp-keyboard-inset",
+          "0px",
+        );
+      }, { once: true });
+    });
+    const keyboard = (bottom: number) =>
+      page.evaluate((b) => {
+        document.documentElement.style.setProperty(
+          "--wp-keyboard-inset",
+          `${b}px`,
+        );
+        globalThis.dispatchEvent(
+          new CustomEvent("keyboardinset", {
+            detail: { bottom: b, duration: 0 },
+          }),
+        );
+      }, bottom);
+    const strip = page.getByText("Question pending: answer due soon");
+    // The fold around the strip's content.
+    const fold = page.locator(".strip > .fold");
+    const height = () =>
+      fold.evaluate((el) => el.getBoundingClientRect().height);
+
+    // A phone in landscape.
+    await open(page, "navigation-appshell--game-slots", { look: "android" }, [
+      800,
+      400,
+    ]);
+    await expect(strip).toBeVisible();
+    const unfolded = await height();
+    expect(unfolded).toBeGreaterThan(0);
+    await keyboard(250);
+    await expect.poll(height).toBe(0);
+    await keyboard(0);
+    await expect.poll(height).toBe(unfolded);
+
+    // A phone upright keeps the strip.
+    const frames = () =>
+      page.evaluate(() =>
+        new Promise((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(r))
+        )
+      );
+    await page.setViewportSize({ width: 400, height: 800 });
+    // The media query's change event comes after the resize.
+    await frames();
+    await keyboard(300);
+    await frames();
+    await expect(fold).not.toHaveAttribute("data-folded");
+    expect(await height()).toBe(unfolded);
   });
 
   test("with the native chrome the bottom bar is a placeholder at every size", async ({ page }) => {

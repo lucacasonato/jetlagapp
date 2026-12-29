@@ -18,7 +18,9 @@
   Landmarks: the navigation is a `nav`, the content a `main`. Game status
   lives in the content area, never in bars: `activeStripSlot` sits above the
   content and `returnToGameSlot` above the bottom bar. Both are hidden when
-  not given. `variant` is `app` (root tabs) or `game` (in-game tabs) and only
+  not given. In a short window (a phone in landscape) the strip folds away
+  while the keyboard is open, so a field and its screen keep their room
+  (`KeyboardFold`). `variant` is `app` (root tabs) or `game` (in-game tabs) and only
   marks the shell: the caller passes the tab set that goes with it.
 -->
 <script lang="ts">
@@ -26,6 +28,7 @@
   import { getThemeContext } from "../context/theme.ts";
   import type { TextContent } from "../msg.ts";
   import { getFullScreenOverlays } from "./full-screen.ts";
+  import KeyboardFold from "./KeyboardFold.svelte";
   import NavigationBar from "./NavigationBar.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TabBar from "./TabBar.svelte";
@@ -104,6 +107,8 @@
   const sideNav = $derived(!native && size !== "compact");
   const rail = $derived(size === "medium" || theme.look === "android");
   const bottomBar = $derived(native || size === "compact");
+  /** The strip is folded away for the keyboard (a short window). */
+  let stripFolded = $state(false);
 </script>
 
 <div
@@ -115,6 +120,7 @@
   data-chrome={chrome}
   data-bottom-bar={bottomBar || undefined}
   data-covered={covered || undefined}
+  data-strip-folded={stripFolded || undefined}
 >
   {#if sideNav}
     <Sidebar
@@ -130,7 +136,11 @@
 
   <div class="column">
     {#if activeStripSlot !== undefined}
-      <div class="strip">{@render activeStripSlot()}</div>
+      <div class="strip">
+        <KeyboardFold short bind:folded={stripFolded}>
+          {@render activeStripSlot()}
+        </KeyboardFold>
+      </div>
     {/if}
 
     <div class="panes">
@@ -219,6 +229,12 @@
 
   .strip:not(:empty) + .panes {
     --wp-inset-top: 0px;
+  }
+
+  /* Folded for the keyboard in a short window: the screens take the top
+     inset again. */
+  .shell[data-strip-folded] .strip + .panes {
+    --wp-inset-top: inherit;
   }
 
   /* A tab bar below the screens takes the bottom inset (the home

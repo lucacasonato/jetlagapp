@@ -2,10 +2,12 @@
 // of its way (04 §3.5; SPK-S5). A native tab bar needs none of this: the shell
 // sets `--wp-inset-bottom` to 0 while the keyboard covers it.
 //
-// On iOS 26 the layout viewport stays full height and only the visual
-// viewport shrinks, so a bar fixed to the bottom floats over the keyboard. On
-// Android with `adjustResize` both shrink. In both cases the visual viewport
-// is shorter than the tallest one seen at this width, and a text field has
+// The shells (iOS and Android) report the keyboard themselves: they set
+// `--wp-keyboard-inset` on `<html>` before the page runs and fire
+// `keyboardinset` on `window` when it changes. Their web views never resize
+// for it. In a browser the visual viewport shrinks for the keyboard (on iOS 26
+// only it, so a bar fixed to the bottom floats over the keyboard), so it is
+// shorter than the tallest one seen at this width while a text field has
 // focus.
 
 /** A visual viewport shorter than the baseline by this much is a keyboard. */
@@ -48,11 +50,20 @@ export function isEditable(element: Element | null): boolean {
  * that stops listening.
  */
 export function watchKeyboard(onChange: (open: boolean) => void): () => void {
-  if (
-    typeof document === "undefined" || !matchMedia("(pointer: coarse)").matches
-  ) {
-    return () => {};
+  if (typeof document === "undefined") return () => {};
+  if (shellReportsKeyboard()) {
+    let open = false;
+    const onInset = (event: Event): void => {
+      const next = (event as CustomEvent<KeyboardInsetDetail>).detail.bottom >
+        KEYBOARD_MIN_HEIGHT;
+      if (next === open) return;
+      open = next;
+      onChange(open);
+    };
+    globalThis.addEventListener("keyboardinset", onInset);
+    return () => globalThis.removeEventListener("keyboardinset", onInset);
   }
+  if (!matchMedia("(pointer: coarse)").matches) return () => {};
   const viewport = globalThis.visualViewport;
   let width = globalThis.innerWidth;
   let baseline = Math.max(globalThis.innerHeight, viewport?.height ?? 0);
@@ -90,6 +101,19 @@ export function watchKeyboard(onChange: (open: boolean) => void): () => void {
   };
 }
 
+/** The `keyboardinset` event's detail: the inset and its animation, in seconds. */
+interface KeyboardInsetDetail {
+  bottom: number;
+  duration: number;
+}
+
+/** A shell sets `--wp-keyboard-inset` on `<html>` before the page runs. */
+function shellReportsKeyboard(): boolean {
+  return document.documentElement.style.getPropertyValue(
+    "--wp-keyboard-inset",
+  ) !== "";
+}
+
 /** How far a keyboard reaches into the layout viewport from its bottom edge. */
 export function keyboardInset(
   layoutHeight: number,
@@ -105,13 +129,12 @@ export function keyboardInset(
  * (`StackScreen`), so its content and actions sit above the keyboard and the
  * page itself never scrolls.
  *
- * The iOS shell sets the variable on `<html>` itself, with
- * `--wp-keyboard-duration`, and keeps the web view from scrolling for the
- * keyboard; `onMeasure` is not called then. Elsewhere the inset is read from
- * the visual viewport and handed to `onMeasure`, which sets the variable on an
- * element around the screens: on iOS Safari and Chrome on Android only the
- * visual viewport shrinks; with `adjustResize` (the Android shell) both do,
- * which leaves the inset at 0.
+ * The shells (iOS and Android) set the variable on `<html>` themselves, with
+ * `--wp-keyboard-duration`, and keep the web view from resizing or scrolling
+ * for the keyboard; `onMeasure` is not called then. Elsewhere the inset is
+ * read from the visual viewport and handed to `onMeasure`, which sets the
+ * variable on an element around the screens: on iOS Safari and Chrome on
+ * Android only the visual viewport shrinks.
  *
  * A focused field the keyboard covers is scrolled into view inside its own
  * container (the body's `scroll-padding` keeps it above the keyboard).
@@ -121,7 +144,6 @@ export function watchKeyboardInset(
   onMeasure: (inset: number) => void,
 ): () => void {
   if (typeof document === "undefined") return () => {};
-  const root = document.documentElement;
   let inset = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -140,10 +162,10 @@ export function watchKeyboardInset(
   };
   document.addEventListener("focusin", onFocus);
 
-  if (root.style.getPropertyValue("--wp-keyboard-inset") !== "") {
+  if (shellReportsKeyboard()) {
     const onInset = (event: Event): void => {
       const { bottom, duration } =
-        (event as CustomEvent<{ bottom: number; duration: number }>).detail;
+        (event as CustomEvent<KeyboardInsetDetail>).detail;
       inset = bottom;
       // Once the body's padding has grown with the keyboard.
       if (inset > 0) reveal(duration * 1000);
