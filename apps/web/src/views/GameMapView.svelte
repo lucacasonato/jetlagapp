@@ -1,8 +1,10 @@
 <!--
   The in-game map (02 §3, 03 §2.9.1–2.9.2): the pinned map with the layers the
-  viewer may have, its controls, legend, credits and layer list, and the
-  Map rules button (02 §1.14). A view: it draws what it is given (V2-17).
-  Which layers are on, and which panel is open, is this view's own state.
+  viewer has on, and the credits. Only what moves the map sits on it, in one
+  small group in the corner as phone maps have it: zoom on the web, my
+  location, north and the whole game area. The layer list, the legend and
+  the map rules are in the Game tab. A view: it draws what it is given
+  (V2-17). Whether the camera follows the player is this view's own state.
 
   The text summary of the map is out of sight and named by the canvas, so a
   screen reader gets the same information as the picture.
@@ -13,23 +15,19 @@
     type CameraState,
     type CameraTarget,
     CONTROLS_CLEAR_PADDING,
-    defaultVisible,
-    type LayerAvailability,
-    layerGroups,
-    legendSections,
+    type FeatureDetails,
+    type LayerGroup,
     type MapLayerId,
-    stalenessTier,
   } from "@jetlag/map";
   import {
     Banner,
     Button,
-    IconButton,
-    LayerToggle,
+    defaultControls,
+    FeatureDetail,
     MapAttribution,
     type MapControl,
     MapControls,
     type MapHandle,
-    MapLegend,
     MapSummary,
     MapView,
     Spinner,
@@ -42,13 +40,18 @@
   interface Props {
     map: GameMapSnapshot;
     now: Temporal.Instant;
-    /** Layers that start switched off for this viewer. */
-    offAtStart?: readonly MapLayerId[];
+    /** The map's layer list, for the summary. */
+    groups: readonly LayerGroup[];
+    /** The layers that are on. */
+    visible: ReadonlySet<MapLayerId>;
+    /** The tapped station or place, whose details are open. */
+    details?: FeatureDetails | undefined;
+    /** A station or place was tapped, or its details closed (`undefined`). */
+    onPick?: (
+      (hit: { kind: "station" | "poi"; id: string } | undefined) => void
+    ) | undefined;
     onLocate: (on: boolean) => void;
-    onMapRules: () => void;
     onRetry: () => void;
-    /** The elimination layers are on or off (the hider's seekers' view). */
-    onSeekersView?: ((on: boolean) => void) | undefined;
     /**
      * WebGL runs on the CPU on this device: the map is drawn only when the
      * person asks.
@@ -59,11 +62,12 @@
   const {
     map,
     now,
-    offAtStart = [],
+    groups,
+    visible,
+    details,
+    onPick = () => {},
     onLocate,
-    onMapRules,
     onRetry,
-    onSeekersView,
     slowGl = false,
   }: Props = $props();
 
@@ -85,40 +89,6 @@
     if (drawnNow === undefined || !drawnNow.equals(step)) drawnNow = step;
     return drawnNow;
   });
-
-  const overlays = $derived<LayerAvailability["overlays"]>(
-    ready?.availability.overlays ?? [],
-  );
-  const groups = $derived(
-    ready === undefined
-      ? []
-      : layerGroups(ready.scene, { ...ready.availability, overlays }),
-  );
-  // The person's choices are kept as changes, so a layer that appears later
-  // (the elimination, a revealed zone) still starts as its default says.
-  let changed = $state<ReadonlyMap<MapLayerId, boolean>>(new Map());
-  const visible = $derived.by(() => {
-    const on = new Set<MapLayerId>(
-      [...defaultVisible(groups)].filter((id) => !offAtStart.includes(id)),
-    );
-    for (const [id, value] of changed) {
-      if (value) on.add(id);
-      else on.delete(id);
-    }
-    return on;
-  });
-
-  $effect(() => {
-    onSeekersView?.(visible.has("eliminated") || visible.has("candidates"));
-  });
-
-  function set(id: MapLayerId, on: boolean): void {
-    changed = new Map([...changed, [id, on]]);
-  }
-
-  function setMany(ids: readonly MapLayerId[], on: boolean): void {
-    changed = new Map([...changed, ...ids.map((id) => [id, on] as const)]);
-  }
 
   let handle = $state<MapHandle>();
   let live = $state<CameraState>();
@@ -146,16 +116,16 @@
     return cameraTarget;
   });
   let following = $state(false);
-  let layersOpen = $state(false);
-  let legendOpen = $state(false);
-  let layersButton = $state<HTMLButtonElement>();
   let height = $state(0);
-  // A short map (a phone with the status panel open) has no room for the
-  // web look's full column: the whole-area and compass buttons go.
-  const controls = $derived<readonly MapControl[] | undefined>(
+  // Only the buttons that move the map. A short map (a phone with the status
+  // panel open) has no room for the web look's whole group: the whole-area
+  // and compass buttons go.
+  const controls = $derived<readonly MapControl[]>(
     look.value === "web" && height > 0 && height < 26 * 16
-      ? ["zoom", "locate", "layers", "legend"]
-      : undefined,
+      ? ["zoom", "locate"]
+      : defaultControls(look.value).filter((c) =>
+        c !== "layers" && c !== "legend"
+      ),
   );
 
   const own = $derived(ready?.players.find((p) => p.group === "self"));
@@ -176,26 +146,6 @@
     if (ready?.own === "denied" || ready?.own === "none") following = false;
   });
 
-  const sections = $derived(
-    ready === undefined ? [] : legendSections({
-      scene: ready.scene,
-      visible,
-      stationStates: new Set(ready.elimination?.stationStates.values() ?? []),
-      players: ready.players.map((p) => ({
-        role: p.role,
-        group: p.group,
-        tier: stalenessTier(p.fixAt, now),
-      })),
-      zones: ready.zones.map((z) => z.variant),
-      questions: ready.questions.map((q) => ({
-        geometry: q.geometry,
-        mode: q.mode,
-      })),
-      eliminated: (ready.elimination?.eliminated.length ?? 0) > 0,
-      candidates: (ready.elimination?.candidates.length ?? 0) > 0,
-    }),
-  );
-
   const summaryId = $props.id();
 </script>
 
@@ -211,6 +161,7 @@
   ? undefined
   : `${ready.elimination.remaining.remaining}/${ready.elimination.remaining.total}`}
   data-questions={ready?.questions.length}
+  data-layers={[...visible].sort().join(" ")}
   bind:clientHeight={height}
 >
   {#if ready !== undefined && !drawing}
@@ -228,13 +179,6 @@
         label={ref("game.map.slow.show")}
         onPress={() => (drawing = true)}
       />
-      <div class="rules" data-testid="map-rules">
-        <IconButton
-          icon="ui.info"
-          label={ref("game.map.rules")}
-          onPress={onMapRules}
-        />
-      </div>
     </div>
     <div class="summary">
       <MapSummary
@@ -265,15 +209,17 @@
       bind:handle
       onCamera={(c) => (live = c)}
       onGesture={() => (following = false)}
+      onTap={(hit) => {
+        if (hit.kind === "station" || hit.kind === "poi") {
+          onPick({ kind: hit.kind, id: hit.id });
+        }
+      }}
     >
       <MapControls
         {controls}
         bearing={live?.bearing ?? 0}
         {following}
         locateDisabled={ready.own === "none" || ready.own === "denied"}
-        {layersOpen}
-        {legendOpen}
-        bind:layersElement={layersButton}
         onZoomIn={() => handle?.zoomIn()}
         onZoomOut={() => handle?.zoomOut()}
         onCompass={() => handle?.resetNorth()}
@@ -288,27 +234,10 @@
             handle?.moveTo({ center: own.position, zoom: 15 });
           }
         }}
-        onLayers={() => (layersOpen = !layersOpen)}
-        onLegend={() => (legendOpen = !legendOpen)}
       />
-      <div class="rules" data-testid="map-rules">
-        <IconButton
-          icon="ui.info"
-          label={ref("game.map.rules")}
-          onPress={onMapRules}
-        />
-      </div>
-      <MapLegend {sections} expanded={legendOpen} toggle={false} placement="overlay" />
+      <FeatureDetail {details} onClose={() => onPick(undefined)} />
       <MapAttribution entries={ready.attribution} placement="overlay" />
     </MapView>
-    <LayerToggle
-      {groups}
-      values={visible}
-      onChange={set}
-      onGroup={setMany}
-      open={layersOpen}
-      anchor={layersButton}
-    />
     <div class="summary">
       <MapSummary
         id={summaryId}
@@ -342,21 +271,6 @@
     position: absolute;
     inset: 0;
     background: var(--wp-map-base-land);
-  }
-
-  .rules {
-    position: absolute;
-    inset-block-start: var(--wp-space-300);
-    inset-inline-start: var(--wp-space-300);
-    z-index: 2;
-    border-radius: var(--wp-radius-pill);
-    background: var(--wp-sys-surface-raised);
-    color: var(--wp-sys-text-primary);
-    box-shadow: var(--wp-elevation-2-shadow);
-  }
-
-  .map[data-look="web"] .rules {
-    border-radius: var(--wp-radius-sm);
   }
 
   .summary {

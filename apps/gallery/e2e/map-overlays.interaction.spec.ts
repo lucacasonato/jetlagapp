@@ -88,7 +88,12 @@ test.describe("A question on the map", () => {
     await expect(shapes).toBeChecked();
     await shapes.uncheck();
     await page.keyboard.press("Escape");
+    // Opening the layer list closed the legend: open it again. Focus is back
+    // on the layers button, whose tooltip covers the next button.
+    await page.getByRole("button", { name: "Legend" }).focus();
+    await page.keyboard.press("Enter");
     const legend = page.getByRole("region", { name: "Legend" }).first();
+    await expect(legend).toBeVisible();
     await expect(legend).not.toContainText("Yes side, solid");
   });
 

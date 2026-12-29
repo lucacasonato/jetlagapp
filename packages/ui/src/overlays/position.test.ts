@@ -28,7 +28,12 @@ test("parses placements", () => {
 });
 
 test("bottom-start sits under the anchor's start edge", () => {
-  expect(computePosition(base)).toEqual({ x: 100, y: 124, side: "bottom" });
+  expect(computePosition(base)).toEqual({
+    x: 100,
+    y: 124,
+    side: "bottom",
+    room: 400 - 8 - 124,
+  });
 });
 
 test("start and end swap in right-to-left text", () => {
@@ -80,4 +85,21 @@ test("a box larger than the bounds sticks to the start edge", () => {
     floating: { width: 500, height: 60 },
   });
   expect(big.x).toBe(8);
+});
+
+test("says how much height the chosen side has", () => {
+  // Under the anchor, to the bottom margin.
+  expect(computePosition(base).room).toBe(400 - 8 - (100 + 20 + 4));
+  // Flipped above it: from the top margin to the anchor.
+  const low = computePosition({
+    ...base,
+    anchor: { x: 100, y: 350, width: 40, height: 20 },
+  });
+  expect(low.room).toBe(350 - 4 - 8);
+  // Beside it: the whole height less the margins.
+  const side = computePosition({
+    ...base,
+    placement: { side: "end", align: "start" },
+  });
+  expect(side.room).toBe(400 - 16);
 });

@@ -37,6 +37,11 @@ export interface PositionResult {
   readonly y: number;
   /** The side used, which differs from the request after a flip. */
   readonly side: Side;
+  /**
+   * The height the floating box has on that side, inside the bounds. A box
+   * taller than this is capped to it and scrolls inside.
+   */
+  readonly room: number;
 }
 
 const OPPOSITE: Record<Side, Side> = {
@@ -145,5 +150,20 @@ export function computePosition(input: PositionInput): PositionResult {
   const maxX = bounds.x + bounds.width - margin - floating.width;
   const minY = bounds.y + margin;
   const maxY = bounds.y + bounds.height - margin - floating.height;
-  return { x: clamp(at.x, minX, maxX), y: clamp(at.y, minY, maxY), side };
+  return {
+    x: clamp(at.x, minX, maxX),
+    y: clamp(at.y, minY, maxY),
+    side,
+    room: Math.max(0, roomOn(input, side)),
+  };
+}
+
+/** The height free for the floating box on `side`, between anchor and bounds. */
+function roomOn(input: PositionInput, side: Side): number {
+  const { anchor, bounds, gap, margin } = input;
+  if (side === "bottom") {
+    return bounds.y + bounds.height - margin - (anchor.y + anchor.height + gap);
+  }
+  if (side === "top") return anchor.y - gap - (bounds.y + margin);
+  return bounds.height - 2 * margin;
 }

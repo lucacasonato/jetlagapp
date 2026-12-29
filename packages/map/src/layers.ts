@@ -716,23 +716,30 @@ export function overlayLayers(
     id: GL.pois,
     type: "symbol",
     source: SOURCES.pois,
-    // Below city scale places are noise and cost collisions.
-    minzoom: 11,
     filter: filters[GL.pois]!,
     layout: {
       "icon-image": ["concat", "poi:", ["get", "category"]],
       "icon-anchor": "bottom",
+      // Small when zoomed out, where they are dense, so they stay readable.
       "icon-size": [
         "interpolate",
         ["linear"],
         ["zoom"],
-        10,
-        0.7,
+        8,
+        0.35,
+        11,
+        0.55,
         14,
         0.95,
         17,
         1.15,
       ],
+      // A place the player turned on shows at every zoom: icons never drop
+      // for a collision. They still take their place in the collision
+      // index, so a label that would cover one drops instead (the name is
+      // the optional part).
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": false,
       "icon-padding": 3,
       "symbol-sort-key": ["case", ["==", ["get", "name"], ""], 1, 0],
     },
@@ -769,10 +776,11 @@ export function overlayLayers(
         "interpolate",
         ["linear"],
         ["zoom"],
+        // Never so small that a station seems to vanish when zoomed out.
         8,
-        0.14,
+        0.2,
         11,
-        0.22,
+        0.28,
         13,
         0.36,
         15,

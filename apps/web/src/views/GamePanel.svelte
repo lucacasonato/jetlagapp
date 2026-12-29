@@ -1,8 +1,10 @@
 <!--
-  The Game tab (03 §2.7, G19): the standings, the runs that have a result and
-  the way out of the shell. A view: props in, callbacks out (V2-17).
+  The Game tab (03 §2.7, G19): the standings, the map's settings, the runs
+  that have a result and the way out of the shell. A view: props in,
+  callbacks out (V2-17).
 -->
 <script lang="ts">
+  import type { MapLayerId } from "@jetlag/map";
   import type { Standings } from "@jetlag/rules";
   import {
     Heading,
@@ -14,6 +16,8 @@
     Text,
   } from "@jetlag/ui";
   import { ref } from "../lib/screens.ts";
+  import type { MapSettingsView } from "./game-map.ts";
+  import MapSettings from "./MapSettings.svelte";
   import type { RunListEntry } from "./types.ts";
 
   interface Props {
@@ -21,12 +25,25 @@
     teams: readonly ScoreBoardTeam[];
     gameEnded: boolean;
     runs: readonly RunListEntry[];
+    /** The map's settings. Without it the tab has no map section. */
+    map?: MapSettingsView | undefined;
+    onLayers?: (ids: readonly MapLayerId[], on: boolean) => void;
+    onMapRules?: () => void;
     onOpenRun: (runId: string) => void;
     onExit: () => void;
   }
 
-  const { standings, teams, gameEnded, runs, onOpenRun, onExit }: Props =
-    $props();
+  const {
+    standings,
+    teams,
+    gameEnded,
+    runs,
+    map,
+    onLayers = () => {},
+    onMapRules = () => {},
+    onOpenRun,
+    onExit,
+  }: Props = $props();
 </script>
 
 <div class="page" data-testid="game-panel">
@@ -37,6 +54,10 @@
         <ScoreBoard {standings} {teams} {gameEnded} />
       </div>
     </Stack>
+
+    {#if map !== undefined}
+      <MapSettings {map} {onLayers} {onMapRules} />
+    {/if}
 
     <Stack gap="200">
       <Heading msg={ref("game.gamePanel.runs")} level={2} />
