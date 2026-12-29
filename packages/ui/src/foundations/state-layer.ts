@@ -67,6 +67,13 @@ export interface StateLayerOptions {
   readonly focus?: boolean | undefined;
   /** Keys that start a ripple and a press. Default Enter and Space. */
   readonly keys?: readonly string[] | undefined;
+  /**
+   * A selector for controls inside the host that have a state layer of their
+   * own (a row's trailing button). A press that starts in one is not a press
+   * of the host: the host does not dim, ripple or morph for it. Hover and
+   * focus still follow the host, so a row stays one hovered surface.
+   */
+  readonly exclude?: string | undefined;
 }
 
 /** What the layer draws. */
@@ -108,6 +115,10 @@ export function createStateLayer(
   host: HTMLElement,
   hooks: StateLayerHooks,
   initial: StateLayerOptions,
+  // The element that gets the events. It is the host unless the layer is drawn
+  // on a part of the control (the indicator pill behind a nav bar icon), which
+  // the whole control (the item) feeds.
+  source: HTMLElement = host,
 ): StateLayerController {
   let options = initial;
 
@@ -264,13 +275,22 @@ export function createStateLayer(
     if (shown) finishShown();
   }
 
+  // A press that starts in a control with a layer of its own is not ours.
+  const excluded = (event: Event): boolean => {
+    const selector = options.exclude;
+    if (selector === undefined || !(event.target instanceof Element)) {
+      return false;
+    }
+    const inner = event.target.closest(selector);
+    return inner !== null && inner !== source && source.contains(inner);
+  };
   const down = (event: PointerEvent): void => {
-    if (event.button !== 0 || !active()) return;
+    if (event.button !== 0 || !active() || excluded(event)) return;
     begin(pointInside(event, host.getBoundingClientRect()));
   };
   const move = (event: PointerEvent): void => {
     if (!pressing || event.buttons === 0) return;
-    const rect = host.getBoundingClientRect();
+    const rect = source.getBoundingClientRect();
     if (!isInside(pointInside(event, rect), rect)) cancel();
   };
   const enter = (event: PointerEvent): void => {
@@ -285,7 +305,7 @@ export function createStateLayer(
   };
   const keys = (): readonly string[] => options.keys ?? ["Enter", " "];
   const keyDown = (event: KeyboardEvent): void => {
-    if (event.repeat || !keys().includes(event.key)) return;
+    if (event.repeat || !keys().includes(event.key) || excluded(event)) return;
     begin({ x: host.offsetWidth / 2, y: host.offsetHeight / 2 });
   };
   const keyUp = (event: KeyboardEvent): void => {
@@ -302,16 +322,16 @@ export function createStateLayer(
     render();
   };
 
-  host.addEventListener("pointerdown", down);
-  host.addEventListener("pointermove", move);
-  host.addEventListener("pointerup", end);
-  host.addEventListener("pointercancel", cancel);
-  host.addEventListener("pointerenter", enter);
-  host.addEventListener("pointerleave", leave);
-  host.addEventListener("keydown", keyDown);
-  host.addEventListener("keyup", keyUp);
-  host.addEventListener("focusin", focusIn);
-  host.addEventListener("focusout", focusOut);
+  source.addEventListener("pointerdown", down);
+  source.addEventListener("pointermove", move);
+  source.addEventListener("pointerup", end);
+  source.addEventListener("pointercancel", cancel);
+  source.addEventListener("pointerenter", enter);
+  source.addEventListener("pointerleave", leave);
+  source.addEventListener("keydown", keyDown);
+  source.addEventListener("keyup", keyUp);
+  source.addEventListener("focusin", focusIn);
+  source.addEventListener("focusout", focusOut);
   render();
 
   return {
@@ -326,16 +346,16 @@ export function createStateLayer(
     },
     destroy() {
       clearTimeout(minTimer);
-      host.removeEventListener("pointerdown", down);
-      host.removeEventListener("pointermove", move);
-      host.removeEventListener("pointerup", end);
-      host.removeEventListener("pointercancel", cancel);
-      host.removeEventListener("pointerenter", enter);
-      host.removeEventListener("pointerleave", leave);
-      host.removeEventListener("keydown", keyDown);
-      host.removeEventListener("keyup", keyUp);
-      host.removeEventListener("focusin", focusIn);
-      host.removeEventListener("focusout", focusOut);
+      source.removeEventListener("pointerdown", down);
+      source.removeEventListener("pointermove", move);
+      source.removeEventListener("pointerup", end);
+      source.removeEventListener("pointercancel", cancel);
+      source.removeEventListener("pointerenter", enter);
+      source.removeEventListener("pointerleave", leave);
+      source.removeEventListener("keydown", keyDown);
+      source.removeEventListener("keyup", keyUp);
+      source.removeEventListener("focusin", focusIn);
+      source.removeEventListener("focusout", focusOut);
       dim?.cancel();
       morph?.cancel();
       host.removeAttribute("data-held");

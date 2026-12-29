@@ -8,7 +8,8 @@ build on it. It draws no background of its own.
 `onPress`, `label` (accessible name, for content with no text), `disabled`,
 `disabledReason`, `busy`, `pressed` (makes it a toggle), `hitSlop` (`auto`,
 `outset` or `none`), `radius`, `morph` (Android corner morph, for buttons),
-`iosPress` (`dim` or `highlight`), `describedby`, `element` (bindable).
+`iosPress` (`dim` or `highlight`), `layer` (off when a parent draws the
+feedback, see "One shape per surface"), `describedby`, `element` (bindable).
 
 A parent can set `--wp-pressable-bg` and `--wp-pressable-fg` to colour it, and
 `--wp-state-layer-color`, `--wp-state-hover`, `--wp-state-press`,
@@ -121,6 +122,33 @@ The shape owner is the element that has the radius: the parent when the
 Pressable's `radius` is `inherit`. A parent can turn it off with
 `--wp-press-morph: none` (connected button groups). No morph with reduced
 motion. iOS and the web do not change shape.
+
+## One shape per surface
+
+The feedback fills the shape the person sees. Three rules, so a hover or a focus
+ring never sits beside its element as a second shape:
+
+- **A row with a trailing control is one surface** (`SplitRow`; ListItem with
+  actions, the parts and corners in the border editor, the exclusion zones, an
+  input chip with a remove button). The row has the corners and the fill and is
+  the host of the state layer, so hover, press, the ripple and the iOS highlight
+  fill the whole row, under the trailing control. The main button is a Pressable
+  with `layer={false}` and draws nothing. The trailing control is a button with
+  a layer of its own, so over it the row stays hovered and the control's own
+  round highlight sits inside the row (a 48 px circle, or 24 px for an
+  `IconButton` `size="sm"` inside a 32 px chip). A press that starts in the
+  control is the control's (`exclude` on the row's layer). The focus ring of the
+  main button is the row's (`:has(> .pressable:focus-visible)`, the main
+  button's own ring off), to the row's corners; the control rings itself. This
+  is the same on iOS, Android and the web, apart from what each look draws. It
+  is not a split button with two fills and a divider: that is for two actions
+  that are the same kind (a primary action and its menu), which the app has none
+  of.
+- **A highlight drawn on part of a control** (the pill behind a Material
+  navigation bar icon) uses `listen` on the layer: the layer is in the pill and
+  the whole item feeds it events.
+- **Rows with hairline separators** use `radius="none"`, so the hover ends at
+  the separators; a row on its own surface uses the surface's corners.
 
 ## Target size
 

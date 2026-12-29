@@ -15,7 +15,7 @@
   import { getMessagesContext } from "../context/messages.ts";
   import { getThemeContext } from "../context/theme.ts";
   import Icon from "../foundations/Icon.svelte";
-  import Pressable from "../foundations/Pressable.svelte";
+  import SplitRow from "../foundations/SplitRow.svelte";
   import Text from "../foundations/Text.svelte";
   import Button from "../actions/Button.svelte";
   import { type ActionSpec, buttonVariant } from "../internal/actions.ts";
@@ -157,6 +157,17 @@
   </span>
 {/snippet}
 
+{#snippet more()}
+  <span class={["more", touch && "quiet"]}>
+    <IconButton
+      bind:element={menuButton}
+      icon="ui.more"
+      label={messages.ui.moreActions}
+      onPress={() => (menuOpen = !menuOpen)}
+    />
+  </span>
+{/snippet}
+
 <li
   class="item"
   data-look={theme.look}
@@ -192,23 +203,18 @@
     }}
   >
     {#if onPress !== undefined}
-      <div class="main">
-        <Pressable {onPress} {disabled} radius="none" hitSlop="none" iosPress="highlight">
-          {@render content()}
-        </Pressable>
-      </div>
+      <SplitRow
+        {onPress}
+        {disabled}
+        radius="none"
+        hitSlop="none"
+        actions={actions.length > 0 ? more : undefined}
+      >
+        {@render content()}
+      </SplitRow>
     {:else}
       <div class="main static" aria-disabled={disabled || undefined}>{@render content()}</div>
-    {/if}
-    {#if actions.length > 0}
-      <span class={["more", touch && "quiet"]}>
-        <IconButton
-          bind:element={menuButton}
-          icon="ui.more"
-          label={messages.ui.moreActions}
-          onPress={() => (menuOpen = !menuOpen)}
-        />
-      </span>
+      {#if actions.length > 0}{@render more()}{/if}
     {/if}
   </div>
   {#if actions.length > 0}
@@ -274,16 +280,10 @@
     background: var(--wp-sys-surface-sunken);
   }
 
-  .main {
+  .main,
+  .face > :global(.wp-split-row) {
     flex: 1;
     min-inline-size: 0;
-  }
-
-  .main :global(.pressable) {
-    display: flex;
-    inline-size: 100%;
-    justify-content: flex-start;
-    text-align: start;
   }
 
   /* When the trailing content and the title do not fit side by side, the
@@ -309,6 +309,15 @@
   .main[aria-disabled="true"],
   .item[data-disabled] .main {
     color: var(--wp-sys-text-disabled);
+  }
+
+  /* The row's actions sit in the row (`SplitRow`); the button keeps its own
+     inset, so a touch look that hides it leaves no gap. */
+  .item {
+    --wp-row-actions-inset: 0px;
+    /* The row clips, so the focus ring is drawn inside it. */
+    --wp-row-ring-offset: -3px;
+    --wp-row-halo: inset 0 0 0 5px var(--wp-sys-focus-halo);
   }
 
   .leading,

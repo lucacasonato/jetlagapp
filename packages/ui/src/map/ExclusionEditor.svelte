@@ -16,7 +16,7 @@
   import Button from "../actions/Button.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import Icon from "../foundations/Icon.svelte";
-  import Pressable from "../foundations/Pressable.svelte";
+  import SplitRow from "../foundations/SplitRow.svelte";
   import Text from "../foundations/Text.svelte";
   import TextField from "../inputs/TextField.svelte";
   import LiveRegion from "../a11y/LiveRegion.svelte";
@@ -128,27 +128,25 @@
         {#each zones as zone, i (zone.id)}
           {const isSelected = $derived(zone.id === selected)}
           <li class="zone" data-zone={zone.id} data-selected={isSelected || undefined}>
-            <div class="zone-head">
-              <Pressable
-                pressed={isSelected}
-                radius="md"
-                iosPress="highlight"
-                onPress={() => onSelect?.(isSelected ? undefined : zone.id)}
-              >
-                <span class="zone-face">
-                  <span class="zone-icon"><Icon name="map.subtract" /></span>
-                  <span class="zone-text">
-                    <Text msg={nameOf(zone, i)} role="bodyStrong" maxLines={1} />
-                    <Text msg={area(zone.ring)} role="footnote" tone="secondary" numeric />
-                  </span>
+            <SplitRow
+              pressed={isSelected}
+              onPress={() => onSelect?.(isSelected ? undefined : zone.id)}
+            >
+              <span class="zone-face">
+                <span class="zone-icon"><Icon name="map.subtract" /></span>
+                <span class="zone-text">
+                  <Text msg={nameOf(zone, i)} role="bodyStrong" maxLines={1} />
+                  <Text msg={area(zone.ring)} role="footnote" tone="secondary" numeric />
                 </span>
-              </Pressable>
-              <IconButton
-                icon="feed.trash"
-                label={{ key: "maps.editor.exclusions.delete", params: { name: messages.resolve(nameOf(zone, i)) } }}
-                onPress={() => onDelete?.(zone.id)}
-              />
-            </div>
+              </span>
+              {#snippet actions()}
+                <IconButton
+                  icon="feed.trash"
+                  label={{ key: "maps.editor.exclusions.delete", params: { name: messages.resolve(nameOf(zone, i)) } }}
+                  onPress={() => onDelete?.(zone.id)}
+                />
+              {/snippet}
+            </SplitRow>
             {#if isSelected}
               <div
                 class="zone-label"
@@ -232,18 +230,6 @@
   .zone[data-selected] {
     padding-block-end: var(--wp-space-300);
     box-shadow: inset 0 0 0 2px var(--wp-map-editor-selected);
-  }
-
-  .zone-head {
-    display: flex;
-    align-items: center;
-    gap: var(--wp-space-050);
-    padding-inline-end: var(--wp-space-100);
-  }
-
-  .zone-head > :global(.pressable) {
-    flex: 1 1 auto;
-    justify-content: flex-start;
   }
 
   .zone-face {

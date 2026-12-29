@@ -7,12 +7,18 @@
   Shapes: `tab` (icon over label, a capsule behind the selected item),
   `m3` (Material: a pill behind the icon, label below), `row` (icon and label
   in a line, for the sidebar).
+
+  In `m3` the hover, press and ripple are drawn on the pill, the same shape as
+  the indicator, though the whole item takes the pointer. The focus ring is the
+  pill's too: there is no second rectangle around the item.
 -->
 <script lang="ts">
+  import { useLook } from "../context/look.ts";
   import { getMessagesContext } from "../context/messages.ts";
   import Badge from "../display/Badge.svelte";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
+  import StateLayer from "../foundations/StateLayer.svelte";
   import Text from "../foundations/Text.svelte";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import { navBadgeStatus } from "./names.ts";
@@ -28,6 +34,7 @@
   const { item, selected, shape, onPress }: Props = $props();
 
   const messages = getMessagesContext();
+  const look = useLook();
   const status = $derived(navBadgeStatus(messages, item));
 </script>
 
@@ -37,9 +44,13 @@
     current={selected ? "page" : undefined}
     radius="inherit"
     hitSlop="none"
+    layer={shape !== "m3"}
   >
     <span class="content">
       <span class="glyph">
+        {#if shape === "m3"}
+          <StateLayer look={look.value} listen=".pressable" />
+        {/if}
         <Icon name={item.icon} size="md" />
         {#if item.badge !== undefined}
           <span class="badge" aria-hidden="true">
@@ -137,6 +148,19 @@
   .item[data-shape="m3"][data-selected] {
     background: none;
     color: var(--wp-sys-text-primary);
+  }
+
+  /* The focus ring is the pill's too: no rectangle around the label. */
+  .item[data-shape="m3"] :global(.pressable:focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .item[data-shape="m3"]:has(:global(.pressable:focus-visible)) .glyph {
+    outline: 3px solid var(--wp-sys-focus-ring);
+    /* Close to the pill: the label is 4 px below it. */
+    outline-offset: 0;
+    box-shadow: 0 0 0 1px var(--wp-sys-focus-halo);
   }
 
   .item[data-shape="m3"] .badge {
