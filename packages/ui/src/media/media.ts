@@ -12,6 +12,12 @@ export interface MediaItem {
   readonly kind: MediaKind;
   /** The address of the file the server made for this viewer. */
   readonly src: string;
+  /**
+   * A picture that is on screen already (the feed's), drawn blurred until
+   * `src` has loaded, so opening a picture never shows a blank. An item with
+   * a `placeholder` may have an empty `src` while the file loads.
+   */
+  readonly placeholder?: string | undefined;
   /** A still for a video. */
   readonly poster?: string | undefined;
   /** What the picture shows. Required: it is the text for screen readers. */

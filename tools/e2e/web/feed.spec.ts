@@ -154,6 +154,59 @@ test.describe("media", () => {
     await expect(arrived).toContainText(/processing/i);
   });
 
+  test("a photo shows a large size in the bubble, and a photo already seen shows again after a reload with no media connection", async ({ browser }) => {
+    const { seeker } = await pair(browser);
+    const env = e2eEnv();
+
+    await seeker.getByRole("button", { name: "Attach" }).click();
+    const chooser = seeker.waitForEvent("filechooser");
+    await seeker.getByRole("menuitem", { name: /library/i }).click();
+    // 1200 px wide: more than the 320 px preview the server makes first.
+    await (await chooser).setFiles({
+      name: "street.png",
+      mimeType: "image/png",
+      buffer: await testPicture(seeker),
+    });
+    await field(seeker).fill("Big one");
+    await seeker.getByRole("button", { name: "Send message" }).click();
+    const sent = bubble(seeker, "Big one");
+    await expect(sent).toBeVisible();
+    // The outbox has settled it: a reload before that would send it again,
+    // and the file of this page would be gone.
+    await expect(
+      sent.locator(
+        "[data-delivery=queued], [data-delivery=sending], [data-delivery=failed]",
+      ),
+    ).toHaveCount(0, { timeout: 30_000 });
+
+    // The bubble holds the picture at 1024 px or more, never the 320 px thumb,
+    // and says nothing is waiting: it is on its way or done, not "waiting".
+    const picture = (page: Page) =>
+      bubble(page, "Big one").locator("img").last();
+    const width = (page: Page) =>
+      picture(page).evaluate((img: HTMLImageElement) =>
+        img.complete ? img.naturalWidth : 0
+      );
+    await expect.poll(() => width(seeker)).toBeGreaterThanOrEqual(1024);
+    await expect(sent.getByLabel(/waiting to send|sends when/i)).toHaveCount(0);
+
+    // A reload that can reach the api, but not the media files: no address
+    // for the picture can be had, so it comes from this device by its id.
+    await seeker.route(
+      (url) => url.pathname.startsWith("/v1/media/"),
+      (route) => route.abort(),
+    );
+    await seeker.route(
+      (url) =>
+        !url.href.startsWith(env.webUrl) && !url.href.startsWith(env.apiUrl),
+      (route) => route.abort(),
+    );
+    await seeker.reload();
+    await openFeed(seeker);
+    await expect(bubble(seeker, "Big one")).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => width(seeker)).toBeGreaterThanOrEqual(1024);
+  });
+
   test("the hider hides details in a photo for Everyone before it goes", async ({ browser }) => {
     const { game, hider, seeker } = await pair(browser);
 

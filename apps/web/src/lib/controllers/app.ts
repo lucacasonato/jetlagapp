@@ -7,10 +7,14 @@ import {
   type JetlagBridge,
 } from "@jetlag/bridge";
 import {
+  BLOB_CACHE_PREFIX,
+  BlobCache,
+  type BlobCacheFactory,
   classifierFromRules,
   Connectivity,
   createHttpClient,
   createWorkerPowSolver,
+  deleteBlobCaches,
   type Durable,
   feedIntentSender,
   gameIntentSender,
@@ -34,6 +38,7 @@ import { hapticsFor, playOutcomes } from "./haptics.ts";
 import { describeErrorsForNativeLog } from "./native-console.ts";
 import { UnlockStore } from "./unlocks.ts";
 import { ConnectionExpectation } from "./expectation.ts";
+import { detectAvif } from "./image-support.ts";
 import { MediaService } from "./media-service.ts";
 import { createWebShell, type WebShell } from "./web-shell.ts";
 import { createReporter } from "./errors.ts";
@@ -66,6 +71,9 @@ import {
 } from "./identity.ts";
 
 export type Chrome = "web" | "native";
+
+/** The most the pictures kept on this device weigh, per account. */
+const MEDIA_CACHE_BYTES = 150 * 1024 * 1024;
 
 export interface App {
   readonly config: RuntimeConfig;
@@ -336,10 +344,43 @@ async function build(): Promise<App> {
     }
     return realtime;
   };
+  // What the feed has shown is kept on this device, by media id and name,
+  // for this account only: an address ends within minutes, and the person
+  // may be offline. IndexedDB is in the browsers and in both shells' web
+  // views, which a service worker's Cache Storage is not.
+  const mediaDatabases = (): BlobCacheFactory | undefined =>
+    (globalThis as { indexedDB?: BlobCacheFactory }).indexedDB;
   const media = new MediaService({
     api: http.api.media,
     bridge: bridge.media,
     now: () => http.serverClock.now(),
+    cache: async () => {
+      const idb = mediaDatabases();
+      const state = await http.auth.state();
+      if (idb === undefined || state.kind !== "signed_in") return undefined;
+      return await BlobCache.open({
+        name: `${BLOB_CACHE_PREFIX}${state.userId}`,
+        idb,
+        limitBytes: MEDIA_CACHE_BYTES,
+      }).catch(() => undefined);
+    },
+  });
+  void detectAvif().then((supported) => media.supportAvif(supported));
+  // Signing out, or another account signing in, leaves nothing of the first.
+  let mediaOwner: string | undefined;
+  void http.auth.state().then((state) => {
+    mediaOwner ??= state.kind === "signed_in" ? state.userId : undefined;
+  });
+  http.auth.onChange((state) => {
+    const owner = state.kind === "signed_in" ? state.userId : undefined;
+    if (owner !== undefined && owner === mediaOwner) return;
+    mediaOwner = owner;
+    const idb = mediaDatabases();
+    void media.forget().then(() =>
+      owner === undefined && idb !== undefined
+        ? deleteBlobCaches(idb)
+        : undefined
+    );
   });
   const maps = accessedMaps({
     access: (input) => http.api.mapVersions.access(input),

@@ -137,6 +137,7 @@
     onSendWithout={(id) => void feed.sendWithout(id)}
     onDiscard={(id) => void feed.discard(id)}
     onOpenMedia={(id, index) => feed.openMedia(id, index)}
+    onRetryUpload={(id, index) => void feed.retryFile(id, index)}
     onCloseMedia={() => feed.closeMedia()}
     onPlay={(id) => feed.play(id)}
     onPause={() => feed.pause()}

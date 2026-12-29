@@ -5,6 +5,12 @@ export type { Durable, DurableEntry, DurableOp, JsonValue } from "./durable.ts";
 export { idbDurable, idbEnvFromGlobal } from "./durable-idb.ts";
 export type { IdbEnv, IdbFactory } from "./durable-idb.ts";
 export { openDurable } from "./durable-open.ts";
+export {
+  BLOB_CACHE_PREFIX,
+  BlobCache,
+  deleteBlobCaches,
+} from "./blob-cache.ts";
+export type { BlobCacheFactory, BlobCacheOptions } from "./blob-cache.ts";
 export { sqlDurable } from "./durable-sql.ts";
 export type { SqlStore } from "./durable-sql.ts";
 export {

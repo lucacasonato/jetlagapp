@@ -63,6 +63,7 @@ import {
 } from "./feed-model.ts";
 import type { GameController, GameReady } from "./game.ts";
 import type { MediaService } from "./media-service.ts";
+import { BUBBLE_WIDTH } from "./media-variants.ts";
 import { type PreparedPhoto, preparePhoto, releasePhoto } from "./photo.ts";
 import {
   memoryReminder,
@@ -674,6 +675,23 @@ export class FeedController {
   }
 
   /** "Retry now" on a message: sends again, with a new key if it was refused. */
+  /**
+   * "Try again" on one file of a message. A file of a message that is not
+   * delivered yet is the message's retry. A file of a delivered message,
+   * which the server could not process, is looked at again.
+   */
+  async retryFile(id: string, index: number): Promise<void> {
+    const message = this.#message(id);
+    const item = this.#itemsOf(id)[index];
+    const delivered = message?.delivery === undefined ||
+      message.delivery.state === "delivered";
+    if (delivered && item !== undefined && item.mediaId.startsWith("med_")) {
+      this.#o.media.recheck(item.mediaId);
+      return;
+    }
+    await this.retry(id);
+  }
+
   async retry(id: string): Promise<void> {
     const game = this.#o.game;
     const requestId = this.#message(id)?.requestId;
@@ -867,9 +885,11 @@ export class FeedController {
   openMedia(id: string, index: number): void {
     this.#viewer = { id, index };
     this.#recompute();
-    // The files themselves load now: the previews are what shows meanwhile.
-    for (const thumb of this.#mediaOf(id)) {
-      void this.#o.media.fetchDownload(thumb);
+    // The files themselves load now: the bubble's picture is what shows
+    // meanwhile. A picture comes as its largest size, a video as its file.
+    for (const item of this.#itemsOf(id)) {
+      if (item.kind === "video") void this.#o.media.fetchDownload(item.mediaId);
+      else this.#o.media.large(item.mediaId);
     }
   }
 
@@ -925,11 +945,11 @@ export class FeedController {
       .find((m) => m.id === id);
   }
 
-  #mediaOf(messageId: string): string[] {
+  #itemsOf(
+    messageId: string,
+  ): readonly { mediaId: string; kind: "image" | "video" }[] {
     const message = this.#message(messageId);
-    return message?.body.kind === "media"
-      ? message.body.items.map((i) => i.mediaId)
-      : [];
+    return message?.body.kind === "media" ? message.body.items : [];
   }
 
   #softBlockOf(
@@ -1134,6 +1154,7 @@ export class FeedController {
           messages,
           urls: this.#o.media,
           uploads: { of: (id) => this.#o.media.uploadOf(id) },
+          offline: this.#o.connectivity.state().kind === "offline",
           playing: this.#o.player.state(),
           played: new Set(),
           unreadFrom: undefined,
@@ -1159,6 +1180,7 @@ export class FeedController {
       messages,
       urls: this.#o.media,
       uploads: { of: (id) => this.#o.media.uploadOf(id) },
+      offline: this.#o.connectivity.state().kind === "offline",
       playing: this.#o.player.state(),
       played,
       unreadFrom: this.#anchor === undefined || unreadCount === 0
@@ -1292,15 +1314,26 @@ export class FeedController {
     if (message?.body.kind !== "media") return undefined;
     const author = userText(people.get(message.author)?.name ?? "?");
     const items: MediaItem[] = message.body.items.map((item) => {
-      const src = this.#o.media.download(item.mediaId) ??
-        this.#o.media.thumb(item.mediaId);
+      // A picture: the largest size, over the bubble's own picture until it
+      // has loaded. A video plays its file, with the preview as its poster.
+      const large = item.kind === "image"
+        ? this.#o.media.large(item.mediaId)
+        : undefined;
+      const still = this.#o.media.picture(item.mediaId, BUBBLE_WIDTH);
+      const src = large === undefined
+        ? this.#o.media.download(item.mediaId) ?? still.src ?? still.placeholder
+        : large.src;
+      const shown = src ?? large?.placeholder;
       return {
         id: item.mediaId,
         kind: item.kind,
         src: src ?? "",
+        ...(large?.placeholder === undefined || src !== undefined
+          ? {}
+          : { placeholder: large.placeholder }),
         ...(item.kind === "video" &&
-            this.#o.media.thumb(item.mediaId) !== undefined
-          ? { poster: this.#o.media.thumb(item.mediaId)! }
+            (still.src ?? still.placeholder) !== undefined
+          ? { poster: (still.src ?? still.placeholder)! }
           : {}),
         alt: ref(
           item.kind === "video"
@@ -1309,7 +1342,7 @@ export class FeedController {
           { author },
         ),
         // A file with no address yet has nothing to show.
-        withheld: src === undefined,
+        withheld: shown === undefined,
       };
     });
     return { items, index: this.#viewer.index };

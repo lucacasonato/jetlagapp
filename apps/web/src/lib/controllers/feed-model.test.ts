@@ -71,7 +71,7 @@ const people = new Map<string, Participant>([
   [LEO, { id: LEO, name: "Leo", teamId: "tem_2", side: "hider" }],
 ]);
 
-const urls = { thumb: () => undefined };
+const urls = { picture: () => ({}) };
 const uploads = { of: () => undefined };
 
 function build(
@@ -693,7 +693,13 @@ test("a queued voice message plays from the device", () => {
   const local = (id: string) =>
     id === "local-voice" ? "blob:local/voice" : undefined;
   const [voice] = build([], [queued], {
-    urls: { thumb: local, download: local },
+    urls: {
+      picture: (id: string) => {
+        const src = local(id);
+        return src === undefined ? {} : { src };
+      },
+      download: local,
+    },
   });
   const content = (voice as unknown as {
     content: { kind: string; ready: boolean; src: string };
@@ -715,7 +721,7 @@ test("a queued photo shows from the device", () => {
   });
   const [photo] = build([], [queued], {
     urls: {
-      thumb: (id) => id === "local-photo" ? "blob:local/photo" : undefined,
+      picture: (id) => id === "local-photo" ? { src: "blob:local/photo" } : {},
     },
   });
   const content = (photo as unknown as {
@@ -723,4 +729,89 @@ test("a queued photo shows from the device", () => {
   }).content;
   expect(content.items[0]?.src).toBe("blob:local/photo");
   expect(content.items[0]?.upload).toEqual({ state: "waiting" });
+  // Offline it says so: it goes out when the connection is back.
+  const [offline] = build([], [queued], {
+    urls: { picture: () => ({}) },
+    offline: true,
+  });
+  expect(
+    (offline as unknown as {
+      content: { items: { upload?: unknown }[] };
+    }).content.items[0]?.upload,
+  ).toEqual({ state: "waiting", offline: true });
+});
+
+// -- a picture the server has not finished -------------------------------------
+
+type ThumbView = {
+  src?: string;
+  placeholder?: string;
+  preview?: boolean;
+  upload?: { state: string };
+};
+
+function sent(
+  urls: Parameters<typeof build>[2] extends infer M
+    ? M extends { urls?: infer U } ? U : never
+    : never,
+  extra: Parameters<typeof build>[0] = [],
+): ThumbView {
+  const [photo] = build(
+    [
+      posted("msg_p", ANA, at(1), {
+        kind: "media",
+        items: [{ mediaId: "med_1", kind: "image" }],
+        caption: null,
+      }),
+      ...extra,
+    ],
+    [],
+    { urls },
+  );
+  return (photo as unknown as { content: { items: ThumbView[] } }).content
+    .items[0]!;
+}
+
+test("a picture the worker has not finished shows its preview, blurred, with a processing badge", () => {
+  const thumb = sent({
+    picture: () => ({ src: "blob:preview", preview: true }),
+    health: () => "processing",
+  });
+  expect(thumb.src).toBe("blob:preview");
+  expect(thumb.preview).toBe(true);
+  expect(thumb.upload).toEqual({ state: "processing" });
+});
+
+test("before anything is known a picture is processing too, and once ready it is none", () => {
+  expect(sent({ picture: () => ({}) }).upload).toEqual({
+    state: "processing",
+  });
+  expect(
+    sent({ picture: () => ({ src: "blob:a" }), health: () => "ready" }).upload,
+  ).toBeUndefined();
+  // The feed's own word that the worker is done ends the wait, even before
+  // the address list is asked again.
+  const done = sent(
+    { picture: () => ({ src: "blob:a" }), health: () => "processing" },
+    [
+      item("MediaReady", at(2), {
+        messageId: "msg_p",
+        mediaId: "med_1",
+        width: 4000,
+        height: 3000,
+        duration: null,
+        waveform: null,
+      }),
+    ],
+  );
+  expect(done.upload).toBeUndefined();
+});
+
+test("a picture the server refused or left processing too long is failed, with the preview behind", () => {
+  const thumb = sent({
+    picture: () => ({ placeholder: "blob:preview", preview: true }),
+    health: () => "failed",
+  });
+  expect(thumb.upload).toEqual({ state: "failed" });
+  expect(thumb.placeholder).toBe("blob:preview");
 });

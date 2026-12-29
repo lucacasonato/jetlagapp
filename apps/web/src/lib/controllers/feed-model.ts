@@ -35,6 +35,7 @@ import type {
   UserText,
 } from "@jetlag/ui";
 import { ref } from "../screens.ts";
+import { BUBBLE_WIDTH, GRID_WIDTH } from "./media-variants.ts";
 import { userText } from "./user-text.ts";
 
 // -- the chat log -------------------------------------------------------------
@@ -736,8 +737,16 @@ export function authorOf(
 }
 
 export interface MediaUrls {
-  /** The preview of an image or video, once it has an address. */
-  thumb(mediaId: string): string | undefined;
+  /**
+   * What a picture or a video's still shows, `cssWidth` CSS pixels wide: the
+   * sharp file once it is there, a small one to show blurred meanwhile.
+   */
+  picture(
+    mediaId: string,
+    cssWidth: number,
+  ): { src?: string; placeholder?: string; preview?: true };
+  /** How the server's copy is doing, once it has said. */
+  health?(mediaId: string): "processing" | "failed" | "ready" | undefined;
   /** The file itself, once it has an address (the sender has it at once). */
   download?(mediaId: string): string | undefined;
 }
@@ -762,6 +771,8 @@ export interface BuildOptions {
   readonly messages: readonly ShownMessage[];
   readonly urls: MediaUrls;
   readonly uploads: UploadView;
+  /** The device has no connection: a file that waits says it goes later. */
+  readonly offline?: boolean;
   readonly playing: Playing | undefined;
   /** The viewer has played these. */
   readonly played: ReadonlySet<string>;
@@ -844,11 +855,16 @@ function contentOf(
           : local
           ? options.uploads.of(item.mediaId)
           : undefined;
-        const src = options.urls.thumb(item.mediaId);
+        const { src, placeholder, preview } = options.urls.picture(
+          item.mediaId,
+          body.items.length === 1 ? BUBBLE_WIDTH : GRID_WIDTH,
+        );
         return {
           id: item.mediaId,
           kind: item.kind,
           ...(src === undefined ? {} : { src }),
+          ...(placeholder === undefined ? {} : { placeholder }),
+          ...(preview === true ? { preview: true } : {}),
           alt: ref(
             item.kind === "video"
               ? "game.feed.media.altVideo"
@@ -859,14 +875,16 @@ function contentOf(
           ...(facts?.height == null ? {} : { height: facts.height }),
           ...(facts?.duration == null ? {} : { duration: facts.duration }),
           ...(local
-            ? { upload: upload ?? { state: "waiting" as const } }
-            // A preview that is there is a picture that is loaded: the sender
-            // has the file's own preview as soon as it is up, the others when
-            // the worker made theirs.
-            : src === undefined && facts === undefined &&
-                !isLocalId(item.mediaId)
-            ? { upload: { state: "processing" as const } }
-            : {}),
+            ? { upload: upload ?? waiting(options.offline === true) }
+            // The server's copy: while its worker has not made it the preview
+            // shows, blurred, with a badge that says so. If the worker gave
+            // up, or has not answered for too long, it says that, with a retry.
+            : serverUpload({
+              health: options.urls.health?.(item.mediaId),
+              made: facts !== undefined,
+              pictured: src !== undefined || placeholder !== undefined,
+              isLocal: isLocalId(item.mediaId),
+            })),
         };
       });
       return {
@@ -911,7 +929,7 @@ function contentOf(
             upload: message.failedFile === body.mediaId
               ? { state: "failed" as const }
               : options.uploads.of(body.mediaId) ??
-                { state: "waiting" as const },
+                waiting(options.offline === true),
           }
           : {}),
       };
@@ -923,6 +941,30 @@ function contentOf(
       };
   }
 }
+
+/**
+ * What a file the server holds says. The worker's word (`health`) is the
+ * truth when it has been heard; the feed's `MediaReady` ends the wait; with
+ * neither, a file without any picture yet is processing.
+ */
+function serverUpload(input: {
+  health: "processing" | "failed" | "ready" | undefined;
+  made: boolean;
+  pictured: boolean;
+  isLocal: boolean;
+}): { upload?: UploadInfo } {
+  if (input.isLocal) return {};
+  if (input.health === "failed") return { upload: { state: "failed" } };
+  if (input.made || input.health === "ready") return {};
+  if (input.health === "processing") {
+    return { upload: { state: "processing" } };
+  }
+  return input.pictured ? {} : { upload: { state: "processing" } };
+}
+
+/** A file that is queued and not on its way: `offline` says why. */
+const waiting = (offline: boolean): UploadInfo =>
+  offline ? { state: "waiting", offline: true } : { state: "waiting" };
 
 /** A queued file has the bridge's id, not a server media id. */
 export const isLocalId = (mediaId: string): boolean =>

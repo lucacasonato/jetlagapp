@@ -34,6 +34,7 @@ test("the api, its socket and the buckets go into connect-src", () => {
     "https://media.example.com",
     "https://maps.example.com",
     "jetlag-pack:",
+    "blob:",
   ]);
   expect(policy["img-src"]).toContain("https://media.example.com");
 });

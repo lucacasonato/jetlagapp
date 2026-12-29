@@ -159,7 +159,11 @@ test.describe("messages", () => {
     await expect(
       page.getByRole("button", { name: "A platform with a bench." }).first(),
     ).toBeVisible();
-    await expect(page.getByLabel("Waiting for connection")).toBeVisible();
+    // A file that waits is a small clock in the corner, named for the reason:
+    // its turn, or no connection. It is not an error, and covers nothing.
+    await expect(page.getByLabel("Waiting to send")).toBeVisible();
+    await expect(page.getByLabel("Sends when you're back online"))
+      .toBeVisible();
     await expect(page.getByRole("progressbar", { name: "Paused" }))
       .toBeVisible();
     await expect(page.getByLabel("Upload failed")).toBeVisible();
@@ -171,6 +175,49 @@ test.describe("messages", () => {
     const own = page.getByRole("group", { name: /^You, / }).first();
     await expect(own.getByRole("button", { name: /platform|tram/ }))
       .toHaveCount(0);
+  });
+
+  test("a picture shows its small preview blurred, then the sharp one fades in", async ({ page }) => {
+    await open(page, "feed-messages--picture-bubble");
+    const picture = page.locator("span.picture[data-state]").first();
+    // The preview is there at once, blurred: never an empty box.
+    await expect(picture).toHaveAttribute("data-state", "placeholder");
+    await expect(picture.locator("img").first()).toHaveCSS(
+      "filter",
+      /blur\(/,
+    );
+    await press(page.getByRole("button", { name: "Load the sharp picture" }));
+    await expect(picture).toHaveAttribute("data-state", "sharp");
+    // The sharp picture is shown whole, and the preview is no longer blurred
+    // into view: the picture opens like any other.
+    const sharp = picture.locator("img.large");
+    await expect(sharp).toHaveCSS("opacity", "1");
+  });
+
+  test("a picture the worker has not finished stays a blurred preview with a processing badge", async ({ page }) => {
+    await open(page, "feed-messages--picture-processing");
+    const picture = page.locator("[data-state='preview']");
+    await expect(picture).toBeVisible();
+    await expect(picture.locator("img").first()).toHaveCSS(
+      "filter",
+      /blur\(/,
+    );
+    // Small, in the corner, named: not a spinner on an empty box.
+    await expect(page.getByText("Processing")).toBeVisible();
+    // It cannot be opened until there is something to open.
+    await expect(page.getByRole("button", { name: /platform|tram/ }))
+      .toHaveCount(0);
+  });
+
+  test("a picture that failed to process says so over the preview, and can be tried again", async ({ page }) => {
+    await open(page, "feed-messages--picture-failed");
+    await expect(page.locator("[data-state='preview']")).toBeVisible();
+    await expect(page.getByLabel("Upload failed")).toBeVisible();
+    await press(page.getByRole("button", { name: "Try again" }));
+    await expect(page.getByTestId("retried")).toHaveAttribute(
+      "data-count",
+      "1",
+    );
   });
 
   test("a location pin shows no coordinates and offers the map and directions", async ({ page }) => {

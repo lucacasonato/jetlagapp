@@ -9,6 +9,7 @@
   import LocationPinMessage from "./LocationPinMessage.svelte";
   import MediaMessage from "./MediaMessage.svelte";
   import MessageBubble from "./MessageBubble.svelte";
+  import PictureDemo from "./PictureDemo.svelte";
   import ReactionBar from "./ReactionBar.svelte";
   import RichCardMessage from "./RichCardMessage.svelte";
   import { plainBlocks } from "./rich.ts";
@@ -106,8 +107,36 @@
           onRetryUpload={none}
         />
         <MediaMessage author={me!} own sentAt={at(start, 1)} media={[{ ...pictures[4]!, upload: { state: "processing" } }]} />
+        <MediaMessage
+          author={me!}
+          own
+          sentAt={at(start, 0)}
+          delivery={{ state: "queued", queuedAt: at(start, 0) }}
+          media={[{ ...pictures[5]!, id: "u5", upload: { state: "waiting", offline: true } }]}
+        />
       </Stack>
     </ClockStage>
+  {/snippet}
+</Story>
+
+<!-- The picture of a bubble arrives in two steps: the small preview first, blurred, then the sharp file fades in over it. "Load the sharp picture" is the moment the larger size has arrived. -->
+<Story name="PictureBubble">
+  {#snippet template()}
+    <PictureDemo />
+  {/snippet}
+</Story>
+
+<!-- The worker has not finished: the server's small preview shows, blurred, with a small processing badge in the corner and never an empty box. -->
+<Story name="PictureProcessing">
+  {#snippet template()}
+    <PictureDemo preview />
+  {/snippet}
+</Story>
+
+<!-- The worker gave up, or took too long: the failure is in the middle with its retry, over the preview. -->
+<Story name="PictureFailed">
+  {#snippet template()}
+    <PictureDemo preview failed />
   {/snippet}
 </Story>
 

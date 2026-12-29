@@ -47,6 +47,8 @@
     /** Drops a message that was not sent. */
     onDiscard: (id: string) => void;
     onOpenMedia: (id: string, index: number) => void;
+    /** "Try again" on one file of a message. */
+    onRetryUpload: (id: string, index: number) => void;
     onCloseMedia: () => void;
     onPlay: (id: string) => void;
     onPause: () => void;
@@ -123,6 +125,7 @@
     onRetry: props.onRetry,
     onFailureDetails: props.onFailureDetails,
     onOpenMedia: props.onOpenMedia,
+    onRetryUpload: props.onRetryUpload,
     onPlay: props.onPlay,
     onPause: () => props.onPause(),
     onSeek: props.onSeek,

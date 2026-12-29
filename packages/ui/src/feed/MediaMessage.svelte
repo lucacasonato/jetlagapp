@@ -2,16 +2,22 @@
   An image or video message (04 §5.6, 03 §6.2): up to ten files and a
   caption. The feed shows a grid of up to four, with "+N" on the last when
   there are more; opening one hands the index to `onOpen`, and the screen
-  shows the files in `MediaViewer`. The previews are the worker's, stripped
-  of metadata (D6), or the local file while it is the viewer's own upload.
+  shows the files in `MediaViewer`. A picture arrives in two steps: the small
+  preview at once, blurred, then the size that is sharp at this screen, which
+  fades in over it (`ProgressivePicture`). The files are the worker's,
+  stripped of metadata (D6), or the local file while it is the viewer's own
+  upload.
 
-  Each file shows its own upload: waiting for the network, uploading, paused,
-  failed with a retry, processing. A file that is not ready cannot be opened.
+  Each file shows its own upload as a small badge in the corner, so that it
+  does not cover the picture: waiting (a clock), uploading (a ring), paused,
+  processing. A failure, which has a retry, is the one state drawn over the
+  middle. A file that is not ready cannot be opened.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
+  import ProgressivePicture from "./ProgressivePicture.svelte";
   import Text from "../foundations/Text.svelte";
   import type { MediaThumb, RichBlock } from "./feed.ts";
   import type { MessageFrameProps } from "./frame.ts";
@@ -52,8 +58,15 @@
       {#each shown as thumb, i (thumb.id)}
         <li class="cell">
           {#snippet face()}
-            {#if thumb.src !== undefined}
-              <img class="picture" src={thumb.src} alt={messages.resolve(thumb.alt)} draggable="false" />
+            {#if thumb.src !== undefined || thumb.placeholder !== undefined}
+              <span class="picture">
+                <ProgressivePicture
+                  src={thumb.src}
+                  placeholder={thumb.placeholder}
+                  alt={messages.resolve(thumb.alt)}
+                  preview={thumb.preview === true}
+                />
+              </span>
             {:else}
               <span class="picture empty" role="img" aria-label={messages.resolve(thumb.alt)}></span>
             {/if}
@@ -81,10 +94,10 @@
             <span class="face">{@render face()}</span>
           {/if}
           {#if thumb.upload !== undefined && thumb.upload.state !== "ready"}
-            <span class="progress" data-active={isActive(thumb.upload.state) || undefined}>
+            <span class="progress" data-state={thumb.upload.state} data-active={isActive(thumb.upload.state) || undefined}>
               <UploadProgress
                 upload={thumb.upload}
-                variant="ring"
+                variant="badge"
                 onRetry={onRetryUpload === undefined ? undefined : () => onRetryUpload(i)}
               />
             </span>
@@ -189,13 +202,21 @@
     opacity: 0.85;
   }
 
+  /* A badge in the corner, clear of the time and delivery at the bottom and
+     the play badge of a video. */
   .progress {
     position: absolute;
-    inset: 0;
+    inset-block-start: var(--wp-space-100);
+    inset-inline-end: var(--wp-space-100);
     display: flex;
+    pointer-events: none;
+  }
+
+  /* A failure has a retry, so it is in the middle, where it is pressed. */
+  .progress[data-state="failed"] {
+    inset: 0;
     align-items: center;
     justify-content: center;
-    pointer-events: none;
   }
 
   .progress :global(button) {
