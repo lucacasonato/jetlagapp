@@ -2,6 +2,9 @@
 // imports only this file and `@jetlag/ui`; the controller builds the model.
 import type {
   ChoiceOption,
+  DeckBucketModel,
+  DeckBuilderActions,
+  DeckBuilderModel,
   FlowStep,
   RoomSettingsView,
   TextContent,
@@ -52,6 +55,16 @@ export interface SizeStepModel {
   compare: readonly SizeCompareRow[];
 }
 
+/** The deck as the rules step shows it, before the builder is opened. */
+export interface DeckLineModel {
+  /** "Standard, 98 cards". */
+  line: TextContent;
+  buckets: readonly DeckBucketModel[];
+  total: number;
+  /** The deck cannot be used, once the host tried to go on. */
+  problem: TextContent | undefined;
+}
+
 export interface RulesStepModel {
   rotations: number;
   expansion: boolean;
@@ -59,8 +72,7 @@ export interface RulesStepModel {
   inAppDice: boolean;
   requireOfflinePack: boolean;
   retentionDays: number;
-  /** The deck line. Customising it is SCR-05b. */
-  deck: TextContent;
+  deck: DeckLineModel;
 }
 
 export interface ZoneChoice {
@@ -147,6 +159,8 @@ export interface RoomCreateModel {
   rules: RulesStepModel;
   schedule: ScheduleStepModel;
   review: ReviewModel;
+  /** The deck builder, while it is open. It takes the place of the steps. */
+  deckBuilder: DeckBuilderModel | undefined;
   /** The live summary of a wide layout. */
   summary: RoomSettingsView | undefined;
   /** Zone and units of the room being made, for the formatters below. */
@@ -181,6 +195,9 @@ export interface RoomCreateActions {
   onHardOutDate(value: Temporal.PlainDate): void;
   onHardOutTime(value: Temporal.PlainTime): void;
   onHardOutChoice(which: Which): void;
+  onDeckOpen(): void;
+  /** The deck builder's own actions. `onDone` closes it. */
+  deck: DeckBuilderActions;
   onGoTo(step: number): void;
   onBack(): void;
   onNext(): void;

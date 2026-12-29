@@ -6,6 +6,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { getFullScreenOverlays } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "#lib/context.ts";
   import { RoomCreateController } from "#lib/controllers/room-create.ts";
@@ -14,6 +15,8 @@
   import RoomCreate from "../../../../views/room-create/RoomCreate.svelte";
 
   const { app } = getAppContext();
+  // Creating a room is a flow: the tab bar steps aside while it is open.
+  const fullScreen = getFullScreenOverlays();
 
   // The map named in the address ("Create room with this map") is read once.
   const controller = new RoomCreateController({
@@ -28,6 +31,7 @@
   let host = $state<HTMLElement>();
 
   onMount(() => {
+    const release = fullScreen?.register();
     const stop = controller.subscribe(() => {
       model = controller.model;
     });
@@ -37,6 +41,7 @@
       : watchWide(host, (wide) => controller.setWide(wide));
     void controller.start();
     return () => {
+      release?.();
       stopWatching();
       stop();
       controller.dispose();

@@ -10,7 +10,15 @@ import {
   type RoomCreate,
   type RoomSize,
 } from "@jetlag/api";
+import type { MapDeckInput } from "@jetlag/rules";
 import { zTimeZone } from "@jetlag/time";
+import {
+  type DeckDraft,
+  type DeckInputs,
+  deckSettingsOf,
+  deckTotal,
+  STANDARD_DECK,
+} from "./room-deck.ts";
 import {
   type DayInput,
   evaluateHardOut,
@@ -37,6 +45,8 @@ export interface MapChoice {
   readonly deprecated: boolean;
   /** From the version's stats, once they are read. */
   readonly stationCount?: number | undefined;
+  /** What the version's facts say about the deck, once they are read. */
+  readonly deckInput?: MapDeckInput | undefined;
 }
 
 export interface RoomDraft {
@@ -50,6 +60,7 @@ export interface RoomDraft {
   readonly timeZone: string;
   readonly rotations: number;
   readonly expansion: boolean;
+  readonly deck: DeckDraft;
   readonly announceEndGame: boolean;
   readonly inAppDice: boolean;
   readonly requireOfflinePack: boolean;
@@ -89,6 +100,7 @@ export function initialDraft(options: {
     timeZone: options.timeZone,
     rotations: 1,
     expansion: options.expansionUnlocked,
+    deck: STANDARD_DECK,
     announceEndGame: false,
     inAppDice: true,
     requireOfflinePack: false,
@@ -120,6 +132,7 @@ export type ProblemCode =
   | "name_required"
   | "name_too_long"
   | "deprecated_unconfirmed"
+  | "deck_empty"
   | "days_required"
   | "days_incomplete"
   | "hard_out_invalid";
@@ -127,6 +140,15 @@ export type ProblemCode =
 export interface Problem {
   readonly step: StepName;
   readonly code: ProblemCode;
+}
+
+/** What the deck is worked out from. */
+export function deckInputsOf(draft: RoomDraft): DeckInputs {
+  return {
+    expansion: draft.expansion,
+    deck: draft.deck,
+    map: draft.map?.deckInput,
+  };
 }
 
 export function scheduleOf(draft: RoomDraft): ScheduleResult {
@@ -154,6 +176,9 @@ export function problemsOf(draft: RoomDraft): Problem[] {
   if (name === "") found.push({ step: "map", code: "name_required" });
   else if (name.length > ROOM_NAME_MAX) {
     found.push({ step: "map", code: "name_too_long" });
+  }
+  if (deckTotal(deckInputsOf(draft)) === 0) {
+    found.push({ step: "rules", code: "deck_empty" });
   }
   if (!draft.playNow) {
     const schedule = scheduleOf(draft);
@@ -197,8 +222,7 @@ export function toRoomCreate(draft: RoomDraft): RoomCreate {
     timeZone: zTimeZone.parse(draft.timeZone),
     rotations: draft.rotations,
     expansion: draft.expansion,
-    // The standard deck (03 §4.2 step 3). Customising is SCR-05b.
-    deck: null,
+    deck: deckSettingsOf(deckInputsOf(draft)),
     announceEndGameToSeekers: draft.announceEndGame,
     inAppDice: draft.inAppDice,
     requireOfflinePack: draft.requireOfflinePack,

@@ -43,5 +43,10 @@
   "game.cast.ineligible.*",
   "game.cast.record.*",
   "game.corrections.kind.*",
-  "game.audit.event.*"
+  "game.audit.event.*",
+  "rooms.deck.bucket.*",
+  "rooms.deck.filter.*",
+  "rooms.deck.mapAdvice.*",
+  "rooms.deck.mapOk.*",
+  "rooms.deck.preset.*"
 ]

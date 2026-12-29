@@ -22,7 +22,15 @@ import type {
 import { ref } from "../screens.ts";
 import { userText } from "./user-text.ts";
 import {
+  builderModel,
+  deckLine,
+  deckTotal,
+  type FilterId,
+  ratioOf,
+} from "./room-deck.ts";
+import {
   canAddDay,
+  deckInputsOf,
   hardOutOf,
   type MapChoice,
   type Problem,
@@ -60,6 +68,9 @@ export interface RoomCreateState {
   submitting: boolean;
   failure: MsgRef | undefined;
   locked: boolean;
+  /** The deck builder is open. */
+  deckOpen: boolean;
+  deckFilters: readonly FilterId[];
   /** The host pressed Next or Create: show what is missing. */
   attempted: boolean;
   deviceZone: string;
@@ -97,6 +108,7 @@ const PROBLEM_KEY: Record<ProblemCode, string> = {
   name_required: "rooms.create.problem.nameRequired",
   name_too_long: "rooms.create.problem.nameTooLong",
   deprecated_unconfirmed: "rooms.create.problem.deprecated",
+  deck_empty: "rooms.create.problem.deckEmpty",
   days_required: "rooms.create.problem.daysRequired",
   days_incomplete: "rooms.create.problem.daysIncomplete",
   hard_out_invalid: "rooms.create.problem.hardOut",
@@ -370,7 +382,12 @@ export function buildModel(state: RoomCreateState): RoomCreateModel {
       inAppDice: draft.inAppDice,
       requireOfflinePack: draft.requireOfflinePack,
       retentionDays: draft.retentionDays,
-      deck: ref("rooms.create.deck.standard"),
+      deck: {
+        line: deckLine(deckInputsOf(draft)),
+        buckets: ratioOf(deckInputsOf(draft)),
+        total: deckTotal(deckInputsOf(draft)),
+        problem: problem("deck_empty"),
+      },
     },
     schedule: {
       zone: draft.timeZone,
@@ -408,7 +425,7 @@ export function buildModel(state: RoomCreateState): RoomCreateModel {
     review: {
       name: draft.name.trim(),
       room: settingsView(draft, newest),
-      deck: ref("rooms.create.deck.standard"),
+      deck: deckLine(deckInputsOf(draft)),
       retention: ref("rooms.create.retention.value", {
         count: draft.retentionDays,
       }),
@@ -431,6 +448,9 @@ export function buildModel(state: RoomCreateState): RoomCreateModel {
       ],
       issues: issueList(problems),
     },
+    deckBuilder: state.deckOpen
+      ? builderModel(deckInputsOf(draft), state.deckFilters)
+      : undefined,
     summary: settingsView(draft, newest),
     context: { units: draft.units, timeZone: draft.timeZone, size: draft.size },
   };
