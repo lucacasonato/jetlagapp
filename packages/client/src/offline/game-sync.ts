@@ -307,6 +307,16 @@ export class GameSync<S, E> implements GameHandler {
     await this.#dropStream(info.stream);
     await this.#setCursor(info.stream, info.seq);
     await this.#setView(info.view);
+    // A stream that starts at a floor (a team that hides now) still has the
+    // game's public history below it. Only `/view` carries that, so it is
+    // taken from there, as the live items follow the floor.
+    if (info.seq > 0) {
+      const view = await this.#fetchView();
+      await this.#applyView(view, {
+        stream: info.stream,
+        reason: "cursor_ahead",
+      });
+    }
     this.#changed();
   }
 

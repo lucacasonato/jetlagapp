@@ -243,5 +243,26 @@ Deno.test("a seeker team that becomes the hider team never gets the previous run
 
   // The old hiders now seek: they do not get run 2's hider-only events.
   assert(!JSON.stringify(ada.take()).includes("stn_run2_marker"));
+
+  // Below the floor the new hider team has what was public, the game's own
+  // history (the chat in Everyone, the lines of the game), and nothing else.
+  const history = h.streams.publicBelowFloor(GAME, "hider_team");
+  assert(history.length > 0);
+  assert(history.every((item) => item.seq <= floor && item.view === "full"));
+  assertClean(
+    "the public history of the new hider team",
+    JSON.stringify(history),
+  );
+  // Every one of them is on the spectator stream too, in the same form.
+  const everyone = new Set(
+    h.streams.after(GAME, "spectator", 0, 10_000).map((item) =>
+      JSON.stringify([item.type, item.at, item.data])
+    ),
+  );
+  for (const item of history) {
+    assert(everyone.has(JSON.stringify([item.type, item.at, item.data])));
+  }
+  // A stream with no floor has none.
+  assertEquals(h.streams.publicBelowFloor(GAME, "seeker_side"), []);
   await h.stop();
 });

@@ -257,7 +257,11 @@ export class GameApi {
         return {
           stream,
           head: streams.head(gameId, stream),
-          items: streams.after(gameId, stream, floor, FAR_FUTURE_LIMIT),
+          // Below the floor only what was public: the game's own history.
+          items: [
+            ...streams.publicBelowFloor(gameId, stream),
+            ...streams.after(gameId, stream, floor, FAR_FUTURE_LIMIT),
+          ],
         };
       }),
     };

@@ -17,6 +17,7 @@ export class StreamStore {
   readonly #after: StatementSync;
   readonly #epoch: StatementSync;
   readonly #ofRun: StatementSync;
+  readonly #public: StatementSync;
   readonly #lastFor: StatementSync;
 
   constructor(db: DatabaseSync) {
@@ -39,6 +40,19 @@ export class StreamStore {
        WHERE game_id = ? AND viewer_class = ?
          AND json_extract(payload_json, '$.runId') = ?
        ORDER BY seq`,
+    );
+    // What the whole game may read below the floor of the hider stream: the
+    // events the spectator stream carries in full, the public ones.
+    this.#public = db.prepare(
+      `SELECT h.seq, h.source_seq, h.type, h.payload_json
+       FROM game_stream_events h
+       WHERE h.game_id = ? AND h.viewer_class = ? AND h.seq <= ?
+         AND EXISTS (
+           SELECT 1 FROM game_stream_events s
+           WHERE s.game_id = h.game_id AND s.viewer_class = 'spectator'
+             AND s.source_seq = h.source_seq
+             AND json_extract(s.payload_json, '$.view') = 'full')
+       ORDER BY h.seq`,
     );
     this.#after = db.prepare(
       `SELECT seq, source_seq, type, payload_json FROM game_stream_events
@@ -84,6 +98,29 @@ export class StreamStore {
   /** Every item of `stream` that belongs to the run `runId`, in order. */
   ofRun(gameId: string, stream: string, runId: string): StreamItem[] {
     const rows = this.#ofRun.all(gameId, stream, runId) as unknown as Row[];
+    return rows.map((r) =>
+      itemOfStored(
+        stream,
+        r.seq,
+        r.source_seq,
+        r.type,
+        JSON.parse(r.payload_json),
+      )
+    );
+  }
+
+  /**
+   * The public items below the floor of `stream`, in order. A team that
+   * hides reads the hider stream only from the current epoch, because earlier
+   * runs' hider-only events are the other team's. What was public then (the
+   * chat in Everyone, the lines and cards of the game) is the whole game's, so
+   * the team has it too, and its feed is the seekers' feed. Empty for a stream
+   * with no floor.
+   */
+  publicBelowFloor(gameId: string, stream: string): StreamItem[] {
+    const floor = this.floor(gameId, stream);
+    if (floor === 0) return [];
+    const rows = this.#public.all(gameId, stream, floor) as unknown as Row[];
     return rows.map((r) =>
       itemOfStored(
         stream,
