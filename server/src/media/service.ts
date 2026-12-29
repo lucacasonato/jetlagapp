@@ -13,6 +13,7 @@ import {
   mediaKindOf,
   type MediaPurpose,
   type MediaStatus,
+  type MediaVariant,
   MULTIPART_PART_SIZE,
   PURPOSE_KINDS,
   SINGLE_UPLOAD_MAX_BYTES,
@@ -144,7 +145,28 @@ export interface MediaView {
   committedAt: Temporal.Instant | null;
   thumb: { url: string; expiresAt: Temporal.Instant } | null;
   download: { url: string; expiresAt: Temporal.Instant } | null;
+  variants: MediaVariant[];
 }
+
+/**
+ * Which key of `MediaRecord.derivedKeys` holds which size and format (the
+ * names the worker gives its files, `workers/media/src/process.ts`). A
+ * picture's `main` is its 2048 px JPEG; a video's `poster` is its 1024 px one.
+ */
+const VARIANT_KEYS: readonly {
+  size: MediaVariant["size"];
+  format: MediaVariant["format"];
+  keys: readonly string[];
+  /** Only a picture has it: for a video `main` is the video. */
+  image?: true;
+}[] = [
+  { size: 320, format: "jpeg", keys: [DERIVED_THUMB, DERIVED_PREVIEW] },
+  { size: 1024, format: "jpeg", keys: ["jpeg1024", "poster"] },
+  { size: 2048, format: "jpeg", keys: [DERIVED_MAIN], image: true },
+  { size: 320, format: "avif", keys: ["avif320"] },
+  { size: 1024, format: "avif", keys: ["avif1024"] },
+  { size: 2048, format: "avif", keys: ["avif2048"] },
+];
 
 const asPresigned = (p: PresignedUrl) => ({
   url: p.url,
@@ -637,6 +659,26 @@ export class MediaService {
       ? await this.#presignGet(downloadKey, expires)
       : null;
 
+    // Only what the worker made: nothing the client made reaches the list.
+    const variants: MediaVariant[] = [];
+    if (live && derived !== undefined && derived !== null) {
+      const isImage = record.mime?.startsWith("image/") === true;
+      for (const variant of VARIANT_KEYS) {
+        if (variant.image === true && !isImage) continue;
+        const key = variant.keys.map((name) => derived[name]).find((k) =>
+          k !== undefined
+        );
+        if (key === undefined) continue;
+        const signed = await this.#presignGet(key, expires);
+        variants.push({
+          size: variant.size,
+          format: variant.format,
+          url: signed.url,
+          expiresAt: signed.expiresAt,
+        });
+      }
+    }
+
     return {
       id: record.id,
       purpose: record.purpose,
@@ -656,6 +698,7 @@ export class MediaService {
       committedAt: record.committedAt,
       thumb,
       download,
+      variants,
     };
   }
 

@@ -559,9 +559,25 @@ test(
     assertEquals((await put(f, loose, processed)).status, 200);
     f.db.main.prepare(
       "UPDATE media_objects SET status = 'ready', derived_keys_json = ? WHERE id = ?",
-    ).run(JSON.stringify({ main: key }), made.mediaId);
+    ).run(
+      JSON.stringify({
+        main: key,
+        thumb: `media/${made.mediaId}/320.jpg`,
+        jpeg1024: `media/${made.mediaId}/1024.jpg`,
+        avif1024: `media/${made.mediaId}/1024.avif`,
+      }),
+      made.mediaId,
+    );
     const ready = await f.call("GET", path, { as: as(SEEKER) });
     assertEquals(ready.body.status, "ready");
+    // The worker's sizes and formats, as far as they exist, and nothing else.
+    assertEquals(
+      ready.body.variants.map((v: { size: number; format: string }) =>
+        `${v.size}.${v.format}`
+      ),
+      ["320.jpeg", "1024.jpeg", "2048.jpeg", "1024.avif"],
+    );
+    assertEquals(seeker.body.variants, []);
     const bytes = new Uint8Array(
       await (await f.s3Fetch(ready.body.download.url)).arrayBuffer(),
     );

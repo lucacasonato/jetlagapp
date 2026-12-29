@@ -171,6 +171,21 @@ export const zCompleteMedia = z.object({
     .max(10_000).default([]),
 });
 
+/** The widths the media worker makes of a picture (and of a video's poster). */
+export const MEDIA_VARIANT_SIZES = [320, 1024, 2048] as const;
+export type MediaVariantSize = (typeof MEDIA_VARIANT_SIZES)[number];
+export const MEDIA_VARIANT_FORMATS = ["jpeg", "avif"] as const;
+export type MediaVariantFormat = (typeof MEDIA_VARIANT_FORMATS)[number];
+
+/** One size and format of a picture, with a short-lived presigned GET. */
+export const zMediaVariant = z.object({
+  size: z.union([z.literal(320), z.literal(1024), z.literal(2048)]),
+  format: z.enum(MEDIA_VARIANT_FORMATS),
+  url: z.url(),
+  expiresAt: zInstant,
+});
+export type MediaVariant = z.infer<typeof zMediaVariant>;
+
 export const zMediaView = z.object({
   id: zMediaId,
   purpose: z.enum(MEDIA_PURPOSES),
@@ -191,6 +206,12 @@ export const zMediaView = z.object({
   thumb: z.object({ url: z.url(), expiresAt: zInstant }).nullable(),
   /** Short-lived presigned GET of the file, if this viewer may have it. */
   download: z.object({ url: z.url(), expiresAt: zInstant }).nullable(),
+  /**
+   * The worker's pictures at 320, 1024 and 2048 px, JPEG and AVIF, as far as
+   * they exist (a video has its poster at 1024 and its preview at 320, JPEG
+   * only). Empty until the worker has made them.
+   */
+  variants: z.array(zMediaVariant),
 });
 
 const userPolicy = { kind: "user", verified: true } as const;

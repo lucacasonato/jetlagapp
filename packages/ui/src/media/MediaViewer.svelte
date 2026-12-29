@@ -242,6 +242,16 @@
             <Icon name="ui.eyeOff" size="xl" />
             <Text msg={sessionRef("withheld")} role="body" tone="inherit" />
           </div>
+        {:else if item.kind === "image" && item.src === "" && item.placeholder !== undefined}
+          <!-- The file is on its way: the picture of the feed, blurred, so nothing blank comes between. -->
+          <img
+            class="media loading"
+            data-loading
+            src={item.placeholder}
+            alt={messages.resolve(item.alt)}
+            draggable="false"
+            referrerpolicy="no-referrer"
+          />
         {:else if item.kind === "image"}
           <img
             class="media"
@@ -411,6 +421,14 @@
     -webkit-user-drag: none;
     transform-origin: center;
     transform: translate(var(--wp-zoom-x, 0), var(--wp-zoom-y, 0)) scale(var(--wp-zoom-scale, 1));
+  }
+
+  /* The feed's picture, while the large one loads. It is small, so it is
+     drawn as large as the stage and softened. */
+  .media.loading {
+    inline-size: 100%;
+    block-size: 100%;
+    filter: blur(0.5rem);
   }
 
   video.media {

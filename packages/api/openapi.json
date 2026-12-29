@@ -982,6 +982,51 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "variants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "size": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "const": 320
+                              },
+                              {
+                                "type": "number",
+                                "const": 1024
+                              },
+                              {
+                                "type": "number",
+                                "const": 2048
+                              }
+                            ]
+                          },
+                          "format": {
+                            "type": "string",
+                            "enum": [
+                              "jpeg",
+                              "avif"
+                            ]
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "expiresAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "size",
+                          "format",
+                          "url",
+                          "expiresAt"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -998,7 +1043,8 @@
                     "createdAt",
                     "committedAt",
                     "thumb",
-                    "download"
+                    "download",
+                    "variants"
                   ]
                 }
               }

@@ -161,6 +161,12 @@ function setup(options: {
       refresh: (id: string) => void refreshed.push(id),
       uploadOf: () => undefined,
       thumb: () => undefined,
+      picture: () => ({}),
+      large: (id: string) => {
+        const src = downloads.get(id);
+        return src === undefined ? {} : { src };
+      },
+      recheck: () => {},
       download: (id: string) => downloads.get(id),
       fetchDownload: (id: string) => Promise.resolve(downloads.get(id)),
     },

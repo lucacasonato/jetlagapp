@@ -1,8 +1,12 @@
 <!--
   Progress of a resumable upload (04 §5.6, 03 §9.6): waiting for the network,
   uploading, paused, failed with a retry, processing on the server, ready.
-  `ring` is for a thumbnail or an attachment, `bar` for a voice message and
-  the tray. The state is always written, so the colour is never the only
+  `ring` is for an attachment: a disc over the middle of the picture. `badge`
+  is for a picture in a bubble: a small one in the corner, with the same
+  states, so a file that waits or uploads does not cover what it shows; only
+  a failure, which asks for a retry, is the disc in the middle. `bar` is for
+  a voice message and the tray. The state is always written (as the name of
+  the badge, for one that is only an icon), so the colour is never the only
   signal. Progress is announced by the progress element, not by this text.
 -->
 <script lang="ts">
@@ -16,11 +20,11 @@
   import Text from "../foundations/Text.svelte";
   import { formatBytes } from "../format/formatters.ts";
   import type { UploadInfo } from "./feed.ts";
-  import { percent, UPLOAD_ICONS, UPLOAD_KEYS } from "./upload.ts";
+  import { percent, UPLOAD_ICONS, uploadKey } from "./upload.ts";
 
   interface Props {
     upload: UploadInfo;
-    variant?: "ring" | "bar";
+    variant?: "ring" | "badge" | "bar";
     /** What is uploading, for the progress name: "Photo 2". */
     name?: string | undefined;
     onRetry?: (() => void) | undefined;
@@ -31,7 +35,9 @@
   const messages = getMessagesContext();
   const value = $derived(percent(upload));
   const icon = $derived(UPLOAD_ICONS[upload.state]);
-  const stateText = $derived({ key: UPLOAD_KEYS[upload.state] });
+  const stateText = $derived({ key: uploadKey(upload) });
+  // A failure is the disc in the middle, in a bubble too: it has the retry.
+  const disc = $derived(variant === "ring" || (variant === "badge" && upload.state === "failed"));
   const sizeText = $derived(
     upload.sentBytes !== undefined && upload.totalBytes !== undefined &&
       (upload.state === "uploading" || upload.state === "paused")
@@ -50,8 +56,8 @@
 </script>
 
 {#if upload.state !== "ready"}
-  <div class="upload" data-variant={variant} data-state={upload.state}>
-    {#if variant === "ring"}
+  <div class="upload" data-variant={disc ? "ring" : variant} data-state={upload.state}>
+    {#if disc}
       {#if upload.state === "failed" && onRetry !== undefined}
         <span class="retry">
           <IconButton icon="feed.retry" variant="filled" label={{ key: "common.action.retry" }} onPress={onRetry} />
@@ -72,6 +78,16 @@
           {/if}
         </span>
       {/if}
+    {:else if variant === "badge"}
+      <span class="ring badge">
+        {#if upload.state === "uploading" || upload.state === "paused"}
+          <ProgressRing {value} size="sm" tone="accent" label={stateText} {valueText} />
+        {:else if upload.state === "processing"}
+          <Spinner size="sm" label={stateText} />
+        {:else if icon !== undefined}
+          <Icon name={icon} size="sm" label={stateText} />
+        {/if}
+      </span>
     {:else}
       <div class="line">
         {#if upload.state === "processing"}
@@ -130,6 +146,13 @@
     border-radius: var(--wp-radius-pill);
     background: var(--wp-sys-surface-overlay);
     color: var(--wp-sys-text-on-overlay);
+  }
+
+  /* A badge in the corner of a picture: the disc is as small as its icon. */
+  .ring.badge {
+    inline-size: auto;
+    block-size: auto;
+    padding: var(--wp-space-100);
   }
 
   .retry {

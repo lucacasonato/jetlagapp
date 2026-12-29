@@ -6,8 +6,10 @@
 //
 // Nothing here is broader than the app needs:
 //   - `connect-src` has the api (and its WebSocket), the bucket endpoints that
-//     clients upload to and download from, and `jetlag-pack:`, the scheme the
-//     shells serve offline map packs on (NAT-07b).
+//     clients upload to and download from, `jetlag-pack:`, the scheme the
+//     shells serve offline map packs on (NAT-07b), and `blob:`, so that the
+//     page can read back a picture it has made an address for (the media
+//     cache keeps what the sender sent, 03 §9.6).
 //   - `worker-src` has `blob:` for the geo and rules workers and `jetlag-pack:`
 //     for workers the packs serve.
 //   - `img-src` has the bucket endpoints for media, plus `blob:` and `data:`.
@@ -88,6 +90,7 @@ export function contentSecurityPolicy(env: CspEnv): Directives {
       ...buckets,
       ...(withApple ? [APPLE_ID_ORIGIN] : []),
       "jetlag-pack:",
+      "blob:",
     ],
     "img-src": ["self", "blob:", "data:", ...buckets],
     // Voice messages and videos play from the bucket.

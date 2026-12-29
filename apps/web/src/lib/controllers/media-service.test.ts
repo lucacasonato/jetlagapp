@@ -25,6 +25,7 @@ function setup(
     bridge?: Partial<BridgeMedia>;
     status?: string;
     fetch?: typeof fetch;
+    cache?: { put(key: string, blob: Blob): Promise<void> };
   } = {},
 ) {
   const calls: string[] = [];
@@ -99,6 +100,9 @@ function setup(
     now: () => NOW,
     sleep: () => Promise.resolve(),
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+    ...(options.cache === undefined ? {} : {
+      cache: () => Promise.resolve(options.cache as never),
+    }),
   });
   return { service, calls };
 }
@@ -129,6 +133,32 @@ test("a picture the page made goes up with plain PUTs, not the bridge", async ()
   expect(service.uploadOf("page-1")).toEqual({ state: "ready" });
 });
 
+test("a picture that was sent is kept by its media id, so it is there after a reload with no connection", async () => {
+  const kept = new Map<string, Blob>();
+  const { service } = setup({
+    cache: {
+      put: (key, blob) => {
+        kept.set(key, blob);
+        return Promise.resolve();
+      },
+    },
+    fetch: (() =>
+      Promise.resolve(
+        new Response(null, { status: 200 }),
+      )) as unknown as typeof fetch,
+  });
+  const picture = new Blob(["picture"], { type: "image/jpeg" });
+  service.rememberHeld(
+    { ...file, id: "page-1", kind: "image", mime: "image/jpeg" },
+    picture,
+    new Blob(["thumb"], { type: "image/jpeg" }),
+  );
+  await service.upload("g1", [{ id: "page-1", kind: "image" }], context);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect([...kept.keys()]).toEqual(["med_1/original"]);
+  expect(kept.get("med_1/original")).toBe(picture);
+});
+
 const context = {
   idempotencyKey: "k",
   signal: new AbortController().signal,
@@ -137,12 +167,17 @@ const context = {
 test("a file is created, put, completed and named by its media id", async () => {
   const { service, calls } = setup();
   service.remember(file);
-  expect(service.uploadOf("local-1")).toEqual({ state: "waiting" });
-  const ids = await service.upload(
+  // Only attached to a draft: not on its way, and not "waiting" either.
+  expect(service.uploadOf("local-1")).toBeUndefined();
+  const sending = service.upload(
     "g1",
     [{ id: "local-1", kind: "audio" }],
     context,
   );
+  // The first thing a send does is say the file is on its way, before the
+  // server has answered: a photo just taken never shows "waiting".
+  expect(service.uploadOf("local-1")?.state).toBe("uploading");
+  const ids = await sending;
   expect(ids).toEqual(["med_1"]);
   expect(calls).toEqual(["create", "put", "complete"]);
   expect(service.uploadOf("local-1")).toEqual({ state: "ready" });

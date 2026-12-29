@@ -92,6 +92,11 @@ export interface UploadInfo {
   /** Bytes sent so far and in all, for `uploading` and `paused`. */
   readonly sentBytes?: number | undefined;
   readonly totalBytes?: number | undefined;
+  /**
+   * `waiting`: the device has no connection, so the file goes out when it is
+   * back. Without it the file only waits its turn.
+   */
+  readonly offline?: boolean | undefined;
 }
 
 /** Something attached to a message that is not sent yet. */
@@ -128,8 +133,18 @@ export interface ReplyPreview {
 export interface MediaThumb {
   readonly id: string;
   readonly kind: "image" | "video";
-  /** The preview the worker made. Missing until the upload has one. */
+  /** The picture, sharp at the screen's pixel density. Missing until it is there. */
   readonly src?: string | undefined;
+  /**
+   * A small picture, drawn blurred behind `src` until it has loaded, which
+   * then fades in over it. Without `src` it is all there is.
+   */
+  readonly placeholder?: string | undefined;
+  /**
+   * `src` (or the placeholder) is only the server's small preview: nothing
+   * sharper has been made yet. It is drawn blurred, never as the picture.
+   */
+  readonly preview?: boolean | undefined;
   readonly alt: TextContent;
   readonly width?: number | undefined;
   readonly height?: number | undefined;
