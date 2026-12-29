@@ -148,11 +148,34 @@ dark, axe; and the toolbar, editor and list with MapLibre held back). The
 real-GL tests skip on Firefox. They have the `chromium-annotations` and
 `webkit-annotations` projects and a CI job each.
 
+## In the game (SCR-08)
+
+`apps/web` wires them for seekers only (`lib/controllers/annotations.ts`; the
+views are `views/MapAnnotations.svelte`, `StationMarks.svelte` and
+`MapNotes.svelte`):
+
+- `MapControls` has an `annotate` control (`onAnnotate`, `annotateOpen`; never
+  in a look's defaults, the screen adds it). It opens the toolbar; a tap on a
+  note opens it too, so Edit and Delete are there.
+- `FeatureDetail` takes `actions`, a snippet drawn under a station's lines. The
+  game puts the five station marks there (`StationMarks`).
+- Changes are outbox records (`AddAnnotation`, `EditAnnotation`,
+  `DeleteAnnotation`, class `Q`) with the record's id as the key, so an
+  annotation's id (`ann_<key>`) is known before the server answers. Queued
+  changes are merged on top of the server's list and shown `pending`; the list
+  is read when the screen opens and after every subscription, and the team
+  channel's `anns` frames apply by `rev`. Nothing retries beyond the outbox.
+- "Eliminate" areas and station marks (cleared, ruled out and photo mismatch
+  rule a station out, photo match leaves only it, suspect rules nothing) are
+  manual constraints of the seekers' elimination, one per annotation, each
+  switchable in the Game tab's notes list (`MapNotes`: `AnnotationList` and a
+  switch per constraint). A switched-off area is drawn as a plain note. The
+  switches are kept on the device.
+- A hider's, a spectator's and a finished game's controller is off: it asks for
+  nothing, holds nothing and drops what an earlier run left.
+
 ## What remains for `stable`
 
-- Wiring into the game screen (SCR-08): the store, the outbox and sync state,
-  the undo history, and eliminate areas and station marks as manual constraints
-  in the engine (toggleable).
 - Moving the corners of an area or the point of a pin; editing here is the
   words, the mark and the purpose.
 - Legend entries and `MapSummary` sentences for annotations.

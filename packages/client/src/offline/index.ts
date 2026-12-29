@@ -73,6 +73,17 @@ export {
 } from "./game-api.ts";
 export type { CourierTokensOptions, GameRoutes } from "./game-api.ts";
 export {
+  ANNOTATION_SEND_TYPES,
+  annotationIntentSender,
+  isAnnotationSendType,
+  withAnnotations,
+} from "./annotation-send.ts";
+export type {
+  AnnotationAnswer,
+  AnnotationReceived,
+  AnnotationRoutes,
+} from "./annotation-send.ts";
+export {
   FEED_SEND_TYPES,
   feedIntentSender,
   isFeedSendType,

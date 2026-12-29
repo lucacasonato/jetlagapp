@@ -182,6 +182,11 @@ export const INTENT_CLASSES:
     RemoveReaction: "Q",
     MarkChannelRead: "Q",
     MarkVoicePlayed: "Q",
+    // Seekers' map annotations (SRV-22): last writer wins on the edit time, a
+    // delete is final, so they commute and may wait offline.
+    AddAnnotation: "Q",
+    EditAnnotation: "Q",
+    DeleteAnnotation: "Q",
     ReportMediaReady: "system",
   };
 

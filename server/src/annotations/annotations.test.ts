@@ -368,3 +368,78 @@ Deno.test("annotations: changes reach the seekers' sockets and no one else", asy
     await w.stop();
   }
 });
+
+Deno.test("annotations: a hider never gets one during a run, by any route or frame", async () => {
+  const w = await seeking();
+  try {
+    // A note nothing else in the game contains, drawn, moved and deleted
+    // by the seekers while the hiders' sockets are open.
+    const needle = "needle-by-the-fountain-7f3a";
+    const secret = { ...PIN, note: needle };
+    const created = await call(w, "cy", "POST", path(w), { shape: secret });
+    const id = (created.body.annotation as { id: string }).id;
+    await call(w, "di", "PATCH", `${path(w)}/${id}`, {
+      shape: { ...secret, note: `${needle} moved` },
+    });
+    const second = await call(w, "di", "POST", path(w), { shape: secret });
+    const secondId = (second.body.annotation as { id: string }).id;
+    // Control: the seekers do get them, so what follows is not empty by luck.
+    for (const seeker of ["cy", "di"] as Name[]) {
+      assertEquals(anns(w, seeker).length, 3, seeker);
+    }
+
+    // The hider team (ada, bo) and the watcher: not one frame mentions it,
+    // and a socket that connects now is told nothing of it either.
+    for (const other of ["ada", "bo", "eve"] as Name[]) {
+      const frames = JSON.stringify(w.sockets.get(other)!.take());
+      assert(!frames.includes(needle), `${other}'s socket`);
+      assert(!frames.includes("anns"), `${other}'s socket`);
+    }
+    for (const hider of ["ada", "bo"] as Name[]) {
+      const fresh = await w.connect(hider);
+      const hello = JSON.stringify(fresh.take());
+      assert(!hello.includes(needle), `${hider}'s new socket`);
+      assert(!hello.includes('"anns"'), `${hider}'s new socket`);
+    }
+
+    // Everything the hider side may read over HTTP: the resync view, each
+    // stream (even the seekers' and the private ones, which are refused), the
+    // run's report and the game itself.
+    const streams = [
+      "hider_team",
+      "seeker_side",
+      "spectator",
+      ...NAMES.map((n) => `user_private:${n}`),
+    ];
+    for (const hider of ["ada", "bo"] as Name[]) {
+      const reads = [
+        `/v1/games/${GAME}/view`,
+        `/v1/games/${GAME}/runs/${runId(w)}/report`,
+        ...streams.map((s) =>
+          `/v1/games/${GAME}/streams/${encodeURIComponent(s)}?from=0&limit=1000`
+        ),
+      ];
+      for (const url of reads) {
+        const response = await w.get(hider, url);
+        const text = await response.text();
+        assert(!text.includes(needle), `${hider} ${url}`);
+      }
+      // And the annotation routes themselves, by id.
+      for (
+        const r of [
+          await call(w, hider, "GET", path(w)),
+          await call(w, hider, "PATCH", `${path(w)}/${id}`, { shape: PIN }),
+          await call(w, hider, "DELETE", `${path(w)}/${secondId}`),
+        ]
+      ) {
+        assertEquals(r.status, 403, hider);
+        assert(!JSON.stringify(r.body).includes(needle), hider);
+      }
+    }
+    // The seekers' notes are all still there: the refused writes changed nothing.
+    const list = await call(w, "cy", "GET", path(w));
+    assertEquals((list.body.items as unknown[]).length, 2);
+  } finally {
+    await w.stop();
+  }
+});

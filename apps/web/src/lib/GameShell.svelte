@@ -30,6 +30,8 @@
   import { deviceLocation } from "./controllers/device-location.ts";
   import { CorrectionDesk } from "./controllers/correction-desk.ts";
   import { CurseDesk } from "./controllers/curse-desk.ts";
+  import { annotationCache } from "./controllers/annotation-cache.ts";
+  import { AnnotationController } from "./controllers/annotations.ts";
   import { GameController } from "./controllers/game.ts";
   import { tabBack } from "./controllers/tab-back.ts";
   import { GameMapController } from "./controllers/game-map.ts";
@@ -83,6 +85,15 @@
   });
   const reminder = browserReminder();
   // svelte-ignore state_referenced_locally
+  const annotations = new AnnotationController({
+    gameId,
+    game,
+    feed: () => game.annotationFeed(),
+    list: (input) => app.http.api.games.annotations.list(input),
+    receipts: app.annotationReceipts,
+    cache: annotationCache(app.durable, gameId),
+  });
+  // svelte-ignore state_referenced_locally
   const runtime = new GameRuntime(
     game,
     createFeedController(app, game, () => void goto(fill("/games/:gameId", { gameId })), reminder),
@@ -93,6 +104,13 @@
       maps: app.maps,
       elimination: () => createEliminationService(),
       location: deviceLocation(app),
+      manual: {
+        constraints: () => {
+          const now = annotations.snapshot();
+          return now.kind === "ready" ? now.constraints : [];
+        },
+        onChange: (listener) => annotations.onChange(listener),
+      },
     }),
     new CurseDesk({
       game,
@@ -101,6 +119,7 @@
       connectivity: app.connectivity,
     }),
     new CorrectionDesk({ game, connectivity: app.connectivity }),
+    annotations,
   );
 
   setGameRuntime(runtime);
@@ -111,6 +130,7 @@
     void runtime.controller.start();
     runtime.feed.start();
     runtime.map.start();
+    runtime.annotations.start();
     // A made-up position (local and staging) goes to the server too, which
     // reads positions for the end game, the tracker and the hider's anchor.
     let batch = 0;

@@ -11,11 +11,14 @@
   screen passes its details). It closes with its ✕, with Escape and with a
   press outside it. `inline` draws the same content as a card in the page.
 
+  A screen may add its own actions under the lines (`actions`).
+
   The screen works the details out (`featureDetails` in `@jetlag/map`) and
   owns whether it is open: `details` set is open, `onClose` asks to clear it.
 -->
 <script lang="ts">
   import type { FeatureDetails, LegendSymbol } from "@jetlag/map";
+  import type { Snippet } from "svelte";
   import IconButton from "../actions/IconButton.svelte";
   import { useLook } from "../context/look.ts";
   import Text from "../foundations/Text.svelte";
@@ -29,9 +32,14 @@
     details: FeatureDetails | undefined;
     onClose: () => void;
     placement?: "overlay" | "inline";
+    /**
+     * What the screen offers for this feature, under its lines (the seekers'
+     * station marks). It is given the details it is for.
+     */
+    actions?: Snippet<[FeatureDetails]> | undefined;
   }
 
-  const { details, onClose, placement = "overlay" }: Props = $props();
+  const { details, onClose, placement = "overlay", actions }: Props = $props();
 
   const look = useLook();
   const uid = $props.id();
@@ -168,6 +176,9 @@
             </div>
           {/each}
         </section>
+      {/if}
+      {#if actions !== undefined}
+        {@render actions(details)}
       {/if}
     </div>
   {/if}
