@@ -102,6 +102,42 @@ test.describe("The default map", () => {
       .toBeLessThan(before + 0.5);
   });
 
+  test("the scale bar is named for screen readers and changes with the zoom", async () => {
+    const scale = page.locator("[data-scale-bar]");
+    await expect(scale).toBeVisible();
+    // The picture is hidden; the element carries the scale as its name.
+    await expect(scale).toHaveAttribute("role", "img");
+    await expect(scale).toHaveAttribute(
+      "aria-label",
+      /^Map scale: \d+ (meters|kilometers)$/,
+    );
+    await expect(scale.locator("[aria-hidden=true]")).toHaveCount(1);
+    const first = await scale.getAttribute("data-scale");
+    const name = await scale.getAttribute("aria-label");
+    // Two levels in is a quarter of the ground per pixel: another round step.
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect.poll(() => scale.getAttribute("data-scale")).not.toBe(first);
+    expect(await scale.getAttribute("aria-label")).not.toBe(name);
+    // Metric by default: metres or kilometres, never feet or miles.
+    await expect(scale).toContainText(/^\d+ (m|km)\s*$/);
+    await page.getByRole("button", { name: "Show the whole game area" })
+      .click();
+    await expect.poll(() => scale.getAttribute("data-scale")).toBe(first);
+  });
+
+  test("the scale bar stays clear of the credit and the controls", async () => {
+    const scale = (await page.locator("[data-scale-bar]").boundingBox())!;
+    const credit = (await page.locator(".credits").boundingBox())!;
+    const controls = (await page.getByRole("group", { name: "Map controls" })
+      .first().boundingBox())!;
+    const clear = (a: typeof scale, b: typeof scale) =>
+      a.x + a.width <= b.x || b.x + b.width <= a.x ||
+      a.y + a.height <= b.y || b.y + b.height <= a.y;
+    expect(clear(scale, credit), "credit").toBe(true);
+    expect(clear(scale, controls), "controls").toBe(true);
+  });
+
   test("the location button follows, and a drag of the map ends it", async () => {
     const locate = page.getByRole("button", { name: "Follow my location" });
     await locate.click();
@@ -183,6 +219,49 @@ test.describe("Other maps", () => {
       "dark",
     );
     await expectAccessible(page);
+  });
+
+  test("the imperial setting shows feet and miles on the scale bar", async ({ page }) => {
+    await open(page, "map-mapview--default", { units: "imperial" });
+    await ready(page);
+    const scale = page.locator("[data-scale-bar]");
+    await expect(scale).toHaveAttribute("data-scale", /^[\d.]+ (ft|mi)$/);
+    await expect(scale).toContainText(/^[\d.,½]+ (ft|mi)\s*$/);
+    await expect(scale).toHaveAttribute(
+      "aria-label",
+      /^Map scale: [\d.,½]+ (feet|foot|miles?)$/,
+    );
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(scale).toHaveAttribute("data-scale", /^[\d.]+ ft$/);
+    await expect(scale).toContainText(/^\d+ ft\s*$/);
+  });
+
+  test("on a phone the scale bar sits above the credit and clear of the controls", async ({ page }) => {
+    await open(page, "map-mapview--default", { look: "ios" }, PHONE);
+    await ready(page);
+    const scale = (await page.locator("[data-scale-bar]").boundingBox())!;
+    const credit = (await page.locator(".credits").boundingBox())!;
+    const controls = (await page.getByRole("group", { name: "Map controls" })
+      .first().boundingBox())!;
+    const clear = (a: typeof scale, b: typeof scale) =>
+      a.x + a.width <= b.x || b.x + b.width <= a.x ||
+      a.y + a.height <= b.y || b.y + b.height <= a.y;
+    expect(clear(scale, credit), "credit").toBe(true);
+    expect(clear(scale, controls), "controls").toBe(true);
+    expect(scale.y + scale.height).toBeLessThanOrEqual(credit.y + 1);
+  });
+
+  test("the legend panel opens above the scale bar, not over it", async ({ page }) => {
+    await open(page, "map-mapview--default");
+    await ready(page);
+    await page.getByRole("button", { name: "Legend" }).click();
+    const legend = page.getByRole("region", { name: "Legend" }).first();
+    await expect(legend).toBeVisible();
+    const box = (await legend.boundingBox())!;
+    const scale = (await page.locator("[data-scale-bar]").boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(scale.y + 1);
   });
 
   test("a phone look has no zoom buttons, and every button has a name", async ({ page }) => {

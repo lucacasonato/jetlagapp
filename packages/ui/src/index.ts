@@ -774,6 +774,7 @@ export { default as FeatureDetail } from "./map/FeatureDetail.svelte";
 export { default as MapControls } from "./map/MapControls.svelte";
 export { default as MapSummary } from "./map/MapSummary.svelte";
 export { default as MapAttribution } from "./map/MapAttribution.svelte";
+export { default as MapScaleBar } from "./map/MapScaleBar.svelte";
 export { default as LocationSimulator } from "./map/LocationSimulator.svelte";
 export {
   type SimulatorAction,

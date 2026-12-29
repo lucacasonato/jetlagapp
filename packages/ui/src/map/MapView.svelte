@@ -26,6 +26,9 @@
   (`candidates`). What the viewer may see is decided before the data gets here:
   a hider's own position comes only inside a `HiderPrivate` overlay (D6).
 
+  A scale bar (`MapScaleBar`) sits at the bottom start, above the credits, on
+  every map that is not switched off with `scaleBar`.
+
   `children` are drawn over the map: controls, legend and credits.
 -->
 <script lang="ts">
@@ -59,6 +62,7 @@
   import { getThemeContext } from "../context/theme.ts";
   import type { TextContent } from "../msg.ts";
   import { setMapViewContext } from "./map-context.ts";
+  import MapScaleBar from "./MapScaleBar.svelte";
   import {
     type MapHandle,
     type MapPlayer,
@@ -96,6 +100,8 @@
     /** Id of the element that describes the map (a `MapSummary`). */
     describedBy?: string | undefined;
     handle?: MapHandle | undefined;
+    /** The scale bar at the bottom start (follows the game's units). */
+    scaleBar?: boolean;
     onCamera?: ((camera: CameraState) => void) | undefined;
     onTap?: ((hit: MapHit, at: Position) => void) | undefined;
     /** The person moved the map themselves (so following should stop). */
@@ -126,6 +132,7 @@
     label,
     describedBy,
     handle = $bindable(),
+    scaleBar = true,
     onCamera,
     onTap,
     onGesture,
@@ -430,6 +437,10 @@
     </div>
   {/if}
 
+  {#if scaleBar}
+    <div class="scalebar"><MapScaleBar /></div>
+  {/if}
+
   {#if children !== undefined}
     {@render children()}
   {/if}
@@ -488,6 +499,22 @@
     display: flex;
     justify-content: center;
     pointer-events: none;
+  }
+
+  /* Bottom start, level with the credit's text and just above it (the credits
+     are a child, so this follows them when they are there). The legend, the
+     controls and the status chip sit higher or at the other side. */
+  .scalebar {
+    position: absolute;
+    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-100));
+    inset-inline-start: var(--wp-space-100);
+    z-index: 1;
+    max-inline-size: calc(100% - 2 * var(--wp-space-100));
+    pointer-events: none;
+  }
+
+  .view:has(:global(.credits[data-placement="overlay"])) .scalebar {
+    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-100) + var(--wp-size-icon-md) + 2 * var(--wp-space-050));
   }
 
   /* Under a notice when there is one. */
