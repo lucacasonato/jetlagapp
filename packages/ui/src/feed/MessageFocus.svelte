@@ -40,6 +40,8 @@
     /** The emoji the viewer has already reacted with. */
     selected?: readonly string[];
     items?: readonly MenuItem[];
+    /** Opened by a press that is still down (a long press). */
+    held?: boolean;
     onReact?: ((emoji: string) => void) | undefined;
     onSelect?: ((id: string) => void) | undefined;
   }
@@ -52,6 +54,7 @@
     reactions = [],
     selected = [],
     items = [],
+    held = false,
     onReact,
     onSelect,
   }: Props = $props();
@@ -77,6 +80,52 @@
     picking = false;
     open = false;
   }
+
+  // A long press opens the layer under the finger. Lifting it is still that
+  // press: the browser follows the release with a mouse down, up and click
+  // (and Android with a context menu) at the same spot, which would land on
+  // the backdrop or a reaction and close the layer at once. Until a moment
+  // after the release, those are swallowed. A tap after that closes it.
+  const SETTLE_MS = 400;
+  $effect(() => {
+    if (!open || !held) return;
+    let guarding = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const swallow = (event: Event): void => {
+      if (!guarding) return;
+      // A click from the keyboard (Enter, Space) has no pointer behind it.
+      if (event.type === "click" && (event as MouseEvent).detail === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    // A new press is a new gesture, even if the release went unseen.
+    const press = (): void => {
+      clearTimeout(timer);
+      guarding = false;
+    };
+    const release = (event: Event): void => {
+      if (!guarding) return;
+      // No mouse events or click follow a touch whose end is cancelled.
+      if (event.type === "touchend") event.preventDefault();
+      clearTimeout(timer);
+      timer = setTimeout(() => (guarding = false), SETTLE_MS);
+    };
+    const swallowed = ["mousedown", "mouseup", "click", "contextmenu"] as const;
+    const released = ["pointerup", "pointercancel", "touchend", "touchcancel"] as const;
+    for (const type of swallowed) globalThis.addEventListener(type, swallow, true);
+    for (const type of released) {
+      globalThis.addEventListener(type, release, { capture: true, passive: false });
+    }
+    // Added after this press's own events have gone by.
+    const armed = setTimeout(() => globalThis.addEventListener("pointerdown", press, true));
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(armed);
+      globalThis.removeEventListener("pointerdown", press, true);
+      for (const type of swallowed) globalThis.removeEventListener(type, swallow, true);
+      for (const type of released) globalThis.removeEventListener(type, release, true);
+    };
+  });
 
   // The copy of the bubble, made once per opening.
   $effect(() => {

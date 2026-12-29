@@ -180,7 +180,9 @@ let loading: Promise<EmojiCatalog> | undefined;
  * again.
  */
 export function loadEmojiCatalog(): Promise<EmojiCatalog> {
-  loading ??= import("emojibase-data/en/data.json", { with: { type: "json" } })
+  // No `with { type: "json" }`: Vite dev serves the file as a JavaScript
+  // module, which a JSON import attribute makes the browser refuse.
+  loading ??= import("emojibase-data/en/data.json")
     .then((module) =>
       buildCatalog(module.default as unknown as readonly RawEmoji[])
     )

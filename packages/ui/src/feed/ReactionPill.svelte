@@ -99,10 +99,13 @@
 </div>
 
 <style>
-  /* Emoji about 34 pt in 44 pt slots, as in WhatsApp and Signal. */
+  /* Each emoji sits in a fixed box well inside its slot, so the hover and
+     selected circle (the slot) stays at least 8 px wider than the emoji in
+     any emoji font: phones 36 px in 46 px, the web 32 px in 44 px. The pill
+     pads every side by the same small step as the gap between slots. */
   .pill {
-    --cell: 2.75rem;
-    --glyph: 2.125rem;
+    --cell: 2.875rem;
+    --glyph: 2.25rem;
     display: inline-flex;
     align-self: flex-start;
     inline-size: max-content;
@@ -110,7 +113,7 @@
     box-sizing: border-box;
     align-items: center;
     gap: var(--wp-space-050);
-    padding: var(--wp-space-100);
+    padding: var(--wp-space-050);
     border-radius: var(--wp-radius-pill);
     background: var(--wp-sys-surface-raised);
     color: var(--wp-sys-text-primary);
@@ -132,7 +135,8 @@
   }
 
   .pill[data-look="web"] {
-    gap: 0;
+    --cell: 2.75rem;
+    --glyph: 2rem;
   }
 
   :global([data-theme="sunlight"]) .pill {
@@ -142,8 +146,10 @@
   .choice,
   .more {
     position: relative;
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
     inline-size: var(--cell);
     block-size: var(--cell);
     margin: 0;
@@ -159,9 +165,16 @@
     animation-delay: calc(var(--i) * var(--wp-motion-duration-fast) / 8);
   }
 
+  /* Emoji fonts draw from 1 em (Apple) to about 1.2 em (Noto, Segoe) wide:
+     at 85 % of the box the widest still fits it. */
   .glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--glyph);
+    block-size: var(--glyph);
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    font-size: var(--glyph);
+    font-size: calc(var(--glyph) * 0.85);
     line-height: 1;
     transition: scale var(--wp-motion-duration-fast) var(--wp-motion-easing-out);
   }
@@ -174,12 +187,11 @@
   .more {
     background: var(--wp-sys-role-neutral-container);
     color: var(--wp-sys-text-secondary);
-    margin-inline-start: var(--wp-space-050);
   }
 
   @media (hover: hover) {
     .choice:hover .glyph {
-      scale: 1.2;
+      scale: 1.08;
     }
 
     .choice:hover {
@@ -196,7 +208,7 @@
   }
 
   .choice:active .glyph {
-    scale: 1.3;
+    scale: 1.12;
   }
 
   .choice:focus-visible,

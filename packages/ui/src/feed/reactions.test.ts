@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { isEmoji } from "@jetlag/rules";
 import { describe, expect, test } from "vitest";
 import {
@@ -98,6 +99,17 @@ describe("emoji catalog", () => {
     expect(find("nothing here")).toEqual([]);
     expect(find("👍🏾")).toEqual(["👍"]);
     expect(searchEmoji(catalog, "face", 2)).toHaveLength(2);
+  });
+
+  test("the dataset is imported without a JSON import attribute", () => {
+    // `vite dev` serves the file as a JavaScript module; with the attribute
+    // the browser refuses it and the picker says the emoji did not load.
+    const source = readFileSync(
+      new URL("./emoji-data.ts", import.meta.url),
+      "utf8",
+    );
+    expect(source).toContain('import("emojibase-data/en/data.json")');
+    expect(source).not.toMatch(/data\.json"\s*,\s*\{\s*with/);
   });
 
   test("the real dataset: every emoji offered is one the server accepts", async () => {
