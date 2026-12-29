@@ -128,6 +128,16 @@ const TRACE = (() => {
   }
 })();
 
+/**
+ * The last lines a failed tool printed. Some tools report errors on stdout,
+ * not stderr (`pmtiles` logs through Go's `log` to stdout), so both are read:
+ * stderr first, then stdout, and the last lines of the two together.
+ */
+export function tailOf(stderr: string, stdout: string): string {
+  const lines = (text: string) => text.split(/[\r\n]+/).filter(Boolean);
+  return [...lines(stderr), ...lines(stdout)].slice(-8).join("\n");
+}
+
 async function exec(
   command: string,
   args: string[],
@@ -162,6 +172,7 @@ async function exec(
       ...(output.success ? {} : {
         exit: output.code,
         stderr: new TextDecoder().decode(output.stderr).slice(-600),
+        stdout: new TextDecoder().decode(output.stdout).slice(-600),
       }),
     }));
   }
@@ -169,11 +180,7 @@ async function exec(
   const stdout = decoder.decode(output.stdout);
   const stderr = decoder.decode(output.stderr);
   if (!output.success) {
-    throw new ToolError(
-      command,
-      output.code,
-      stderr.split(/[\r\n]+/).filter(Boolean).slice(-8).join("\n"),
-    );
+    throw new ToolError(command, output.code, tailOf(stderr, stdout));
   }
   return { stdout, stderr };
 }

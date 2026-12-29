@@ -9,23 +9,6 @@ const DEFAULTS = {
   tz: "Europe/Monaco",
 };
 
-/** Latest Protomaps build that exists (they are daily). */
-async function latestBasemapBuild(): Promise<string> {
-  let day = Temporal.Now.plainDateISO("UTC");
-  for (let i = 0; i < 14; i++, day = day.subtract({ days: 1 })) {
-    const build = day.toString().replaceAll("-", "");
-    const response = await fetch(
-      `https://build.protomaps.com/${build}.pmtiles`,
-      {
-        method: "HEAD",
-      },
-    );
-    await response.body?.cancel();
-    if (response.ok) return build;
-  }
-  throw new Error("no Protomaps build found in the last 14 days");
-}
-
 interface BuildStatus {
   buildId: string;
   state: "running" | "succeeded" | "failed" | "lost";
@@ -89,7 +72,9 @@ export async function maps(args: Record<string, string>): Promise<void> {
       region: args.region ?? DEFAULTS.region,
       border: { bbox },
       primaryTimeZone: args.tz ?? DEFAULTS.tz,
-      basemapBuild: args["basemap-build"] ?? await latestBasemapBuild(),
+      ...(args["basemap-build"] === undefined
+        ? {}
+        : { basemapBuild: args["basemap-build"] }),
       transit: {
         ...(args.modes === undefined ? {} : { modes: args.modes.split(",") }),
         feeds: (args.feeds ?? "").split(",").filter((id) => id !== "").map((
@@ -103,7 +88,9 @@ export async function maps(args: Record<string, string>): Promise<void> {
       },
     };
     console.log(
-      `building ${inputs.region} with basemap build ${inputs.basemapBuild}`,
+      `building ${inputs.region} with basemap build ${
+        inputs.basemapBuild ?? "latest"
+      }`,
     );
 
     const started = await s3.fetch(`${URLS.api}/internal/map-builds`, {

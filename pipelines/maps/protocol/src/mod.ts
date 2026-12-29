@@ -108,8 +108,13 @@ export const BuildInputs = z.object({
   featuresInExclusionsCount: z.boolean().optional(),
   /** IANA zone id (`MapDraft.primaryTimeZone`). */
   primaryTimeZone: z.string().min(1),
-  /** Pinned Protomaps build, for example `20261222` (`MapDraft.basemapBuild`). */
-  basemapBuild: z.string().regex(/^\d{8}$/),
+  /**
+   * Pinned Protomaps build, for example `20261222` (`MapDraft.basemapBuild`).
+   * Omitted: the newest build at build time. A pinned build that Protomaps no
+   * longer serves is replaced by the newest too. The build that was used is
+   * recorded in the version's source snapshot.
+   */
+  basemapBuild: z.string().regex(/^\d{8}$/).optional(),
   /** Highest zoom of the basemap extract. */
   basemapMaxZoom: z.int().min(0).max(15).default(15),
   /** MAP-04a: game division levels 1 to 4 (02 §1.8). Missing levels get the country default. */

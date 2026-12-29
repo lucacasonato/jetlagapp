@@ -111,12 +111,6 @@ export interface DraftDoc {
 /** A Geofabrik region path, as the protocol checks it. */
 export const REGION_PATTERN = /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/;
 
-/**
- * The basemap a new draft pins (`MapDraft.basemapBuild`, 02 §2.8). The
- * pipeline needs one; the newest Protomaps build is not known to the client.
- */
-export const DEFAULT_BASEMAP_BUILD = "20261222";
-
 // ---- Patches ----
 
 function unescape(segment: string): string {
@@ -223,18 +217,17 @@ export function exclusionsPatch(
   ];
 }
 
-/** Region and time zone (the Basics step). A draft also needs a basemap build. */
+/**
+ * Region and time zone (the Basics step). A draft pins no basemap build: the
+ * pipeline uses the newest at build time and records it on the version.
+ */
 export function basicsPatch(
-  doc: DraftDoc,
   change: { region?: string; primaryTimeZone?: string },
 ): PatchOp[] {
   const ops: PatchOp[] = [];
   if (change.region !== undefined) ops.push(add("/region", change.region));
   if (change.primaryTimeZone !== undefined) {
     ops.push(add("/primaryTimeZone", change.primaryTimeZone));
-  }
-  if (doc.basemapBuild === undefined) {
-    ops.push(add("/basemapBuild", DEFAULT_BASEMAP_BUILD));
   }
   return ops;
 }

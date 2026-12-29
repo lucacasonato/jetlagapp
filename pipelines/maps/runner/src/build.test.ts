@@ -213,6 +213,91 @@ Deno.test("another basemap build is a new version but reuses the cached extract"
   }
 });
 
+function snapshotBuildOf(
+  deps: TestDeps,
+  summary: { manifestPath: string },
+): string {
+  const manifest = MapManifest.parse(
+    JSON.parse(
+      new TextDecoder().decode(
+        deps.store.objects.get(objectKey(summary.manifestPath))!,
+      ),
+    ),
+  );
+  return manifest.sourceSnapshot.basemapBuild;
+}
+
+Deno.test("a pinned basemap build that is served is used as it is", async () => {
+  const deps = await makeDeps();
+  try {
+    const events: BuildEventBody[] = [];
+    const summary = await runBuild(
+      await testRequest(),
+      deps,
+      (e) => events.push(e),
+    );
+    assertEquals(
+      deps.tools.basemapSource,
+      "https://basemap.test/20261222.pmtiles",
+    );
+    assertEquals(snapshotBuildOf(deps, summary), "20261222");
+    assert(
+      !events.some((e) => "code" in e && e.code.includes("basemap_build")),
+    );
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a draft without a basemap build resolves to the newest and records it on the version", async () => {
+  const deps = await makeDeps();
+  try {
+    const { basemapBuild: _, ...unpinned } = TEST_INPUTS;
+    const summary = await runBuild(
+      await testRequest(unpinned),
+      deps,
+      () => {},
+    );
+    // The test listing names 20261224 as the newest build.
+    assertEquals(
+      deps.tools.basemapSource,
+      "https://basemap.test/20261224.pmtiles",
+    );
+    assertEquals(snapshotBuildOf(deps, summary), "20261224");
+  } finally {
+    await deps.cleanup();
+  }
+});
+
+Deno.test("a pinned basemap build that Protomaps no longer serves is replaced by the newest", async () => {
+  const deps = await makeDeps();
+  const served = deps.fetchFn!;
+  deps.fetchFn = (input, init) =>
+    String(input).endsWith("/20261222.pmtiles")
+      ? Promise.resolve(new Response("gone", { status: 404 }))
+      : served(input, init);
+  try {
+    const events: BuildEventBody[] = [];
+    const summary = await runBuild(
+      await testRequest(),
+      deps,
+      (e) => events.push(e),
+    );
+    assertEquals(
+      deps.tools.basemapSource,
+      "https://basemap.test/20261224.pmtiles",
+    );
+    assertEquals(snapshotBuildOf(deps, summary), "20261224");
+    assert(
+      events.some((e) =>
+        "code" in e && e.code === "extract.basemap_build_replaced"
+      ),
+    );
+  } finally {
+    await deps.cleanup();
+  }
+});
+
 Deno.test("a rebuild with the same border reuses the cut and not the region", async () => {
   const deps = await makeDeps();
   try {

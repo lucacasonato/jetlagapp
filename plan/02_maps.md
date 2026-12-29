@@ -122,7 +122,7 @@ type MapDraft = {
   rulesIntro: string;                  // author's intro text for the map rules page (§1.14)
   primaryTimeZone: string;             // IANA id, e.g. "Europe/Zurich"; per-feature tz from pipeline
   recommendedSize?: "S" | "M" | "L";   // author's pick, validated §1.7
-  basemapBuild: string;                // pinned Protomaps build, e.g. "20261201" (§2.8, §7.4)
+  basemapBuild?: string;               // optional pin of a Protomaps build, e.g. "20261201"; omitted or no longer served: newest at build time, recorded in the version's snapshot (§2.8, §7.4)
 };
 
 type CategoryConfig = {
@@ -1076,6 +1076,14 @@ protocol — no tile server process, cost ≈ storage of ~120 GB + egress. A
 small proxy can serve `z/x/y` URLs for clients that
 cannot do range requests well (fallback for MapLibre Native versions without
 PMTiles, and for MapLibre offline regions which want z/x/y templates).
+
+Until the planet file is mirrored, the pipeline cuts each version's extract
+from `build.protomaps.com`, which keeps only the last week of daily builds.
+A draft therefore pins no build: the pipeline takes the newest one listed at
+`build-metadata.protomaps.dev/builds.json` at build time, and a pinned build
+that answers 404 is replaced the same way. The build used is recorded in the
+version's `sourceSnapshot.basemapBuild`, and the extract is stored with the
+version, so the version stays reproducible without the build.
 
 Style: our own MapLibre style built from `@protomaps/basemaps` flavours (light
 and dark) with muted colours so game overlays dominate; fonts (glyph PBFs) and

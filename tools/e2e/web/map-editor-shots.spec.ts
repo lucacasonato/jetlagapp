@@ -103,7 +103,6 @@ test("map editor screens", async ({ page, context, browserName }) => {
     patch: [
       { op: "add", path: "/region", value: "europe/monaco" },
       { op: "add", path: "/primaryTimeZone", value: "Europe/Monaco" },
-      { op: "add", path: "/basemapBuild", value: "20261222" },
       {
         op: "add",
         path: "/border",
