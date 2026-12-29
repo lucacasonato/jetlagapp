@@ -100,6 +100,19 @@
   const messages = getMessagesContext();
 
   let attachButton = $state<HTMLButtonElement>();
+  let field = $state<HTMLTextAreaElement>();
+
+  // Starting a reply (a swipe, or Reply in a message's actions) puts the
+  // cursor in the field, ready to write. What was being answered when the
+  // composer appeared is left as it is.
+  let answering: string | undefined;
+  let seen = false;
+  $effect(() => {
+    const id = replyTo?.id;
+    if (seen && id !== undefined && id !== answering) field?.focus();
+    answering = id;
+    seen = true;
+  });
   let attachOpen = $state(false);
   let library = $state<HTMLInputElement>();
   let camera = $state<HTMLInputElement>();
@@ -251,6 +264,7 @@
     <div class="field" data-recording={recording || undefined}>
       <div class="grow" data-value={value}>
       <textarea
+        bind:this={field}
         bind:value
         class="input"
         rows="1"

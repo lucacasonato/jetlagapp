@@ -47,6 +47,16 @@
   import ReactionBar from "./ReactionBar.svelte";
   import { useReactionPrefs } from "./reaction-prefs.ts";
   import ReactionPopup from "./ReactionPopup.svelte";
+  import {
+    SWIPE_SLOP,
+    SWIPE_START,
+    SWIPE_THRESHOLD,
+    type SwipeState,
+    swipeMove,
+    swipeOffset,
+    swipeProgress,
+    swipeReplies,
+  } from "./swipe-reply.ts";
   import RichText from "./RichText.svelte";
 
   interface Props extends MessageFrameProps {
@@ -107,18 +117,19 @@
   let focusOpen = $state(false);
   const touchLook = $derived(look.value !== "web");
 
-  // Long press and swipe to reply (phone looks).
+  // Long press and swipe to reply (phone looks). The swipe's rules are in
+  // `swipe-reply.ts`; here they meet the pointer.
   const HOLD = 450;
-  const SLOP = 10;
-  const REPLY_DISTANCE = 64;
   let gesture: {
     id: number;
     x: number;
     y: number;
     timer: ReturnType<typeof setTimeout> | undefined;
-    swiping: boolean;
+    swipe: SwipeState;
   } | undefined;
+  /** The finger's distance on a swipe that is under way, 0 otherwise. */
   let pull = $state(0);
+  const swiping = $derived(pull > 0);
 
   function clearTimer(): void {
     if (gesture?.timer !== undefined) clearTimeout(gesture.timer);
@@ -128,21 +139,22 @@
   function down(event: PointerEvent): void {
     if (!touchLook || deleted || event.button !== 0) return;
     // A press on a photo, a video or the play button may still be a long
-    // press: a short one is theirs (open, play), a held one opens the layer,
-    // which then swallows the click that follows. Links, sliders and fields
-    // keep their own gestures.
+    // press or a swipe: a short one is theirs (open, play), a held one opens
+    // the layer, which then swallows the click that follows. Links, sliders
+    // and fields keep their own gestures.
     if ((event.target as Element).closest("a, [role=slider], input, textarea") !== null) return;
     gesture = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      swiping: false,
+      swipe: SWIPE_START,
       timer: !holdable
         ? undefined
         : setTimeout(() => {
           if (gesture === undefined) return;
           // The layer takes over the press: its release is the layer's.
           gesture = undefined;
+          pull = 0;
           openFocus(true);
         }, HOLD),
     };
@@ -153,25 +165,36 @@
     const rtl = getComputedStyle(event.currentTarget as Element).direction === "rtl";
     const dx = (event.clientX - gesture.x) * (rtl ? -1 : 1);
     const dy = event.clientY - gesture.y;
-    if (Math.abs(dx) > SLOP || Math.abs(dy) > SLOP) clearTimer();
+    if (Math.abs(dx) > SWIPE_SLOP || Math.abs(dy) > SWIPE_SLOP) clearTimer();
     if (onReply === undefined) return;
-    if (!gesture.swiping && dx > SLOP && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      gesture.swiping = true;
-      (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    const before = gesture.swipe.axis;
+    const next = swipeMove(gesture.swipe, dx, dy);
+    gesture.swipe = next.state;
+    if (next.state.axis === "other") {
+      // Scrolling, or a drag the other way: the swipe lets it be.
+      gesture = undefined;
+      pull = 0;
+      return;
     }
-    if (gesture.swiping) pull = Math.max(0, Math.min(dx, REPLY_DISTANCE * 1.4));
+    if (next.state.axis !== "reply") return;
+    if (before !== "reply") {
+      try {
+        (event.currentTarget as Element).setPointerCapture(event.pointerId);
+      } catch {
+        // The pointer is already gone: the swipe ends with its last event.
+      }
+    }
+    pull = next.state.distance;
+    if (next.tick) haptics.selection();
   }
 
   function up(event: PointerEvent): void {
     if (gesture === undefined || event.pointerId !== gesture.id) return;
     clearTimer();
-    const replied = gesture.swiping && pull >= REPLY_DISTANCE;
+    const replied = swipeReplies(gesture.swipe);
     gesture = undefined;
     pull = 0;
-    if (replied) {
-      haptics.impact("light");
-      onReply?.();
-    }
+    if (replied) onReply?.();
   }
 
   function cancelGesture(): void {
@@ -270,7 +293,9 @@
   <div
     class="row"
     data-touch={touchLook || undefined}
-    style:--pull="{pull}px"
+    style:--pull="{swipeOffset(pull)}px"
+    style:--cue={swipeProgress(pull)}
+    data-swiping={swiping || undefined}
     onpointerdown={down}
     onpointermove={move}
     onpointerup={up}
@@ -284,7 +309,7 @@
       </span>
     {/if}
     {#if pull > 0}
-      <span class="reply-cue" data-ready={pull >= REPLY_DISTANCE || undefined} aria-hidden="true">
+      <span class="reply-cue" data-ready={pull >= SWIPE_THRESHOLD || undefined} aria-hidden="true">
         <Icon name="feed.reply" size="sm" />
       </span>
     {/if}
@@ -486,10 +511,15 @@
     flex-direction: row-reverse;
   }
 
-  /* A phone: the page scrolls up and down, the row takes the sideways pull. */
+  /* A phone: the page scrolls up and down, the row takes the sideways pull.
+     It follows the finger while swiping and springs back when let go. */
   .row[data-touch] {
     touch-action: pan-y;
     -webkit-touch-callout: none;
+  }
+
+  .row[data-touch]:not([data-swiping]) {
+    transition: transform var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized);
   }
 
   .row[data-touch] .bubble {
@@ -506,18 +536,28 @@
     user-select: none;
   }
 
+  /* The reply arrow, in the space the message leaves: it fades and grows in
+     with the swipe, and turns to the accent once letting go would reply. */
   .reply-cue {
     position: absolute;
     inset-inline-start: calc(var(--pull, 0px) * -1 + var(--wp-space-100));
     display: inline-flex;
     align-items: center;
-    opacity: 0.5;
+    justify-content: center;
+    inline-size: var(--wp-size-icon-lg);
+    block-size: var(--wp-size-icon-lg);
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-role-neutral-container);
     color: var(--wp-sys-text-secondary);
+    opacity: var(--cue, 0);
+    scale: calc(0.5 + var(--cue, 0) * 0.5);
+    transition: scale var(--wp-motion-duration-fast) var(--wp-motion-easing-out),
+      color var(--wp-motion-duration-fast) var(--wp-motion-easing-out);
   }
 
   .reply-cue[data-ready] {
-    opacity: 1;
     color: var(--wp-accent);
+    scale: 1.1;
   }
 
   /* Text and time share the last line when they fit, and the time wraps
