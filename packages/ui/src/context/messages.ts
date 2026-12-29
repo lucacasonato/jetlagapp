@@ -80,6 +80,37 @@ export function getMessagesContext(): MessagesContext {
   return value;
 }
 
+/**
+ * The parameters of a message, as the formatter takes them. A parameter may be
+ * user text (a player's name) or another message reference ("someone"): both
+ * are resolved here, once, so every message that carries one is covered and a
+ * formatter never sees an object.
+ */
+function plainParams(
+  catalog: MessageCatalog,
+  ref: MsgRef,
+  c: FormatContext,
+): MsgRef {
+  if (ref.params === undefined) return ref;
+  const params = Object.fromEntries(
+    Object.entries(ref.params).map(([name, value]) => {
+      if (typeof value === "object" && value !== null) {
+        if ("userText" in value) {
+          return [name, (value as { userText: string }).userText];
+        }
+        if ("key" in value) {
+          return [
+            name,
+            catalog.text(plainParams(catalog, value as MsgRef, c), c),
+          ];
+        }
+      }
+      return [name, value];
+    }),
+  );
+  return { ...ref, params };
+}
+
 /** Resolves a text prop against a catalog. */
 export function resolveText(
   catalog: MessageCatalog,
@@ -87,7 +118,7 @@ export function resolveText(
   c: FormatContext,
 ): string {
   if (isUserText(text)) return text.userText;
-  if (isMsgRef(text)) return catalog.text(text, c);
+  if (isMsgRef(text)) return catalog.text(plainParams(catalog, text, c), c);
   return text;
 }
 
@@ -96,7 +127,7 @@ export function resolveParts(
   text: Msg | MsgRef,
   c: FormatContext,
 ): MsgParts {
-  if (isMsgRef(text)) return catalog.parts(text, c);
+  if (isMsgRef(text)) return catalog.parts(plainParams(catalog, text, c), c);
   return [{ type: "text", value: text }];
 }
 

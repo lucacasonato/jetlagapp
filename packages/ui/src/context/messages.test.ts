@@ -55,3 +55,27 @@ test("every built-in default text key is in the source catalog", () => {
     expect(catalog[key], key).toBeTypeOf("string");
   }
 });
+
+test("user text and message references in the parameters are resolved first", () => {
+  const seen: unknown[] = [];
+  const echo: MessageCatalog = {
+    text: (ref: MsgRef) => {
+      seen.push(ref.params);
+      return ref.key === "someone" ? "someone" as Msg : "done" as Msg;
+    },
+    parts: (ref: MsgRef) => {
+      seen.push(ref.params);
+      return [{ type: "text", value: "done" }];
+    },
+  };
+  resolveText(echo, {
+    key: "a.b",
+    params: { name: userText("Åsa"), who: { key: "someone" }, n: 3 },
+  }, c);
+  resolveParts(echo, { key: "a.b", params: { name: userText("Åsa") } }, c);
+  expect(seen).toEqual([
+    undefined,
+    { name: "Åsa", who: "someone", n: 3 },
+    { name: "Åsa" },
+  ]);
+});

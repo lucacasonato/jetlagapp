@@ -1195,8 +1195,17 @@ export function systemLinesOf(
         at: Temporal.Instant.from(item.at),
         event,
         ...(name === undefined ? {} : { params: { name: userText(name) } }),
-        ...(event === "paused" || event === "resumed"
-          ? { params: { name: userText(name ?? "?") } }
+        // Who paused or resumed is part of the line: without a name it is
+        // "someone".
+        ...(event === "paused" || event === "resumed" ||
+            event === "playerLeft"
+          ? {
+            params: {
+              name: name === undefined
+                ? ref("feed.system.someone")
+                : userText(name),
+            },
+          }
           : {}),
       },
     });

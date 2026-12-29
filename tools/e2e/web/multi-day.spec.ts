@@ -252,6 +252,13 @@ test.describe("pause and resume", () => {
       await expect(paused(page)).toHaveCount(0, WAIT);
     }
     await expect(hider.locator("li[data-kind=freeze]")).toHaveCount(0);
+
+    // The feed tells it with the player's name.
+    await hider.getByRole("navigation").getByRole("button", { name: /^feed$/i })
+      .click();
+    await expect(hider.getByText(/Paused by .*E2E Player/)).toBeVisible(WAIT);
+    await expect(hider.getByText(/Resumed by .*E2E Player/)).toBeVisible();
+    await expect(hider.getByText("[object Object]")).toHaveCount(0);
   });
 
   test("a pause stops the game, the other side and the pauser resume it", async ({ browser }) => {

@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
 import type { StreamItem } from "@jetlag/api/realtime";
 import type { OutboxRecord } from "@jetlag/client";
+import { formatReference } from "@jetlag/i18n/reference";
 import { zTimeZone } from "@jetlag/time";
 import { expect, test } from "vitest";
 import {
@@ -20,6 +22,12 @@ import {
   unreadTotal,
 } from "./feed-model.ts";
 import { initialPlayStateOf, type RoomFacts } from "./room-facts.ts";
+import {
+  type MessageCatalog,
+  resolveText,
+} from "../../../../../packages/ui/src/context/messages.ts";
+import { SYSTEM_EVENT_KEYS } from "../../../../../packages/ui/src/feed/system.ts";
+import type { SystemItem } from "../../../../../packages/ui/src/feed/feed.ts";
 
 const ME = "mbr_me";
 const ANA = "mbr_ana";
@@ -814,4 +822,58 @@ test("a picture the server refused or left processing too long is failed, with t
   });
   expect(thumb.upload).toEqual({ state: "failed" });
   expect(thumb.placeholder).toBe("blob:preview");
+});
+
+// The system lines are rendered the way the app does it: the provider's
+// `resolveText` over the catalog source. A player's name travels as user text
+// and must come out as the name.
+const feedMessages = JSON.parse(
+  readFileSync(
+    new URL("../../../../../messages/en/feed.json", import.meta.url),
+    "utf8",
+  ),
+) as Record<string, string>;
+const renderCatalog: MessageCatalog = {
+  text: (r, c) =>
+    formatReference(feedMessages[r.key]!, { ...r.params }, c) as never,
+  parts: (r, c) =>
+    [{
+      type: "text",
+      value: formatReference(feedMessages[r.key]!, { ...r.params }, c),
+    }] as never,
+};
+const renderContext = { locale: "en", bidiIsolation: "none" as const };
+
+function rendered(line: { item: SystemItem }): string {
+  const key = SYSTEM_EVENT_KEYS[line.item.event];
+  return resolveText(
+    renderCatalog,
+    {
+      key,
+      ...(line.item.params === undefined ? {} : { params: line.item.params }),
+    },
+    renderContext,
+  );
+}
+
+test("a system line that names a player says the name, never an object", () => {
+  const paused = {
+    ...item("GamePaused", at(5), { pauseId: "pause-1" }),
+    actor: ANA,
+  } as StreamItem;
+  const resumed = {
+    ...item("GameResumed", at(6), { pauseId: "pause-1" }),
+    actor: LEO,
+  } as StreamItem;
+  const lines = systemLinesOf([paused, resumed], people);
+  expect(lines.map(rendered)).toEqual(["Paused by Ana.", "Resumed by Leo."]);
+});
+
+test("a pause by someone the viewer has no name for says someone", () => {
+  const paused = {
+    ...item("GamePaused", at(5), { pauseId: "pause-1" }),
+    actor: "mbr_unknown",
+  } as StreamItem;
+  const [line] = systemLinesOf([paused], people);
+  expect(rendered(line!)).toBe("Paused by someone.");
 });
