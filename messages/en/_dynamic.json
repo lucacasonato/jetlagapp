@@ -7,6 +7,8 @@
   "maps.player.label.*",
   "maps.summary.zone.*",
   "maps.controls.*",
+  "maps.feature.category.*",
+  "maps.feature.mode.*",
   "maps.diagram.label.*",
   "maps.annotation.tool.*",
   "maps.annotation.toolName.*",

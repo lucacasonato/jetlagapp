@@ -73,7 +73,7 @@
   const LIGHT = 6;
   let compact = $state(false);
   let panel = $state<HTMLElement>();
-  let position = $state<{ x: number; y: number; side: Side }>();
+  let position = $state<{ x: number; y: number; side: Side; room: number }>();
   let aim = $state<Box>();
 
   // Decide once per opening, from the width of the app root.
@@ -129,7 +129,27 @@
 
   // Focus that moves to another app root (a second frame in the gallery) is
   // not the person leaving this popover.
+  // A press moves focus too, and WebKit moves it to the page, not to the
+  // button pressed: a press is left to the outside-press rule, so a press on
+  // the anchor closes the popover once instead of closing and reopening it.
+  let pressing = false;
+  $effect(() => {
+    if (!open) return;
+    const down = () => (pressing = true);
+    const up = () => (pressing = false);
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+    return () => {
+      pressing = false;
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+    };
+  });
+
   function focusout(event: FocusEvent): void {
+    if (pressing) return;
     const next = event.relatedTarget;
     if (!(next instanceof Node)) return;
     if (panel?.contains(next) || anchor?.contains(next)) return;
@@ -189,11 +209,15 @@
         style:--wp-float-x={position === undefined ? undefined : pixels(position.x)}
         style:--wp-float-y={position === undefined ? undefined : pixels(position.y)}
         style:--wp-arrow-offset={pointer === undefined ? undefined : pixels(pointer.offset)}
+        style:--wp-float-room={position === undefined ? undefined : pixels(position.room)}
         onfocusout={focusout}
         onkeydown={keydown}
       >
         <Text msg={title} role="bodyStrong" as="h2" id={titleId} />
-        {@render children()}
+        <!-- A list longer than the room scrolls under the title. -->
+        <div class="body" data-testid="popover-body">
+          {@render children()}
+        </div>
       </div>
     {/snippet}
   </Overlay>
@@ -211,6 +235,8 @@
     gap: var(--wp-space-200);
     box-sizing: border-box;
     max-inline-size: min(22rem, 100%);
+    /* Never taller than the room beside the anchor, or the window. */
+    max-block-size: var(--wp-float-room, 100%);
     padding: var(--wp-space-400);
     border-radius: var(--wp-radius-lg);
     background: var(--wp-sys-surface-raised);
@@ -222,7 +248,17 @@
   }
 
   .popover > :global(h2) {
+    flex: none;
     margin: 0;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .popover[data-placed="false"] {

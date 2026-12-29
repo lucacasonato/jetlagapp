@@ -10,6 +10,8 @@
     type CameraState,
     type CameraTarget,
     defaultVisible,
+    distanceOrigin,
+    featureDetails,
     type LayerAvailability,
     layerGroups,
     legendSections,
@@ -26,6 +28,7 @@
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
   import type { MapHandle, MapPlayer, MapSource } from "./map.ts";
+  import FeatureDetail from "./FeatureDetail.svelte";
   import LayerToggle from "./LayerToggle.svelte";
   import MapAttribution from "./MapAttribution.svelte";
   import MapControls from "./MapControls.svelte";
@@ -53,6 +56,8 @@
     /** Hiding zones; default: the story's zones for the view. */
     zones?: readonly ZoneInput[] | undefined;
     elimination?: boolean;
+    /** The station or place whose details start open. */
+    selected?: { readonly kind: "station" | "poi"; readonly id: string } | undefined;
     /** Question geometry, as the viewer may see it. */
     questions?: readonly QuestionOverlay[];
     /** What the questions' sentences say, for the summary. */
@@ -103,6 +108,7 @@
     summary = true,
     start = 0,
     height = "phone",
+    selected,
   }: Props = $props();
 
   const theme = getThemeContext();
@@ -135,17 +141,28 @@
   let handle = $state<MapHandle>();
   let live = $state<CameraState>();
   let following = $state(false);
-  let layersOpened = $state<boolean | undefined>();
-  let legendOpened = $state<boolean | undefined>();
+  // What is open is the layer list's and the legend's own state, bound, so
+  // the buttons show it however they close (✕, Escape, a press outside).
+  // svelte-ignore state_referenced_locally
+  let showLayers = $state(layersOpen);
+  // svelte-ignore state_referenced_locally
+  let showLegend = $state(legendOpen);
   let creditsOpened = $state<boolean | undefined>();
   let layersButton = $state<HTMLButtonElement>();
+  let legendButton = $state<HTMLButtonElement>();
   let hit = $state<MapHit>({ kind: "none" });
+  // The station or place whose details are open. A tap on another opens it.
+  // svelte-ignore state_referenced_locally
+  let picked = $state<{ kind: "station" | "poi"; id: string } | undefined>(selected);
 
-  const showLayers = $derived(layersOpened ?? layersOpen);
-  const showLegend = $derived(legendOpened ?? legendOpen);
   const showCredits = $derived(creditsOpened ?? creditsOpen);
 
   const own = $derived(players.find((p) => p.group === "self"));
+  const details = $derived(
+    picked === undefined
+      ? undefined
+      : featureDetails(map.scene, picked, distanceOrigin(own?.position, zones)),
+  );
   $effect(() => {
     const here = own;
     if (following && here !== undefined) {
@@ -208,7 +225,10 @@
       bind:handle
       onCamera={(c) => (live = c)}
       onGesture={() => (following = false)}
-      onTap={(h) => (hit = h)}
+      onTap={(h) => {
+        hit = h;
+        if (h.kind === "station" || h.kind === "poi") picked = { kind: h.kind, id: h.id };
+      }}
     >
       <MapControls
         bearing={live?.bearing ?? 0}
@@ -217,6 +237,7 @@
         layersOpen={showLayers}
         legendOpen={showLegend}
         bind:layersElement={layersButton}
+        bind:legendElement={legendButton}
         onZoomIn={() => handle?.zoomIn()}
         onZoomOut={() => handle?.zoomOut()}
         onCompass={() => handle?.resetNorth()}
@@ -225,10 +246,17 @@
           following = !following;
           if (following && own !== undefined) handle?.moveTo({ center: own.position, zoom: 16 });
         }}
-        onLayers={() => (layersOpened = !showLayers)}
-        onLegend={() => (legendOpened = !showLegend)}
+        onLayers={() => (showLayers = !showLayers)}
+        onLegend={() => (showLegend = !showLegend)}
       />
-      <MapLegend {sections} expanded={showLegend} toggle={false} placement="overlay" />
+      <MapLegend
+        {sections}
+        bind:expanded={showLegend}
+        toggle={false}
+        placement="overlay"
+        anchor={legendButton}
+      />
+      <FeatureDetail {details} onClose={() => (picked = undefined)} />
       <MapAttribution entries={map.attribution} expanded={showCredits} placement="overlay" />
     </MapView>
   </div>
@@ -238,7 +266,7 @@
     values={visible}
     onChange={set}
     onGroup={setMany}
-    open={showLayers}
+    bind:open={showLayers}
     anchor={layersButton}
   />
 

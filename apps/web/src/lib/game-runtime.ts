@@ -10,19 +10,27 @@ import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 import type { FeedController } from "./controllers/feed.ts";
 import type { GameController, GameSnapshot } from "./controllers/game.ts";
+import type { MapLayerId } from "@jetlag/map";
 import { HandUi, type HandUiState } from "./hand-ui.ts";
+import { MapLayerChoices } from "./controllers/map-layers.ts";
 import type { PhotoUploads } from "./controllers/photo-uploads.ts";
 
 export class GameRuntime {
   readonly controller: GameController;
   /** Which card sheet is open, shared by the Hand tab and the overlays. */
   readonly handUi = new HandUi();
+  /**
+   * Which map layers the player switched: chosen in the Game tab, drawn by
+   * the Map tab.
+   */
+  readonly layers = new MapLayerChoices();
   /** The feed lives with the game, so a voice message plays across tabs. */
   readonly feed: FeedController;
   /** The uploads of photo answers: they go on when the page is left. */
   readonly photos: PhotoUploads;
   readonly #follow: () => void;
   readonly #followUi: () => void;
+  readonly #followLayers: () => void;
 
   constructor(
     controller: GameController,
@@ -34,6 +42,9 @@ export class GameRuntime {
     this.photos = photos;
     this.#follow = createSubscriber((update) => controller.onChange(update));
     this.#followUi = createSubscriber((update) => this.handUi.onChange(update));
+    this.#followLayers = createSubscriber((update) =>
+      this.layers.onChange(update)
+    );
   }
 
   /** The game as it is now. Reading it in a template or an effect follows it. */
@@ -46,6 +57,12 @@ export class GameRuntime {
   get ui(): HandUiState {
     this.#followUi();
     return this.handUi.state;
+  }
+
+  /** The player's layer choices. Reading it in a template follows it. */
+  get layerChoices(): ReadonlyMap<MapLayerId, boolean> {
+    this.#followLayers();
+    return this.layers.changed;
   }
 
   dispose(): void {

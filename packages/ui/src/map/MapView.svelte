@@ -136,6 +136,8 @@
   let basemapFailed = $state(false);
   let tilesLoading = $state(true);
   let settled = $state(false);
+  /** How many stations and places are on screen, once the map settles. */
+  let drawn = $state<{ stations: number; pois: number }>();
   let live = $state<CameraState>();
 
   let systemDark = $state(false);
@@ -221,6 +223,12 @@
       },
       onSettled: (now) => {
         settled = now;
+        if (now && created !== undefined) {
+          drawn = {
+            stations: created.drawnCount("stations"),
+            pois: created.drawnCount("pois"),
+          };
+        }
       },
       onError: (error) => {
         // A tile or the archive failed: the game layers stay usable.
@@ -371,6 +379,8 @@
   data-map-state={phase}
   data-tiles={tilesLoading ? "loading" : "idle"}
   data-settled={settled}
+  data-stations-drawn={drawn?.stations}
+  data-pois-drawn={drawn?.pois}
   data-source={source}
   data-theme-drawn={drawTheme}
   data-zoom={live === undefined ? undefined : live.zoom.toFixed(2)}

@@ -122,11 +122,47 @@ test.describe("the map tab", () => {
     await expect(hider.getByTestId("outside-zone")).toBeVisible();
     await expect(hiderMap).toHaveAttribute("data-state", "ready");
 
-    // The map's info button opens the map rules, and the map goes with the
-    // Map tab.
-    await hiderMap.getByTestId("map-rules").getByRole("button").click();
-    await expect(hider).toHaveURL(/\/games\/[^/]+\/map-rules/);
+    // Only the buttons that move the map are on it. The layer list, the
+    // legend and the map rules are in the Game tab.
+    await expect(hiderMap.getByRole("button", { name: /^layers$/i }))
+      .toHaveCount(0);
+    await expect(hiderMap.getByRole("button", { name: /^legend$/i }))
+      .toHaveCount(0);
+    await hider.getByRole("navigation").getByRole("button", { name: /game/i })
+      .click();
     await expect(hider.getByTestId("game-map")).toHaveCount(0);
+    const settings = hider.getByTestId("map-settings");
+    await expect(settings).toHaveAttribute("data-state", "ready", {
+      timeout: 30_000,
+    });
+    await expect(hider.getByTestId("map-legend")).toBeVisible();
+    await settings.getByRole("button").last().click();
+    await expect(hider).toHaveURL(/\/games\/[^/]+\/map-rules/);
+  });
+
+  test("a layer switched off in the Game tab is off on the map", async ({ browser }) => {
+    const { seeker } = await playUntilSeeking(browser);
+    await seeker.getByRole("navigation").getByRole("button", { name: /game/i })
+      .click();
+    const settings = seeker.getByTestId("map-settings");
+    await expect(settings).toHaveAttribute("data-state", "ready", {
+      timeout: 30_000,
+    });
+    await settings.getByRole("button").first().click();
+    // The first layer of the list is the stations.
+    const stations = seeker.getByRole("checkbox").first();
+    await expect(stations).toBeChecked();
+    await stations.uncheck();
+    await expect(stations).not.toBeChecked();
+    await seeker.keyboard.press("Escape");
+    await seeker.getByRole("navigation").getByRole("button", { name: /map/i })
+      .click();
+    const map = seeker.getByTestId("game-map");
+    await expect(map).toHaveAttribute("data-state", "ready", {
+      timeout: 30_000,
+    });
+    await expect(map).toHaveAttribute("data-layers", /\btransitLines\b/);
+    await expect(map).not.toHaveAttribute("data-layers", /(^| )stations( |$)/);
   });
 
   test("the seekers' elimination follows the answers", async ({ browser }) => {

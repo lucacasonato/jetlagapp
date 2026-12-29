@@ -13,6 +13,7 @@
   import type { LayerGroup, MapLayerId } from "@jetlag/map";
   import { layerMessageKey } from "@jetlag/map";
   import Button from "../actions/Button.svelte";
+  import { useHaptics } from "../context/haptics.ts";
   import { useLook } from "../context/look.ts";
   import Text from "../foundations/Text.svelte";
   import Checkbox from "../inputs/Checkbox.svelte";
@@ -45,6 +46,7 @@
   }: Props = $props();
 
   const look = useLook();
+  const haptics = useHaptics();
   const uid = $props.id();
   const title = { key: "maps.layerToggle.title" } as const;
 
@@ -55,6 +57,7 @@
   function toggleGroup(group: LayerGroup): void {
     const on = !groupAll(group);
     const ids = group.items.map((item) => item.id);
+    haptics.selection();
     if (onGroup !== undefined) onGroup(ids, on);
     else for (const id of ids) onChange(id, on);
   }
@@ -95,7 +98,10 @@
                     : { key: "maps.layerToggle.count", params: { count: item.count } }}
                   checked={values.has(item.id)}
                   inList={look.value === "ios"}
-                  onChange={(checked) => onChange(item.id, checked)}
+                  onChange={(checked) => {
+                    haptics.selection();
+                    onChange(item.id, checked);
+                  }}
                 />
               </span>
               {#if look.value !== "ios"}

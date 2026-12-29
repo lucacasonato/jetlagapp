@@ -663,6 +663,13 @@ export class MapSurface {
     return { x: p.x, y: p.y };
   }
 
+  /** How many stations or places are drawn on screen now, for tests and reports. */
+  drawnCount(kind: "stations" | "pois"): number {
+    const layer = kind === "stations" ? GL.stations : GL.pois;
+    if (this.#map.getLayer(layer) === undefined) return 0;
+    return this.#map.queryRenderedFeatures({ layers: [layer] }).length;
+  }
+
   /** The ground position under a screen point. */
   unproject(point: ScreenPoint): Position {
     const at = this.#map.unproject([point.x, point.y]);

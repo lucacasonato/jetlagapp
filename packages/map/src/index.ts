@@ -139,6 +139,14 @@ export {
 } from "./players.ts";
 export { type HiderPrivate, hiderPrivate } from "./private.ts";
 export {
+  type DistanceOrigin,
+  distanceOrigin,
+  type FeatureDetails,
+  featureDetails,
+  type PlaceDetails,
+  type StationDetails,
+} from "./details.ts";
+export {
   buildScene,
   type MapScene,
   type Position,

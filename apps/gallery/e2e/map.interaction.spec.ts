@@ -123,7 +123,9 @@ test.describe("The default map", () => {
     await page.getByRole("button", { name: "Legend" }).click();
     const legend = page.getByRole("region", { name: "Legend" }).first();
     await expect(legend).not.toContainText("Museums");
+    // Opening the layer list closes the legend.
     await page.getByRole("button", { name: "Layers" }).click();
+    await expect(legend).toHaveCount(0);
     await page.getByRole("checkbox", { name: /Museums/ }).check();
     await expect(page.getByRole("checkbox", { name: /Museums/ })).toBeChecked();
     // Escape closes the popover and keeps the choice.
@@ -131,6 +133,10 @@ test.describe("The default map", () => {
     await expect(page.getByRole("checkbox", { name: /Museums/ })).toHaveCount(
       0,
     );
+    // Focus is back on the layers button, whose tooltip covers the next
+    // button: go on with the keyboard.
+    await page.getByRole("button", { name: "Legend" }).focus();
+    await page.keyboard.press("Enter");
     await expect(legend).toContainText("Museums");
   });
 
@@ -180,6 +186,35 @@ test.describe("Other maps", () => {
     await expectAccessible(page);
   });
 
+  test("a tap on another station shows that one's details", async ({ page }) => {
+    await open(page, "map-featuredetail--on-the-map");
+    await ready(page);
+    const card = page.getByTestId("feature-detail");
+    await expect(card).toContainText("Museum");
+    // The camera is on a station, in the middle of the map.
+    const canvas = page.locator("canvas").first();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(card).toContainText("Station");
+    await expect(card).not.toContainText("Museum");
+  });
+
+  test("place icons stay at every zoom", async ({ page }) => {
+    await open(page, "map-featuredetail--on-the-map");
+    await ready(page);
+    const view = page.locator("[data-map-state]");
+    // Zoomed right out, the museums are still drawn.
+    for (let i = 0; i < 8; i++) {
+      await page.getByRole("button", { name: "Zoom out" }).click();
+    }
+    await expect.poll(async () => Number(await view.getAttribute("data-zoom")))
+      .toBeLessThan(11);
+    await ready(page);
+    await expect(view).toHaveAttribute("data-settled", "true");
+    await expect(view).toHaveAttribute("data-pois-drawn", /^[1-9]/);
+    await expect(view).toHaveAttribute("data-stations-drawn", /^[1-9]/);
+  });
+
   test("a phone opens the legend as a sheet", async ({ page }) => {
     await open(
       page,
@@ -222,6 +257,133 @@ test.describe("Other maps", () => {
 test.describe("Around the map", () => {
   test.beforeEach(async ({ page }) => {
     await holdMapLibre(page);
+  });
+
+  /** A press on the map, away from its buttons and cards. */
+  async function pressMap(page: Page): Promise<void> {
+    const box = (await page.locator("[data-map-state]").boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  }
+
+  const pressed = (page: Page, name: string) =>
+    expect(page.getByRole("button", { name, exact: true }));
+
+  test("the legend button shows the legend's state however it closes", async ({ page }) => {
+    await open(page, "map-mapview--default");
+    const legend = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Legend" }),
+    });
+    for (const close of ["✕", "Escape", "outside"] as const) {
+      await page.getByRole("button", { name: "Legend", exact: true }).click();
+      await pressed(page, "Legend").toHaveAttribute("aria-pressed", "true");
+      await expect(legend).toBeVisible();
+      if (close === "✕") {
+        await legend.getByRole("button", { name: "Close" }).click();
+      } else if (close === "Escape") {
+        await page.keyboard.press("Escape");
+      } else {
+        await pressMap(page);
+      }
+      await expect(legend, close).toHaveCount(0);
+      await pressed(page, "Legend").toHaveAttribute("aria-pressed", "false");
+    }
+  });
+
+  test("the layers button shows the list's state however it closes", async ({ page }) => {
+    await open(page, "map-mapview--default");
+    const list = page.getByRole("dialog", { name: "Layers" });
+    for (const close of ["button", "Escape", "outside"] as const) {
+      await page.getByRole("button", { name: "Layers", exact: true }).click();
+      await expect(list).toBeVisible();
+      await pressed(page, "Layers").toHaveAttribute("aria-pressed", "true");
+      if (close === "button") {
+        await page.getByRole("button", { name: "Layers", exact: true })
+          .click();
+      } else if (close === "Escape") {
+        await page.keyboard.press("Escape");
+      } else {
+        await pressMap(page);
+      }
+      await expect(list, close).toHaveCount(0);
+      await pressed(page, "Layers").toHaveAttribute("aria-pressed", "false");
+    }
+  });
+
+  test("on a phone the layer sheet's ✕ shows on the button", async ({ page }) => {
+    await open(page, "map-mapview--default", { look: "android" }, PHONE);
+    await page.getByRole("button", { name: "Layers", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Layers" });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
+    await pressed(page, "Layers").toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("opening one panel closes the other, and both buttons say so", async ({ page }) => {
+    await open(page, "map-mapview--default");
+    await page.getByRole("button", { name: "Legend", exact: true }).click();
+    await pressed(page, "Legend").toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Layers", exact: true }).click();
+    await pressed(page, "Layers").toHaveAttribute("aria-pressed", "true");
+    await pressed(page, "Legend").toHaveAttribute("aria-pressed", "false");
+    await expect(
+      page.getByRole("heading", { name: "Legend", exact: true }),
+    ).toHaveCount(0);
+    // The open list covers the legend button on the web: Escape first.
+    await page.keyboard.press("Escape");
+    await pressed(page, "Layers").toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("the layer list fits a short desktop window and scrolls inside", async ({ page }) => {
+    await open(page, "map-mapview--default", {}, [1280, 700]);
+    await page.getByRole("button", { name: "Layers", exact: true }).click();
+    const list = page.getByRole("dialog", { name: "Layers" });
+    await expect(list).toBeVisible();
+    await expect.poll(async () => {
+      const box = (await list.boundingBox())!;
+      return box.y + box.height;
+    }).toBeLessThanOrEqual(700);
+    const body = list.getByTestId("popover-body");
+    expect(
+      await body.evaluate((e) => e.scrollHeight > e.clientHeight),
+    ).toBe(true);
+    // The last layer can be reached.
+    const last = list.getByRole("checkbox").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await last.check();
+    await expect(last).toBeChecked();
+  });
+
+  test("a station's details close with ✕, Escape and a press outside", async ({ page }) => {
+    for (const close of ["✕", "Escape", "outside"] as const) {
+      await open(page, "map-featuredetail--on-the-map");
+      const card = page.getByTestId("feature-detail");
+      await expect(card).toContainText("Museum");
+      if (close === "✕") {
+        await card.getByRole("button", { name: "Close" }).click();
+      } else if (close === "Escape") {
+        await page.keyboard.press("Escape");
+      } else {
+        await page.getByRole("button", { name: "Map summary" }).click();
+      }
+      await expect(card, close).toHaveCount(0);
+    }
+  });
+
+  test("a station's details name its kind, distance and lines", async ({ page }) => {
+    await open(page, "map-featuredetail--station");
+    const card = page.getByTestId("feature-detail");
+    await expect(card).toContainText("Station");
+    await expect(card).toContainText(/from you/);
+    await expect(card.getByRole("heading", { name: "Lines that stop here" }))
+      .toBeVisible();
+    await open(page, "map-featuredetail--place");
+    await expect(page.getByTestId("feature-detail")).toContainText("Museum");
+    await expect(page.getByTestId("feature-detail")).toContainText(
+      /from the centre of the hiding zone/,
+    );
+    await expectAccessible(page);
   });
 
   test("the hider's map has a hiding zone", async ({ page }) => {

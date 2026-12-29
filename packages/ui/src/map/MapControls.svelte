@@ -1,7 +1,9 @@
 <!--
   The buttons on the map (04 §5.7): zoom, my location, north, the whole game
   area, layers and legend. They only report presses. The screen moves the map
-  (`MapHandle`) and owns what is open.
+  (`MapHandle`) and owns what is open: `layersOpen` and `legendOpen` must be
+  the open state the layer list and legend themselves bind, so a ✕, Escape
+  or a press outside shows on the buttons too.
 
   Each look places them as its maps do. iOS: one rounded group at the top
   trailing corner, no zoom buttons (pinch). Android: round buttons, the map
@@ -48,6 +50,8 @@
     onLegend?: (() => void) | undefined;
     /** The layers button, for a popover to point at. */
     layersElement?: HTMLButtonElement | undefined;
+    /** The legend button, for the legend to tell a press on it from one outside. */
+    legendElement?: HTMLButtonElement | undefined;
   }
 
   let {
@@ -68,6 +72,7 @@
     onLayers,
     onLegend,
     layersElement = $bindable(),
+    legendElement = $bindable(),
   }: Props = $props();
 
   const look = useLook();
@@ -126,6 +131,7 @@
     /></span>
   {:else if control === "legend"}
     <span class="item"><IconButton
+      bind:element={legendElement}
       icon="map.legend"
       label={{ key: "maps.controls.legend" }}
       selected={legendOpen}

@@ -106,6 +106,11 @@ export interface MapScene {
     TransitProps
   >;
   readonly lines: readonly SceneLine[];
+  /**
+   * The lines that stop at each station, by station id, as positions in
+   * `lines`. A station no pattern stops at has none.
+   */
+  readonly stationLines: ReadonlyMap<string, readonly number[]>;
   /** Counts per layer, for the legend, the toggle and the text summary. */
   readonly counts: {
     readonly stations: number;
@@ -288,6 +293,18 @@ export function buildScene(
     (line.mode === "metro" ? metroFromPatterns : transit).push(feature);
   }
 
+  const stationLines = new Map<string, number[]>();
+  for (const pattern of index.patterns) {
+    pattern.stations.forEach((station, i) => {
+      if (!pattern.stops[i]) return;
+      const id = stationSet.ids[station];
+      if (id === undefined) return;
+      const list = stationLines.get(id) ?? [];
+      if (!list.includes(pattern.line)) list.push(pattern.line);
+      stationLines.set(id, list);
+    });
+  }
+
   const metroFile = layers.metro_line ?? [];
   const metro: Feature<LineGeometry | MultiLineGeometry, TransitProps>[] =
     metroFile.length > 0
@@ -342,6 +359,7 @@ export function buildScene(
     transit: { type: "FeatureCollection", features: transit },
     metro: { type: "FeatureCollection", features: metro },
     lines: lineList,
+    stationLines,
     counts: {
       stations: stationSet.count,
       pois: poiCounts,

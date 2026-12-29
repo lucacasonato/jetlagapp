@@ -7,13 +7,14 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { createEliminationService, systemLocalClock } from "@jetlag/client";
-  import { softwareGl } from "@jetlag/map";
+  import { distanceOrigin, featureDetails, softwareGl } from "@jetlag/map";
   import { Banner, Stack } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import { browserLocation } from "./controllers/ask-location.ts";
   import { GameMapController } from "./controllers/game-map.ts";
   import { HIDER_OFF_AT_START } from "./controllers/game-map-model.ts";
+  import { mapLayersOf, seekersViewOn } from "./controllers/map-layers.ts";
   import { getGameRuntime } from "./game-runtime.ts";
   import { fill, ref } from "./screens.ts";
   import GameMapView from "../views/GameMapView.svelte";
@@ -98,6 +99,31 @@
   );
   const stationsView = $derived(ready?.stations ?? { kind: "idle" as const });
   const move = $derived(run?.move);
+
+  // The layers the player chose in the Game tab.
+  const layers = $derived(
+    mapLayersOf(
+      map.kind === "ready" ? map : undefined,
+      ready?.model.role === "hider" ? HIDER_OFF_AT_START : [],
+      runtime.layerChoices,
+    ),
+  );
+  $effect(() => {
+    mapController.seekersView(seekersViewOn(layers.visible));
+  });
+
+  // The tapped station or place. Distances are from the player while their
+  // location is on, else from the hiding zone's centre.
+  let picked = $state<{ kind: "station" | "poi"; id: string } | undefined>();
+  const details = $derived.by(() => {
+    if (picked === undefined || map.kind !== "ready") return undefined;
+    const own = map.players.find((p) => p.group === "self");
+    return featureDetails(
+      map.scene,
+      picked,
+      distanceOrigin(own?.position, map.zones),
+    );
+  });
 </script>
 
 {#snippet actions(end: EndStateView)}
@@ -117,13 +143,13 @@
   <GameMapView
     {map}
     now={clock}
-    offAtStart={ready?.model.role === "hider" ? HIDER_OFF_AT_START : []}
+    groups={layers.groups}
+    visible={layers.visible}
+    {details}
+    onPick={(hit) => (picked = hit)}
     onLocate={(on) => mapController.locate(on)}
     onRetry={() => mapController.retry()}
-    onSeekersView={(on) => mapController.seekersView(on)}
     slowGl={slowGl}
-    onMapRules={() =>
-      void goto(fill("/games/:gameId/map-rules/:categoryId?", page.params))}
   />
 {/snippet}
 

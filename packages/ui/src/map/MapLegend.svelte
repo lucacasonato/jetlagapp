@@ -7,7 +7,9 @@
 
   The heading is a button that opens and closes the list (`expanded`). With
   `toggle` off there is no heading button and the screen opens the legend from
-  its own control (`MapControls`).
+  its own control (`MapControls`), and binds `expanded` so that control shows
+  what is open. The card then closes with its ✕, with Escape and with a press
+  on the map outside it other than on `anchor` (that control).
 
   Over a map (`placement="overlay"`) a phone look opens it as a sheet, which
   has the room for the whole list, and the web look opens a card at the
@@ -29,10 +31,17 @@
     /** The heading opens and closes the list. */
     toggle?: boolean;
     placement?: "overlay" | "inline";
+    /** The control that opens it: a press on it is not a press outside. */
+    anchor?: HTMLElement | undefined;
   }
 
-  let { sections, expanded = $bindable(false), toggle = true, placement = "inline" }: Props =
-    $props();
+  let {
+    sections,
+    expanded = $bindable(false),
+    toggle = true,
+    placement = "inline",
+    anchor,
+  }: Props = $props();
 
   const look = useLook();
   const messages = getMessagesContext();
@@ -40,6 +49,34 @@
   const panelId = `${uid}-panel`;
   const titleId = `${uid}-title`;
   const asSheet = $derived(placement === "overlay" && look.value !== "web");
+  let card = $state<HTMLElement>();
+
+  // The card over a map opened by its control closes like a popover: Escape,
+  // or a press anywhere else.
+  $effect(() => {
+    if (asSheet || toggle || placement !== "overlay" || !expanded) return;
+    const press = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (card?.contains(target) || anchor?.contains(target)) return;
+      // Only a press on the map it is over: the rest of the screen (a status
+      // panel, a question's controls) may change what the legend explains.
+      const map = card?.closest("[data-map-state]") ?? card?.parentElement;
+      if (map !== null && map !== undefined && !map.contains(target)) return;
+      expanded = false;
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      expanded = false;
+    };
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("keydown", key);
+    };
+  });
+
   const hasOperatorColours = $derived(
     sections.some((s) => s.entries.some((e) => e.symbol.kind === "line" && e.symbol.color !== "")),
   );
@@ -97,6 +134,7 @@
   </Sheet>
 {:else if toggle || expanded}
   <section
+    bind:this={card}
     class="legend"
     data-look={look.value}
     data-placement={placement}

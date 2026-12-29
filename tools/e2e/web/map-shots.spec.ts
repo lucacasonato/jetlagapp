@@ -66,6 +66,40 @@ async function shoot(
   }
 }
 
+/** The Game tab, where the map's settings are, with its legend open. */
+async function shootGameTab(page: Page, look: Look): Promise<void> {
+  await page.getByRole("navigation").getByRole("button", { name: /game/i })
+    .click();
+  const settings = page.getByTestId("map-settings");
+  await expect(settings).toHaveAttribute("data-state", "ready", {
+    timeout: 30_000,
+  });
+  const legend = page.getByTestId("map-legend").getByRole("button").first();
+  if ((await legend.getAttribute("aria-expanded")) !== "true") {
+    await legend.click();
+  }
+  for (const width of [390, 1280]) {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.setViewportSize({
+        width,
+        height: width === 390 ? 844 : 800,
+      });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(250);
+      await page.screenshot({
+        path: `${dir}/game-tab-hider-${look}-${width}-${scheme}.png`,
+      });
+    }
+  }
+  // The layer list, as it opens on this look.
+  await settings.getByRole("button").first().click();
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: `${dir}/game-tab-layers-${look}-1280-dark.png`,
+  });
+  await page.keyboard.press("Escape");
+}
+
 test.describe("pictures", () => {
   test.skip(dir === undefined, "set E2E_SHOTS_DIR to take pictures");
   test.setTimeout(300_000);
@@ -122,6 +156,9 @@ test.describe("pictures", () => {
       await expect(hider.getByTestId("outside-zone")).toBeVisible()
         .catch(() => undefined);
       await shoot([["hider", hider]], look, "seeking");
+      await shootGameTab(hider, look);
+      await hider.getByRole("navigation").getByRole("button", { name: /map/i })
+        .click();
       await seeker.getByRole("navigation").getByRole("button", {
         name: /questions/i,
       }).click();

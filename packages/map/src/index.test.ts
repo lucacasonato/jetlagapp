@@ -150,6 +150,20 @@ describe("style", () => {
         }
       });
 
+      test("place and station icons show at every zoom; only labels drop", () => {
+        for (const id of [GL.pois, GL.stations]) {
+          const layer = style.layers.find((l) => l.id === id)!;
+          expect(layer.minzoom, id).toBeUndefined();
+          const layout = (layer as { layout: Record<string, unknown> }).layout;
+          expect(layout["icon-allow-overlap"], id).toBe(true);
+        }
+        for (const id of [GL.poiLabels, GL.stationLabels]) {
+          const layer = style.layers.find((l) => l.id === id)!;
+          const layout = (layer as { layout: Record<string, unknown> }).layout;
+          expect(layout["text-optional"], id).toBe(true);
+        }
+      });
+
       test("overlays come after every basemap layer", () => {
         const ids = style.layers.map((l) => l.id);
         const first = ids.indexOf(FIRST_OVERLAY_LAYER);
