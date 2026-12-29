@@ -1,7 +1,7 @@
 <!--
   The hider's private control for Curse of the Trickster (04 §5.6, §5.9.13). It
   is a disclosure, "Use Trickster (1 of 3 left)", that reveals the other
-  answers. Picking one arms it and asks for a private confirmation; sending
+  answers. Picking one arms it; holding (or sliding) "Send the false answer" confirms it; sending
   marks the card on the hider's side only. Seekers know the curse was cast and
   see the same marker on every answer in its window, so this control has no
   effect on what they can tell. Never render it for a seeker.
@@ -12,6 +12,7 @@
 -->
 <script lang="ts">
   import Button from "../actions/Button.svelte";
+  import HoldToConfirm from "../actions/HoldToConfirm.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import Disclosure from "../containers/Disclosure.svelte";
   import Icon from "../foundations/Icon.svelte";
@@ -66,18 +67,15 @@
         </div>
         {#if picked !== undefined}
           <div class="confirm" role="group" aria-label={messages.resolve({ key: "ask.trickster.confirmGroup" })}>
-            <Text msg={{ key: "ask.trickster.confirm", params: { answer: messages.resolve(answerMsg(picked)) } }} role="callout" as="p" />
-            <div class="buttons">
-              <Button
-                label={{ key: "ask.trickster.send" }}
-                variant="destructive"
-                onPress={() => {
-                  onOverride(picked);
-                  selected = undefined;
-                }}
-              />
-              <Button label={{ key: "ask.trickster.back" }} variant="tertiary" onPress={() => (selected = undefined)} />
-            </div>
+            <HoldToConfirm
+              label={{ key: "ask.trickster.send" }}
+              variant="destructive"
+              consequence={{ key: "ask.trickster.confirm", params: { answer: messages.resolve(answerMsg(picked)) } }}
+              onConfirm={() => {
+                onOverride(picked);
+                selected = undefined;
+              }}
+            />
           </div>
         {/if}
       </div>
@@ -110,8 +108,7 @@
     color: var(--wp-sys-text-primary);
   }
 
-  .choices,
-  .buttons {
+  .choices {
     display: flex;
     flex-wrap: wrap;
     gap: var(--wp-space-200);

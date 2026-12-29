@@ -97,9 +97,6 @@ test("multi-day screens", async ({ browser }) => {
   }).click();
   await expect(host.locator("[data-kind=rest]")).toContainText("You confirmed");
   await shoot(host, "rest-confirmed");
-  await host.locator("[data-kind=rest]").getByRole("button", {
-    name: /start game day/i,
-  }).click();
   await shoot(host, "rest-host-start");
 });
 

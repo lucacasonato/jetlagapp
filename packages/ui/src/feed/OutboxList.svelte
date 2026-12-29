@@ -134,8 +134,8 @@
             <Button
               label={{ key: "feed.outbox.discard" }}
               variant="ghost"
-              confirm="twoStep"
-              confirmLabel={{ key: "feed.outbox.discardConfirm" }}
+              confirm="hold"
+              consequence={{ key: "feed.outbox.discardHint" }}
               onPress={() => onDiscard(item.id)}
             />
           {/if}

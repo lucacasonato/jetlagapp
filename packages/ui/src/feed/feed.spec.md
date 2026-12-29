@@ -17,7 +17,7 @@ the screen (SCR-09) maps one to the other.
 | `MediaThumb`, `VoicePlayback` | `zMessageMedia`, a voice message's `ready` and `waveform` (about 100 peaks, 0 to 255, SRV-07b). `waveform: null` draws flat bars.                                                                               |
 | `Reaction`                    | `reactions[].by` turned into a count and `own`.                                                                                                                                                                 |
 | `playedBy`                    | `playedBy`, which only the sender gets.                                                                                                                                                                         |
-| `SoftBlock`                   | `Channel.softBlock` (`rule`, `until`). The screen words the reason. "Send anyway" sends with `overrideSoftBlock`.                                                                                               |
+| `SoftBlock`                   | `Channel.softBlock` (`rule`, `until`). The screen words the reason. "Send anyway" is a hold (a slide on phones) and sends with `overrideSoftBlock`; the plain send is off meanwhile.                            |
 | `DeliveryInfo`                | CLI-02b `DeliveryState`: `courier` is `sending`, `rejected` is `failed` with `problem` set to the catalog key and params of the server's error (V2-6). `queuedAt`, `deadline`, `attempts` come from the record. |
 | `PendingIntent`               | An `OutboxRecord` with its summary worded. `discardable` follows the intent class.                                                                                                                              |
 

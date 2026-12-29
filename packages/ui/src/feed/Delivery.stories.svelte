@@ -50,7 +50,7 @@
   {/snippet}
 </Story>
 
-<!-- A deadline item pinned on top, the rest oldest first, one that failed. Retry, retry all, discard (two steps). -->
+<!-- A deadline item pinned on top, the rest oldest first, one that failed. Retry, retry all, discard (held). -->
 <Story name="Outbox">
   {#snippet template()}
     <OutboxDemo />

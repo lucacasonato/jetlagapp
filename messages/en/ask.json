@@ -148,15 +148,15 @@
 
   "ask.controls.queuedAnswer": "Your answer: {$answer}",
   "ask.controls.cannotAnswer": "Cannot answer",
+  "ask.controls.cannotAnswerHint": "The seekers are told you could not answer.",
   "ask.controls.photoSent": "Photo sent",
 
   "ask.trickster.title": "Use Trickster ({$left :integer} of {$total :integer} left)",
   "ask.trickster.private": "Only your team sees this.",
   "ask.trickster.options": "Answers",
   "ask.trickster.confirmGroup": "Confirm",
-  "ask.trickster.confirm": "Send {$answer} instead of the computed answer? Seekers will not be told.",
+  "ask.trickster.confirm": "Sends {$answer} instead of the computed answer. Seekers will not be told.",
   "ask.trickster.send": "Send the false answer",
-  "ask.trickster.back": "Back",
   "ask.trickster.used": "Trickster used on this question",
   "ask.trickster.exhausted": "No Trickster uses left",
 

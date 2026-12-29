@@ -80,13 +80,6 @@
   }: Props = $props();
 
   const messages = getMessagesContext();
-  let confirming = $state(false);
-  let actionsEl = $state<HTMLElement>();
-  // The question and its hold are the point of the screen once it is asked:
-  // bring them into view, whatever is above.
-  $effect(() => {
-    if (confirming) actionsEl?.scrollIntoView({ block: "end" });
-  });
   const waiting = $derived(lines.filter((line) => line.confirmedBy === undefined));
 </script>
 
@@ -165,37 +158,23 @@
       </section>
     {/if}
 
-    <div class="actions" bind:this={actionsEl}>
+    <div class="actions">
       {#if notice !== undefined}
         <Banner tone="warning" title={notice} />
       {/if}
       {#if host && onStartDay !== undefined}
-        {#if !confirming}
-          <Button label={{ key: "game.rest.startOpen" }} variant="secondary" size="lg" fullWidth onPress={() => (confirming = true)} />
-        {:else}
-          <Banner tone="warning" title={{ key: "game.rest.start.title" }} body={{ key: skipped.length > 0 ? "game.rest.start.bodySkips" : "game.rest.start.body" }}>
-            {#if skipped.length > 0}
-              <ul class="skips">
-                {#each skipped as item, index (index)}
-                  <li><Text msg={item} role="callout" tone="inherit" /></li>
-                {/each}
-              </ul>
-            {:else if waiting.length > 0}
-              <Text msg={{ key: "game.rest.start.waiting", params: { count: waiting.length } }} role="callout" tone="inherit" />
-            {/if}
-          </Banner>
-          <HoldToConfirm
-            label={{ key: "game.rest.start.confirm" }}
-            size="lg"
-            fullWidth
-            onConfirm={() => {
-              confirming = false;
-              onStartDay();
-            }}
-            onCancel={() => (confirming = false)}
-          />
-          <Button label={{ key: "game.rest.start.cancel" }} variant="tertiary" onPress={() => (confirming = false)} />
-        {/if}
+        <Banner tone="warning" title={{ key: "game.rest.start.title" }} body={{ key: skipped.length > 0 ? "game.rest.start.bodySkips" : "game.rest.start.body" }}>
+          {#if skipped.length > 0}
+            <ul class="skips">
+              {#each skipped as item, index (index)}
+                <li><Text msg={item} role="callout" tone="inherit" /></li>
+              {/each}
+            </ul>
+          {:else if waiting.length > 0}
+            <Text msg={{ key: "game.rest.start.waiting", params: { count: waiting.length } }} role="callout" tone="inherit" />
+          {/if}
+        </Banner>
+        <HoldToConfirm label={{ key: "game.rest.start.confirm" }} size="lg" fullWidth onConfirm={onStartDay} />
       {/if}
       {#if onOpenChat !== undefined}
         <Button label={{ key: "game.rest.chat" }} variant="tertiary" size="lg" fullWidth onPress={onOpenChat} />

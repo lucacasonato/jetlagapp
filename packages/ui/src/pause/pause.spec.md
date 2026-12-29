@@ -33,7 +33,8 @@ thumbnail), `positionLabel`, `checkOpen`, `lines`, `positionCheck`,
 - The day-start check lists each team with who confirmed. "I'm in position"
   confirms for the viewer's team. Away from the saved position it says how far
   in words and asks to confirm anyway.
-- The host starts the day at any time: it lists what it skips and is a hold.
+- The host starts the day at any time: it lists what it skips, always in view,
+  above a hold.
 
 ## GameDayTimer
 

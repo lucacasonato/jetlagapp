@@ -39,6 +39,18 @@ async function press(button: Locator): Promise<void> {
   await button.press("Enter");
 }
 
+/** Holds Enter on a hold-to-confirm button until `done` is true, then lets go. */
+async function hold(
+  page: Page,
+  button: Locator,
+  done: () => Promise<void>,
+): Promise<void> {
+  await button.focus();
+  await page.keyboard.down("Enter");
+  await done();
+  await page.keyboard.up("Enter");
+}
+
 test.describe("AnswerControls", () => {
   test("computed: the proposal is the one answer that can be sent", async ({ page }) => {
     await open(page, "questions-answercontrols--computed");
@@ -81,7 +93,7 @@ test.describe("AnswerControls", () => {
     await expect(readout(page, "sent")).toHaveText(said("yes|asserted|"));
   });
 
-  test("trickster: the override asks for a private confirmation", async ({ page }) => {
+  test("trickster: the override is held to confirm, with what it does", async ({ page }) => {
     await open(page, "questions-answercontrols--trickster");
     await expect(page.getByRole("button", { name: /Use Trickster/ }))
       .toHaveAttribute(
@@ -91,10 +103,17 @@ test.describe("AnswerControls", () => {
     await press(page.getByRole("button", { name: "No", exact: true }));
     await expect(page.getByText(/instead of the computed answer/))
       .toBeVisible();
-    // Nothing is sent until it is confirmed.
+    // Nothing is sent until it is held, and a press is not a hold.
     await expect(readout(page, "sent")).toHaveText(said(""));
-    await press(page.getByRole("button", { name: "Send the false answer" }));
-    await expect(readout(page, "sent")).toHaveText(said("no||trickster"));
+    const send = page.getByRole("button", { name: "Send the false answer" });
+    await press(send);
+    await expect(readout(page, "sent")).toHaveText(said(""));
+    await expect(page.getByRole("button", { name: "Back" })).toHaveCount(0);
+    await hold(
+      page,
+      send,
+      () => expect(readout(page, "sent")).toHaveText(said("no||trickster")),
+    );
   });
 
   test("the matrix: photo, null, queued and error states", async ({ page }) => {
@@ -116,13 +135,11 @@ test.describe("TricksterOverride", () => {
   test("sending an option reports it", async ({ page }) => {
     await open(page, "questions-tricksteroverride--available");
     await press(page.getByRole("button", { name: "No", exact: true }));
-    await press(page.getByRole("button", { name: "Back" }));
-    await expect(page.getByText(/instead of the computed answer/)).toHaveCount(
-      0,
+    await hold(
+      page,
+      page.getByRole("button", { name: "Send the false answer" }),
+      () => expect(readout(page, "override")).toHaveText(said("no")),
     );
-    await press(page.getByRole("button", { name: "No", exact: true }));
-    await press(page.getByRole("button", { name: "Send the false answer" }));
-    await expect(readout(page, "override")).toHaveText(said("no"));
   });
 
   test("used and exhausted have no controls", async ({ page }) => {

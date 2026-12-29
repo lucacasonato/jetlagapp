@@ -6,13 +6,12 @@
   system's long-press menu. `gesture` overrides the look's choice.
 
   There is no second button to tap instead. The control is one button with
-  the action as its name and the hint (what confirming does) as its
-  description. The keyboard holds too: Space or Enter, held on the focused
-  control, fills it (or moves the slider's thumb) and confirms at the end;
-  letting go early cancels. A screen reader's activation (VoiceOver,
+  the action as its name and the hint (how to confirm) and the consequence
+  (what confirming does) as its description. The keyboard holds too: Space or
+  Enter, held on the focused control, fills it (or moves the slider's thumb)
+  and confirms at the end; letting go early cancels. A screen reader's activation (VoiceOver,
   TalkBack: a click with no pointer or key before it) confirms, after the
-  name and the consequence were read. `mode` `twoStep` (the user's own
-  preference) is the one exception: a press shows Confirm and Cancel.
+  name and the consequence were read.
 
   The hold's progress is the button filling from the start edge. With reduced
   motion it advances in four steps instead of smoothly.
@@ -27,7 +26,6 @@
   import type { TextContent } from "../msg.ts";
   import { type ButtonSize, type ButtonVariant, DEFAULT_HOLD_MS } from "./button.ts";
   import ButtonFace from "./ButtonFace.svelte";
-  import ConfirmPair from "./ConfirmPair.svelte";
   import { createHold, type HoldState } from "./hold.ts";
   import SwipeToConfirm from "./SwipeToConfirm.svelte";
 
@@ -37,8 +35,6 @@
     onCancel?: (() => void) | undefined;
     /** How long to hold, in milliseconds. */
     durationMs?: number;
-    /** `twoStep` skips the gesture. It follows the user's confirm preference. */
-    mode?: "hold" | "twoStep";
     /** `auto`: a hold on the web, a swipe on iOS and Android. */
     gesture?: "auto" | "hold" | "slide";
     variant?: ButtonVariant;
@@ -49,6 +45,8 @@
     fullWidth?: boolean;
     /** Text under the control. Defaults to "Hold to confirm" or "Swipe to confirm". */
     hint?: TextContent | undefined;
+    /** What confirming does. Read with the name, after the gesture's hint. */
+    consequence?: TextContent | undefined;
     showHint?: boolean;
   }
 
@@ -57,7 +55,6 @@
     onConfirm,
     onCancel,
     durationMs = DEFAULT_HOLD_MS,
-    mode = "hold",
     gesture = "auto",
     variant = "primary",
     size = "md",
@@ -66,6 +63,7 @@
     disabledReason,
     fullWidth = false,
     hint,
+    consequence,
     showHint = true,
   }: Props = $props();
 
@@ -73,12 +71,10 @@
   const slide = $derived(
     gesture === "auto" ? look.value !== "web" : gesture === "slide",
   );
-  const guarded = $derived(mode === "hold");
 
   const hintId = $props.id();
   let element = $state<HTMLButtonElement>();
   let holdState = $state<HoldState>("idle");
-  let confirming = $state(false);
   // A pointer press or a held key ends in a click. That click is not an
   // activation: only assistive technology clicks with neither.
   let pointerSeen = false;
@@ -105,7 +101,7 @@
   $effect(() => {
     const target = element;
     // `bind:this` sets null, not undefined, when the button goes away.
-    if (target == null || disabled || !guarded || slide) return;
+    if (target == null || disabled || slide) return;
     const down = (event: PointerEvent): void => {
       if (event.button !== 0) return;
       pointerSeen = true;
@@ -190,24 +186,9 @@
       pointerSeen = false;
       return;
     }
-    // The user's own preference: Confirm and Cancel for every press.
-    if (!guarded) {
-      confirming = true;
-      return;
-    }
     // A screen reader's activation: it read the name and the consequence.
     haptics.impact("light");
     onConfirm();
-  }
-
-  function confirmed(): void {
-    confirming = false;
-    onConfirm();
-  }
-
-  function cancelled(): void {
-    confirming = false;
-    onCancel?.();
   }
 
   const hintMsg = $derived(
@@ -220,17 +201,7 @@
 {/snippet}
 
 <div class="hold" data-full={fullWidth || undefined}>
-  {#if confirming}
-    <!-- The slider is the primary target height: the pair matches it. -->
-    <ConfirmPair
-      {label}
-      {variant}
-      size={slide && guarded && size === "md" ? "lg" : size}
-      {fullWidth}
-      onConfirm={confirmed}
-      onCancel={cancelled}
-    />
-  {:else if slide && guarded}
+  {#if slide}
     <SwipeToConfirm
       {label}
       {variant}
@@ -256,16 +227,18 @@
       {disabled}
       {disabledReason}
       {fullWidth}
-      progress={guarded ? fill : undefined}
+      progress={fill}
       state={holdState}
-      describedby={showHint && guarded ? hintId : undefined}
+      describedby={showHint ? hintId : undefined}
       onPress={activate}
     />
   {/if}
-  {#if showHint && guarded}
-    <!-- Kept in place while the pair shows, so nothing moves. -->
-    <span class="hint" data-hidden={confirming || undefined}>
-      <Text id={hintId} msg={hintMsg} role="caption" tone="secondary" />
+  {#if showHint}
+    <span class="hint" id={hintId}>
+      <Text msg={hintMsg} role="caption" tone="secondary" />
+      {#if consequence !== undefined}
+        <Text msg={consequence} role="caption" tone="secondary" />
+      {/if}
     </span>
   {/if}
 </div>
@@ -301,11 +274,7 @@
   }
 
   .hint {
-    display: block;
+    display: grid;
     text-align: start;
-  }
-
-  .hint[data-hidden] {
-    visibility: hidden;
   }
 </style>

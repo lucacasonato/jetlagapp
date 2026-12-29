@@ -56,25 +56,6 @@ test.describe("Button", () => {
     );
   });
 
-  test("two step: confirm runs it, cancel and Escape do not", async ({ page }) => {
-    await open(page, "primitives-button--two-step");
-    await page.getByRole("button", { name: "Discard hand" }).click();
-    await expect(count(page)).toHaveText("Waiting for 0 players");
-    // Focus moved to Confirm.
-    const confirm = page.getByRole("button", { name: "Discard hand" });
-    await expect(confirm).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
-    await expect(count(page)).toHaveText("Waiting for 0 players");
-
-    await page.getByRole("button", { name: "Discard hand" }).click();
-    await page.getByRole("button", { name: "Cancel" }).click();
-    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Discard hand" }).click();
-    await page.getByRole("button", { name: "Discard hand" }).last().click();
-    await expect(count(page)).toHaveText("Waiting for 1 player");
-  });
-
   test("sizes reach the target sizes", async ({ page }) => {
     await open(page, "primitives-button--matrix");
     const heights = await page.locator(".wp-button").evaluateAll((els) =>
@@ -136,26 +117,6 @@ test.describe("HoldToConfirm", () => {
     await button.evaluate((el) => (el as HTMLElement).click());
     await expect(count(page)).toHaveText("Waiting for 1 player");
     await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
-  });
-});
-
-test.describe("two-step destructive button", () => {
-  test("Confirm stays where the button was and Cancel opens beside it", async ({ page }) => {
-    await open(page, "primitives-button--two-step");
-    const button = page.getByRole("button", { name: "Discard hand" });
-    const before = (await button.boundingBox())!;
-    await button.click();
-    const confirm = page.getByRole("button", { name: "Discard hand" });
-    const after = (await confirm.boundingBox())!;
-    // No sideways jump: the same place under the finger.
-    expect(Math.abs(after.x - before.x)).toBeLessThan(1);
-    expect(Math.abs(after.y - before.y)).toBeLessThan(1);
-    const cancel = (await page.getByRole("button", { name: "Cancel" })
-      .boundingBox())!;
-    expect(cancel.x).toBeGreaterThan(after.x + after.width - 1);
-    // The finger is on Confirm's centre, not on Cancel.
-    const x = before.x + before.width / 2;
-    expect(x < cancel.x || x > cancel.x + cancel.width).toBe(true);
   });
 });
 

@@ -15,6 +15,7 @@ import {
   closeContexts,
   handOf,
   HIDER,
+  holdSendAnswer,
   openQuestionPage,
   playUntilSeeking,
   SEEKERS,
@@ -93,8 +94,7 @@ test.describe("pictures", () => {
 
       // Sent without a connection.
       await hider.context().setOffline(true);
-      await hider.getByRole("button", { name: /^send: /i }).first().click();
-      await hider.getByRole("button", { name: /^send: /i }).first().click();
+      await holdSendAnswer(hider);
       await expect(hider.getByTestId("answer-panel")).toHaveAttribute(
         "data-status",
         "queued",

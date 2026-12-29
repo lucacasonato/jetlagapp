@@ -9,6 +9,7 @@ import { gameView, sessionOf } from "../src/accounts.ts";
 import { e2eEnv } from "../src/env.ts";
 import {
   closeContexts,
+  holdSendAnswer,
   openQuestionPage,
   openQuestions,
   playUntilSeeking,
@@ -97,8 +98,7 @@ for (
     const panel = hider.getByTestId("answer-panel");
     await expect(panel).toHaveAttribute("data-mode", "computed");
     await expect(panel).toHaveAttribute("data-status", "ready");
-    await hider.getByRole("button", { name: /^send: /i }).first().click();
-    await hider.getByRole("button", { name: /^send: /i }).first().click();
+    await holdSendAnswer(hider);
     await expect(hider.getByTestId("answer-receipt")).toBeVisible();
 
     // The server recomputed it from the same position and agrees.

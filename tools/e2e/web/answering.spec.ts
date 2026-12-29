@@ -14,6 +14,8 @@ import {
   closeContexts,
   handOf,
   HIDER,
+  holdConfirm,
+  holdSendAnswer,
   lastQuestionId,
   openQuestionPage,
   openQuestions,
@@ -50,12 +52,6 @@ const STROKE_SAMPLES = [20, 21, 30, 31, 40, 41, 50, 51].map((n) =>
 );
 const STRIPE_SAMPLES = [20, 21, 30, 31, 40, 41].map((n) => stripe(n, 0.92));
 
-/** Presses a button that asks twice: the first press asks, the second confirms. */
-async function pressTwice(page: Page, name: RegExp): Promise<void> {
-  await page.getByRole("button", { name }).first().click();
-  await page.getByRole("button", { name }).first().click();
-}
-
 /**
  * A seeker asks, the hider's phone reports a position taken after the
  * question, as a phone that moves does, and the hider opens the question.
@@ -86,7 +82,7 @@ async function askAndOpen(
 async function sendComputed(hider: Page): Promise<void> {
   const panel = hider.getByTestId("answer-panel");
   await expect(panel).toHaveAttribute("data-status", "ready");
-  await pressTwice(hider, /^send: /i);
+  await holdSendAnswer(hider);
 }
 
 test.describe("answering questions", () => {
@@ -199,8 +195,11 @@ test.describe("answering questions", () => {
     // The lie is offered open, under the computed answer, and only to the hider.
     const actions = hider.getByTestId("answer-actions");
     await actions.getByRole("button", { name: /^(yes|no)$/i }).first().click();
-    await actions.getByRole("button", { name: /send the false answer/i })
-      .click();
+    await holdConfirm(
+      actions.locator(".hold").filter({
+        has: hider.getByRole("button", { name: /send the false answer/i }),
+      }),
+    );
     await expect(hider.getByTestId("answer-receipt")).toBeVisible();
     // The hider's own card says the lie was used.
     await expect(hider.getByTestId("question-detail")).toContainText(
@@ -478,7 +477,7 @@ test.describe("answering questions", () => {
 
     // The connection goes. The answer is worked out on the phone and waits.
     await hider.context().setOffline(true);
-    await pressTwice(hider, /^send: /i);
+    await holdSendAnswer(hider);
 
     // Not delivered, said everywhere: the sheet, with the deadline and a way
     // to try now, and the strip.

@@ -1,8 +1,8 @@
 <!--
   An action (04 §5.2). The variant says how loud it is, the size how big, and
-  `confirm` how it is guarded: `hold` is HoldToConfirm, `twoStep` shows
-  Cancel and Confirm after the first press. Each look draws it its own way
-  (see the spec); the props do not change.
+  `confirm` how it is guarded: `hold` is HoldToConfirm (a hold, or a slide on
+  phones). Each look draws it its own way (see the spec); the props do not
+  change.
 
   `loading` keeps the label, shows a spinner and ignores presses. A disabled
   button with a `disabledReason` stays focusable and says why.
@@ -12,7 +12,6 @@
   import type { TextContent } from "../msg.ts";
   import type { ButtonSize, ButtonVariant, ConfirmMode } from "./button.ts";
   import ButtonFace from "./ButtonFace.svelte";
-  import ConfirmPair from "./ConfirmPair.svelte";
   import HoldToConfirm from "./HoldToConfirm.svelte";
 
   interface Props {
@@ -27,8 +26,8 @@
     /** Why it is disabled. Announced and kept focusable. */
     disabledReason?: TextContent | undefined;
     confirm?: ConfirmMode;
-    /** Text of the confirming button when it differs from the label. */
-    confirmLabel?: TextContent | undefined;
+    /** What confirming does, read with the name. Only with `confirm="hold"`. */
+    consequence?: TextContent | undefined;
     fullWidth?: boolean;
     element?: HTMLButtonElement | undefined;
   }
@@ -44,22 +43,11 @@
     disabled = false,
     disabledReason,
     confirm = "none",
-    confirmLabel,
+    consequence,
     fullWidth = false,
     element = $bindable(),
   }: Props = $props();
 
-  let confirming = $state(false);
-
-  function press(): void {
-    if (confirm === "twoStep") confirming = true;
-    else onPress();
-  }
-
-  function confirmed(): void {
-    confirming = false;
-    onPress();
-  }
 </script>
 
 {#if confirm === "hold" && !loading}
@@ -71,17 +59,8 @@
     {disabled}
     {disabledReason}
     {fullWidth}
+    {consequence}
     onConfirm={onPress}
-  />
-{:else if confirming}
-  <ConfirmPair
-    {label}
-    {confirmLabel}
-    {variant}
-    {size}
-    {fullWidth}
-    onConfirm={confirmed}
-    onCancel={() => (confirming = false)}
   />
 {:else}
   <ButtonFace
@@ -95,6 +74,6 @@
     {disabled}
     {disabledReason}
     {fullWidth}
-    onPress={press}
+    {onPress}
   />
 {/if}

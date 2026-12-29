@@ -28,7 +28,7 @@
   {/snippet}
 </Story>
 
-<!-- The Zipped Lip: pressing send asks first, with the reason and "Send anyway". -->
+<!-- The Zipped Lip: the reason shows with "Send anyway", held to send. -->
 <Story name="SoftBlock">
   {#snippet template()}
     <ComposerDemo softBlock initial={CHAT.short} />

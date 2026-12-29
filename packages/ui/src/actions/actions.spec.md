@@ -13,11 +13,10 @@ styles on that (see `foundations/pressable.spec.md`).
 
 Props: `label`, `onPress`, `variant` (primary, secondary, tertiary, destructive,
 ghost), `size` (md 48, lg 56, hero 72; glove density raises all), `icon`,
-`iconPosition`, `loading`, `disabled`, `disabledReason`, `confirm` (none, hold,
-twoStep), `confirmLabel`, `fullWidth`, `element`.
+`iconPosition`, `loading`, `disabled`, `disabledReason`, `confirm` (none, hold),
+`consequence`, `fullWidth`, `element`.
 
-States: default, hover, pressed, focus, loading, disabled, disabled with reason,
-confirming.
+States: default, hover, pressed, focus, loading, disabled, disabled with reason.
 
 | Variant     | iOS                       | Android                  | Web                 |
 | ----------- | ------------------------- | ------------------------ | ------------------- |
@@ -46,12 +45,8 @@ the ripple never dim the label.
 - `loading` keeps the label, shows a spinner in place of the icon, sets
   `aria-busy`, adds the default "Loading" text for assistive technology and
   ignores presses. The spinner stops turning with reduced motion.
-- `twoStep`: the first press shows Confirm and Cancel (ConfirmPair), focus goes
-  to Confirm, Escape cancels, the group is named "{label}: confirm or cancel".
-  `onPress` runs only on Confirm. Confirm takes the place of the pressed button
-  (same start edge, same size) and Cancel opens beside it at the end side, so
-  nothing jumps sideways and Cancel is never under the finger.
-- `hold`: renders HoldToConfirm with the same props.
+- `hold`: renders HoldToConfirm with the same props, and `consequence`. There is
+  no Confirm and Cancel pair anywhere: a guarded action is held or slid.
 
 ## IconButton
 
@@ -98,9 +93,9 @@ places such an action (the top bar or the content).
 
 ## HoldToConfirm
 
-Props: `label`, `onConfirm`, `onCancel`, `durationMs` (600), `mode` (hold,
-twoStep), `gesture` (auto, hold, slide), `variant`, `size`, `icon`, `disabled`,
-`disabledReason`, `fullWidth`, `hint`, `showHint`.
+Props: `label`, `onConfirm`, `onCancel`, `durationMs` (600), `gesture` (auto,
+hold, slide), `variant`, `size`, `icon`, `disabled`, `disabledReason`,
+`fullWidth`, `hint`, `consequence`, `showHint`.
 
 The gesture follows the look (`gesture="auto"`): a **hold** on the web, a
 **swipe-to-confirm slider** on iOS and Android.
@@ -130,14 +125,14 @@ Reduced motion: no spring, no nudge; the thumb still follows the finger.
 
 No second button to tap instead of the gesture. Accessibility without one, in
 both: the control is one button named by the label and described by the hint
-(the consequence line, "Hold to confirm. The seekers have to agree."). The
-keyboard holds: Space or Enter, held on the focused control, fills the button or
-moves the thumb along the track over the hold time and confirms at the end;
-letting go early cancels or springs back. A screen reader's activation
-(VoiceOver, TalkBack: a click with no pointer press or key before it) confirms
-at once, after the name and the consequence were read. `mode="twoStep"` (the
-user's own confirm preference, not a fallback) is the one case where a press
-shows Confirm and Cancel (ConfirmPair) in the control's place.
+("Hold to confirm") and the consequence line when there is one ("The seekers
+have to agree."). The keyboard holds: Space or Enter, held on the focused
+control, fills the button or moves the thumb along the track over the hold time
+and confirms at the end; letting go early cancels or springs back. A screen
+reader's activation (VoiceOver, TalkBack: a click with no pointer press or key
+before it) confirms at once, after the name and the consequence were read. There
+is no preference that swaps the gesture for Confirm and Cancel; a stored one
+from an older version is ignored.
 
 ## MediaPicker
 
@@ -152,14 +147,13 @@ The native shells replace it with the bridge picker (TODO(NAT-07a)).
 State changes use the duration tokens (instant with reduced motion). The hold
 ring is progress and keeps its duration. A hold or a swipe that completes plays
 a light impact through the haptics service (`useHaptics`, `context/haptics.ts`).
-A screen reader's activation plays the same; the twoStep pair plays none.
+A screen reader's activation plays the same.
 
 ## Message keys
 
-`common.action.cancel`, `common.action.confirm`, `common.hint.holdToConfirm`,
-`common.hint.swipeToConfirm`, `a11y.confirm.prompt`, `common.state.loading`
-(through Pressable). Reachable through `controlRef()` in
-`context/control-messages.ts`.
+`common.action.cancel`, `common.hint.holdToConfirm`,
+`common.hint.swipeToConfirm`, `common.state.loading` (through Pressable).
+Reachable through `controlRef()` in `context/control-messages.ts`.
 
 ## Remaining for `stable` (04 §6.7)
 

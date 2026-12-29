@@ -11,6 +11,7 @@
   "game.answer.cost": "Draw {$draw :integer} · keep {$keep :integer}",
   "game.answer.yours": "Your answer",
   "game.answer.send": "Send: {$answer}",
+  "game.answer.sendHint": "The seekers see this answer. It cannot be changed.",
   "game.answer.basis": "From your location, within {$accuracy :jl:distance}",
   "game.answer.unsent.title": "Not sent yet",
   "game.answer.unsent.body": "It goes out when you are back online.",

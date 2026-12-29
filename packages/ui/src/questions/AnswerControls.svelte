@@ -154,7 +154,7 @@
         {#if photo !== undefined}{@render photo()}{/if}
         <div class="row">
           {#if onCannotAnswer !== undefined}
-            <Button label={{ key: "ask.controls.cannotAnswer" }} variant="secondary" confirm="twoStep" onPress={onCannotAnswer} />
+            <Button label={{ key: "ask.controls.cannotAnswer" }} variant="secondary" confirm="hold" consequence={{ key: "ask.controls.cannotAnswerHint" }} onPress={onCannotAnswer} />
           {/if}
           {#if hand.veto && onVeto !== undefined}
             <Button label={{ key: "ask.panel.veto" }} variant="tertiary" onPress={onVeto} />
