@@ -41,6 +41,7 @@
   import Text from "../foundations/Text.svelte";
   import Checkbox from "../inputs/Checkbox.svelte";
   import type { TextContent } from "../msg.ts";
+  import { getFullScreenOverlays } from "../nav/full-screen.ts";
   import Overlay from "../overlays/Overlay.svelte";
   import {
     boxBetween,
@@ -116,6 +117,12 @@
   }: Props = $props();
 
   const theme = getThemeContext();
+  // The navigation gives way while it is open.
+  const fullScreen = getFullScreenOverlays();
+  $effect(() => {
+    if (fullScreen === undefined || !open) return;
+    return fullScreen.register();
+  });
   const messages = getMessagesContext();
   const announcer = getAnnouncer();
   const ids = $props.id();
@@ -391,7 +398,7 @@
   ];
 </script>
 
-<Overlay {open} modal onEscape={() => { if (!busy) onCancel(); }}>
+<Overlay {open} modal transient={false} onEscape={() => { if (!busy) onCancel(); }}>
   {#snippet content(state)}
     <!-- Ctrl+Z and the zoom keys are shortcuts for the buttons below. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

@@ -73,6 +73,8 @@
   let layout = $state.raw<FocusLayout>();
   /** Where the bubble was, in the layer, when the layer opened. */
   let from = $state.raw<{ x: number; y: number; width: number; height: number }>();
+  /** The parts have moved from the bubble to their places (a frame after placing). */
+  let risen = $state(false);
   /** The pressed bubble's own colours and corners, measured. */
   let copyLook = $state.raw<{ background: string; color: string; radius: string; border: string }>();
 
@@ -127,9 +129,14 @@
     };
   });
 
-  // The copy of the bubble, made once per opening.
+  // The copy of the bubble, made once per opening. It stays through the
+  // close, so the message settles back into place rather than vanishing; it
+  // goes with the layer. Whatever the last opening placed is forgotten first,
+  // so nothing is drawn where it was.
   $effect(() => {
     if (!open || !source || !copyHost || !stage) return;
+    layout = undefined;
+    risen = false;
     const layer = stage.closest<HTMLElement>("[data-wp-layer]") ?? stage;
     const box = source.getBoundingClientRect();
     const origin = layer.getBoundingClientRect();
@@ -153,7 +160,6 @@
     };
     copy.inert = true;
     copyHost.replaceChildren(copy);
-    return () => copyHost?.replaceChildren();
   });
 
   // Where everything goes: computed again when the parts have their sizes
@@ -178,6 +184,14 @@
       own,
       rtl: getComputedStyle(layer).direction === "rtl",
     });
+  });
+
+  // Once placed, the copy rises from the bubble a frame later, so its
+  // transition starts from where the bubble is.
+  $effect(() => {
+    if (!open || layout === undefined || risen) return;
+    const frame = requestAnimationFrame(() => (risen = true));
+    return () => cancelAnimationFrame(frame);
   });
 
   // -- the actions --------------------------------------------------------------
@@ -235,7 +249,8 @@
       data-overlay-panel
       data-look={look.value}
       data-state={state.closing ? "closing" : "open"}
-      data-placed={layout !== undefined || undefined}
+      data-placed={(layout !== undefined && from !== undefined) || undefined}
+      data-risen={risen || undefined}
       tabindex="-1"
     >
       <!-- A tap outside closes it. Escape is the keyboard way. -->
@@ -374,15 +389,26 @@
 
   /* The copy rises from where the bubble was to where it fits, a little
      larger, with a shadow under it. */
+  /* Transitions, not keyframes: each move starts from where the copy is, and
+     no keyframe has to resolve the measured places. Closing returns it to the
+     bubble it came from. */
   .lifted {
-    translate: var(--from-x) var(--to-y);
-    scale: 1.02;
+    translate: var(--from-x) var(--from-y);
+    scale: 1;
     transform-origin: 50% 50%;
     border-radius: var(--wp-radius-xl);
-    box-shadow: var(--wp-elevation-3-shadow);
-    transition: translate var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized);
-    animation: lift var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized) both;
+    box-shadow: none;
     pointer-events: none;
+  }
+
+  .focus[data-risen] .lifted {
+    transition:
+      translate var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized),
+      scale var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized),
+      box-shadow var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized);
+    translate: var(--from-x) var(--to-y);
+    scale: 1.02;
+    box-shadow: var(--wp-elevation-3-shadow);
   }
 
   /* The copy: as wide as the bubble, in the bubble's colours and corners. */
@@ -406,12 +432,22 @@
     mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
   }
 
-  .focus[data-state="closing"] .lifted {
-    animation: settle var(--wp-motion-duration-fast) var(--wp-motion-easing-exit) both;
+  .focus[data-state="closing"][data-risen] .lifted {
+    translate: var(--from-x) var(--from-y);
+    scale: 1;
+    box-shadow: none;
+    transition-duration: var(--wp-motion-duration-fast);
+    transition-timing-function: var(--wp-motion-easing-exit);
   }
 
+  /* Placed without a move: a transition from before it was measured would
+     slide it in from the corner. Once risen it moves smoothly (up above the
+     picker sheet, for one). */
   .pill {
     translate: var(--x) var(--y);
+  }
+
+  .focus[data-risen] .pill {
     transition: translate var(--wp-motion-duration-base) var(--wp-motion-easing-emphasized);
   }
 
@@ -517,22 +553,6 @@
   @keyframes fade-out {
     to {
       opacity: 0;
-    }
-  }
-
-  @keyframes lift {
-    from {
-      translate: var(--from-x) var(--from-y);
-      scale: 1;
-      box-shadow: none;
-    }
-  }
-
-  @keyframes settle {
-    to {
-      translate: var(--from-x) var(--from-y);
-      scale: 1;
-      box-shadow: none;
     }
   }
 

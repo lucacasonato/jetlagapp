@@ -25,6 +25,7 @@
   import { onMount, type Snippet } from "svelte";
   import { getThemeContext } from "../context/theme.ts";
   import type { TextContent } from "../msg.ts";
+  import { getFullScreenOverlays } from "./full-screen.ts";
   import NavigationBar from "./NavigationBar.svelte";
   import Sidebar from "./Sidebar.svelte";
   import TabBar from "./TabBar.svelte";
@@ -71,6 +72,17 @@
 
   const theme = getThemeContext();
 
+  // A full-screen overlay covers the app, so the bars go. They keep their
+  // room, so nothing moves under the overlay as it comes and goes.
+  const fullScreen = getFullScreenOverlays();
+  // svelte-ignore state_referenced_locally
+  let covered = $state(fullScreen?.active ?? false);
+  $effect(() => {
+    if (fullScreen === undefined) return;
+    covered = fullScreen.active;
+    return fullScreen.onActiveChange((active) => (covered = active));
+  });
+
   let root = $state<HTMLElement>();
   let measured = $state<WindowClass>("compact");
 
@@ -102,6 +114,7 @@
   data-variant={variant}
   data-chrome={chrome}
   data-bottom-bar={bottomBar || undefined}
+  data-covered={covered || undefined}
 >
   {#if sideNav}
     <Sidebar
@@ -151,6 +164,12 @@
     overflow: hidden;
     background: var(--wp-sys-surface-base);
     color: var(--wp-sys-text-primary);
+  }
+
+  /* Hidden, not removed: out of the picture and the accessibility tree. */
+  .shell[data-covered] :global(nav.side),
+  .shell[data-covered] :global(nav.bar) {
+    visibility: hidden;
   }
 
   .column {

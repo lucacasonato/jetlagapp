@@ -510,11 +510,17 @@ export class GameSync<S, E> implements GameHandler {
     ops.push(cursorOp(this.game, stream, last));
     await this.#o.durable.commit(ops);
 
-    this.#cursors.set(stream, last);
+    // Another call for this stream (a push, a page, a resync) may have stored
+    // and folded the same events while this commit was waiting: what it did
+    // is not done again, or a run would be in the state twice.
+    const folded = this.#cursors.get(stream) ?? 0;
+    this.#cursors.set(stream, Math.max(folded, last));
+    const todo = fresh.filter((item) => item.seq > folded);
+    if (todo.length === 0) return;
     const intentIds: string[] = [];
     let tail = this.#items[this.#items.length - 1];
     let appended = !this.#dirty;
-    for (const item of fresh) {
+    for (const item of todo) {
       const entry = { stream, item };
       // In order after what is folded already: evolve once, no refold.
       if (appended && tail !== undefined && compareEntries(tail, entry) > 0) {
@@ -529,7 +535,7 @@ export class GameSync<S, E> implements GameHandler {
     if (appended) {
       const { fold } = this.#o;
       const events: E[] = [];
-      for (const item of fresh) {
+      for (const item of todo) {
         const event = fold.decode(item, stream);
         if (event !== undefined) events.push(event);
       }

@@ -11,8 +11,10 @@
     Announcer,
     ClockProvider,
     ConnectionStatusBanner,
+    FullScreenOverlays,
     GhostTrail,
     handleBack,
+    setFullScreenOverlays,
     setGhostSource,
     setHapticsContext,
     setNativeStack,
@@ -26,6 +28,7 @@
   import { historyIndex } from "./controllers/history-index.ts";
   import { tapDestination } from "./controllers/notification-taps.ts";
   import { FocusGate } from "./controllers/focus-gate.ts";
+  import { connectFullScreenTabBar } from "./controllers/full-screen.ts";
   import { NativeStack } from "./controllers/native-stack.ts";
   import { RouterBack } from "./controllers/router-back.ts";
   import { leaveWhenSessionEnds } from "./controllers/session.ts";
@@ -103,6 +106,10 @@
   // Components play feedback through the shell (05 §1.7); silent on the web.
   // svelte-ignore state_referenced_locally
   setHapticsContext(app.haptics);
+  // The full-screen overlays (a pause, a rest, the end of a game, the photo
+  // viewer) register here; the bars give way while one is open.
+  const fullScreen = new FullScreenOverlays();
+  setFullScreenOverlays(fullScreen);
 
   beforeNavigate((navigation) => back.beforeNavigate(navigation));
   // Every navigation leaves the screen behind as a copy, kept per history
@@ -141,6 +148,8 @@
     const stops = [
       // Screens lay out above the keyboard; the page never scrolls for it.
       watchKeyboardInset((inset) => (keyboard = inset)),
+      // The native tab bar goes while a full-screen overlay is open.
+      connectFullScreenTabBar(fullScreen, app.bridge),
       app.connectivity.onChange((next) => {
         sync = next;
         if (connectedState(next)) connected = true;

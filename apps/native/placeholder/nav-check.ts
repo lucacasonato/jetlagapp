@@ -49,6 +49,10 @@ export function runNavCheck(bridge: JetlagBridge, say: (line: string) => void) {
   style.textContent = `
     #nav-check { padding-bottom: var(--wp-inset-bottom, 0px); }
     #nav-check button { font: inherit; margin: 2px; padding: 6px 10px; }
+    #pause-overlay { position: fixed; inset: 0; z-index: 10; background: #fff; color: #000;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      box-sizing: border-box; padding: 64px 16px calc(var(--wp-inset-bottom, 0px) + 16px); }
+    #pause-overlay[hidden] { display: none; }
     #nav-check-marker { position: fixed; left: 0; right: 0; bottom: var(--wp-inset-bottom, 0px);
       background: #fc0; color: #000; padding: 2px 8px; transition: bottom var(--wp-inset-duration, 0s); }
   `;
@@ -126,6 +130,31 @@ export function runNavCheck(bridge: JetlagBridge, say: (line: string) => void) {
       report(`tab bar ${hidden ? "hidden" : "shown"}`);
     });
     button("Select feed", () => bridge.nav.select("feed"));
+
+    // A full-screen overlay as the app draws it (a pause, the end of a game):
+    // it covers the page, and the app hides the native tab bar while it is
+    // open. Its action sits above the home indicator by the inset the shell
+    // reports with the bar gone.
+    const overlay = el("div", {
+      id: "pause-overlay",
+      role: "dialog",
+      "aria-label": "Game paused",
+    });
+    overlay.hidden = true;
+    const heading = el("h1", {}, "Game paused");
+    const resume = el("button", { id: "btn-request-resume" }, "Request resume");
+    resume.addEventListener("click", () => {
+      overlay.hidden = true;
+      bridge.nav.setTabBarHidden(false);
+      report("pause overlay closed");
+    });
+    overlay.append(heading, resume);
+    document.body.append(overlay);
+    button("Pause overlay", () => {
+      overlay.hidden = false;
+      bridge.nav.setTabBarHidden(true);
+      report("pause overlay open");
+    });
   }
 
   // A stack of one kind of screen, for the back chain.

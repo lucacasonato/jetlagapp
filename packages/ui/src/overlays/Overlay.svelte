@@ -26,6 +26,7 @@
 
 <script lang="ts">
   import { type Snippet, untrack } from "svelte";
+  import { getFullScreenOverlays } from "../nav/full-screen.ts";
   import { focusInitial, restoreFocus, trapTab } from "./focus.ts";
   import { findHost, pushLayer, refreshLayers } from "./layers.ts";
 
@@ -42,8 +43,17 @@
     moveFocus?: boolean;
     /** Put focus back on close. */
     returnFocus?: boolean;
-    /** `popup` layers (popovers, menus) sit above sheets and dialogs. */
-    tier?: "overlay" | "popup";
+    /**
+     * `popup` layers (popovers, menus) sit above sheets and dialogs. `takeover`
+     * layers (a pause, the end of a game) sit above everything.
+     */
+    tier?: "overlay" | "popup" | "takeover";
+    /**
+     * A transient layer closes, as Escape would close it, when a blocking
+     * takeover opens. A layer that stays (a takeover, the media viewer, the
+     * photo editor) sets this off.
+     */
+    transient?: boolean;
     content: Snippet<[OverlayState]>;
   }
 
@@ -57,8 +67,18 @@
     moveFocus = true,
     returnFocus = true,
     tier = "overlay",
+    transient = true,
     content,
   }: Props = $props();
+
+  // A takeover opening asks what is open to close. Only layers that Escape
+  // closes take part: a blocking sheet or a dialog that cannot be dismissed
+  // stays, under the takeover.
+  const fullScreen = getFullScreenOverlays();
+  $effect(() => {
+    if (fullScreen === undefined || !open || !transient) return;
+    return fullScreen.onDismissTransients(() => onEscape?.());
+  });
 
   /** The longest an exit may take before the layer is removed anyway. */
   const EXIT_LIMIT_MS = 1000;
@@ -193,6 +213,11 @@
      padding is the area they are placed in. Layers that fill the screen (a
      dialog's scrim, a sheet, a takeover) cover it, and handle the insets
      themselves. */
+  /* Above every other layer and the toasts: a takeover is never under a menu. */
+  .layer[data-tier="takeover"] {
+    z-index: 60;
+  }
+
   .layer[data-tier="popup"] {
     z-index: 40;
     box-sizing: border-box;
