@@ -867,3 +867,19 @@ describe("with the realtime client", () => {
     expect(sync.confirmed().lines).toEqual(["a"]);
   });
 });
+
+describe("the same events reaching the cache twice at once", () => {
+  test("are folded once: a push that overlaps a page of its own stream", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    const items = [chat(1, "a"), chat(2, "b"), chat(3, "c")];
+    // Neither call has stored anything when the other starts.
+    await Promise.all([
+      sync.apply({ stream: "s", items }),
+      sync.apply({ stream: "s", items: [...items, chat(4, "d")] }),
+    ]);
+    expect(sync.confirmed().lines).toEqual(["a", "b", "c", "d"]);
+    expect(sync.items("s").map((i) => i.seq)).toEqual([1, 2, 3, 4]);
+    expect(sync.cursors()).toEqual([{ stream: "s", seq: 4 }]);
+  });
+});
