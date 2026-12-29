@@ -39,6 +39,30 @@ test("a name is trimmed and checked as the api does", () => {
   expect(checkName("\u{1F9ED}".repeat(NAME_MAX))).toBe("ok");
 });
 
+test("the units preference is read with the profile, saved, and forgotten on sign-out", async () => {
+  const update = vi.fn((input: unknown) =>
+    Promise.resolve({
+      ...profile("Ada"),
+      defaultUnits: (input as { defaultUnits: string }).defaultUnits,
+    })
+  );
+  const account = new Account(
+    fakeApi(() => Promise.resolve(profile("Ada")), update),
+  );
+  const heard: unknown[] = [];
+  account.onUnits((units) => heard.push(units));
+  // Not read yet: the device's measurement system applies.
+  expect(account.units).toBeUndefined();
+  await account.profile();
+  expect(account.units).toBe("metric");
+  await account.saveUnits("imperial");
+  expect(update).toHaveBeenCalledWith({ defaultUnits: "imperial" });
+  expect(account.units).toBe("imperial");
+  account.clear();
+  expect(account.units).toBeUndefined();
+  expect(heard).toEqual(["metric", "imperial", undefined]);
+});
+
 test("the admin state is read once, kept until sign-out, and not kept when it fails", async () => {
   const admin = vi.fn()
     .mockRejectedValueOnce(new Error("offline"))

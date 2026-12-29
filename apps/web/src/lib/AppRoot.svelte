@@ -25,6 +25,7 @@
     watchKeyboardInset,
   } from "@jetlag/ui";
   import { onMount, type Snippet } from "svelte";
+  import type { UnitSystem } from "@jetlag/rules";
   import type { App } from "./controllers/app.ts";
   import { historyIndex } from "./controllers/history-index.ts";
   import { tapDestination } from "./controllers/notification-taps.ts";
@@ -142,6 +143,11 @@
   // session starts them again, so none keeps what the last one read.
   let account = $state(0);
 
+  // Distances and areas outside a game: the account's units preference
+  // (Settings), else the device's measurement system (en-GB is metric).
+  // svelte-ignore state_referenced_locally
+  let units = $state<UnitSystem>(app.account.units ?? app.deviceUnits);
+
   /** The keyboard's height measured in the page; the iOS shell sets its own. */
   let keyboard = $state<number | undefined>(undefined);
 
@@ -165,8 +171,13 @@
       // again. A sign-out leaves by navigation, so nothing restarts for it.
       app.scope.onSwitch((change) => {
         ghosts.clear();
-        if (change.to !== null) account = change.epoch;
+        if (change.to !== null) {
+          account = change.epoch;
+          // The new account's units preference.
+          void app.account.profile().catch(() => {});
+        }
       }),
+      app.account.onUnits((next) => (units = next ?? app.deviceUnits)),
       app.http.serverClock.onChange(() => {
         offset = app.http.serverClock.offset();
       }),
@@ -178,6 +189,8 @@
         (path) => goto(path, { replaceState: true }),
       ),
     ];
+    // Someone signed in already: read their units preference.
+    if (app.scope.identity() !== null) void app.account.profile().catch(() => {});
     // The app seen again (a tab, or a native shell in the foreground: the web
     // view tells its page the same way) gives the connection its grace again.
     const resumed = () => {
@@ -259,7 +272,7 @@
   installed={app.installed}
   fill
 >
-  <UiMessagesProvider {catalog}>
+  <UiMessagesProvider {catalog} {units}>
     <Announcer>
       <ClockProvider {offset} {online}>
         {#if showBanner}

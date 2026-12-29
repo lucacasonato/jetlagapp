@@ -849,6 +849,7 @@ export {
   validationKey,
   type ValidationSeverity,
 } from "./map/map-editor.ts";
+export { areaMessage, unitsOf } from "./map/area.ts";
 export { getMapViewContext, type MapViewContext } from "./map/map-context.ts";
 export {
   defaultControls,

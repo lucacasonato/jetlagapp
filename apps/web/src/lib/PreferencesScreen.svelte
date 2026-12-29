@@ -50,9 +50,8 @@
     saving = true;
     error = undefined;
     try {
-      await app.http.api.me.update({ defaultUnits: value });
-      // The cached profile is out of date now.
-      app.account.clear();
+      // Saved, and every distance and area outside a game follows at once.
+      await app.account.saveUnits(value);
     } catch (cause) {
       units = before;
       error = failureMessage(failureOf(cause), (key) => catalog.has(key));

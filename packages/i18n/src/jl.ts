@@ -153,14 +153,82 @@ const INTL_UNIT = {
 } as const;
 type LengthUnit = keyof typeof INTL_UNIT;
 
-const IMPERIAL_REGIONS = ["US", "LR", "MM", "GB"];
+/**
+ * Regions whose measurement system is US customary (CLDR `measurementSystem`
+ * "US"): the United States, Liberia and Myanmar. Everywhere else, the United
+ * Kingdom included, maps and areas are metric.
+ */
+const IMPERIAL_REGIONS = ["US", "LR", "MM"];
 
-/** The unit system a locale uses when there is no game. */
+/**
+ * The unit system a locale measures in, for a viewer with no preference and
+ * no game. Give it the full locale of the device (`en-GB`, `de-CH`): a bare
+ * language is read as its most likely region (`en` as `en-US`).
+ */
 export function localeUnits(locale: string): UnitSystem {
-  const region = new Intl.Locale(locale).maximize().region;
+  let region: string | undefined;
+  try {
+    region = new Intl.Locale(locale).maximize().region;
+  } catch {
+    return "metric";
+  }
   return region !== undefined && IMPERIAL_REGIONS.includes(region)
     ? "imperial"
     : "metric";
+}
+
+/**
+ * The locale the device measures in: the first preferred language that names
+ * a region, else the system's formatting locale (which carries the region the
+ * device is set to), else the first language.
+ */
+export function measurementLocale(
+  languages: readonly string[],
+  system: string | undefined,
+): string {
+  const regional = languages.find((l) => {
+    try {
+      return new Intl.Locale(l).region !== undefined;
+    } catch {
+      return false;
+    }
+  });
+  if (regional !== undefined) return regional;
+  try {
+    if (system !== undefined && new Intl.Locale(system).region !== undefined) {
+      return system;
+    }
+  } catch {
+    // Not a locale: the languages decide.
+  }
+  return languages[0] ?? system ?? "en";
+}
+
+/** An area in the unit a reader of that system expects. */
+export type AreaUnit = "m2" | "ha" | "km2" | "acre" | "sqmi";
+
+const SQUARE_METRES_PER_ACRE = 4_046.856_422_4;
+const SQUARE_METRES_PER_SQ_MI = 2_589_988.110_336;
+
+/**
+ * An area in square metres, in the unit for its size: metric m² under a
+ * hectare, ha under a square kilometre, km² above; imperial acres under a
+ * square mile, sq mi above.
+ */
+export function areaIn(
+  squareMetres: number,
+  units: UnitSystem,
+): { unit: AreaUnit; value: number } {
+  const size = Math.abs(squareMetres);
+  if (units === "metric") {
+    if (size < 10_000) return { unit: "m2", value: squareMetres };
+    if (size < 1_000_000) return { unit: "ha", value: squareMetres / 10_000 };
+    return { unit: "km2", value: squareMetres / 1_000_000 };
+  }
+  if (size < SQUARE_METRES_PER_SQ_MI) {
+    return { unit: "acre", value: squareMetres / SQUARE_METRES_PER_ACRE };
+  }
+  return { unit: "sqmi", value: squareMetres / SQUARE_METRES_PER_SQ_MI };
 }
 
 const FRACTIONS: ReadonlyArray<readonly [number, string]> = [

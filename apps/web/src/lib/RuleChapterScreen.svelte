@@ -42,7 +42,9 @@
 
   // svelte-ignore state_referenced_locally
   let unlocks = $state.raw<UnlockState>(app.unlocks.state());
-  let units = $state<RuleUnits>("metric");
+  // The account's units once read, else the device's measurement system.
+  // svelte-ignore state_referenced_locally
+  let units = $state<RuleUnits>(app.account.units ?? app.deviceUnits);
   let size = $state<RuleSize>("all");
 
   const chapter = $derived(findChapter(slug));

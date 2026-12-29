@@ -5,6 +5,10 @@
   formatted with the locale of the ThemeProvider and, inside a game, the
   units and time zone of the GameContextProvider. Place it below both.
 
+  Outside a game, distances and areas use `units`: the viewer's preference,
+  else the unit system of the device's locale. A nested provider takes its
+  parent's.
+
   Nested inside another UiMessagesProvider it needs no catalog: it takes the
   parent's and reads the nearest game context. That is how part of a tree
   gets its own units or time zone.
@@ -12,6 +16,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { FormatContext, Msg, MsgRef } from "@jetlag/i18n";
+  import type { UnitSystem } from "@jetlag/rules";
   import { getGameContext } from "../context/game.ts";
   import {
     getOptionalMessagesContext,
@@ -27,12 +32,17 @@
   interface Props {
     /** Needed at the root. A nested provider takes its parent's. */
     catalog?: MessageCatalog | undefined;
+    /**
+     * The viewer's units outside a game (the account's preference, else the
+     * device's measurement system). A game's units win inside it.
+     */
+    units?: UnitSystem | undefined;
     /** Called for every message that fails to resolve or format. */
     onError?: ((error: unknown) => void) | undefined;
     children: Snippet;
   }
 
-  const { catalog: given, onError, children }: Props = $props();
+  const { catalog: given, units: own, onError, children }: Props = $props();
 
   const parent = getOptionalMessagesContext();
   const theme = getThemeContext();
@@ -46,10 +56,11 @@
     return found;
   });
 
+  const viewerUnits = $derived(own ?? parent?.formatContext.units);
   const formatContext = $derived<FormatContext>({
     locale: theme.locale,
     ...(game === undefined
-      ? {}
+      ? viewerUnits === undefined ? {} : { units: viewerUnits }
       : { units: game.units, timeZone: game.timeZone }),
     ...(onError === undefined ? {} : { onError }),
   });

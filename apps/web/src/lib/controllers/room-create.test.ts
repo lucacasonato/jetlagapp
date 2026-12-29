@@ -6,7 +6,7 @@ import {
   type RoomCreateApi,
   RoomCreateController,
 } from "./room-create.ts";
-import { unitsForLocale } from "./room-draft.ts";
+import { initialDraft, unitsForLocale } from "./room-draft.ts";
 
 const VERSION = `mv_${"a".repeat(64)}`;
 
@@ -100,6 +100,15 @@ test("units start from the locale", () => {
   expect(unitsForLocale("en-US")).toBe("imperial");
   expect(unitsForLocale("de-CH")).toBe("metric");
   expect(unitsForLocale("en-GB")).toBe("metric");
+  expect(unitsForLocale("en-AU")).toBe("metric");
+});
+
+test("a room starts in the host's units preference, else the device's", () => {
+  const base = { timeZone: "Europe/London", expansionUnlocked: false };
+  expect(initialDraft({ ...base, locale: "en-GB" }).units).toBe("metric");
+  expect(initialDraft({ ...base, locale: "en-US" }).units).toBe("imperial");
+  expect(initialDraft({ ...base, locale: "en-US", units: "metric" }).units)
+    .toBe("metric");
 });
 
 test("picking a map names the room, pins the version and suggests a size", async () => {

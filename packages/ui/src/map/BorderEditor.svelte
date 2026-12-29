@@ -20,7 +20,7 @@
 -->
 <script lang="ts">
   import { areaM2, borderResult, MIN_RING_POINTS } from "@jetlag/map";
-  import { localeUnits } from "@jetlag/i18n";
+  import { areaMessage, unitsOf } from "./area.ts";
   import Button from "../actions/Button.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import Disclosure from "../containers/Disclosure.svelte";
@@ -102,14 +102,12 @@
   const messages = getMessagesContext();
   const noop = (): void => {};
 
-  const imperial = $derived(
-    (messages.formatContext.units ?? localeUnits(messages.locale)) === "imperial",
-  );
+  // The viewer's units (the account's preference, else the device's).
+  const units = $derived(unitsOf(messages.formatContext));
+  const imperial = $derived(units === "imperial");
   const SQ_MI = 2_589_988.11;
   function area(m2: number): MsgRef {
-    return imperial
-      ? { key: "maps.editor.area.sqMi", params: { area: m2 / SQ_MI } }
-      : { key: "maps.editor.area.km2", params: { area: m2 / 1_000_000 } };
+    return areaMessage(m2, units);
   }
   function range(r: readonly [number, number]): MsgRef {
     const k = imperial ? SQ_MI : 1_000_000;
