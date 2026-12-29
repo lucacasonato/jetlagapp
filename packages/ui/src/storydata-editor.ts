@@ -9,6 +9,8 @@ import type { MultiPoly, Position } from "@jetlag/map";
 import type {
   BorderPartView,
   BoundaryResult,
+  ExclusionView,
+  MapVersionRow,
   StationView,
   TransitSystemView,
   ValidationEntry,
@@ -64,6 +66,56 @@ export function storyParts(map: StoryMap): BorderPartView[] {
       id: "part-cut",
       mode: "subtract",
       ring: blob([c[0] - 0.003, c[1] + 0.0012], 0.0011, 5, 0.6),
+    },
+  ];
+}
+
+/** Two exclusion zones: a building site by the harbour, and one without a label. */
+export function storyZones(map: StoryMap): ExclusionView[] {
+  const c = centre(map);
+  // The author's label: user content, not catalog text.
+  const works = "Building site";
+  return [
+    {
+      id: "zone-works",
+      label: works,
+      ring: blob([c[0] + 0.002, c[1] - 0.001], 0.0009, 5, 0.4),
+    },
+    { id: "zone-2", ring: blob([c[0] - 0.004, c[1] + 0.003], 0.0007, 4, 0.1) },
+  ];
+}
+
+/** A map's history: the current version, one replaced and one marked wrong. */
+export function storyVersions(): MapVersionRow[] {
+  const at = (s: string) => Temporal.Instant.from(s);
+  return [
+    {
+      id: "mv_3",
+      number: 3,
+      lifecycle: "current",
+      publishedAt: at("2026-12-20T18:00:00Z"),
+      changelog:
+        "Fontvieille bus stops merged. The heliport is out of the game.",
+      stationCount: 83,
+      areaM2: 7_754_146,
+    },
+    {
+      id: "mv_2",
+      number: 2,
+      lifecycle: "deprecated",
+      publishedAt: at("2026-12-12T09:30:00Z"),
+      changelog: "Added the line 6 stops.",
+      stationCount: 91,
+      areaM2: 7_754_146,
+    },
+    {
+      id: "mv_1",
+      number: 1,
+      lifecycle: "superseded",
+      publishedAt: at("2026-12-01T10:00:00Z"),
+      changelog: "First version.",
+      stationCount: 80,
+      areaM2: 7_100_000,
     },
   ];
 }

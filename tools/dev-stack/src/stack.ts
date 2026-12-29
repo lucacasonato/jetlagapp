@@ -4,6 +4,7 @@ import {
   COMPOSE_FILE,
   CORS_BUCKETS,
   EXTERNAL,
+  EXTERNAL_PIPELINE,
   managedServices,
   PIPELINE_TOKEN,
   PORT_OFFSET,
@@ -385,6 +386,11 @@ export async function stack(options: StackOptions): Promise<void> {
         ...(options.pipeline
           ? {
             MAP_PIPELINE_URL: URLS.pipeline,
+            MAP_PIPELINE_TOKEN: PIPELINE_TOKEN,
+          }
+          : EXTERNAL_PIPELINE !== undefined
+          ? {
+            MAP_PIPELINE_URL: EXTERNAL_PIPELINE,
             MAP_PIPELINE_TOKEN: PIPELINE_TOKEN,
           }
           : {}),

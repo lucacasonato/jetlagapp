@@ -35,5 +35,9 @@
   "maps.build.step.*",
   "maps.build.failure.*",
   "maps.editor.level.*",
-  "maps.editor.step.*"
+  "maps.editor.step.*",
+  "maps.editor.basics.needs.*",
+  "maps.versions.lifecycle.*",
+  "maps.detail.visibility.*",
+  "maps.editor.layerName.*"
 ]

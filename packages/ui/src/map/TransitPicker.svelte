@@ -45,6 +45,7 @@
     highlighted?: string | undefined;
     onMode?: ((mode: TransitMode, on: boolean) => void) | undefined;
     onSystem?: ((systemId: string, included: boolean) => void) | undefined;
+    /** Without it the lines are listed as text: the screen cannot leave out one line. */
     onLine?: ((systemId: string, lineId: string, included: boolean) => void) | undefined;
     onHighlight?: ((lineId: string | undefined) => void) | undefined;
     onRetry?: (() => void) | undefined;
@@ -162,15 +163,29 @@
             >
               <span class="swatch"><MapSymbol symbol={{ kind: "line", mode: line.mode, color: line.colour }} /></span>
               <span class="line-check">
-                <Checkbox
-                  label={userText(line.name)}
-                  description={modeOn
-                    ? { key: "maps.editor.transit.lineMeta", params: { mode: messages.resolve({ key: `maps.editor.mode.${line.mode}` }), count: line.stationCount } }
-                    : { key: "maps.editor.transit.modeOff", params: { mode: messages.resolve({ key: `maps.editor.mode.${line.mode}` }) } }}
-                  checked={modeOn && line.included}
-                  disabled={!modeOn}
-                  onChange={(checked) => onLine?.(system.id, line.id, checked)}
-                />
+                {#if onLine === undefined}
+                  <!-- No per-line choice here: the line as text, dimmed only when its mode is off. -->
+                  <span class="line-text" data-off={!modeOn || undefined}>
+                    <Text msg={userText(line.name)} role="body" tone="inherit" />
+                    <Text
+                      msg={modeOn
+                        ? { key: "maps.editor.transit.lineMeta", params: { mode: messages.resolve({ key: `maps.editor.mode.${line.mode}` }), count: line.stationCount } }
+                        : { key: "maps.editor.transit.modeOff", params: { mode: messages.resolve({ key: `maps.editor.mode.${line.mode}` }) } }}
+                      role="footnote"
+                      tone="secondary"
+                    />
+                  </span>
+                {:else}
+                  <Checkbox
+                    label={userText(line.name)}
+                    description={modeOn
+                      ? { key: "maps.editor.transit.lineMeta", params: { mode: messages.resolve({ key: `maps.editor.mode.${line.mode}` }), count: line.stationCount } }
+                      : { key: "maps.editor.transit.modeOff", params: { mode: messages.resolve({ key: `maps.editor.mode.${line.mode}` }) } }}
+                    checked={modeOn && line.included}
+                    disabled={!modeOn}
+                    onChange={(checked) => onLine?.(system.id, line.id, checked)}
+                  />
+                {/if}
               </span>
               <IconButton
                 icon="game.eye"
@@ -274,5 +289,17 @@
   .line-check {
     flex: 1 1 auto;
     min-inline-size: 0;
+  }
+
+  .line-text {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    padding-block: var(--wp-space-100);
+    color: var(--wp-sys-text-primary);
+  }
+
+  .line-text[data-off] {
+    color: var(--wp-sys-text-secondary);
   }
 </style>

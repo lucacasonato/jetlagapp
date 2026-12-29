@@ -10,7 +10,7 @@
   above it; from 52 rem of stage it is a side panel at the end that reserves
   its width, so the map reflows beside it and nothing is covered, and it can
   be hidden to a tab. The steps are a strip under the bar on a narrow editor
-  and a column at the start from 56 rem.
+  and a column at the start from 72 rem.
 
   Ctrl or Cmd with Z is Undo, with Shift (or Ctrl with Y) Redo, anywhere in the
   editor but in a text field. A read-only draft (another session holds the
@@ -539,7 +539,7 @@
   }
 
   /* A wide editor: the steps are a column at the start. */
-  @container (min-width: 56rem) {
+  @container (min-width: 72rem) {
     .body {
       flex-direction: row;
     }

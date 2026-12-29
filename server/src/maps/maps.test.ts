@@ -1722,6 +1722,43 @@ Deno.test("a version's file URLs go to its owner, to the members of a room that 
   assertEquals((await access(stranger, "?part=other")).status, 422);
 });
 
+Deno.test("the editor reads the files of its map's builds, and nobody else does", async () => {
+  const s = await setup();
+  const author = s.user("Author");
+  const stranger = s.user("Stranger");
+  const map = await s.readyMap(author);
+  const built = await s.build(author, map.id);
+  const access = (who: string | null, id = built["id"], query = "") =>
+    s.call(who, "GET", `/v1/maps/${map.id}/builds/${id}/access${query}`);
+
+  const own = await s.ok<Record<string, any>>(await access(author));
+  assertEquals(own["mapVersionId"], built["result"].versionId);
+  assertEquals(own["files"].map((f: any) => f.id), ["bundle"]);
+  assertEquals(
+    new URL(own["files"][0].url).pathname.startsWith(
+      `/maps/maps/pm/${built["result"].versionId}/`,
+    ),
+    true,
+  );
+  // Before anything is published, and whether or not the map is shared.
+  await s.ok(
+    await s.call(author, "PATCH", `/v1/maps/${map.id}`, {
+      visibility: "unlisted",
+    }),
+  );
+  await s.refused(await access(stranger), 403, "auth.forbidden");
+  assertEquals((await access(null)).status, 401);
+  await s.refused(
+    await access(author, "mbd_missing"),
+    404,
+    "map.build_not_found",
+  );
+  const basemap = await s.ok<Record<string, any>>(
+    await access(author, built["id"], "?part=basemap"),
+  );
+  assertEquals(basemap["files"], []);
+});
+
 Deno.test("a room reads the version it pinned and no other, and a missing version is a 404", async () => {
   const s = await setup();
   const author = s.user("Author");

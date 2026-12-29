@@ -271,6 +271,7 @@
     <div class="list-head">
       <SearchField
         label={{ key: "maps.editor.station.search" }}
+        placeholder={{ key: "maps.editor.station.searchPlaceholder" }}
         value={query}
         onInput={(q) => onQuery?.(q)}
         onSubmit={(q) => onQuery?.(q)}
@@ -302,6 +303,9 @@
                   <Text msg={userText(s.name)} role="bodyStrong" maxLines={1} />
                   <Text msg={meta(s)} role="footnote" tone="secondary" maxLines={1} />
                 </span>
+                {#if s.state === "excluded"}
+                  <Tag tone="neutral" label={{ key: "maps.editor.station.outTag" }} />
+                {/if}
                 {#if s.issue !== undefined}
                   <Tag
                     tone={s.issue.severity === "error" ? "danger" : "warning"}

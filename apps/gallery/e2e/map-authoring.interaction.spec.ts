@@ -1,0 +1,124 @@
+import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible, open, PHONE } from "./map-helpers.ts";
+import { holdMapLibre } from "./stories.ts";
+
+// Interaction tests for the panels the map editor screen adds (SCR-04a): the
+// basics, the exclusion zones and the version list. They are DOM, so
+// MapLibre is held back. The editor's map and the steps that share it are in
+// `map-editor.interaction.spec.ts`.
+
+const last = (page: Page) => page.locator("[data-last]");
+
+test.beforeEach(async ({ page }) => {
+  await holdMapLibre(page);
+});
+
+test("exclusions: the rule, Draw a zone, select one and label it", async ({ page }) => {
+  await open(page, "map-exclusioneditor--default");
+  const panel = page.locator("[data-exclusion-editor]");
+  await expect(panel).toContainText(
+    "Only include areas where all players feel safe.",
+  );
+  await expect(page.locator("[data-zone]")).toHaveCount(2);
+  await expect(page.locator('[data-zone="zone-works"]')).toContainText(
+    "Building site",
+  );
+  await expect(page.locator('[data-zone="zone-2"]')).toContainText("Zone 2");
+  await page.getByRole("button", { name: "Draw a zone" }).click();
+  await expect(last(page)).toHaveAttribute("data-last", "draw");
+  await page.getByRole("button", { name: /^Delete .?Zone 2/ }).click();
+  await expect(last(page)).toHaveAttribute("data-last", "delete zone-2");
+
+  await open(page, "map-exclusioneditor--selected");
+  const label = page.getByRole("textbox", { name: "What it is" });
+  await expect(label).toHaveValue("Building site");
+  await label.fill("Harbour works");
+  await label.press("Enter");
+  await expect(last(page)).toHaveAttribute(
+    "data-last",
+    "label zone-works Harbour works",
+  );
+  await expectAccessible(page);
+});
+
+test("exclusions: while drawing, Finish waits for three corners", async ({ page }) => {
+  await open(page, "map-exclusioneditor--drawing");
+  await expect(page.locator('[data-drawing="exclusion"]')).toContainText(
+    "Drawing a zone: 2 corners",
+  );
+  await expect(page.getByRole("button", { name: "Finish" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await page.getByRole("button", { name: "Undo corner" }).click();
+  await expect(last(page)).toHaveAttribute("data-last", "undo corner");
+});
+
+test("basics: what a build needs, and text is reported when the field is left", async ({ page }) => {
+  await open(page, "map-mapbasics--new");
+  await expect(page.locator("[data-map-basics]")).toContainText(
+    "Name the region the map data comes from.",
+  );
+  const region = page.getByRole("textbox", { name: "Region" });
+  await region.fill("Europe Monaco");
+  await expect(page.locator("[data-map-basics]")).toContainText(
+    "Lowercase words and slashes only",
+  );
+  await region.fill("europe/monaco");
+  // Nothing is reported while typing.
+  await expect(last(page)).toHaveAttribute("data-last", "");
+  await region.press("Tab");
+  await expect(last(page)).toHaveAttribute("data-last", "region europe/monaco");
+  const name = page.getByRole("textbox", { name: "Name" });
+  await name.fill("Monaco");
+  await name.press("Enter");
+  await expect(last(page)).toHaveAttribute("data-last", "title Monaco");
+  await expectAccessible(page);
+});
+
+test("versions: the owner marks one as wrong after a question; a viewer cannot", async ({ page }) => {
+  await open(page, "map-mapversionlist--owner");
+  const current = page.locator('[data-version="3"]');
+  await expect(current).toContainText("Current");
+  await expect(page.locator('[data-version="2"]')).toContainText(
+    "Marked wrong",
+  );
+  // A version marked wrong cannot be marked again.
+  await expect(
+    page.locator('[data-version="2"]').getByRole("button", { name: /^More/ }),
+  ).toHaveCount(0);
+  const more = current.getByRole("button", { name: /^More for version .?3/ });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Mark as wrong" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Mark version 3 as wrong?");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(last(page)).toHaveAttribute("data-last", "");
+  await more.click();
+  await page.getByRole("menuitem", { name: "Mark as wrong" }).click();
+  await page.getByRole("alertdialog").getByRole("button", {
+    name: "Mark as wrong",
+  }).click();
+  await expect(last(page)).toHaveAttribute("data-last", "deprecate mv_3");
+  await current.getByRole("button", { name: "Map rules" }).click();
+  await expect(last(page)).toHaveAttribute("data-last", "rules 3");
+
+  await open(page, "map-mapversionlist--viewer", {}, PHONE);
+  await expect(page.getByRole("button", { name: /^More/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Map rules" })).toHaveCount(3);
+});
+
+test("checks of one kind are one card with their subjects and one acknowledgement", async ({ page }) => {
+  await open(page, "map-draftstatus--grouped");
+  const card = page.locator('[data-code="CATEGORY_EMPTY"]');
+  await expect(card).toHaveCount(1);
+  await expect(card).toHaveAttribute("data-count", "3");
+  await expect(card.locator("[data-subjects] li")).toHaveCount(3);
+  await expect(card).toContainText("Museums");
+  await card.getByRole("checkbox", { name: "I have read these" }).check();
+  // One press acknowledges all three.
+  await expect(page.locator("[data-last]")).toHaveAttribute(
+    "data-last",
+    "ack 3 true",
+  );
+});

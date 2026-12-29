@@ -52,17 +52,52 @@ export const BBoxDeg = z.tuple([lon, lat, lon, lat]).refine(
 );
 export type BBoxDeg = z.infer<typeof BBoxDeg>;
 
+const Position = z.tuple([lon, lat]);
+/** An open ring: the first corner is not repeated at the end. */
+const OpenRing = z.array(Position).min(3).max(5_000);
+const ShapeId = z.string().regex(/^[A-Za-z0-9_:-]{1,80}$/);
+
+/**
+ * One shape the author drew or imported for the border (02 §1.3): areas are
+ * joined, cut-outs taken out.
+ */
+export const BorderShape = z.object({
+  id: ShapeId,
+  mode: z.enum(["add", "subtract"]),
+  ring: OpenRing,
+  /** An imported boundary's name (author content). */
+  name: z.string().min(1).max(200).optional(),
+});
+export type BorderShape = z.infer<typeof BorderShape>;
+
+/** A zone nobody should enter (02 §1.4), with an optional label. */
+export const ExclusionZone = z.object({
+  id: ShapeId,
+  ring: OpenRing,
+  /** "Construction site" (author content). */
+  label: z.string().min(1).max(120).optional(),
+});
+export type ExclusionZone = z.infer<typeof ExclusionZone>;
+
 /**
  * The part of the frozen map draft (02 §1.1) that a build reads: the border
- * (a bounding box for now) and the transit selection with its author
- * overrides. TODO(MAP-04a): the border polygon, exclusions and categories.
+ * and the transit selection with its author overrides. The editor keeps the
+ * shapes of the border and the exclusion zones; `bbox` is the box around the
+ * border. TODO(MAP-04a): clip by `border.shapes` and `exclusions`. The
+ * pipeline reads only `bbox` so far.
  */
 export const BuildInputs = z.object({
   /** Geofabrik region path, for example `europe/monaco`. */
   region: z.string().regex(/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/),
   /** Pinned extract date. Omitted: the latest extract at build time (previews). */
   extractDate: PlainDateString.optional(),
-  border: z.object({ bbox: BBoxDeg }),
+  border: z.object({
+    bbox: BBoxDeg,
+    /** The shapes the author drew (02 §1.3). Omitted: the border is `bbox`. */
+    shapes: z.array(BorderShape).max(200).optional(),
+  }),
+  /** Exclusion zones (02 §1.4). */
+  exclusions: z.array(ExclusionZone).max(200).optional(),
   /** IANA zone id (`MapDraft.primaryTimeZone`). */
   primaryTimeZone: z.string().min(1),
   /** Pinned Protomaps build, for example `20261222` (`MapDraft.basemapBuild`). */

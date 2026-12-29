@@ -20,6 +20,7 @@
   import Text from "../foundations/Text.svelte";
   import TextArea from "../inputs/TextArea.svelte";
   import LiveRegion from "../a11y/LiveRegion.svelte";
+  import type { TextContent } from "../msg.ts";
   import { useLook } from "../context/look.ts";
   import {
     BUILD_STEPS,
@@ -47,6 +48,8 @@
     onAcknowledge?: ((index: number, acknowledged: boolean) => void) | undefined;
     onChangelog?: ((text: string) => void) | undefined;
     onPublish?: (() => void) | undefined;
+    /** What an entry is about, listed under its check (`ValidationList`). */
+    subjectOf?: ((entry: ValidationEntry) => TextContent | undefined) | undefined;
   }
 
   const {
@@ -63,6 +66,7 @@
     onAcknowledge,
     onChangelog,
     onPublish,
+    subjectOf,
   }: Props = $props();
 
   const noop = (): void => {};
@@ -140,6 +144,7 @@
         {onShow}
         {onFix}
         {onAcknowledge}
+        {subjectOf}
       />
     </section>
   {/if}

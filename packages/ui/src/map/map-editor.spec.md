@@ -38,7 +38,7 @@ snippets `actions` (end of the bar), `canvas` (the map) and `panel`.
   region), Undo and Redo, the screen's actions.
 - Steps with a status icon and words (fine, warnings, errors) and a badge of
   open review items. A strip under the bar on a narrow editor, a column at the
-  start from 56 rem (a container query on the shell). The strip scrolls the
+  start from 72 rem (a container query on the shell). The strip scrolls the
   current step into view and fades a chip cut by an edge.
 - The stage is the map with the panel as a persistent `Sheet`: on a phone a
   bottom sheet (peek, medium, large) with the map usable above; from 52 rem of
