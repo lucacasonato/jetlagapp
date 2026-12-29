@@ -361,6 +361,10 @@ export const LocalNotification = named(
       description:
         "Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.",
     }),
+    route: z.string().optional().meta({
+      description:
+        'The in-app path a tap opens, such as "/games/g1/questions/q1" (03 §1.4). Without it a tap opens the game of `threadId`.',
+    }),
   }),
 );
 export type LocalNotification = z.infer<typeof LocalNotification>;

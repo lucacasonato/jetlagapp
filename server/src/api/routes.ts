@@ -43,6 +43,7 @@ import { BundleError } from "../bundles/mod.ts";
 import { entryJson } from "../bundles/admin.ts";
 import { deployReadiness, readinessReport } from "../deploy/mod.ts";
 import { AdminGameError, type AdminGamesService } from "../game/admin.ts";
+import type { NotificationApi } from "../push/api.ts";
 import { PushRegistrationError } from "../push/registry.ts";
 import { AdminImportError } from "../maps/import.ts";
 import { MapError } from "../maps/errors.ts";
@@ -189,6 +190,13 @@ function accountDataOf(context: ApiContext): AccountData {
   const data = context.services.accountData;
   if (data === undefined) throw problem("server.unavailable");
   return data;
+}
+
+/** The notification settings, or a 503 when this server has none. */
+function notificationsOf(context: ApiContext): NotificationApi {
+  const notifications = context.services.notifications;
+  if (notifications === undefined) throw problem("server.unavailable");
+  return notifications;
 }
 
 /** A job service that cannot run without the bucket answers 503. */
@@ -979,6 +987,22 @@ export const router = os.router({
           unavailable(error);
         }
       }),
+    },
+    notifications: {
+      get: os.me.notifications.get.handler(({ context }) =>
+        notificationsOf(context).settings(userOf(context).userId)
+      ),
+      update: os.me.notifications.update.handler(({ context, input }) => {
+        const user = userOf(context);
+        const notifications = notificationsOf(context);
+        if (!notifications.save(user.userId, input)) {
+          throw problem("auth.unauthenticated");
+        }
+        return notifications.settings(user.userId);
+      }),
+      test: os.me.notifications.test.handler(({ context }) => ({
+        devices: notificationsOf(context).test(userOf(context).userId),
+      })),
     },
     devices: {
       list: os.me.devices.list.handler(({ context, input }) => {

@@ -11,6 +11,7 @@
 //
 // `NotificationPolicy` has one entry per event type, so a new event that
 // ships without a decision fails the type check.
+import type { NotificationIds } from "@jetlag/api";
 import type { GameEvent, PayloadOf } from "@jetlag/rules";
 import type { PushId } from "./messages.ts";
 
@@ -27,6 +28,11 @@ export interface Notification {
   args?: Readonly<Record<string, unknown>>;
   /** Pushes with the same subject replace each other (collapse id). */
   subject: string;
+  /**
+   * The ids the tap opens (the question, the curse). Without one for its
+   * screen, the route is the screen that lists them (`@jetlag/api`).
+   */
+  ids?: Omit<NotificationIds, "gameId">;
   channel: PushChannel;
   /** How long the push is worth sending. Defaults by level. */
   ttl?: Temporal.Duration;

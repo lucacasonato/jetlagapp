@@ -56,6 +56,30 @@ tokens at boot.
 The copy is in `messages/en` (draft, `messages/VOICE.md`). `pnpm messages`
 compiles it into `src/generated/` (not committed).
 
+## Notifications (SCR-16)
+
+- **Where a tap opens.** `@jetlag/api` (`notifications.ts`) holds one row per
+  notification of 03 §7.2 (`NOTIFICATION_TYPES`: message key, category, target
+  screen) and builds the route from ids (`notificationRoute`). The server writes
+  that route into every push (`server/src/push/settings.ts`, `pushRouting`), and
+  `reminders.ts` writes it into local notifications. A tap reaches the page the
+  same way on every platform: the service worker's `notificationclick` posts to
+  a window or opens one at the route, the shells report `push.tap` over the
+  bridge (a cold start too: they keep the tap until a listener exists).
+  `AppRoot` goes to `tapDestination` (`controllers/notification-taps.ts`). A
+  route names no `?from=`, so the page picks its own tab (a question stays over
+  the third tab). A route with no screen in this version opens the start. A
+  signed-out person goes to Welcome and comes back to the route after sign-in
+  (`return-to.ts`).
+- **Settings.** Profile → Notifications (`/profile/notifications`,
+  `NotificationsScreen` over `NotificationSettingsModel` and
+  `NotificationsView`) edits the account's settings
+  (`GET`/`PUT /v1/me/notifications`). Questions, deadlines, turns, curses and
+  pauses have no switch (03 §7.4). The server reads the settings for every push
+  (`PushService`, option `settings`): a switched-off category, the master
+  switch, quiet hours outside a game day and hiding details are applied before
+  anything is queued.
+
 ## Run it
 
 With the local stack (`pnpm dev:setup` once, then `pnpm dev:stack`):

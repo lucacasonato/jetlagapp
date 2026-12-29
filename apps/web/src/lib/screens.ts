@@ -291,6 +291,16 @@ export const SCREENS: readonly Screen[] = [
     parent: "/profile",
   },
   {
+    id: "profileNotifications",
+    path: "/profile/notifications",
+    route: "/(app)/profile/notifications",
+    context: "app",
+    auth: true,
+    title: ref("profile.notifications.title"),
+    tab: "profile",
+    parent: "/profile",
+  },
+  {
     id: "profileAbout",
     path: "/profile/about",
     route: "/(app)/profile/about",
@@ -458,6 +468,30 @@ export function screenById(id: string): Screen {
 /** The screen for a SvelteKit route id, or `undefined` (an unknown route). */
 export function screenForRoute(routeId: string | null): Screen | undefined {
   return routeId === null ? undefined : byRoute.get(routeId);
+}
+
+/** `/games/:gameId/feed/:channel?` as a pattern for a path, built once. */
+const PATTERNS = SCREENS.map((screen) => ({
+  screen,
+  pattern: new RegExp(
+    `^${
+      screen.path
+        .replace(/\/:[A-Za-z]+\?/g, "(?:/[^/]+)?")
+        .replace(/\/:[A-Za-z]+/g, "/[^/]+")
+    }$`,
+  ),
+}));
+
+/**
+ * The screen a path opens, or `undefined` when the app has none for it. Only
+ * the path counts, not a query or a fragment. The most specific screen wins
+ * (`/rooms/new` before `/rooms/:roomId`).
+ */
+export function screenForPath(path: string): Screen | undefined {
+  const pathname = path.split(/[?#]/)[0]!.replace(/(.)\/$/, "$1");
+  const literal = SCREENS.find((screen) => screen.path === pathname);
+  if (literal !== undefined) return literal;
+  return PATTERNS.find((entry) => entry.pattern.test(pathname))?.screen;
 }
 
 export type Params = Readonly<Record<string, string | undefined>>;

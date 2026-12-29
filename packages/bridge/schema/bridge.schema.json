@@ -773,6 +773,10 @@
         "collapseId": {
           "description": "Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.",
           "type": "string"
+        },
+        "route": {
+          "description": "The in-app path a tap opens, such as \"/games/g1/questions/q1\" (03 §1.4). Without it a tap opens the game of `threadId`.",
+          "type": "string"
         }
       },
       "required": [

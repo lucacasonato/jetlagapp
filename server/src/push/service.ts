@@ -11,7 +11,13 @@
 // `foreground` is the realtime gateway's presence (`RealtimeGateway.foreground`):
 // a device whose foreground socket answers within 2 s gets no push (05 §7.2).
 import type { DatabaseSync } from "node:sqlite";
-import { type GameState, type ProjectedEvent, sideOf } from "@jetlag/rules";
+import type { NotificationSettings } from "@jetlag/api";
+import {
+  clockStateOf,
+  type GameState,
+  type ProjectedEvent,
+  sideOf,
+} from "@jetlag/rules";
 import type { Clock, TimeZoneId } from "@jetlag/time";
 import type { Scheduler } from "../game/scheduler.ts";
 import type { Logger } from "../log.ts";
@@ -23,6 +29,7 @@ import {
   ttlOf,
 } from "./policy.ts";
 import { PUSH_MESSAGES, type PushId } from "./messages.ts";
+import { deliverable, type PushRouting, pushRouting } from "./settings.ts";
 import { type OutboxRow, PushOutbox } from "./outbox.ts";
 import {
   clearPush,
@@ -61,7 +68,13 @@ export interface PushServiceOptions {
   renderer?: PushRenderer;
   /** Units and time zone for text. Defaults to the game's time zone. */
   roomContext?: (gameId: string, game: GameState) => RoomContext;
-  /** The user's "hide notification details" setting (03 §7.1, 05 §7.3). */
+  /**
+   * The user's notification settings (03 §7.4). A push in a category the user
+   * switched off, or inside their quiet hours, is not queued at all. Without
+   * it every push is sent.
+   */
+  settings?: (userId: string) => NotificationSettings;
+  /** The user's "hide notification details" setting (03 §7.1, 05 §7.3). Defaults to the settings'. */
   hideDetails?: (userId: string) => boolean;
   /**
    * `true` when the device has the app open and a push is not needed. May
@@ -165,11 +178,60 @@ export class PushService {
   notifyUsers(userIds: Iterable<string>, notification: Notification): void {
     if (this.#stopped) return;
     const now = this.#o.clock.now();
+    const routing = this.#routing(notification, null);
     for (const userId of userIds) {
+      if (!this.#allowed(userId, routing, null, false, now)) continue;
       for (const device of devicesOf(this.#o.main, userId)) {
-        this.#enqueueDevice(device, null, notification, {}, now);
+        this.#enqueueDevice(device, null, notification, routing, {}, now);
       }
     }
+  }
+
+  /**
+   * Sends the test notification of the settings to every device of a user, and
+   * says how many that is. It ignores the settings: the person asked for it to
+   * see that notifications reach them.
+   */
+  sendTest(userId: string): number {
+    if (this.#stopped) return 0;
+    const now = this.#o.clock.now();
+    const test: Notification = {
+      id: "test_notification",
+      level: "push",
+      subject: "test",
+      channel: "game",
+    };
+    const routing = this.#routing(test, null);
+    const devices = devicesOf(this.#o.main, userId);
+    for (const device of devices) {
+      this.#enqueueDevice(device, null, test, routing, {}, now);
+    }
+    return devices.length;
+  }
+
+  /** Where the push opens and the category the person can switch. */
+  #routing(notification: Notification, gameId: string | null): PushRouting {
+    return pushRouting(notification.id, {
+      ...(gameId === null ? {} : { gameId }),
+      ...notification.ids,
+    });
+  }
+
+  /** Whether the person's settings let this push through (03 §7.4). */
+  #allowed(
+    userId: string,
+    routing: PushRouting,
+    gameId: string | null,
+    gameDayActive: boolean,
+    now: Temporal.Instant,
+  ): boolean {
+    const settings = this.#o.settings?.(userId);
+    return settings === undefined || deliverable(settings, {
+      category: routing.category,
+      gameId,
+      gameDayActive,
+      now,
+    });
   }
 
   /** Enqueues one notification for every device of a user. */
@@ -180,6 +242,10 @@ export class PushService {
     notification: Notification,
   ): void {
     const now = this.#o.clock.now();
+    const routing = this.#routing(notification, gameId);
+    const state = clockStateOf(game);
+    const gameDayActive = state !== null && state !== "resting";
+    if (!this.#allowed(userId, routing, gameId, gameDayActive, now)) return;
     const context = this.#o.roomContext?.(gameId, game) ?? {
       timeZone: game.config.timeZone as TimeZoneId,
     };
@@ -188,13 +254,28 @@ export class PushService {
       const foreground = this.#o.foreground?.(device.deviceId) ?? false;
       if (foreground === true) continue;
       if (foreground === false) {
-        this.#enqueueDevice(device, gameId, notification, context, now);
+        this.#enqueueDevice(
+          device,
+          gameId,
+          notification,
+          routing,
+          context,
+          now,
+        );
         continue;
       }
       this.#enqueueAfterPresence(
         foreground,
         collapseKey,
-        () => this.#enqueueDevice(device, gameId, notification, context, now),
+        () =>
+          this.#enqueueDevice(
+            device,
+            gameId,
+            notification,
+            routing,
+            context,
+            now,
+          ),
       );
     }
   }
@@ -225,6 +306,7 @@ export class PushService {
     device: PushDevice,
     gameId: string | null,
     notification: Notification,
+    routing: PushRouting,
     context: RoomContext,
     now: Temporal.Instant,
   ): void {
@@ -244,11 +326,9 @@ export class PushService {
       urgency: urgent ? "high" : "normal",
       channel: notification.channel,
       context,
-      data: gameId === null ? { route: "/", subject: notification.subject } : {
-        route: `/games/${gameId}`,
-        gameId,
-        subject: notification.subject,
-      },
+      data: gameId === null
+        ? { route: routing.route, subject: notification.subject }
+        : { route: routing.route, gameId, subject: notification.subject },
     };
     this.#outbox.enqueue(row);
     this.#start(row.id);
@@ -372,6 +452,11 @@ export class PushService {
     }
   }
 
+  #hidesDetails(userId: string): boolean {
+    return this.#o.hideDetails?.(userId) ??
+      this.#o.settings?.(userId).hideDetails ?? false;
+  }
+
   #message(
     row: OutboxRow,
     device: PushDevice,
@@ -384,7 +469,7 @@ export class PushService {
       locale: row.locale,
       args: row.args,
       context: row.context,
-      hideDetails: !known || (this.#o.hideDetails?.(device.userId) ?? false),
+      hideDetails: !known || this.#hidesDetails(device.userId),
     });
     const remaining = row.notAfter === null
       ? undefined

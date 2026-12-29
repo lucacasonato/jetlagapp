@@ -51,6 +51,7 @@
   const PAGES = [
     { id: "account", path: "/profile/account", title: { key: "profile.row.account" } },
     { id: "unlocks", path: "/profile/unlocks", title: { key: "profile.row.unlocks" } },
+    { id: "notifications", path: "/profile/notifications", title: { key: "profile.row.notifications" } },
     { id: "preferences", path: "/profile/preferences", title: { key: "profile.row.preferences" } },
     { id: "about", path: "/profile/about", title: { key: "profile.row.about" } },
   ] as const;
@@ -137,6 +138,11 @@
             {/if}
           {/snippet}
         </ListItem>
+        <ListItem
+          title={{ key: "profile.row.notifications" }}
+          subtitle={{ key: "profile.row.notificationsHint" }}
+          onPress={() => onOpen("/profile/notifications")}
+        />
         <ListItem
           title={{ key: "profile.row.preferences" }}
           subtitle={{ key: "profile.row.preferencesHint" }}

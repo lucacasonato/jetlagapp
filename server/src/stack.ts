@@ -56,6 +56,8 @@ import {
 } from "./location/mod.ts";
 import type { Logger } from "./log.ts";
 import { PushService } from "./push/mod.ts";
+import { type NotificationApi, notificationApi } from "./push/api.ts";
+import { NotificationSettingsStore } from "./push/settings.ts";
 import {
   type GatewayOptions,
   RealtimeGateway,
@@ -113,6 +115,7 @@ export interface Stack {
     feed: { games: FeedGames; members: MembershipLookup };
     games: GameApi;
     annotations: AnnotationService;
+    notifications: NotificationApi;
     locations: LocationUplinkService;
     adminGames: AdminGamesService;
     mapsStore: BlobStore;
@@ -212,6 +215,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     userOf: (gameId, membership) => late.rooms?.userOf(gameId, membership),
   });
 
+  const notificationSettings = new NotificationSettingsStore(main);
   const push = new PushService({
     main,
     ephemeral: storage.ephemeral,
@@ -219,6 +223,8 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     clock,
     scheduler,
     userOf: (gameId, membership) => late.rooms?.userOf(gameId, membership),
+    // What the person switched off or silenced is never queued (03 §7.4).
+    settings: (userId) => notificationSettings.get(userId),
     // A device with the app open gets no push (05 §7.2).
     foreground: (deviceId) => late.gateway?.foreground(deviceId) ?? false,
     logger,
@@ -429,6 +435,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
       feed: { games: playGames, members },
       games: gameApi,
       annotations,
+      notifications: notificationApi(notificationSettings, push),
       locations: locationUplink(locations, members),
       adminGames,
       mapsStore,

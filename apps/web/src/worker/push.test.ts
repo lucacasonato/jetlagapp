@@ -1,6 +1,9 @@
+import { NOTIFICATION_TYPES, notificationRoute } from "@jetlag/api";
 import { PushReceived, PushTap } from "@jetlag/bridge";
 import { expect, test } from "vitest";
 import { buildWebPayload } from "../../../../server/src/drivers/push-web.ts";
+import { PUSH_MESSAGES } from "../../../../server/src/push/messages.ts";
+import { pushRouting } from "../../../../server/src/push/settings.ts";
 import { readData, readPush, tapOf } from "./push.ts";
 import { startWorker } from "./worker.ts";
 import { FakeClient, FakeScope } from "./testing.ts";
@@ -228,4 +231,63 @@ test("a tap whose data has no safe route opens the app's start", async () => {
     notification: { data: undefined, close: () => {} },
   });
   expect(scope.clients.opened).toEqual(["/", "/"]);
+});
+
+// SCR-16: every notification of 03 §7.2 deep-links to its target. The route is
+// built once in `@jetlag/api`, written into the push by the server and opened
+// by the worker on `notificationclick`, with a window open or not.
+const IDS = {
+  gameId: "g1",
+  questionId: "q1",
+  curseId: "c1",
+  drawId: "d1",
+  runId: "r1",
+  channel: "seekers",
+} as const;
+
+test("a tap on any notification of 03 section 7.2 opens its route", async () => {
+  for (const [id, type] of Object.entries(NOTIFICATION_TYPES)) {
+    const route = notificationRoute(id, IDS);
+    const data = { route, gameId: "g1", subject: "s", notification: id };
+
+    const cold = started();
+    await cold.dispatch("notificationclick", {
+      notification: { data, close: () => {} },
+    });
+    expect(cold.clients.opened, type.key).toEqual([route]);
+
+    const warm = started();
+    const open = new FakeClient("https://app.example/games/g1", "visible");
+    warm.clients.windows = [open];
+    await warm.dispatch("notificationclick", {
+      notification: { data, close: () => {} },
+    });
+    expect(warm.clients.opened, type.key).toEqual([]);
+    expect(open.messages, type.key).toEqual([
+      { type: "jetlag.push", event: "tap", payload: tapOf(data) },
+    ]);
+  }
+});
+
+test("a push the server builds opens the route it wrote", async () => {
+  for (
+    const id of Object.keys(PUSH_MESSAGES) as (keyof typeof PUSH_MESSAGES)[]
+  ) {
+    const { route } = pushRouting(id, { gameId: "g1" });
+    const data = { route, gameId: "g1", subject: "s", notification: id };
+    const scope = started();
+    await scope.dispatch("push", {
+      data: wire(buildWebPayload({
+        title: "t",
+        body: "b",
+        urgency: "normal",
+        data,
+      })),
+    });
+    expect(scope.shown[0]!.options.data, id).toMatchObject({ route });
+    await scope.dispatch("notificationclick", {
+      notification: { data: scope.shown[0]!.options.data, close: () => {} },
+    });
+    expect(scope.clients.opened, id).toEqual([route]);
+  }
 });

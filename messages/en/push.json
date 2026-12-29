@@ -48,5 +48,7 @@
   "push.tracker_stale.title": "Location sharing stopped",
   "push.tracker_stale.body": ".input {$side :string} .match $side seeker_side {{Tap to resume. The hider can't see you while sharing is off.}} * {{Tap to resume.}}",
   "push.bundle_frozen.title": "Rollout frozen",
-  "push.bundle_frozen.body": "Bundle {$bundleId} on {$channel} has a spike of new errors. Resume it or withdraw it."
+  "push.bundle_frozen.body": "Bundle {$bundleId} on {$channel} has a spike of new errors. Resume it or withdraw it.",
+  "push.test_notification.title": "Test notification",
+  "push.test_notification.body": "Notifications reach this device."
 }

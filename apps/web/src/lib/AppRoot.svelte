@@ -6,7 +6,7 @@
 <script lang="ts">
   import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { systemLocalClock, systemTimers, tapRoute } from "@jetlag/client";
+  import { systemLocalClock, systemTimers } from "@jetlag/client";
   import {
     Announcer,
     ClockProvider,
@@ -24,6 +24,7 @@
   import { onMount, type Snippet } from "svelte";
   import type { App } from "./controllers/app.ts";
   import { historyIndex } from "./controllers/history-index.ts";
+  import { tapDestination } from "./controllers/notification-taps.ts";
   import { FocusGate } from "./controllers/focus-gate.ts";
   import { NativeStack } from "./controllers/native-stack.ts";
   import { RouterBack } from "./controllers/router-back.ts";
@@ -178,12 +179,12 @@
       grace.stop();
     });
     // A tapped notification opens its route (03 §1.4, §7.1). On the web the
-    // service worker reports taps when a window is already open; a closed app
-    // is opened at the route instead.
-    // TODO(SCR-16): taps while signed out, and per-notification screens.
+    // service worker reports taps when a window is already open, and opens a
+    // closed app at the route. The shells report taps over the bridge, a cold
+    // start included.
     if (app.bridge.capabilities.has("push.events.v1")) {
       const tap = app.bridge.push.addListener("tap", (event) => {
-        const route = tapRoute(event);
+        const route = tapDestination(event);
         if (route !== null) void goto(route);
       });
       stops.push(() => tap.remove());

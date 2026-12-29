@@ -45,6 +45,8 @@ Each run starts `tools/dev-stack` with `CLOCK=sim` and its own data directory
 - **Maestro** flows are in `maestro/`. Maestro is a system tool, not an npm
   package (https://maestro.mobile.dev). Without it the native suites run the
   probe smoke only; `E2E_REQUIRE_MAESTRO=1` makes a missing Maestro an error.
+  `maestro/push-tap/android.yaml` (opt-in, run by hand) starts the Android app
+  from a notification tap and checks it opens the route (SCR-16).
 
 A failed run keeps `.local/e2e-artifacts/<suite>/`: `stack.log`,
 `containers.log`, `mailpit-messages.json`, `probes.json`, `clock.json`, the

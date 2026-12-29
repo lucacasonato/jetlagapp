@@ -491,7 +491,7 @@ Deno.test("an operator alert reaches every device of the named users, outside an
   assert(sent.body.includes("production"));
   assertEquals(sent.collapseId, "system:bundle_frozen:web-1");
   assertEquals(sent.threadId, undefined);
-  assertEquals(sent.data?.["route"], "/");
+  assertEquals(sent.data?.["route"], "/profile/admin");
   // Nobody else is told.
   assertEquals(s.provider.to("cy-ios"), []);
 });

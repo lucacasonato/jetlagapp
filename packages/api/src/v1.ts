@@ -26,6 +26,7 @@ import { zPage, zPageQuery } from "./pagination.ts";
 import { feedRoutes } from "./feed.ts";
 import { gameRoutes } from "./games.ts";
 import { mediaRoutes } from "./media.ts";
+import { zNotificationSettings, zNotificationTest } from "./notifications.ts";
 import { zLocAck, zLocUpload, zStreamPage } from "./realtime.ts";
 import { inviteRoutes, roomRoutes } from "./rooms.ts";
 import { emailRoutes, passkeyRoutes, stepUpRoutes } from "./auth.ts";
@@ -287,6 +288,33 @@ export const contract = defineContract({
         policy: { kind: "user", verified: true },
         output: zDataExport,
         errors: problemErrors("server.unavailable"),
+      }),
+    },
+    notifications: {
+      get: route({
+        method: "GET",
+        path: "/v1/me/notifications",
+        summary: "The notification settings of the signed-in user",
+        tags: ["me"],
+        policy: { kind: "user", verified: true },
+        output: zNotificationSettings,
+      }),
+      update: route({
+        method: "PUT",
+        path: "/v1/me/notifications",
+        summary: "Replace the notification settings",
+        tags: ["me"],
+        policy: { kind: "user", verified: true, rateLimit: "user.default" },
+        input: zNotificationSettings,
+        output: zNotificationSettings,
+      }),
+      test: route({
+        method: "POST",
+        path: "/v1/me/notifications/test",
+        summary: "Send a test notification to the devices of the user",
+        tags: ["me"],
+        policy: { kind: "user", verified: true, rateLimit: "user.default" },
+        output: zNotificationTest,
       }),
     },
     devices: {
