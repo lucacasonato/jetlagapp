@@ -15,6 +15,10 @@ const xcconfig = read("ios/App/Config/Base.xcconfig");
 const gradleProperties = read("android/gradle.properties");
 
 describe("native shell identity", () => {
+  it("keeps the bridge from logging plugin calls (they carry locations)", () => {
+    expect(config.loggingBehavior).toBe("none");
+  });
+
   it("uses one app id on both platforms", () => {
     expect(setting(xcconfig, "PRODUCT_BUNDLE_IDENTIFIER")).toBe(config.appId);
     expect(setting(gradleProperties, "jetlagApplicationId")).toBe(

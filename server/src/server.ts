@@ -13,7 +13,7 @@ import {
   unlimitedRateLimiter,
 } from "./api/mod.ts";
 import { inflateRequest } from "./api/gzip.ts";
-import { type CorsOptions, withCors } from "./cors.ts";
+import { type CorsOptions, isPreflight, withCors } from "./cors.ts";
 import type { Auth, CiAuth } from "./auth/mod.ts";
 import { bearerToken } from "./auth/tokens.ts";
 import type { BlobStore } from "./drivers/blob.ts";
@@ -261,6 +261,18 @@ export function createApp(options: AppOptions): App {
         response: pathname === "/healthz"
           ? json({ status: "ok" })
           : await readyz(),
+      };
+    }
+    // A preflight is answered here, whatever the path, so the router never
+    // sees an `OPTIONS` and the log never shows it as a 405. `withCors` puts
+    // the allow headers on it (and nothing for an origin that is not listed).
+    if (
+      options.cors !== undefined && pathname.startsWith("/v1/") &&
+      isPreflight(request)
+    ) {
+      return {
+        route: "cors.preflight",
+        response: new Response(null, { status: 204 }),
       };
     }
     if (pathname === "/v1/ws" && options.realtime !== undefined) {
