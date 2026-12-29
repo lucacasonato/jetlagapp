@@ -73,6 +73,13 @@ const config: CapacitorConfig = {
     path: "../android",
   },
   plugins: {
+    SystemBars: {
+      // The Android shell handles insets itself (`shell/WebInsets.kt`): the
+      // web view stays edge to edge and never resizes for the keyboard, and
+      // the page gets the bars and the keyboard as `--wp-inset-*` and
+      // `--wp-keyboard-inset`, as on iOS.
+      insetsHandling: "disable",
+    },
     LiveUpdate: {
       // Self-hosted: no Capawesome Cloud app id, no automatic updates. The web
       // layer asks our manifest endpoint and calls `downloadBundle` itself.

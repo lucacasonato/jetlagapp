@@ -9,12 +9,16 @@
     android:supportsRtl="true"
     android:enableOnBackInvokedCallback="true"
     android:theme="@style/AppTheme">
+    <!-- adjustResize only lets the IME insets and their animation reach the app (on API 29
+         and below too). The window is edge to edge, so nothing resizes: the page pads for
+         the keyboard itself (`shell/WebInsets.kt`). -->
     <activity
       android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
       android:name=".MainActivity"
       android:label="@string/native_app_name"
       android:theme="@style/AppTheme.NoActionBarLaunch"
       android:launchMode="singleTask"
+      android:windowSoftInputMode="adjustResize"
       android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

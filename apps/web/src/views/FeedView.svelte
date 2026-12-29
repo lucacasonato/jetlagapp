@@ -377,8 +377,19 @@
     min-block-size: 0;
   }
 
+  /* Without a bar below (a rail or the sidebar), the composer clears the
+     bottom inset (the gesture handle) itself. An open keyboard covers the
+     inset: the body's padding for it then does, and this goes with the
+     keyboard's own motion so the two add up without a jump. */
   .composer {
     flex: none;
     border-block-start: var(--wp-border-frame-chip) solid var(--wp-sys-border-subtle);
+    padding-block-end: max(
+      0px,
+      var(--wp-safe-bottom, var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px))) -
+        var(--wp-keyboard-inset, 0px)
+    );
+    transition: padding-block-end var(--wp-keyboard-duration, 0s)
+      var(--wp-keyboard-easing, ease-out);
   }
 </style>

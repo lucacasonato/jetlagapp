@@ -426,7 +426,10 @@
     position: sticky;
     inset-block-end: 0;
     z-index: 1;
-    padding-block-end: var(--wp-safe-bottom, env(safe-area-inset-bottom, 0px));
+    padding-block-end: var(
+      --wp-safe-bottom,
+      var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px))
+    );
   }
 
   /* A floating group, not a band: the list fades out under it into the

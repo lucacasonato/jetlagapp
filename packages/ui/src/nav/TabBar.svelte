@@ -4,9 +4,9 @@
   native tab bar.
 
   `chrome="web"` draws the bar here. In the iOS look it is a floating capsule
-  with a blurred material, elsewhere a flat bar. It gets out of the way of an
-  on-screen keyboard. Tapping the selected tab calls `onReselect` (scroll to
-  top, pop to the root) instead of `onChange`.
+  with a blurred material, elsewhere a flat bar. It folds away under an
+  on-screen keyboard (`KeyboardFold`). Tapping the selected tab calls
+  `onReselect` (scroll to top, pop to the root) instead of `onChange`.
 
   `chrome="native"` is for iOS in the shell: a real `UITabBar` floats over the
   web view, driven by the router through the bridge (`toNativeTabs`). Nothing
@@ -20,7 +20,7 @@
   import { getMessagesContext } from "../context/messages.ts";
   import { getThemeContext } from "../context/theme.ts";
   import type { TextContent } from "../msg.ts";
-  import { watchKeyboard } from "./keyboard.ts";
+  import KeyboardFold from "./KeyboardFold.svelte";
   import { prefersReducedMotion } from "./motion.ts";
   import NavButton from "./NavButton.svelte";
   import type { NavChrome, NavItem } from "./types.ts";
@@ -51,15 +51,6 @@
   const selected = $derived(
     items.some((item) => item.id === value) ? value : items[0]?.id,
   );
-  let keyboardOpen = $state(false);
-
-  $effect(() => {
-    if (chrome !== "web") return;
-    return watchKeyboard((open) => {
-      keyboardOpen = open;
-    });
-  });
-
   function press(id: string): void {
     if (id === selected) onReselect?.(id);
     else onChange?.(id);
@@ -73,26 +64,28 @@
     data-reduced={prefersReducedMotion(theme) || undefined}
     aria-hidden="true"
   ></div>
-{:else if !keyboardOpen}
-  <nav
-    class="bar"
-    data-look={theme.look}
-    data-chrome="web"
-    aria-label={messages.resolve(label ?? messages.ui.mainNavigation)}
-  >
-    <ul class="list">
-      {#each items as item (item.id)}
-        <li class="slot">
-          <NavButton
-            {item}
-            selected={item.id === selected}
-            shape="tab"
-            onPress={() => press(item.id)}
-          />
-        </li>
-      {/each}
-    </ul>
-  </nav>
+{:else}
+  <KeyboardFold>
+    <nav
+      class="bar"
+      data-look={theme.look}
+      data-chrome="web"
+      aria-label={messages.resolve(label ?? messages.ui.mainNavigation)}
+    >
+      <ul class="list">
+        {#each items as item (item.id)}
+          <li class="slot">
+            <NavButton
+              {item}
+              selected={item.id === selected}
+              shape="tab"
+              onPress={() => press(item.id)}
+            />
+          </li>
+        {/each}
+      </ul>
+    </nav>
+  </KeyboardFold>
 {/if}
 
 <style>
