@@ -154,12 +154,16 @@ export class FakeTools implements Tools {
   /** The box of the last basemap extract. */
   basemapBbox: BBoxDeg | undefined;
 
+  /** The source of the last basemap extract. */
+  basemapSource: string | undefined;
+
   async basemapExtract(
-    _source: string,
+    source: string,
     output: string,
     bbox: BBoxDeg,
   ): Promise<void> {
     this.#enter("basemapExtract");
+    this.basemapSource = source;
     this.basemapBbox = bbox;
     await Deno.writeTextFile(output, "basemap bytes");
   }
@@ -277,6 +281,9 @@ export class FakeTools implements Tools {
   }
 }
 
+const BASEMAP_TEST_BASE = "https://basemap.test/";
+const BASEMAP_BUILDS_URL = `${BASEMAP_TEST_BASE}builds.json`;
+
 /** `fetch` over a map of URL -> bytes; counts calls. HEAD on `-latest` redirects to `redirects`. */
 export function fakeFetch(
   files: Record<string, Uint8Array>,
@@ -293,6 +300,16 @@ export function fakeFetch(
       );
     }
     const bytes = files[url];
+    if (bytes === undefined && url.startsWith(BASEMAP_TEST_BASE)) {
+      // The basemap host: every build answers the one-byte range request,
+      // and the listing names the newest.
+      if (url === BASEMAP_BUILDS_URL) {
+        return Promise.resolve(Response.json([{ key: "20261224.pmtiles" }]));
+      }
+      if (/\/\d{8}\.pmtiles$/.test(url)) {
+        return Promise.resolve(new Response("x", { status: 206 }));
+      }
+    }
     return Promise.resolve(
       bytes
         ? new Response(init?.method === "HEAD" ? null : bytes as BodyInit, {
@@ -323,6 +340,7 @@ export async function makeDeps(
     config: {
       geofabrikBase: "https://geofabrik.test",
       basemapBase: "https://basemap.test",
+      basemapBuildsUrl: BASEMAP_BUILDS_URL,
       landBase: "https://osmdata.test",
       demBase: "https://dem.test",
       limits: {

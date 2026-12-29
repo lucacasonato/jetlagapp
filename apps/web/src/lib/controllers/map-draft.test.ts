@@ -7,7 +7,6 @@ import {
   boundaryResults,
   buildBlocker,
   buildViewOf,
-  DEFAULT_BASEMAP_BUILD,
   draftGaps,
   duplicatesOf,
   editorBasemap,
@@ -114,14 +113,11 @@ test("exclusions drop empty labels", () => {
     .toBeUndefined();
 });
 
-test("basics pin a basemap once, and the gaps say what a build still needs", () => {
-  const ops = basicsPatch({}, { region: "europe/monaco" });
+test("basics pin no basemap, and the gaps say what a build still needs", () => {
+  const ops = basicsPatch({ region: "europe/monaco" });
   const doc = applyPatch({}, ops);
-  expect(doc).toEqual({
-    region: "europe/monaco",
-    basemapBuild: DEFAULT_BASEMAP_BUILD,
-  });
-  expect(basicsPatch(doc, { primaryTimeZone: "Europe/Monaco" })).toHaveLength(
+  expect(doc).toEqual({ region: "europe/monaco" });
+  expect(basicsPatch({ primaryTimeZone: "Europe/Monaco" })).toHaveLength(
     1,
   );
   // No region: the server picks it from the border.

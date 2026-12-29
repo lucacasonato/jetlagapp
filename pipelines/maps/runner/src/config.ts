@@ -25,6 +25,7 @@ export interface RunnerConfig {
   geofabrikBase: string;
   /** Base URL (or directory) of the Protomaps builds: `{base}/{build}.pmtiles`. */
   basemapBase: string;
+  basemapBuildsUrl: string;
   /** Base URL (or directory) of osmdata.openstreetmap.de: `{base}/land-polygons-split-4326.zip`. */
   landBase: string;
   /** Base URL (or directory) of the Copernicus GLO-30 COGs: `{base}/{tile}/{tile}.tif`. */
@@ -56,6 +57,10 @@ const envSchema = z.object({
   WORK_DIR: z.string().min(1).default("/work"),
   GEOFABRIK_BASE: z.string().min(1).default("https://download.geofabrik.de"),
   BASEMAP_BASE: z.string().min(1).default("https://build.protomaps.com"),
+  /** The Protomaps builds that exist, newest last (02 §2.8). */
+  BASEMAP_BUILDS_URL: z.string().min(1).default(
+    "https://build-metadata.protomaps.dev/builds.json",
+  ),
   LAND_BASE: z.string().min(1).default(
     "https://osmdata.openstreetmap.de/download",
   ),
@@ -124,6 +129,7 @@ export function parseConfig(
     workDir: e.WORK_DIR.replace(/\/+$/, ""),
     geofabrikBase: e.GEOFABRIK_BASE.replace(/\/+$/, ""),
     basemapBase: e.BASEMAP_BASE.replace(/\/+$/, ""),
+    basemapBuildsUrl: e.BASEMAP_BUILDS_URL,
     landBase: e.LAND_BASE.replace(/\/+$/, ""),
     demBase: e.DEM_BASE.replace(/\/+$/, ""),
     limits: {

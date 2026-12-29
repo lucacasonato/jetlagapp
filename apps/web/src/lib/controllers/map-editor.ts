@@ -585,13 +585,13 @@ export class MapEditorController {
   setRegion(region: string): void {
     const ready = this.#ready();
     if (ready === undefined || ready.doc.region === region) return;
-    this.#edit(basicsPatch(ready.doc, { region }), "region");
+    this.#edit(basicsPatch({ region }), "region");
   }
 
   setTimeZone(zone: string): void {
     const ready = this.#ready();
     if (ready === undefined || ready.doc.primaryTimeZone === zone) return;
-    this.#edit(basicsPatch(ready.doc, { primaryTimeZone: zone }), "timeZone");
+    this.#edit(basicsPatch({ primaryTimeZone: zone }), "timeZone");
   }
 
   setBorder(parts: readonly BorderPartView[]): void {

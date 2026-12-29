@@ -47,6 +47,7 @@ import { type ObjectStore, StoreError } from "./store.ts";
 import { runPack } from "./pack.ts";
 import { buildPhysicalLayers, type PhysicalResult } from "./physical/mod.ts";
 import { buildStationIndex, type StationIndex } from "./station-index/mod.ts";
+import { resolveBasemapBuild } from "./basemap.ts";
 import { ToolError, type Tools } from "./tools.ts";
 import { buildFacts } from "./validate/facts.ts";
 import { writeMetroLayer } from "./transit/metro.ts";
@@ -181,6 +182,7 @@ export interface BuildDeps {
     RunnerConfig,
     | "geofabrikBase"
     | "basemapBase"
+    | "basemapBuildsUrl"
     | "landBase"
     | "demBase"
     | "limits"
@@ -508,9 +510,24 @@ export async function runBuild(
         const timestamp = cut
           ? Temporal.Instant.from(cut.replicationTimestamp)
           : await tools.replicationTimestamp(source);
+        // The build the basemap is cut from is part of the snapshot, so it is
+        // fixed before the version id is. A pinned build that Protomaps no
+        // longer serves is replaced by the newest one.
+        const basemapBuild = await resolveBasemapBuild(
+          config,
+          inputs.basemapBuild,
+          deps.fetchFn,
+        );
+        if (basemapBuild.replaced) {
+          logger.info("basemap.build_replaced", {
+            pinned: inputs.basemapBuild,
+            build: basemapBuild.build,
+          });
+          progress("extract", { code: "extract.basemap_build_replaced" });
+        }
         const snapshot = makeSnapshot(
           timestamp,
-          inputs.basemapBuild,
+          basemapBuild.build,
           inputs.signals,
           feeds.map((f) => f.ref),
         );
@@ -627,7 +644,7 @@ export async function runBuild(
     // are built, and the basemap step waits for it.
     const basemapPath = `${work}/basemap.pmtiles`;
     const basemapTask = tools.basemapExtract(
-      basemapSource(config, inputs.basemapBuild),
+      basemapSource(config, snapshot.basemapBuild),
       basemapPath,
       // The pack covers the box of the border plus a margin (02 §2.6), whatever
       // the border's shape: the basemap is for display and for offline use.

@@ -51,6 +51,7 @@ export async function selftest(
     RunnerConfig,
     | "geofabrikBase"
     | "basemapBase"
+    | "basemapBuildsUrl"
     | "landBase"
     | "demBase"
     | "limits"
@@ -58,6 +59,7 @@ export async function selftest(
   > = {
     geofabrikBase: `${fixturesDir}/geofabrik`,
     basemapBase: `${fixturesDir}/protomaps`,
+    basemapBuildsUrl: "",
     landBase: `${fixturesDir}/land`,
     demBase: `${fixturesDir}/dem`,
     limits: {
