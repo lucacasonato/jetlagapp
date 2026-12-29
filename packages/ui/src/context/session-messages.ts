@@ -40,6 +40,8 @@ export const SESSION_KEYS = {
   flowGoToStep: "a11y.flow.goToStep",
   coachStep: "a11y.coach.step",
   mediaPosition: "a11y.media.position",
+  mediaPhoto: "a11y.media.photo",
+  mediaVideo: "a11y.media.video",
   mediaViewer: "a11y.media.viewer",
   scanViewfinder: "a11y.scan.viewfinder",
   returnOpen: "game.returnBar.open",

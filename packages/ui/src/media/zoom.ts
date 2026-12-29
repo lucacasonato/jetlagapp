@@ -29,11 +29,22 @@ export function clampScale(scale: number): number {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 }
 
-/** Keeps the picture covering the stage: no pan at 1, half the overflow beyond. */
-export function clampView(view: ZoomView, stage: Box): ZoomView {
+/**
+ * Keeps the picture from leaving the stage. `content` is the size of the
+ * picture at fit, centred on the stage: the stage's own size unless the
+ * picture is smaller (a picture that fits between the bars, in a stage that
+ * fills the screen). An axis the scaled picture does not overflow does not
+ * pan, so there is no pan at fit, and a wide picture pans sideways before it
+ * pans up and down. Beyond the stage, half the overflow.
+ */
+export function clampView(
+  view: ZoomView,
+  stage: Box,
+  content: Box = stage,
+): ZoomView {
   const scale = clampScale(view.scale);
-  const limitX = (stage.width * (scale - 1)) / 2;
-  const limitY = (stage.height * (scale - 1)) / 2;
+  const limitX = Math.max(0, (content.width * scale - stage.width) / 2);
+  const limitY = Math.max(0, (content.height * scale - stage.height) / 2);
   return {
     scale,
     // `+ 0` turns -0 into 0.
@@ -52,14 +63,19 @@ export function zoomAt(
   factor: number,
   focus: Point,
   stage: Box,
+  content: Box = stage,
 ): ZoomView {
   const scale = clampScale(view.scale * factor);
   const ratio = scale / view.scale;
-  return clampView({
-    scale,
-    x: focus.x - (focus.x - view.x) * ratio,
-    y: focus.y - (focus.y - view.y) * ratio,
-  }, stage);
+  return clampView(
+    {
+      scale,
+      x: focus.x - (focus.x - view.x) * ratio,
+      y: focus.y - (focus.y - view.y) * ratio,
+    },
+    stage,
+    content,
+  );
 }
 
 export function pan(
@@ -67,8 +83,13 @@ export function pan(
   dx: number,
   dy: number,
   stage: Box,
+  content: Box = stage,
 ): ZoomView {
-  return clampView({ ...view, x: view.x + dx, y: view.y + dy }, stage);
+  return clampView(
+    { ...view, x: view.x + dx, y: view.y + dy },
+    stage,
+    content,
+  );
 }
 
 export function distance(a: Point, b: Point): number {

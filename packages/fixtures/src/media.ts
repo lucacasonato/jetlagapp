@@ -75,6 +75,33 @@ const CORNER = [
   `</g>`,
 ].join("");
 
+/**
+ * Real photographs for the media viewer's stories, where the zoom's quality
+ * and the legibility of text are what is being looked at. They are served
+ * by the gallery from `/photos` (`packages/fixtures/photos`, a Storybook
+ * static directory), so code that runs outside it does not get them. Metadata
+ * is stripped, and none shows a person. From Unsplash (its licence, no
+ * attribution needed) through picsum.photos: `plate` is
+ * unsplash.com/photos/-XA-fTYYfV0 (landscape, lettering and a plate to read),
+ * `street` SyBYM8R6VU4 (portrait), `bridge` IoCWq07GaG4 (landscape, night).
+ */
+export interface FixturePhotos {
+  /** Landscape, 1600 x 898. */
+  readonly plate: string;
+  /** Portrait, 1200 x 1600. */
+  readonly street: string;
+  /** Landscape, 1280 x 831. */
+  readonly bridge: string;
+}
+
+export function fixturePhotos(): FixturePhotos {
+  return {
+    plate: "/photos/plate.jpg",
+    street: "/photos/street.jpg",
+    bridge: "/photos/bridge.jpg",
+  };
+}
+
 export interface FixturePictures {
   readonly platform: string;
   readonly tram: string;

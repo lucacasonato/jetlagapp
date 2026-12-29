@@ -145,6 +145,8 @@ function setup(options: {
   const connectionListeners = new Set<(state: SyncState) => void>();
   let clock = options.now?.() ?? T0;
   const downloads = new Map<string, string>();
+  const fetched: string[] = [];
+  const largeAsked = new Set<string>();
   const dropped: string[] = [];
   const refreshed: string[] = [];
   let picks = 0;
@@ -163,12 +165,16 @@ function setup(options: {
       thumb: () => undefined,
       picture: () => ({}),
       large: (id: string) => {
+        largeAsked.add(id);
         const src = downloads.get(id);
         return src === undefined ? {} : { src };
       },
       recheck: () => {},
       download: (id: string) => downloads.get(id),
-      fetchDownload: (id: string) => Promise.resolve(downloads.get(id)),
+      fetchDownload: (id: string) => {
+        fetched.push(id);
+        return Promise.resolve(downloads.get(id));
+      },
     },
     bridge: {
       pickFromLibrary: () => {
@@ -227,6 +233,8 @@ function setup(options: {
       clock = clock.add(duration);
     },
     downloads,
+    fetched,
+    largeAsked,
     dropped,
     refreshed,
     picks: () => picks,
@@ -448,6 +456,44 @@ test("the viewer opens the pictures of a message and sees the files as they arri
   expect(first?.withheld).toBe(false);
   t.feed.closeMedia();
   expect(t.ready().viewer).toBeUndefined();
+});
+
+test("the viewer pages through every file of the conversation, fetching only the neighbours", () => {
+  const post = (id: string, minutes: number, files: string[]) =>
+    item("MessagePosted", T0.add({ minutes }), {
+      messageId: id,
+      channel: "everyone",
+      recipients: null,
+      author: ANA,
+      body: {
+        kind: "media",
+        items: files.map((mediaId) => ({ mediaId, kind: "image" })),
+        caption: null,
+      },
+      replyTo: null,
+      softBlockOverridden: null,
+    });
+  const t = setup({
+    items: [
+      post("msg_a", 0, ["a1"]),
+      post("msg_b", 1, ["b1", "b2"]),
+      post("msg_c", 2, ["c1", "c2"]),
+    ],
+  });
+  t.feed.openMedia("msg_b", 0);
+  const first = t.ready().viewer;
+  expect(first?.items.map((i) => i.id)).toEqual(["a1", "b1", "b2", "c1", "c2"]);
+  expect(first?.index).toBe(1);
+  // The picture it shows and the one on each side load at their largest size
+  // (through the media service and its cache), not the whole conversation.
+  expect([...t.largeAsked]).toEqual(["a1", "b1", "b2"]);
+  t.feed.pageMedia(3);
+  expect(t.ready().viewer?.index).toBe(3);
+  expect([...t.largeAsked]).toEqual(["a1", "b1", "b2", "c1", "c2"]);
+  expect(t.fetched).toEqual([]);
+  // The end has no neighbour to fetch past it, and an index that is not there is ignored.
+  t.feed.pageMedia(99);
+  expect(t.ready().viewer?.index).toBe(3);
 });
 
 test("the channel follows the route, and an unknown one is Everyone", () => {

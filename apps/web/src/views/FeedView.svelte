@@ -15,6 +15,7 @@
     getMessagesContext,
     MediaViewer,
     PhotoRedactor,
+    thumbRect,
     QuestionCard,
     SegmentedControl,
     type FeedActions,
@@ -50,6 +51,8 @@
     /** "Try again" on one file of a message. */
     onRetryUpload: (id: string, index: number) => void;
     onCloseMedia: () => void;
+    /** The viewer moved to another file of the conversation. */
+    onPageMedia: (index: number) => void;
     onPlay: (id: string) => void;
     onPause: () => void;
     onSeek: (id: string, position: Temporal.Duration) => void;
@@ -290,6 +293,8 @@
     bind:open={viewing}
     items={props.state.viewer.items}
     index={props.state.viewer.index}
+    origin={(item) => thumbRect(item.id)}
+    onPage={props.onPageMedia}
     onClose={props.onCloseMedia}
   />
 {/if}

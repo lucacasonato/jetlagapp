@@ -266,9 +266,9 @@ test.describe("MediaViewer", () => {
     const viewer = page.getByRole("dialog", { name: "Media viewer" });
     await expect(viewer).toBeVisible();
     await expect(
-      viewer.getByRole("img", { name: "A platform sign at a station" }),
+      viewer.getByRole("img", { name: "tuk-tuk" }),
     ).toBeVisible();
-    await expect(viewer).toContainText("Platform 4");
+    await expect(viewer).toContainText("Plate 956");
     await expect(viewer).toContainText("1 of 4");
     await expect(screen(page)).toHaveAttribute("inert", "");
     await page.keyboard.press("Escape");
@@ -282,12 +282,12 @@ test.describe("MediaViewer", () => {
     await expect(page.getByRole("button", { name: "Previous" })).toBeDisabled();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(
-      viewer.getByRole("img", { name: "A tram stop with a shelter" }),
+      viewer.getByRole("img", { name: "narrow city street" }),
     ).toBeVisible();
     await expect(viewer).toContainText("2 of 4");
     await page.keyboard.press("ArrowLeft");
     await expect(
-      viewer.getByRole("img", { name: "A platform sign at a station" }),
+      viewer.getByRole("img", { name: "tuk-tuk" }),
     ).toBeVisible();
     await page.keyboard.press("ArrowRight");
     await expect(viewer).toContainText("2 of 4");
@@ -297,13 +297,13 @@ test.describe("MediaViewer", () => {
     await open(page, "media-mediaviewer--open", { locale: "ar" });
     const viewer = page.getByRole("dialog");
     await page.keyboard.press("ArrowLeft");
-    await expect(viewer.getByRole("img")).toHaveAccessibleName(/tram/i);
+    await expect(viewer.getByRole("img")).toHaveAccessibleName(/street/i);
   });
 
   test("the zoom buttons zoom, and plus and minus do the same from the keyboard", async ({ page }) => {
     await open(page, "media-mediaviewer--open");
     const image = page.getByRole("img", {
-      name: "A platform sign at a station",
+      name: "tuk-tuk",
     });
     const zoomOut = page.getByRole("button", { name: "Zoom out" });
     await expect(zoomOut).toBeDisabled();
@@ -331,7 +331,7 @@ test.describe("MediaViewer", () => {
     await open(page, "media-mediaviewer--open");
     await page.getByRole("button", { name: "Zoom in" }).click();
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(page.getByRole("img", { name: "A tram stop with a shelter" }))
+    await expect(page.getByRole("img", { name: "narrow city street" }))
       .toHaveAttribute(
         "style",
         /--wp-zoom-scale:\s*1/,
@@ -341,9 +341,9 @@ test.describe("MediaViewer", () => {
   test("share and save report the item, not its address", async ({ page }) => {
     await open(page, "media-mediaviewer--open");
     await page.getByRole("button", { name: "Share" }).click();
-    await expect(text(page, "shared")).toHaveText(/platform/);
+    await expect(text(page, "shared")).toHaveText(/plate/);
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(text(page, "saved")).toHaveText(/platform/);
+    await expect(text(page, "saved")).toHaveText(/plate/);
   });
 
   test("it shows no metadata: no title, file name or download name", async ({ page }) => {
@@ -368,14 +368,14 @@ test.describe("MediaViewer", () => {
     await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Zoom in" })).toHaveCount(0);
     // Nothing of it is in the page, not even its address.
-    expect(await page.content()).not.toContain("data:image/svg+xml");
+    expect(await page.content()).not.toContain("/photos/plate.jpg");
   });
 
   test("a video uses the platform player and has no zoom", async ({ page }) => {
     await open(page, "media-mediaviewer--video");
     const video = page.getByRole("dialog").locator("video");
     await expect(video).toHaveAttribute("controls", "");
-    await expect(video).toHaveAccessibleName("A short clip of a tram arriving");
+    await expect(video).toHaveAccessibleName("A short clip of a city street");
     await expect(page.getByRole("button", { name: "Zoom in" })).toHaveCount(0);
   });
 

@@ -139,6 +139,7 @@
     onOpenMedia={(id, index) => feed.openMedia(id, index)}
     onRetryUpload={(id, index) => void feed.retryFile(id, index)}
     onCloseMedia={() => feed.closeMedia()}
+    onPageMedia={(index) => feed.pageMedia(index)}
     onPlay={(id) => feed.play(id)}
     onPause={() => feed.pause()}
     onSeek={(id, position) => feed.seek(id, position)}

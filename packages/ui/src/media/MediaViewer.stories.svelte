@@ -31,6 +31,20 @@
   {/snippet}
 </Story>
 
+<!-- Closed, with a thumbnail a swipe away lands on. -->
+<Story name="Thumbnail">
+  {#snippet template()}
+    <MediaDemo thumb />
+  {/snippet}
+</Story>
+
+<!-- Twelve pictures: the dots show five, the outer ones smaller. -->
+<Story name="Many">
+  {#snippet template()}
+    <MediaDemo initiallyOpen many={12} startAt={5} />
+  {/snippet}
+</Story>
+
 <!-- A video: the platform player. -->
 <Story name="Video">
   {#snippet template()}

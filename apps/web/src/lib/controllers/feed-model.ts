@@ -710,6 +710,36 @@ export function shownMessages(
   return out.sort(compareShown);
 }
 
+/** A file of a conversation, and who sent it. */
+export interface ChannelFile {
+  readonly mediaId: string;
+  readonly kind: "image" | "video";
+  readonly author: string;
+}
+
+/**
+ * Every picture and video of one channel in feed order: what the media viewer
+ * pages through. Deleted messages have none.
+ */
+export function mediaOfChannel(
+  messages: readonly ShownMessage[],
+  channel: string,
+): ChannelFile[] {
+  const out: ChannelFile[] = [];
+  for (const message of messages) {
+    if (message.channel !== channel || message.deleted) continue;
+    if (message.body.kind !== "media") continue;
+    for (const file of message.body.items) {
+      out.push({
+        mediaId: file.mediaId,
+        kind: file.kind,
+        author: message.author,
+      });
+    }
+  }
+  return out;
+}
+
 // -- channels -----------------------------------------------------------------
 
 export interface Participant {
