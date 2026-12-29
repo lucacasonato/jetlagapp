@@ -40,6 +40,8 @@ export interface RoomFacts {
   readonly members: readonly {
     membershipId: string;
     displayName: string;
+    /** The player has no name yet: `displayName` is the stand-in. */
+    unnamed?: boolean;
     teamId: string | null;
     isHost: boolean;
   }[];
@@ -53,7 +55,15 @@ export interface RoomFacts {
 }
 
 /** The part of a room view the shell needs. `undefined` for a room with no game. */
-export function factsOf(room: RoomWire): RoomFacts | undefined {
+/** The stand-in for a player whose profile has no name. */
+export type Unnamed = (position: number) => string;
+
+const NO_NAME: Unnamed = () => "?";
+
+export function factsOf(
+  room: RoomWire,
+  unnamed: Unnamed = NO_NAME,
+): RoomFacts | undefined {
   if (room.game === null) return undefined;
   const { settings } = room;
   return {
@@ -80,12 +90,16 @@ export function factsOf(room: RoomWire): RoomFacts | undefined {
     mapVersionId: settings.mapVersionId,
     viewer: room.viewer.membershipId,
     teams: room.teams.map((t) => ({ id: t.id, name: t.name, color: t.color })),
-    members: room.members.map((m) => ({
-      membershipId: m.membershipId,
-      displayName: m.displayName,
-      teamId: m.teamId,
-      isHost: m.role === "owner",
-    })),
+    members: room.members.map((m, index) => {
+      const blank = m.displayName.trim() === "";
+      return {
+        membershipId: m.membershipId,
+        displayName: blank ? unnamed(index + 1) : m.displayName,
+        ...(blank ? { unnamed: true } : {}),
+        teamId: m.teamId,
+        isHost: m.role === "owner",
+      };
+    }),
     hidingOrder: room.game.hidingOrder,
     startedAt: String(room.game.startedAt),
   };
@@ -159,4 +173,28 @@ export function teamName(
   teamId: string | undefined,
 ): string {
   return facts?.teams.find((t) => t.id === teamId)?.name ?? "";
+}
+
+/** Whether a name is still missing, so the room is worth reading again. */
+export const hasUnnamed = (facts: RoomFacts): boolean =>
+  facts.members.some((m) => m.unnamed === true);
+
+/**
+ * The names a later read of the room brought: a player who set their name
+ * after this device first read the room. Everything else stays as it was, so
+ * the state built from the facts does not change under the game.
+ */
+export function withNames(facts: RoomFacts, fresh: RoomFacts): RoomFacts {
+  const named = new Map(fresh.members.map((m) => [m.membershipId, m]));
+  let changed = false;
+  const members = facts.members.map((m) => {
+    const next = named.get(m.membershipId);
+    if (m.unnamed !== true || next === undefined || next.unnamed === true) {
+      return m;
+    }
+    changed = true;
+    const { unnamed: _, ...rest } = m;
+    return { ...rest, displayName: next.displayName };
+  });
+  return changed ? { ...facts, members } : facts;
 }

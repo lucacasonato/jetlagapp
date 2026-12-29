@@ -49,10 +49,12 @@ import {
 } from "./game-model.ts";
 import {
   factsOf,
+  hasUnnamed,
   initialPlayStateOf,
   type RoomFacts,
   type RoomWire,
   teamName,
+  withNames,
 } from "./room-facts.ts";
 import {
   type BoardModel,
@@ -160,6 +162,8 @@ export interface GameControllerOptions {
   realtime(): RealtimeClient;
   stations: StationSource;
   now(): Temporal.Instant;
+  /** The stand-in for a player with no name, from the catalog. */
+  unnamed?: ((position: number) => string) | undefined;
 }
 
 /** The fold never decides, so it needs no stations. */
@@ -168,12 +172,17 @@ const NO_STATIONS: StationPort = {
   distanceMeters: () => Number.NaN,
 };
 
+/** How often a missing name makes the shell read the room again. */
+const NAME_REFRESH = Temporal.Duration.from({ seconds: 30 });
+
 type Listener = () => void;
 
 export class GameController {
   readonly #o: GameControllerOptions;
   readonly #listeners = new Set<Listener>();
   #facts: RoomFacts | undefined;
+  #namesAt: Temporal.Instant | undefined;
+  #refreshing = false;
   #sync: GameSync<PlayState, ViewedPlayEvent> | undefined;
   #store: LocalStore | undefined;
   #subscription: Subscription | undefined;
@@ -598,7 +607,7 @@ export class GameController {
     | { kind: "network" | "not_member" | "not_started" }
   > {
     try {
-      const facts = factsOf(await this.#o.loadRoom());
+      const facts = factsOf(await this.#o.loadRoom(), this.#o.unnamed);
       if (facts === undefined) return { kind: "not_started" };
       await this.#o.cache.write(facts).catch(() => undefined);
       return { kind: "facts", facts };
@@ -622,10 +631,40 @@ export class GameController {
     for (const listener of [...this.#listeners]) listener();
   }
 
+  /**
+   * A player who sets their name after this device read the room keeps the
+   * stand-in until the room is read again. While one is missing, the next
+   * change reads it, at most once in `NAME_REFRESH`.
+   */
+  #refreshNames(): void {
+    const facts = this.#facts;
+    if (facts === undefined || this.#refreshing || !hasUnnamed(facts)) return;
+    const now = this.#o.now();
+    if (
+      this.#namesAt !== undefined &&
+      Temporal.Duration.compare(now.since(this.#namesAt), NAME_REFRESH) < 0
+    ) return;
+    this.#namesAt = now;
+    this.#refreshing = true;
+    void this.#o.loadRoom().then((room) => {
+      const fresh = factsOf(room, this.#o.unnamed);
+      const current = this.#facts;
+      if (this.#stopped || fresh === undefined || current === undefined) return;
+      const next = withNames(current, fresh);
+      if (next === current) return;
+      this.#facts = next;
+      void this.#o.cache.write(next).catch(() => undefined);
+      this.#recompute();
+    }).catch(() => undefined).finally(() => {
+      this.#refreshing = false;
+    });
+  }
+
   #recompute(): void {
     const sync = this.#sync;
     const facts = this.#facts;
     if (sync === undefined || facts === undefined || this.#stopped) return;
+    this.#refreshNames();
     const summary = sync.summary();
     const state = playing(sync.rendered(), summary?.status);
     const now = this.#o.now();

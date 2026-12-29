@@ -117,5 +117,6 @@
   "game.run.title": "Run summary",
   "game.mapRules.title": "Map rules",
   "game.outbox.title": "Outbox",
-  "game.drawPicker.title": "Draw and keep"
+  "game.drawPicker.title": "Draw and keep",
+  "game.player.unnamed": "Player {$number :integer}"
 }
