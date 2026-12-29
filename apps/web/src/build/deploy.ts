@@ -6,6 +6,7 @@
 // from `beta` to `production` follows the installs it reaches.
 import {
   apiOrigin,
+  basemapFallbackUrl,
   contentSecurityPolicy,
   type CspEnv,
   parseOrigin,
@@ -54,6 +55,12 @@ export interface RuntimeConfig {
   appEnv?: AppEnv;
   /** Left out when no sign-in provider is configured. */
   social?: SocialConfig;
+  /**
+   * The hosted basemap the map editor draws before a draft has a build
+   * (02 §2.2): an OpenMapTiles TileJSON (OpenFreeMap), or a Protomaps
+   * `.pmtiles` archive once we host a planet. Older files have none.
+   */
+  basemapFallbackUrl?: string;
 }
 
 export function runtimeConfig(env: BuildEnv): RuntimeConfig {
@@ -74,6 +81,7 @@ export function runtimeConfig(env: BuildEnv): RuntimeConfig {
   return {
     apiUrl: apiOrigin(env) ?? "",
     bundleId: env.JETLAG_BUNDLE_ID || "dev",
+    basemapFallbackUrl: basemapFallbackUrl(env),
     ...(appEnv === "production" ? {} : { appEnv }),
     ...(Object.keys(social).length > 0 ? { social } : {}),
   };

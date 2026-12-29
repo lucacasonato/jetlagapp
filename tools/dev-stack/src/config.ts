@@ -191,6 +191,17 @@ export const PIPELINE_TOKEN = "jetlag-dev-pipeline-token";
 export const EXTERNAL_PIPELINE: string | undefined =
   readEnv("JETLAG_MAP_PIPELINE_URL") || undefined;
 
+/**
+ * Where the api's place search asks (`JETLAG_PLACE_SEARCH_URL`): the e2e
+ * suites' stub Nominatim. Unset: the api asks Nominatim's public instance.
+ */
+export const PLACE_SEARCH: string | undefined =
+  readEnv("JETLAG_PLACE_SEARCH_URL") || undefined;
+
+/** Geofabrik's index for the place search (`JETLAG_GEOFABRIK_INDEX_URL`): the e2e stub. */
+export const GEOFABRIK_INDEX: string | undefined =
+  readEnv("JETLAG_GEOFABRIK_INDEX_URL") || undefined;
+
 /** Must match the flags of the `s3` service in `compose.yaml`. */
 export const S3_CREDENTIALS = {
   accessKeyId: "jetlag-dev",

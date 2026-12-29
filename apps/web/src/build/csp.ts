@@ -9,7 +9,10 @@
 //     clients upload to and download from, `jetlag-pack:`, the scheme the
 //     shells serve offline map packs on (NAT-07b), and `blob:`, so that the
 //     page can read back a picture it has made an address for (the media
-//     cache keeps what the sender sent, 03 §9.6).
+//     cache keeps what the sender sent, 03 §9.6). It also has the origin of
+//     the hosted basemap the map editor draws before a draft has a build
+//     (02 §2.2, `basemapFallbackUrl`): MapLibre fetches its TileJSON and
+//     vector tiles, so `img-src` does not need it.
 //   - `worker-src` has `blob:` for the geo and rules workers and `jetlag-pack:`
 //     for workers the packs serve.
 //   - `img-src` has the bucket endpoints for media, plus `blob:` and `data:`.
@@ -24,6 +27,36 @@ export interface CspEnv {
    * script, so a build that has one allows that script and Apple's endpoint.
    */
   JETLAG_APPLE_CLIENT_ID?: string | undefined;
+  /**
+   * The hosted basemap of the map editor before a build (02 §2.2): the
+   * TileJSON of an OpenMapTiles provider, or a Protomaps `.pmtiles` archive.
+   * Unset: OpenFreeMap (`DEFAULT_BASEMAP_FALLBACK_URL`).
+   */
+  JETLAG_BASEMAP_FALLBACK_URL?: string | undefined;
+}
+
+/**
+ * OpenFreeMap's planet: OpenMapTiles vector tiles with no key and no limits
+ * (https://openfreemap.org). © OpenStreetMap contributors.
+ */
+export const DEFAULT_BASEMAP_FALLBACK_URL =
+  "https://tiles.openfreemap.org/planet";
+
+/** The editor's fallback basemap, checked: an https URL (or local http). */
+export function basemapFallbackUrl(env: CspEnv): string {
+  const value = env.JETLAG_BASEMAP_FALLBACK_URL;
+  if (value === undefined || value === "") return DEFAULT_BASEMAP_FALLBACK_URL;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`JETLAG_BASEMAP_FALLBACK_URL: "${value}" is not a URL`);
+  }
+  const local = url.protocol === "http:" && url.hostname === "localhost";
+  if (url.protocol !== "https:" && !local) {
+    throw new Error(`JETLAG_BASEMAP_FALLBACK_URL: "${value}" must be https`);
+  }
+  return url.href;
 }
 
 /** Where Apple's sign-in script and endpoint live. */
@@ -88,6 +121,7 @@ export function contentSecurityPolicy(env: CspEnv): Directives {
       "self",
       ...(api === undefined ? [] : [api, socketOrigin(api)]),
       ...buckets,
+      new URL(basemapFallbackUrl(env)).origin,
       ...(withApple ? [APPLE_ID_ORIGIN] : []),
       "jetlag-pack:",
       "blob:",

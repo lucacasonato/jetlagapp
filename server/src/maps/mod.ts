@@ -15,6 +15,7 @@ import { MapCuration } from "./curation.ts";
 import { DraftStore } from "./drafts.ts";
 import { MapImporter } from "./import.ts";
 import { MapLibrary } from "./library.ts";
+import type { PlaceSearch } from "./places.ts";
 
 export * from "./access.ts";
 export * from "./authoring.ts";
@@ -27,6 +28,7 @@ export * from "./facts.ts";
 export * from "./import.ts";
 export * from "./library.ts";
 export * from "./patch.ts";
+export * from "./places.ts";
 
 export interface Maps {
   library: MapLibrary;
@@ -39,6 +41,8 @@ export interface Maps {
   importer?: MapImporter;
   /** Needs the map pipeline and the maps bucket. Without them the build, publish and sandbox routes answer 503. */
   authoring?: MapAuthoring;
+  /** The border step's place search (02 §1.3). Without it the route answers 503. */
+  places?: PlaceSearch;
   /** Deletes expired sandbox rooms and previews, and collects old versions. */
   sweep(): { sandboxes: number; versions: number };
 }
@@ -55,6 +59,8 @@ export function createMaps(options: {
   production?: boolean;
   /** The relay of `map.build.progress` to the author. */
   progress?: (userId: string, progress: BuildProgress) => void;
+  /** The place search of the border step. */
+  places?: PlaceSearch;
   newId?: () => string;
 }): Maps {
   const { db, clock } = options;
@@ -104,6 +110,7 @@ export function createMaps(options: {
       }),
     }),
     ...(authoring === undefined ? {} : { authoring }),
+    ...(options.places === undefined ? {} : { places: options.places }),
     sweep: () =>
       authoring === undefined
         ? { sandboxes: 0, versions: library.collect().length }

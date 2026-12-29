@@ -41,6 +41,7 @@ import { MediaService } from "./media/service.ts";
 import { MediaStore } from "./media/store.ts";
 import { MediaWorkerClient } from "./media/worker-client.ts";
 import { PipelineClient } from "./maps/pipeline-client.ts";
+import { PlaceSearch } from "./maps/places.ts";
 import type { RealtimeGateway, StreamCatchup } from "./realtime/mod.ts";
 import type { RoomService } from "./rooms/mod.ts";
 import type { MembershipLookup } from "./realtime/viewers.ts";
@@ -203,6 +204,15 @@ export function startServer(
     // Versions are read and signed from the maps bucket without the pipeline.
     store: options.mapsStore ?? drivers.blob,
     production: config.appEnv === "production",
+    // The border step's place search: Nominatim, from here, never the client.
+    ...(config.placeSearchUrl !== undefined && {
+      places: new PlaceSearch({
+        url: config.placeSearchUrl,
+        ...(config.geofabrikIndexUrl !== undefined && {
+          geofabrikIndexUrl: config.geofabrikIndexUrl,
+        }),
+      }),
+    }),
     ...(pipelineBuilds && options.rooms &&
       {
         builds: pipelineBuilds,

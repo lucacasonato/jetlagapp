@@ -15,6 +15,7 @@ import {
   MapError,
   type MapRecord,
   type Maps,
+  PlaceSearchUnavailable,
   type SandboxRecord,
   type VersionRecord,
 } from "../maps/mod.ts";
@@ -275,6 +276,18 @@ export const mapsRouter = {
         items: page.items.map((m) => mapView(maps, userId, m)),
         nextCursor: page.nextCursor,
       };
+    }),
+    places: os.maps.places.handler(async ({ context, input }) => {
+      const places = mapsOf(context).places;
+      if (places === undefined) throw problem("server.unavailable");
+      try {
+        return { items: await places.search(input.q, input.lang ?? "en") };
+      } catch (error) {
+        if (error instanceof PlaceSearchUnavailable) {
+          throw problem("server.unavailable");
+        }
+        throw error;
+      }
     }),
     draft: {
       get: os.maps.draft.get.handler(({ context, input }) =>

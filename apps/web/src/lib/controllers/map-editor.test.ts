@@ -141,6 +141,27 @@ function fakeApi(options: { locked?: boolean } = {}) {
         calls.push({ route: "publish", input });
         return { number: 1 };
       },
+      places: async (input: Record<string, unknown>) => {
+        calls.push({ route: "places", input });
+        if (input["q"] === "nowhere") {
+          throw new ApiProblemError(
+            { code: "server.unavailable", status: 503 } as never,
+          );
+        }
+        return {
+          items: [{
+            id: "r1124039",
+            name: "Monaco",
+            kind: "country",
+            region: "europe/monaco",
+            bbox: [7.40, 43.72, 7.44, 43.75],
+            geometry: [[[[7.40, 43.72], [7.44, 43.72], [7.44, 43.75], [
+              7.40,
+              43.75,
+            ], [7.40, 43.72]]]],
+          }],
+        };
+      },
     },
     mapVersions: { access: async () => ({}) },
   };
@@ -171,6 +192,42 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
   for (let i = 0; i < 5; i++) await tick();
 };
+
+test("a place found by the search becomes the border, and Build draft can go", async () => {
+  const fake = fakeApi();
+  const { controller, ready } = editor(fake);
+  await controller.start();
+  expect(ready().places.state).toBe("idle");
+
+  const searching = controller.searchPlaces("Monaco");
+  expect(ready().places).toMatchObject({ query: "Monaco", state: "searching" });
+  await searching;
+  expect(ready().places.state).toBe("done");
+  expect(ready().places.results.map((p) => p.id)).toEqual(["r1124039"]);
+  expect(fake.calls.find((c) => c.route === "places")?.input).toEqual({
+    q: "Monaco",
+  });
+
+  controller.addPlace("r1124039", "add");
+  // The results are done with; the border has the place.
+  expect(ready().places.state).toBe("idle");
+  expect(
+    ready().doc.border?.shapes?.map((s) => [s.mode, s.name, s.ring.length]),
+  )
+    .toEqual([["add", "Monaco", 4]]);
+  expect(ready().doc.border?.bbox).toEqual([7.40, 43.72, 7.44, 43.75]);
+  // Basics had no region: the place names the extract.
+  expect(ready().doc.region).toBe("europe/monaco");
+  await settle();
+  expect(fake.doc()["border"]).toBeDefined();
+
+  // A failed search says so; one letter is no search.
+  await controller.searchPlaces("nowhere");
+  expect(ready().places.state).toBe("error");
+  await controller.searchPlaces("M");
+  expect(ready().places.state).toBe("idle");
+  expect(fake.calls.filter((c) => c.route === "places")).toHaveLength(2);
+});
 
 test("an edit shows at once and is saved; edits made meanwhile go out as one patch", async () => {
   const fake = fakeApi();

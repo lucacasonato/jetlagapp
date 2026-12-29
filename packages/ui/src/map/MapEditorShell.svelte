@@ -52,6 +52,11 @@
      * what is selected is framed above the sheet.
      */
     coveredBottom?: number;
+    /**
+     * How the panel lays out (bindable): a `side` panel beside the map, or a
+     * `bottom` sheet over it. Drawing lowers only a bottom sheet.
+     */
+    sheetLayout?: "side" | "bottom";
     onStep?: ((id: string) => void) | undefined;
     onUndo?: (() => void) | undefined;
     onRedo?: (() => void) | undefined;
@@ -79,6 +84,7 @@
     panelTitle,
     detent = $bindable(),
     coveredBottom = $bindable(0),
+    sheetLayout = $bindable("bottom"),
     onStep,
     onUndo,
     onRedo,
@@ -161,9 +167,11 @@
     const measure = () => {
       const sheet = area.querySelector<HTMLElement>("[data-overlay-panel]");
       if (sheet === null || sheet.dataset["layout"] !== "bottom") {
+        if (sheet !== null) sheetLayout = "side";
         coveredBottom = 0;
         return;
       }
+      sheetLayout = "bottom";
       const covered = area.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
       coveredBottom = Math.max(0, Math.round(covered));
     };

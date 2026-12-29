@@ -2,7 +2,8 @@
   The review step (04 §5.7 `ValidationList` and `PublishDialog`, 02 §1.11,
   §1.12): build the draft, see what the checks found, and publish.
 
-  - Build: never built (a button), running (the step and a progress bar),
+  - Build: never built (a button, disabled with the reason while the draft
+    lacks what a build needs), running (the step and a progress bar),
     built from this draft, built but the draft changed since (build again),
     failed (why, and Try again).
   - Checks: the validation report (`ValidationList`), each entry linked to
@@ -43,6 +44,8 @@
     /** The number of the version once published. */
     publishedVersion?: number | undefined;
     onBuild?: (() => void) | undefined;
+    /** Why the draft cannot be built yet ("Set the border first"). */
+    buildBlocker?: TextContent | undefined;
     onShow?: ((index: number) => void) | undefined;
     onFix?: ((index: number) => void) | undefined;
     onAcknowledge?: ((index: number, acknowledged: boolean) => void) | undefined;
@@ -61,6 +64,7 @@
     publishState = "idle",
     publishedVersion,
     onBuild,
+    buildBlocker,
     onShow,
     onFix,
     onAcknowledge,
@@ -124,9 +128,19 @@
       />
     {/if}
     {#if build.state === "none"}
-      <div class="row">
-        <Button variant="primary" icon="ui.check" label={{ key: "maps.editor.build.start" }} onPress={onBuild ?? noop} />
+      <div class="row" data-build-blocked={buildBlocker === undefined ? undefined : true}>
+        <Button
+          variant="primary"
+          icon="ui.check"
+          label={{ key: "maps.editor.build.start" }}
+          disabled={buildBlocker !== undefined}
+          disabledReason={buildBlocker}
+          onPress={onBuild ?? noop}
+        />
       </div>
+      {#if buildBlocker !== undefined}
+        <Text msg={buildBlocker} role="footnote" tone="secondary" />
+      {/if}
     {:else if build.state === "succeeded"}
       <div class="row">
         <Button variant="secondary" label={{ key: "maps.editor.build.again" }} onPress={onBuild ?? noop} />

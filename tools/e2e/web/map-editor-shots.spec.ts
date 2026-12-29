@@ -11,20 +11,77 @@ import { e2eEnv } from "../src/env.ts";
 const env = e2eEnv();
 const dir = process.env["E2E_SHOTS_DIR"];
 
-async function shoot(page: Page, name: string): Promise<void> {
-  for (
-    const [width, height] of [[390, 844], [1280, 800], [1600, 1000]] as const
-  ) {
+type Size = readonly [number, number];
+
+async function shoot(
+  page: Page,
+  name: string,
+  sizes: readonly Size[] = [[390, 844], [1280, 800], [1600, 1000]],
+): Promise<void> {
+  for (const [width, height] of sizes) {
     for (const scheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: scheme });
       await page.waitForTimeout(150);
+      // A map frames itself again after a resize: wait until it is still.
+      const map = page.locator("[data-map-state]").first();
+      if (await map.count() > 0) {
+        await page.waitForTimeout(400);
+        await expect(map).toHaveAttribute("data-settled", "true", {
+          timeout: 15_000,
+        });
+      }
       await page.screenshot({
         path: `${dir}/screen-${name}--${width}-${scheme}.png`,
       });
     }
   }
 }
+
+// A new map before its first build (SCR-04c): the hosted world map under the
+// basics and the border search. These pictures are for the design review, so
+// they show OpenFreeMap's real tiles (a few, once); the place search still
+// asks the stack's stub Nominatim.
+test("new map editor", async ({ page, context, browserName }) => {
+  test.skip(
+    dir === undefined || browserName !== "chromium",
+    "E2E_SHOTS_DIR is not set, or not Chromium",
+  );
+  mkdirSync(dir!, { recursive: true });
+  await signInWithMaps(context, env, { maps: [] });
+  const sizes: Size[] = [[390, 844], [1280, 800]];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${env.webUrl}/maps`);
+  await page.getByRole("button", { name: "New map" }).first().click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Monaco");
+  await page.getByRole("button", { name: "Create map" }).click();
+  const editor = page.getByTestId("map-editor");
+  await expect(editor).toHaveAttribute("data-step", "basics");
+  const settled = async () => {
+    await expect(page.locator("[data-map-state]")).toHaveAttribute(
+      "data-settled",
+      "true",
+      { timeout: 30_000 },
+    );
+  };
+  await settled();
+  await shoot(page, "new-map-basics", sizes);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("navigation", { name: "Editor steps" }).getByRole(
+    "button",
+    { name: /Borders/ },
+  ).click();
+  await settled();
+  await shoot(page, "new-map-border", sizes);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const search = page.getByRole("combobox", { name: "Find a place" });
+  await search.fill("Monaco");
+  await search.press("Enter");
+  await expect(page.locator("[data-result]").first()).toBeVisible();
+  await page.waitForTimeout(1500);
+  await settled();
+  await shoot(page, "new-map-search", sizes);
+});
 
 test("map editor screens", async ({ page, context, browserName }) => {
   test.skip(
@@ -88,7 +145,7 @@ test("map editor screens", async ({ page, context, browserName }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await step(/Transit/);
   await page.locator("[data-build-first]").getByRole("button", {
-    name: "Build and check",
+    name: "Build draft",
   }).click();
   await expect(editor).not.toHaveAttribute("data-stations", "0");
   await shoot(page, "editor-transit");

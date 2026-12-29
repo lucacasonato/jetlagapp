@@ -354,6 +354,33 @@ export const zMapAccess = z.object({
 }).strict();
 export type MapAccess = z.infer<typeof zMapAccess>;
 
+const zLonLat = z.tuple([
+  z.number().min(-180).max(180),
+  z.number().min(-90).max(90),
+]);
+
+/**
+ * A place the border step's search found (02 §1.3): an OSM area with its
+ * outline, simplified for the draft. Names are OSM data, not catalog text.
+ */
+export const zPlace = z.object({
+  /** The OSM element: `r62422`. */
+  id: z.string().min(1).max(40),
+  name: z.string().min(1).max(200),
+  /** `country`, `state`, `city`, … (Nominatim's address type). */
+  kind: z.string().min(1).max(40),
+  /** The Geofabrik extract it is in (`europe/monaco`), when known. */
+  region: z.string().regex(/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/).max(200).optional(),
+  context: z.string().max(200).optional(),
+  bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  /** Polygons of closed rings, outer ring first. */
+  geometry: z.array(z.array(z.array(zLonLat).min(4).max(5_000)).min(1))
+    .min(1).max(100),
+}).strict();
+export type PlaceView = z.infer<typeof zPlace>;
+
+export const MAX_PLACE_QUERY_CHARS = 120;
+
 const userPolicy = { kind: "user", verified: true } as const;
 /** Writes need the base unlock (D10). */
 const authorPolicy = {
@@ -422,6 +449,21 @@ export const mapRoutes = {
     policy: userPolicy,
     input: zPageQuery.extend({ q: z.string().trim().max(80).optional() }),
     output: zPage(zPlayerMap),
+  }),
+  places: route({
+    method: "GET",
+    path: "/v1/map-places",
+    summary: "Places with an outline, for a map's border (OpenStreetMap)",
+    tags,
+    policy: authorPolicy,
+    input: z.object({
+      q: z.string().trim().min(2).max(MAX_PLACE_QUERY_CHARS),
+      /** BCP 47 language of the names. Default `en`. */
+      lang: z.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/).optional(),
+    }).strict(),
+    output: z.object({ items: z.array(zPlace) }).strict(),
+    cacheControl: "private, max-age=3600",
+    errors: problemErrors("server.unavailable"),
   }),
   draft: {
     get: route({

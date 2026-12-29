@@ -115,6 +115,7 @@ export async function openStory(
   if (globals !== "") params.set("globals", globals);
   const [columns, rows] = variant.viewport;
   await page.setViewportSize({ width: columns, height: rows });
+  await stubHostedTiles(page);
   await page.goto(`/iframe.html?${params}`);
   await page.waitForSelector("body.sb-show-main, body.sb-show-errordisplay", {
     state: "attached",
@@ -143,6 +144,52 @@ export function newGalleryContext(
       .filter(([, value]) => value !== undefined),
   ) as BrowserContextOptions;
   return browser.newContext({ ...options, deviceScaleFactor: 1, ...extra });
+}
+
+/** Where the new-map stories' hosted basemap lives (OpenFreeMap). */
+export const HOSTED_TILES = "https://tiles.openfreemap.org";
+
+/**
+ * Answers the hosted basemap's requests here, so no test reaches
+ * OpenFreeMap: its TileJSON names tiles on the same origin, and every tile
+ * is empty. The map draws its land colour and the editor's layers.
+ */
+export async function stubHostedTiles(page: Page): Promise<void> {
+  await page.route(`${HOSTED_TILES}/**`, (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/planet") {
+      return route.fulfill({
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({
+          tilejson: "3.0.0",
+          tiles: [`${HOSTED_TILES}/stub/{z}/{x}/{y}.pbf`],
+          minzoom: 0,
+          maxzoom: 14,
+          // The OpenMapTiles layers the style draws.
+          vector_layers: [
+            "water",
+            "waterway",
+            "landcover",
+            "landuse",
+            "park",
+            "building",
+            "transportation",
+            "transportation_name",
+            "boundary",
+            "place",
+            "water_name",
+          ].map((id) => ({ id, fields: {} })),
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/x-protobuf",
+      headers: { "access-control-allow-origin": "*" },
+      body: "",
+    });
+  });
 }
 
 /**

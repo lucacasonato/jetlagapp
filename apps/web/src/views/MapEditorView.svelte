@@ -9,11 +9,17 @@
   here. On a wide window the panel is a side panel beside the map; on a phone
   it is a bottom sheet that drops to its header while drawing or placing, and
   the review step keeps Publish at the bottom.
+
+  A new map has no build, so the map under it is the hosted world map
+  (02 §2.2): the author finds a place or draws the border on it, then builds.
+  "Build draft" is always there and says what is missing while it cannot go.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import {
+    areaM2,
+    borderResult,
     boundsAround,
     type CameraState,
     type CameraTarget,
@@ -22,6 +28,7 @@
     insertVertex,
     type MapLayerId,
     moveVertex,
+    type MultiPoly,
     type PaddingSides,
     partsBounds,
     type Position,
@@ -54,6 +61,7 @@
     TransitPicker,
     userText,
     useLook,
+    getMessagesContext,
     type ValidationEntry,
   } from "@jetlag/ui";
   import { MAP_LAYER_IDS } from "@jetlag/rules";
@@ -74,6 +82,7 @@
 
   const { model, actions: act, initialStep }: Props = $props();
   const look = useLook();
+  const messages = getMessagesContext();
   // Publish and Versions sit in the bar of a wide window. On a phone the
   // review step keeps Publish at the bottom of its sheet.
   const wide = new MediaQuery(WIDE_QUERY, false);
@@ -92,6 +101,20 @@
   let selectedZone = $state<string>();
 
   const zoneParts = $derived(model.exclusions.map((z) => ({ id: z.id, mode: "subtract" as const, ring: z.ring })));
+
+  // ---- The place search ----
+  /** The found place drawn on the map, dashed, before it is added. */
+  let previewed = $state<string>();
+  /** The place the map frames: the first one of the newest results. */
+  let framedPlace = $state<MultiPoly>();
+  // New results: the first is shown, and the map goes to it.
+  $effect(() => {
+    const first = model.placeSearch === "done" ? model.places[0] : undefined;
+    untrack(() => {
+      previewed = first?.id;
+      if (first !== undefined) framedPlace = first.geometry;
+    });
+  });
 
   function stopDrawing(): void {
     drawingOn = false;
@@ -216,20 +239,40 @@
   const busy = $derived(
     ((step === "border" || step === "exclusions") && drawingOn) || (step === "stations" && placing && placed === undefined),
   );
-  // Drawing or placing needs the map: the sheet drops to its header.
+  // Drawing or placing needs the map: on a phone the bottom sheet drops to
+  // its header (a drawing bar over the map has Done and Cancel) and comes back
+  // after. A side panel stays open: it sits beside the map, not over it.
+  let sheetLayout = $state<"side" | "bottom">("bottom");
+  let lowered = false;
   $effect(() => {
     const now = busy;
+    const bottom = sheetLayout === "bottom";
     untrack(() => {
-      detent = now ? "peek" : detent === "peek" ? "medium" : detent;
+      if (now && bottom && detent !== "peek") {
+        detent = "peek";
+        lowered = true;
+      } else if (!now && lowered) {
+        detent = "medium";
+        lowered = false;
+      }
     });
   });
+  /** The phone's drawing bar: the bottom sheet is down while drawing. */
+  const drawBar = $derived((step === "border" || step === "exclusions") && drawingOn && sheetLayout === "bottom");
+  /** The area of the corners placed so far. */
+  const drawingArea = $derived(drawing.length >= 3 ? areaM2(borderResult([{ id: "drawing", mode: "add", ring: drawing }])) : undefined);
   // Framed once where the sheet rests; drawing must not move the map under the pen.
   let framePad = $state<PaddingSides>();
   $effect(() => {
     const next = pad;
     if (!busy) framePad = next;
   });
-  const startBounds = $derived(partsBounds(model.parts) ?? undefined);
+  // Before there is a border, the map frames the first place the search found.
+  const startBounds = $derived(
+    partsBounds(model.parts) ??
+      (framedPlace === undefined ? undefined : partsBounds([{ ring: framedPlace.flatMap((poly) => poly[0] ?? []) }])) ??
+      undefined,
+  );
   const camera = $derived<CameraTarget | undefined>(
     startBounds === undefined
       ? { bounds: model.scene.bbox, padding: framePad ?? pad }
@@ -322,23 +365,38 @@
   const needsBuild = $derived(!model.hasMap && (step === "transit" || step === "stations"));
 </script>
 
+{#snippet buildButton()}
+  <Button
+    variant="primary"
+    icon="ui.check"
+    label={{ key: "maps.editor.build.start" }}
+    disabled={model.buildBlocker !== undefined}
+    disabledReason={model.buildBlocker}
+    loading={model.building || model.mapLoading}
+    onPress={act.build}
+  />
+{/snippet}
+
 {#snippet buildFirst()}
   <div class="build-first" data-build-first>
     <Banner
       tone="info"
-      title={{ key: model.missing.length > 0 ? "maps.editor.buildFirst.incompleteTitle" : "maps.editor.buildFirst.title" }}
-      body={model.missing.length > 0
-        ? { key: `maps.editor.basics.needs.${model.missing[0]}` }
-        : { key: "maps.editor.buildFirst.body" }}
+      title={{ key: model.buildBlocker !== undefined ? "maps.editor.buildFirst.incompleteTitle" : "maps.editor.buildFirst.title" }}
+      body={model.buildBlocker ?? { key: "maps.editor.buildFirst.body" }}
     />
-    {#if model.missing.length === 0}
-      <Button
-        variant="primary"
-        label={{ key: "maps.editor.build.start" }}
-        loading={model.building || model.mapLoading}
-        onPress={act.build}
-      />
-    {/if}
+    {@render buildButton()}
+  </div>
+{/snippet}
+
+<!-- The border step's way on: build the draft, or why not yet. -->
+{#snippet buildNext()}
+  <div class="build-first" data-build-next data-blocked={model.buildBlocker === undefined ? undefined : true}>
+    <Text
+      msg={model.buildBlocker ?? { key: "maps.editor.buildFirst.body" }}
+      role="footnote"
+      tone="secondary"
+    />
+    {@render buildButton()}
   </div>
 {/snippet}
 
@@ -362,6 +420,7 @@
     canRedo={model.canRedo}
     bind:detent
     bind:coveredBottom={covered}
+    bind:sheetLayout
     onStep={go}
     onUndo={act.undo}
     onRedo={act.redo}
@@ -389,10 +448,38 @@
     {/snippet}
     {#snippet canvas()}
       <div class="canvas" bind:this={canvasHost}>
-      {#if !model.hasMap}
+      {#if model.basemapFallback}
+        <p class="not-built" data-basemap-fallback>
+          <Text msg={{ key: "maps.editor.map.fallback" }} role="footnote" tone="inherit" />
+        </p>
+      {:else if !model.hasMap}
         <p class="not-built" data-not-built>
           <Text msg={{ key: "maps.editor.map.notBuilt" }} role="footnote" tone="inherit" />
         </p>
+      {/if}
+      {#if drawBar}
+        <div class="draw-bar" data-draw-bar role="group" aria-label={messages.resolve({ key: "maps.editor.border.drawBar" })}>
+          <span class="draw-count">
+            <Text
+              msg={step === "exclusions"
+                ? { key: "maps.editor.exclusions.drawing", params: { count: drawing.length } }
+                : { key: `maps.editor.border.drawing.${drawMode}`, params: { count: drawing.length } }}
+              role="footnote"
+              tone="inherit"
+              maxLines={1}
+            />
+          </span>
+          <Button variant="tertiary" size="md" label={{ key: "maps.editor.cancel" }} onPress={stopDrawing} />
+          <Button
+            variant="primary"
+            size="md"
+            icon="ui.check"
+            label={{ key: "maps.editor.border.finish" }}
+            disabled={drawing.length < 3}
+            disabledReason={{ key: "maps.editor.border.finishNeeds" }}
+            onPress={() => finish()}
+          />
+        </div>
       {/if}
       <MapView
         scene={model.scene}
@@ -406,6 +493,7 @@
           parts={layerParts}
           selectedPart={step === "exclusions" ? selectedZone : selectedPart}
           {selectedVertex}
+          preview={step === "border" ? model.places.find((p) => p.id === previewed)?.geometry : undefined}
           editBorder={step === "border" || step === "exclusions"}
           tool={readOnly ? undefined : tool}
           drawMode={step === "exclusions" ? "subtract" : drawMode}
@@ -462,6 +550,15 @@
             onRegion={act.setRegion}
             onTimeZone={act.setTimeZone}
           />
+          <div class="next">
+            <Button
+              variant="secondary"
+              icon="ui.chevronRight"
+              iconPosition="end"
+              label={{ key: "maps.editor.basics.next" }}
+              onPress={() => go("border")}
+            />
+          </div>
         {:else if step === "border"}
           <p class="rule">
             <Icon name="ui.info" size="sm" />
@@ -471,7 +568,7 @@
             parts={model.parts}
             {selectedPart}
             {selectedVertex}
-            drawing={drawingOn ? { mode: drawMode, corners: drawing.length } : undefined}
+            drawing={drawingOn ? { mode: drawMode, corners: drawing.length, areaM2: drawingArea } : undefined}
             onDraw={(mode) => {
               drawMode = mode;
               drawingOn = true;
@@ -494,7 +591,24 @@
             onSelectVertex={(i) => (selectedVertex = i)}
             onInsertVertex={(id, after) => changeRing(id, (r) => insertVertex(r, after))}
             onRemoveVertex={(id, i) => changeRing(id, (r) => removeVertex(r, i))}
+            query={model.placeQuery}
+            searchState={model.placeSearch}
+            results={model.places}
+            {previewed}
+            onSearch={(q) => {
+              previewed = undefined;
+              act.searchPlaces(q);
+            }}
+            onPreview={(id) => (previewed = id)}
+            onImport={(id, mode) => {
+              previewed = undefined;
+              selectedPart = undefined;
+              act.addPlace(id, mode);
+            }}
           />
+          {#if !model.hasMap}
+            {@render buildNext()}
+          {/if}
         {:else if step === "exclusions"}
           <ExclusionEditor
             zones={model.exclusions}
@@ -578,15 +692,9 @@
             onQuery={(q) => (stationQuery = q)}
           />
         {:else}
-          {#if model.missing.length > 0 && model.build.state === "none"}
-            <Banner
-              tone="info"
-              title={{ key: "maps.editor.buildFirst.incompleteTitle" }}
-              body={{ key: `maps.editor.basics.needs.${model.missing[0]}` }}
-            />
-          {/if}
           <DraftStatus
             build={model.build}
+            buildBlocker={model.buildBlocker}
             entries={model.entries}
             {acknowledged}
             {shown}
@@ -633,6 +741,27 @@
     block-size: 100%;
   }
 
+  /* The phone's drawing bar, over the top of the map while the sheet is down. */
+  .draw-bar {
+    position: absolute;
+    inset-block-start: var(--wp-space-200);
+    inset-inline: var(--wp-space-200) calc(var(--wp-space-200) + 3.5rem);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: var(--wp-space-100);
+    padding: var(--wp-space-100) var(--wp-space-100) var(--wp-space-100) var(--wp-space-300);
+    border-radius: var(--wp-radius-md);
+    background: var(--wp-sys-surface-raised);
+    color: var(--wp-sys-text-primary);
+    box-shadow: var(--wp-elevation-2-shadow);
+  }
+
+  .draw-count {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
   .not-built {
     position: absolute;
     inset-block-start: var(--wp-space-300);
@@ -659,6 +788,11 @@
   .reason {
     max-inline-size: 16rem;
     text-align: end;
+  }
+
+  .next {
+    display: flex;
+    justify-content: flex-end;
   }
 
   .build-first {

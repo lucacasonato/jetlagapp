@@ -8,6 +8,8 @@ import type {
 } from "@jetlag/map";
 import type {
   BorderPartView,
+  BoundaryResult,
+  BoundarySearchState,
   BuildView,
   DraftSaveState,
   ExcludeReason,
@@ -56,11 +58,23 @@ export interface MapEditorViewModel {
   readonly scene: MapScene;
   readonly basemap: BasemapSource | null;
   readonly attribution: readonly MapAttributionEntry[];
+  /**
+   * The basemap is the hosted provider's world map (02 §2.2): there is no
+   * build yet, and the author finds the area on it.
+   */
+  readonly basemapFallback: boolean;
   /** A build's (or a version's) map is drawn: stations and lines are known. */
   readonly hasMap: boolean;
   readonly mapLoading: boolean;
 
+  /** The border step's place search. */
+  readonly placeQuery: string;
+  readonly placeSearch: BoundarySearchState;
+  readonly places: readonly BoundaryResult[];
+
   readonly build: BuildView;
+  /** Why "Build draft" is disabled: the first thing the draft lacks. */
+  readonly buildBlocker: MsgRef | undefined;
   readonly entries: readonly ValidationEntry[];
   readonly building: boolean;
   readonly publishState: PublishState;
@@ -82,6 +96,8 @@ export interface MapEditorViewActions {
   setTimeZone(zone: string): void;
 
   setBorder(parts: readonly BorderPartView[]): void;
+  searchPlaces(query: string): void;
+  addPlace(id: string, mode: "add" | "subtract"): void;
   setExclusions(zones: readonly ExclusionView[]): void;
 
   setMode(mode: TransitMode, on: boolean): void;

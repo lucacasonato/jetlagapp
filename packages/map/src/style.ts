@@ -14,6 +14,7 @@ import type {
 import { layers as basemapLayers } from "@protomaps/basemaps";
 import { themes } from "@jetlag/tokens";
 import { type MapLayerId, overlayLayers, SOURCES } from "./layers.ts";
+import { openMapTilesLayers } from "./openmaptiles.ts";
 import {
   basemapFlavor,
   type MapFonts,
@@ -32,6 +33,70 @@ export interface BasemapSource {
   readonly source?: PmSource | undefined;
   /** Highest zoom the archive has tiles for. */
   readonly maxZoom: number;
+  /**
+   * The tiles' schema. `protomaps` (the default): a PMTiles archive of the
+   * Protomaps basemap, our own. `openmaptiles`: `url` is the TileJSON of a
+   * hosted provider of OpenMapTiles vector tiles, such as OpenFreeMap
+   * (02 §2.2 "Basemap fallback").
+   */
+  readonly schema?: "protomaps" | "openmaptiles" | undefined;
+}
+
+/**
+ * The basemap of a hosted provider (`config.json` `basemapFallbackUrl`): a
+ * PMTiles archive of the Protomaps basemap when the URL ends in `.pmtiles`
+ * (a self-hosted planet), otherwise the TileJSON of OpenMapTiles tiles.
+ */
+export function hostedBasemap(url: string): BasemapSource {
+  const path = url.split(/[?#]/)[0] ?? url;
+  return path.endsWith(".pmtiles")
+    ? { url, maxZoom: 15, schema: "protomaps" }
+    : { url, maxZoom: 14, schema: "openmaptiles" };
+}
+
+/** A credit the map shows (the shape of a bundle's attribution entries). */
+export interface BasemapCredit {
+  readonly id: string;
+  readonly kind: "osm" | "basemap";
+  readonly text: string;
+  readonly url?: string | undefined;
+  readonly license?: string | undefined;
+}
+
+/**
+ * The credits of a hosted basemap (02 §2.7), by who serves it. The map always
+ * shows the OpenStreetMap entry, so that entry names the provider as well.
+ * Credits are data, as in a map bundle, and not translated.
+ */
+export function hostedCredits(url: string): BasemapCredit[] {
+  const host = URL.canParse(url) ? new URL(url).hostname : "";
+  const provider: BasemapCredit =
+    host === "openfreemap.org" || host.endsWith(".openfreemap.org")
+      ? {
+        id: "openfreemap",
+        kind: "basemap",
+        text: "OpenFreeMap © OpenMapTiles",
+        url: "https://openfreemap.org",
+      }
+      : hostedBasemap(url).schema === "protomaps"
+      ? {
+        id: "protomaps",
+        kind: "basemap",
+        text: "Protomaps",
+        url: "https://protomaps.com",
+      }
+      : { id: "basemap", kind: "basemap", text: host };
+  const short = provider.id === "openfreemap" ? "OpenFreeMap" : provider.text;
+  return [
+    {
+      id: "osm",
+      kind: "osm",
+      text: `© OpenStreetMap contributors · ${short}`,
+      url: "https://www.openstreetmap.org/copyright",
+      license: "ODbL-1.0",
+    },
+    provider,
+  ];
 }
 
 export interface StyleOptions {
@@ -133,6 +198,19 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
   };
   const base = options.basemap === null
     ? [background]
+    : options.basemap.schema === "openmaptiles"
+    ? openMapTilesLayers(
+      SOURCES.basemap,
+      basemapFlavor(options.theme, fonts),
+      {
+        lang: options.lang,
+        fonts: {
+          regular: fonts.stacks.regular,
+          medium: fonts.stacks.medium,
+          italic: [fonts.italic, mapFontFamily()],
+        },
+      },
+    )
     : basemapStyleLayers(options, fonts);
   const overlays = overlayLayers({
     palette,
@@ -169,7 +247,13 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
     [SOURCES.edStations]: geojson({ buffer: 16, tolerance: 0 }),
     [SOURCES.players]: geojson({ buffer: 16, tolerance: 0 }),
   };
-  if (options.basemap !== null) {
+  if (options.basemap?.schema === "openmaptiles") {
+    sources[SOURCES.basemap] = {
+      type: "vector",
+      url: options.basemap.url,
+      maxzoom: options.basemap.maxZoom,
+    };
+  } else if (options.basemap !== null) {
     sources[SOURCES.basemap] = {
       type: "vector",
       url: `pmtiles://${options.basemap.url}`,

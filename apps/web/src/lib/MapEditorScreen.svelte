@@ -11,9 +11,12 @@
   import type { MapEditorViewActions, MapEditorViewModel } from "../views/map-editor.ts";
   import { getAppContext } from "./context.ts";
   import {
+    boundaryResults,
+    buildBlocker,
     buildViewOf,
     draftGaps,
     duplicatesOf,
+    editorBasemap,
     editorScene,
     partsOfDoc,
     stationCountFor,
@@ -23,6 +26,7 @@
   } from "./controllers/map-draft.ts";
   import { MapEditorController, type MapEditorModel } from "./controllers/map-editor.ts";
   import { mapPath } from "./controllers/maps.ts";
+  import { DEFAULT_BASEMAP_FALLBACK_URL } from "../build/csp.ts";
   import { TRANSIT_MODES } from "@jetlag/map";
   import Screen from "./Screen.svelte";
 
@@ -44,7 +48,11 @@
     apiBase: app.apiBase,
     now: () => app.http.serverClock.now(),
     storage,
+    lang: app.locale,
   });
+  // The hosted basemap of a map with no build yet (`config.json`, 02 §2.2).
+  // svelte-ignore state_referenced_locally
+  const fallbackUrl = app.config.basemapFallbackUrl ?? DEFAULT_BASEMAP_FALLBACK_URL;
   let model = $state.raw<MapEditorModel>(controller.model);
 
   const zones = (() => {
@@ -73,6 +81,8 @@
     const data = model.map?.data;
     const stations = stationViews(data, doc);
     const modes = doc.transit?.modes ?? TRANSIT_MODES;
+    // Before a build, a hosted world map; after one, its own basemap.
+    const base = editorBasemap(model.map, fallbackUrl);
     return {
       title: model.title,
       description: model.description,
@@ -92,11 +102,16 @@
       stationCount: data === undefined ? undefined : stationCountFor(stations, modes),
       lineStations: new Map((data?.lines ?? []).map((l) => [l.id, l.stations])),
       scene: editorScene(model.map?.scene, doc.border?.bbox ?? model.map?.scene.bbox ?? WORLD_BBOX),
-      basemap: model.map?.basemap ?? null,
-      attribution: model.map?.attribution ?? [],
+      basemap: base.basemap,
+      attribution: base.attribution,
+      basemapFallback: base.fallback,
       hasMap: model.map !== undefined,
       mapLoading: model.mapLoading,
+      placeQuery: model.places.query,
+      placeSearch: model.places.state,
+      places: boundaryResults(model.places.results),
       build: buildViewOf(model.build),
+      buildBlocker: buildBlocker(draftGaps(doc)),
       entries: model.build?.state === "succeeded" ? model.build.entries : [],
       building: model.building,
       publishState: model.publish.state,
@@ -117,6 +132,8 @@
     setRegion: (r) => controller.setRegion(r),
     setTimeZone: (z) => controller.setTimeZone(z),
     setBorder: (parts) => controller.setBorder(parts),
+    searchPlaces: (query) => void controller.searchPlaces(query),
+    addPlace: (id, mode) => controller.addPlace(id, mode),
     setExclusions: (zs) => controller.setExclusions(zs),
     setMode: (mode, on) => controller.setMode(mode, on),
     setSystem: (id, on) => controller.setSystem(id, on),

@@ -9,6 +9,7 @@ import {
   circlePolygon,
   defaultVisible,
   hiderPrivate,
+  hostedBasemap,
   imageNames,
   layerGroups,
   layerMessageKey,
@@ -291,6 +292,56 @@ describe("style", () => {
     }
     expect(fonts.size).toBeGreaterThan(0);
     for (const f of fonts) expect(f.startsWith(mapFontFamily())).toBe(true);
+  });
+
+  describe("a hosted provider's basemap (02 §2.2)", () => {
+    test("a TileJSON URL is OpenMapTiles; a .pmtiles URL is our own schema", () => {
+      expect(hostedBasemap("https://tiles.openfreemap.org/planet")).toEqual({
+        url: "https://tiles.openfreemap.org/planet",
+        maxZoom: 14,
+        schema: "openmaptiles",
+      });
+      expect(hostedBasemap("https://maps.example.com/planet.pmtiles?v=2"))
+        .toMatchObject({ schema: "protomaps", maxZoom: 15 });
+    });
+
+    for (const theme of THEMES) {
+      test(`${theme}: OpenMapTiles layers in our flavour, valid, under the overlays`, () => {
+        const style = buildStyle({
+          theme,
+          basemap: hostedBasemap("https://tiles.openfreemap.org/planet"),
+          lang: "en",
+          visible: everything,
+        });
+        expect(validateStyleMin(style).map((e) => e.message)).toEqual([]);
+        // The TileJSON, read over HTTP, not through the pmtiles protocol.
+        expect(style.sources["basemap"]).toEqual({
+          type: "vector",
+          url: "https://tiles.openfreemap.org/planet",
+          maxzoom: 14,
+        });
+        const layers = style.layers.filter((l) =>
+          "source" in l && l.source === "basemap"
+        ) as { "source-layer"?: string }[];
+        const used = new Set(layers.map((l) => l["source-layer"]));
+        for (const name of ["water", "transportation", "boundary", "place"]) {
+          expect(used.has(name), name).toBe(true);
+        }
+        const ids = style.layers.map((l) => l.id);
+        expect(ids[0]).toBe("background");
+        const first = ids.indexOf(FIRST_OVERLAY_LAYER);
+        for (const layer of style.layers.slice(first)) {
+          expect("source" in layer ? layer.source : "x").not.toBe("basemap");
+        }
+        // The colours are the theme's basemap tokens.
+        const background = style.layers[0] as {
+          paint: { "background-color": string };
+        };
+        expect(background.paint["background-color"]).toBe(
+          mapPalette(theme).base.land,
+        );
+      });
+    }
   });
 });
 
