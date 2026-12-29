@@ -21,14 +21,30 @@
   import { plainBlocks } from "./rich.ts";
 
   interface Props {
-    scenario?: "mixed" | "empty" | "short" | "days";
+    scenario?: "mixed" | "empty" | "short" | "days" | "unread";
   }
 
   const { scenario = "mixed" }: Props = $props();
 
+  /** The feed with its "new messages" line early, so a screenful follows it. */
+  function storyUnread(): FeedItem[] {
+    const all = storyFeed();
+    const line = all.find((item) => item.type === "unread")!;
+    const rest = all.filter((item) => item !== line);
+    return [...rest.slice(0, 4), line, ...rest.slice(4)];
+  }
+
   // svelte-ignore state_referenced_locally
   let items = $state<FeedItem[]>(
-    scenario === "empty" ? [] : scenario === "short" ? storyFeed().slice(0, 4) : scenario === "days" ? storyDays() : storyFeed(),
+    scenario === "empty"
+      ? []
+      : scenario === "short"
+      ? storyFeed().slice(0, 4)
+      : scenario === "days"
+      ? storyDays()
+      : scenario === "unread"
+      ? storyUnread()
+      : storyFeed(),
   );
   let pages = $state(0);
   let loading = $state(false);

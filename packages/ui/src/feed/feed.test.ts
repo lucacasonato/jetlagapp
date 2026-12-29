@@ -9,6 +9,7 @@ import { percent } from "./upload.ts";
 import {
   atBottom,
   heightOf,
+  openingScroll,
   prependedCount,
   visibleWindow,
 } from "./virtual.ts";
@@ -230,6 +231,34 @@ test("virtual: prepended items and the bottom", () => {
   expect(heightOf(["a", "b", "c"], 2, new Map([["a", 5]]), 10)).toBe(15);
   expect(atBottom(900, 100, 1000)).toBe(true);
   expect(atBottom(500, 100, 1000)).toBe(false);
+});
+
+test("virtual: the new-messages line opens a quarter of the way down", () => {
+  // A long list with a lot after the line: the line is at a quarter.
+  expect(openingScroll({ top: 2000, scrollHeight: 3000, viewport: 800 })).toBe(
+    1800,
+  );
+  // Not enough above to put it a quarter down: the top of the list.
+  expect(openingScroll({ top: 100, scrollHeight: 3000, viewport: 800 })).toBe(
+    0,
+  );
+});
+
+test("virtual: what follows the line fits in the viewport, so the list opens at the bottom", () => {
+  // The line and one message after it, with a lot above.
+  expect(openingScroll({ top: 2900, scrollHeight: 3000, viewport: 800 })).toBe(
+    2200,
+  );
+  // Exactly the viewport's worth after the line.
+  expect(openingScroll({ top: 2200, scrollHeight: 3000, viewport: 800 })).toBe(
+    2200,
+  );
+  // A list shorter than the viewport does not scroll.
+  expect(openingScroll({ top: 100, scrollHeight: 500, viewport: 800 })).toBe(0);
+  // One pixel more than fits: the line goes to a quarter.
+  expect(openingScroll({ top: 2199, scrollHeight: 3000, viewport: 800 })).toBe(
+    1999,
+  );
 });
 
 const message = (

@@ -28,6 +28,7 @@ import type {
   AttachmentItem,
   ComposerVoice,
   FeedItem,
+  FeedPosition,
   MediaItem,
   RecordedVoice,
   RedactMark,
@@ -49,7 +50,6 @@ import {
   fileFailureOf,
   isMarkerRecord,
   isSoftBlock,
-  lastMessageOf,
   mediaOfChannel,
   messageIdOf,
   nameOrUnknown,
@@ -63,6 +63,7 @@ import {
   systemLinesOf,
   unreadByChannel,
 } from "./feed-model.ts";
+import { effectiveRead, readThrough, unreadAtVisit } from "./feed-read.ts";
 import type { GameController, GameReady } from "./game.ts";
 import type { MediaService } from "./media-service.ts";
 import { BUBBLE_WIDTH } from "./media-variants.ts";
@@ -171,10 +172,28 @@ export class FeedController {
   #failure: string | undefined;
   #restore: { n: number; channel: string; text: string } | undefined;
   #micDenied = false;
+  /** The Feed tab is the one on screen. */
+  #active = false;
+  /** Counts the times the viewer came to the Feed tab. */
+  #visit = 0;
   /** Where the unread line stays while the viewer is in a channel. */
   #anchor: { channel: string; first: string } | undefined;
-  /** Channels the viewer has come into: the line was decided for them. */
+  /**
+   * Channels the viewer has come into during this visit: the line was decided
+   * for them. A new visit decides again, from what is unread then.
+   */
   readonly #decided = new Set<string>();
+  /** What was read in a channel when the visit's line was decided. */
+  readonly #readAtVisit = new Map<string, number>();
+  /** Where the list opens in a channel, decided with the line. */
+  readonly #starts = new Map<string, FeedPosition>();
+  /** Where the viewer was in each channel when they last scrolled. */
+  readonly #positions = new Map<string, FeedPosition>();
+  /**
+   * The newest message of a channel this device has shown the viewer, until
+   * the server's marker catches up (it waits for a connection).
+   */
+  readonly #seen = new Map<string, { id: string; n: number }>();
   #lostAt: Temporal.Instant | undefined;
   #clockSyncedAt: Temporal.Instant | undefined;
   /** Media ids the log has said are ready. */
@@ -264,6 +283,28 @@ export class FeedController {
     return this.#channel;
   }
 
+  /**
+   * The Feed tab comes on screen or goes away. Each time it comes, the line of
+   * "new messages" is decided again, from the messages that are unread now:
+   * what an earlier visit showed has been read, and is not new again. Messages
+   * only count as read while the tab is on screen.
+   */
+  setActive(active: boolean): void {
+    if (active === this.#active) return;
+    this.#active = active;
+    this.#anchor = undefined;
+    this.#decided.clear();
+    if (active) this.#visit += 1;
+    if (!active) this.#sendMarks();
+    this.#recompute();
+  }
+
+  /** Where the viewer is in the list, for the next time it opens. */
+  rememberPosition(position: FeedPosition): void {
+    if (!this.#active) return;
+    this.#positions.set(this.#channel, position);
+  }
+
   draftOf(channel: string): string {
     return this.#drafts.get(channel) ?? "";
   }
@@ -273,22 +314,52 @@ export class FeedController {
     else this.#drafts.set(channel, text);
   }
 
-  /** The viewer reached the latest message of the channel. */
-  viewedLatest(): void {
+  /**
+   * The viewer has had the list scrolled so this item, and the ones above it,
+   * were on screen. The newest message among them is the read marker. Nothing
+   * is read while the tab is not on screen.
+   */
+  viewed(itemId: string): void {
+    if (!this.#active) return;
+    const game = this.#game();
+    if (game === undefined || this.#snapshot.kind !== "ready") return;
+    const channel = this.#channel;
+    const messages = game.state.feed.messages;
+    const through = readThrough(
+      this.#snapshot.items.map((i) => i.id),
+      itemId,
+      (id) => {
+        const m = messages[id];
+        return m === undefined || m.channel !== channel || m.deleted
+          ? undefined
+          : m.n;
+      },
+    );
+    if (through === undefined) return;
+    if ((this.#seen.get(channel)?.n ?? 0) < through.n) {
+      this.#seen.set(channel, through);
+    }
+    this.#sendMarks();
+  }
+
+  /** Sends the markers the server has not got yet, when there is a connection. */
+  #sendMarks(): void {
     const game = this.#game();
     if (game === undefined) return;
-    const channel = this.#channel;
-    const last = lastMessageOf(game.state, channel);
-    if (last === undefined) return;
-    if (last.n <= readMark(game.state, game.facts.viewer, channel)) return;
-    if ((this.#marked.get(channel) ?? 0) >= last.n) return;
     // Nobody waits for a marker: it is sent when there is a connection.
     if (this.#o.connectivity.state().kind === "offline") return;
-    this.#marked.set(channel, last.n);
-    void this.#o.game.submit({
-      type: "MarkChannelRead",
-      payload: { channel, upTo: last.id },
-    }).catch((error: unknown) => console.error(error));
+    for (const [channel, seen] of this.#seen) {
+      if (seen.n <= readMark(game.state, game.facts.viewer, channel)) {
+        this.#seen.delete(channel);
+        continue;
+      }
+      if ((this.#marked.get(channel) ?? 0) >= seen.n) continue;
+      this.#marked.set(channel, seen.n);
+      void this.#o.game.submit({
+        type: "MarkChannelRead",
+        payload: { channel, upTo: seen.id },
+      }).catch((error: unknown) => console.error(error));
+    }
   }
 
   // -- writing ---------------------------------------------------------------
@@ -1005,6 +1076,8 @@ export class FeedController {
 
   #connection(state: SyncState): void {
     const offline = state.kind === "offline";
+    // Markers that waited for a connection go now.
+    if (!offline) this.#sendMarks();
     if (offline && this.#lostAt === undefined) {
       this.#lostAt = this.#o.now();
     } else if (
@@ -1110,18 +1183,37 @@ export class FeedController {
     const specs = channelsOf(game.state, viewer, game.model.role);
     if (!specs.some((c) => c.id === this.#channel)) this.#channel = "everyone";
     const channel = this.#channel;
-    const unread = unreadByChannel(game.state, viewer);
+    const seen = new Map(
+      [...this.#seen].map(([id, mark]) => [id, mark.n] as const),
+    );
+    const unread = unreadByChannel(game.state, viewer, seen);
     const items = this.#o.game.items();
     const log = this.#chat(items);
     // The line goes where the viewer was when they came into the channel, and
     // stays there while they read. Messages that come while they are at the
     // bottom are not "new" to them, so the line is decided once, on arrival.
-    if (!this.#decided.has(channel)) {
+    // It is decided for each visit to the tab: a visit starts from what is
+    // unread then, so what the viewer has seen is not new again. With nothing
+    // unread the list opens where the viewer left it.
+    if (this.#active && !this.#decided.has(channel)) {
       this.#decided.add(channel);
       const found = unread.get(channel);
       this.#anchor = found === undefined
         ? undefined
         : { channel, first: found.first };
+      this.#readAtVisit.set(
+        channel,
+        effectiveRead(
+          readMark(game.state, viewer, channel),
+          this.#seen.get(channel),
+        ),
+      );
+      this.#starts.set(
+        channel,
+        found === undefined
+          ? this.#positions.get(channel) ?? { kind: "latest" }
+          : { kind: "latest" },
+      );
     } else if (this.#anchor !== undefined && this.#anchor.channel !== channel) {
       this.#anchor = undefined;
     }
@@ -1137,7 +1229,11 @@ export class FeedController {
       ) {
         const first = log.messages.find((m) =>
           m.channel === channel && m.author !== viewer && !m.deleted &&
-          Temporal.Instant.compare(m.at, from) > 0
+          Temporal.Instant.compare(m.at, from) > 0 &&
+          unreadAtVisit(
+            game.state.feed.messages[m.id]?.n,
+            this.#readAtVisit.get(channel),
+          )
         );
         if (first !== undefined) this.#anchor = { channel, first: first.id };
       }
@@ -1311,6 +1407,8 @@ export class FeedController {
           r.status === "courier"
         ).length,
       canShareLocation: !(hider && channel === "everyone"),
+      start: this.#starts.get(channel) ?? { kind: "latest" },
+      visit: this.#visit,
     };
     for (const listener of [...this.#listeners]) listener();
   }

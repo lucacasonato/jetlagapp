@@ -10,10 +10,17 @@
   });
 </script>
 
-<!-- Every kind of item. New messages while you are at the bottom keep you there; scrolled up they show a pill. Earlier pages load at the top. -->
+<!-- Every kind of item, opening at the bottom because the two new messages after the line fit on screen. New messages while you are at the bottom keep you there; scrolled up they show a pill. Earlier pages load at the top. -->
 <Story name="Interactive">
   {#snippet template()}
     <FeedDemo />
+  {/snippet}
+</Story>
+
+<!-- More than a screenful comes after the "new messages" line: the list opens with the line a quarter of the way down. When what follows fits on screen (Interactive), it opens at the bottom instead. -->
+<Story name="Long unread">
+  {#snippet template()}
+    <FeedDemo scenario="unread" />
   {/snippet}
 </Story>
 

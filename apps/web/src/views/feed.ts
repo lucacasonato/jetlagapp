@@ -3,6 +3,7 @@
 import type {
   AttachmentItem,
   FeedItem,
+  FeedPosition,
   MediaItem,
   ReplyPreview,
   SeekerQuestion,
@@ -71,6 +72,10 @@ export interface FeedViewState {
     | undefined;
   /** Whether the viewer may share a place in this channel. */
   readonly canShareLocation: boolean;
+  /** Where the list opens when no "new messages" line stands in it. */
+  readonly start: FeedPosition;
+  /** Counts the times the viewer came to the tab: the list opens anew. */
+  readonly visit: number;
 }
 
 /** One entry of the outbox screen, with its server error worded. */

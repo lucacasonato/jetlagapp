@@ -107,3 +107,24 @@ export function atBottom(
 ): boolean {
   return total - (scrollTop + viewport) <= STICK_DISTANCE;
 }
+
+/** Where the "new messages" line opens: this share of the list from the top. */
+export const UNREAD_LINE_SHARE = 0.25;
+
+/**
+ * The scroll position that opens the list on the "new messages" line. The
+ * line sits a quarter of the way down with the first unread message right
+ * below it. When everything from the line to the end fits in the viewport the
+ * list opens at the bottom instead, as the whole of it is in view.
+ */
+export function openingScroll(input: {
+  /** The top of the line's slot, from the top of the list. */
+  readonly top: number;
+  readonly scrollHeight: number;
+  readonly viewport: number;
+}): number {
+  const { top, scrollHeight, viewport } = input;
+  const last = Math.max(0, scrollHeight - viewport);
+  if (scrollHeight - top <= viewport) return last;
+  return Math.min(last, Math.max(0, top - viewport * UNREAD_LINE_SHARE));
+}

@@ -308,6 +308,17 @@ export interface FeedActions {
   readonly onJump?: ((id: string) => void) | undefined;
 }
 
+// -- where the list opens ----------------------------------------------------
+
+/**
+ * Where the viewer was in a channel when they looked away: the latest
+ * message, or the item at the top of the list and how far its top edge was
+ * below the top of the list (negative when it was partly above).
+ */
+export type FeedPosition =
+  | { readonly kind: "latest" }
+  | { readonly kind: "item"; readonly id: string; readonly offset: number };
+
 // -- composer ---------------------------------------------------------------
 
 /** The warning of a soft block, such as the Zipped Lip (01 card 59). */
