@@ -677,6 +677,11 @@ export function shownMessages(
   for (const record of edits.posts) {
     const id = messageIdOf(record.requestId);
     if (log.byId.has(id)) continue;
+    // Delivered, and its events came in: the message is the server's, and the
+    // log is where it lives. A log that lacks it has left it out of this
+    // device's history; it is not a send still on its way, to be put at the
+    // bottom.
+    if (record.status === "delivered" && record.confirmed === true) continue;
     const payload = obj(record.payload);
     const body = pendingBody(record);
     const channel = str(payload["channel"]);

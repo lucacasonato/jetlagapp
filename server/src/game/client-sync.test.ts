@@ -15,6 +15,7 @@ import {
   gameViewLoader,
   type HttpClient,
   intentPayload,
+  isApiProblem,
   LocalStore,
   memoryDurable,
   memoryTokenStore,
@@ -225,19 +226,29 @@ Deno.test("game sync on the real server: view, intents, rule violations, courier
   }
 
   /**
-   * The stream's items as the server's catch-up pages hold them, from the
-   * floor the viewer may read (a hider stream has one).
+   * The stream's items as the server holds them for this viewer: the public
+   * history below the floor (a hider stream has one) from `/view`, then the
+   * catch-up pages from the floor on.
    */
   const serverItems = async (d: Device, stream: string) => {
     const view = await d.http.api.games.view({ gameId });
-    const floor = (view.streams.find((s) => s.stream === stream)?.items[0]
-      ?.seq ?? 1) - 1;
-    return (await d.http.api.games.streamPage({
-      gameId,
-      stream,
-      from: floor,
-      limit: 1000,
-    })).items;
+    const held = view.streams.find((s) => s.stream === stream)?.items ?? [];
+    // The floor is the first place a page may start from: the history below
+    // it is only in the view.
+    for (const [at, first] of held.entries()) {
+      try {
+        const page = (await d.http.api.games.streamPage({
+          gameId,
+          stream,
+          from: first.seq - 1,
+          limit: 1000,
+        })).items;
+        return [...held.slice(0, at), ...page];
+      } catch (error) {
+        if (!isApiProblem(error, "stream.resync_required")) throw error;
+      }
+    }
+    return held;
   };
 
   // Ada (the host) acts. Cy watches. Whatever side the draw puts them on.

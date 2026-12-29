@@ -700,6 +700,25 @@ test("a confirmed message stays where it was", () => {
   expect(ids(build(log, [confirmed, b]))).toEqual(before);
 });
 
+test("a delivered message whose events came in, and that the list has left out, is not a send on its way", () => {
+  const a = post(1, "a", { createdAt: at(30) });
+  const b = post(2, "b", { createdAt: at(31) });
+  const history = [posted("msg_ana", ANA, at(40), text("later"))];
+  // The server has it, and this device has applied its events, yet the list
+  // does not hold it (the device's history starts after it): it does not come
+  // back at the bottom, out of its order.
+  const old = {
+    ...a,
+    status: "delivered" as const,
+    receivedAt: at(42),
+    confirmed: true,
+  };
+  expect(ids(build(history, [old, b]))).toEqual([
+    "msg_ana",
+    messageIdOf(b.requestId),
+  ]);
+});
+
 test("pending messages go after the lines and cards of the feed too", () => {
   const a = post(1, "a", { createdAt: at(30) });
   const list = build([], [a], {

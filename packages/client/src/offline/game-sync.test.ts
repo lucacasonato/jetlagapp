@@ -399,6 +399,21 @@ describe("privacy", () => {
     expect(sync.confirmed().lines).toEqual(["c"]);
   });
 
+  test("rebind to a stream that starts at a floor takes the public history below it from the view", async () => {
+    const r = await rig();
+    const sync = await r.open();
+    // The view of the new hider stream: the game's public history below its
+    // floor (seq 1 and 2), then what is above it.
+    r.pages.set("hider", [chat(1, "old"), chat(2, "older"), chat(5, "new")]);
+    await sync.rebind({ stream: "hider", seq: 4, view: "hider_team" });
+    expect(sync.items().map((i) => i.seq)).toEqual([1, 2, 5]);
+    expect(sync.confirmed().lines).toEqual(["old", "older", "new"]);
+    expect(sync.cursors()).toEqual([{ stream: "hider", seq: 5 }]);
+    // Live items after the floor go on from there.
+    await sync.apply({ stream: "hider", items: [chat(6, "live")] });
+    expect(sync.confirmed().lines).toEqual(["old", "older", "new", "live"]);
+  });
+
   test("leaving the game drops its cache but not the outbox", async () => {
     const r = await rig();
     const sync = await r.open();
