@@ -255,6 +255,35 @@ Deno.test("the latest extract is resolved from Geofabrik's redirect", async () =
   }
 });
 
+Deno.test("the latest extract follows Geofabrik's folder redirect first", async () => {
+  const fetchFn = fakeFetch(
+    {
+      [TEST_EXTRACT_URL]: new TextEncoder().encode("osm extract bytes"),
+      [TEST_LAND_URL]: new TextEncoder().encode("land polygons"),
+      [TEST_DEM_URL]: new TextEncoder().encode("dem tile"),
+    },
+    {
+      "https://geofabrik.test/europe/testland/testland-latest.osm.pbf":
+        "https://geofabrik.test/europe/testland/testland/testland-latest.osm.pbf",
+      "https://geofabrik.test/europe/testland/testland/testland-latest.osm.pbf":
+        "https://geofabrik.test/europe/testland/testland-261222.osm.pbf",
+    },
+  );
+  const deps = await makeDeps({ fetchFn });
+  try {
+    const { extractDate: _, ...latest } = TEST_INPUTS;
+    const summary = await runBuild(await testRequest(latest), deps, () => {});
+    assertEquals(summary.cached, false);
+    assertEquals(geofabrikCalls(fetchFn), [
+      "HEAD https://geofabrik.test/europe/testland/testland-latest.osm.pbf",
+      "HEAD https://geofabrik.test/europe/testland/testland/testland-latest.osm.pbf",
+      `GET ${TEST_EXTRACT_URL}`,
+    ]);
+  } finally {
+    await deps.cleanup();
+  }
+});
+
 async function failure(
   deps: TestDeps,
   inputs = TEST_INPUTS,

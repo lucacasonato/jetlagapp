@@ -54,33 +54,38 @@ export async function resolveExtract(
     };
   }
 
-  let response: Response;
-  try {
-    response = await fetchFn(`${dir}/${name}-latest.osm.pbf`, {
-      method: "HEAD",
-      redirect: "manual",
-    });
-  } catch (error) {
-    throw new BuildFailure("source.unavailable", { source: "osm" }, {
-      cause: error,
-    });
+  // Geofabrik moved some regions into folders (`europe/monaco-latest.osm.pbf`
+  // answers 301 to `europe/monaco/monaco-latest.osm.pbf`, which answers 307 to
+  // the dated file), so follow up to a few redirects by hand.
+  let current = `${dir}/${name}-latest.osm.pbf`;
+  let status = 0;
+  for (let hop = 0; hop < 5; hop++) {
+    let response: Response;
+    try {
+      response = await fetchFn(current, { method: "HEAD", redirect: "manual" });
+    } catch (error) {
+      throw new BuildFailure("source.unavailable", { source: "osm" }, {
+        cause: error,
+      });
+    }
+    await response.body?.cancel();
+    status = response.status;
+    const location = response.headers.get("location");
+    if (location === null) break;
+    const next = new URL(location, current).toString();
+    const dated = YYMMDD.exec(next);
+    if (dated) {
+      const fileName = next.split("/").at(-1)!;
+      return {
+        region: inputs.region,
+        date: dateFromYymmdd(dated[1]!, dated[2]!, dated[3]!),
+        url: next,
+        fileName,
+      };
+    }
+    current = next;
   }
-  await response.body?.cancel();
-  const location = response.headers.get("location");
-  const dated = location === null ? null : YYMMDD.exec(location);
-  if (dated) {
-    const fileName = location!.split("/").at(-1)!;
-    return {
-      region: inputs.region,
-      date: dateFromYymmdd(dated[1]!, dated[2]!, dated[3]!),
-      url: new URL(location!, `${dir}/`).toString(),
-      fileName,
-    };
-  }
-  throw new BuildFailure("source.unavailable", {
-    source: "osm",
-    status: response.status,
-  });
+  throw new BuildFailure("source.unavailable", { source: "osm", status });
 }
 
 /** Source of the basemap extract: a URL for `pmtiles extract`, or a local path. */
