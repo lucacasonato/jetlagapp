@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { FakeClock } from "@jetlag/time";
 import { Logger } from "./log.ts";
+import { contract, listRoutes } from "@jetlag/api";
 import { createApp } from "./server.ts";
 
 const WEB = "https://app.example.test";
@@ -105,5 +106,78 @@ Deno.test("every response says nosniff, problems and health checks included", as
     const res = await app().handler(request("GET", path));
     await res.body?.cancel();
     assertEquals(res.headers.get("x-content-type-options"), "nosniff", path);
+  }
+});
+
+const NATIVE = ["https://localhost", "capacitor://localhost"];
+
+function preflight(path: string, origin: string, method = "POST") {
+  return app().handler(
+    request("OPTIONS", path, {
+      origin,
+      "access-control-request-method": method,
+      "access-control-request-headers":
+        "authorization, content-type, content-encoding, idempotency-key",
+    }),
+  );
+}
+
+Deno.test("cors: the location uplink answers a preflight from both native shells", async () => {
+  for (const origin of NATIVE) {
+    const res = await preflight("/v1/games/rom_abc/locations", origin);
+    assertEquals(res.status, 204, origin);
+    assertEquals(res.headers.get("access-control-allow-origin"), origin);
+    assertEquals(res.headers.get("access-control-allow-credentials"), null);
+    assertEquals(
+      res.headers.get("access-control-allow-methods")?.includes("POST"),
+      true,
+    );
+    const allowed = res.headers.get("access-control-allow-headers") ?? "";
+    for (const name of ["authorization", "content-type", "content-encoding"]) {
+      assertEquals(allowed.includes(name), true, `${origin} ${name}`);
+    }
+  }
+});
+
+Deno.test("cors: every registered /v1 route answers a preflight, /admin routes none", async () => {
+  const routes = listRoutes(contract);
+  assertEquals(routes.length > 50, true);
+  for (const route of routes) {
+    const path = route.httpPath.replace(/\{[^}]+\}/g, "x1");
+    for (const origin of [WEB, ...NATIVE]) {
+      const res = await preflight(path, origin, route.method);
+      await res.body?.cancel();
+      const label = `${route.method} ${route.httpPath} from ${origin}`;
+      // Operator routes (`/admin`) are for tools, not browsers: no CORS.
+      if (!route.httpPath.startsWith("/v1/")) {
+        assertEquals(
+          res.headers.get("access-control-allow-origin"),
+          null,
+          label,
+        );
+        continue;
+      }
+      assertEquals(res.status, 204, label);
+      assertEquals(
+        res.headers.get("access-control-allow-origin"),
+        origin,
+        label,
+      );
+      assertEquals(
+        res.headers.get("access-control-allow-methods")?.includes(
+          route.method,
+        ),
+        true,
+        label,
+      );
+    }
+  }
+});
+
+Deno.test("cors: a preflight is never a 405, even for a path no route has", async () => {
+  for (const path of ["/v1/nope", "/v1/games/x1/locations"]) {
+    const res = await preflight(path, "https://localhost");
+    await res.body?.cancel();
+    assertEquals(res.status, 204, path);
   }
 });

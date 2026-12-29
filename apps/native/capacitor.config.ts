@@ -52,6 +52,10 @@ const config: CapacitorConfig = {
   appName: "Jet Lag",
   // The web app's build (`scripts/build-web.sh`). `JETLAG_NATIVE_WEB=check`
   // embeds the check pages in `placeholder/` instead (`dist/`).
+  // Capacitor's bridge logs every plugin call and result to the web view
+  // console in debug builds, and so to the device log. The location plugin's
+  // fixes would be in it, so the bridge logs nothing, in any build.
+  loggingBehavior: "none",
   webDir: process.env["JETLAG_NATIVE_WEB"] === "check"
     ? "dist"
     : "../web/build",
