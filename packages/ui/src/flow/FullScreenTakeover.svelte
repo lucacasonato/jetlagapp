@@ -16,7 +16,7 @@
   focus without a ring: it is not a control.
 -->
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { type Snippet, untrack } from "svelte";
   import Button from "../actions/Button.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import { getAnnouncer } from "../a11y/announcer.ts";
@@ -26,6 +26,7 @@
   import Text from "../foundations/Text.svelte";
   import { type ActionSpec, buttonVariant } from "../internal/actions.ts";
   import type { TextContent } from "../msg.ts";
+  import { getFullScreenOverlays } from "../nav/full-screen.ts";
   import Overlay from "../overlays/Overlay.svelte";
   import { TAKEOVER_ICONS, type TakeoverKind } from "./flow.ts";
 
@@ -54,6 +55,18 @@
   }: Props = $props();
 
   const theme = getThemeContext();
+
+  // The navigation gives way while it is open.
+  const fullScreen = getFullScreenOverlays();
+  // Before the layer mounts and takes focus: what was open under it closes
+  // first, so nothing gives focus back to the page behind the takeover.
+  $effect.pre(() => {
+    if (open) untrack(() => fullScreen?.dismissTransients());
+  });
+  $effect(() => {
+    if (fullScreen === undefined || !open) return;
+    return fullScreen.register();
+  });
   const announcer = getAnnouncer();
   const ids = $props.id();
   const titleId = `${ids}-title`;
@@ -79,7 +92,7 @@
   }
 </script>
 
-<Overlay {open} modal onEscape={dismiss}>
+<Overlay {open} modal tier="takeover" transient={false} onEscape={dismiss}>
   {#snippet content(state)}
     <div
       class="takeover"

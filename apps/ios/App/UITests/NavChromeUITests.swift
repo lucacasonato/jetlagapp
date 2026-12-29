@@ -51,20 +51,57 @@ final class NavChromeUITests: XCTestCase {
     func testInsetFollowsTheBar() {
         let bar = app.tabBars["nav.tabBar"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let inset = page("inset: ")
         let shown = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'inset: ' AND NOT label CONTAINS ' 0px'")).firstMatch
         XCTAssertTrue(shown.waitForExistence(timeout: 5))
+        let withBar = shown.label
 
         button("Toggle tab bar").tap()
         expectLine("last: tab bar hidden")
-        expectLine("inset: 0.0px")
+        // The home indicator stays: with no bar the page pads for it alone.
+        expectation(for: NSPredicate(format: "label != %@", withBar), evaluatedWith: inset)
+        waitForExpectations(timeout: 5)
         let gone = NSPredicate(format: "exists == false OR isHittable == false")
         expectation(for: gone, evaluatedWith: bar)
         waitForExpectations(timeout: 5)
 
         button("Toggle tab bar").tap()
         expectLine("last: tab bar shown")
-        XCTAssertTrue(shown.waitForExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "label == %@", withBar), evaluatedWith: inset)
+        waitForExpectations(timeout: 5)
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
+    }
+
+    /// A full-screen overlay (the pause) sits in front of the tab bar: the bar
+    /// is hidden while it shows, the page pads its bottom action for the home
+    /// indicator and not for a bar that is gone, and the bar returns when it
+    /// closes.
+    func testTabBarIsHiddenWhilePauseOverlayShows() {
+        let bar = app.tabBars["nav.tabBar"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 10))
+        let inset = page("inset: ")
+        let shown = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'inset: ' AND NOT label CONTAINS ' 0px'")).firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 5))
+        let withBar = shown.label
+
+        button("Pause overlay").tap()
+        expectLine("last: pause overlay open")
+        let resume = button("Request resume")
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        let gone = NSPredicate(format: "exists == false OR isHittable == false")
+        expectation(for: gone, evaluatedWith: bar)
+        waitForExpectations(timeout: 5)
+        // The overlay's bottom padding is this inset: the home indicator alone.
+        expectation(for: NSPredicate(format: "label != %@", withBar), evaluatedWith: inset)
+        waitForExpectations(timeout: 5)
+
+        resume.tap()
+        expectLine("last: pause overlay closed")
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: bar)
+        waitForExpectations(timeout: 5)
+        expectation(for: NSPredicate(format: "label == %@", withBar), evaluatedWith: inset)
+        waitForExpectations(timeout: 5)
     }
 
     func testAlertReturnsTheChosenAction() {

@@ -83,6 +83,63 @@ test.describe("PauseControl", () => {
   });
 });
 
+test.describe("PauseOverlay over the navigation", () => {
+  test("the tab bar is hidden while the pause is open and back when it is put away", async ({ page }) => {
+    await open(page, "pause-pauseoverlay--over-tab-bar");
+    const pause = page.getByRole("dialog", { name: "Game paused" });
+    await expect(pause).toBeVisible();
+    const bar = page.locator("nav.bar");
+    await expect(bar).toBeHidden();
+    await pause.getByRole("button", { name: "Open chat" }).click();
+    await expect(pause).toHaveCount(0);
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: /^Map/ })).toBeVisible();
+  });
+
+  test("the sidebar is hidden while the pause is open and back when it is put away", async ({ page }) => {
+    await open(page, "pause-pauseoverlay--over-sidebar");
+    const pause = page.getByRole("dialog", { name: "Game paused" });
+    await expect(pause).toBeVisible();
+    const side = page.locator("nav.side");
+    await expect(side).toBeHidden();
+    await pause.getByRole("button", { name: "Open chat" }).click();
+    await expect(pause).toHaveCount(0);
+    await expect(side).toBeVisible();
+  });
+});
+
+test.describe("PauseOverlay over what is open", () => {
+  for (const layer of ["menu", "popover", "sheet"] as const) {
+    test(`a pause that starts while a ${layer} is open closes it and sits above it`, async ({ page }) => {
+      await open(page, `pause-pauseoverlay--over-${layer}`);
+      await expect(page.locator("[data-wp-layer]")).toHaveCount(1);
+      await expect(page.locator("[data-tier=takeover]")).toHaveCount(0);
+
+      // The server's word arrives. A script click: a real press would close
+      // the layer on its own, as a press outside it.
+      await page.getByTestId("pause-arrives").getByRole("button").evaluate(
+        (button) => (button as HTMLButtonElement).click(),
+      );
+
+      const pause = page.getByRole("dialog", { name: "Game paused" });
+      await expect(pause).toBeVisible();
+      // Only the pause is left, and it is the topmost thing on the screen.
+      await expect(page.locator("[data-wp-layer]")).toHaveCount(1);
+      await expect(page.locator("[data-wp-layer][data-tier=takeover]"))
+        .toHaveCount(1);
+      const topmost = await pause.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        return hit !== null && element.contains(hit);
+      });
+      expect(topmost).toBe(true);
+    });
+  }
+});
+
 test.describe("DayStartTakeover", () => {
   test("says which day started, and Play closes it", async ({ page }) => {
     await open(page, "pause-daystarttakeover--open");

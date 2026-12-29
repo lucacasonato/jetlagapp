@@ -4,6 +4,8 @@
   import { storyNames, storyPause } from "../storydata-cards.ts";
   import ClockStage from "../time/ClockStage.svelte";
   import PauseDemo from "./PauseDemo.svelte";
+  import PauseOverLayerDemo from "./PauseOverLayerDemo.svelte";
+  import PauseShellDemo from "./PauseShellDemo.svelte";
   import PauseOverlay from "./PauseOverlay.svelte";
 
   const { Story } = defineMeta({
@@ -48,6 +50,49 @@
         onRequestResume={() => {}}
         onOpenChat={() => {}}
       />
+    </ClockStage>
+  {/snippet}
+</Story>
+
+<!-- Over the shell: the tab bar is out of the picture while the pause is open, and back when it is put away. -->
+<Story name="OverTabBar">
+  {#snippet template()}
+    <ClockStage start={storyPause().now} scrub={false}>
+      <PauseShellDemo windowClass="compact" />
+    </ClockStage>
+  {/snippet}
+</Story>
+
+<!-- The same on a wide window, with the sidebar. -->
+<Story name="OverSidebar">
+  {#snippet template()}
+    <ClockStage start={storyPause().now} scrub={false}>
+      <PauseShellDemo windowClass="expanded" />
+    </ClockStage>
+  {/snippet}
+</Story>
+
+<!-- A pause that starts while a menu is open: the menu closes and the pause is above it. -->
+<Story name="OverMenu">
+  {#snippet template()}
+    <ClockStage start={storyPause().now} scrub={false}>
+      <PauseOverLayerDemo layer="menu" />
+    </ClockStage>
+  {/snippet}
+</Story>
+
+<Story name="OverPopover">
+  {#snippet template()}
+    <ClockStage start={storyPause().now} scrub={false}>
+      <PauseOverLayerDemo layer="popover" />
+    </ClockStage>
+  {/snippet}
+</Story>
+
+<Story name="OverSheet">
+  {#snippet template()}
+    <ClockStage start={storyPause().now} scrub={false}>
+      <PauseOverLayerDemo layer="sheet" />
     </ClockStage>
   {/snippet}
 </Story>

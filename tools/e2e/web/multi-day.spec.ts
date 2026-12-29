@@ -228,6 +228,10 @@ test.describe("pause and resume", () => {
     await expect(paused(seeker)).toBeVisible(WAIT);
     await expect(paused(hider).getByText("Waiting", { exact: true }))
       .toHaveCount(3);
+    // The pause is full screen: the tab bar or the sidebar is out of the way.
+    for (const page of [hider, seeker]) {
+      await expect(page.locator("nav.bar, nav.side")).toBeHidden();
+    }
 
     // The seeker says they are in position: the hider's list follows.
     await paused(seeker).getByRole("button", { name: /request resume/i })
@@ -240,6 +244,7 @@ test.describe("pause and resume", () => {
     // Put away, the pause is a quiet "Paused" in the strip, not a claim about
     // what clears it.
     await paused(hider).getByRole("button", { name: /open chat/i }).click();
+    await expect(hider.locator("nav.bar, nav.side")).toBeVisible();
     const strip = hider.locator("li[data-kind=freeze]");
     await expect(strip).toContainText(/paused/i);
     await expect(strip).not.toContainText(/cleared/i);
