@@ -49,6 +49,7 @@
   import Text from "../foundations/Text.svelte";
   import { getMessagesContext } from "../context/messages.ts";
   import { reducedMotion } from "../internal/motion.ts";
+  import { getFullScreenOverlays } from "../nav/full-screen.ts";
   import Overlay from "../overlays/Overlay.svelte";
   import {
     AT_REST,
@@ -109,6 +110,12 @@
   }: Props = $props();
 
   const theme = getThemeContext();
+  // The navigation gives way while it is open.
+  const fullScreen = getFullScreenOverlays();
+  $effect(() => {
+    if (fullScreen === undefined || !open) return;
+    return fullScreen.register();
+  });
   const messages = getMessagesContext();
   const haptics = useHaptics();
 
@@ -533,7 +540,7 @@
   );
 </script>
 
-<Overlay {open} modal onEscape={close}>
+<Overlay {open} modal transient={false} onEscape={close}>
   {#snippet content(state)}
     <!-- Arrow and zoom keys are a shortcut for the buttons below. -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

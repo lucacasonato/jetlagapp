@@ -101,6 +101,13 @@ the last run stays. Tab labels are message keys that must exist in
 Symbols in `NavIcons`) or SF Symbol names. The standalone bar stays at the
 bottom on iPad.
 
+A full-screen overlay (the pause, the rest, the end of a game, the photo viewer)
+sits in front of the bar: the page counts the open ones (`FullScreenOverlays`)
+and calls `setTabBarHidden` while the count is above 0. The bar slides away and
+the inset becomes the home indicator alone, which is also the inset of a screen
+with no tabs. The page sends nothing in a shell without `nav.v1`, which keeps
+its bar. Android draws the bar in the page, which hides it itself.
+
 Alerts, action sheets, menus, the date and time picker and the share sheet are
 `NativeDialogs`. A menu opens from the `anchor` rectangle (CSS pixels) through an
 invisible `UIButton`.
@@ -108,7 +115,7 @@ invisible `UIButton`.
 UI test: build with the check page, then run the tests.
 
 ```sh
-JETLAG_NAV_CHECK=1 pnpm native:build:ios
+JETLAG_NATIVE_WEB=check JETLAG_NAV_CHECK=1 pnpm native:build:ios
 cd apps/ios/App && xcodebuild test -project App.xcodeproj -scheme AppUITests \
   -destination 'id=<simulator udid>' -derivedDataPath ../build -parallel-testing-enabled NO \
   CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual

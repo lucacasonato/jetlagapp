@@ -411,6 +411,11 @@ export {
 } from "./nav/ghosts.ts";
 export { nativeStack, setNativeStack } from "./nav/native-stack.ts";
 export {
+  FullScreenOverlays,
+  getFullScreenOverlays,
+  setFullScreenOverlays,
+} from "./nav/full-screen.ts";
+export {
   backCancel,
   backCommit,
   type BackEdge,

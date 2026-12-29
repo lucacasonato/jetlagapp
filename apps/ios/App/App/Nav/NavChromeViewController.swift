@@ -156,8 +156,13 @@ final class NavChromeViewController: UIViewController, UITabBarDelegate {
     // MARK: Insets
 
     /// The space the bar takes at the bottom: its height plus the home indicator.
+    /// With no bar showing (a full-screen overlay hid it, or the screen has no
+    /// tabs) it is the home indicator alone, so an action pinned to the bottom
+    /// of the page sits above the indicator and not above a bar that is gone.
     private var barInset: CGFloat {
-        guard !barHidden, !tabBar.isHidden, !(tabBar.items?.isEmpty ?? true) else { return 0 }
+        guard !barHidden, !tabBar.isHidden, !(tabBar.items?.isEmpty ?? true) else {
+            return view.safeAreaInsets.bottom
+        }
         // Layout, not the slide transform used while showing and hiding.
         return max(0, view.bounds.height - (tabBar.center.y - tabBar.bounds.height / 2))
     }
