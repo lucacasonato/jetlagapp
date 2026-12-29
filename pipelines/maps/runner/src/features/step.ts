@@ -30,7 +30,8 @@ import {
   writeSeq,
 } from "./seq.ts";
 import { loadSignals } from "./signals.ts";
-import type { FeatureTools } from "./tools.ts";
+import { clipTargetOf, type FeatureTools } from "./tools.ts";
+import { clipAreaOf } from "../area.ts";
 import type { ObjectStore } from "../store.ts";
 
 /** Geometry of layer files is simplified to 1 m (`LAYER_FILE_REQUIREMENTS`). */
@@ -183,6 +184,10 @@ export async function runFeatureStep(
 ): Promise<FeatureStepResult> {
   const { inputs, source, work, store, tools, progress } = args;
   const bbox = inputs.border.bbox;
+  // Layers are cut to the drawn border; the unclipped reads below stay boxes.
+  const area = clipAreaOf(inputs);
+  const borderTarget = clipTargetOf(area, area.border);
+  const featureTarget = clipTargetOf(area, area.featureArea);
   const signals = await loadSignals(store, inputs.signals, inputs.region);
   const layers: LayerOutput[] = [];
 
@@ -204,6 +209,7 @@ export async function runFeatureStep(
   const { categories: built, orphans } = buildCurated({
     features: osm,
     bbox,
+    area,
     config: inputs.categories,
     signals,
     ...(inputs.curation === undefined
@@ -240,7 +246,7 @@ export async function runFeatureStep(
         },
       })),
     );
-    await tools.clip(input, clipped, bbox, "line", SIMPLIFY_M);
+    await tools.clip(input, clipped, featureTarget, "line", SIMPLIFY_M);
     const features = [];
     for await (const { geometry, properties } of readSeq(clipped)) {
       const coordinates = toQuantizedMultiLine(geometry);
@@ -279,7 +285,7 @@ export async function runFeatureStep(
     { tags: ADMIN_TAGS, polygonsOnly: true },
   );
   const adminClipped = `${work}/admin.clipped.geojsonseq`;
-  await tools.clip(adminSeq, adminClipped, bbox, "polygon", SIMPLIFY_M);
+  await tools.clip(adminSeq, adminClipped, borderTarget, "polygon", SIMPLIFY_M);
   const polygons = await readAdmin(adminClipped);
   // The same boundaries a little beyond the border: the edge of the border is
   // only a division border where a division really ends there.
@@ -316,7 +322,7 @@ export async function runFeatureStep(
     const clipped = `${work}/custom.clipped.geojsonseq`;
     const padded = `${work}/custom.padded.geojsonseq`;
     await writeSeq(input, customIn);
-    await tools.clip(input, clipped, bbox, "polygon", SIMPLIFY_M);
+    await tools.clip(input, clipped, borderTarget, "polygon", SIMPLIFY_M);
     custom = await readCustom(clipped);
     await tools.clip(input, padded, pad(bbox), "polygon", SIMPLIFY_M);
     paddedCustom = await readCustom(padded);

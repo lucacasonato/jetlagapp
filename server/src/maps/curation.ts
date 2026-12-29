@@ -9,6 +9,7 @@
 // to the author are review items of the same kind: they take accept, reject
 // and restore, and nothing else.
 import type { DatabaseSync } from "node:sqlite";
+import { ClipArea, type ClipShape } from "@jetlag/geo";
 import { e6ToDeg, POINT_CATEGORY_KEYS, sha256Hex } from "@jetlag/geo/format";
 import {
   AREA_CATEGORY_KEYS,
@@ -107,7 +108,11 @@ interface Loaded {
   matchesDraft: boolean;
   file: CandidatesFile;
   inputs: {
-    border?: { bbox?: number[] };
+    border?: {
+      bbox?: number[];
+      /** The shapes the author drew; absent in builds from before the editor kept them. */
+      shapes?: ClipShape[];
+    };
     transit?: { overrides?: Record<string, unknown[]> };
   };
   /** Station by id, anchor and member ref. */
@@ -1625,13 +1630,27 @@ class Run {
         return;
       }
       case "station.remove_near_border": {
-        const bbox = this.loaded!.inputs.border?.bbox;
+        const border = this.loaded!.inputs.border;
+        const bbox = border?.bbox;
         if (bbox === undefined) throw new MapError("map.build_not_ready");
+        // The drawn border when the build has one, else its box.
+        const area = border?.shapes?.length
+          ? new ClipArea({
+            bbox: bbox as [number, number, number, number],
+            shapes: border.shapes,
+          })
+          : undefined;
         this.#removeStations(
           action,
           index,
           (s) =>
-            distanceToBorderM(e6ToDeg(s.lonE6), e6ToDeg(s.latE6), bbox) <=
+            (area?.drawn
+              ? area.distanceToEdgeM(
+                e6ToDeg(s.lonE6),
+                e6ToDeg(s.latE6),
+                action.maxDistanceM,
+              )
+              : distanceToBorderM(e6ToDeg(s.lonE6), e6ToDeg(s.latE6), bbox)) <=
               action.maxDistanceM,
         );
         return;
@@ -1733,8 +1752,8 @@ class Run {
 }
 
 /**
- * Metres from a point to the border line, inside or outside.
- * TODO(MAP-04a): the border is a polygon with exclusion zones; the draft only has its bounding box so far.
+ * Metres from a point to the border line, inside or outside, for a build that
+ * has no drawn border (its border is the bounding box).
  */
 export function distanceToBorderM(
   lon: number,

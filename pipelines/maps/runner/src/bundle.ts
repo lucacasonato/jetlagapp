@@ -26,7 +26,9 @@ import {
   type SourceSnapshot,
   TRANSIT_MODES,
 } from "@jetlag/geo/format";
+import type { ClipPolygon } from "@jetlag/geo";
 import type { BuildInputs, SignalSources } from "@jetlag/maps-protocol";
+import { clipAreaOf } from "./area.ts";
 import type { BundleFeatures } from "./features/output.ts";
 import { bboxAreaKm2 } from "./sources.ts";
 import { GEO_ALGO_VERSION, PIPELINE_VERSION } from "./config.ts";
@@ -51,6 +53,44 @@ const EMPTY_FEATURES = {
   tz: [],
   provenance: [],
 };
+
+/**
+ * Polygons as the bundle keeps them: open rings on the 1e-6 degree grid,
+ * outer ring first. Rings that collapse on the grid are dropped.
+ */
+export function packPolygons(
+  polygons: readonly ClipPolygon[],
+): { rings: number[][] }[] {
+  const out: { rings: number[][] }[] = [];
+  for (const polygon of polygons) {
+    const rings: number[][] = [];
+    polygon.forEach((ring, i) => {
+      const points: [number, number][] = [];
+      for (const [lon, lat] of ring.slice(0, -1)) {
+        const p: [number, number] = [degToE6(lon), degToE6(lat)];
+        const last = points.at(-1);
+        if (last === undefined || last[0] !== p[0] || last[1] !== p[1]) {
+          points.push(p);
+        }
+      }
+      const first = points[0];
+      const last = points.at(-1);
+      if (
+        points.length > 1 && first![0] === last![0] && first![1] === last![1]
+      ) {
+        points.pop();
+      }
+      if (points.length < 3) {
+        // A hole that collapsed is gone; so is a polygon with no outer ring.
+        if (i === 0) rings.length = 0;
+        return;
+      }
+      if (i === 0 || rings.length > 0) rings.push(packCoords(points));
+    });
+    if (rings.length > 0) out.push({ rings });
+  }
+  return out;
+}
 
 /** Strings of the bundle, each stored once (02 §2.5). */
 class StringTable {
@@ -146,6 +186,7 @@ export const EMPTY_LAYER: TransitLayer = {
   reviewQueue: [],
   orphans: [],
   unnamed: 0,
+  dropped: { outside: 0, excluded: [] },
 };
 
 /**
@@ -224,13 +265,38 @@ export function makeBundle(
     number,
     number,
   ];
-  const areaM2 = Math.round(bboxAreaKm2(inputs.border.bbox) * 1_000_000);
+  // The border the author drew, with its cut-outs; the box when none is stored.
+  const area = clipAreaOf(inputs);
+  const areaM2 = area.drawn
+    ? Math.round(area.areaM2)
+    : Math.round(bboxAreaKm2(inputs.border.bbox) * 1_000_000);
+  const border = area.drawn ? packPolygons(area.border) : [{
+    rings: [packCoords([
+      [minLon, minLat],
+      [maxLon, minLat],
+      [maxLon, maxLat],
+      [minLon, maxLat],
+    ])],
+  }];
+  const zoneIds = new Set<string>();
+  const exclusions = area.exclusions.flatMap((zone) => {
+    const polygons = packPolygons(zone.polygons);
+    if (polygons.length === 0 || zoneIds.has(zone.id)) return [];
+    zoneIds.add(zone.id);
+    const label = inputs.exclusions?.find((z) => z.id === zone.id)?.label;
+    // The zones have no time window in the inputs, so each one is always on.
+    return [{
+      id: zone.id,
+      name: label === undefined ? -1 : strings.add(label),
+      polygons,
+    }];
+  });
   const featureCounts = {
     ...Object.fromEntries(CATEGORY_KEYS.map((key) => [key, 0])),
     ...features?.featureCounts,
     ...physical?.featureCounts,
     // The metro line layer has a feature per line of a metro mode.
-    metro_line: metroLineIds(layer.network, inputs.border.bbox).length,
+    metro_line: metroLineIds(layer.network, area).length,
   } as Record<CategoryKey, number>;
 
   const body: BundleBody = {
@@ -242,18 +308,8 @@ export function makeBundle(
     primaryTimeZone: inputs.primaryTimeZone,
     bbox: [minLon, minLat, maxLon, maxLat],
     strings: strings.list,
-    border: {
-      polygons: [{
-        rings: [packCoords([
-          [minLon, minLat],
-          [maxLon, minLat],
-          [maxLon, maxLat],
-          [minLon, maxLat],
-        ])],
-      }],
-      areaM2,
-    },
-    exclusions: [],
+    border: { polygons: border, areaM2 },
+    exclusions,
     divisions: features?.divisions ?? [1, 2, 3, 4].map((level) => ({
       level,
       applicable: false,
@@ -287,7 +343,7 @@ export function makeBundle(
       // Fixed to the data's date so the bundle's hash depends on the inputs only.
       publishedAt: snapshot.osmReplicationAt,
       changelog: "",
-      featuresInExclusionsCount: true,
+      featuresInExclusionsCount: area.featuresInExclusionsCount,
       anchorMode: "station",
     },
     attribution: [
@@ -321,7 +377,10 @@ export function makeBundle(
       transit: {
         reviewQueue: layer.reviewQueue.length,
         orphans: layer.orphans.length,
+        outsideBorder: layer.dropped.outside,
+        inExclusion: layer.dropped.excluded,
       },
+      borderInvalid: area.invalid,
     }),
   });
 }

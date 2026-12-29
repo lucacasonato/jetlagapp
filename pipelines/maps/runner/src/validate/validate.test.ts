@@ -511,16 +511,44 @@ Deno.test("registry: entries follow the order of the codes, and a check cannot r
 
 Deno.test("registry: the codes without a check are the ones the pipeline has no data for", () => {
   assertEquals(codesWithoutCheck(), [
-    "BORDER_INVALID",
     "PATTERN_ORDER_SUSPECT",
-    "STATION_OUTSIDE_BORDER",
     "STATION_NEAR_BORDER",
-    "STATION_IN_EXCLUSION",
     "ZONE_OVERLAPS_EXCLUSION",
     "SIZE_MISMATCH",
     "DENSE_CLUSTER",
   ]);
   assert(VALIDATION_REGISTRY.length > 0);
+});
+
+Deno.test("checks: stations the border or an exclusion zone took out, and a border that joins to nothing", () => {
+  const report = validateBuild({
+    bundle: body(),
+    snapshot,
+    facts: FULL,
+    transit: {
+      reviewQueue: 0,
+      orphans: 0,
+      outsideBorder: 2,
+      inExclusion: ["st_a", "st_b"],
+    },
+    borderInvalid: true,
+  }).validation;
+  const find = (code: string) => report.find((v) => v.code === code);
+  assertEquals(find("STATION_OUTSIDE_BORDER")!.params, { count: 2 });
+  assertEquals(find("STATION_OUTSIDE_BORDER")!.severity, "info");
+  assertEquals(find("STATION_IN_EXCLUSION")!.params, { count: 2 });
+  assertEquals(find("STATION_IN_EXCLUSION")!.featureRefs, ["st_a", "st_b"]);
+  assertEquals(find("BORDER_INVALID")!.severity, "error");
+  assertEquals(find("BORDER_INVALID")!.params, { reason: "empty" });
+  // Nothing dropped, a valid border: no entries.
+  const clean = codes(body()).map((v) => v.code);
+  for (
+    const code of [
+      "BORDER_INVALID",
+      "STATION_OUTSIDE_BORDER",
+      "STATION_IN_EXCLUSION",
+    ]
+  ) assert(!clean.includes(code as never));
 });
 
 Deno.test("a bundle with a report parses", () => {

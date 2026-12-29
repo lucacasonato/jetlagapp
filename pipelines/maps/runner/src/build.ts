@@ -56,6 +56,11 @@ import {
   readSources,
   type TransitLayer,
 } from "./transit/layer.ts";
+import { clipAreaOf } from "./area.ts";
+import { expandBbox } from "./physical/geometry.ts";
+
+/** The basemap extract covers the border's box plus this margin (02 §2.6). */
+const BASEMAP_BUFFER_M = 2_000;
 
 export interface BuildDeps {
   store: ObjectStore;
@@ -517,7 +522,7 @@ export async function runBuild(
         // The metro lines are the line geometry of the patterns.
         const metro = await writeMetroLayer(
           layer.network,
-          inputs.border.bbox,
+          clipAreaOf(inputs),
           work,
           tools.features,
         );
@@ -635,7 +640,9 @@ export async function runBuild(
       await tools.basemapExtract(
         basemapSource(config, inputs.basemapBuild),
         basemapPath,
-        inputs.border.bbox,
+        // The pack covers the box of the border plus a margin (02 §2.6), whatever
+        // the border's shape: the basemap is for display and for offline use.
+        expandBbox(inputs.border.bbox, BASEMAP_BUFFER_M),
         inputs.basemapMaxZoom,
       );
       const sha256 = await hashFile(basemapPath);

@@ -1,4 +1,5 @@
 import type { BBoxDeg, BuildInputs } from "@jetlag/maps-protocol";
+import { clipAreaOf } from "../area.ts";
 
 /** `[lon, lat]` in degrees. */
 export type LonLat = readonly [number, number];
@@ -39,15 +40,15 @@ export function rectangleRing(bbox: BBoxDeg): Ring {
 }
 
 /**
- * The region of a build. The inputs only carry a bounding box for now, so the
- * border is that rectangle and there are no exclusions.
- * TODO(MAP-03): read the border polygon and the exclusion zones from the inputs.
+ * The region of a build: the border the author drew with its cut-outs, and the
+ * exclusion zones. Without drawn shapes the border is the bounding box.
  */
 export function clipRegionOf(inputs: BuildInputs): ClipRegion {
+  const area = clipAreaOf(inputs);
   return {
-    border: [[rectangleRing(inputs.border.bbox)]],
-    exclusions: [],
-    featuresInExclusionsCount: true,
+    border: area.border,
+    exclusions: area.exclusions.flatMap((z) => z.polygons),
+    featuresInExclusionsCount: area.featuresInExclusionsCount,
     bbox: inputs.border.bbox,
   };
 }

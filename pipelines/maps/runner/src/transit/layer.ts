@@ -6,6 +6,7 @@ import type {
   TransitMode,
 } from "@jetlag/geo/format";
 import type { BuildInputs } from "@jetlag/maps-protocol";
+import { clipAreaOf } from "../area.ts";
 import { BuildFailure } from "../errors.ts";
 import type { LoadedFeed } from "./feeds.ts";
 import { GtfsError, readGtfs } from "./gtfs.ts";
@@ -19,6 +20,7 @@ import {
   type Orphan,
   type ReviewItem,
   type StationDraft,
+  type StationResult,
 } from "./stations.ts";
 import type { SourceData } from "./types.ts";
 
@@ -33,6 +35,8 @@ export interface TransitLayer {
   orphans: Orphan[];
   /** Groups of stops left out because none has a name. */
   unnamed: number;
+  /** Stations the drawn border and the exclusion zones took out (02 §1.4). */
+  dropped: StationResult["dropped"];
 }
 
 /** Progress codes of the layer step. Counts only, never places. */
@@ -108,9 +112,11 @@ export function deriveTransit(
   sources: readonly SourceData[],
 ): Omit<TransitLayer, "attribution" | "feeds"> {
   const overrides = inputs.transit.overrides;
+  const area = clipAreaOf(inputs);
   const merged = mergeStations(sources, overrides, {
     bbox: inputs.border.bbox,
     primaryTimeZone: inputs.primaryTimeZone,
+    place: (lon, lat) => area.stationPlace(lon, lat),
   });
   const network = buildNetwork(
     sources,
@@ -132,5 +138,6 @@ export function deriveTransit(
     reviewQueue: merged.reviewQueue,
     orphans: [...merged.orphans, ...network.orphans],
     unnamed: merged.unnamed,
+    dropped: merged.dropped,
   };
 }

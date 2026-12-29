@@ -3,6 +3,7 @@
 // duplicate clusters, outside corroboration and suggestions, and the status
 // that decides whether a candidate is in the game, in the review queue, or a
 // suggestion.
+import type { ClipArea } from "@jetlag/geo";
 import {
   degToE6,
   MAX_FEATURES_PER_CATEGORY,
@@ -27,7 +28,7 @@ import {
 } from "./categories.ts";
 import {
   areaIcon,
-  distanceToBboxM,
+  distanceToBorderM,
   type Geometry,
   geometryAreaHa,
   haversineM,
@@ -146,6 +147,8 @@ class Grid {
 export interface BuildInput {
   features: readonly OsmFeature[];
   bbox: BBoxDeg;
+  /** The drawn border and the exclusion zones; without it the border is `bbox`. */
+  area?: ClipArea;
   config: CategoryConfigs | undefined;
   signals: Signals;
   /** The author's decisions (02 §1.10), applied after the rules. */
@@ -251,7 +254,12 @@ export function buildCurated(
     // Border: outside objects do not exist, except as info within 100 m.
     const kept: Work[] = [];
     for (const w of works) {
-      const outside = distanceToBboxM(w.icon, input.bbox);
+      const outside = distanceToBorderM(
+        w.icon,
+        input.bbox,
+        input.area,
+        OUTSIDE_INFO_M,
+      );
       if (outside === 0) kept.push(w);
       else if (outside <= OUTSIDE_INFO_M) {
         w.c.status = "outside_border";
@@ -289,6 +297,7 @@ export function buildCurated(
 
   const orphans = applyDecisions(results, decisions, {
     bbox: input.bbox,
+    ...(input.area === undefined ? {} : { area: input.area }),
     ruleStatus: (key, c) =>
       statusOf(
         c.confidence,
@@ -563,7 +572,12 @@ function suggest(
     externalId: string | undefined,
     extra: Partial<BuiltCandidate> = {},
   ) => {
-    const outside = distanceToBboxM(pos, input.bbox);
+    const outside = distanceToBorderM(
+      pos,
+      input.bbox,
+      input.area,
+      OUTSIDE_INFO_M,
+    );
     if (outside > OUTSIDE_INFO_M) return;
     const c: BuiltCandidate = {
       id,
