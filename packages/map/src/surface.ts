@@ -1041,6 +1041,20 @@ export class MapSurface {
     };
   }
 
+  /**
+   * Calls `listener` with the camera on every frame the view changes (pan,
+   * zoom, rotate, animated or not), for what follows the view as it moves,
+   * such as a scale bar. Returns the way to stop.
+   */
+  watchView(listener: (camera: CameraState) => void): () => void {
+    const map = this.#map;
+    const changed = (): void => listener(this.camera());
+    map.on("move", changed);
+    return () => {
+      if (!this.#destroyed) map.off("move", changed);
+    };
+  }
+
   /** Moves the camera. A reduced-motion surface jumps. */
   moveTo(target: CameraTarget, animate = true): void {
     const duration = animate && !this.#options.reducedMotion && !softwareGl()

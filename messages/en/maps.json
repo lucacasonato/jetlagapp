@@ -113,6 +113,8 @@
   "maps.player.age.minutes": "{$age :jl:duration style=narrow smallestUnit=minute}",
   "maps.player.lastSeen": "Seen {$at :jl:datetime timeStyle=short}",
   "maps.zone.radius": "{$radius :jl:distance}",
+  "maps.scale.label": "{$length :jl:distance}",
+  "maps.scale.a11y": "Map scale: {$length :jl:distance display=long}",
   "maps.diagram.label.ifYes": "Hider here if yes",
   "maps.diagram.label.ifNo": "Hider here if no",
   "maps.diagram.label.ifCloser": "Hider here if closer",

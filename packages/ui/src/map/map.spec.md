@@ -1,4 +1,4 @@
-# Map components: MapView, MapSymbol, MapLegend, LayerToggle, MapControls, MapSummary, MapAttribution, question overlays, AnswerExplanationVisual
+# Map components: MapView, MapSymbol, MapLegend, LayerToggle, MapControls, MapSummary, MapAttribution, MapScaleBar, question overlays, AnswerExplanationVisual
 
 04 §5.7; 02 §4.5, §4.8, §7 (DS-10a, DS-10b). Status: `beta`. Message keys:
 `maps.*` (all `draft`, in `messages/en/maps.json`; layer names are looked up as
@@ -183,6 +183,19 @@ is no fix. All 48 px targets.
 with the age of the location, zones. `MapAttribution`: the OSM credit is always
 on the map, a button opens every credit with its licence; entries are bundle
 data.
+
+## MapScaleBar
+
+Every `MapView` draws a scale bar at the bottom start, above the credits (off
+with `scaleBar={false}`). The bar stands for the longest round step that fits 96
+px: 1, 2, 5 × 10ⁿ m and km, or ft and mi (½ mi, then 1, 2, 5 …) under imperial
+units. The label is written by the shared distance formatter, so it follows the
+game's units, and outside a game the viewer's. It is worked out from the zoom
+and the latitude of the centre and follows the view frame by frame while it
+moves (`MapSurface.watchView`). The bar is a picture: its visual is
+`aria-hidden` and the element is a `role="img"` named "Map scale: 200 meters",
+which changes with the zoom. It takes no presses and sits level with the
+credit's text, so the legend panel opens above it.
 
 ## Performance
 
