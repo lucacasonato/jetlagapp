@@ -248,7 +248,16 @@ const opened: BrowserContext[] = [];
  */
 export async function closeContexts(): Promise<void> {
   for (const context of opened.splice(0)) await context.close();
+  // Svelte's own errors (`https://svelte.dev/e/<code>`, such as a write to
+  // state inside a derived value) are bugs, even when the page carries on.
+  const errors = svelteErrors.splice(0);
+  if (errors.length > 0) {
+    throw new Error(`The page threw Svelte errors:\n${errors.join("\n")}`);
+  }
 }
+
+/** Svelte runtime errors the pages threw since the last `closeContexts`. */
+const svelteErrors: string[] = [];
 
 /**
  * Opens the game in a fresh context of the same browser, signed in as the
@@ -291,10 +300,12 @@ export async function openGame(
       console.log(`[page ${email.slice(0, 4)}] ${m.text()}`);
     }
   });
-  page.on(
-    "pageerror",
-    (e) => console.log(`[page ${email.slice(0, 4)}] ${e.stack}`),
-  );
+  page.on("pageerror", (e) => {
+    console.log(`[page ${email.slice(0, 4)}] ${e.stack}`);
+    if (e.message.includes("svelte.dev/e/")) {
+      svelteErrors.push(e.stack ?? e.message);
+    }
+  });
   await signIn(
     page,
     email,

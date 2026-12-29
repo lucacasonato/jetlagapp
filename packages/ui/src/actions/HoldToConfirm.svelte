@@ -19,6 +19,7 @@
 -->
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
+  import { untrack } from "svelte";
   import { controlRef } from "../context/control-messages.ts";
   import { useHaptics } from "../context/haptics.ts";
   import { useLook } from "../context/look.ts";
@@ -94,7 +95,11 @@
       onConfirm();
     },
     onCancel: () => onCancel?.(),
-    onChange: (state) => (holdState = state),
+    // Also called from `blur`, which the browser fires while Svelte tears down
+    // the block that holds a focused button (a confirmed hold closes the
+    // screen it was on). A write inside a block effect is an error unless it
+    // is untracked, and it is no dependency of the teardown.
+    onChange: (state) => untrack(() => (holdState = state)),
   });
 
   $effect(() => {
