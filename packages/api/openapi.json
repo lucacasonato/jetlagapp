@@ -32463,6 +32463,10 @@
                             "bg",
                             "sig"
                           ]
+                        },
+                        "sim": {
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": [
