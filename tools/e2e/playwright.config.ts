@@ -17,6 +17,8 @@ export default defineConfig({
   retries: 0,
   reporter: [
     [CI ? "github" : "list"],
+    // A skipped `@no-skip` test fails the run in CI.
+    ...(CI ? [["./src/no-skip-reporter.ts"] as [string]] : []),
     ["html", { open: "never", outputFolder: `${artifacts}/playwright-report` }],
   ],
   use: {

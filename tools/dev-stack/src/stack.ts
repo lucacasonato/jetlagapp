@@ -92,8 +92,9 @@ function apiArgs(devices: DeviceSelection): string[] {
 function devIdpArgs(): string[] {
   return [
     "run",
-    "--allow-net=127.0.0.1",
-    "--allow-env=APP_ENV,DEV_IDP_URL",
+    // `localhost` is the api, whose sim clock dates the tokens (below).
+    "--allow-net=127.0.0.1,localhost",
+    "--allow-env=APP_ENV,DEV_IDP_URL,DEV_IDP_CLOCK_URL",
     "server/src/dev-issuer.ts",
   ];
 }
@@ -318,7 +319,16 @@ export async function stack(options: StackOptions): Promise<void> {
     devIdp = new Deno.Command("deno", {
       args: devIdpArgs(),
       cwd: ROOT,
-      env: { APP_ENV: "local", DEV_IDP_URL: URLS.devIdp },
+      env: {
+        APP_ENV: "local",
+        DEV_IDP_URL: URLS.devIdp,
+        // With the sim clock the api checks tokens against it, and suites move
+        // it far from the system time: the issuer dates its tokens by it too.
+        // `DENO_CERT` is for the api's mkcert certificate.
+        ...(Deno.env.get("CLOCK") === "sim"
+          ? { DEV_IDP_CLOCK_URL: URLS.api, DENO_CERT: TLS.ca }
+          : {}),
+      },
       stdout: "piped",
       stderr: "piped",
     }).spawn();

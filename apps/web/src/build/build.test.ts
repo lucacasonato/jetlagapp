@@ -59,6 +59,9 @@ test("origins must be https origins without a path", () => {
   expect(parseOrigin("http://localhost:8443", "x")).toBe(
     "http://localhost:8443",
   );
+  expect(parseOrigin("http://127.0.0.1:8444", "x")).toBe(
+    "http://127.0.0.1:8444",
+  );
   expect(() => parseOrigin("http://api.example.com", "x")).toThrow();
   expect(() => parseOrigin("https://api.example.com/v1", "x")).toThrow();
   expect(() => parseOrigin("nope", "x")).toThrow();
