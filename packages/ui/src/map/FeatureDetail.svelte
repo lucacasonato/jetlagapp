@@ -2,13 +2,14 @@
   What a tapped station or place is (04 §5.7): its name, its kind with its
   symbol, how far it is (from the player, or from the centre of the hiding
   zone when the location is off) and, for a station, the lines that stop
-  there and their modes when the map data has them.
+  there by mode, each with a swatch drawn as the map draws the line.
 
-  Phone looks show it in a compact sheet. On the web it is a card at the top
-  start of the map. It closes with its ✕, with Escape and with a press
-  outside it; a tap on another station or place shows that one instead (the
-  screen passes its details). Over a map (`placement="overlay"`) it sits in
-  the map's nearest positioned ancestor; `inline` leaves the card in the page.
+  Over a map (`placement="overlay"`) it is a persistent sheet: a compact
+  bottom sheet on a phone, and on a wide window the side panel at the end
+  edge, which takes its room from the map (`Sheet`). It is not modal, so the
+  map stays usable: a tap on another station or place shows that one (the
+  screen passes its details). It closes with its ✕, with Escape and with a
+  press outside it. `inline` draws the same content as a card in the page.
 
   The screen works the details out (`featureDetails` in `@jetlag/map`) and
   owns whether it is open: `details` set is open, `onClose` asks to clear it.
@@ -21,6 +22,7 @@
   import { type TextContent, userText } from "../msg.ts";
   import Sheet from "../overlays/Sheet.svelte";
   import { layerSymbol } from "./layer-symbols.ts";
+  import LineSwatch from "./LineSwatch.svelte";
   import MapSymbol from "./MapSymbol.svelte";
 
   interface Props {
@@ -33,8 +35,7 @@
 
   const look = useLook();
   const uid = $props.id();
-  const asSheet = $derived(placement === "overlay" && look.value !== "web");
-  let card = $state<HTMLElement>();
+  let body = $state<HTMLElement>();
 
   const KNOWN_MODES = new Set([
     "rail",
@@ -78,36 +79,64 @@
       params: { distance: { metres: details.distance.metres } },
     },
   );
+  // The lines, by mode, in the order the details give the modes.
+  const byMode = $derived(
+    details?.kind !== "station" ? [] : details.modes.map((mode) => ({
+      mode,
+      lines: details.lines.filter((l) => l.mode === mode),
+    })),
+  );
   const modeKey = (mode: string) =>
     `maps.feature.mode.${KNOWN_MODES.has(mode) ? mode : "other"}`;
 
-  // The card closes like a popover: Escape, or a press anywhere else. A press
-  // on another feature closes it, and the tap that follows opens that one.
+  // A tap outside closes it, as Escape does, once the tap is over: a tap on
+  // another station or place shows that one instead (the screen has passed
+  // its details by then), and the map does not move under the finger, as it
+  // would if the side panel gave its room back at the press. A drag of the
+  // map is not a tap and keeps it open.
+  const TAP_SLOP = 6;
+  const shown = $derived(details === undefined ? "" : `${details.kind}:${details.id}`);
   $effect(() => {
-    if (asSheet || placement !== "overlay" || details === undefined) return;
+    if (placement !== "overlay" || details === undefined) return;
+    let down: { x: number; y: number; was: string } | undefined;
     const press = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof Node && card?.contains(target)) return;
-      onClose();
+      const panel = body?.closest("[data-overlay-panel]") ?? body;
+      down = target instanceof Node && panel?.contains(target)
+        ? undefined
+        : { x: event.clientX, y: event.clientY, was: shown };
+    };
+    const release = (event: PointerEvent) => {
+      const start = down;
+      down = undefined;
+      if (start === undefined) return;
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+      if (moved > TAP_SLOP) return;
+      // After the click that may pick another feature.
+      setTimeout(() => {
+        if (shown === start.was) onClose();
+      }, 0);
     };
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     document.addEventListener("pointerdown", press, true);
+    document.addEventListener("pointerup", release, true);
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("pointerup", release, true);
       document.removeEventListener("keydown", key);
     };
   });
 </script>
 
-{#snippet body()}
+{#snippet content()}
   {#if details !== undefined}
     <div class="body" data-kind={details.kind}>
-      <div class="kind">
+      <div class="row">
         {#if symbol !== undefined}
-          <span class="symbol"><MapSymbol {symbol} /></span>
+          <span class="lead"><MapSymbol {symbol} /></span>
         {/if}
         {#if kind !== undefined}
           <Text msg={kind} role="callout" tone="secondary" />
@@ -116,7 +145,7 @@
       {#if distance !== undefined}
         <Text msg={distance} role="callout" />
       {/if}
-      {#if details.kind === "station" && details.lines.length > 0}
+      {#if byMode.length > 0}
         <section class="lines" aria-labelledby="{uid}-lines">
           <Text
             id="{uid}-lines"
@@ -125,48 +154,51 @@
             tone="secondary"
             as="h3"
           />
-          <ul class="modes">
-            {#each details.modes as mode (mode)}
-              <li class="chip"><Text msg={{ key: modeKey(mode) }} role="caption" tone="inherit" /></li>
-            {/each}
-          </ul>
-          <ul class="names">
-            {#each details.lines as line (line.id)}
-              <li class="line">
-                <MapSymbol symbol={{ kind: "line", mode: line.mode, color: line.color }} />
-                <Text msg={userText(line.name)} role="callout" tone="inherit" />
-              </li>
-            {/each}
-          </ul>
+          {#each byMode as group (group.mode)}
+            <div class="mode" data-mode={group.mode}>
+              <Text msg={{ key: modeKey(group.mode) }} role="label" tone="secondary" as="h4" />
+              <ul class="names">
+                {#each group.lines as line (line.id)}
+                  <li class="row">
+                    <span class="lead"><LineSwatch mode={line.mode} color={line.color} /></span>
+                    <Text msg={userText(line.name)} role="callout" tone="inherit" />
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          {/each}
         </section>
       {/if}
     </div>
   {/if}
 {/snippet}
 
-{#if asSheet}
+{#if placement === "overlay"}
   <Sheet
     open={details !== undefined}
     {title}
     size="fit"
+    detents={["fit"]}
+    persistent
+    dismissible
     onDismiss={onClose}
   >
-    <div data-testid="feature-detail">{@render body()}</div>
+    <div bind:this={body} data-testid="feature-detail" data-look={look.value}>
+      {@render content()}
+    </div>
   </Sheet>
 {:else if details !== undefined}
   <section
-    bind:this={card}
     class="card"
     data-testid="feature-detail"
     data-look={look.value}
-    data-placement={placement}
     aria-labelledby="{uid}-title"
   >
     <div class="head">
       <Text id="{uid}-title" msg={title} role="bodyStrong" as="h2" />
       <IconButton icon="ui.close" label={{ key: "common.action.close" }} onPress={onClose} />
     </div>
-    {@render body()}
+    {@render content()}
   </section>
 {/if}
 
@@ -177,8 +209,6 @@
     flex-direction: column;
     gap: var(--wp-space-200);
     inline-size: min(100%, 20rem);
-    max-block-size: calc(100% - 2 * var(--wp-space-300));
-    overflow-y: auto;
     padding-block: var(--wp-space-200) var(--wp-space-300);
     padding-inline: var(--wp-space-300);
     border-radius: var(--wp-radius-md);
@@ -186,14 +216,6 @@
     color: var(--wp-sys-text-primary);
     box-shadow: var(--wp-elevation-2-shadow);
     border: var(--wp-elevation-2-border) solid var(--wp-sys-border-default);
-  }
-
-  .card[data-placement="overlay"] {
-    position: absolute;
-    inset-block-start: var(--wp-space-300);
-    inset-inline-start: var(--wp-space-300);
-    z-index: 3;
-    inline-size: min(calc(100% - 2 * var(--wp-space-300) - var(--wp-size-target-min) - var(--wp-space-300)), 20rem);
   }
 
   .head {
@@ -209,63 +231,58 @@
     overflow-wrap: anywhere;
   }
 
+  /* One left edge for everything: every row starts with a lead column of
+     the same width (the symbol, a line's swatch), then its text. */
   .body {
+    --lead: 1.5rem;
     display: flex;
     flex-direction: column;
     gap: var(--wp-space-200);
   }
 
-  .kind {
+  .row {
     display: flex;
     align-items: center;
     gap: var(--wp-space-200);
+    min-block-size: var(--wp-size-icon-md);
   }
 
-  .symbol {
+  .lead {
     display: inline-flex;
     flex: none;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--lead);
   }
 
-  .symbol :global(.symbol) {
+  .lead :global(.symbol) {
     inline-size: var(--wp-size-icon-md);
     block-size: var(--wp-size-icon-md);
   }
 
-  .lines {
+  .lines,
+  .mode {
     display: flex;
     flex-direction: column;
     gap: var(--wp-space-100);
   }
 
-  .lines :global(h3) {
+  .lines {
+    gap: var(--wp-space-200);
+    padding-block-start: var(--wp-space-100);
+  }
+
+  .lines :global(h3),
+  .mode :global(h4) {
     margin: 0;
   }
 
-  .modes,
   .names {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--wp-space-100) var(--wp-space-200);
+    flex-direction: column;
+    gap: var(--wp-space-100);
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  .chip {
-    padding-inline: var(--wp-space-200);
-    border-radius: var(--wp-radius-pill);
-    background: var(--wp-sys-surface-sunken);
-    color: var(--wp-sys-text-secondary);
-  }
-
-  .line {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--wp-space-100);
-  }
-
-  .line :global(.symbol) {
-    inline-size: var(--wp-size-icon-md);
-    block-size: var(--wp-size-icon-sm, 1rem);
   }
 </style>

@@ -225,6 +225,7 @@
       bind:handle
       onCamera={(c) => (live = c)}
       onGesture={() => (following = false)}
+      selected={details === undefined ? undefined : picked}
       onTap={(h) => {
         hit = h;
         if (h.kind === "station" || h.kind === "poi") picked = { kind: h.kind, id: h.id };
@@ -256,9 +257,10 @@
         placement="overlay"
         anchor={legendButton}
       />
-      <FeatureDetail {details} onClose={() => (picked = undefined)} />
       <MapAttribution entries={map.attribution} expanded={showCredits} placement="overlay" />
     </MapView>
+    <!-- Beside the map, not in it: on a wide window it takes its room. -->
+    <FeatureDetail {details} onClose={() => (picked = undefined)} />
   </div>
 
   <LayerToggle
@@ -322,6 +324,7 @@
 
   .frame {
     position: relative;
+    box-sizing: border-box;
     flex: 1;
     min-block-size: 30rem;
     border-radius: var(--wp-radius-md);

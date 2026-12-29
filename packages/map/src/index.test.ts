@@ -24,7 +24,13 @@ import {
   STATION_STATES,
   zoneData,
 } from "./index.ts";
-import { filtersFor, GL, VISIBILITY_LAYERS } from "./layers.ts";
+import {
+  filtersFor,
+  GL,
+  TRANSIT_WIDTH_STOPS,
+  transitLineLook,
+  VISIBILITY_LAYERS,
+} from "./layers.ts";
 import { FIRST_OVERLAY_LAYER } from "./style.ts";
 
 await loadTemporal();
@@ -161,6 +167,36 @@ describe("style", () => {
           const layer = style.layers.find((l) => l.id === id)!;
           const layout = (layer as { layout: Record<string, unknown> }).layout;
           expect(layout["text-optional"], id).toBe(true);
+        }
+      });
+
+      test("a line's swatch looks as the map draws the line", () => {
+        const bus = transitLineLook("bus");
+        expect(bus.cap).toBe("butt");
+        expect(transitLineLook("rail").cap).toBe("round");
+        // The line layer's widest stop is the swatch's width.
+        const line = style.layers.find((l) =>
+          l.id.endsWith("transit-lines") || l.id === "overlay-transit-lines"
+        );
+        const text = JSON.stringify(line ?? style.layers);
+        expect(text).toContain(String(TRANSIT_WIDTH_STOPS.at(-1)![1]));
+        expect(bus.width).toBeCloseTo(1.5 * TRANSIT_WIDTH_STOPS.at(-1)![1]);
+        expect(bus.casingWidth).toBeCloseTo(
+          bus.width + TRANSIT_WIDTH_STOPS.at(-1)![2],
+        );
+      });
+
+      test("stations and places ring from feature state, under their icons", () => {
+        const ids = style.layers.map((l) => l.id);
+        expect(ids.indexOf(GL.stationHighlight)).toBeLessThan(
+          ids.indexOf(GL.stations),
+        );
+        expect(ids.indexOf(GL.poiHighlight)).toBeLessThan(ids.indexOf(GL.pois));
+        const ring = style.layers.find((l) => l.id === GL.stationHighlight)!;
+        expect(JSON.stringify(ring)).toContain("feature-state");
+        for (const source of ["stations", "pois"]) {
+          const spec = style.sources[source] as { promoteId?: string };
+          expect(spec.promoteId, source).toBe("id");
         }
       });
 

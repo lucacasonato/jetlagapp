@@ -115,25 +115,28 @@ steps.
 
 Swipe (iOS, Android; SwipeToConfirm.svelte): a tinted track with the label and a
 thumb. The thumb is at least `size.target.min` (48), so the track is
-`size.target.primary` (56) for `md` and `lg` and `size.target.hero` for `hero`;
-the pair that replaces it for the keyboard matches that height. Behind the thumb
-is a trail, a pill with the thumb's round end that is hidden under the thumb at
-rest. The label (`type.label`) fades as the thumb covers it, and at the end the
-thumb shows a check. Dragging the thumb past 90% of the way confirms once (the
-thumb stays at the end for a moment, then returns); letting go earlier springs
-it back (the spring tokens). A press without a drag nudges the thumb. The label
-wraps and is centred in the room the thumb leaves, with
+`size.target.primary` (56) for `md` and `lg` and `size.target.hero` for `hero`.
+Behind the thumb is a trail, a pill with the thumb's round end that is hidden
+under the thumb at rest. The label (`type.label`) fades as the thumb covers it,
+and at the end the thumb shows a check. Dragging the thumb past 90% of the way
+confirms once (the thumb stays at the end for a moment, then returns); letting
+go earlier springs it back (the spring tokens). A press without a drag nudges
+the thumb. The label wraps and is centred in the room the thumb leaves, with
 `overflow-wrap: anywhere` as a last resort, so a long German word is never cut
 off. The thumb is a real button (named by the label, described by "Swipe to
 confirm"); drag uses pointer events with capture and `touch-action: none`.
 Reduced motion: no spring, no nudge; the thumb still follows the finger.
 
-Accessible alternative, in both: Enter, Space and a screen reader's activation
-(a click with no pointer press before it) show Confirm and Cancel (ConfirmPair),
-with focus on Confirm. `mode="twoStep"` (the user's confirm preference) does
-that for pointers too. The hint ("Hold to confirm" or "Swipe to confirm") sits
-under the control and is its description. Its space is kept while the pair
-shows, and the pair takes the control's place, so nothing moves when it opens.
+No second button to tap instead of the gesture. Accessibility without one, in
+both: the control is one button named by the label and described by the hint
+(the consequence line, "Hold to confirm. The seekers have to agree."). The
+keyboard holds: Space or Enter, held on the focused control, fills the button or
+moves the thumb along the track over the hold time and confirms at the end;
+letting go early cancels or springs back. A screen reader's activation
+(VoiceOver, TalkBack: a click with no pointer press or key before it) confirms
+at once, after the name and the consequence were read. `mode="twoStep"` (the
+user's own confirm preference, not a fallback) is the one case where a press
+shows Confirm and Cancel (ConfirmPair) in the control's place.
 
 ## MediaPicker
 
@@ -148,7 +151,7 @@ The native shells replace it with the bridge picker (TODO(NAT-07a)).
 State changes use the duration tokens (instant with reduced motion). The hold
 ring is progress and keeps its duration. A hold or a swipe that completes plays
 a light impact through the haptics service (`useHaptics`, `context/haptics.ts`).
-The Confirm and Cancel pair plays none: it is a tap.
+A screen reader's activation plays the same; the twoStep pair plays none.
 
 ## Message keys
 

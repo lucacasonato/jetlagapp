@@ -1,10 +1,9 @@
 <!--
-  The Game tab (03 §2.7, G19): the standings, the map's settings, the runs
-  that have a result and the way out of the shell. A view: props in,
-  callbacks out (V2-17).
+  The Game tab (03 §2.7, G19): the run first (`run`: its panel, from the
+  zone to the timers), then the standings, the players, the runs that have a
+  result and the way out of the shell. A view: props in, callbacks out (V2-17).
 -->
 <script lang="ts">
-  import type { MapLayerId } from "@jetlag/map";
   import type { Standings } from "@jetlag/rules";
   import {
     Heading,
@@ -13,11 +12,12 @@
     ScoreBoard,
     type ScoreBoardTeam,
     Stack,
+    TeamRoster,
     Text,
   } from "@jetlag/ui";
   import { ref } from "../lib/screens.ts";
-  import type { MapSettingsView } from "./game-map.ts";
-  import MapSettings from "./MapSettings.svelte";
+  import type { Snippet } from "svelte";
+  import type { PlayersView } from "../lib/controllers/players-model.ts";
   import type { RunListEntry } from "./types.ts";
 
   interface Props {
@@ -25,10 +25,14 @@
     teams: readonly ScoreBoardTeam[];
     gameEnded: boolean;
     runs: readonly RunListEntry[];
-    /** The map's settings. Without it the tab has no map section. */
-    map?: MapSettingsView | undefined;
-    onLayers?: (ids: readonly MapLayerId[], on: boolean) => void;
-    onMapRules?: () => void;
+    /** The current run's panel, at the top. */
+    run?: Snippet | undefined;
+    /** The day timers and the pause control, under the run. */
+    days?: Snippet | undefined;
+    /** Every team and its members. */
+    players?: PlayersView | undefined;
+    takingAnchor?: boolean;
+    onTakeAnchor?: (() => void) | undefined;
     onOpenRun: (runId: string) => void;
     onExit: () => void;
   }
@@ -38,9 +42,11 @@
     teams,
     gameEnded,
     runs,
-    map,
-    onLayers = () => {},
-    onMapRules = () => {},
+    run,
+    days,
+    players,
+    takingAnchor = false,
+    onTakeAnchor,
     onOpenRun,
     onExit,
   }: Props = $props();
@@ -48,6 +54,12 @@
 
 <div class="page" data-testid="game-panel">
   <Stack gap="500" padding="400">
+    {#if run !== undefined}
+      <section class="run" data-testid="run-panel">{@render run()}</section>
+    {/if}
+
+    {#if days !== undefined}{@render days()}{/if}
+
     <Stack gap="200">
       <Heading msg={ref("game.gamePanel.standings")} level={2} />
       <div data-testid="standings">
@@ -55,8 +67,9 @@
       </div>
     </Stack>
 
-    {#if map !== undefined}
-      <MapSettings {map} {onLayers} {onMapRules} />
+
+    {#if players !== undefined}
+      <TeamRoster {players} {takingAnchor} {onTakeAnchor} />
     {/if}
 
     <Stack gap="200">

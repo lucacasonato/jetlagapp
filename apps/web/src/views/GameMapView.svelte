@@ -1,10 +1,11 @@
 <!--
-  The in-game map (02 §3, 03 §2.9.1–2.9.2): the pinned map with the layers the
-  viewer has on, and the credits. Only what moves the map sits on it, in one
-  small group in the corner as phone maps have it: zoom on the web, my
-  location, north and the whole game area. The layer list, the legend and
-  the map rules are in the Game tab. A view: it draws what it is given
-  (V2-17). Whether the camera follows the player is this view's own state.
+  The in-game map (02 §3, 03 §2.9.1–2.9.2): the pinned map, full screen, with
+  the layers the viewer has on and only floating controls over it: one group
+  in the corner (zoom on the web, my location, north, the whole game area,
+  layers, legend), the Map rules button (02 §1.14), a slim status chip
+  (`status`) and the credits. The run's panel and actions are in the Game
+  tab. A view: it draws what it is given (V2-17). Whether the camera follows
+  the player, and which panel is open, is this view's own state.
 
   The text summary of the map is out of sight and named by the canvas, so a
   screen reader gets the same information as the picture.
@@ -17,6 +18,7 @@
     CONTROLS_CLEAR_PADDING,
     type FeatureDetails,
     type LayerGroup,
+    type LegendSection,
     type MapLayerId,
   } from "@jetlag/map";
   import {
@@ -24,16 +26,19 @@
     Button,
     defaultControls,
     FeatureDetail,
+    IconButton,
+    LayerToggle,
     MapAttribution,
     type MapControl,
     MapControls,
     type MapHandle,
+    MapLegend,
     MapSummary,
     MapView,
     Spinner,
     useLook,
   } from "@jetlag/ui";
-  import { untrack } from "svelte";
+  import { type Snippet, untrack } from "svelte";
   import type { GameMapSnapshot } from "./game-map.ts";
   import { ref } from "../lib/screens.ts";
 
@@ -44,6 +49,13 @@
     groups: readonly LayerGroup[];
     /** The layers that are on. */
     visible: ReadonlySet<MapLayerId>;
+    /** What the legend lists: what the map shows now. */
+    legend: readonly LegendSection[];
+    /** Layers switched on or off in the layer list. */
+    onLayers: (ids: readonly MapLayerId[], on: boolean) => void;
+    onMapRules: () => void;
+    /** A slim chip over the top of the map: what must be glanceable. */
+    status?: Snippet | undefined;
     /** The tapped station or place, whose details are open. */
     details?: FeatureDetails | undefined;
     /** A station or place was tapped, or its details closed (`undefined`). */
@@ -64,6 +76,10 @@
     now,
     groups,
     visible,
+    legend,
+    onLayers,
+    onMapRules,
+    status,
     details,
     onPick = () => {},
     onLocate,
@@ -116,17 +132,21 @@
     return cameraTarget;
   });
   let following = $state(false);
+  // The layer list and the legend bind these, so the buttons show what is
+  // open however it closes (✕, Escape, a press outside, the other panel).
+  let layersOpen = $state(false);
+  let legendOpen = $state(false);
+  let layersButton = $state<HTMLButtonElement>();
+  let legendButton = $state<HTMLButtonElement>();
   let height = $state(0);
-  // Only the buttons that move the map. A short map (a phone with the status
-  // panel open) has no room for the web look's whole group: the whole-area
+  // A short map has no room for the web look's whole group: the whole-area
   // and compass buttons go.
   const controls = $derived<readonly MapControl[]>(
     look.value === "web" && height > 0 && height < 26 * 16
-      ? ["zoom", "locate"]
-      : defaultControls(look.value).filter((c) =>
-        c !== "layers" && c !== "legend"
-      ),
+      ? ["zoom", "locate", "layers", "legend"]
+      : defaultControls(look.value),
   );
+
 
   const own = $derived(ready?.players.find((p) => p.group === "self"));
   // Following moves the camera to each new fix. The zoom is read without
@@ -164,6 +184,10 @@
   data-layers={[...visible].sort().join(" ")}
   bind:clientHeight={height}
 >
+  <!-- Over the map in every state: drawn, waiting to be asked for, loading. -->
+  {#if status !== undefined}
+    <div class="status">{@render status()}</div>
+  {/if}
   {#if ready !== undefined && !drawing}
     <!-- WebGL runs on the CPU here: starting the map blocks the page for
          seconds, so it starts when asked. The summary still says what the
@@ -179,6 +203,13 @@
         label={ref("game.map.slow.show")}
         onPress={() => (drawing = true)}
       />
+      <div class="rules" data-testid="map-rules">
+        <IconButton
+          icon="ui.info"
+          label={ref("game.map.rules")}
+          onPress={onMapRules}
+        />
+      </div>
     </div>
     <div class="summary">
       <MapSummary
@@ -209,6 +240,9 @@
       bind:handle
       onCamera={(c) => (live = c)}
       onGesture={() => (following = false)}
+      selected={details === undefined
+      ? undefined
+      : { kind: details.kind, id: details.id }}
       onTap={(hit) => {
         if (hit.kind === "station" || hit.kind === "poi") {
           onPick({ kind: hit.kind, id: hit.id });
@@ -220,6 +254,10 @@
         bearing={live?.bearing ?? 0}
         {following}
         locateDisabled={ready.own === "none" || ready.own === "denied"}
+        {layersOpen}
+        {legendOpen}
+        bind:layersElement={layersButton}
+        bind:legendElement={legendButton}
         onZoomIn={() => handle?.zoomIn()}
         onZoomOut={() => handle?.zoomOut()}
         onCompass={() => handle?.resetNorth()}
@@ -234,10 +272,35 @@
             handle?.moveTo({ center: own.position, zoom: 15 });
           }
         }}
+        onLayers={() => (layersOpen = !layersOpen)}
+        onLegend={() => (legendOpen = !legendOpen)}
       />
-      <FeatureDetail {details} onClose={() => onPick(undefined)} />
+      <div class="rules" data-testid="map-rules">
+        <IconButton
+          icon="ui.info"
+          label={ref("game.map.rules")}
+          onPress={onMapRules}
+        />
+      </div>
+      <MapLegend
+        sections={legend}
+        bind:expanded={legendOpen}
+        toggle={false}
+        placement="overlay"
+        anchor={legendButton}
+      />
       <MapAttribution entries={ready.attribution} placement="overlay" />
     </MapView>
+    <!-- Beside the map, not in it: on a wide window it takes its room. -->
+    <FeatureDetail {details} onClose={() => onPick(undefined)} />
+    <LayerToggle
+      {groups}
+      values={visible}
+      onChange={(id, on) => onLayers([id], on)}
+      onGroup={onLayers}
+      bind:open={layersOpen}
+      anchor={layersButton}
+    />
     <div class="summary">
       <MapSummary
         id={summaryId}
@@ -271,6 +334,37 @@
     position: absolute;
     inset: 0;
     background: var(--wp-map-base-land);
+  }
+
+  .rules {
+    position: absolute;
+    inset-block-start: var(--wp-space-300);
+    inset-inline-start: var(--wp-space-300);
+    z-index: 2;
+    border-radius: var(--wp-radius-pill);
+    background: var(--wp-sys-surface-raised);
+    color: var(--wp-sys-text-primary);
+    box-shadow: var(--wp-elevation-2-shadow);
+  }
+
+  .map[data-look="web"] .rules {
+    border-radius: var(--wp-radius-sm);
+  }
+
+  /* The chip sits between the rules button and the control group. */
+  .status {
+    position: absolute;
+    inset-block-start: var(--wp-space-300);
+    inset-inline: calc(var(--wp-space-300) * 2 + var(--wp-size-target-min));
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .status > :global(*) {
+    pointer-events: auto;
+    max-inline-size: 100%;
   }
 
   .summary {

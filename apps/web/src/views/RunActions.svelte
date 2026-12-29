@@ -7,7 +7,6 @@
 <script lang="ts">
   import {
     Banner,
-    Button,
     Countdown,
     HoldToConfirm,
     Stack,
@@ -105,20 +104,20 @@
 
       {#if role === "hider" && !state.endGameStarted}
         <Stack gap="100">
+          <!-- Starting the end game cannot be taken back: it is confirmed
+               like "found", by a hold or a swipe, with what it means. -->
           <div data-testid="start-end-game">
-            <Button
+            <HoldToConfirm
               label={ref("game.end.hider.endGame")}
               variant="primary"
-              loading={endGame.pending}
+              disabled={endGame.pending}
+              hint={gesture === "hold"
+              ? ref("game.end.hider.endGameHint.hold")
+              : ref("game.end.hider.endGameHint.swipe")}
               fullWidth
-              onPress={onEndGame}
+              onConfirm={onEndGame}
             />
           </div>
-          <Text
-            msg={ref("game.end.hider.endGameHint")}
-            role="callout"
-            tone="secondary"
-          />
         </Stack>
       {/if}
 

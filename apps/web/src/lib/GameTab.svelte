@@ -1,29 +1,24 @@
 <!--
-  The Game tab body (controller, 03 §2.7 G19): the day timers and the pause
-  control, the standings, the map's settings (layers, legend, map rules), the
-  run summaries and the way out of the shell. The rest of the tab (schedule,
-  players, outbox) comes with its own tasks.
+  The Game tab body (controller, 03 §2.7 G19): the current run first (the
+  planning, hiding, Move or seeking panel, with the zone, the timers and the
+  newest question), its actions pinned at the bottom (start the end game,
+  found), then the day timers and the pause control, the standings, the
+  players, the run summaries and the way out of the shell. The Map tab is
+  the map alone. The rest of the tab (schedule, outbox) comes with its own
+  tasks.
 
-  The map's settings need the map: this tab reads it as the Map tab does,
-  without this device's location, so the layer list and the legend name what
-  the Map tab draws. The layer choices live with the game.
+  The run's newest question and how far the hider is outside their zone come
+  from the game's map (`GameRuntime.map`), which the Map tab draws.
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { createEliminationService } from "@jetlag/client";
-  import type { MapLayerId } from "@jetlag/map";
+  import { currentRun } from "@jetlag/rules";
+  import { Banner, Stack } from "@jetlag/ui";
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
-  import { GameMapController } from "./controllers/game-map.ts";
-  import { HIDER_OFF_AT_START } from "./controllers/game-map-model.ts";
-  import {
-    legendOf,
-    mapLayersOf,
-    seekersViewOn,
-  } from "./controllers/map-layers.ts";
-  import { fill } from "./screens.ts";
-  import { getGameRuntime } from "./game-runtime.ts";
+  import type { ActionState, DeclareState } from "./controllers/game.ts";
+  import { playersOf } from "./controllers/players-model.ts";
   import {
     pauseDeliveryOf,
     pauseLogOf,
@@ -32,38 +27,36 @@
   } from "./controllers/multi-day-model.ts";
   import { zoneDismissal } from "./controllers/zone-dismissal.ts";
   import DaysPanel from "../views/DaysPanel.svelte";
+  import { fill, questionPath, ref } from "./screens.ts";
+  import { getGameRuntime } from "./game-runtime.ts";
   import GamePanel from "../views/GamePanel.svelte";
-  import type { GameMapSnapshot } from "../views/game-map.ts";
+  import GameTabLayout from "../views/GameTabLayout.svelte";
+  import HidingPanel from "../views/HidingPanel.svelte";
+  import MovePanel from "../views/MovePanel.svelte";
+  import PlanningPanel from "../views/PlanningPanel.svelte";
+  import RunActions from "../views/RunActions.svelte";
+  import SeekingPanel from "../views/SeekingPanel.svelte";
+  import type { ActionView, DeclareView } from "../views/types.ts";
 
   const runtime = getGameRuntime();
+  const { controller } = runtime;
   const { app } = getAppContext();
 
-  const mapController = new GameMapController({
-    game: runtime.controller,
-    maps: app.maps,
-    elimination: () => createEliminationService(),
-    location: undefined,
-  });
-  let map = $state.raw<GameMapSnapshot>(mapController.snapshot());
-  // The legend's player ages move on with a clock.
+  // The newest question's age is measured against a clock that moves.
   let clock = $state(app.http.serverClock.now());
   onMount(() => {
-    const off = mapController.onChange(() => {
-      map = mapController.snapshot();
-    });
-    mapController.start();
     const timer = setInterval(() => {
       clock = app.http.serverClock.now();
-    }, 5000);
-    return () => {
-      clearInterval(timer);
-      off();
-      mapController.stop();
-    };
+    }, 1000);
+    return () => clearInterval(timer);
   });
 
   const ready = $derived(
     runtime.snapshot.kind === "ready" ? runtime.snapshot : undefined,
+  );
+  const map = $derived(runtime.mapSnapshot);
+  const run = $derived(
+    ready?.model.status === "completed" ? undefined : ready?.model.run,
   );
   const runs = $derived(
     (ready?.summaries ?? []).map((s) => ({
@@ -74,21 +67,31 @@
     })),
   );
 
-  const drawn = $derived(map.kind === "ready" ? map : undefined);
-  const layers = $derived(
-    mapLayersOf(
-      drawn,
-      ready?.model.role === "hider" ? HIDER_OFF_AT_START : [],
-      runtime.layerChoices,
-    ),
-  );
-  const legend = $derived(legendOf(drawn, layers.visible, clock));
-  $effect(() => {
-    mapController.seekersView(seekersViewOn(layers.visible));
+  // Every team and its members, with the locations the viewer's map has.
+  const players = $derived.by(() => {
+    if (ready === undefined) return undefined;
+    const record = ready.over === undefined ? currentRun(ready.state) : undefined;
+    return playersOf({
+      facts: ready.facts,
+      run: record === undefined
+        ? undefined
+        : {
+          hiderTeamId: record.hiderTeamId,
+          phase: record.phase,
+          anchor: record.anchor,
+        },
+      located: map.kind === "ready" ? map.players : [],
+      now: clock,
+    });
   });
-
-  function setLayers(ids: readonly MapLayerId[], on: boolean): void {
-    runtime.layers.set(ids, on);
+  let takingAnchor = $state(false);
+  async function takeAnchor(): Promise<void> {
+    takingAnchor = true;
+    try {
+      await controller.takeLocationAnchor();
+    } finally {
+      takingAnchor = false;
+    }
   }
 
   const dismissal = zoneDismissal(app.durable, runtime.controller.gameId);
@@ -128,39 +131,156 @@
   const log = $derived(
     ready === undefined ? [] : pauseLogOf(ready.state.game, ready.facts),
   );
+
+  function declareView(
+    state: DeclareState,
+    declared: string | undefined,
+  ): DeclareView {
+    return {
+      declared,
+      pending: state.kind === "pending" ? state.stationId : undefined,
+      rejected: state.kind === "rejected",
+    };
+  }
+
+  function actionView(state: ActionState): ActionView {
+    return {
+      pending: state.kind === "pending",
+      rejected: state.kind === "rejected",
+    };
+  }
+
+  // The end game, a found claim or scoring: that state comes first.
+  const ending = $derived(
+    ready?.end !== undefined &&
+      (ready.end.endGameStarted || ready.end.claim !== undefined ||
+        ready.end.settling),
+  );
+  const declare = $derived(
+    ready === undefined
+      ? undefined
+      : declareView(ready.declare, run?.station ?? undefined),
+  );
+  const stationsView = $derived(ready?.stations ?? { kind: "idle" as const });
+  const move = $derived(run?.move);
+  // The run's actions show while seeking, outside a Move window, unless the
+  // seekers still wait for the hider's station.
+  const showActions = $derived(
+    run !== undefined && ready?.end !== undefined &&
+      run.phase !== "planning" && run.phase !== "hiding_period" &&
+      move === undefined && (ending || !run.stationOpen),
+  );
 </script>
 
+{#snippet actions()}
+  {#if ready?.end !== undefined}
+    <RunActions
+      role={ready.model.role}
+      state={ready.end}
+      endGame={actionView(ready.actions.endGame)}
+      claim={actionView(ready.actions.claim)}
+      onEndGame={() => void controller.declareEndGame()}
+      onClaim={() => void controller.claimFound()}
+    />
+  {/if}
+{/snippet}
+
+{#snippet runPanel()}
+  {#if ready !== undefined && run !== undefined && declare !== undefined}
+    {#if run.phase === "planning"}
+      <PlanningPanel
+        role={ready.model.role}
+        team={ready.hiderTeam}
+        starting={ready.starting}
+        onStart={() => void controller.startHiding()}
+      />
+    {:else if move !== undefined}
+      <MovePanel
+        role={ready.model.role}
+        move={{
+          timer: move.timer,
+          original: ready.moveNames.original,
+          declared: ready.moveNames.declared,
+        }}
+        stations={stationsView}
+        declare={declareView(ready.declare, move.declared ?? undefined)}
+        onDeclare={(id) => void controller.declareStation(id)}
+        onRetryStations={() => controller.retryStations()}
+      />
+    {:else if run.phase === "hiding_period"}
+      <HidingPanel
+        role={ready.model.role}
+        team={ready.hiderTeam}
+        timer={run.hiding}
+        stations={stationsView}
+        {declare}
+        stationName={ready.stationName}
+        onDeclare={(id) => void controller.declareStation(id)}
+        onRetryStations={() => controller.retryStations()}
+      />
+    {:else}
+      <Stack gap="400">
+        {#if map.kind === "ready" && map.outsideZoneM !== undefined}
+          <div data-testid="outside-zone">
+            <Banner
+              tone="warning"
+              title={ref("game.map.outsideZone", {
+                distance: { metres: map.outsideZoneM },
+              })}
+            />
+          </div>
+        {/if}
+        <SeekingPanel
+          role={ready.model.role}
+          clock={run.clock}
+          confirming={run.stationOpen}
+          confirmUntil={run.confirmUntil}
+          startedAt={undefined}
+          stationName={ready.stationName}
+          quiet={ending}
+          latest={map.kind === "ready" ? map.latest : undefined}
+          now={clock}
+          onOpenQuestion={(id) => void goto(questionPath(page.params, id))}
+        />
+      </Stack>
+    {/if}
+  {/if}
+{/snippet}
+
+{#snippet days()}
+  {#if ready !== undefined}
+    <DaysPanel
+      {timers}
+      {zone}
+      {canPause}
+      {pause}
+      {log}
+      onDismissZone={() => {
+        zoneClosed = true;
+        void dismissal.write().catch((error: unknown) => console.error(error));
+      }}
+      onPause={(reason, note) =>
+      void runtime.controller.lifecycle.pause(reason, note)}
+      onRetryPause={() => runtime.controller.retryNow()}
+    />
+  {/if}
+{/snippet}
+
 {#if ready !== undefined}
-  <DaysPanel
-    {timers}
-    {zone}
-    {canPause}
-    {pause}
-    {log}
-    onDismissZone={() => {
-      zoneClosed = true;
-      void dismissal.write().catch((error: unknown) => console.error(error));
-    }}
-    onPause={(reason, note) =>
-    void runtime.controller.lifecycle.pause(reason, note)}
-    onRetryPause={() => runtime.controller.retryNow()}
-  />
-  <GamePanel
-    standings={ready.board.standings}
-    teams={ready.board.teams}
-    gameEnded={ready.over !== undefined}
-    {runs}
-    map={{
-      state: map.kind,
-      groups: layers.groups,
-      visible: layers.visible,
-      legend,
-    }}
-    onLayers={setLayers}
-    onMapRules={() =>
-      void goto(fill("/games/:gameId/map-rules/:categoryId?", page.params))}
-    onOpenRun={(runId) =>
-    void goto(fill("/games/:gameId/runs/:runId", { ...page.params, runId }))}
-    onExit={() => void goto("/")}
-  />
+  <GameTabLayout actions={showActions ? actions : undefined}>
+    <GamePanel
+      {days}
+      standings={ready.board.standings}
+      teams={ready.board.teams}
+      gameEnded={ready.over !== undefined}
+      {runs}
+      run={run === undefined ? undefined : runPanel}
+      {players}
+      {takingAnchor}
+      onTakeAnchor={() => void takeAnchor()}
+      onOpenRun={(runId) =>
+      void goto(fill("/games/:gameId/runs/:runId", { ...page.params, runId }))}
+      onExit={() => void goto("/")}
+    />
+  </GameTabLayout>
 {/if}

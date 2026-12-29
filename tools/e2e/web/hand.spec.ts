@@ -159,7 +159,7 @@ test.describe("the hand", () => {
       sheetOf(table.hider).getByRole("button", { name: /move now/i }),
     );
 
-    // The window is on the Map tab. The hand went with it.
+    // The window is in the Game tab, with the run. The hand went with it.
     await expect(table.hider.getByTestId("move-panel")).toBeVisible();
     await expect(table.hider.getByTestId("move-countdown")).toBeVisible();
     // The seekers are frozen and told where the hider was.
@@ -191,7 +191,7 @@ test.describe("the hand", () => {
 
     // The window ends: the new station is the zone, and seeking goes on.
     await clock.advance("PT11M");
-    await open(table.hider, /map/i);
+    await open(table.hider, /^game$/i);
     await expect(table.hider.getByTestId("seeking-panel")).toBeVisible();
     await expect(table.hider.getByTestId("zone-station")).toContainText(
       station,

@@ -111,14 +111,31 @@ test.describe("HoldToConfirm", () => {
     await expect(count(page)).toHaveText("Waiting for 1 player");
   });
 
-  test("the keyboard gets Cancel and Confirm instead", async ({ page }) => {
+  test("the keyboard holds too: a short press does nothing, a held key confirms", async ({ page }) => {
     await open(page, "primitives-holdtoconfirm--short-hold");
-    await page.getByRole("button", { name: "End game" }).focus();
+    const button = page.getByRole("button", { name: "End game" });
+    await button.focus();
+    // A press: no second button to tap, and nothing happens.
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect(page.getByRole("button")).toHaveCount(1);
     await expect(count(page)).toHaveText("Waiting for 0 players");
-    await page.getByRole("button", { name: "End game" }).last().click();
+    // Held: confirmed once.
+    await page.keyboard.down("Space");
     await expect(count(page)).toHaveText("Waiting for 1 player");
+    await page.keyboard.up("Space");
+    await expect(count(page)).toHaveText("Waiting for 1 player");
+  });
+
+  test("a screen reader's activation confirms, after the name and consequence", async ({ page }) => {
+    await open(page, "primitives-holdtoconfirm--short-hold");
+    const button = page.getByRole("button", { name: "End game" });
+    // The consequence is the button's description.
+    const id = (await button.getAttribute("aria-describedby"))!;
+    await expect(page.locator(`[id="${id}"]`)).not.toBeEmpty();
+    // Assistive technology clicks with no pointer and no key before it.
+    await button.evaluate((el) => (el as HTMLElement).click());
+    await expect(count(page)).toHaveText("Waiting for 1 player");
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
   });
 });
 
@@ -143,7 +160,7 @@ test.describe("two-step destructive button", () => {
 });
 
 test.describe("HoldToConfirm per platform", () => {
-  test("the web holds, with no ring; Enter does not move anything", async ({ page }) => {
+  test("the web holds, with no ring and no tap button; a held key does not move anything", async ({ page }) => {
     await open(page, "primitives-holdtoconfirm--default");
     const button = page.getByRole("button", { name: "End game" });
     await expect(page.locator(".wp-ring, svg.ring")).toHaveCount(0);
@@ -151,14 +168,17 @@ test.describe("HoldToConfirm per platform", () => {
     const before = (await hold.boundingBox())!;
     const buttonBefore = (await button.boundingBox())!;
     await button.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await page.keyboard.down("Enter");
+    await expect(button.locator("xpath=ancestor-or-self::*[@data-state][1]"))
+      .toHaveAttribute("data-state", "holding");
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
     const after = (await hold.boundingBox())!;
     const buttonAfter = (await page.getByRole("button", { name: "End game" })
       .boundingBox())!;
     expect(after.height).toBeCloseTo(before.height, 0);
     expect(buttonAfter.x).toBeCloseTo(buttonBefore.x, 0);
     expect(buttonAfter.y).toBeCloseTo(buttonBefore.y, 0);
+    await page.keyboard.up("Enter");
   });
 
   for (const look of ["ios", "android"] as const) {
@@ -195,13 +215,27 @@ test.describe("HoldToConfirm per platform", () => {
       await expect(count(page)).toHaveText("Waiting for 1 player");
     });
 
-    test(`${look}: the keyboard gets Confirm and Cancel instead`, async ({ page }) => {
+    test(`${look}: a held key slides the thumb; a short press springs back`, async ({ page }) => {
       await open(page, "primitives-holdtoconfirm--swipe", { look });
-      await page.getByRole("button", { name: "End game" }).focus();
+      const thumb = page.getByRole("button", { name: "End game" });
+      await thumb.focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
       await expect(count(page)).toHaveText("Waiting for 0 players");
-      await page.getByRole("button", { name: "End game" }).last().click();
+      await expect(page.locator(".slide")).toHaveAttribute(
+        "data-state",
+        "idle",
+      );
+      await page.keyboard.down("Enter");
+      await expect(count(page)).toHaveText("Waiting for 1 player");
+      await page.keyboard.up("Enter");
+      await expect(count(page)).toHaveText("Waiting for 1 player");
+    });
+
+    test(`${look}: a screen reader's activation confirms the slider`, async ({ page }) => {
+      await open(page, "primitives-holdtoconfirm--swipe", { look });
+      const thumb = page.getByRole("button", { name: "End game" });
+      await thumb.evaluate((el) => (el as HTMLElement).click());
       await expect(count(page)).toHaveText("Waiting for 1 player");
     });
   }

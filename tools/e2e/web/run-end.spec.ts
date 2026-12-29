@@ -44,7 +44,7 @@ test.describe("the end of a run", () => {
 
     // The hider starts the end game. The seekers are not told (R1).
     await moveClock(clock, "PT20M", [hider, seeker]);
-    await hider.getByTestId("start-end-game").getByRole("button").click();
+    await holdConfirm(hider.getByTestId("start-end-game"));
     await expect(hider.getByTestId("end-game-started")).toBeVisible(WAIT);
     await expect(hider.locator("[data-role=hider][data-phase=endGame]"))
       .toBeVisible(WAIT);

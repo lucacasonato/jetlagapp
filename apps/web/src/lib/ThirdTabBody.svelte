@@ -37,10 +37,10 @@
   );
 
   // The planning break is over once the hiding period has started: the run
-  // lives on the Map tab then.
+  // lives in the Game tab then.
   $effect(() => {
     if (tab === "nextRun" && run !== undefined && run.phase !== "planning") {
-      void goto(fill("/games/:gameId", page.params));
+      void goto(fill("/games/:gameId/score", page.params));
     }
   });
 </script>

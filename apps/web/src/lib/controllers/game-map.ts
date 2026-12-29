@@ -76,6 +76,8 @@ export class GameMapController {
   #elimination: EliminationView | undefined;
   #stopped = false;
   #seekersView = false;
+  /** The map is on screen: only then is the elimination worth running. */
+  #drawn = false;
   /** The game snapshot the map was last worked out from. */
   #lastGame: GameReady | undefined;
   /** Something of this device's changed since then. */
@@ -117,6 +119,18 @@ export class GameMapController {
   retry(): void {
     if (!this.#failed) return;
     this.#failed = false;
+    this.#refresh();
+  }
+
+  /**
+   * The Map tab shows the map, or no longer does. The elimination runs only
+   * while it does: the game lives with the shell, and the other tabs need
+   * the map's data (the newest question, the hider's distance from the zone)
+   * but not the worker's work.
+   */
+  drawn(on: boolean): void {
+    if (on === this.#drawn) return;
+    this.#drawn = on;
     this.#refresh();
   }
 
@@ -353,7 +367,7 @@ export class GameMapController {
     border: MultiPoly,
     timeline: ReturnType<GameController["timeline"]>,
   ): void {
-    if (run === undefined || !seeking) return;
+    if (run === undefined || !seeking || !this.#drawn) return;
     // The hider's "seekers' view" runs only while one of its layers is on.
     if (game.model.role === "hider" && !this.#seekersView) return;
     const index = loaded.pack.geoMap.prepared.index;

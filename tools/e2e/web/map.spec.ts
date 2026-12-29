@@ -58,11 +58,20 @@ async function drawMap(page: Page): Promise<void> {
   }
 }
 
+/** The Map tab: games open on the Game tab, where the run is. */
+async function showMap(page: Page): Promise<void> {
+  await page.getByRole("navigation").getByRole("button", { name: /^map$/i })
+    .click();
+  await expect(page.getByTestId("game-map")).toBeVisible();
+}
+
 test.describe("the map tab", () => {
   test("role layers, live positions, the zone and map rules", async ({ browser, browserName }) => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {
       position: SEEKERS,
     });
+    await showMap(hider);
+    await showMap(seeker);
     const hiderMap = hider.getByTestId("game-map");
     const seekerMap = seeker.getByTestId("game-map");
 
@@ -107,62 +116,73 @@ test.describe("the map tab", () => {
     expect(kept).not.toContain(String(HIDER_PHONE.lng));
   });
 
-  test("the hider's own position, and the map rules", async ({ browser }) => {
+  test("the hider's own position, the full-screen map and the map rules", async ({ browser }) => {
     const { hider } = await playUntilSeeking(browser);
+    await showMap(hider);
     const hiderMap = hider.getByTestId("game-map");
     await drawMap(hider);
 
+    // The map is the whole tab: the run's panel and actions are in the Game
+    // tab, and only a chip with the run's clock is over the map.
+    await expect(hider.getByTestId("seeking-panel")).toHaveCount(0);
+    await expect(hider.getByTestId("run-actions")).toHaveCount(0);
+    await expect(hider.getByTestId("map-status")).toHaveAttribute(
+      "data-kind",
+      "clock",
+    );
+
     // The hider follows their own position, away from the zone: the map
-    // follows it and the panel says how far out they are.
+    // follows it and the chip says how far out they are.
     await hider.context().grantPermissions(["geolocation"]);
     await hider.context().setGeolocation(SEEKERS);
     await hiderMap.getByRole("button", { name: /follow my location/i })
       .click();
     await expect(hiderMap).toHaveAttribute("data-players", /self:hider/);
-    await expect(hider.getByTestId("outside-zone")).toBeVisible();
+    await expect(hider.getByTestId("map-status")).toHaveAttribute(
+      "data-kind",
+      "outside",
+    );
     await expect(hiderMap).toHaveAttribute("data-state", "ready");
 
-    // Only the buttons that move the map are on it. The layer list, the
-    // legend and the map rules are in the Game tab.
-    await expect(hiderMap.getByRole("button", { name: /^layers$/i }))
-      .toHaveCount(0);
-    await expect(hiderMap.getByRole("button", { name: /^legend$/i }))
-      .toHaveCount(0);
-    await hider.getByRole("navigation").getByRole("button", { name: /game/i })
-      .click();
-    await expect(hider.getByTestId("game-map")).toHaveCount(0);
-    const settings = hider.getByTestId("map-settings");
-    await expect(settings).toHaveAttribute("data-state", "ready", {
-      timeout: 30_000,
-    });
-    await expect(hider.getByTestId("map-legend")).toBeVisible();
-    await settings.getByRole("button").last().click();
+    // The map's own controls are on the map: the map rules among them.
+    await hiderMap.getByTestId("map-rules").getByRole("button").click();
     await expect(hider).toHaveURL(/\/games\/[^/]+\/map-rules/);
+    await expect(hider.getByTestId("game-map")).toHaveCount(0);
+
+    // The Game tab has the run's panel, which says it too, and the run's
+    // actions. (The chip leads there: the game spec follows it.)
+    await hider.getByRole("navigation").getByRole("button", { name: /^game$/i })
+      .click();
+    await expect(hider.getByTestId("outside-zone")).toBeVisible();
+    await expect(hider.getByTestId("run-actions")).toBeVisible();
   });
 
-  test("a layer switched off in the Game tab is off on the map", async ({ browser }) => {
+  test("the layer list and the legend are on the map", async ({ browser }) => {
     const { seeker } = await playUntilSeeking(browser);
-    await seeker.getByRole("navigation").getByRole("button", { name: /game/i })
-      .click();
-    const settings = seeker.getByTestId("map-settings");
-    await expect(settings).toHaveAttribute("data-state", "ready", {
+    await showMap(seeker);
+    const map = seeker.getByTestId("game-map");
+    await expect(map).toHaveAttribute("data-state", "ready", {
       timeout: 30_000,
     });
-    await settings.getByRole("button").first().click();
+    await drawMap(seeker);
+    const layers = map.getByRole("button", { name: /^layers$/i });
+    await layers.click();
+    await expect(layers).toHaveAttribute("aria-pressed", "true");
     // The first layer of the list is the stations.
     const stations = seeker.getByRole("checkbox").first();
     await expect(stations).toBeChecked();
     await stations.uncheck();
     await expect(stations).not.toBeChecked();
     await seeker.keyboard.press("Escape");
-    await seeker.getByRole("navigation").getByRole("button", { name: /map/i })
-      .click();
-    const map = seeker.getByTestId("game-map");
-    await expect(map).toHaveAttribute("data-state", "ready", {
-      timeout: 30_000,
-    });
+    await expect(layers).toHaveAttribute("aria-pressed", "false");
     await expect(map).toHaveAttribute("data-layers", /\btransitLines\b/);
     await expect(map).not.toHaveAttribute("data-layers", /(^| )stations( |$)/);
+    const legend = map.getByRole("button", { name: /^legend$/i });
+    await legend.focus();
+    await seeker.keyboard.press("Enter");
+    await expect(legend).toHaveAttribute("aria-pressed", "true");
+    await expect(seeker.getByRole("region", { name: /^legend$/i }).first())
+      .toBeVisible();
   });
 
   test("the seekers' elimination follows the answers", async ({ browser }) => {

@@ -43,7 +43,8 @@ async function join(
   contexts.push(context);
   const page = await context.newPage();
   await signIn(page, email);
-  await page.goto(`${env.webUrl}/games/${gameId}`);
+  // The run's panel and actions are in the Game tab.
+  await page.goto(`${env.webUrl}/games/${gameId}/score`);
   await gameReady(page);
   return page;
 }
@@ -88,6 +89,17 @@ test.describe("the hiding period", () => {
       "data-role",
       "seeker",
     );
+
+    // The Map tab is the map alone, with a chip for the hiding period that
+    // leads back to the Game tab.
+    await seeker.getByRole("navigation").getByRole("button", { name: /^map$/i })
+      .click();
+    const chip = seeker.getByTestId("map-status");
+    await expect(chip).toHaveAttribute("data-kind", "hiding");
+    await expect(seeker.getByTestId("hiding-panel")).toHaveCount(0);
+    await chip.click();
+    await expect(seeker).toHaveURL(/\/score$/);
+    await expect(seeker.getByTestId("hiding-panel")).toBeVisible();
 
     // The hider declares a station from the map's list.
     const picker = hider.getByTestId("station-picker");
@@ -179,6 +191,8 @@ test.describe("the hiding period", () => {
     await sheet.getByTestId("declare-station").getByRole("button").click();
 
     await expect(hider.getByTestId("station-sheet")).toHaveCount(0);
+    // The zone is named in the run's panel, in the Game tab.
+    await nav(/^game$/i);
     await expect(hider.getByTestId("zone-station")).toContainText(stationName);
     await expect(seeker.getByTestId("confirming")).toHaveCount(0);
     expect(await seeker.locator("body").innerText()).not.toContain(stationName);

@@ -24,7 +24,10 @@
   import NativeTabs from "./NativeTabs.svelte";
   import { getAppContext } from "./context.ts";
   import EndOfRun from "./EndOfRun.svelte";
+  import { createEliminationService, systemLocalClock } from "@jetlag/client";
+  import { browserLocation } from "./controllers/ask-location.ts";
   import { GameController } from "./controllers/game.ts";
+  import { GameMapController } from "./controllers/game-map.ts";
   import { createFeedController } from "./controllers/feed-setup.ts";
   import { unreadTotal } from "./controllers/feed-model.ts";
   import { PhotoUploads } from "./controllers/photo-uploads.ts";
@@ -75,6 +78,18 @@
     createFeedController(app, game, () => void goto(fill("/games/:gameId", { gameId })), reminder),
     new PhotoUploads(app.http.api),
     reminder,
+    new GameMapController({
+      game,
+      maps: app.maps,
+      elimination: () => createEliminationService(),
+      location: browserLocation({
+        geolocation: typeof navigator === "undefined"
+          ? undefined
+          : navigator.geolocation,
+        serverNow: () => app.http.serverClock.now(),
+        localNow: () => systemLocalClock.wall(),
+      }),
+    }),
   );
 
   setGameRuntime(runtime);
@@ -84,6 +99,7 @@
     const unfollow = app.followGame();
     void runtime.controller.start();
     runtime.feed.start();
+    runtime.map.start();
     return () => {
       unfollow();
       runtime.dispose();

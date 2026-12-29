@@ -213,6 +213,50 @@ test.describe("SizePill", () => {
   });
 });
 
+test.describe("TeamRoster", () => {
+  test("a hider sees both teams, the anchor and the seekers' locations, and takes the anchor", async ({ page }) => {
+    await open(page, "game-teamroster--hider-view");
+    const roster = page.getByTestId("players");
+    await expect(roster.getByRole("heading", { name: "Players" }))
+      .toBeVisible();
+    const lists = roster.getByRole("list");
+    await expect(lists).toHaveCount(2);
+    await expect(lists.nth(0).getByRole("listitem")).toHaveCount(2);
+    await expect(lists.nth(1).getByRole("listitem")).toHaveCount(3);
+    // You and the host are said in words; the seekers' locations have an age.
+    await expect(lists.nth(0).getByRole("listitem").first()).toContainText(
+      "You",
+    );
+    await expect(lists.nth(0)).toContainText("Host");
+    await expect(lists.nth(1).locator("[data-location=seen]")).toHaveCount(2);
+    await expect(lists.nth(1).locator("[data-location=none]")).toHaveCount(1);
+    // The anchor is the teammate until you take it.
+    const anchor = lists.nth(0).getByTestId("anchor");
+    await expect(anchor).toHaveCount(1);
+    await expect(lists.nth(0).getByRole("listitem").nth(1)).toContainText(
+      "Location anchor",
+    );
+    await press(
+      roster.getByTestId("take-anchor").getByRole("button", {
+        name: "Use my location for answers",
+      }),
+    );
+    await expect(lists.nth(0).getByRole("listitem").first()).toContainText(
+      "Location anchor",
+    );
+    await expect(roster.getByTestId("take-anchor")).toHaveCount(0);
+  });
+
+  test("a seeker never sees the hider team's locations or anchor", async ({ page }) => {
+    await open(page, "game-teamroster--seeker-view");
+    const hiders = page.getByTestId("players").getByRole("list").nth(0);
+    await expect(hiders.getByRole("listitem")).toHaveCount(2);
+    await expect(hiders.locator("[data-location]")).toHaveCount(0);
+    await expect(hiders.getByTestId("anchor")).toHaveCount(0);
+    await expect(page.getByTestId("take-anchor")).toHaveCount(0);
+  });
+});
+
 test.describe("LobbyTeamBoard", () => {
   test("a player moves to another team from the menu, with the keyboard", async ({ page }) => {
     await open(page, "lobby-lobbyteamboard--interactive");

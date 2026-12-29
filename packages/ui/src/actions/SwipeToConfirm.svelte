@@ -4,10 +4,11 @@
   the end springs the thumb back. Use HoldToConfirm, not this.
 
   The thumb is a real button. Dragging is the gesture. A press with no drag
-  nudges the thumb to show what to do. Enter, Space and a screen reader's
-  activation (a click with no pointer press before it) call `onActivate`, which
-  shows Cancel and Confirm instead. With reduced motion the thumb follows the
-  finger but nothing springs or nudges.
+  nudges the thumb to show what to do. Space or Enter, held on the thumb,
+  moves it along the track in `durationMs` and confirms at the end; letting
+  go early springs it back. A screen reader's activation (a click with no
+  pointer press or key before it) calls `onActivate`. With reduced motion the
+  thumb follows the finger but nothing springs or nudges.
 
   The thumb is at least the minimum target size, so the track is the primary
   target height. The trail behind the thumb is a pill that ends under it, the
@@ -26,8 +27,10 @@
     label: TextContent;
     /** The thumb reached the end. */
     onSlide: () => void;
-    /** Enter, Space or a screen reader's activation. */
+    /** A screen reader's activation. */
     onActivate: () => void;
+    /** How long Space or Enter is held to slide the thumb to the end. */
+    durationMs?: number;
     variant?: ButtonVariant;
     size?: ButtonSize;
     disabled?: boolean;
@@ -40,6 +43,7 @@
     label,
     onSlide,
     onActivate,
+    durationMs = 600,
     variant = "primary",
     size = "md",
     disabled = false,
@@ -188,6 +192,44 @@
     }
   }
 
+  // A held key slides the thumb at an even pace; letting go early springs
+  // it back. The key's own click is cancelled.
+  let keyFrame = 0;
+  let keyStart = 0;
+
+  function keyStep(now: number): void {
+    if (!dragging) return;
+    if (keyStart === 0) keyStart = now;
+    const share = Math.min(1, (now - keyStart) / Math.max(1, durationMs));
+    place(maxX * share);
+    if (share >= 1) {
+      up();
+      return;
+    }
+    keyFrame = requestAnimationFrame(keyStep);
+  }
+
+  function keyDown(event: KeyboardEvent): void {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    if (event.repeat || inert || phase === "confirmed" || dragging) return;
+    measure();
+    clearTimeout(resetTimer);
+    stopAnimations();
+    dragging = true;
+    moved = true;
+    keyStart = 0;
+    phase = "dragging";
+    keyFrame = requestAnimationFrame(keyStep);
+  }
+
+  function keyUp(event: KeyboardEvent): void {
+    if (event.key !== " " && event.key !== "Enter") return;
+    event.preventDefault();
+    cancelAnimationFrame(keyFrame);
+    up();
+  }
+
   function click(): void {
     if (pointerSeen) {
       pointerSeen = false;
@@ -196,7 +238,10 @@
     if (!inert) onActivate();
   }
 
-  $effect(() => () => clearTimeout(resetTimer));
+  $effect(() => () => {
+    clearTimeout(resetTimer);
+    cancelAnimationFrame(keyFrame);
+  });
 </script>
 
 <span
@@ -228,6 +273,12 @@
     onpointermove={move}
     onpointerup={up}
     onpointercancel={up}
+    onkeydown={keyDown}
+    onkeyup={keyUp}
+    onblur={() => {
+      cancelAnimationFrame(keyFrame);
+      up();
+    }}
     onclick={click}
   >
     {#if phase === "confirmed"}

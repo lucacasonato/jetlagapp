@@ -112,6 +112,9 @@ export {
   OVERLAY_LAYER_IDS,
   PLAYER_LAYER_IDS,
   POI_LAYER_IDS,
+  TRANSIT_WIDTH_STOPS,
+  type TransitLineLook,
+  transitLineLook,
   ZONE_LAYER_IDS,
 } from "./layers.ts";
 export {
@@ -200,6 +203,7 @@ export {
   MAX_ZOOM,
   MIN_ZOOM,
   type PaddingSides,
+  type PointRef,
   softwareGl,
   type SurfaceLabels,
   type SurfaceListener,

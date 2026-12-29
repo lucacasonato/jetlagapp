@@ -65,3 +65,43 @@ export interface PlayerView {
 }
 
 export type LocationSharing = "on" | "off" | "unavailable";
+
+/** How fresh a player's location is, for the viewer (`TeamRoster`). */
+export type RosterLocation =
+  /** A fix this old. */
+  | { readonly kind: "seen"; readonly age: Temporal.Duration }
+  /** The viewer may see it, and there is none. */
+  | { readonly kind: "none" }
+  /** Not for the viewer. Nothing is shown. */
+  | { readonly kind: "private" };
+
+/** A member in `TeamRoster`. */
+export interface RosterPlayer {
+  readonly id: string;
+  /** User text: the player's display name. */
+  readonly name: string;
+  /** Picture URL; initials show without it. */
+  readonly src?: string | undefined;
+  readonly you: boolean;
+  readonly host: boolean;
+  /** The hider team's location anchor this run. */
+  readonly anchor: boolean;
+  readonly location: RosterLocation;
+}
+
+/** A team in `TeamRoster`. */
+export interface RosterTeam {
+  readonly id: string;
+  /** User text: the team's name. */
+  readonly name: string;
+  readonly slot: TeamSlot;
+  /** The team's side in the current run. */
+  readonly role: TeamRole | undefined;
+  readonly members: readonly RosterPlayer[];
+}
+
+export interface RosterView {
+  readonly teams: readonly RosterTeam[];
+  /** The viewer can make themself the anchor. */
+  readonly canTakeAnchor: boolean;
+}

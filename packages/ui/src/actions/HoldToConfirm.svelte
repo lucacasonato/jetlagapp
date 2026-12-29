@@ -5,11 +5,14 @@
   (SwipeToConfirm), which is what a phone user expects and does not fight the
   system's long-press menu. `gesture` overrides the look's choice.
 
-  It is a normal button to assistive technology and the keyboard. Activating
-  it without a pointer (Enter, Space, a screen reader's double tap) shows the
-  two-step pair instead: Confirm and Cancel, with focus on Confirm. `mode`
-  `twoStep` (the user's preference) does the same for a pointer too. The
-  pair takes the place of the gesture, so nothing around it moves.
+  There is no second button to tap instead. The control is one button with
+  the action as its name and the hint (what confirming does) as its
+  description. The keyboard holds too: Space or Enter, held on the focused
+  control, fills it (or moves the slider's thumb) and confirms at the end;
+  letting go early cancels. A screen reader's activation (VoiceOver,
+  TalkBack: a click with no pointer or key before it) confirms, after the
+  name and the consequence were read. `mode` `twoStep` (the user's own
+  preference) is the one exception: a press shows Confirm and Cancel.
 
   The hold's progress is the button filling from the start edge. With reduced
   motion it advances in four steps instead of smoothly.
@@ -75,7 +78,8 @@
   let element = $state<HTMLButtonElement>();
   let holdState = $state<HoldState>("idle");
   let confirming = $state(false);
-  // A pointer press ends in a click. The click is not an activation.
+  // A pointer press or a held key ends in a click. That click is not an
+  // activation: only assistive technology clicks with neither.
   let pointerSeen = false;
 
   // A hold or a slide that completes lands with a light impact.
@@ -106,15 +110,33 @@
     const up = (): void => hold.release();
     // A long press on a touch screen would open the context menu.
     const menu = (event: Event): void => event.preventDefault();
+    // Space and Enter hold like a press. Their own click is cancelled.
+    const keyDown = (event: KeyboardEvent): void => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault();
+      if (event.repeat) return;
+      hold.start();
+    };
+    const keyUp = (event: KeyboardEvent): void => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      event.preventDefault();
+      hold.release();
+    };
     target.addEventListener("pointerdown", down);
     target.addEventListener("pointerup", up);
     target.addEventListener("pointercancel", up);
     target.addEventListener("contextmenu", menu);
+    target.addEventListener("keydown", keyDown);
+    target.addEventListener("keyup", keyUp);
+    target.addEventListener("blur", up);
     return () => {
       target.removeEventListener("pointerdown", down);
       target.removeEventListener("pointerup", up);
       target.removeEventListener("pointercancel", up);
       target.removeEventListener("contextmenu", menu);
+      target.removeEventListener("keydown", keyDown);
+      target.removeEventListener("keyup", keyUp);
+      target.removeEventListener("blur", up);
     };
   });
 
@@ -163,7 +185,14 @@
       pointerSeen = false;
       return;
     }
-    confirming = true;
+    // The user's own preference: Confirm and Cancel for every press.
+    if (!guarded) {
+      confirming = true;
+      return;
+    }
+    // A screen reader's activation: it read the name and the consequence.
+    haptics.impact("light");
+    onConfirm();
   }
 
   function confirmed(): void {
@@ -205,6 +234,7 @@
       {disabledReason}
       {fullWidth}
       describedby={showHint ? hintId : undefined}
+      {durationMs}
       onSlide={() => {
         haptics.impact("light");
         onConfirm();

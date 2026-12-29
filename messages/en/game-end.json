@@ -1,6 +1,7 @@
 {
   "game.end.hider.endGame": "Start end game",
-  "game.end.hider.endGameHint": "It starts by itself when a seeker is in your hiding zone and off transit. Start it here if that can't be detected.",
+  "game.end.hider.endGameHint.hold": "Hold to start. It starts by itself when a seeker is in your hiding zone and off transit.",
+  "game.end.hider.endGameHint.swipe": "Swipe to start. It starts by itself when a seeker is in your hiding zone and off transit.",
   "game.end.hider.found": "I've been found",
   "game.end.hider.foundHint.hold": "Hold to confirm. The seekers have to agree.",
   "game.end.hider.foundHint.swipe": "Swipe to confirm. The seekers have to agree.",
@@ -46,9 +47,6 @@
   "game.nextRun.order.pending": "Not played",
   "game.nextRun.over": "The game is over. The final standings are under Game.",
   "game.gamePanel.standings": "Standings",
-  "game.gamePanel.map": "Map",
-  "game.gamePanel.layers": "Layers",
-  "game.gamePanel.layersHint": "Choose what the map shows.",
   "game.gamePanel.runs": "Run summaries",
   "game.gamePanel.noRuns": "No run has a result yet.",
   "game.gamePanel.run": "Run {$index :integer}, {$team}",

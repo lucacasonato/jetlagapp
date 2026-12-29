@@ -3,9 +3,6 @@
 import type {
   BasemapSource,
   LayerAvailability,
-  LayerGroup,
-  LegendSection,
-  MapLayerId,
   MapScene,
   MultiPoly,
   QuestionOverlay,
@@ -55,12 +52,3 @@ export type GameMapSnapshot =
   | { readonly kind: "loading" }
   | { readonly kind: "unavailable" }
   | GameMapReady;
-
-/** The map's settings in the Game tab: its layer list and its legend. */
-export interface MapSettingsView {
-  readonly state: GameMapSnapshot["kind"];
-  readonly groups: readonly LayerGroup[];
-  /** The layers that are on. */
-  readonly visible: ReadonlySet<MapLayerId>;
-  readonly legend: readonly LegendSection[];
-}

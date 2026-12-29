@@ -126,8 +126,10 @@ export const GL = {
   zonesFill: "overlay-zones-fill",
   zonesLine: "overlay-zones-line",
   zonesLabel: "overlay-zones-label",
+  poiHighlight: "overlay-poi-highlight",
   pois: "overlay-pois",
   poiLabels: "overlay-poi-labels",
+  stationHighlight: "overlay-station-highlight",
   stations: "overlay-stations",
   stationLabels: "overlay-station-labels",
   halosFill: "overlay-halos-fill",
@@ -205,6 +207,111 @@ export function modeStyle(mode: string): ModeStyle {
   return MODE_STYLES[mode] ?? MODE_FALLBACK;
 }
 
+/**
+ * How wide a transit line is drawn, by zoom: `[zoom, factor, casing]`. The
+ * line is the mode's width times `factor`; its casing (in the ground colour)
+ * is that plus `casing`.
+ */
+export const TRANSIT_WIDTH_STOPS:
+  readonly (readonly [number, number, number])[] = [
+    [9, 0.35, 1],
+    [13, 0.7, 2],
+    [16, 1.2, 2.5],
+  ];
+
+/** Modes whose lines end square: the others have round ends. */
+export const BUTT_CAP_MODES: readonly string[] = [
+  "bus",
+  "ferry",
+  "monorail",
+  "funicular",
+];
+
+/** Line opacity of transit lines: a touch of the ground calms the colours. */
+export const TRANSIT_LINE_OPACITY = 0.85;
+
+/** How a transit line of `mode` looks on the map at `zoom` (one of the stops). */
+export interface TransitLineLook {
+  readonly width: number;
+  readonly casingWidth: number;
+  readonly cap: "round" | "butt";
+  readonly opacity: number;
+}
+
+/**
+ * The look of a transit line, from the same numbers as the map's line
+ * layers, at the most zoomed-in stop. For a swatch beside a line's name.
+ */
+export function transitLineLook(mode: string): TransitLineLook {
+  const [, factor, casing] =
+    TRANSIT_WIDTH_STOPS[TRANSIT_WIDTH_STOPS.length - 1]!;
+  const width = modeStyle(mode).width * factor;
+  return {
+    width,
+    casingWidth: width + casing,
+    cap: BUTT_CAP_MODES.includes(mode) ? "butt" : "round",
+    opacity: TRANSIT_LINE_OPACITY,
+  };
+}
+
+/** The feature-state keys the highlight ring reads. */
+export const HIGHLIGHT_STATES = ["hover", "selected"] as const;
+
+/**
+ * A ring under a point's icon, shown while the feature's state has `hover`
+ * or `selected`. Feature state, not a filter: nothing is laid out again.
+ */
+function highlightLayer(
+  id: string,
+  source: string,
+  o: {
+    readonly filter?: FilterSpecification;
+    readonly visibility?: "visible" | "none";
+    readonly translate: readonly [number, number];
+    /** `[zoom, radius, ...]` stops. */
+    readonly radius: readonly number[];
+    readonly ring: string;
+    readonly fill: string;
+  },
+): LayerSpecification {
+  const shown = [
+    "case",
+    ["any", ["boolean", ["feature-state", "hover"], false], [
+      "boolean",
+      ["feature-state", "selected"],
+      false,
+    ]],
+    1,
+    0,
+  ] as unknown as ExpressionSpecification;
+  return {
+    id,
+    type: "circle",
+    source,
+    ...(o.filter === undefined ? {} : { filter: o.filter }),
+    layout: { visibility: o.visibility ?? "visible" },
+    paint: {
+      "circle-radius": [
+        "interpolate",
+        ["linear"],
+        ["zoom"],
+        ...o.radius,
+      ] as unknown as ExpressionSpecification,
+      "circle-translate": [o.translate[0], o.translate[1]],
+      "circle-color": o.fill,
+      "circle-opacity": shown,
+      "circle-stroke-color": o.ring,
+      "circle-stroke-width": [
+        "case",
+        ["boolean", ["feature-state", "selected"], false],
+        3,
+        2,
+      ] as unknown as ExpressionSpecification,
+      "circle-stroke-opacity": shown,
+    },
+  };
+}
+
 /** Pixel ratio of every image the surface registers. */
 export const IMAGE_RATIO = 2;
 
@@ -224,6 +331,7 @@ export function filtersFor(
     [GL.zonesFill]: zones,
     [GL.zonesLine]: zones,
     [GL.zonesLabel]: zones,
+    [GL.poiHighlight]: pois,
     [GL.pois]: pois,
     [GL.poiLabels]: ["all", pois, ["!=", ["get", "name"], ""]],
     [GL.halosFill]: players,
@@ -588,13 +696,11 @@ export function overlayLayers(
           "interpolate",
           ["linear"],
           ["zoom"],
-          9,
-          ["+", ["*", byMode((m) => m.width), 0.35], 1],
-          13,
-          ["+", ["*", byMode((m) => m.width), 0.7], 2],
-          16,
-          ["+", ["*", byMode((m) => m.width), 1.2], 2.5],
-        ],
+          ...TRANSIT_WIDTH_STOPS.flatMap(([zoom, factor, extra]) => [
+            zoom,
+            ["+", ["*", byMode((m) => m.width), factor], extra],
+          ]),
+        ] as unknown as ExpressionSpecification,
       },
     }, {
       id: lineId,
@@ -606,10 +712,10 @@ export function overlayLayers(
         "line-cap": [
           "match",
           ["get", "mode"],
-          ["bus", "ferry", "monorail", "funicular"],
+          [...BUTT_CAP_MODES],
           "butt",
           "round",
-        ],
+        ] as unknown as ExpressionSpecification,
       },
       paint: {
         "line-color": [
@@ -622,16 +728,14 @@ export function overlayLayers(
           "interpolate",
           ["linear"],
           ["zoom"],
-          9,
-          ["*", byMode((m) => m.width), 0.35],
-          13,
-          ["*", byMode((m) => m.width), 0.7],
-          16,
-          ["*", byMode((m) => m.width), 1.2],
-        ],
+          ...TRANSIT_WIDTH_STOPS.flatMap(([zoom, factor]) => [
+            zoom,
+            ["*", byMode((m) => m.width), factor],
+          ]),
+        ] as unknown as ExpressionSpecification,
         // Operator colours are loud next to each other; a touch of the
         // ground colour calms them without changing the hue.
-        "line-opacity": 0.85,
+        "line-opacity": TRANSIT_LINE_OPACITY,
       },
     }, {
       id: labelId,
@@ -711,7 +815,17 @@ export function overlayLayers(
 
   layers.push(...divisionLabels);
 
-  // POIs, one layer with the category in the image name.
+  // POIs, one layer with the category in the image name. Under the icons, a
+  // ring that shows on the one the mouse is over and on the selected one,
+  // from feature state, so nothing is laid out again.
+  layers.push(highlightLayer(GL.poiHighlight, SOURCES.pois, {
+    filter: filters[GL.poiHighlight]!,
+    // The pin stands on its point: the ring goes round its head.
+    translate: [0, -10],
+    radius: [8, 5, 11, 7, 14, 11, 17, 13],
+    ring: text,
+    fill: halo,
+  }));
   layers.push({
     id: GL.pois,
     type: "symbol",
@@ -764,7 +878,14 @@ export function overlayLayers(
     },
   });
 
-  // Stations.
+  // Stations, with the same ring under them.
+  layers.push(highlightLayer(GL.stationHighlight, SOURCES.stations, {
+    visibility: on("stations"),
+    translate: [0, 0],
+    radius: [8, 5, 11, 7, 13, 9, 15, 13, 17, 16],
+    ring: text,
+    fill: halo,
+  }));
   layers.push({
     id: GL.stations,
     type: "symbol",
@@ -1145,7 +1266,7 @@ export const VISIBILITY_LAYERS: Readonly<
     GL.qLabels,
     GL.qLabelsBelow,
   ],
-  stations: [GL.stations, GL.stationLabels],
+  stations: [GL.stationHighlight, GL.stations, GL.stationLabels],
   annotations: ANNOTATION_GL_LAYERS,
   transitLines: [GL.transitCasing, GL.transitLine, GL.transitLabel],
   metroLines: [GL.metroCasing, GL.metroLine, GL.metroLabel],

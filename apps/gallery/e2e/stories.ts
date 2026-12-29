@@ -134,6 +134,7 @@ export async function openStory(
 export function newGalleryContext(
   browser: Browser,
   project: TestInfo["project"],
+  extra: BrowserContextOptions = {},
 ): Promise<BrowserContext> {
   const { baseURL, colorScheme, reducedMotion, locale, timezoneId } =
     project.use;
@@ -141,7 +142,7 @@ export function newGalleryContext(
     Object.entries({ baseURL, colorScheme, reducedMotion, locale, timezoneId })
       .filter(([, value]) => value !== undefined),
   ) as BrowserContextOptions;
-  return browser.newContext({ ...options, deviceScaleFactor: 1 });
+  return browser.newContext({ ...options, deviceScaleFactor: 1, ...extra });
 }
 
 /**
