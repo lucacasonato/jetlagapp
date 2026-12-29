@@ -1,7 +1,7 @@
 <!--
-  The Basics step's panel (03 §4.1 step 1): the map's name and description,
-  the region the build extracts (a Geofabrik path, "europe/monaco") and the
-  map's time zone. Text is reported when the field is left or Enter is
+  The Basics step's panel (03 §4.1 step 1): the map's name and description
+  and the map's time zone. The region the map's data comes from is not asked:
+  the server picks it from the border. Text is reported when the field is left or Enter is
   pressed, not on every key, since each report is a saved edit.
 
   `missing` lists what the draft still needs before it can be built; the
@@ -19,42 +19,33 @@
     /** Author content. */
     title: string;
     description?: string;
-    region?: string | undefined;
     timeZone?: string | undefined;
     /** The IANA zones to pick from. */
     zones: readonly string[];
-    /** What the draft needs before a build: `region`, `timeZone`, `border`. */
-    missing?: readonly ("region" | "timeZone" | "border")[];
+    /** What the draft needs before a build: `timeZone`, `border`. */
+    missing?: readonly ("timeZone" | "border")[];
     readOnly?: boolean;
     onTitle?: ((title: string) => void) | undefined;
     onDescription?: ((description: string) => void) | undefined;
-    onRegion?: ((region: string) => void) | undefined;
     onTimeZone?: ((zone: string) => void) | undefined;
   }
 
   const {
     title,
     description = "",
-    region,
     timeZone,
     zones,
     missing = [],
     readOnly = false,
     onTitle,
     onDescription,
-    onRegion,
     onTimeZone,
   }: Props = $props();
-
-  const REGION = /^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/;
 
   // What is typed, until the field is left.
   let typedTitle = $state<string>();
   let typedDescription = $state<string>();
-  let typedRegion = $state<string>();
 
-  const regionText = $derived(typedRegion ?? region ?? "");
-  const regionBad = $derived(regionText !== "" && !REGION.test(regionText.trim()));
   const zoneOptions = $derived(zones.map((z) => ({ value: z, label: userText(z) })));
 
   function commitTitle(): void {
@@ -66,14 +57,6 @@
     if (typedDescription === undefined) return;
     onDescription?.(typedDescription);
     typedDescription = undefined;
-  }
-  function commitRegion(): void {
-    if (typedRegion === undefined) return;
-    const value = typedRegion.trim();
-    if (REGION.test(value)) {
-      onRegion?.(value);
-      typedRegion = undefined;
-    }
   }
 </script>
 
@@ -110,20 +93,6 @@
       maxRows={6}
       readonly={readOnly}
       onInput={(v) => (typedDescription = v)}
-    />
-  </div>
-
-  <div class="field" onfocusout={commitRegion}>
-    <TextField
-      label={{ key: "maps.editor.basics.region" }}
-      value={regionText}
-      placeholder={{ key: "maps.editor.basics.regionPlaceholder" }}
-      supportingText={{ key: "maps.editor.basics.regionHelp" }}
-      error={regionBad ? { key: "maps.editor.basics.regionInvalid" } : undefined}
-      readonly={readOnly}
-      autocomplete="off"
-      onInput={(v) => (typedRegion = v)}
-      onSubmit={commitRegion}
     />
   </div>
 

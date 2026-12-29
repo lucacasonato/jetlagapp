@@ -13,12 +13,15 @@ import {
   editorBasemap,
   type EditorMapData,
   exclusionsPatch,
+  laterStep,
+  mapStepStatus,
   modesPatch,
   OSM_SYSTEM,
   placeLevel,
   placeParts,
   reasonCode,
   reasonOf,
+  reviewStepStatus,
   stationCountFor,
   stationViews,
   systemPatch,
@@ -121,8 +124,9 @@ test("basics pin a basemap once, and the gaps say what a build still needs", () 
   expect(basicsPatch(doc, { primaryTimeZone: "Europe/Monaco" })).toHaveLength(
     1,
   );
-  expect(draftGaps({})).toEqual(["region", "timeZone", "border"]);
-  expect(draftGaps({ region: "Europe Monaco" })).toContain("region");
+  // No region: the server picks it from the border.
+  expect(draftGaps({})).toEqual(["timeZone", "border"]);
+  expect(draftGaps({ region: "Europe Monaco" })).not.toContain("region");
   expect(
     draftGaps({
       region: "europe/monaco",
@@ -348,4 +352,51 @@ test("place kinds come from the catalog, and Build draft says what is missing", 
     key: "maps.editor.basics.needs.border",
   });
   expect(buildBlocker([])).toBeUndefined();
+});
+
+test("a running build's step only goes forward", () => {
+  expect(laterStep(undefined, "extract")).toBe("extract");
+  expect(laterStep("layers", "extract")).toBe("layers");
+  expect(laterStep("extract", "layers")).toBe("layers");
+  expect(laterStep("layers", undefined)).toBe("layers");
+});
+
+test("a build waiting for a builder reads as queued, then running at its step", () => {
+  const base = { id: "b", matchesDraft: true, entries: [] };
+  expect(buildViewOf({ ...base, state: "running", queued: true })).toEqual({
+    state: "queued",
+  });
+  expect(
+    buildViewOf({ ...base, state: "running", queued: true, step: "extract" }),
+  ).toEqual({ state: "running", step: "extract" });
+  expect(
+    buildViewOf({ ...base, state: "failed", failure: "source.unavailable" }),
+  )
+    .toEqual({ state: "failed", failure: "source.unavailable" });
+});
+
+test("the map steps follow the current build, not a map left on screen", () => {
+  const failed = { state: "failed", failure: "tool.failed" } as const;
+  // A failed build is an error even with an older map drawn (the Turin case).
+  expect(mapStepStatus(failed, true, false)).toBe("error");
+  expect(mapStepStatus(failed, false, false)).toBe("error");
+  expect(mapStepStatus({ state: "succeeded" }, true, false)).toBe("ok");
+  expect(mapStepStatus({ state: "succeeded" }, true, true)).toBe("warning");
+  expect(mapStepStatus({ state: "running" }, true, false)).toBe("warning");
+  expect(mapStepStatus({ state: "queued" }, false, false)).toBe("none");
+  expect(mapStepStatus({ state: "stale" }, true, false)).toBe("warning");
+  // A published version's map, no build this session.
+  expect(mapStepStatus({ state: "none" }, true, false)).toBe("ok");
+  expect(mapStepStatus({ state: "none" }, false, false)).toBe("none");
+
+  const warning = {
+    code: "W",
+    severity: "warning",
+    params: {},
+    featureRefs: [],
+  } as const;
+  expect(reviewStepStatus(failed, [])).toBe("error");
+  expect(reviewStepStatus({ state: "succeeded" }, [])).toBe("ok");
+  expect(reviewStepStatus({ state: "succeeded" }, [warning])).toBe("warning");
+  expect(reviewStepStatus({ state: "running" }, [])).toBe("none");
 });

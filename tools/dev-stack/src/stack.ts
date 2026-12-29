@@ -5,7 +5,7 @@ import {
   CORS_BUCKETS,
   EXTERNAL,
   EXTERNAL_PIPELINE,
-  GEOFABRIK_INDEX,
+  GEOFABRIK,
   managedServices,
   PIPELINE_TOKEN,
   PLACE_SEARCH,
@@ -392,9 +392,7 @@ export async function stack(options: StackOptions): Promise<void> {
         ...(PLACE_SEARCH === undefined
           ? {}
           : { PLACE_SEARCH_URL: PLACE_SEARCH }),
-        ...(GEOFABRIK_INDEX === undefined
-          ? {}
-          : { GEOFABRIK_INDEX_URL: GEOFABRIK_INDEX }),
+        ...(GEOFABRIK === undefined ? {} : { GEOFABRIK_URL: GEOFABRIK }),
         ...(withWorker
           ? {
             MEDIA_WORKER_URL: MEDIA_WORKER_URL,

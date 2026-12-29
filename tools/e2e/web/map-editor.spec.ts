@@ -134,10 +134,7 @@ test("an author draws a map, builds it, curates a station and publishes it", asy
   const mapId = new URL(page.url()).pathname.split("/")[2]!;
   await expect(editor(page)).toHaveAttribute("data-step", "basics");
 
-  // Basics: the region and the time zone.
-  const region = page.getByRole("textbox", { name: "Region" });
-  await region.fill("europe/monaco");
-  await region.press("Tab");
+  // Basics: the time zone (the region is picked from the border).
   const zone = page.getByRole("combobox", { name: "Time zone" });
   await zone.click();
   await zone.fill("Europe/Monaco");
@@ -196,7 +193,6 @@ test("an author draws a map, builds it, curates a station and publishes it", asy
   await saved(page);
 
   let draft = await session.call<Draft>("GET", `/v1/maps/${mapId}/draft`);
-  expect(draft.document.region).toBe("europe/monaco");
   expect(draft.document.border?.shapes).toHaveLength(1);
   expect(draft.document.exclusions).toHaveLength(1);
   expect(draft.document.transit?.overrides?.stations?.map((s) => s.rename))
@@ -316,11 +312,19 @@ test("a new map: a world map from the start, the border found by name, built and
   expect(draft.document.border?.shapes?.map((s) => s.name)).toEqual([
     "Monaco",
   ]);
-  // The region came with the place (Geofabrik's extract for its ISO code).
-  expect(draft.document.region).toBe("europe/monaco");
-
-  // Review and publish.
+  // Review: the region the server picked from the border, and its size.
   await step(page, /Review/);
+  await expect(page.locator("[data-region]")).toContainText(
+    /Monaco\W+, \W*Europe\W* · 1 MB/,
+  );
+  await expect(page.locator("[data-region]")).toHaveAttribute(
+    "data-region",
+    "ok",
+  );
+  // The bar says the build is done, on every step.
+  await expect(page.locator('[data-build-status="succeeded"]')).toContainText(
+    "Built",
+  );
   const warnings = page.getByRole("checkbox", {
     name: /^I have read th(is|ese)$/,
   });

@@ -73,49 +73,14 @@ interface Stub {
   fetch: typeof fetch;
   requests: { url: URL; headers: Headers; sentAt: Temporal.Instant }[];
   answer: (url: URL) => Response;
-  /** Geofabrik's index of extracts, asked apart from the searches. */
-  index: unknown;
 }
-
-const GEOFABRIK = {
-  type: "FeatureCollection",
-  features: [
-    {
-      properties: {
-        id: "europe",
-        urls: { pbf: "https://download.geofabrik.de/europe-latest.osm.pbf" },
-      },
-    },
-    {
-      properties: {
-        id: "monaco",
-        parent: "europe",
-        "iso3166-1:alpha2": ["MC"],
-        urls: {
-          pbf: "https://download.geofabrik.de/europe/monaco-latest.osm.pbf",
-        },
-      },
-    },
-    {
-      properties: {
-        id: "switzerland",
-        parent: "europe",
-        "iso3166-1:alpha2": ["CH"],
-      },
-    },
-  ],
-};
 
 function nominatim(now: () => Temporal.Instant): Stub {
   const stub: Stub = {
     requests: [],
     answer: () => Response.json([MONACO, STATION]),
-    index: GEOFABRIK,
     fetch: ((input: URL | RequestInfo, init?: RequestInit) => {
       const url = new URL(String(input));
-      if (url.pathname.endsWith("/index-v1-nogeom.json")) {
-        return Promise.resolve(Response.json(stub.index));
-      }
       stub.requests.push({
         url,
         headers: new Headers(init?.headers),
@@ -173,9 +138,6 @@ Deno.test("asks Nominatim's search for outlines, naming the app and no one else"
   const [monaco] = places;
   assert(monaco !== undefined);
   assertEquals(monaco.context, undefined);
-  // The Geofabrik extract it is in, from its ISO code and the index.
-  assertEquals(monaco.region, "europe/monaco");
-  assertEquals(request.url.searchParams.get("addressdetails"), "1");
   const ring = monaco.geometry[0]![0]!;
   // Closed, simplified, inside the box it reports.
   assertEquals(ring[0], ring.at(-1));
@@ -192,8 +154,6 @@ Deno.test("a multipolygon keeps its parts and holes; the context names where it 
   const [zurich] = await search.search("Zürich");
   assert(zurich !== undefined);
   assertEquals(zurich.context, "Bezirk Zürich, Schweiz/Suisse/Svizzera");
-  // No extract for the canton: the country's, a path from its parents.
-  assertEquals(zurich.region, "europe/switzerland");
   assertEquals(zurich.geometry.length, 2);
   // The largest first, with its hole.
   assertEquals(zurich.geometry[0]!.length, 2);

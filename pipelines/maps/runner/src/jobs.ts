@@ -6,6 +6,7 @@ import type {
   JobState,
   JobStatus,
 } from "@jetlag/maps-protocol";
+import { PERMANENT_FAILURES } from "@jetlag/maps-protocol";
 import { BuildFailure, StepFailure } from "./errors.ts";
 import type { Logger } from "./log.ts";
 
@@ -21,6 +22,8 @@ interface Job {
   attempt: number;
   events: BuildEvent[];
   result?: BuildSummary;
+  /** Why the last attempt failed. */
+  failure?: string;
   /** Wakes the streams that wait for the next event. */
   waiters: Set<() => void>;
 }
@@ -36,7 +39,9 @@ export interface JobManagerOptions {
  * Queue of builds. A job is identified by its input hash: submitting the same
  * inputs again returns the job that exists, so the api can retry a request
  * safely. A failed job is run again when it is submitted again (the retry
- * button); its events continue the numbering.
+ * button); its events continue the numbering. A job that failed for good
+ * (`PERMANENT_FAILURES`: the same inputs would fail again) is never run
+ * again: submitting it returns it, failed.
  */
 export class JobManager {
   readonly #jobs = new Map<string, Job>();
@@ -52,7 +57,11 @@ export class JobManager {
   submit(request: BuildRequest): { status: JobStatus; created: boolean } {
     if (this.#draining) throw new DrainingError();
     const existing = this.#jobs.get(request.inputHash);
-    if (existing && existing.state !== "failed") {
+    if (
+      existing &&
+      (existing.state !== "failed" ||
+        PERMANENT_FAILURES.has(existing.failure ?? ""))
+    ) {
       return { status: this.#status(existing), created: false };
     }
     const job: Job = existing ?? {
@@ -66,6 +75,7 @@ export class JobManager {
     job.attempt++;
     job.state = "queued";
     delete job.result;
+    delete job.failure;
     this.#jobs.set(request.inputHash, job);
     this.#emit(job, { type: "job.queued" });
     this.#queue.push(job);
@@ -193,6 +203,7 @@ export class JobManager {
         new BuildFailure("internal", {}, { cause: error }),
       );
       job.state = "failed";
+      job.failure = failure.failure.code;
       this.#emit(job, {
         type: "job.failed",
         step: failure.step,

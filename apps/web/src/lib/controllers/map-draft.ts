@@ -597,8 +597,6 @@ export interface PlaceResult {
   readonly id: string;
   readonly name: string;
   readonly kind: string;
-  /** The Geofabrik extract it is in, when the server knows it. */
-  readonly region?: string | undefined;
   readonly context?: string | undefined;
   readonly bbox: readonly [number, number, number, number];
   readonly geometry: MultiPoly;
@@ -703,10 +701,13 @@ export function placeParts(
 export interface BuildState {
   readonly id: string;
   readonly state: "running" | "succeeded" | "failed" | "lost";
+  /** Running, but no step has started: waiting for a builder. */
+  readonly queued?: boolean | undefined;
   readonly matchesDraft: boolean;
   /** The step that last started. */
   readonly step?: string | undefined;
   readonly failure?: string | undefined;
+  readonly finishedAt?: Temporal.Instant | undefined;
   readonly versionId?: string | undefined;
   readonly entries: readonly ValidationEntry[];
 }
@@ -715,12 +716,20 @@ export function buildViewOf(build: BuildState | undefined): BuildView {
   if (build === undefined) return { state: "none" };
   switch (build.state) {
     case "running":
+      if (build.queued === true && !isBuildStep(build.step)) {
+        return { state: "queued" };
+      }
       return {
         state: "running",
         ...(isBuildStep(build.step) ? { step: build.step } : {}),
       };
     case "succeeded":
-      return { state: build.matchesDraft ? "succeeded" : "stale" };
+      return {
+        state: build.matchesDraft ? "succeeded" : "stale",
+        ...(build.finishedAt === undefined
+          ? {}
+          : { finishedAt: build.finishedAt }),
+      };
     case "failed":
       return { state: "failed", failure: build.failure ?? "internal" };
     case "lost":
@@ -739,6 +748,22 @@ const BUILD_STEP_NAMES = [
   "pack",
 ] as const;
 
+/**
+ * The step a running build is at: the newer of what was shown and what the
+ * server says now. A build's steps only go forward; an older one (a replay
+ * that has not caught up) is not shown.
+ */
+export function laterStep(
+  shown: string | undefined,
+  told: string | undefined,
+): string | undefined {
+  if (told === undefined) return shown;
+  if (shown === undefined) return told;
+  const a = (BUILD_STEP_NAMES as readonly string[]).indexOf(shown);
+  const b = (BUILD_STEP_NAMES as readonly string[]).indexOf(told);
+  return b >= a ? told : shown;
+}
+
 function isBuildStep(
   step: string | undefined,
 ): step is (typeof BUILD_STEP_NAMES)[number] {
@@ -746,14 +771,53 @@ function isBuildStep(
 }
 
 /** What a draft still needs before it can be built, first gap first. */
-export type DraftGap = "region" | "timeZone" | "border";
+export type DraftGap = "timeZone" | "border";
 
+/**
+ * What the draft lacks. Not the region: the server picks it from the border
+ * at build time (a stored one, from older drafts, is ignored).
+ */
 export function draftGaps(doc: DraftDoc): DraftGap[] {
   const gaps: DraftGap[] = [];
-  if (doc.region === undefined || !REGION_PATTERN.test(doc.region)) {
-    gaps.push("region");
-  }
   if (doc.primaryTimeZone === undefined) gaps.push("timeZone");
   if (doc.border === undefined) gaps.push("border");
   return gaps;
+}
+
+// ---- Step statuses ----
+
+/**
+ * The status of the steps that show the build's map (Transit, Stations): the
+ * current build's state, not whether some map is drawn. A map from an older
+ * build or version stays on screen after a failure, so it must not read as
+ * done.
+ */
+export function mapStepStatus(
+  build: BuildView,
+  hasMap: boolean,
+  issues: boolean,
+): "none" | "ok" | "warning" | "error" {
+  switch (build.state) {
+    case "failed":
+      return "error";
+    case "queued":
+    case "running":
+    case "stale":
+      return hasMap ? "warning" : "none";
+    case "succeeded":
+      return issues ? "warning" : "ok";
+    case "none":
+      return !hasMap ? "none" : issues ? "warning" : "ok";
+  }
+}
+
+/** The Review step: a failed build or an error in the report is an error. */
+export function reviewStepStatus(
+  build: BuildView,
+  entries: readonly ValidationEntry[],
+): "none" | "ok" | "warning" | "error" {
+  if (build.state === "failed") return "error";
+  if (entries.some((e) => e.severity === "error")) return "error";
+  if (build.state !== "succeeded") return "none";
+  return entries.some((e) => e.severity === "warning") ? "warning" : "ok";
 }

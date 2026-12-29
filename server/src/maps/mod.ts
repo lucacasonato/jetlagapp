@@ -16,6 +16,7 @@ import { DraftStore } from "./drafts.ts";
 import { MapImporter } from "./import.ts";
 import { MapLibrary } from "./library.ts";
 import type { PlaceSearch } from "./places.ts";
+import type { RegionFinder } from "./regions.ts";
 
 export * from "./access.ts";
 export * from "./authoring.ts";
@@ -29,6 +30,7 @@ export * from "./import.ts";
 export * from "./library.ts";
 export * from "./patch.ts";
 export * from "./places.ts";
+export * from "./regions.ts";
 
 export interface Maps {
   library: MapLibrary;
@@ -61,6 +63,10 @@ export function createMaps(options: {
   progress?: (userId: string, progress: BuildProgress) => void;
   /** The place search of the border step. */
   places?: PlaceSearch;
+  /** Picks a build's Geofabrik region from its border. */
+  regions?: RegionFinder;
+  /** The pipeline's extract cap, for the review step's warning. */
+  extractCapBytes?: number;
   newId?: () => string;
 }): Maps {
   const { db, clock } = options;
@@ -82,6 +88,10 @@ export function createMaps(options: {
       store: options.store,
       rooms: options.rooms,
       ...(options.progress === undefined ? {} : { progress: options.progress }),
+      ...(options.regions === undefined ? {} : { regions: options.regions }),
+      ...(options.extractCapBytes === undefined
+        ? {}
+        : { extractCapBytes: options.extractCapBytes }),
       ...(options.logger === undefined ? {} : { logger: options.logger }),
     })
     : undefined;
@@ -91,6 +101,7 @@ export function createMaps(options: {
     library,
     drafts,
     ...(options.store === undefined ? {} : { store: options.store }),
+    regionFromBorder: options.regions !== undefined,
   });
   return {
     library,

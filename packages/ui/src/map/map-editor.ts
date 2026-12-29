@@ -190,9 +190,21 @@ export type BuildStep = (typeof BUILD_STEPS)[number];
  * `stale` when it succeeded but the draft changed since.
  */
 export interface BuildView {
-  readonly state: "none" | "running" | "succeeded" | "failed" | "stale";
+  /**
+   * `queued`: started and waiting for a builder; `running`: a step is under
+   * way (`step`); `failed` with the server's reason (`failure`).
+   */
+  readonly state:
+    | "none"
+    | "queued"
+    | "running"
+    | "succeeded"
+    | "failed"
+    | "stale";
   readonly step?: BuildStep | undefined;
   readonly failure?: string | undefined;
+  /** When a finished build finished. */
+  readonly finishedAt?: Temporal.Instant | undefined;
 }
 
 export type PublishState = "idle" | "publishing" | "published" | "failed";
@@ -233,6 +245,9 @@ export function publishBlocker(input: {
   readonly acknowledged: ReadonlySet<number>;
   readonly changelog: string;
 }): MsgRef | undefined {
+  if (input.build.state === "failed") {
+    return { key: "maps.editor.publish.blocked.failed" };
+  }
   if (input.build.state !== "succeeded") {
     return { key: "maps.editor.publish.blocked.build" };
   }

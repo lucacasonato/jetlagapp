@@ -11,6 +11,10 @@ import {
   JobManager,
 } from "../../../pipelines/maps/runner/src/jobs.ts";
 import { silentLogger } from "../../../pipelines/maps/runner/src/log.ts";
+import {
+  BuildFailure,
+  StepFailure,
+} from "../../../pipelines/maps/runner/src/errors.ts";
 import { Logger } from "../log.ts";
 import { createApp } from "../server.ts";
 import { MapBuilds } from "./builds.ts";
@@ -170,6 +174,106 @@ Deno.test("a failed build ends as failed and can be started again", async () => 
     assertEquals(retry.state, "succeeded");
     assertEquals(attempts, 2);
   } finally {
+    await service.close();
+  }
+});
+
+Deno.test("a permanent failure ends the build: no requeue, not even on resume or retry", async () => {
+  let attempts = 0;
+  const service = pipeline(() => {
+    attempts++;
+    return Promise.reject(
+      new StepFailure(
+        "extract",
+        new BuildFailure("map.too_large", { what: "extract" }),
+      ),
+    );
+  });
+  try {
+    const client = new PipelineClient({ url: service.url, token: TOKEN });
+    const builds = new MapBuilds({
+      client,
+      logger: logger().logger,
+      newId: () => "mb_1",
+    });
+    const first = await builds.start(INPUTS);
+    await builds.settled(first.buildId);
+    assertEquals(first.state, "failed");
+    const failed = first.events.at(-1)!;
+    assert(failed.type === "job.failed" && failed.code === "map.too_large");
+
+    // Started again (Try again, or the same inputs): the same failed build.
+    const again = await builds.start(INPUTS);
+    assertEquals(again, first);
+    // An api that restarted follows the job again, and does not rerun it.
+    const restarted = new MapBuilds({
+      client,
+      logger: logger().logger,
+      newId: () => "mb_2",
+    });
+    const resumed = await restarted.resume(INPUTS);
+    await restarted.settled(resumed.buildId);
+    assertEquals(resumed.state, "failed");
+    // Even a submission straight to the pipeline does not run it again.
+    const direct = await restarted.start(INPUTS);
+    await restarted.settled(direct.buildId);
+    assertEquals(direct.state, "failed");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assertEquals(attempts, 1);
+    assertEquals(service.jobs.status(first.inputHash)?.attempt, 1);
+  } finally {
+    await service.close();
+  }
+});
+
+Deno.test("a restarted api shows a running build's snapshot at once, not a replay from step 1", async () => {
+  const release = Promise.withResolvers<void>();
+  const service = pipeline(async (_request, emit) => {
+    for (
+      const [index, step] of ["snapshot", "extract", "clip", "layers"].entries()
+    ) {
+      emit({ type: "step.started", step, index: index + 1, count: 8 } as never);
+    }
+    await release.promise;
+    return SUMMARY;
+  });
+  try {
+    const client = new PipelineClient({ url: service.url, token: TOKEN });
+    const first = new MapBuilds({
+      client,
+      logger: logger().logger,
+      newId: () => "mb_1",
+    });
+    await first.start(INPUTS);
+    // The job is at step 4 (layers): queued plus four steps.
+    while (
+      (service.jobs.status((await first.start(INPUTS)).inputHash)?.lastSeq ??
+        0) < 5
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    // The api restarts: a new MapBuilds follows the job again. What it
+    // returns already has every event up to the pipeline's snapshot.
+    const restarted = new MapBuilds({
+      client,
+      logger: logger().logger,
+      newId: () => "mb_2",
+    });
+    const resumed = await restarted.resume(INPUTS);
+    assertEquals(resumed.state, "running");
+    assertEquals(resumed.events.length, 5);
+    assertEquals(
+      resumed.events.findLast((e) => e.type === "step.started")?.step,
+      "layers",
+    );
+    // Nothing was submitted again: still the first attempt.
+    assertEquals(service.jobs.status(resumed.inputHash)?.attempt, 1);
+    release.resolve();
+    await restarted.settled(resumed.buildId);
+    assertEquals(resumed.state, "succeeded");
+    await first.settled(resumed.buildId);
+  } finally {
+    release.resolve();
     await service.close();
   }
 });

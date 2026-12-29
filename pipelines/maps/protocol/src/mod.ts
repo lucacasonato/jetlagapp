@@ -181,6 +181,18 @@ export const FAILURE_CODES = [
 ] as const;
 export type FailureCode = (typeof FAILURE_CODES)[number];
 
+/**
+ * Failures the same inputs fail with again: the input is wrong, the map is
+ * over a size cap, or a source does not have it. A job that failed so is
+ * never run again for the same inputs; the others (a tool, the store, an
+ * internal error) run again only when submitted again (the Try again button).
+ */
+export const PERMANENT_FAILURES: ReadonlySet<string> = new Set<FailureCode>([
+  "input.invalid",
+  "map.too_large",
+  "source.unavailable",
+]);
+
 const Base = {
   /** 1, 2, 3 ... per job, across attempts. */
   seq: z.int().min(1),

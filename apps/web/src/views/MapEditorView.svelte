@@ -36,6 +36,8 @@
   } from "@jetlag/map";
   import {
     Banner,
+    BUILD_STEPS,
+    BuildStatus,
     BorderEditor,
     Button,
     type BorderPartMode,
@@ -51,6 +53,7 @@
     MapEditorShell,
     type MapHandle,
     MapView,
+    CameraFollow,
     MAX_CHANGELOG_CHARS,
     publishBlocker,
     type StationFilter,
@@ -112,7 +115,12 @@
     const first = model.placeSearch === "done" ? model.places[0] : undefined;
     untrack(() => {
       previewed = first?.id;
-      if (first !== undefined) framedPlace = first.geometry;
+      if (first !== undefined) {
+        framedPlace = first.geometry;
+        // Asked for: the map may frame it, even after the person moved it.
+        follow.reset();
+        followTick++;
+      }
     });
   });
 
@@ -190,12 +198,29 @@
       : undefined;
   };
 
-  // A build's map arriving frames the border again.
+  // The map moves by itself only to frame what it shows, until the person
+  // moves it (a drag, a pinch, the zoom buttons); then only Fit moves it.
+  // Updates that make the same frame anew (a build's progress, an autosave)
+  // never snap the zoom back.
+  const follow = new CameraFollow();
+  let followTick = $state(0);
+  function moved(): void {
+    follow.moved();
+  }
+  function fitAgain(): void {
+    follow.reset();
+    followTick++;
+    const target = untrack(() => camera);
+    if (target !== undefined) handle?.moveTo(target);
+  }
+
+  // A build's map arriving (a new area to show) frames the border again.
+  const sceneKey = $derived(`${JSON.stringify(model.scene.bbox)}|${model.hasMap}`);
   $effect(() => {
-    void model.scene;
+    void sceneKey;
     const view = handle;
     untrack(() => {
-      if (view !== undefined && !busy && camera !== undefined) view.moveTo(camera, false);
+      if (view !== undefined && !busy && !follow.hasMoved && camera !== undefined) view.moveTo(camera, false);
     });
   });
 
@@ -215,7 +240,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => {
         const target = untrack(() => camera);
-        if (!untrack(() => busy) && target !== undefined) handle?.moveTo(target, false);
+        if (!untrack(() => busy) && !follow.hasMoved && target !== undefined) handle?.moveTo(target, false);
       }, 150);
     });
     observer.observe(host);
@@ -273,11 +298,16 @@
       (framedPlace === undefined ? undefined : partsBounds([{ ring: framedPlace.flatMap((poly) => poly[0] ?? []) }])) ??
       undefined,
   );
-  const camera = $derived<CameraTarget | undefined>(
+  const frame = $derived<CameraTarget | undefined>(
     startBounds === undefined
       ? { bounds: model.scene.bbox, padding: framePad ?? pad }
       : { bounds: startBounds, padding: framePad ?? pad },
   );
+  // One object per frame, and none new once the person moved the map.
+  const camera = $derived.by(() => {
+    void followTick;
+    return follow.target(frame);
+  });
 
   const visible = $derived<ReadonlySet<MapLayerId>>(new Set(step === "transit" ? ["transitLines", "metroLines"] : []));
   const shownRefs = $derived(new Set(shown === undefined ? [] : model.entries[shown]?.featureRefs ?? []));
@@ -333,24 +363,35 @@
     },
     { id: "border", label: { key: "maps.editor.step.border" }, status: model.parts.length === 0 ? "none" : "ok" },
     { id: "exclusions", label: { key: "maps.editor.step.exclusions" }, status: model.exclusions.length === 0 ? "none" : "ok" },
-    { id: "transit", label: { key: "maps.editor.step.transit" }, status: model.hasMap ? "ok" : "none" },
+    { id: "transit", label: { key: "maps.editor.step.transit" }, status: model.transitStatus },
     {
       id: "stations",
       label: { key: "maps.editor.step.stations" },
-      status: !model.hasMap ? "none" : model.stations.some((s) => s.issue !== undefined) ? "warning" : "ok",
+      status: model.stationsStatus,
       badge: model.stations.filter((s) => s.issue !== undefined).length || undefined,
     },
     {
       id: "review",
       label: { key: "maps.editor.step.review" },
-      status: model.entries.some((e) => e.severity === "error")
-        ? "error"
-        : model.build.state === "succeeded"
-        ? model.entries.some((e) => e.severity === "warning") ? "warning" : "ok"
-        : "none",
+      status: model.reviewStatus,
       badge: openWarnings || undefined,
     },
   ]);
+
+  /** The step a running build is at, from 1. */
+  const buildIndex = $derived(model.build.step === undefined ? 1 : BUILD_STEPS.indexOf(model.build.step) + 1);
+
+  /** "Nord-Ovest, Italy · 599 MB": the data the build downloads. */
+  function regionText(r: NonNullable<MapEditorViewModel["region"]>): TextContent {
+    const name: TextContent = r.parentName === undefined
+      ? { key: "maps.editor.region.name", params: { name: r.name } }
+      : { key: "maps.editor.region.nameIn", params: { name: r.name, parent: r.parentName } };
+    if (r.bytes === undefined) return name;
+    return {
+      key: "maps.editor.region.sized",
+      params: { region: messages.resolve(name), megabytes: r.bytes / 1_000_000 },
+    };
+  }
 
   function go(id: string): void {
     if (!(EDITOR_STEPS as readonly string[]).includes(id)) return;
@@ -368,8 +409,7 @@
 {#snippet buildButton()}
   <Button
     variant="primary"
-    icon="ui.check"
-    label={{ key: "maps.editor.build.start" }}
+    label={{ key: model.build.state === "failed" ? "maps.editor.retry" : "maps.editor.build.start" }}
     disabled={model.buildBlocker !== undefined}
     disabledReason={model.buildBlocker}
     loading={model.building || model.mapLoading}
@@ -377,8 +417,34 @@
   />
 {/snippet}
 
+<!-- Where the build is: waiting, a step under way, or why it failed. -->
+{#snippet buildState()}
+  {#if model.build.state === "failed"}
+    <div data-build-failed={model.build.failure ?? "internal"}>
+      <Banner
+        tone="danger"
+        title={{ key: "maps.editor.build.failed" }}
+        body={{ key: `maps.build.failure.${model.build.failure ?? "internal"}` }}
+      />
+    </div>
+  {:else if model.build.state === "queued"}
+    <p class="build-progress" data-build-queued>
+      <Text msg={{ key: "maps.editor.build.queued" }} role="footnote" tone="secondary" />
+    </p>
+  {:else if model.build.state === "running"}
+    <p class="build-progress" data-build-running={model.build.step}>
+      <Text
+        msg={{ key: "maps.editor.build.running", params: { index: buildIndex, count: BUILD_STEPS.length } }}
+        role="footnote"
+        tone="secondary"
+      />
+    </p>
+  {/if}
+{/snippet}
+
 {#snippet buildFirst()}
   <div class="build-first" data-build-first>
+    {@render buildState()}
     <Banner
       tone="info"
       title={{ key: model.buildBlocker !== undefined ? "maps.editor.buildFirst.incompleteTitle" : "maps.editor.buildFirst.title" }}
@@ -391,6 +457,7 @@
 <!-- The border step's way on: build the draft, or why not yet. -->
 {#snippet buildNext()}
   <div class="build-first" data-build-next data-blocked={model.buildBlocker === undefined ? undefined : true}>
+    {@render buildState()}
     <Text
       msg={model.buildBlocker ?? { key: "maps.editor.buildFirst.body" }}
       role="footnote"
@@ -429,6 +496,8 @@
     onReload={act.reload}
   >
     {#snippet actions()}
+      <!-- Where the build is, on every step and every width; opens Review. -->
+      <BuildStatus build={model.build} finishedAt={model.build.finishedAt} onOpen={() => go("review")} />
       {#if wide.current}
         <Button variant="tertiary" label={{ key: "maps.editor.versions" }} onPress={() => act.openVersions()} />
         {#if blocker !== undefined}
@@ -488,6 +557,7 @@
         {camera}
         bind:handle
         onCamera={(c) => (live = c)}
+        onGesture={moved}
       >
         <MapEditorLayer
           parts={layerParts}
@@ -520,10 +590,19 @@
         <MapControls
           controls={look.value === "web" ? ["zoom", "compass", "fit"] : ["compass", "fit"]}
           bearing={live?.bearing ?? 0}
-          onZoomIn={() => handle?.zoomIn()}
-          onZoomOut={() => handle?.zoomOut()}
-          onCompass={() => handle?.resetNorth()}
-          onFit={() => handle?.fit()}
+          onZoomIn={() => {
+            moved();
+            handle?.zoomIn();
+          }}
+          onZoomOut={() => {
+            moved();
+            handle?.zoomOut();
+          }}
+          onCompass={() => {
+            moved();
+            handle?.resetNorth();
+          }}
+          onFit={fitAgain}
         />
         {#if model.attribution.length > 0}
           <MapAttribution entries={model.attribution} placement="overlay" />
@@ -536,18 +615,27 @@
         {#if model.problem !== undefined}
           <Banner tone="danger" title={model.problem} dismissible onDismiss={act.dismissProblem} />
         {/if}
+        <!-- A failed build shows on every step that shows its map, with Try again. -->
+        {#if model.build.state === "failed" && model.hasMap && step !== "review"}
+          <div data-build-failed={model.build.failure ?? "internal"}>
+            <Banner
+              tone="danger"
+              title={{ key: "maps.editor.build.failed" }}
+              body={{ key: `maps.build.failure.${model.build.failure ?? "internal"}` }}
+              actions={[{ label: { key: "maps.editor.retry" }, onPress: act.build }]}
+            />
+          </div>
+        {/if}
         {#if step === "basics"}
           <MapBasics
             title={model.title}
             description={model.description}
-            region={model.region}
             timeZone={model.timeZone}
             zones={model.zones}
             missing={model.missing}
             {readOnly}
             onTitle={act.setTitle}
             onDescription={act.setDescription}
-            onRegion={act.setRegion}
             onTimeZone={act.setTimeZone}
           />
           <div class="next">
@@ -604,6 +692,8 @@
               previewed = undefined;
               selectedPart = undefined;
               act.addPlace(id, mode);
+              follow.reset();
+              followTick++;
             }}
           />
           {#if !model.hasMap}
@@ -692,6 +782,23 @@
             onQuery={(q) => (stationQuery = q)}
           />
         {:else}
+          <div class="region" data-region={model.region?.overCap ? "over-cap" : model.region === undefined ? "unknown" : "ok"}>
+            <Text msg={{ key: "maps.editor.region.title" }} role="label" tone="secondary" as="h3" />
+            {#if model.region === undefined}
+              <Text msg={{ key: "maps.editor.region.none" }} role="footnote" tone="secondary" />
+            {:else}
+              <Text msg={regionText(model.region)} role="body" />
+              {#if model.region.overCap && model.region.bytes !== undefined}
+                <Banner
+                  tone="warning"
+                  title={{
+                    key: "maps.editor.region.overCap",
+                    params: { megabytes: model.region.bytes / 1_000_000, cap: model.region.capBytes / 1_048_576 },
+                  }}
+                />
+              {/if}
+            {/if}
+          </div>
           <DraftStatus
             build={model.build}
             buildBlocker={model.buildBlocker}
@@ -793,6 +900,16 @@
   .next {
     display: flex;
     justify-content: flex-end;
+  }
+
+  .region {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-100);
+  }
+
+  .build-progress {
+    margin: 0;
   }
 
   .build-first {

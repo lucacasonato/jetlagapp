@@ -198,9 +198,12 @@ export const EXTERNAL_PIPELINE: string | undefined =
 export const PLACE_SEARCH: string | undefined =
   readEnv("JETLAG_PLACE_SEARCH_URL") || undefined;
 
-/** Geofabrik's index for the place search (`JETLAG_GEOFABRIK_INDEX_URL`): the e2e stub. */
-export const GEOFABRIK_INDEX: string | undefined =
-  readEnv("JETLAG_GEOFABRIK_INDEX_URL") || undefined;
+/**
+ * Where the api finds Geofabrik's index and extract sizes, to pick a map's
+ * region (`JETLAG_GEOFABRIK_URL`): the e2e stub. Unset: Geofabrik.
+ */
+export const GEOFABRIK: string | undefined = readEnv("JETLAG_GEOFABRIK_URL") ||
+  undefined;
 
 /** Must match the flags of the `s3` service in `compose.yaml`. */
 export const S3_CREDENTIALS = {

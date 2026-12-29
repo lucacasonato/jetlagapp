@@ -1,8 +1,8 @@
 // The fake api answers like the client: every route is async.
 // deno-lint-ignore-file require-await
 import { ApiProblemError, NetworkError } from "@jetlag/client";
-import { expect, test } from "vitest";
-import { applyPatch } from "./map-draft.ts";
+import { expect, test, vi } from "vitest";
+import { applyPatch, buildViewOf } from "./map-draft.ts";
 import {
   editorDataOf,
   type MapEditorApi,
@@ -56,6 +56,16 @@ function fakeApi(options: { locked?: boolean } = {}) {
           canUndo: past.length > 0,
           canRedo: false,
           lock: null,
+        }),
+        region: async () => ({
+          region: {
+            path: "europe/monaco",
+            name: "Monaco",
+            parentName: "Europe",
+            bytes: 662_000,
+            capBytes: 2_147_483_648,
+            overCap: false,
+          },
         }),
         lock: async (input: Record<string, unknown>) => {
           calls.push({ route: "lock", input });
@@ -193,6 +203,65 @@ const settle = async () => {
   for (let i = 0; i < 5; i++) await tick();
 };
 
+test("a build is queued, runs, and its failure keeps the server's reason", async () => {
+  const fake = fakeApi();
+  const answers = [
+    { state: "running", events: [{ type: "job.queued" }], failure: null },
+    {
+      state: "running",
+      events: [{ type: "step.started", step: "extract" }],
+      failure: null,
+    },
+    {
+      state: "failed",
+      events: [{ type: "job.failed" }],
+      failure: { step: "extract", code: "source.unavailable", params: {} },
+    },
+  ];
+  const builds = (fake.api as unknown as {
+    maps: { builds: Record<string, unknown> };
+  }).maps.builds;
+  // What the server says now; the test moves it on.
+  let stage = 0;
+  const reply = () => ({
+    id: "mbd_turin",
+    matchesDraft: true,
+    result: null,
+    ...answers[stage],
+  });
+  builds["start"] = async () => reply();
+  builds["get"] = async () => reply();
+  const controller = new MapEditorController({
+    api: fake.api,
+    mapId: "map_1",
+    apiBase: "https://api.test",
+    now: () => Temporal.Instant.from(AT),
+    pollEvery: Temporal.Duration.from({ milliseconds: 1 }),
+  });
+  const ready = () => controller.model as MapEditorReady;
+  await controller.start();
+  await controller.build();
+  expect(buildViewOf(ready().build)).toEqual({ state: "queued" });
+  expect(ready().building).toBe(true);
+  stage = 1;
+  await vi.waitFor(() =>
+    expect(buildViewOf(ready().build)).toEqual({
+      state: "running",
+      step: "extract",
+    })
+  );
+  stage = 2;
+  // The poll goes on until the server says how it ended: failed, with why.
+  await vi.waitFor(() =>
+    expect(buildViewOf(ready().build)).toEqual({
+      state: "failed",
+      failure: "source.unavailable",
+    })
+  );
+  expect(ready().building).toBe(false);
+  controller.dispose();
+});
+
 test("a place found by the search becomes the border, and Build draft can go", async () => {
   const fake = fakeApi();
   const { controller, ready } = editor(fake);
@@ -216,10 +285,10 @@ test("a place found by the search becomes the border, and Build draft can go", a
   )
     .toEqual([["add", "Monaco", 4]]);
   expect(ready().doc.border?.bbox).toEqual([7.40, 43.72, 7.44, 43.75]);
-  // Basics had no region: the place names the extract.
-  expect(ready().doc.region).toBe("europe/monaco");
   await settle();
   expect(fake.doc()["border"]).toBeDefined();
+  // The server names the region the border builds from, for Review.
+  await vi.waitFor(() => expect(ready().region?.path).toBe("europe/monaco"));
 
   // A failed search says so; one letter is no search.
   await controller.searchPlaces("nowhere");

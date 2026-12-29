@@ -1,4 +1,4 @@
-// A Nominatim for the e2e suites. The api's place search (the border step,
+// A Nominatim and a Geofabrik for the e2e suites. The api's place search (the border step,
 // 02 §1.3) asks Nominatim from the server; tests must not reach the real one,
 // so the stack's `PLACE_SEARCH_URL` points here. It answers `/search` like
 // Nominatim's `format=jsonv2&polygon_geojson=1`: Monaco, with an outline
@@ -38,21 +38,53 @@ const MONACO = {
   geojson: { type: "Polygon", coordinates: [MONACO_RING] },
 };
 
-/** Geofabrik's index of extracts, cut to the fixture's one. */
+/**
+ * Geofabrik's index of extracts (`index-v1.json`), cut to two: Monaco round
+ * the fixture, and a "Europe" that holds anything else drawn in a spec.
+ */
 const GEOFABRIK_INDEX = {
   type: "FeatureCollection",
-  features: [{
-    type: "Feature",
-    properties: {
-      id: "monaco",
-      parent: "europe",
-      "iso3166-1:alpha2": ["MC"],
-      urls: {
-        pbf: "https://download.geofabrik.de/europe/monaco-latest.osm.pbf",
+  features: [
+    {
+      type: "Feature",
+      properties: {
+        id: "europe",
+        name: "Europe",
+        urls: { pbf: "https://download.geofabrik.de/europe-latest.osm.pbf" },
+      },
+      geometry: {
+        type: "Polygon",
+        coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [
+          -180,
+          -85,
+        ]]],
       },
     },
-    geometry: null,
-  }],
+    {
+      type: "Feature",
+      properties: {
+        id: "monaco",
+        name: "Monaco",
+        parent: "europe",
+        urls: {
+          pbf: "https://download.geofabrik.de/europe/monaco-latest.osm.pbf",
+        },
+      },
+      geometry: {
+        type: "Polygon",
+        coordinates: [[[7.40, 43.71], [7.45, 43.71], [7.45, 43.76], [
+          7.40,
+          43.76,
+        ], [7.40, 43.71]]],
+      },
+    },
+  ],
+};
+
+/** The extracts' sizes, as a HEAD of them answers. */
+const SIZES: Record<string, number> = {
+  "/europe/monaco-latest.osm.pbf": 662_000,
+  "/europe-latest.osm.pbf": 31_000_000_000,
 };
 
 export function startFixturePlaces(): FixturePlaces {
@@ -60,9 +92,16 @@ export function startFixturePlaces(): FixturePlaces {
     { hostname: "127.0.0.1", port: 0, onListen: () => {} },
     (request) => {
       const url = new URL(request.url);
-      // Geofabrik's index, as the api reads it to name a place's region.
-      if (url.pathname === "/index-v1-nogeom.json") {
+      // Geofabrik: its index and the size of an extract, as the api reads
+      // them to pick a map's region.
+      if (url.pathname === "/index-v1.json") {
         return Response.json(GEOFABRIK_INDEX);
+      }
+      const size = SIZES[url.pathname];
+      if (size !== undefined) {
+        return new Response(null, {
+          headers: { "content-length": String(size) },
+        });
       }
       if (url.pathname !== "/search") {
         return new Response("not found", { status: 404 });

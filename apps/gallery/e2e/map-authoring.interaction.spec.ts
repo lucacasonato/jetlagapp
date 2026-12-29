@@ -55,26 +55,57 @@ test("exclusions: while drawing, Done waits for three corners", async ({ page })
   await expect(last(page)).toHaveAttribute("data-last", "undo corner");
 });
 
-test("basics: what a build needs, and text is reported when the field is left", async ({ page }) => {
+test("basics: what a build needs, no region asked, and text is reported when the field is left", async ({ page }) => {
   await open(page, "map-mapbasics--new");
   await expect(page.locator("[data-map-basics]")).toContainText(
-    "Name the region the map data comes from.",
+    "Pick the map's time zone.",
   );
-  const region = page.getByRole("textbox", { name: "Region" });
-  await region.fill("Europe Monaco");
-  await expect(page.locator("[data-map-basics]")).toContainText(
-    "Lowercase words and slashes only",
-  );
-  await region.fill("europe/monaco");
-  // Nothing is reported while typing.
-  await expect(last(page)).toHaveAttribute("data-last", "");
-  await region.press("Tab");
-  await expect(last(page)).toHaveAttribute("data-last", "region europe/monaco");
+  // The region the data comes from is picked from the border, never typed.
+  await expect(page.getByRole("textbox", { name: "Region" })).toHaveCount(0);
   const name = page.getByRole("textbox", { name: "Name" });
   await name.fill("Monaco");
+  // Nothing is reported while typing.
+  await expect(last(page)).toHaveAttribute("data-last", "");
   await name.press("Enter");
   await expect(last(page)).toHaveAttribute("data-last", "title Monaco");
   await expectAccessible(page);
+});
+
+test("build status: every state reads at a glance and opens the details", async ({ page }) => {
+  await open(page, "map-buildstatus--states");
+  const chip = (state: string) =>
+    page.locator(`[data-build-status="${state}"]`);
+  await expect(chip("none")).toContainText("Not built");
+  await expect(chip("queued")).toContainText("Build waiting");
+  await expect(chip("running")).toContainText("Building 3 of 8");
+  await expect(chip("failed")).toContainText("Build failed · Show why");
+  await expect(chip("stale")).toContainText("Draft changed since the build");
+  await expect(chip("succeeded")).toContainText(/Built \d/);
+  await chip("failed").getByRole("button").click();
+  await expect(last(page)).toHaveAttribute("data-last", "open failed");
+  await expectAccessible(page);
+});
+
+test("a failed build says why, offers Try again, and blocks publishing", async ({ page }) => {
+  await open(page, "map-draftstatus--failed");
+  const status = page.locator("[data-draft-status]");
+  await expect(status).toHaveAttribute("data-build", "failed");
+  await expect(status).toContainText("The build failed");
+  await expect(status).toContainText(
+    "The map is too large to build. Make the border smaller.",
+  );
+  await expect(status).not.toContainText("Built from this draft");
+  await expect(status.getByRole("button", { name: "Publish version" }))
+    .toHaveAttribute("aria-disabled", "true");
+  await expect(status).toContainText(
+    "The last build failed. Build again first.",
+  );
+  await status.getByRole("button", { name: "Try again" }).click();
+  await expect(last(page)).toHaveAttribute("data-last", "build");
+  await open(page, "map-draftstatus--queued");
+  await expect(page.locator("[data-draft-status]")).toContainText(
+    "Waiting for a builder",
+  );
 });
 
 test("versions: the owner marks one as wrong after a question; a viewer cannot", async ({ page }) => {

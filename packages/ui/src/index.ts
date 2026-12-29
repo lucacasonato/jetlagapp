@@ -814,6 +814,7 @@ export { default as TransitPicker } from "./map/TransitPicker.svelte";
 export { default as StationEditor } from "./map/StationEditor.svelte";
 export { default as ValidationList } from "./map/ValidationList.svelte";
 export { default as DraftStatus } from "./map/DraftStatus.svelte";
+export { default as BuildStatus } from "./map/BuildStatus.svelte";
 export { default as ExclusionEditor } from "./map/ExclusionEditor.svelte";
 export { default as MapBasics } from "./map/MapBasics.svelte";
 export { default as MapVersionList } from "./map/MapVersionList.svelte";
@@ -852,6 +853,7 @@ export {
   type ValidationSeverity,
 } from "./map/map-editor.ts";
 export { areaMessage, unitsOf } from "./map/area.ts";
+export { CameraFollow } from "./map/camera-follow.ts";
 export { getMapViewContext, type MapViewContext } from "./map/map-context.ts";
 export {
   defaultControls,

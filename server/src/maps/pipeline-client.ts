@@ -1,6 +1,7 @@
 import {
   type BuildEvent,
   type BuildRequest,
+  JobStatus,
   parseEventLine,
   SubmitResponse,
 } from "@jetlag/maps-protocol";
@@ -30,6 +31,22 @@ export class PipelineClient {
 
   #headers(): Record<string, string> {
     return { authorization: `Bearer ${this.#token}` };
+  }
+
+  /** The pipeline's job for these inputs, or `null` when it has none. */
+  async status(inputHash: string): Promise<JobStatus | null> {
+    const response = await this.#fetch(`${this.#url}/v1/jobs/${inputHash}`, {
+      headers: this.#headers(),
+    });
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new PipelineError("status", response.status);
+    }
+    return JobStatus.parse(await response.json());
   }
 
   /** Idempotent by `request.inputHash`: a repeat returns the existing job. */

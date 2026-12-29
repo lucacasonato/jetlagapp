@@ -29,11 +29,6 @@ export interface Place {
   readonly name: string;
   /** What it is: `country`, `state`, `city`, … (Nominatim's address type). */
   readonly kind: string;
-  /**
-   * The Geofabrik extract the place is in (`europe/monaco`), the region a
-   * map is built from: the smallest one whose ISO 3166 code the place has.
-   */
-  readonly region?: string | undefined;
   /** Where it is, to tell two of one name apart (data). */
   readonly context?: string | undefined;
   /** `[west, south, east, north]` in degrees. */
@@ -68,8 +63,6 @@ export interface PlaceSearchOptions {
   cacheFor?: Temporal.Duration;
   /** How many answers are kept. Default 500. */
   cacheEntries?: number;
-  /** Geofabrik's index of extracts, to name a place's region. */
-  geofabrikIndexUrl?: string;
 }
 
 /** Corners per place, over all its rings. */
@@ -87,7 +80,6 @@ interface NominatimResult {
   type?: string;
   boundingbox?: [string, string, string, string];
   geojson?: { type: string; coordinates: unknown };
-  address?: Record<string, string>;
 }
 
 const round = (v: number) => Math.round(v * 1e6) / 1e6;
@@ -287,7 +279,6 @@ export class PlaceSearch {
   #turn: Promise<void> = Promise.resolve();
   #lastAsked: Temporal.Instant | undefined;
   #waiting = 0;
-  readonly #geofabrikIndex: string;
 
   constructor(options: PlaceSearchOptions = {}) {
     this.#url = (options.url ?? NOMINATIM_URL).replace(/\/+$/, "");
@@ -302,7 +293,6 @@ export class PlaceSearch {
     this.#maxWaiting = options.maxWaiting ?? 8;
     this.#cacheFor = options.cacheFor ?? Temporal.Duration.from({ hours: 24 });
     this.#cacheEntries = options.cacheEntries ?? 500;
-    this.#geofabrikIndex = options.geofabrikIndexUrl ?? GEOFABRIK_INDEX_URL;
   }
 
   /** Places with an outline that match `query`, best first. */
@@ -368,8 +358,6 @@ export class PlaceSearch {
       polygon_threshold: "0.0005",
       limit: String(RESULTS),
       dedupe: "1",
-      // The ISO 3166 codes, to name the Geofabrik region.
-      addressdetails: "1",
       "accept-language": lang,
     }).toString();
     let response: Response;
@@ -395,122 +383,14 @@ export class PlaceSearch {
     if (!Array.isArray(body)) {
       throw new PlaceSearchUnavailable("place search answered no list");
     }
-    const regions = await this.#regions();
     const places: Place[] = [];
     const seen = new Set<string>();
     for (const item of body as NominatimResult[]) {
       const place = placeOf(item);
       if (place === undefined || seen.has(place.id)) continue;
       seen.add(place.id);
-      const region = regionOf(item.address, regions);
-      places.push(region === undefined ? place : { ...place, region });
+      places.push(place);
     }
     return places;
   }
-
-  #index: { readAt: Temporal.Instant; regions: GeofabrikRegions } | undefined;
-
-  /**
-   * Geofabrik's extracts by ISO 3166 code, read once a day. Without it the
-   * places have no region: the author names it in Basics.
-   */
-  async #regions(): Promise<GeofabrikRegions> {
-    const known = this.#index;
-    if (
-      known !== undefined &&
-      Temporal.Instant.compare(this.#now(), known.readAt.add(this.#cacheFor)) <
-        0
-    ) return known.regions;
-    let regions: GeofabrikRegions = new Map();
-    try {
-      const response = await this.#fetch(this.#geofabrikIndex, {
-        headers: { "user-agent": PLACE_SEARCH_USER_AGENT },
-      });
-      if (response.ok) regions = geofabrikRegions(await response.json());
-      else await response.body?.cancel();
-    } catch {
-      // No index: no region, and it is asked again next time.
-      return regions;
-    }
-    if (regions.size > 0) this.#index = { readAt: this.#now(), regions };
-    return regions;
-  }
-}
-
-/** Geofabrik paths by ISO 3166 code (`MC`, `US-CA`). */
-export type GeofabrikRegions = ReadonlyMap<string, string>;
-
-/** Where Geofabrik lists its extracts, without their outlines. */
-export const GEOFABRIK_INDEX_URL =
-  "https://download.geofabrik.de/index-v1-nogeom.json";
-
-/**
- * The extracts of Geofabrik's index by ISO code, as paths (`europe/monaco`):
- * an extract's path is its `id` under its parents'. A code two extracts share
- * keeps the smaller one (the deeper path).
- */
-export function geofabrikRegions(index: unknown): GeofabrikRegions {
-  const features = (index as { features?: unknown })?.features;
-  if (!Array.isArray(features)) return new Map();
-  const parentOf = new Map<string, string>();
-  const codes = new Map<string, string[]>();
-  // The download URL is the path: `.../europe/monaco-latest.osm.pbf`.
-  const pbfPath = new Map<string, string>();
-  for (const f of features) {
-    const p = (f as { properties?: Record<string, unknown> })?.properties;
-    const id = p?.["id"];
-    if (typeof id !== "string") continue;
-    if (typeof p?.["parent"] === "string") parentOf.set(id, p["parent"]);
-    const own = [
-      ...(Array.isArray(p?.["iso3166-1:alpha2"]) ? p["iso3166-1:alpha2"] : []),
-      ...(Array.isArray(p?.["iso3166-2"]) ? p["iso3166-2"] : []),
-    ].filter((c): c is string => typeof c === "string");
-    codes.set(id, own);
-    const pbf = (p?.["urls"] as { pbf?: unknown } | undefined)?.pbf;
-    const fromUrl = typeof pbf === "string"
-      ? /^https?:\/\/[^/]+\/(.+)-latest\.osm\.pbf$/.exec(pbf)?.[1]
-      : undefined;
-    if (fromUrl !== undefined) pbfPath.set(id, fromUrl);
-  }
-  const pathOf = (id: string): string => {
-    const parts = [id];
-    let at = parentOf.get(id);
-    for (let i = 0; at !== undefined && i < 8; i++) {
-      parts.unshift(at);
-      at = parentOf.get(at);
-    }
-    return parts.join("/");
-  };
-  const out = new Map<string, string>();
-  for (const [id, own] of codes) {
-    const path = pbfPath.get(id) ?? pathOf(id);
-    if (!/^[a-z0-9_-]+(\/[a-z0-9_-]+)*$/.test(path)) continue;
-    for (const code of own) {
-      const known = out.get(code.toUpperCase());
-      if (
-        known === undefined || known.split("/").length < path.split("/").length
-      ) {
-        out.set(code.toUpperCase(), path);
-      }
-    }
-  }
-  return out;
-}
-
-/** The smallest extract with one of the place's codes: state, then country. */
-export function regionOf(
-  address: Record<string, string> | undefined,
-  regions: GeofabrikRegions,
-): string | undefined {
-  if (address === undefined) return undefined;
-  const codes = [
-    address["ISO3166-2-lvl6"],
-    address["ISO3166-2-lvl4"],
-    address["country_code"],
-  ].filter((c): c is string => typeof c === "string");
-  for (const code of codes) {
-    const path = regions.get(code.toUpperCase());
-    if (path !== undefined) return path;
-  }
-  return undefined;
 }

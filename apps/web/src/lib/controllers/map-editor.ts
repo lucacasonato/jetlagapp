@@ -35,12 +35,12 @@ import {
   type DraftExclusion,
   type EditorMapData,
   exclusionsPatch,
+  laterStep,
   modesPatch,
   partsOfDoc,
   placeParts,
   type PlaceResult,
   reasonCode,
-  REGION_PATTERN,
   systemPatch,
 } from "./map-draft.ts";
 import { accessedMaps, type MapSource } from "./stations.ts";
@@ -95,6 +95,18 @@ export interface MapEditorReady {
   };
   /** The border step's place search (02 §1.3). */
   readonly places: PlaceSearchState;
+  /** The Geofabrik region the border builds from (picked by the server). */
+  readonly region?: DraftRegionView | undefined;
+}
+
+/** What `GET /v1/maps/{mapId}/draft/region` answers. */
+export interface DraftRegionView {
+  readonly path: string;
+  readonly name: string;
+  readonly parentName?: string | undefined;
+  readonly bytes?: number | undefined;
+  readonly capBytes: number;
+  readonly overCap: boolean;
 }
 
 export interface PlaceSearchState {
@@ -313,6 +325,7 @@ export class MapEditorController {
         places: NO_PLACES,
       });
       await this.#lock(false);
+      if (draft.document["border"] !== undefined) void this.#refreshRegion();
       const remembered = this.#remembered();
       if (remembered !== undefined) {
         await this.#follow(remembered);
@@ -585,6 +598,32 @@ export class MapEditorController {
     const ready = this.#ready();
     if (ready === undefined) return;
     this.#edit(borderPatch(ready.doc, parts), "border");
+    void this.#refreshRegion();
+  }
+
+  // ---- The region ----
+
+  #regionAsk = 0;
+
+  /**
+   * The Geofabrik region the server would build the border from, once the
+   * border is saved: shown in Review, with a warning over the extract cap.
+   */
+  async #refreshRegion(): Promise<void> {
+    const mine = ++this.#regionAsk;
+    await this.#settled();
+    if (mine !== this.#regionAsk || this.#ready() === undefined) return;
+    try {
+      const { region } = await this.#deps.api.maps.draft.region({
+        mapId: this.#deps.mapId,
+      });
+      if (mine === this.#regionAsk) {
+        this.#patch({ region: region ?? undefined });
+      }
+    } catch (error) {
+      console.error(error);
+      if (mine === this.#regionAsk) this.#patch({ region: undefined });
+    }
   }
 
   setExclusions(zones: readonly DraftExclusion[]): void {
@@ -697,9 +736,18 @@ export class MapEditorController {
     const state: BuildState = {
       id: build.id,
       state: build.state,
+      // The server answers `running` from the moment it is queued; no step
+      // has started until a builder takes it.
+      queued: build.state === "running" && started === undefined &&
+        previous?.step === undefined,
       matchesDraft: build.matchesDraft && this.#pending.length === 0,
-      step: started?.step ?? previous?.step,
+      // A step never goes back while the same build runs (a reload that
+      // caught a replay must not show an older step).
+      step: laterStep(previous?.step, started?.step),
       failure: build.failure?.code,
+      ...(build.finishedAt === null || build.finishedAt === undefined
+        ? {}
+        : { finishedAt: Temporal.Instant.from(String(build.finishedAt)) }),
       versionId: build.result?.versionId,
       entries: (build.result?.report.entries ?? []) as ValidationEntry[],
     };
@@ -798,11 +846,6 @@ export class MapEditorController {
     const added = placeParts(place, mode, (i) => `place-${id}-${stamp}-${i}`);
     if (added.length === 0) return;
     this.setBorder([...partsOfDoc(ready.doc), ...added]);
-    // The region the build extracts, when Basics has none yet.
-    if (
-      place.region !== undefined && mode === "add" &&
-      (ready.doc.region === undefined || !REGION_PATTERN.test(ready.doc.region))
-    ) this.setRegion(place.region);
     this.#patch({ places: NO_PLACES });
   }
 

@@ -49,6 +49,28 @@
   {/snippet}
 </Story>
 
+<!-- Waiting for a builder: the server has the build, no step has started yet. -->
+<Story name="Queued">
+  {#snippet template()}
+    <EditorPanelFrame>
+      {#snippet content()}
+        <DraftStatus build={{ state: "queued" }} />
+      {/snippet}
+    </EditorPanelFrame>
+  {/snippet}
+</Story>
+
+<!-- The build failed (Turin on staging: the region was too large): why, from the server, and Try again. Nothing reads as built, and Publish says the build failed. -->
+<Story name="Failed">
+  {#snippet template()}
+    <EditorPanelFrame>
+      {#snippet content(_, note)}
+        <DraftStatus build={{ state: "failed", failure: "map.too_large" }} onBuild={() => note("build")} />
+      {/snippet}
+    </EditorPanelFrame>
+  {/snippet}
+</Story>
+
 <!-- A failed build and a build the draft has moved on from. -->
 <Story name="FailedAndStale">
   {#snippet template()}
