@@ -507,6 +507,8 @@ public enum HapticImpactStyle: String, Codable, Sendable, Equatable, CaseIterabl
     case rigid = "rigid"
 }
 
+public typealias HapticIntensity = Double
+
 public enum HapticNotifyKind: String, Codable, Sendable, Equatable, CaseIterable {
     case success = "success"
     case warning = "warning"
@@ -1582,6 +1584,7 @@ public enum BridgeProtocol {
         "location.status.v1",
         "media.audio.v1",
         "media.audioLevel.v1",
+        "media.audioPause.v1",
         "media.library.v1",
         "media.localUrl.v1",
         "media.photo.v1",
@@ -1638,6 +1641,8 @@ public enum BridgeProtocol {
         "media.recordAudio": BridgeMethodInfo(capability: "media.audio.v1", fireAndForget: false),
         "media.stopAudio": BridgeMethodInfo(capability: "media.audio.v1", fireAndForget: false),
         "media.cancelAudio": BridgeMethodInfo(capability: "media.audio.v1", fireAndForget: false),
+        "media.pauseAudio": BridgeMethodInfo(capability: "media.audioPause.v1", fireAndForget: false),
+        "media.resumeAudio": BridgeMethodInfo(capability: "media.audioPause.v1", fireAndForget: false),
         "media.pickFromLibrary": BridgeMethodInfo(capability: "media.library.v1", fireAndForget: false),
         "media.upload": BridgeMethodInfo(capability: "media.upload.v1", fireAndForget: false),
         "media.uploadStatus": BridgeMethodInfo(capability: "media.upload.v1", fireAndForget: false),

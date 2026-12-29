@@ -1,9 +1,11 @@
 import type { Msg, MsgRef, TextContent, UserText } from "../msg.ts";
 import type {
+  DiscardReason,
   MicPermission,
   RecordedVoice,
   RecorderSource,
 } from "./recorder.ts";
+import type { VoiceHaptic } from "./voice-haptics.ts";
 
 // The shapes the feed components take (04 §5.6, 03 §6). They follow the
 // feed API of SRV-11 (`packages/api/src/feed.ts`) and the outbox of CLI-02b,
@@ -328,11 +330,7 @@ export interface ComposerVoice {
     info: { readonly limit: boolean },
   ) => void;
   readonly onNeedPermission?: (() => void) | undefined;
-  readonly onDiscard?:
-    | ((reason: "cancelled" | "tooShort" | "failed" | "interrupted") => void)
-    | undefined;
-  readonly onHaptic?:
-    | ((kind: "start" | "lock" | "cancel") => void)
-    | undefined;
+  readonly onDiscard?: ((reason: DiscardReason) => void) | undefined;
+  readonly onHaptic?: ((kind: VoiceHaptic) => void) | undefined;
   readonly onError?: (() => void) | undefined;
 }

@@ -81,7 +81,9 @@ test("haptics map to vibration patterns", () => {
   bridge.haptics.impact("heavy");
   bridge.haptics.notify("success");
   bridge.haptics.selection();
-  expect(vibrate.mock.calls).toEqual([[40], [[20, 40, 20]], [5]]);
+  // A weaker impact is a shorter one.
+  bridge.haptics.impact("heavy", 0.5);
+  expect(vibrate.mock.calls).toEqual([[40], [[20, 40, 20]], [5], [20]]);
 });
 
 test("haptics swallow vibrate errors", () => {

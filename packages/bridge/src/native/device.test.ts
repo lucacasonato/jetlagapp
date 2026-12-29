@@ -24,10 +24,15 @@ test("haptics and the appearance go to the shell's plugin", async () => {
   expect(bridge.capabilities.has("haptics.v1")).toBe(true);
   expect(bridge.capabilities.has("appearance.v1")).toBe(true);
   bridge.haptics.impact("light");
+  bridge.haptics.impact("soft", 0.4);
   bridge.haptics.notify("success");
   bridge.haptics.selection();
   bridge.appearance.set("dark");
   expect(plugin.hapticsImpact).toHaveBeenCalledWith({ style: "light" });
+  expect(plugin.hapticsImpact).toHaveBeenCalledWith({
+    style: "soft",
+    intensity: 0.4,
+  });
   expect(plugin.hapticsNotify).toHaveBeenCalledWith({ kind: "success" });
   expect(plugin.hapticsSelection).toHaveBeenCalledOnce();
   expect(plugin.appearanceSet).toHaveBeenCalledWith({ mode: "dark" });

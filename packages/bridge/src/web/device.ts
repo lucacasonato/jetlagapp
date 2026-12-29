@@ -77,7 +77,9 @@ export function createHapticsModule(env: WebEnv): WebModule {
     capabilities: env.navigator.vibrate ? ["haptics.v1"] : [],
     groups: {
       haptics: {
-        impact: (style) => vibrate(IMPACT[style]),
+        // A vibration has no strength on the web: a weaker impact is shorter.
+        impact: (style, intensity) =>
+          vibrate(Math.max(1, Math.round(IMPACT[style] * (intensity ?? 1)))),
         notify: (kind) => vibrate(NOTIFY[kind]),
         selection: () => vibrate(SELECTION),
       },

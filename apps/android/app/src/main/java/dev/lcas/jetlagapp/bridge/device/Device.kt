@@ -2,6 +2,10 @@ package dev.lcas.jetlagapp.bridge.device
 
 import android.content.Context
 import android.os.Build
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.VibratorManager
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.appcompat.app.AppCompatDelegate
@@ -47,7 +51,14 @@ object Appearance {
 
 /** The system's haptic feedback, played on a view. It follows the system's touch feedback setting. */
 object Haptics {
-    fun impact(view: View, style: HapticImpactStyle) {
+    /**
+     * An impact. With an intensity, and where the vibrator plays composition
+     * primitives (Android 12 and later), the primitive is scaled to it, as
+     * UIKit's `impactOccurred(intensity:)` is. Otherwise the view's own
+     * feedback, which has one strength per constant.
+     */
+    fun impact(view: View, style: HapticImpactStyle, intensity: Double? = null) {
+        if (intensity != null && scaledImpact(view, style, intensity)) return
         view.performHapticFeedback(
             when (style) {
                 HapticImpactStyle.Light, HapticImpactStyle.Soft -> HapticFeedbackConstants.KEYBOARD_TAP
@@ -55,6 +66,29 @@ object Haptics {
                 HapticImpactStyle.Heavy -> HapticFeedbackConstants.LONG_PRESS
             },
         )
+    }
+
+    /** Plays a scaled primitive. False when this device cannot, so the caller falls back. */
+    private fun scaledImpact(view: View, style: HapticImpactStyle, intensity: Double): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        // The vibrator does not follow the touch feedback setting by itself.
+        val enabled = Settings.System.getInt(view.context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0
+        if (!enabled) return true
+        val vibrator = view.context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return false
+        val primitive = when (style) {
+            HapticImpactStyle.Light, HapticImpactStyle.Soft -> VibrationEffect.Composition.PRIMITIVE_TICK
+            HapticImpactStyle.Medium, HapticImpactStyle.Rigid -> VibrationEffect.Composition.PRIMITIVE_CLICK
+            HapticImpactStyle.Heavy -> VibrationEffect.Composition.PRIMITIVE_THUD
+        }
+        if (!vibrator.hasVibrator() || !vibrator.areAllPrimitivesSupported(primitive)) return false
+        val effect = VibrationEffect.startComposition().addPrimitive(primitive, intensity.toFloat()).compose()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Touch usage: the system's touch feedback strength applies.
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+        } else {
+            vibrator.vibrate(effect)
+        }
+        return true
     }
 
     fun notify(view: View, kind: HapticNotifyKind) {

@@ -119,6 +119,13 @@ export interface JetlagBridge {
     recordAudio(options: s.RecordAudioOptions): Promise<s.AudioRecording>;
     stopAudio(): Promise<void>;
     cancelAudio(): Promise<void>;
+    /**
+     * Pauses the recording; `resumeAudio()` carries on in the same file.
+     * Paused time does not count toward `maxDuration` or the duration, and
+     * no levels arrive meanwhile. `media.audioPause.v1`.
+     */
+    pauseAudio(): Promise<void>;
+    resumeAudio(): Promise<void>;
     pickFromLibrary(options: s.PickFromLibraryOptions): Promise<s.MediaFile[]>;
     /** Queues the upload and returns. Poll `uploadStatus`. Call again with a fresh plan to resume. */
     upload(file: s.MediaFile, plan: s.MultipartPlan): Promise<void>;
@@ -211,7 +218,8 @@ export interface JetlagBridge {
 
   /** Always callable. Does nothing where the device can't vibrate. */
   haptics: {
-    impact(style: s.HapticImpactStyle): void;
+    /** `intensity` scales the impact, 0 to 1. Without it, the style's own. */
+    impact(style: s.HapticImpactStyle, intensity?: s.HapticIntensity): void;
     notify(kind: s.HapticNotifyKind): void;
     selection(): void;
   };

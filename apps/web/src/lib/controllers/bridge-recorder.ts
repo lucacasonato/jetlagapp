@@ -11,12 +11,19 @@ import type {
 
 export type RecorderBridge = Pick<
   JetlagBridge["media"],
-  "recordAudio" | "stopAudio" | "cancelAudio" | "addListener"
+  | "recordAudio"
+  | "stopAudio"
+  | "cancelAudio"
+  | "pauseAudio"
+  | "resumeAudio"
+  | "addListener"
 >;
 
 export interface BridgeRecorderOptions {
   bridge: RecorderBridge;
   maxDuration: Temporal.Duration;
+  /** `media.audioPause.v1` is there: a recording can pause and resume. */
+  pausable?: boolean;
   /** Milliseconds on a clock that does not jump. */
   mono(): number;
   /** Called with the file when a recording ends. */
@@ -48,7 +55,11 @@ export function bridgeRecorder(options: BridgeRecorderOptions): RecorderSource {
   const { bridge } = options;
   let recording: Promise<AudioRecording> | undefined;
   let levels: number[] = [];
-  let startedAt = 0;
+  // Recorded time leaves out the pauses.
+  let recordedMs = 0;
+  let since: number | null = null;
+  const recorded = () =>
+    recordedMs + (since === null ? 0 : options.mono() - since);
   let timer: ReturnType<typeof setInterval> | undefined;
   let handle: { remove(): void } | undefined;
 
@@ -59,7 +70,7 @@ export function bridgeRecorder(options: BridgeRecorderOptions): RecorderSource {
     handle = undefined;
   };
 
-  return {
+  const source: RecorderSource = {
     async start(listener: RecorderListener) {
       levels = [];
       let heard: () => void = () => {};
@@ -83,11 +94,11 @@ export function bridgeRecorder(options: BridgeRecorderOptions): RecorderSource {
         end();
         throw error;
       }
-      startedAt = options.mono();
+      recordedMs = 0;
+      since = options.mono();
       timer = setInterval(() => {
-        const elapsed = options.mono() - startedAt;
         listener.onElapsed(
-          Temporal.Duration.from({ milliseconds: Math.round(elapsed) }),
+          Temporal.Duration.from({ milliseconds: Math.round(recorded()) }),
         );
       }, TICK_MS);
     },
@@ -101,6 +112,7 @@ export function bridgeRecorder(options: BridgeRecorderOptions): RecorderSource {
       options.onFile(file);
       return {
         duration: Temporal.Duration.from(file.duration),
+        bytes: file.bytes,
         waveform: peaksOf(levels),
         file: { uri: file.id },
       };
@@ -113,6 +125,21 @@ export function bridgeRecorder(options: BridgeRecorderOptions): RecorderSource {
       await bridge.cancelAudio().catch(() => undefined);
       // A cancelled recording ends as a rejection; nobody wants the file.
       await pending.catch(() => undefined);
+    },
+  };
+  if (options.pausable !== true) return source;
+  return {
+    ...source,
+    async pause() {
+      if (recording === undefined || since === null) return;
+      await bridge.pauseAudio();
+      recordedMs = recorded();
+      since = null;
+    },
+    async resume() {
+      if (recording === undefined || since !== null) return;
+      await bridge.resumeAudio();
+      since = options.mono();
     },
   };
 }

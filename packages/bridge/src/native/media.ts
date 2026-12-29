@@ -27,6 +27,8 @@ export interface NativeMediaPlugin extends NativeListenable {
   recordAudio?(options: RecordAudioOptions): Promise<unknown>;
   stopAudio?(): Promise<void>;
   cancelAudio?(): Promise<void>;
+  pauseAudio?(): Promise<void>;
+  resumeAudio?(): Promise<void>;
   uploadMedia?(
     options: { file: MediaFile; plan: MultipartPlan },
   ): Promise<void>;
@@ -80,6 +82,14 @@ export function createNativeMediaModule(
     group.stopAudio = () => callVoid(() => plugin.stopAudio!());
     group.cancelAudio = () => callVoid(() => plugin.cancelAudio!());
     capabilities.push("media.audio.v1");
+  }
+  if (
+    has("media.audioPause.v1", "pauseAudio") &&
+    has("media.audioPause.v1", "resumeAudio")
+  ) {
+    group.pauseAudio = () => callVoid(() => plugin.pauseAudio!());
+    group.resumeAudio = () => callVoid(() => plugin.resumeAudio!());
+    capabilities.push("media.audioPause.v1");
   }
   if (has("media.audioLevel.v1", "addListener")) {
     events["media.audioLevel"] = (cb) =>

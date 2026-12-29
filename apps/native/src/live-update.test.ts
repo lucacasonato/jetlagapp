@@ -64,6 +64,7 @@ const SHELL_CAPABILITIES = [
   "media.library.v1",
   "media.audio.v1",
   "media.audioLevel.v1",
+  "media.audioPause.v1",
   "media.upload.v1",
   "media.uploadEvents.v1",
   "media.localUrl.v1",

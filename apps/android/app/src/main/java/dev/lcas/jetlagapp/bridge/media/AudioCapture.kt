@@ -25,10 +25,13 @@ class AudioCapture(
     private val recorder: MediaRecorder = MediaRecorder(context)
     private var finished = false
     private var cancelled = false
+    private var paused = false
 
     private val meter = object : Runnable {
         override fun run() {
             if (finished) return
+            // Paused: no levels, so the live waveform stands still.
+            if (paused) return run { handler.postDelayed(this, 100) }
             val amplitude = runCatching { recorder.maxAmplitude }.getOrDefault(0)
             onLevel((amplitude / 32767.0).coerceIn(0.0, 1.0))
             handler.postDelayed(this, 100)
@@ -57,6 +60,20 @@ class AudioCapture(
     }
 
     fun stop() = end()
+
+    /**
+     * Pauses into the same file; `resume()` appends to it. The duration
+     * limit counts recorded time only.
+     */
+    fun pause() {
+        if (finished || paused) return
+        if (runCatching { recorder.pause() }.isSuccess) paused = true
+    }
+
+    fun resume() {
+        if (finished || !paused) return
+        if (runCatching { recorder.resume() }.isSuccess) paused = false
+    }
 
     fun cancel() {
         cancelled = true

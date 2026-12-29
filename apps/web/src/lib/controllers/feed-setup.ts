@@ -35,6 +35,7 @@ export function createFeedController(
     media: app.media,
     bridge: app.bridge.media,
     canRecord: app.bridge.capabilities.has("media.audio.v1"),
+    canPause: app.bridge.capabilities.has("media.audioPause.v1"),
     connectivity: app.connectivity,
     now: () => app.http.serverClock.now(),
     syncClock: () => app.http.syncClock(),

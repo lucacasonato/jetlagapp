@@ -279,7 +279,10 @@ export {
 export {
   type HapticImpact,
   type HapticNotice,
+  type HapticPattern,
   type Haptics,
+  type HapticStep,
+  playPattern,
   setHapticsContext,
   silentHaptics,
   useHaptics,
@@ -546,12 +549,14 @@ export {
   type PendingKind,
 } from "./feed/outbox.ts";
 export {
+  type DiscardReason as VoiceDiscardReason,
   type MicPermission,
   MIN_DURATION as VOICE_MIN_DURATION,
   type RecordedVoice,
   type RecorderListener,
   type RecorderSource,
 } from "./feed/recorder.ts";
+export { VOICE_HAPTICS, type VoiceHaptic } from "./feed/voice-haptics.ts";
 export { isSingleEmoji, QUICK_REACTIONS } from "./feed/emoji.ts";
 export {
   EMOJI_CATEGORIES,

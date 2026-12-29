@@ -46,18 +46,33 @@ the screen (SCR-09) maps one to the other.
   text, arrow keys, drag), 1×, 1.5× and 2×, unplayed dot, "played by" for the
   sender. Playback state is the caller's, so it can continue while the feed
   scrolls.
-- `VoiceRecorder`: hold to record, slide to the start side to cancel, slide up
-  to lock, or tap (and the keyboard) for a hands-free recording with Discard and
-  Send. A press under 400 ms is a tap, a recording under a second is dropped
-  silently (`onDiscard("tooShort")`), the limit (five minutes by default) stops
-  and hands the recording over. It is a view over a `RecorderSource`
+- `VoiceRecorder`: hold to record, release to send; slide to the start side to
+  cancel ("‹ Slide to cancel" follows the finger and fades, and the mic drops
+  into a bin); slide up to lock (a slim pill with a lock shrinks upward into the
+  lock, clear of the mic), which leaves two rows over the field: the timer and a
+  live waveform from the input level, then Discard, Pause and Send. Pause and
+  Resume keep one recording (the source's `pause` and `resume`, from
+  `media.audioPause.v1`); without them there is no Pause. A tap with a finger
+  records nothing and says "Hold to record, release to send"; a mouse click, the
+  keyboard and assistive technology start a locked recording, focus moves to
+  Send, and Escape discards. A press under 400 ms is a tap, a recording under a
+  second is not sent and a bubble over the mic says it was too short
+  (`onDiscard("tooShort")`); one that stops with nothing in the file is not sent
+  either, and the bubble says nothing was recorded (`onDiscard("empty")`). The
+  limit (five minutes by default) stops and hands the recording over, and the
+  time left shows in its last minute. The controller (`VoiceRecorder`) runs the
+  source, the gestures and the haptics; `RecorderView` draws each state, and the
+  stories show them held still. The source is a `RecorderSource`
   (`recorder.ts`): native through the bridge (NAT-07a), the web through
   `MediaRecorder`, injected as a prop. The source reports the elapsed time and
   the level, so nothing measures time here. The gesture rules are in
-  `recorderStep` (pure, unit tested). Its haptics play through the haptics
-  service (start a medium impact, lock and stop a light one, cancel a warning)
-  and are also reported through `onHaptic`. A long press that opens a message's
-  menu plays a medium impact, a swipe to reply a light one.
+  `recorderStep` (pure, unit tested). Its haptics are the patterns of
+  `VOICE_HAPTICS` (`voice-haptics.ts`): one entry each for start, stop, lock,
+  cancel and the selection tick at the halfway mark of a slide, each a run of
+  the system's built-in generators, played through the haptics service and also
+  reported through `onHaptic`. Movement follows the motion springs; with reduced
+  motion nothing pulses, moves or bins. A long press that opens a message's menu
+  plays a medium impact, a swipe to reply a light one.
 - `LocationPinMessage`: static map picture, label and accuracy, "Show on map"
   and "Directions". Never writes coordinates as text.
 - `SystemEventMessage`: `default`, `reconciled` and `catchUp` (a collapsible

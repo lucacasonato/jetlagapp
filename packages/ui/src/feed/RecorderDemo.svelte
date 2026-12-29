@@ -18,11 +18,14 @@
   interface Props {
     permission?: MicPermission;
     maxSeconds?: number;
+    /** The input records nothing. */
+    silent?: boolean;
   }
 
-  const { permission: initial = "granted", maxSeconds = 300 }: Props = $props();
+  const { permission: initial = "granted", maxSeconds = 300, silent = false }: Props = $props();
 
-  const source = fakeRecorder();
+  // svelte-ignore state_referenced_locally
+  const source = fakeRecorder({ silent });
   // svelte-ignore state_referenced_locally
   let permission = $state<MicPermission>(initial);
   let recorded = $state(0);
@@ -57,7 +60,10 @@
         bind:active
         onRecorded={done}
         onNeedPermission={() => (asked += 1)}
-        onDiscard={(reason) => (reason === "tooShort" ? (tooShort += 1) : (dropped += 1))}
+        onDiscard={(reason) => {
+          if (reason === "tooShort") tooShort += 1;
+          else if (reason !== "tap") dropped += 1;
+        }}
         onHaptic={(kind) => (haptics = [...haptics, kind])}
       />
     </div>
@@ -81,6 +87,8 @@
 <style>
   .field {
     position: relative;
+    /* Room above for the lock pill. */
+    margin-block-start: calc(var(--wp-size-target-min) * 3);
     display: flex;
     justify-content: flex-end;
     box-sizing: border-box;

@@ -104,6 +104,8 @@ export interface FeedControllerOptions {
   bridge: FeedBridge;
   /** `media.audio.v1` is there. */
   canRecord: boolean;
+  /** `media.audioPause.v1` is there. */
+  canPause?: boolean;
   connectivity: {
     state(): SyncState;
     onChange(listener: (state: SyncState) => void): () => void;
@@ -365,6 +367,7 @@ export class FeedController {
     const source = bridgeRecorder({
       bridge: this.#o.bridge,
       maxDuration: Temporal.Duration.from({ minutes: 5 }),
+      pausable: this.#o.canPause === true,
       mono: () => this.#o.mono(),
       onFile: (file) => this.#recordings.set(file.id, file),
     });

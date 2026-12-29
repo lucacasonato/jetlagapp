@@ -1,6 +1,21 @@
 import { expect, type Page, test } from "@playwright/test";
 import type { GalleryGlobals } from "../src/globals.ts";
 import { openStory } from "./stories.ts";
+// Only the table: its import of the haptics types is erased.
+import { VOICE_HAPTICS } from "../../../packages/ui/src/feed/voice-haptics.ts";
+import type { HapticPattern } from "../../../packages/ui/src/context/haptics.ts";
+
+/** What the gallery's service writes for each beat of a pattern. */
+const beats = (pattern: HapticPattern): string[] =>
+  pattern.map((step) =>
+    "impact" in step
+      ? step.intensity === undefined
+        ? `impact:${step.impact}`
+        : `impact:${step.impact}@${step.intensity}`
+      : "notify" in step
+      ? `notify:${step.notify}`
+      : "selection"
+  );
 
 // The components ask the haptics service for feedback at the moments the
 // specs name. The gallery's service records each call in `window.__haptics`
@@ -21,6 +36,13 @@ async function open(
 
 const played = (page: Page) =>
   expect.poll(() => page.evaluate(() => globalThis.__haptics ?? []));
+
+const sorted = (list: readonly string[]) => [...list].sort();
+/** For patterns: the later beats of one run on timers and can interleave. */
+const playedInAnyOrder = (page: Page) =>
+  expect.poll(async () =>
+    sorted(await page.evaluate(() => globalThis.__haptics ?? []))
+  );
 
 test("a switch, a segmented control and a select tick on a change", async ({ page }) => {
   await open(page, "primitives-switch--default");
@@ -105,5 +127,32 @@ test("the voice recorder plays its start and its stop", async ({ page }) => {
   );
   await page.mouse.up();
   await expect(page.getByText("1 recording handed over")).toBeVisible();
-  await played(page).toEqual(["impact:medium", "impact:light"]);
+  await playedInAnyOrder(page).toEqual(sorted([
+    ...beats(VOICE_HAPTICS.start),
+    ...beats(VOICE_HAPTICS.stop),
+  ]));
+});
+
+test("the voice recorder ticks halfway up, locks, and warns on discard", async ({ page }) => {
+  await open(page, "feed-composer--recorder");
+  const mic = page.getByRole("button", { name: "Record voice message" });
+  const box = (await mic.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await expect(page.getByText("Slide to cancel")).toBeVisible();
+  await page.mouse.move(x, y - 40);
+  await page.mouse.move(x, y - 100);
+  await page.mouse.up();
+  const discard = page.getByRole("button", { name: "Discard recording" });
+  await expect(discard).toBeVisible();
+  await discard.focus();
+  await discard.press("Enter");
+  await playedInAnyOrder(page).toEqual(sorted([
+    ...beats(VOICE_HAPTICS.start),
+    ...beats(VOICE_HAPTICS.threshold),
+    ...beats(VOICE_HAPTICS.lock),
+    ...beats(VOICE_HAPTICS.cancel),
+  ]));
 });

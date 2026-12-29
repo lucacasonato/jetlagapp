@@ -266,6 +266,8 @@ final class MediaCaptureService {
 
     func stopAudio() { audio?.stop() }
     func cancelAudio() { audio?.cancel() }
+    func pauseAudio() { audio?.pause() }
+    func resumeAudio() { audio?.resume() }
 }
 
 /// One AAC-LC mono recording (05 §3.4).
@@ -318,12 +320,26 @@ final class AudioSession: NSObject, AVAudioRecorderDelegate {
 
     func stop() { recorder.stop() }
 
+    /// Pauses into the same file; `resume()` appends to it. The duration
+    /// limit counts recorded time only.
+    func pause() {
+        guard recorder.isRecording else { return }
+        recorder.pause()
+    }
+
+    func resume() {
+        guard !recorder.isRecording, continuation != nil else { return }
+        recorder.record()
+    }
+
     func cancel() {
         cancelled = true
         recorder.stop()
     }
 
     private func meter() {
+        // Paused: no levels, so the live waveform stands still.
+        guard recorder.isRecording else { return }
         recorder.updateMeters()
         let decibels = Double(recorder.averagePower(forChannel: 0))
         // -50 dB and below reads as silence.
