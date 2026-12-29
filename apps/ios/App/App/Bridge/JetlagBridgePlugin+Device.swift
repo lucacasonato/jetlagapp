@@ -6,8 +6,9 @@ import UIKit
 extension JetlagBridgePlugin {
     @objc func hapticsImpact(_ call: CAPPluginCall) {
         let style = call.getString("style").flatMap(HapticImpactStyle.init(rawValue:)) ?? .medium
+        let intensity: HapticIntensity? = call.getDouble("intensity").map { min(1, max(0, $0)) }
         call.resolve()
-        Task { @MainActor in Haptics.impact(style) }
+        Task { @MainActor in Haptics.impact(style, intensity: intensity) }
     }
 
     @objc func hapticsNotify(_ call: CAPPluginCall) {
@@ -36,17 +37,31 @@ enum Haptics {
     private static let selectionGenerator = UISelectionFeedbackGenerator()
     private static let notificationGenerator = UINotificationFeedbackGenerator()
 
-    static func impact(_ style: HapticImpactStyle) {
-        let generator = UIImpactFeedbackGenerator(style: {
-            switch style {
-            case .light: .light
-            case .medium: .medium
-            case .heavy: .heavy
-            case .soft: .soft
-            case .rigid: .rigid
-            }
-        }())
-        generator.impactOccurred()
+    /// One generator per style, kept so that taps in quick succession (a
+    /// pattern of ticks) do not each wait for the Taptic Engine to wake.
+    private static var impactGenerators: [HapticImpactStyle: UIImpactFeedbackGenerator] = [:]
+
+    static func impact(_ style: HapticImpactStyle, intensity: HapticIntensity? = nil) {
+        let generator = impactGenerators[style] ?? {
+            let made = UIImpactFeedbackGenerator(style: {
+                switch style {
+                case .light: .light
+                case .medium: .medium
+                case .heavy: .heavy
+                case .soft: .soft
+                case .rigid: .rigid
+                }
+            }())
+            impactGenerators[style] = made
+            return made
+        }()
+        if let intensity {
+            generator.impactOccurred(intensity: CGFloat(intensity))
+        } else {
+            generator.impactOccurred()
+        }
+        // Ticks come in patterns: stay ready for the next one.
+        generator.prepare()
     }
 
     static func notify(_ kind: HapticNotifyKind) {
@@ -57,6 +72,7 @@ enum Haptics {
             case .error: .error
             }
         }())
+        notificationGenerator.prepare()
     }
 
     static func selection() {

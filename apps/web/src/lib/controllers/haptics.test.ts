@@ -15,7 +15,9 @@ test("the shell's generators play in the shells and nowhere else", () => {
   haptics.impact("light");
   haptics.notify("success");
   haptics.selection();
+  haptics.impact("rigid", 0.3);
   expect(native.haptics.impact).toHaveBeenCalledWith("light");
+  expect(native.haptics.impact).toHaveBeenCalledWith("rigid", 0.3);
   expect(native.haptics.notify).toHaveBeenCalledWith("success");
   expect(native.haptics.selection).toHaveBeenCalledOnce();
 

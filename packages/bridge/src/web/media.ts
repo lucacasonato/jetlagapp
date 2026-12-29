@@ -17,7 +17,12 @@ import type {
   UploadStatus,
 } from "../schemas.ts";
 import { durationToTimerDelay, msToDuration } from "../time.ts";
-import type { BlobLike, MediaStreamLike, WebEnv } from "./env.ts";
+import type {
+  BlobLike,
+  MediaRecorderLike,
+  MediaStreamLike,
+  WebEnv,
+} from "./env.ts";
 import { createEmitter, emptyModule } from "./module.ts";
 import type { WebModule } from "./module.ts";
 
@@ -197,7 +202,9 @@ export function createMediaModule(env: WebEnv): WebModule {
   // --- Audio ---------------------------------------------------------------
 
   const audioLevels = createEmitter<AudioLevel>();
-  let activeAudio: { stop(): void; cancel(): void } | null = null;
+  let activeAudio:
+    | { stop(): void; cancel(): void; pause(): void; resume(): void }
+    | null = null;
 
   const canRecord = !!env.MediaRecorder && !!env.navigator.mediaDevices &&
     !!env.Blob && canHash;
@@ -220,16 +227,18 @@ export function createMediaModule(env: WebEnv): WebModule {
     );
     const recorder = new Recorder(stream, mimeType ? { mimeType } : undefined);
     const chunks: BlobLike[] = [];
-    const startedAt = env.now();
+    // Recorded time leaves out the pauses.
+    let recordedMs = 0;
+    let since: number | null = env.now();
+    const recorded = () =>
+      recordedMs + (since === null ? 0 : env.now() - since);
 
     return new Promise<AudioRecording>((resolve, reject) => {
       let wasCancelled = false;
       let meter: { stop(): void } | null = null;
 
-      const limit = env.setTimeout(
-        () => recorder.stop(),
-        durationToTimerDelay(options.maxDuration),
-      );
+      const maxMs = durationToTimerDelay(options.maxDuration);
+      let limit = env.setTimeout(() => recorder.stop(), maxMs);
       const cleanup = () => {
         env.clearTimeout(limit);
         meter?.stop();
@@ -245,7 +254,7 @@ export function createMediaModule(env: WebEnv): WebModule {
         reject(new BridgeError("failed", "recording failed"));
       };
       recorder.onstop = () => {
-        const elapsed = env.now() - startedAt;
+        const elapsed = recorded();
         cleanup();
         if (wasCancelled) return reject(cancelled());
         const blob = new env.Blob!(chunks, { type: recorder.mimeType });
@@ -266,8 +275,26 @@ export function createMediaModule(env: WebEnv): WebModule {
           wasCancelled = true;
           recorder.stop();
         },
+        pause: () => {
+          if (since === null || !recorder.pause) return;
+          recorder.pause();
+          recordedMs = recorded();
+          since = null;
+          env.clearTimeout(limit);
+        },
+        resume: () => {
+          if (since !== null || !recorder.resume) return;
+          recorder.resume();
+          since = env.now();
+          limit = env.setTimeout(
+            () => recorder.stop(),
+            Math.max(0, maxMs - recordedMs),
+          );
+        },
       };
-      meter = startMeter(env, stream, (level) => audioLevels.emit({ level }));
+      meter = startMeter(env, stream, (level) => {
+        if (since !== null) audioLevels.emit({ level });
+      });
       recorder.start();
     });
   };
@@ -449,6 +476,23 @@ export function createMediaModule(env: WebEnv): WebModule {
       return Promise.resolve();
     };
     module.capabilities.push("media.audio.v1");
+    const Recorder = env.MediaRecorder as unknown as {
+      prototype?: Partial<MediaRecorderLike>;
+    };
+    if (
+      typeof Recorder.prototype?.pause === "function" &&
+      typeof Recorder.prototype?.resume === "function"
+    ) {
+      group.pauseAudio = () => {
+        activeAudio?.pause();
+        return Promise.resolve();
+      };
+      group.resumeAudio = () => {
+        activeAudio?.resume();
+        return Promise.resolve();
+      };
+      module.capabilities.push("media.audioPause.v1");
+    }
     if (env.AudioContext) {
       module.capabilities.push("media.audioLevel.v1");
       module.events["media.audioLevel"] = audioLevels.subscribe;

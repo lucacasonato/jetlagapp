@@ -9,6 +9,7 @@
   import Composer from "./Composer.svelte";
   import ComposerDemo from "./ComposerDemo.svelte";
   import RecorderDemo from "./RecorderDemo.svelte";
+  import RecorderStateDemo from "./RecorderStateDemo.svelte";
   import UploadProgress from "./UploadProgress.svelte";
 
   const { Story } = defineMeta({
@@ -63,6 +64,69 @@
 <Story name="Recorder">
   {#snippet template()}
     <RecorderDemo />
+  {/snippet}
+</Story>
+
+<!-- Each state of the recorder, held still. -->
+<Story name="RecorderIdle">
+  {#snippet template()}
+    <RecorderStateDemo phase="idle" />
+  {/snippet}
+</Story>
+
+<!-- Held: a red disc under the finger with a level halo, the pulsing dot, the timer, "Slide to cancel" and the lock pill. -->
+<Story name="RecorderHolding">
+  {#snippet template()}
+    <RecorderStateDemo phase="holding" seconds={3} level={0.35} />
+  {/snippet}
+</Story>
+
+<!-- Slid most of the way to cancel: the hint follows the finger and fades. -->
+<Story name="RecorderSlidingCancel">
+  {#snippet template()}
+    <RecorderStateDemo phase="holding" seconds={4} cancel={0.7} level={0.2} />
+  {/snippet}
+</Story>
+
+<!-- Slid most of the way up: the pill shortens and the shackle closes. -->
+<Story name="RecorderSlidingLock">
+  {#snippet template()}
+    <RecorderStateDemo phase="holding" seconds={4} lock={0.75} level={0.2} />
+  {/snippet}
+</Story>
+
+<!-- Locked: two rows, the track with the timer and the live waveform, then Discard, Pause and Send. -->
+<Story name="RecorderLocked">
+  {#snippet template()}
+    <RecorderStateDemo phase="locked" seconds={12} />
+  {/snippet}
+</Story>
+
+<!-- Paused in the last minute: the dot greys, Resume takes Pause's place, and the time left shows. -->
+<Story name="RecorderPaused">
+  {#snippet template()}
+    <RecorderStateDemo phase="locked" seconds={252} paused />
+  {/snippet}
+</Story>
+
+<!-- Slid away: the mic drops into the bin. -->
+<Story name="RecorderCancelled">
+  {#snippet template()}
+    <RecorderStateDemo phase="idle" binning frozenAt={450} />
+  {/snippet}
+</Story>
+
+<!-- A tap with a finger says how the mic works. -->
+<Story name="RecorderTapHint">
+  {#snippet template()}
+    <RecorderStateDemo phase="idle" hint />
+  {/snippet}
+</Story>
+
+<!-- A dead input: the recording comes back empty, is not sent, and the bubble says so. -->
+<Story name="RecorderSilentInput">
+  {#snippet template()}
+    <RecorderDemo silent />
   {/snippet}
 </Story>
 

@@ -459,11 +459,15 @@ test.describe("VoiceRecorder", () => {
     await press(mic(page));
     await expect(panel(page)).toBeVisible();
     await expect(polite(page)).toContainText("Recording locked");
+    // Focus follows the recording to Send.
+    await expect(page.getByRole("button", { name: "Send voice message" }))
+      .toBeFocused();
     await press(page.getByRole("button", { name: "Advance 10s" }));
     await expect(page.getByRole("timer")).toHaveAccessibleName(
       "Recording, 10 seconds",
     );
-    await expect(panel(page)).toContainText("04:50 left");
+    // The time left only shows in the last minute.
+    await expect(panel(page)).not.toContainText("left");
     await press(page.getByRole("button", { name: "Send voice message" }));
     await expect(page.getByText("1 recording handed over")).toBeVisible();
     await expect(page.getByText("Last recording: 10s")).toBeVisible();
@@ -484,7 +488,122 @@ test.describe("VoiceRecorder", () => {
     await expect(page.getByText(rx("Haptics: start"))).toBeVisible();
   });
 
-  test("a quick tap locks it, hands free", async ({ page }) => {
+  test("pause and resume keep one recording; paused time does not count", async ({ page }) => {
+    await open(page, "feed-composer--recorder");
+    await press(mic(page));
+    await expect(page.getByRole("button", { name: "Send voice message" }))
+      .toBeFocused();
+    await advance(page, "Advance 1s");
+    const pause = page.getByRole("button", { name: "Pause recording" });
+    await press(pause);
+    await expect(polite(page)).toContainText("Recording paused.");
+    // The same button now resumes, and keeps the focus.
+    const resume = page.getByRole("button", { name: "Resume recording" });
+    await expect(resume).toBeFocused();
+    await advance(page, "Advance 10s");
+    await expect(page.getByRole("timer")).toHaveAccessibleName(
+      "Recording, 1 second",
+    );
+    await press(resume);
+    await expect(polite(page)).toContainText("Recording again.");
+    await advance(page, "Advance 10s");
+    await expect(page.getByRole("timer")).toHaveAccessibleName(
+      "Recording, 11 seconds",
+    );
+    await press(page.getByRole("button", { name: "Send voice message" }));
+    await expect(page.getByText("1 recording handed over")).toBeVisible();
+    await expect(page.getByText("Last recording: 11s")).toBeVisible();
+  });
+
+  test("Escape discards a recording and focus goes back to the mic", async ({ page }) => {
+    await open(page, "feed-composer--recorder");
+    await press(mic(page));
+    await expect(page.getByRole("button", { name: "Send voice message" }))
+      .toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.getByText("1 recording discarded")).toBeVisible();
+    await expect(mic(page)).toBeFocused();
+    await expect(polite(page)).toContainText("Recording discarded.");
+  });
+
+  test("Escape also discards a held recording", async ({ page }) => {
+    await open(page, "feed-composer--recorder");
+    const box = (await mic(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(panel(page)).toBeVisible();
+    await advance(page, "Advance 10s");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(page.getByText("1 recording discarded")).toBeVisible();
+    await expect(page.getByText("0 recordings handed over")).toBeVisible();
+  });
+
+  test("a tap with a finger records nothing and says to hold", async ({ page }) => {
+    await open(page, "feed-composer--recorder");
+    const box = (await mic(page).boundingBox())!;
+    const at = {
+      pointerId: 7,
+      pointerType: "touch",
+      isPrimary: true,
+      button: 0,
+      clientX: box.x + box.width / 2,
+      clientY: box.y + box.height / 2,
+    };
+    await mic(page).dispatchEvent("pointerdown", at);
+    await expect(panel(page)).toBeVisible();
+    await mic(page).dispatchEvent("pointerup", at);
+    // The bubble over the mic; the announcement is its copy for screen readers.
+    await expect(
+      page.locator("[aria-hidden=true]").getByText(
+        "Hold to record, release to send",
+      ),
+    ).toBeVisible();
+    await expect(polite(page)).toContainText(
+      "Hold to record, release to send",
+    );
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page.getByText("0 recordings handed over")).toBeVisible();
+    await expect(page.getByText("0 recordings discarded")).toBeVisible();
+  });
+
+  test("a held finger records like a held mouse", async ({ page }) => {
+    await open(page, "feed-composer--recorder");
+    const box = (await mic(page).boundingBox())!;
+    const at = {
+      pointerId: 8,
+      pointerType: "touch",
+      isPrimary: true,
+      button: 0,
+      clientX: box.x + box.width / 2,
+      clientY: box.y + box.height / 2,
+    };
+    await mic(page).dispatchEvent("pointerdown", at);
+    await expect(panel(page)).toContainText("Slide to cancel");
+    await advance(page, "Advance 10s");
+    await mic(page).dispatchEvent("pointerup", at);
+    await expect(page.getByText("1 recording handed over")).toBeVisible();
+  });
+
+  test("a recording with nothing in it is not sent, and says so", async ({ page }) => {
+    await open(page, "feed-composer--recorder-silent-input");
+    const box = (await mic(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(panel(page)).toBeVisible();
+    await advance(page, "Advance 10s");
+    await page.mouse.up();
+    await expect(
+      page.locator("[aria-hidden=true]").getByText(
+        "Nothing was recorded. Check the microphone.",
+      ),
+    ).toBeVisible();
+    await expect(polite(page)).toContainText("Nothing was recorded.");
+    await expect(page.getByText("0 recordings handed over")).toBeVisible();
+  });
+
+  test("a quick click with a mouse locks it, hands free", async ({ page }) => {
     await open(page, "feed-composer--recorder");
     const box = (await mic(page).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -504,8 +623,10 @@ test.describe("VoiceRecorder", () => {
     await expect(panel(page)).toBeVisible();
     await advance(page, "Advance 500ms");
     await page.mouse.up();
-    // Half a second is held, not tapped, and under a second: dropped.
+    // Half a second is held, not tapped, and under a second: not sent, and
+    // the bubble says why.
     await expect(panel(page)).toHaveCount(0);
+    await expect(polite(page)).toContainText("Too short to send.");
     await expect(page.getByText("1 press too short")).toBeVisible();
     await expect(page.getByText("0 recordings handed over")).toBeVisible();
   });
@@ -524,7 +645,8 @@ test.describe("VoiceRecorder", () => {
     await expect(panel(page)).toHaveCount(0);
     await expect(page.getByText("1 recording discarded")).toBeVisible();
     await expect(page.getByText("0 recordings handed over")).toBeVisible();
-    await expect(page.getByText(rx("Haptics: start cancel"))).toBeVisible();
+    await expect(page.getByText(rx("Haptics: start threshold cancel")))
+      .toBeVisible();
     await expect(polite(page)).toContainText("Recording discarded.");
   });
 
@@ -540,6 +662,9 @@ test.describe("VoiceRecorder", () => {
     await page.mouse.up();
     await expect(page.getByRole("button", { name: "Send voice message" }))
       .toBeVisible();
+    await expect(page.getByText(rx("Haptics: start threshold lock")))
+      .toBeVisible();
+    await expect(polite(page)).toContainText("Recording locked");
     await expect(page.getByRole("button", { name: "Discard recording" }))
       .toBeVisible();
     await press(page.getByRole("button", { name: "Discard recording" }));
@@ -552,6 +677,7 @@ test.describe("VoiceRecorder", () => {
     await press(mic(page));
     await press(page.getByRole("button", { name: "Advance 10s" }));
     await expect(panel(page)).toBeVisible();
+    await expect(panel(page)).toContainText("00:10 left");
     await press(page.getByRole("button", { name: "Advance 10s" }));
     await expect(page.getByText("1 recording handed over")).toBeVisible();
     await expect(polite(page)).toContainText("Time limit reached");

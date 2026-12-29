@@ -6,12 +6,15 @@ import type { Capability } from "../protocol.ts";
 import type {
   AppearanceMode,
   HapticImpactStyle,
+  HapticIntensity,
   HapticNotifyKind,
 } from "../schemas.ts";
 
 /** What the shell's plugin offers for haptics and the appearance. */
 export interface NativeDevicePlugin {
-  hapticsImpact?(options: { style: HapticImpactStyle }): Promise<void>;
+  hapticsImpact?(
+    options: { style: HapticImpactStyle; intensity?: HapticIntensity },
+  ): Promise<void>;
   hapticsNotify?(options: { kind: HapticNotifyKind }): Promise<void>;
   hapticsSelection?(): Promise<void>;
   appearanceSet?(options: { mode: AppearanceMode }): Promise<void>;
@@ -42,7 +45,12 @@ export function createNativeDeviceModule(
   };
   const groups: BridgeModule["groups"] = {
     haptics: {
-      impact: (style) => play(() => plugin.hapticsImpact!({ style })),
+      impact: (style, intensity) =>
+        play(() =>
+          plugin.hapticsImpact!(
+            intensity === undefined ? { style } : { style, intensity },
+          )
+        ),
       notify: (kind) => play(() => plugin.hapticsNotify!({ kind })),
       selection: () => play(() => plugin.hapticsSelection!()),
     },

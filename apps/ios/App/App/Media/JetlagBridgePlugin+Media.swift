@@ -85,6 +85,22 @@ extension JetlagBridgePlugin {
         }
     }
 
+    @objc func pauseAudio(_ call: CAPPluginCall) {
+        let boxed = Box(value: call)
+        Task { @MainActor in
+            MediaCaptureService.shared.pauseAudio()
+            boxed.value.resolve()
+        }
+    }
+
+    @objc func resumeAudio(_ call: CAPPluginCall) {
+        let boxed = Box(value: call)
+        Task { @MainActor in
+            MediaCaptureService.shared.resumeAudio()
+            boxed.value.resolve()
+        }
+    }
+
     @objc func cancelAudio(_ call: CAPPluginCall) {
         let boxed = Box(value: call)
         Task { @MainActor in

@@ -241,6 +241,13 @@ function audioApis(options: { denyMic?: boolean } = {}) {
     start() {
       this.started = true;
     }
+    paused = false;
+    pause() {
+      this.paused = true;
+    }
+    resume() {
+      this.paused = false;
+    }
     stop() {
       this.ondataavailable?.({
         data: new FakeBlob("opus-data", this.mimeType),
@@ -325,6 +332,31 @@ test("recordAudio records until stopAudio and reports the duration", async () =>
   // The meter stops with the recording.
   await vi.advanceTimersByTimeAsync(500);
   expect(levels).toHaveLength(3);
+});
+
+test("a paused recording stays one file, and the pause does not count", async () => {
+  const { bridge, state, time } = audioBridge();
+  expect(bridge.capabilities.has("media.audioPause.v1")).toBe(true);
+  const levels: number[] = [];
+  bridge.media.addListener("audioLevel", (e) => levels.push(e.level));
+  const recording = bridge.media.recordAudio({ maxDuration: PT5M });
+  await vi.advanceTimersByTimeAsync(0);
+  state.level = 128 + 64;
+  time.now = 1_000;
+  await bridge.media.pauseAudio();
+  expect(state.recorder?.paused).toBe(true);
+  const heard = levels.length;
+  // Paused for a minute: no levels, and no time.
+  time.now = 61_000;
+  await vi.advanceTimersByTimeAsync(500);
+  expect(levels).toHaveLength(heard);
+  await bridge.media.resumeAudio();
+  expect(state.recorder?.paused).toBe(false);
+  time.now = 62_500;
+  await vi.advanceTimersByTimeAsync(100);
+  expect(levels.length).toBeGreaterThan(heard);
+  await bridge.media.stopAudio();
+  expect(await recording).toMatchObject({ duration: "PT2.5S" });
 });
 
 test("recordAudio stops by itself at maxDuration", async () => {

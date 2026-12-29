@@ -127,6 +127,8 @@ export interface MediaRecorderLike {
   onerror: (() => void) | null;
   start(): void;
   stop(): void;
+  pause?(): void;
+  resume?(): void;
 }
 
 export interface AudioAnalyserLike {

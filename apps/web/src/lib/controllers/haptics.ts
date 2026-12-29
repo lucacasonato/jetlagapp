@@ -13,7 +13,10 @@ export function hapticsFor(
 ): Haptics {
   if (!native || !bridge.capabilities.has("haptics.v1")) return silent;
   return {
-    impact: (style) => bridge.haptics.impact(style),
+    impact: (style, intensity) =>
+      intensity === undefined
+        ? bridge.haptics.impact(style)
+        : bridge.haptics.impact(style, intensity),
     notify: (kind) => bridge.haptics.notify(kind),
     selection: () => bridge.haptics.selection(),
   };

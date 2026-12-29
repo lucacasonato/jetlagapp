@@ -768,6 +768,16 @@ export const HapticImpactStyle = named(
 );
 export type HapticImpactStyle = z.infer<typeof HapticImpactStyle>;
 
+/**
+ * How strong an impact is, 0 to 1 (UIKit's `impactOccurred(intensity:)`).
+ * Without it the generator plays its own strength.
+ */
+export const HapticIntensity = named(
+  "HapticIntensity",
+  z.number().min(0).max(1),
+);
+export type HapticIntensity = z.infer<typeof HapticIntensity>;
+
 export const HapticNotifyKind = named(
   "HapticNotifyKind",
   z.enum(["success", "warning", "error"]),

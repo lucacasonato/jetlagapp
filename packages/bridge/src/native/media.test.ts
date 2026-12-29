@@ -189,3 +189,34 @@ describe("native media", () => {
     expect(isBridgeError(error, "unsupported")).toBe(true);
   });
 });
+
+describe("pausing a recording", () => {
+  it("goes to the shell when it says it can", async () => {
+    const plugin = {
+      hello: () =>
+        Promise.resolve(hello([...capabilities, "media.audioPause.v1"])),
+      recordAudio: vi.fn(() => new Promise(() => {})),
+      stopAudio: vi.fn(() => Promise.resolve()),
+      cancelAudio: vi.fn(() => Promise.resolve()),
+      pauseAudio: vi.fn(() => Promise.resolve()),
+      resumeAudio: vi.fn(() => Promise.resolve()),
+    } as unknown as NativeBridgePlugin;
+    const bridge = await createNativeBridge({ plugin });
+    expect(bridge.capabilities.has("media.audioPause.v1")).toBe(true);
+    await bridge.media.pauseAudio();
+    await bridge.media.resumeAudio();
+    expect(plugin.pauseAudio).toHaveBeenCalledOnce();
+    expect(plugin.resumeAudio).toHaveBeenCalledOnce();
+  });
+
+  it("is not offered by a shell without it", async () => {
+    const plugin = {
+      hello: () => Promise.resolve(hello(capabilities)),
+      recordAudio: vi.fn(() => new Promise(() => {})),
+      stopAudio: vi.fn(() => Promise.resolve()),
+      cancelAudio: vi.fn(() => Promise.resolve()),
+    } as unknown as NativeBridgePlugin;
+    const bridge = await createNativeBridge({ plugin });
+    expect(bridge.capabilities.has("media.audioPause.v1")).toBe(false);
+  });
+});

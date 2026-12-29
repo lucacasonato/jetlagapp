@@ -184,6 +184,17 @@ export const BRIDGE_METHODS = {
     params: [],
     result: none,
   },
+  // A paused recording stays one file: resuming appends to it.
+  "media.pauseAudio": {
+    capability: "media.audioPause.v1",
+    params: [],
+    result: none,
+  },
+  "media.resumeAudio": {
+    capability: "media.audioPause.v1",
+    params: [],
+    result: none,
+  },
   "media.pickFromLibrary": {
     capability: "media.library.v1",
     params: [s.PickFromLibraryOptions],
@@ -343,7 +354,7 @@ export const BRIDGE_METHODS = {
 
   "haptics.impact": {
     capability: "haptics.v1",
-    params: [s.HapticImpactStyle],
+    params: [s.HapticImpactStyle, s.HapticIntensity.optional()],
     result: none,
     sync: true,
   },

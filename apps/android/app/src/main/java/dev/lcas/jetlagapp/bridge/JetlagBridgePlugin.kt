@@ -435,6 +435,18 @@ class JetlagBridgePlugin : Plugin() {
     }
 
     @PluginMethod
+    fun pauseAudio(call: PluginCall) {
+        bridge.executeOnMainThread { audio?.pause() }
+        call.resolve()
+    }
+
+    @PluginMethod
+    fun resumeAudio(call: PluginCall) {
+        bridge.executeOnMainThread { audio?.resume() }
+        call.resolve()
+    }
+
+    @PluginMethod
     fun cancelAudio(call: PluginCall) {
         bridge.executeOnMainThread { audio?.cancel() }
         call.resolve()
@@ -817,8 +829,9 @@ class JetlagBridgePlugin : Plugin() {
     @PluginMethod
     fun hapticsImpact(call: PluginCall) {
         val style = decode<HapticImpactStyle>(call, "style") ?: return
+        val intensity = if (call.data.has("intensity")) call.getDouble("intensity")?.coerceIn(0.0, 1.0) else null
         call.resolve()
-        bridge.webView.post { Haptics.impact(bridge.webView, style) }
+        bridge.webView.post { Haptics.impact(bridge.webView, style, intensity) }
     }
 
     @PluginMethod
@@ -906,6 +919,7 @@ object NativeCapabilities {
         "media.library.v1",
         "media.audio.v1",
         "media.audioLevel.v1",
+        "media.audioPause.v1",
         "media.upload.v1",
         "media.uploadEvents.v1",
         "media.localUrl.v1",

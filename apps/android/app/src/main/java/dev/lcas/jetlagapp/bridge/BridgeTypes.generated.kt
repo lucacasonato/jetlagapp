@@ -349,6 +349,8 @@ enum class HapticImpactStyle {
     @SerialName("rigid") Rigid,
 }
 
+typealias HapticIntensity = Double
+
 @Serializable
 enum class HapticNotifyKind {
     @SerialName("success") Success,
@@ -1073,6 +1075,7 @@ object BridgeProtocol {
         "location.status.v1",
         "media.audio.v1",
         "media.audioLevel.v1",
+        "media.audioPause.v1",
         "media.library.v1",
         "media.localUrl.v1",
         "media.photo.v1",
@@ -1129,6 +1132,8 @@ object BridgeProtocol {
         "media.recordAudio" to BridgeMethodInfo("media.audio.v1", false),
         "media.stopAudio" to BridgeMethodInfo("media.audio.v1", false),
         "media.cancelAudio" to BridgeMethodInfo("media.audio.v1", false),
+        "media.pauseAudio" to BridgeMethodInfo("media.audioPause.v1", false),
+        "media.resumeAudio" to BridgeMethodInfo("media.audioPause.v1", false),
         "media.pickFromLibrary" to BridgeMethodInfo("media.library.v1", false),
         "media.upload" to BridgeMethodInfo("media.upload.v1", false),
         "media.uploadStatus" to BridgeMethodInfo("media.upload.v1", false),

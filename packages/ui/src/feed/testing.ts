@@ -16,15 +16,22 @@ export interface FakeRecorder extends RecorderSource {
     readonly started: number;
     readonly stopped: number;
     readonly cancelled: number;
+    readonly paused: number;
+    readonly resumed: number;
   };
 }
 
 export function fakeRecorder(
-  options: { readonly failStart?: boolean } = {},
+  options: {
+    readonly failStart?: boolean;
+    /** Every recording comes back with nothing in it, like a dead input. */
+    readonly silent?: boolean;
+  } = {},
 ): FakeRecorder {
   let listener: RecorderListener | undefined;
   let elapsed = Temporal.Duration.from({ seconds: 0 });
-  const calls = { started: 0, stopped: 0, cancelled: 0 };
+  let paused = false;
+  const calls = { started: 0, stopped: 0, cancelled: 0, paused: 0, resumed: 0 };
   return {
     calls,
     start(next) {
@@ -33,6 +40,7 @@ export function fakeRecorder(
       }
       calls.started += 1;
       listener = next;
+      paused = false;
       elapsed = Temporal.Duration.from({ seconds: 0 });
       return Promise.resolve();
     },
@@ -46,6 +54,7 @@ export function fakeRecorder(
           (_, i) => 40 + Math.round(90 * Math.abs(Math.sin(i / 7))),
         ),
         file: { uri: "fake://voice" },
+        bytes: options.silent === true ? 0 : 4096,
       };
       return Promise.resolve(voice);
     },
@@ -54,11 +63,24 @@ export function fakeRecorder(
       listener = undefined;
       return Promise.resolve();
     },
+    pause() {
+      calls.paused += 1;
+      paused = true;
+      return Promise.resolve();
+    },
+    resume() {
+      calls.resumed += 1;
+      paused = false;
+      return Promise.resolve();
+    },
     advance(by) {
+      // Paused time is not recorded.
+      if (paused) return;
       elapsed = elapsed.add(by);
       listener?.onElapsed(elapsed);
     },
     level(value) {
+      if (paused) return;
       listener?.onLevel(value);
     },
   };

@@ -1883,6 +1883,11 @@
         "rigid"
       ]
     },
+    "HapticIntensity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
     "HapticNotifyKind": {
       "type": "string",
       "enum": [
@@ -2395,6 +2400,18 @@
       "params": [],
       "result": null
     },
+    "media.pauseAudio": {
+      "capability": "media.audioPause.v1",
+      "fireAndForget": false,
+      "params": [],
+      "result": null
+    },
+    "media.resumeAudio": {
+      "capability": "media.audioPause.v1",
+      "fireAndForget": false,
+      "params": [],
+      "result": null
+    },
     "media.pickFromLibrary": {
       "capability": "media.library.v1",
       "fireAndForget": false,
@@ -2745,6 +2762,9 @@
       "params": [
         {
           "$ref": "#/$defs/HapticImpactStyle"
+        },
+        {
+          "$ref": "#/$defs/HapticIntensity"
         }
       ],
       "result": null

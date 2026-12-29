@@ -5,37 +5,42 @@
   (native through the bridge, the web through `MediaRecorder`) and measures
   nothing: the source reports the elapsed time and the input level.
 
-  Without a press-and-hold there is another way for everyone: a tap, or the
-  keyboard, starts a locked recording with cancel and send buttons. A press
-  shorter than a second is dropped without a message. At the limit (five
-  minutes) the recording stops and is handed over.
+  A tap with a finger records nothing and says "Hold to record, release to
+  send". A mouse click, the keyboard and assistive technology start a locked
+  recording with Discard, Pause and Send instead, and Escape discards. A paused
+  recording resumes into the same file, if the source can pause. A press shorter
+  than a second is not sent, and a bubble says it was too short; a recording
+  that stops with nothing in it (a silent or broken input) is not sent either,
+  and a bubble says so. At the limit (five minutes) the
+  recording stops and is handed over.
 
-  The panel covers the nearest positioned ancestor, so in the composer it
-  replaces the field while recording. Its haptics (start, lock, cancel, stop)
-  play through the haptics service and are also reported through `onHaptic`.
+  This is the controller: it runs the gestures (`recorderStep`), the source
+  and the haptics, and `RecorderView` draws them. The haptics play the
+  patterns of `VOICE_HAPTICS` through the haptics service and are also
+  reported through `onHaptic`.
 -->
 <script lang="ts">
-  import IconButton from "../actions/IconButton.svelte";
   import { getAnnouncer } from "../a11y/announcer.ts";
-  import { getMessagesContext } from "../context/messages.ts";
-  import { useHaptics } from "../context/haptics.ts";
-  import { useLook } from "../context/look.ts";
-  import Icon from "../foundations/Icon.svelte";
-  import Pressable from "../foundations/Pressable.svelte";
-  import Text from "../foundations/Text.svelte";
-  import type { TextContent } from "../msg.ts";
+  import { playPattern, useHaptics } from "../context/haptics.ts";
+  import { getOptionalThemeContext } from "../context/theme.ts";
+  import { reducedMotion } from "../internal/motion.ts";
+  import type { MsgRef, TextContent } from "../msg.ts";
   import {
-    CANCEL_DISTANCE,
     DEFAULT_MAX_DURATION,
+    type DiscardReason,
     IDLE,
     type MicPermission,
+    pushLevel,
     type RecordedVoice,
     type RecorderEffect,
     type RecorderEvent,
     type RecorderSource,
     recorderStep,
     type RecorderState,
+    slide,
   } from "./recorder.ts";
+  import RecorderView from "./RecorderView.svelte";
+  import { type VoiceHaptic, VOICE_HAPTICS } from "./voice-haptics.ts";
 
   interface Props {
     source: RecorderSource;
@@ -47,9 +52,9 @@
     onRecorded: (voice: RecordedVoice, info: { readonly limit: boolean }) => void;
     /** The mic was pressed without permission: open the primer. */
     onNeedPermission?: (() => void) | undefined;
-    /** A recording was thrown away: cancelled, under a second, or interrupted. */
-    onDiscard?: ((reason: "cancelled" | "tooShort" | "failed" | "interrupted") => void) | undefined;
-    onHaptic?: ((kind: "start" | "lock" | "cancel") => void) | undefined;
+    /** A recording was thrown away: cancelled, under a second, a tap, or interrupted. */
+    onDiscard?: ((reason: DiscardReason) => void) | undefined;
+    onHaptic?: ((kind: VoiceHaptic) => void) | undefined;
     /** The source could not start. */
     onError?: (() => void) | undefined;
     /** Whether a recording is going, so the composer can hide its field. */
@@ -70,32 +75,80 @@
     active = $bindable(false),
   }: Props = $props();
 
-  const messages = getMessagesContext();
-  const look = useLook();
+  /** How long the bin animation of a slid-away recording runs. */
+  const BIN_MS = 1000;
+  /** How long "Hold to record, release to send" stays. */
+  const HINT_MS = 2500;
+
   const announcer = getAnnouncer();
   const haptics = useHaptics();
+  const theme = getOptionalThemeContext();
 
   let rec = $state<RecorderState>(IDLE);
   let elapsed = $state(Temporal.Duration.from({ seconds: 0 }));
   let level = $state(0);
+  let bars = $state<number[]>([]);
+  let binning = $state(false);
+  let hint = $state<MsgRef>();
   let button = $state<HTMLButtonElement>();
+  let sendButton = $state<HTMLButtonElement>();
   let origin: { x: number; y: number; rtl: boolean } | undefined;
+  /** The recording was started from the keyboard: focus follows it. */
+  let keyboard = false;
+  /** The Send button focus last moved to. */
+  let focusedSend: HTMLButtonElement | undefined;
+  let binTimer: ReturnType<typeof setTimeout> | undefined;
+  let hintTimer: ReturnType<typeof setTimeout> | undefined;
 
   $effect(() => {
-    active = rec.phase !== "idle";
+    active = rec.phase !== "idle" || binning;
+  });
+
+  $effect(() => () => {
+    clearTimeout(binTimer);
+    clearTimeout(hintTimer);
   });
 
   const left = $derived(
     Temporal.Duration.compare(elapsed, maxDuration) >= 0 ? Temporal.Duration.from({ seconds: 0 }) : maxDuration.subtract(elapsed),
   );
+  const slid = $derived(slide(rec));
 
-  function run(effect: RecorderEffect): void {
+  function feel(kind: VoiceHaptic): void {
+    playPattern(haptics, VOICE_HAPTICS[kind]);
+    onHaptic?.(kind);
+  }
+
+  function bin(): void {
+    if (reducedMotion(theme?.motion ?? "system")) return;
+    clearTimeout(binTimer);
+    binning = true;
+    binTimer = setTimeout(() => (binning = false), BIN_MS);
+  }
+
+  /** A bubble over the mic for a moment, and the same words announced. */
+  function showHint(msg: MsgRef): void {
+    clearTimeout(hintTimer);
+    hint = msg;
+    hintTimer = setTimeout(() => (hint = undefined), HINT_MS);
+    announcer?.announce(msg);
+  }
+
+  /** Nothing was captured (a silent or broken input): there is nothing to send. */
+  const empty = (voice: RecordedVoice): boolean =>
+    voice.bytes === 0 || (voice.file instanceof Blob && voice.file.size === 0);
+
+  function run(effect: RecorderEffect, before: RecorderState): void {
     switch (effect.type) {
       case "start":
         elapsed = Temporal.Duration.from({ seconds: 0 });
         level = 0;
+        bars = [];
         source.start({
-          onLevel: (value) => (level = Math.min(1, Math.max(0, value))),
+          onLevel: (value) => {
+            level = Math.min(1, Math.max(0, value));
+            bars = pushLevel(bars, value);
+          },
           onElapsed: (value) => {
             elapsed = value;
             dispatch({ type: "elapsed", elapsed: value });
@@ -109,55 +162,110 @@
         );
         break;
       case "finish":
-        haptics.impact("light");
-        source.stop().then((voice) => onRecorded(voice, { limit: effect.reason === "limit" }), () => onError?.());
+        source.stop().then(
+          (voice) => {
+            if (empty(voice)) {
+              onDiscard?.("empty");
+              showHint({ key: "feed.recorder.empty" });
+              return;
+            }
+            onRecorded(voice, { limit: effect.reason === "limit" });
+          },
+          () => onError?.(),
+        );
         if (effect.reason === "limit") announcer?.announce({ key: "feed.recorder.limitReached" });
         break;
       case "discard":
         void source.cancel();
         onDiscard?.(effect.reason);
-        if (effect.reason === "cancelled") announcer?.announce({ key: "feed.recorder.cancelled" });
+        // Under a second is not sent: say so, so it is not a silent failure.
+        if (effect.reason === "tooShort") showHint({ key: "feed.recorder.tooShort" });
+        if (effect.reason === "cancelled") {
+          announcer?.announce({ key: "feed.recorder.cancelled" });
+          if (before.phase === "holding") bin();
+        }
         break;
       case "haptic":
-        if (effect.kind === "start") haptics.impact("medium");
-        else if (effect.kind === "lock") haptics.impact("light");
-        else haptics.notify("warning");
-        onHaptic?.(effect.kind);
+        feel(effect.kind);
         if (effect.kind === "lock") announcer?.announce({ key: "feed.recorder.locked" });
         if (effect.kind === "start") announcer?.announce({ key: "feed.recorder.recording" });
+        break;
+      case "hint":
+        showHint({ key: "feed.recorder.holdHint" });
+        break;
+      case "pause":
+        void source.pause?.().catch(() => onError?.());
+        announcer?.announce({ key: "feed.recorder.paused" });
+        break;
+      case "resume":
+        void source.resume?.().catch(() => onError?.());
+        announcer?.announce({ key: "feed.recorder.resumed" });
         break;
     }
   }
 
   function dispatch(event: RecorderEvent): void {
-    const step = recorderStep(rec, event, { maxDuration });
+    const before = rec;
+    const step = recorderStep(before, event, { maxDuration });
     rec = step.state;
-    for (const effect of step.effects) run(effect);
+    for (const effect of step.effects) run(effect, before);
   }
 
-  function begin(kind: "press" | "tap"): boolean {
+  function begin(event: RecorderEvent & { type: "press" | "tap" }): boolean {
     if (disabled || rec.phase !== "idle") return false;
     if (permission !== "granted") {
       onNeedPermission?.();
       return false;
     }
-    dispatch({ type: kind });
+    clearTimeout(binTimer);
+    binning = false;
+    hint = undefined;
+    dispatch(event);
     return true;
   }
+
+  // Focus follows a recording started from the keyboard: to Send once it is
+  // locked, and back to the mic once it is over.
+  $effect(() => {
+    // Read first: `keyboard` is not reactive, these are.
+    const { phase } = rec;
+    const send = sendButton;
+    const mic = button;
+    if (!keyboard) return;
+    // Once per lock: a pause after it must not pull focus back to Send.
+    if (phase === "locked") {
+      if (send !== undefined && send !== null && focusedSend !== send) {
+        focusedSend = send;
+        send.focus();
+      }
+    }
+    else if (phase === "idle" && !binning) {
+      keyboard = false;
+      mic?.focus();
+    }
+  });
 
   $effect(() => {
     const target = button;
     // The button unmounts while the recording is locked, and then it is null.
     if (target === undefined || target === null) return;
     const down = (event: PointerEvent): void => {
-      if (event.button !== 0 || !begin("press")) return;
-      target.setPointerCapture(event.pointerId);
+      if (event.button !== 0) return;
+      if (!begin({ type: "press", touch: event.pointerType === "touch" || event.pointerType === "pen" })) return;
+      keyboard = false;
+      try {
+        target.setPointerCapture(event.pointerId);
+      } catch {
+        // A pointer the browser no longer tracks: the hold goes on uncaptured.
+      }
       origin = { x: event.clientX, y: event.clientY, rtl: getComputedStyle(target).direction === "rtl" };
     };
     const move = (event: PointerEvent): void => {
       if (origin === undefined) return;
       const dx = event.clientX - origin.x;
       dispatch({ type: "move", dx: origin.rtl ? -dx : dx, dy: event.clientY - origin.y });
+      // A slide that cancels or locks ends the hold here.
+      if (rec.phase !== "holding" && rec.phase !== "starting") origin = undefined;
     };
     const up = (): void => {
       if (origin === undefined) return;
@@ -171,7 +279,7 @@
     };
     // A click without a pointer (keyboard, switch, screen reader) is a tap.
     const click = (event: MouseEvent): void => {
-      if (event.detail === 0) begin("tap");
+      if (event.detail === 0 && begin({ type: "tap" })) keyboard = true;
     };
     const menu = (event: Event): void => event.preventDefault();
     target.addEventListener("pointerdown", down);
@@ -190,173 +298,36 @@
     };
   });
 
-  const cancelProgress = $derived(Math.min(1, Math.max(0, -rec.dx / CANCEL_DISTANCE)));
+  // Escape discards a recording, held or locked.
+  function keydown(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || rec.phase === "idle" || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    origin = undefined;
+    dispatch({ type: "cancel" });
+  }
 </script>
 
-<span class="recorder" data-phase={rec.phase} data-look={look.value}>
-  {#if rec.phase !== "locked"}
-    <span class="mic" data-held={rec.phase === "holding" || undefined}>
-      <Pressable
-        bind:element={button}
-        label={{ key: "feed.recorder.mic" }}
-        {disabled}
-        {disabledReason}
-        radius="pill"
-        pressed={rec.phase === "holding" || rec.phase === "starting"}
-      >
-        <span class="mic-face"><Icon name="feed.mic" size="md" /></span>
-      </Pressable>
-    </span>
-  {/if}
+<svelte:window onkeydown={keydown} />
 
-  {#if rec.phase !== "idle"}
-    <div class="panel" role="group" aria-label={messages.resolve({ key: "feed.recorder.panel" })} data-phase={rec.phase}>
-      <span class="dot" aria-hidden="true"></span>
-      <span class="timer" role="timer" aria-label={messages.resolve({ key: "feed.recorder.elapsed", params: { elapsed } })}>
-        <Text msg={{ key: "feed.recorder.timer", params: { elapsed } }} role="timerS" tone="inherit" numeric />
-      </span>
-      <span class="level" aria-hidden="true"><span class="fill" style:--level={level}></span></span>
-      {#if rec.phase === "locked"}
-        <Text msg={{ key: "feed.recorder.left", params: { left } }} role="caption" tone="secondary" numeric />
-        <IconButton icon="feed.trash" label={{ key: "feed.recorder.cancel" }} onPress={() => dispatch({ type: "cancel" })} />
-        <IconButton
-          icon="feed.send"
-          variant="filled"
-          size="lg"
-          label={{ key: "feed.recorder.send" }}
-          onPress={() => dispatch({ type: "send", elapsed })}
-        />
-      {:else}
-        <span class="hint" style:--cancel={cancelProgress}>
-          <span class="back"><Icon name="ui.chevronRight" size="sm" mirrorInRtl={false} /></span>
-          <Text msg={{ key: "feed.recorder.slideCancel" }} role="label" tone="inherit" />
-        </span>
-        <span class="lock"><Icon name="ui.lock" size="sm" /><Text msg={{ key: "feed.recorder.slideLock" }} role="caption" tone="inherit" /></span>
-      {/if}
-    </div>
-  {/if}
-</span>
-
-<style>
-  .recorder {
-    display: contents;
-  }
-
-  .mic {
-    display: inline-flex;
-    border-radius: var(--wp-radius-pill);
-    touch-action: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-    --wp-pressable-fg: var(--wp-sys-text-primary);
-  }
-
-  .mic :global(.pressable) {
-    touch-action: none;
-  }
-
-  .mic-face {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: var(--wp-size-target-min);
-    min-block-size: var(--wp-size-target-min);
-    border-radius: var(--wp-radius-pill);
-    color: var(--wp-sys-text-secondary);
-    transition:
-      transform var(--wp-motion-duration-fast) var(--wp-motion-easing-standard),
-      background-color var(--wp-motion-duration-fast);
-  }
-
-  /* Held: the mic swells into a red disc under the finger. */
-  .mic[data-held] .mic-face {
-    background: var(--wp-sys-status-danger-fg);
-    color: var(--wp-sys-surface-base);
-    transform: scale(1.3);
-  }
-
-  .panel {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: flex;
-    gap: var(--wp-space-300);
-    align-items: center;
-    box-sizing: border-box;
-    padding-inline: var(--wp-space-300);
-    background: var(--wp-sys-surface-base);
-    color: var(--wp-sys-text-primary);
-    pointer-events: none;
-  }
-
-  .panel :global(button) {
-    pointer-events: auto;
-  }
-
-  .panel[data-phase="holding"],
-  .panel[data-phase="starting"] {
-    inset-inline-end: calc(var(--wp-size-target-min) + var(--wp-space-200));
-  }
-
-  .dot {
-    flex: none;
-    inline-size: var(--wp-space-300);
-    block-size: var(--wp-space-300);
-    border-radius: var(--wp-radius-pill);
-    background: var(--wp-sys-status-danger-fg);
-  }
-
-  .level {
-    flex: 1;
-    min-inline-size: 0;
-    block-size: var(--wp-space-100);
-    overflow: hidden;
-    border-radius: var(--wp-radius-pill);
-    background: var(--wp-sys-surface-sunken);
-  }
-
-  .fill {
-    display: block;
-    block-size: 100%;
-    inline-size: calc(var(--level) * 100%);
-    border-radius: inherit;
-    background: var(--wp-accent);
-  }
-
-  .hint {
-    display: inline-flex;
-    gap: var(--wp-space-050);
-    align-items: center;
-    color: var(--wp-sys-text-secondary);
-    opacity: calc(1 - var(--cancel) * 0.6);
-  }
-
-  .back {
-    display: inline-flex;
-    transform: scaleX(-1);
-  }
-
-  .back:dir(rtl) {
-    transform: none;
-  }
-
-  .lock {
-    position: absolute;
-    inset-block-end: 100%;
-    inset-inline-end: 0;
-    display: inline-flex;
-    gap: var(--wp-space-050);
-    align-items: center;
-    padding: var(--wp-space-100) var(--wp-space-200);
-    border-radius: var(--wp-radius-pill);
-    background: var(--wp-sys-surface-raised);
-    color: var(--wp-sys-text-secondary);
-    box-shadow: var(--wp-elevation-1-shadow);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .fill {
-      transition: inline-size var(--wp-motion-duration-fast) var(--wp-motion-easing-standard);
-    }
-  }
-</style>
+<RecorderView
+  phase={rec.phase}
+  cancel={slid.cancel}
+  lock={slid.lock}
+  {elapsed}
+  {left}
+  {level}
+  {bars}
+  {binning}
+  {hint}
+  paused={rec.paused}
+  canPause={source.pause !== undefined && source.resume !== undefined}
+  {disabled}
+  {disabledReason}
+  bind:button
+  bind:sendButton
+  onDiscard={() => dispatch({ type: "cancel" })}
+  onSend={() => dispatch({ type: "send", elapsed })}
+  onPause={() => dispatch({ type: "pause" })}
+  onResume={() => dispatch({ type: "resume" })}
+/>
