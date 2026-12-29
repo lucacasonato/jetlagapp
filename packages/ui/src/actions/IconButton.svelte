@@ -5,7 +5,10 @@
   popup layer, so no container clips it, and it never shows for a touch. With
   `selected` it is a toggle button. Variants:
   standard (no container), filled, tonal and outlined. The target is 48 px
-  (56 for `lg`) in every variant.
+  (56 for `lg`) in every variant. `sm` is for inside another control, such as
+  the remove button of a chip: the drawn circle is 24 px, so its hover and
+  press highlight fit inside the control, and the hit area is still 48 px
+  (it reaches outside the circle).
 
   A toggle is clearly different on, off and hovered: off is quiet (plain icon,
   or a neutral container for `filled`), on is the solid accent container with
@@ -25,7 +28,7 @@
     label: TextContent;
     onPress: () => void;
     variant?: "standard" | "filled" | "tonal" | "outlined";
-    size?: "md" | "lg";
+    size?: "sm" | "md" | "lg";
     /** Makes it a toggle. `true` is on. */
     selected?: boolean | undefined;
     disabled?: boolean;
@@ -65,6 +68,7 @@
         bind:element
         {label}
         radius="inherit"
+        hitSlop={size === "sm" ? "outset" : "auto"}
         morph
         {disabled}
         {disabledReason}
@@ -73,7 +77,7 @@
         {onPress}
       >
         <span class="box">
-          <Icon name={icon} size={size === "lg" ? "lg" : "md"} />
+          <Icon name={icon} size={size === "lg" ? "lg" : size === "sm" ? "sm" : "md"} />
         </span>
       </Pressable>
     {/snippet}
@@ -109,6 +113,11 @@
     box-sizing: border-box;
     min-inline-size: var(--wp-size-target-min);
     min-block-size: var(--wp-size-target-min);
+  }
+
+  .wp-icon-button[data-size="sm"] .box {
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
   }
 
   .wp-icon-button[data-size="lg"] .box {

@@ -26,6 +26,15 @@
     type StateLayerOptions,
     type StateLayerView,
   } from "./state-layer.ts";
+
+  interface StateLayerProps extends StateLayerOptions {
+    /**
+     * A selector for the ancestor that gets the pointer, key and focus events,
+     * when the layer is drawn on a part of that control (the pill behind a nav
+     * bar icon). Default: the layer's parent.
+     */
+    listen?: string | undefined;
+  }
   import type { RippleGeometry } from "./ripple.ts";
 
   const {
@@ -38,7 +47,9 @@
     ios,
     focus,
     keys,
-  }: StateLayerOptions = $props();
+    exclude,
+    listen,
+  }: StateLayerProps = $props();
 
   interface Ripple extends RippleGeometry {
     readonly id: number;
@@ -61,6 +72,7 @@
     ios,
     focus,
     keys,
+    exclude,
   });
 
   let controller: StateLayerController | undefined;
@@ -103,6 +115,7 @@
         },
       },
       untrack(() => options),
+      (listen === undefined ? null : host.closest<HTMLElement>(listen)) ?? host,
     );
     controller = created;
     return () => {

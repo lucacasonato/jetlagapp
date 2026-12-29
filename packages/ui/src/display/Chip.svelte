@@ -13,6 +13,11 @@
 
   The chip looks 32 px high but its hit area is 48 px (Pressable's
   `hitSlop="outset"`). Hover, press and the ripple fill the drawn chip.
+
+  An input chip that can be pressed and removed is one surface: the chip owns
+  the hover, press and focus ring, and the remove button (a small icon button
+  with a 24 px round highlight and a 48 px hit area) sits inside it with its
+  own highlight on top, so the two shapes never overflow or leave a seam.
 -->
 <script lang="ts">
   import type { IconName } from "@jetlag/tokens";
@@ -20,6 +25,7 @@
   import { getThemeContext } from "../context/theme.ts";
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
+  import StateLayer from "../foundations/StateLayer.svelte";
   import Text from "../foundations/Text.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import type { TextContent } from "../msg.ts";
@@ -56,6 +62,10 @@
   // Android and web filter chips keep a slot for the check, so the chip does
   // not grow when it is selected. iOS shows the selection by its fill alone.
   const slot = $derived(variant === "filter" && theme.look !== "ios");
+  // Pressable and removable: the chip is the one surface for the state layer.
+  const split = $derived(
+    variant === "input" && onPress !== undefined && onRemove !== undefined,
+  );
 </script>
 
 {#snippet face()}
@@ -80,11 +90,16 @@
   data-plain={icon === undefined || undefined}
   data-look={theme.look}
   data-disabled={disabled || undefined}
+  data-split={split || undefined}
 >
+  {#if split}
+    <StateLayer look={theme.look} inert={disabled} exclude=".remove" />
+  {/if}
   {#if interactive}
     <Pressable
       {onPress}
       {disabled}
+      layer={!split}
       hitSlop="outset"
       pressed={variant === "filter" ? selected : undefined}
     >
@@ -95,7 +110,7 @@
   {/if}
   {#if variant === "input" && onRemove !== undefined}
     <span class="remove">
-      <IconButton icon="ui.close" label={removeLabel} onPress={onRemove} />
+      <IconButton icon="ui.close" size="sm" label={removeLabel} onPress={onRemove} />
     </span>
   {/if}
 </span>
@@ -105,6 +120,7 @@
      and assist chips. Selected: the accent container, no outline. */
   .chip {
     --chip-height: 2rem;
+    position: relative;
     display: inline-flex;
     align-items: center;
     max-inline-size: 100%;
@@ -204,10 +220,32 @@
     padding-inline-end: var(--wp-space-100);
   }
 
-  /* The button has a 48 px target; the chip keeps its height around it. */
+  /* The remove button is drawn 24 px, centred in the chip's height, so its
+     round highlight sits inside the chip. Its hit area is still 48 px. */
   .remove {
     display: inline-flex;
-    margin-block: min(0px, calc((var(--chip-height) - var(--wp-size-target-min)) / 2));
-    margin-inline: calc(var(--wp-space-100) * -1) calc(var(--wp-space-100) * -1);
+    align-items: center;
+    margin-inline: calc(var(--wp-space-100) * -1) var(--wp-space-100);
+  }
+
+  /* A split chip rings as one shape: the ring follows the chip's corners, not
+     the main button's box, which ends where the remove button begins. */
+  .chip[data-split] > :global(.pressable:focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .chip[data-split]:has(> :global(.pressable:focus-visible)) {
+    outline: 3px solid var(--wp-sys-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .chip[data-split]:has(> :global(.pressable:focus-visible))::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 2px var(--wp-sys-focus-halo);
+    pointer-events: none;
   }
 </style>

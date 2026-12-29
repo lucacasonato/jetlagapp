@@ -52,6 +52,11 @@
     morph?: boolean;
     /** iOS press: `dim` for controls, `highlight` for rows. */
     iosPress?: "dim" | "highlight";
+    /**
+     * Off when the parent draws the feedback for a larger surface that this
+     * button is only the main part of (`SplitRow`). Default on.
+     */
+    layer?: boolean;
     /** Description element ids for assistive technology. */
     describedby?: string | undefined;
     /** Keyboard shortcuts that do the same (`aria-keyshortcuts`). */
@@ -72,6 +77,7 @@
     radius = "inherit",
     morph = false,
     iosPress = "dim",
+    layer = true,
     describedby,
     keyshortcuts,
     element = $bindable(),
@@ -123,14 +129,16 @@
   aria-keyshortcuts={keyshortcuts}
   onclick={press}
 >
-  <StateLayer
-    look={look.value}
-    {inert}
-    selected={pressed === true}
-    {morph}
-    {shape}
-    ios={iosPress}
-  />
+  {#if layer}
+    <StateLayer
+      look={look.value}
+      {inert}
+      selected={pressed === true}
+      {morph}
+      {shape}
+      ios={iosPress}
+    />
+  {/if}
   {@render children()}
   {#if busy}
     <VisuallyHidden>{messages.ui.loading}</VisuallyHidden>

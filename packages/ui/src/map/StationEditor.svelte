@@ -296,7 +296,7 @@
       <ul class="stations" aria-label={messages.resolve({ key: "maps.editor.station.listLabel" })}>
         {#each matches.slice(0, LIMIT) as s (s.id)}
           <li class="station" data-station={s.id} data-state={s.state}>
-            <Pressable radius="md" iosPress="highlight" onPress={() => onSelect?.(s.id)}>
+            <Pressable radius="none" iosPress="highlight" onPress={() => onSelect?.(s.id)}>
               <span class="station-face">
                 <span class="mark"><MapSymbol symbol={{ kind: "station", state: s.state === "excluded" ? "eliminated" : "default" }} /></span>
                 <span class="station-text">

@@ -56,8 +56,9 @@ the ripple never dim the label.
 ## IconButton
 
 Props: `icon`, `label` (required, the accessible name), `onPress`, `variant`
-(standard, filled, tonal, outlined), `size` (md 48, lg 56), `selected` (toggle,
-`aria-pressed`), `disabled`, `disabledReason`, `loading`.
+(standard, filled, tonal, outlined), `size` (md 48, lg 56, sm 24 drawn with a 48
+hit area, for inside another control: a chip's remove button), `selected`
+(toggle, `aria-pressed`), `disabled`, `disabledReason`, `loading`.
 
 A toggle is clearly different on, off and hovered, in every variant: on is the
 solid accent container with the on-colour icon, off is quiet (a plain secondary

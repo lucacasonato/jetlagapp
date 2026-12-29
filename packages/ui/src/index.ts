@@ -64,6 +64,7 @@ export { default as SafeArea } from "./foundations/SafeArea.svelte";
 export { default as Surface } from "./foundations/Surface.svelte";
 export { default as Pressable } from "./foundations/Pressable.svelte";
 export { default as StateLayer } from "./foundations/StateLayer.svelte";
+export { default as SplitRow } from "./foundations/SplitRow.svelte";
 export {
   createStateLayer,
   type RippleHandle,

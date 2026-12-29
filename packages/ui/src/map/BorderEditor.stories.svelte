@@ -3,6 +3,7 @@
   import BorderEditor from "./BorderEditor.svelte";
   import EditorPanelFrame from "./EditorPanelFrame.svelte";
   import EditorPanelRow from "./EditorPanelRow.svelte";
+  import ForcedStates from "../harness/ForcedStates.svelte";
   import { storyBoundaries, storyParts } from "../storydata-editor.ts";
 
   const { Story } = defineMeta({
@@ -100,5 +101,30 @@
         {/snippet}
       </EditorPanelFrame>
     </EditorPanelRow>
+  {/snippet}
+</Story>
+
+<!--
+  The parts list with the state forced: the first part hovered (one fill to the
+  row's corners, under the "..." button), the second with the pointer on its "..."
+  button (the row stays hovered, the button's round highlight is inside it), the
+  third pressed.
+-->
+<Story name="Part states">
+  {#snippet template()}
+    <EditorPanelFrame>
+      {#snippet content(map)}
+        <ForcedStates
+          forced={[
+            { target: ".wp-split-row", state: "hover", index: 0 },
+            { target: ".wp-split-row", state: "hover", index: 1 },
+            { target: ".actions .pressable", state: "hover", index: 1 },
+            { target: ".wp-split-row", state: "press", index: 2 },
+          ]}
+        >
+          <BorderEditor parts={storyParts(map)} />
+        </ForcedStates>
+      {/snippet}
+    </EditorPanelFrame>
   {/snippet}
 </Story>

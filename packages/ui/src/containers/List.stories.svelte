@@ -3,6 +3,7 @@
   import { displayMessages } from "@jetlag/fixtures/messages";
   import Avatar from "../display/Avatar.svelte";
   import Tag from "../display/Tag.svelte";
+  import ForcedStates from "../harness/ForcedStates.svelte";
   import { storyPeople } from "../storydata.ts";
   import List from "./List.svelte";
   import ListItem from "./ListItem.svelte";
@@ -59,5 +60,43 @@
         <ListItem title={displayMessages.row.title} />
       </ListSection>
     </List>
+  {/snippet}
+</Story>
+
+<!--
+  A pressable row with a trailing "More" button, in every state, forced. The row
+  is one surface: hover and press (the iOS highlight, the Android ripple) fill
+  it to the edges. The touch looks swipe and keep the button for the keyboard,
+  so it shows when it has focus. Rows: rest, hover, pointer on the button,
+  pressed, keyboard focus.
+-->
+<Story name="Row with actions">
+  {#snippet template()}
+    <ForcedStates
+      forced={[
+        { target: ".wp-split-row", state: "hover", index: 1 },
+        { target: ".wp-split-row", state: "hover", index: 2 },
+        { target: ".actions .pressable", state: "hover", index: 2 },
+        { target: ".wp-split-row", state: "press", index: 3 },
+      ]}
+      focus=".wp-split-row > .pressable"
+      focusIndex={4}
+    >
+      <List inset>
+        <ListSection inset header={displayMessages.list.header}>
+          {#each [0, 1, 2, 3, 4] as n (n)}
+            <ListItem
+              title={displayMessages.row.title}
+              subtitle={displayMessages.row.subtitle}
+              onPress={() => {}}
+              actions={[
+                { label: displayMessages.action.rename },
+                { label: displayMessages.action.delete, variant: "destructive" },
+              ]}
+            />
+          {/each}
+        </ListSection>
+      </List>
+    </ForcedStates>
   {/snippet}
 </Story>

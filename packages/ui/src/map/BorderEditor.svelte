@@ -27,7 +27,7 @@
   import Spinner from "../display/Spinner.svelte";
   import Banner from "../feedback/Banner.svelte";
   import Icon from "../foundations/Icon.svelte";
-  import Pressable from "../foundations/Pressable.svelte";
+  import SplitRow from "../foundations/SplitRow.svelte";
   import Text from "../foundations/Text.svelte";
   import SearchField from "../inputs/SearchField.svelte";
   import Menu from "../overlays/Menu.svelte";
@@ -292,10 +292,8 @@
         {#each parts as p (p.id)}
           {const selected = $derived(p.id === selectedPart)}
           <li class="part" data-part={p.id} data-mode={p.mode} data-selected={selected || undefined}>
-            <Pressable
+            <SplitRow
               pressed={selected}
-              radius="md"
-              iosPress="highlight"
               onPress={() => onSelectPart?.(selected ? undefined : p.id)}
             >
               <span class="part-face">
@@ -309,17 +307,17 @@
                   />
                 </span>
               </span>
-            </Pressable>
-            <span class="part-actions">
-              <IconButton
-                icon="ui.more"
-                label={{ key: "maps.editor.border.partActions", params: { name: messages.resolve(partName(p)) } }}
-                onPress={(): void => {
-                  menuFor = p.id;
-                }}
-                bind:element={menuAnchors[p.id]}
-              />
-            </span>
+              {#snippet actions()}
+                <IconButton
+                  icon="ui.more"
+                  label={{ key: "maps.editor.border.partActions", params: { name: messages.resolve(partName(p)) } }}
+                  onPress={(): void => {
+                    menuFor = p.id;
+                  }}
+                  bind:element={menuAnchors[p.id]}
+                />
+              {/snippet}
+            </SplitRow>
           </li>
         {/each}
       </ul>
@@ -361,29 +359,30 @@
           {#each part.ring as at, i (i)}
             {const selected = $derived(i === selectedVertex)}
             <li class="corner" data-corner={i} data-selected={selected || undefined}>
-              <Pressable
+              <SplitRow
                 pressed={selected}
                 radius="sm"
-                iosPress="highlight"
                 onPress={() => onSelectVertex?.(selected ? undefined : i)}
               >
                 <span class="corner-face">
                   <Text msg={{ key: "maps.editor.border.corner", params: { index: i + 1 } }} role="label" />
                   <Text msg={where(at)} role="footnote" tone="secondary" numeric />
                 </span>
-              </Pressable>
-              <IconButton
-                icon="ui.add"
-                label={{ key: "maps.editor.border.insertAfter", params: { index: i + 1 } }}
-                onPress={() => onInsertVertex?.(part.id, i)}
-              />
-              <IconButton
-                icon="ui.close"
-                label={{ key: "maps.editor.border.removeCorner", params: { index: i + 1 } }}
-                disabled={part.ring.length <= MIN_RING_POINTS}
-                disabledReason={{ key: "maps.editor.border.cornerMinimum" }}
-                onPress={() => onRemoveVertex?.(part.id, i)}
-              />
+                {#snippet actions()}
+                  <IconButton
+                    icon="ui.add"
+                    label={{ key: "maps.editor.border.insertAfter", params: { index: i + 1 } }}
+                    onPress={() => onInsertVertex?.(part.id, i)}
+                  />
+                  <IconButton
+                    icon="ui.close"
+                    label={{ key: "maps.editor.border.removeCorner", params: { index: i + 1 } }}
+                    disabled={part.ring.length <= MIN_RING_POINTS}
+                    disabledReason={{ key: "maps.editor.border.cornerMinimum" }}
+                    onPress={() => onRemoveVertex?.(part.id, i)}
+                  />
+                {/snippet}
+              </SplitRow>
             </li>
           {/each}
         </ol>
@@ -476,36 +475,24 @@
     min-inline-size: 0;
   }
 
-  .result-actions,
-  .part-actions {
+  .result-actions {
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--wp-space-100);
   }
 
+  /* The row is one surface (`SplitRow`): its fill, its hover and the selected
+     edge are the row's, under the menu button. The edge marks the selected
+     part and corner, not a tint on half of it. */
   .part {
-    display: flex;
-    align-items: center;
-    gap: var(--wp-space-100);
-    border-radius: var(--wp-radius-md);
-    background: var(--wp-sys-surface-sunken);
+    --wp-row-bg: var(--wp-sys-surface-sunken);
+    --wp-row-edge: var(--wp-map-editor-selected);
   }
 
-  /* The row's edge marks the selected part and corner, not a tint on half of it. */
-  .part > :global(.pressable),
-  .corner > :global(.pressable) {
+  .part,
+  .corner {
     --wp-state-selected: 0;
-  }
-
-  .part > :global(.pressable) {
-    flex: 1 1 auto;
-    min-inline-size: 0;
-    justify-content: flex-start;
-  }
-
-  .part[data-selected] {
-    box-shadow: inset 0 0 0 2px var(--wp-map-editor-selected);
   }
 
   .part-face {
@@ -531,17 +518,6 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-  }
-
-  .corner {
-    display: flex;
-    align-items: center;
-    gap: var(--wp-space-050);
-  }
-
-  .corner > :global(.pressable) {
-    flex: 1 1 auto;
-    justify-content: flex-start;
   }
 
   .corner-face {
