@@ -1,5 +1,6 @@
 import type { IconName } from "@jetlag/tokens";
 import type { TextContent } from "../msg.ts";
+import type { MenuItem } from "../overlays/menu.ts";
 
 // Navigation content is data, not markup (04 §3.5 rule 1): tab items, titles
 // and bar actions are props, so the iOS tab model can be sent to the native
@@ -15,12 +16,20 @@ export interface NavItem {
   readonly badge?: NavBadge | undefined;
 }
 
-/** An action in a bar: an icon with the name it has for assistive technology. */
+/** One choice of a bar action's menu. */
+export type BarMenuItem = MenuItem & { readonly onPress: () => void };
+
+/**
+ * An action in a bar: an icon with the name it has for assistive technology.
+ * With `menu`, pressing it opens those choices (an add button with two things
+ * to add) and `onPress` is not called.
+ */
 export interface BarAction {
   readonly id: string;
   readonly icon: IconName;
   readonly label: TextContent;
   readonly onPress: () => void;
+  readonly menu?: readonly BarMenuItem[] | undefined;
 }
 
 /**

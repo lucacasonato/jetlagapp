@@ -111,6 +111,13 @@ test.describe("pictures", () => {
       );
       await shoot(page, look, "01-games");
 
+      await open(page, "/maps", "maps-home");
+      await expect(page.getByTestId("maps-home")).toHaveAttribute(
+        "data-state",
+        "ready",
+      );
+      await shoot(page, look, "09-maps");
+
       await open(page, "/profile", "profile-home");
       await shoot(page, look, "02-profile");
       await open(page, "/profile/account", "profile-account");

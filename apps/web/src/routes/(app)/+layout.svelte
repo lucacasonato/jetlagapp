@@ -5,7 +5,13 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { AppShell, BackHandler, type NavItem, StackHost } from "@jetlag/ui";
+  import {
+    AppShell,
+    BackHandler,
+    getFullScreenOverlays,
+    type NavItem,
+    StackHost,
+  } from "@jetlag/ui";
   import type { Snippet } from "svelte";
   import Boundary from "#lib/Boundary.svelte";
   import NativeTabs from "#lib/NativeTabs.svelte";
@@ -20,6 +26,17 @@
   const { children }: Props = $props();
 
   const { app } = getAppContext();
+
+  // A flow that takes the bottom bar's room (creating a room): no bar sits
+  // below the stack, so its screens pad for the home indicator themselves.
+  const fullScreen = getFullScreenOverlays();
+  // svelte-ignore state_referenced_locally
+  let reclaimed = $state(fullScreen?.reclaimsBar ?? false);
+  $effect(() => {
+    if (fullScreen === undefined) return;
+    reclaimed = fullScreen.reclaimsBar;
+    return fullScreen.onActiveChange(() => (reclaimed = fullScreen.reclaimsBar));
+  });
 
   const nav: NavItem[] = APP_TABS.map((tab) => ({
     id: tab.id,
@@ -54,7 +71,7 @@
 </script>
 
 {#snippet content()}
-  <StackHost>
+  <StackHost safeBottom={reclaimed}>
     <Boundary>
       {@render children()}
     </Boundary>

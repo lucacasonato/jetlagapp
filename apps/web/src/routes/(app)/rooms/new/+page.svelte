@@ -15,7 +15,8 @@
   import RoomCreate from "../../../../views/room-create/RoomCreate.svelte";
 
   const { app } = getAppContext();
-  // Creating a room is a flow: the tab bar steps aside while it is open.
+  // Creating a room is a flow: the tab bar steps aside while it is open, and
+  // the screen takes its room, so the actions reach the bottom of the window.
   const fullScreen = getFullScreenOverlays();
 
   // The map named in the address ("Create room with this map") is read once.
@@ -32,7 +33,7 @@
   let host = $state<HTMLElement>();
 
   onMount(() => {
-    const release = fullScreen?.register();
+    const release = fullScreen?.register({ reclaimBar: true });
     const stop = controller.subscribe(() => {
       model = controller.model;
     });

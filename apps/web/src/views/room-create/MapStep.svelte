@@ -9,7 +9,7 @@
     Checkbox,
     RadioGroup,
     SegmentedControl,
-    Spinner,
+    Skeleton,
     Stack,
     Text,
     TextField,
@@ -40,7 +40,12 @@
   />
 
   {#if model.loading}
-    <Spinner label={ref("common.state.loading")} />
+    <!-- Rows where the list will be, as the other lists wait. -->
+    <div class="loading" data-testid="map-list-loading">
+      <Skeleton shape="card" label={ref("common.state.loading")} />
+      <Skeleton shape="card" />
+      <Skeleton shape="card" />
+    </div>
   {:else if model.loadError !== undefined}
     <Banner tone="danger" title={model.loadError} />
   {:else if model.empty !== undefined}
@@ -85,3 +90,11 @@
     onInput={actions.onName}
   />
 </Stack>
+
+<style>
+  .loading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
+  }
+</style>

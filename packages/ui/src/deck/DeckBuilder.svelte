@@ -6,7 +6,8 @@
   through `actions`.
 
   Narrow: one column. The mix and the controls come first, the list follows,
-  and Done is a foot at the end, which stays at the bottom with `stickyFoot`. Wide (the builder is 48 rem or
+  and Done is a foot at the end, which is the screen's pinned foot with
+  `stickyFoot` (`PinnedFoot`, outside what scrolls). Wide (the builder is 48 rem or
   more wide): the list is on the start side and the mix, presets, filters and
   Done are a panel that stays in view on the end side.
 -->
@@ -19,6 +20,7 @@
   import Text from "../foundations/Text.svelte";
   import SegmentedControl from "../inputs/SegmentedControl.svelte";
   import type { DeckBuilderActions, DeckBuilderModel } from "./deck.ts";
+  import PinnedFoot from "../nav/PinnedFoot.svelte";
   import DeckCardRow from "./DeckCardRow.svelte";
   import DeckRatioBar from "./DeckRatioBar.svelte";
 
@@ -26,9 +28,9 @@
     model: DeckBuilderModel;
     actions: DeckBuilderActions;
     /**
-     * Narrow: Done stays at the bottom of the screen while the list scrolls
-     * under it. For a page that scrolls in a box of its own, which is what it
-     * sticks to. Otherwise Done follows the list.
+     * Narrow: Done is the pinned foot of the screen (`PinnedFoot`), so it
+     * stays at the bottom while the list scrolls above it. For a builder in a
+     * `StackScreen`. Otherwise Done follows the list.
      */
     stickyFoot?: boolean;
   }
@@ -41,6 +43,10 @@
   const anyFilter = $derived(model.filters.some((filter) => filter.active));
   const description = $derived(model.presets.find((preset) => preset.id === model.preset)?.description);
 </script>
+
+{#snippet done()}
+  <Button label={{ key: "rooms.deck.done" }} size="lg" fullWidth onPress={actions.onDone} />
+{/snippet}
 
 <div class="root">
 <section class="builder" aria-labelledby={titleId} data-testid="deck-builder">
@@ -114,9 +120,11 @@
         </div>
       {/if}
     </div>
-    <footer class="foot" data-sticky={stickyFoot || undefined}>
-      <Button label={{ key: "rooms.deck.done" }} size="lg" fullWidth onPress={actions.onDone} />
-    </footer>
+    {#if stickyFoot}
+      <PinnedFoot column="medium">{@render done()}</PinnedFoot>
+    {:else}
+      <footer class="foot">{@render done()}</footer>
+    {/if}
   </div>
 
   <div class="list">
@@ -185,15 +193,6 @@
   .foot {
     order: 2;
     padding-block: var(--wp-space-200);
-  }
-
-  .foot[data-sticky] {
-    position: sticky;
-    /* Above the switches, which are drawn in a layer of their own. */
-    z-index: 1;
-    inset-block-end: 0;
-    background: var(--wp-sys-surface-base);
-    border-block-start: 1px solid var(--wp-sys-border-subtle);
   }
 
   .block {
@@ -286,8 +285,7 @@
       background: var(--wp-sys-surface-raised);
     }
 
-    .foot,
-    .foot[data-sticky] {
+    .foot {
       position: static;
       margin: 0;
       padding: 0;

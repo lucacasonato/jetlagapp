@@ -9,9 +9,8 @@
   short shake), `lockedOut` (the server's cooldown or lockout, as a Countdown
   that needs a ClockProvider; without a `challenge`, since a block can start
   before one was issued) and `success` (the "Unlocked" banner). With `pinned`
-  the component fills the height it is given and keeps the buttons at the foot
-  of it, over the content that scrolls (a phone screen). The parent sets
-  `--wp-unlock-gutter` to its own side padding so the foot reaches the edges. The
+  the buttons are the screen's pinned foot (`PinnedFoot`): the content scrolls
+  above them, and they are not part of what scrolls (a phone screen). The
   instructions are plain text, there is no time limit on typing, and the
   outcome is announced. The component and the rule are named by the catalog
   (`unlock.component.*`, `unlock.lineRule.*`).
@@ -22,6 +21,7 @@
   import Tag from "../display/Tag.svelte";
   import VisuallyHidden from "../a11y/VisuallyHidden.svelte";
   import Banner from "../feedback/Banner.svelte";
+  import PinnedFoot from "../nav/PinnedFoot.svelte";
   import Heading from "../foundations/Heading.svelte";
   import Text from "../foundations/Text.svelte";
   import TextField from "../inputs/TextField.svelte";
@@ -51,8 +51,10 @@
     onNewQuestion?: (() => void) | undefined;
     /** "Get a different question" is waiting for the server. */
     swapping?: boolean;
-    /** Keep the buttons at the foot of the screen. */
+    /** Keep the buttons at the foot of the screen, outside what scrolls. */
     pinned?: boolean;
+    /** With `pinned`: the width of the screen's column, which the buttons keep to. */
+    column?: "narrow" | "medium" | undefined;
     /** The way out of a lockout ("Unlock later"). Without it there is none. */
     onLeave?: (() => void) | undefined;
     /** The typed word. Bind it to keep it when the page is drawn again. */
@@ -70,6 +72,7 @@
     onNewQuestion,
     swapping = false,
     pinned = false,
+    column,
     onLeave,
     answer = $bindable(""),
   }: Props = $props();
@@ -128,9 +131,9 @@
         <Countdown kind="cooldown" basis="wall" calm compact showLabel label={{ key: "unlock.challenge.cooldown" }} deadline={blockedUntil} size="xl" />
       {/if}
       {#if onLeave !== undefined}
-        <div class="foot" data-pinned={pinned || undefined}>
+        <PinnedFoot {pinned} {column}>
           <Button label={{ key: "unlock.challenge.leave" }} variant="primary" size="lg" fullWidth onPress={onLeave} />
-        </div>
+        </PinnedFoot>
       {/if}
     </div>
   {:else}
@@ -189,7 +192,7 @@
         {#if attemptsLeft !== undefined}
           <Text msg={{ key: "unlock.challenge.attempts", params: { count: attemptsLeft } }} role="caption" tone="secondary" as="p" />
         {/if}
-        <div class="foot" data-pinned={pinned || undefined}>
+        <PinnedFoot {pinned} {column}>
           <span class="actions">
             <Button
               label={{ key: "unlock.answer.submit" }}
@@ -214,7 +217,7 @@
               />
             {/if}
           </span>
-        </div>
+        </PinnedFoot>
       </form>
     </div>
   {/if}
@@ -287,23 +290,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--wp-space-200);
-  }
-
-  .foot {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wp-space-200);
-  }
-
-  /* Over the scrolling page, at the bottom of the screen. */
-  .foot[data-pinned] {
-    position: sticky;
-    inset-block-end: 0;
-    margin-block-start: auto;
-    margin-inline: calc(-1 * var(--wp-unlock-gutter, 0px));
-    padding: var(--wp-space-200) var(--wp-unlock-gutter, 0px);
-    background: var(--wp-sys-surface-base);
-    border-block-start: 1px solid var(--wp-sys-border-subtle);
   }
 
   .form[data-shake] {

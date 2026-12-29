@@ -31,6 +31,7 @@ type Listener = () => void;
 export class FullScreenOverlays {
   #open = 0;
   #modal = 0;
+  #reclaim = 0;
   readonly #listeners = new Set<Listener>();
   readonly #barListeners = new Set<Listener>();
   readonly #dismissers = new Set<Listener>();
@@ -46,16 +47,27 @@ export class FullScreenOverlays {
   }
 
   /**
-   * Counts one overlay as open. Returns the function that takes it back,
-   * which counts once however often it is called.
+   * True while an open one is a page of its own (a flow such as creating a
+   * room) rather than a layer over the app: the web bottom bar then gives up
+   * its room too, and the page reaches the bottom of the window.
    */
-  register(): () => void {
+  get reclaimsBar(): boolean {
+    return this.#reclaim > 0;
+  }
+
+  /**
+   * Counts one overlay as open. Returns the function that takes it back,
+   * which counts once however often it is called. With `reclaimBar`, the
+   * overlay is a page: the bar leaves its room as well as its picture.
+   */
+  register(options: { readonly reclaimBar?: boolean } = {}): () => void {
     let released = false;
-    this.#set(this.#open + 1);
+    const reclaim = options.reclaimBar === true ? 1 : 0;
+    this.#set(this.#open + 1, this.#reclaim + reclaim);
     return () => {
       if (released) return;
       released = true;
-      this.#set(this.#open - 1);
+      this.#set(this.#open - 1, this.#reclaim - reclaim);
     };
   }
 
@@ -115,11 +127,13 @@ export class FullScreenOverlays {
     return () => this.#dismissers.delete(dismiss);
   }
 
-  #set(next: number): void {
+  #set(next: number, reclaim: number = this.#reclaim): void {
     const was = this.#open > 0;
     const barWas = this.bottomBarHidden;
+    const reclaimed = this.#reclaim > 0;
     this.#open = next;
-    if (was !== next > 0) {
+    this.#reclaim = reclaim;
+    if (was !== next > 0 || reclaimed !== reclaim > 0) {
       for (const listener of [...this.#listeners]) listener();
     }
     this.#barChanged(barWas);

@@ -94,6 +94,16 @@ history: show the ghost below).
   elsewhere `watchKeyboardInset()` (`keyboard.ts`, started by the app root)
   measures it from the visual viewport. It also scrolls a focused field the
   keyboard covers into view.
+- **Pinned actions (`PinnedFoot`):** a screen's body is the one thing that
+  scrolls. Actions that stay at the bottom go in a `PinnedFoot` anywhere in the
+  screen's markup: it hands them to the `StackScreen`, which draws them under
+  the body (a sibling, not a sticky child), padded for the keyboard and, with
+  `safeBottom`, the home indicator. A focused field scrolls into view above
+  them. Without a screen around, or with `pinned={false}`, they stay in the
+  content. Never use `position: sticky` for a screen's bottom actions.
+- A flow that is a page of its own registers its full-screen overlay with
+  `reclaimBar`: the web bottom bar then gives up its room as well, and the stack
+  pads for the bottom inset itself.
 - No `onBack` means a root screen: no back button, no gesture, no back handler.
 - Back always goes through `handleBack()`. With `confirm` it asks first and
   calls `onBack` only on "leave".

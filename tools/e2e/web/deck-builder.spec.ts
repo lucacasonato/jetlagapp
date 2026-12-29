@@ -50,7 +50,12 @@ const FULL: MapSeed = {
 
 const next = (page: Page) => page.getByRole("button", { name: "Next" });
 const back = (page: Page) =>
-  page.getByTestId("room-create").getByRole("button", { name: "Back" });
+  // The step's own Back, not the top bar's: it is in the screen's pinned foot
+  // on a phone, outside the page's test id.
+  page.locator("[data-stack-foot], [data-testid=room-create]").getByRole(
+    "button",
+    { name: "Back" },
+  );
 const done = (page: Page) => page.getByRole("button", { name: "Done" });
 const create = (page: Page) =>
   page.getByRole("button", { name: "Create room" });

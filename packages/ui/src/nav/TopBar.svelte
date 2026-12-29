@@ -22,6 +22,7 @@
   import Icon from "../foundations/Icon.svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import Text from "../foundations/Text.svelte";
+  import Menu from "../overlays/Menu.svelte";
   import type { TextContent } from "../msg.ts";
   import type { BarAction } from "./types.ts";
 
@@ -64,6 +65,12 @@
       : { key: "a11y.nav.backTo", params: { title: messages.resolve(backTitle) } },
   );
   const ios = $derived(theme.look === "ios");
+
+  // An action with a menu opens it under its button.
+  let menuOf = $state<string>();
+  let menuOpen = $state(false);
+  const anchors: Record<string, HTMLButtonElement | undefined> = $state({});
+  const menuAction = $derived(trailing.find((action) => action.id === menuOf));
 </script>
 
 <header
@@ -110,7 +117,19 @@
 
     <div class="trail">
       {#each trailing as action (action.id)}
-        <IconButton icon={action.icon} label={action.label} onPress={action.onPress} />
+        {#if action.menu !== undefined}
+          <IconButton
+            icon={action.icon}
+            label={action.label}
+            bind:element={anchors[action.id]}
+            onPress={() => {
+              menuOf = action.id;
+              menuOpen = true;
+            }}
+          />
+        {:else}
+          <IconButton icon={action.icon} label={action.label} onPress={action.onPress} />
+        {/if}
       {/each}
     </div>
   </div>
@@ -126,6 +145,17 @@
     </div>
   {/if}
 </header>
+
+{#if menuAction?.menu !== undefined}
+  <Menu
+    bind:open={menuOpen}
+    anchor={anchors[menuAction.id]}
+    label={menuAction.label}
+    items={menuAction.menu}
+    placement="bottom-end"
+    onSelect={(id) => menuAction.menu?.find((item) => item.id === id)?.onPress()}
+  />
+{/if}
 
 <style>
   .top {
