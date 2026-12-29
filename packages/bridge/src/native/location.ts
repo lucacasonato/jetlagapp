@@ -18,6 +18,9 @@ export interface NativeLocationPlugin extends NativeListenable {
   locationRequestPermission?(
     options: { level: "whenInUse" },
   ): Promise<unknown>;
+  locationGetCurrent?(options: { maxAgeMs: number }): Promise<unknown>;
+  locationStartWatch?(): Promise<void>;
+  locationStopWatch?(): Promise<void>;
   locationStartSession?(
     options: { config: LocationSessionConfig },
   ): Promise<void>;
@@ -48,6 +51,18 @@ export function createNativeLocationModule(
         LocationPermission,
       );
     capabilities.push("location.permission.v1");
+  }
+  if (
+    advertised.has("location.foreground.v1") &&
+    typeof plugin.locationGetCurrent === "function" &&
+    typeof plugin.locationStartWatch === "function" &&
+    typeof plugin.locationStopWatch === "function"
+  ) {
+    group.getCurrent = (maxAgeMs) =>
+      call(() => plugin.locationGetCurrent!({ maxAgeMs }), Fix);
+    group.startWatch = () => callVoid(() => plugin.locationStartWatch!());
+    group.stopWatch = () => callVoid(() => plugin.locationStopWatch!());
+    capabilities.push("location.foreground.v1");
   }
   if (
     advertised.has("location.session.v1") &&

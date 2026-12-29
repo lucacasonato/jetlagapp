@@ -20,6 +20,7 @@
     type LayerGroup,
     type LegendSection,
     type MapLayerId,
+    type Position,
   } from "@jetlag/map";
   import {
     Banner,
@@ -62,6 +63,14 @@
     onPick?: (
       (hit: { kind: "station" | "poi"; id: string } | undefined) => void
     ) | undefined;
+    /**
+     * A tap on the map, anywhere, before it is taken as a pick. `true`: the
+     * screen used it (to place the simulated position), and the map then
+     * follows the player to where it was put.
+     */
+    onGround?: ((at: Position) => boolean) | undefined;
+    /** Drawn over the map in every state (the location simulator's chip). */
+    overlay?: Snippet | undefined;
     onLocate: (on: boolean) => void;
     onRetry: () => void;
     /**
@@ -82,6 +91,8 @@
     status,
     details,
     onPick = () => {},
+    onGround,
+    overlay,
     onLocate,
     onRetry,
     slowGl = false,
@@ -176,6 +187,9 @@
   data-state={map.kind}
   data-look={look.value}
   data-players={ready?.players.map((p) => `${p.group}:${p.role}`).sort().join(" ")}
+  data-own-at={own === undefined
+  ? undefined
+  : `${own.position[1].toFixed(5)},${own.position[0].toFixed(5)}`}
   data-zones={ready?.zones.map((z) => z.variant).sort().join(" ")}
   data-remaining={ready?.elimination === undefined
   ? undefined
@@ -243,7 +257,14 @@
       selected={details === undefined
       ? undefined
       : { kind: details.kind, id: details.id }}
-      onTap={(hit) => {
+      onTap={(hit, at) => {
+        if (onGround?.(at) === true) {
+          following = true;
+          followedAt = "";
+          onLocate(true);
+          handle?.moveTo({ center: at, zoom: Math.max(live?.zoom ?? 0, 15) });
+          return;
+        }
         if (hit.kind === "station" || hit.kind === "poi") {
           onPick({ kind: hit.kind, id: hit.id });
         }
@@ -327,6 +348,8 @@
       <Spinner size="md" label={ref("game.map.loading")} />
     </div>
   {/if}
+  <!-- Over the map, or over its notice: its keys work as long as the tab is up. -->
+  {@render overlay?.()}
 </div>
 
 <style>

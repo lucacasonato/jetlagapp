@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig, type ProxyOptions } from "vite";
+import { allowsTestTools, appEnvOf } from "./src/build/app-env.ts";
 import { contentSecurityPolicy } from "./src/build/csp.ts";
 
 const root = (path: string) =>
@@ -64,6 +65,17 @@ export default defineConfig(({ command }) => ({
         : {}),
     }),
   ],
+  define: {
+    // Test-only tools (the simulated location) are in the dev server, and in
+    // a build that says it is local or staging (`JETLAG_APP_ENV`). Every other
+    // build replaces this with "0", so the code behind it is dropped.
+    "import.meta.env.JETLAG_SIMULATED_LOCATION": JSON.stringify(
+      command === "serve" ||
+        allowsTestTools(appEnvOf(process.env["JETLAG_APP_ENV"]))
+        ? "1"
+        : "0",
+    ),
+  },
   resolve: {
     // One Svelte runtime for the app and the workspace packages.
     dedupe: ["svelte"],

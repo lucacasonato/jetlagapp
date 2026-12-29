@@ -57,7 +57,12 @@
   const model = new LobbyModel({
     roomId,
     api: app.http.api.rooms,
-    facts: browserFacts,
+    facts: () =>
+      browserFacts(
+        app.native && app.bridge.capabilities.has("location.permission.v1")
+          ? app.bridge.location
+          : undefined,
+      ),
     teamName: (number) =>
       messages.resolve(ref("lobby.teams.defaultName", { number })),
     invites,

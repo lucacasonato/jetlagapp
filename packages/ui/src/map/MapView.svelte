@@ -45,6 +45,7 @@
     overlayData,
     type PointRef,
     playerData,
+    type Position,
     type QuestionOverlay,
     type StalenessTier,
     type StationState,
@@ -96,7 +97,7 @@
     describedBy?: string | undefined;
     handle?: MapHandle | undefined;
     onCamera?: ((camera: CameraState) => void) | undefined;
-    onTap?: ((hit: MapHit) => void) | undefined;
+    onTap?: ((hit: MapHit, at: Position) => void) | undefined;
     /** The person moved the map themselves (so following should stop). */
     onGesture?: (() => void) | undefined;
     /**
@@ -225,7 +226,7 @@
         live = next;
         onCamera?.(next);
       },
-      onTap: (hit) => onTap?.(hit),
+      onTap: (hit, at) => onTap?.(hit, at),
       onGesture: () => onGesture?.(),
       onHover: (point) => {
         hovered = point;

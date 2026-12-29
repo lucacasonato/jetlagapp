@@ -28,6 +28,38 @@ extension JetlagBridgePlugin {
         }
     }
 
+    @objc func locationGetCurrent(_ call: CAPPluginCall) {
+        let maxAgeMs = Int64(call.getInt("maxAgeMs") ?? 0)
+        let boxed = Box(value: call)
+        Task {
+            do {
+                boxed.value.resolve(try await ForegroundLocation.shared.current(maxAgeMs: maxAgeMs).jsObject())
+            } catch {
+                boxed.value.reject(locationError(error))
+            }
+        }
+    }
+
+    @objc func locationStartWatch(_ call: CAPPluginCall) {
+        let boxed = Box(value: call)
+        Task {
+            do {
+                try await ForegroundLocation.shared.startWatch()
+                boxed.value.resolve()
+            } catch {
+                boxed.value.reject(locationError(error))
+            }
+        }
+    }
+
+    @objc func locationStopWatch(_ call: CAPPluginCall) {
+        let boxed = Box(value: call)
+        Task {
+            await ForegroundLocation.shared.stopWatch()
+            boxed.value.resolve()
+        }
+    }
+
     @objc func locationStartSession(_ call: CAPPluginCall) {
         guard let config = decoded(LocationSessionConfig.self, key: "config", call) else { return }
         let boxed = Box(value: call)
@@ -88,6 +120,10 @@ extension JetlagBridgePlugin {
                 guard let object = try? fix.jsObject() else { return }
                 emitter.emit("locationFix", object)
             }
+            await ForegroundLocation.shared.setFixHandler { fix in
+                guard let object = try? fix.jsObject() else { return }
+                emitter.emit("locationFix", object)
+            }
             await LocationRunSession.shared.setStatusHandler { status in
                 guard let object = try? status.jsObject() else { return }
                 emitter.emit("locationStatus", object)
@@ -136,7 +172,9 @@ extension JetlagBridgePlugin {
 /// The error a session call rejects with: a bridge error code and a short message, never the config.
 private func locationError(_ error: Error) -> MediaError {
     switch error {
-    case LocationRunSession.SessionError.permission: .permissionDenied("location is not allowed")
+    case LocationRunSession.SessionError.permission, ForegroundLocation.LocationError.permission:
+        .permissionDenied("location is not allowed")
+    case ForegroundLocation.LocationError.unavailable: .failed("no position found")
     case LocationRunSession.SessionError.badConfig(let reason): .failed(reason)
     default: .failed("location session failed")
     }

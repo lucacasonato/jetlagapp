@@ -59,6 +59,9 @@ public class JetlagBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "appearanceSet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationPermissionStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationRequestPermission", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationGetCurrent", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationStartWatch", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "locationStopWatch", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationStartSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationUpdateSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "locationStopSession", returnType: CAPPluginReturnPromise),
@@ -149,6 +152,8 @@ enum NativeCapabilities {
         "media.localUrl.v1",
         // The run's location session (05 §8.1).
         "location.permission.v1",
+        // The page's own position: the app's one location source (no web view prompt).
+        "location.foreground.v1",
         "location.session.v1",
         "location.fix.v1",
         "location.status.v1",

@@ -69,6 +69,7 @@ const SHELL_CAPABILITIES = [
   "media.uploadEvents.v1",
   "media.localUrl.v1",
   "location.permission.v1",
+  "location.foreground.v1",
   "location.session.v1",
   "location.fix.v1",
   "location.status.v1",

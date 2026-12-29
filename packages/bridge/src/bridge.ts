@@ -79,6 +79,15 @@ export interface JetlagBridge {
   location: Listenable<"location"> & {
     permissionStatus(): Promise<s.LocationPermission>;
     requestPermission(level: "whenInUse"): Promise<s.LocationPermission>;
+    /**
+     * One foreground position, native only (the web page reads
+     * `navigator.geolocation`). A held fix up to `maxAgeMs` old will do; `0`
+     * asks for a new one. Rejects with `permissionDenied` or `failed`.
+     */
+    getCurrent(maxAgeMs: number): Promise<s.Fix>;
+    /** Starts `location.fix` events for the page's own position. */
+    startWatch(): Promise<void>;
+    stopWatch(): Promise<void>;
     /** Native upload session. Must be called while foregrounded. */
     startSession(config: s.LocationSessionConfig): Promise<void>;
     updateSession(patch: s.LocationSessionConfigPatch): Promise<void>;

@@ -52,3 +52,11 @@ export type GameMapSnapshot =
   | { readonly kind: "loading" }
   | { readonly kind: "unavailable" }
   | GameMapReady;
+
+/** The location simulator, as the Game tab offers it (test builds only). */
+export interface SimulationView {
+  readonly mode: "off" | "armed" | "on";
+  /** Choose a point on the map: opens the Map tab with the click armed. */
+  readonly onArm: () => void;
+  readonly onStop: () => void;
+}

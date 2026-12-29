@@ -31,12 +31,18 @@ import {
 import { intentClass } from "@jetlag/rules";
 import type { ErrorReporter } from "@jetlag/client/errors";
 import type { Haptics } from "@jetlag/ui";
-import { apiBase, loadConfig, type RuntimeConfig } from "../config.ts";
+import {
+  apiBase,
+  loadConfig,
+  type RuntimeConfig,
+  simulatedLocationOn,
+} from "../config.ts";
 import { pickLocale } from "../messages.ts";
 import { Account } from "./account.ts";
 import { AppearanceSetting, followAppearance } from "./appearance.ts";
 import { hapticsFor, playOutcomes } from "./haptics.ts";
 import { describeErrorsForNativeLog } from "./native-console.ts";
+import type { SimulatedLocation } from "./simulated-location.ts";
 import { UnlockStore } from "./unlocks.ts";
 import { forgetInvites } from "./user-storage.ts";
 import { UserScope } from "./user-scope.ts";
@@ -60,7 +66,11 @@ import { SignInFlow } from "./sign-in.ts";
 import { StepUp } from "./step-up.ts";
 import { socialFor, webSocial } from "./social.ts";
 import { quietChannel, tabChannel, TabSync } from "./tab-sync.ts";
-import { browserEnv, webBackend } from "./web-permissions.ts";
+import {
+  browserEnv,
+  webBackend,
+  withShellLocation,
+} from "./web-permissions.ts";
 import {
   clientHeader,
   type ClientInfo,
@@ -120,6 +130,12 @@ export interface App {
   readonly stepUp: StepUp;
   /** The permission primers: `primers.ask("notifications")` (03 §3.4). */
   readonly primers: Primers;
+  /**
+   * Makes up this device's position, for testing. Only in a local or staging
+   * build; `undefined` everywhere else, and the code is not in a production
+   * bundle at all.
+   */
+  readonly simulatedLocation: SimulatedLocation | undefined;
   /** The WebSocket client. It connects when a game subscribes. */
   realtime(): RealtimeClient;
   /**
@@ -155,6 +171,13 @@ let booted: Promise<App> | undefined;
 export function boot(): Promise<App> {
   booted ??= build();
   return booted;
+}
+
+async function simulatedLocationFor(
+  storage: Storage | undefined,
+): Promise<SimulatedLocation> {
+  const { SimulatedLocation } = await import("./simulated-location.ts");
+  return new SimulatedLocation({ storage });
 }
 
 async function build(): Promise<App> {
@@ -335,7 +358,13 @@ async function build(): Promise<App> {
   });
   // TODO(NAT-06): in the shells the permission status and prompts come from the
   // bridge (`location.permissionStatus`, `push.permissionStatus`).
-  const primers = new Primers(webBackend(browserEnv()), platform);
+  // In a shell the location permission is the app's own, asked through the
+  // bridge: the web view's geolocation would ask again, for "localhost".
+  const environment =
+    native && bridge.capabilities.has("location.permission.v1")
+      ? withShellLocation(browserEnv(), bridge.location)
+      : browserEnv();
+  const primers = new Primers(webBackend(environment), platform);
   // Builds for local and staging name a dev issuer (05 §17.4). They also let
   // the E2E suite open a primer, which no screen does until the lobby exists.
   if (config.social?.devIssuerUrl !== undefined) {
@@ -343,6 +372,14 @@ async function build(): Promise<App> {
       askPrimer: (kind: Parameters<Primers["ask"]>[0]) => primers.ask(kind),
     };
   }
+
+  // The literal test is what lets the bundler drop the import in a production
+  // build (`define` in `vite.config.ts`); `simulatedLocationOn` is the runtime
+  // half of the gate.
+  const simulatedLocation = import.meta.env.JETLAG_SIMULATED_LOCATION === "1" &&
+      simulatedLocationOn(config, true)
+    ? await simulatedLocationFor(storageOrUndefined("sessionStorage"))
+    : undefined;
 
   // Not awaited: the harness reads it from the api, the page does not need it.
   void reportProbe(base, platform);
@@ -485,6 +522,7 @@ async function build(): Promise<App> {
     tabs,
     stepUp,
     primers,
+    simulatedLocation,
     realtime: realtimeClient,
     connectionExpected: () => expectation.expected(),
     followGame: () => expectation.follow(),

@@ -1,6 +1,7 @@
 // The settings a build carries as data (`config.json`, written by
 // `scripts/finish-build.ts`). The same bundle runs on the Website and in the
 // shells, so the api address is not compiled in (05 §1.5).
+import { allowsTestTools } from "../build/app-env.ts";
 import type { RuntimeConfig, SocialConfig } from "../build/deploy.ts";
 
 export type { RuntimeConfig, SocialConfig };
@@ -9,9 +10,24 @@ export type { RuntimeConfig, SocialConfig };
 export const DEV_CONFIG: RuntimeConfig = {
   apiUrl: "",
   bundleId: "dev",
+  appEnv: "local",
   // The dev issuer of `pnpm dev:stack` (05 §17.4).
   social: { devIssuerUrl: "http://localhost:8444" },
 };
+
+/**
+ * Whether this page may simulate its location: the build has the simulator in
+ * it (`built`, from the `define` of `vite.config.ts`: local and staging builds
+ * only) and its `config.json` says local or staging. Both must hold, so a
+ * production config switches it off even in a bundle that has it, and a
+ * production bundle does not have it to switch on.
+ */
+export function simulatedLocationOn(
+  config: RuntimeConfig,
+  built: boolean,
+): boolean {
+  return built && allowsTestTools(config.appEnv);
+}
 
 /** The api of the local stack, for a shell that has no address of its own. */
 export const LOCAL_API = "https://localhost:8443";

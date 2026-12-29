@@ -9,7 +9,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { distanceOrigin, featureDetails, softwareGl } from "@jetlag/map";
-  import { onMount } from "svelte";
+  import { type Component, onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import { HIDER_OFF_AT_START } from "./controllers/game-map-model.ts";
   import {
@@ -17,6 +17,7 @@
     mapLayersOf,
     seekersViewOn,
   } from "./controllers/map-layers.ts";
+  import type { SimulatedLocation } from "./controllers/simulated-location.ts";
   import { getGameRuntime } from "./game-runtime.ts";
   import { fill } from "./screens.ts";
   import GameMapView from "../views/GameMapView.svelte";
@@ -28,12 +29,27 @@
   // Asked once: whether WebGL runs on the CPU here (see `GameMapView`).
   const slowGl = typeof document === "undefined" ? false : softwareGl();
 
+  // Makes up this device's position. Only local and staging builds have one:
+  // the literal test is what drops this from a production bundle.
+  const simulated = import.meta.env.JETLAG_SIMULATED_LOCATION === "1"
+    ? app.simulatedLocation
+    : undefined;
+  // Its chip and keys are loaded after the page is up, and only then.
+  let Simulator = $state.raw<Component<{ simulated: SimulatedLocation }>>();
+
   const map = $derived(runtime.mapSnapshot);
   // Player ages are measured against a clock that moves.
   let clock = $state(app.http.serverClock.now());
   onMount(() => {
     // The elimination runs while the map is on screen.
     runtime.map.drawn(true);
+    // A position kept from before a reload shows at once.
+    if (simulated?.point !== undefined) runtime.map.locate(true);
+    if (import.meta.env.JETLAG_SIMULATED_LOCATION === "1") {
+      void import("./SimulatorLayer.svelte").then((loaded) => {
+        Simulator = loaded.default;
+      });
+    }
     const timer = setInterval(() => {
       clock = app.http.serverClock.now();
     }, 1000);
@@ -77,6 +93,12 @@
   );
 </script>
 
+{#snippet simulator()}
+  {#if Simulator !== undefined && simulated !== undefined}
+    <Simulator {simulated} />
+  {/if}
+{/snippet}
+
 {#snippet chip()}
   {#if status !== undefined}
     <MapStatusChip
@@ -100,6 +122,12 @@
       status={status === undefined ? undefined : chip}
       {details}
       onPick={(hit) => (picked = hit)}
+      onGround={simulated === undefined ? undefined : (at) => {
+        if (simulated.mode !== "armed") return false;
+        simulated.place({ lat: at[1], lon: at[0] });
+        return true;
+      }}
+      overlay={simulated === undefined ? undefined : simulator}
       onLocate={(on) => runtime.map.locate(on)}
       onRetry={() => runtime.map.retry()}
       {slowGl}

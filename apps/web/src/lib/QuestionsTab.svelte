@@ -6,11 +6,10 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { systemLocalClock } from "@jetlag/client";
   import type { QuestionCategory } from "@jetlag/rules";
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
-  import { browserLocation } from "./controllers/ask-location.ts";
+  import { deviceLocation } from "./controllers/device-location.ts";
   import {
     QuestionsController,
     type QuestionsSnapshot,
@@ -27,13 +26,7 @@
   const controller = new QuestionsController({
     game: runtime.controller,
     maps: app.maps,
-    location: browserLocation({
-      geolocation: typeof navigator === "undefined"
-        ? undefined
-        : navigator.geolocation,
-      serverNow: () => app.http.serverClock.now(),
-      localNow: () => systemLocalClock.wall(),
-    }),
+    location: deviceLocation(app),
   });
 
   let snapshot = $state.raw<QuestionsSnapshot>(controller.snapshot());

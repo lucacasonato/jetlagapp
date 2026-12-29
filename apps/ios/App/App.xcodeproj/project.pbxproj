@@ -12,6 +12,7 @@
 		DE5A11AA0000000000000110 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE5A11AA0000000000000111 /* Appearance.swift */; };
 		A1B2C3D4E5F6A7B8C9D0C710 /* SecureStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0C711 /* SecureStoreTests.swift */; };
 		A1B2C3D4E5F6A7B8C9D0C720 /* SessionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0C721 /* SessionUITests.swift */; };
+		A1B2C3D4E5F6A7B8C9D0FA13 /* ForegroundLocationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0FA12 /* ForegroundLocationUITests.swift */; };
 		A1B2C3D4E5F6A7B8C9D0D700 /* NativeUrlPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */; };
 		A1B2C3D4E5F6A7B8C9D0D710 /* NativeUrlPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */; };
 		A1B2C3D4E5F6A7B8C9D0D712 /* CourierRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */; };
@@ -81,6 +82,7 @@
 		A1B2C3D4E5F6A7B8C9D07A1C /* LocationPermissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A06 /* LocationPermissions.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A1D /* AppActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A07 /* AppActivity.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A1E /* LocationRunSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A08 /* LocationRunSession.swift */; };
+		A1B2C3D4E5F6A7B8C9D0FA11 /* ForegroundLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0FA10 /* ForegroundLocation.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A1F /* JetlagBridgePlugin+Location.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A09 /* JetlagBridgePlugin+Location.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A20 /* RunActivityController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A0A /* RunActivityController.swift */; };
 		A1B2C3D4E5F6A7B8C9D07A21 /* RunActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D07A0B /* RunActivityAttributes.swift */; };
@@ -151,6 +153,7 @@
 		DE5A11AA0000000000000111 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Appearance.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0C711 /* SecureStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SecureStoreTests.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0C721 /* SessionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SessionUITests.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0FA12 /* ForegroundLocationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ForegroundLocationUITests.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D701 /* NativeUrlPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicy.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D711 /* NativeUrlPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NativeUrlPolicyTests.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0D713 /* CourierRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CourierRulesTests.swift"; sourceTree = "<group>"; };
@@ -178,6 +181,7 @@
 		A1B2C3D4E5F6A7B8C9D07A06 /* LocationPermissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocationPermissions.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A07 /* AppActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppActivity.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A08 /* LocationRunSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocationRunSession.swift"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6A7B8C9D0FA10 /* ForegroundLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ForegroundLocation.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A09 /* JetlagBridgePlugin+Location.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "JetlagBridgePlugin+Location.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A0A /* RunActivityController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RunActivityController.swift"; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D07A0B /* RunActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RunActivityAttributes.swift"; sourceTree = "<group>"; };
@@ -400,6 +404,7 @@
 				A1B2C3D4E5F6A7B8C9D0F101 /* NavChromeUITests.swift */,
 				A1B2C3D4E5F6A7B8C9D0A030 /* AuthUITests.swift */,
 				A1B2C3D4E5F6A7B8C9D0C721 /* SessionUITests.swift */,
+				A1B2C3D4E5F6A7B8C9D0FA12 /* ForegroundLocationUITests.swift */,
 				A1B2C3D4E5F6A7B8C9D0AA15 /* NativeStackUITests.swift */,
 			);
 			path = UITests;
@@ -461,6 +466,7 @@
 				A1B2C3D4E5F6A7B8C9D07A06 /* LocationPermissions.swift */,
 				A1B2C3D4E5F6A7B8C9D07A07 /* AppActivity.swift */,
 				A1B2C3D4E5F6A7B8C9D07A08 /* LocationRunSession.swift */,
+				A1B2C3D4E5F6A7B8C9D0FA10 /* ForegroundLocation.swift */,
 				A1B2C3D4E5F6A7B8C9D07A09 /* JetlagBridgePlugin+Location.swift */,
 			);
 			path = Location;
@@ -763,6 +769,7 @@
 				A1B2C3D4E5F6A7B8C9D07A1C /* LocationPermissions.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D07A1D /* AppActivity.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D07A1E /* LocationRunSession.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0FA11 /* ForegroundLocation.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D07A1F /* JetlagBridgePlugin+Location.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D07A20 /* RunActivityController.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D07A21 /* RunActivityAttributes.swift in Sources */,
@@ -793,6 +800,7 @@
 				A1B2C3D4E5F6A7B8C9D0F102 /* NavChromeUITests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0A031 /* AuthUITests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0C720 /* SessionUITests.swift in Sources */,
+				A1B2C3D4E5F6A7B8C9D0FA13 /* ForegroundLocationUITests.swift in Sources */,
 				A1B2C3D4E5F6A7B8C9D0AA14 /* NativeStackUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

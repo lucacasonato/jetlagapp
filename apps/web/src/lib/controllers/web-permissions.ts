@@ -1,5 +1,6 @@
 // What a browser can say about a permission and ask for (03 §3.4, web column).
 // The browser APIs are passed in, so the tests drive it with fakes.
+import type { JetlagBridge } from "@jetlag/bridge";
 import type { PrimerKind, PrimerState } from "@jetlag/ui";
 import type { PermissionBackend } from "./primers.ts";
 
@@ -98,6 +99,42 @@ export function webBackend(env: BrowserEnv): PermissionBackend {
         case "motion":
           return "granted";
       }
+    },
+  };
+}
+
+/**
+ * What the shell says about the location permission, in the browser API's
+ * words. In a shell the permission is the app's own, asked and read through
+ * the bridge: the web view's own geolocation would ask for "localhost" again.
+ */
+export async function shellGeolocationState(
+  location: Pick<JetlagBridge["location"], "permissionStatus">,
+): Promise<"granted" | "denied" | "prompt"> {
+  const { authorization } = await location.permissionStatus();
+  return authorization === "whenInUse"
+    ? "granted"
+    : authorization === "notDetermined"
+    ? "prompt"
+    : "denied";
+}
+
+/** `env`, with the location permission read and asked through the shell. */
+export function withShellLocation(
+  env: BrowserEnv,
+  location: Pick<
+    JetlagBridge["location"],
+    "permissionStatus" | "requestPermission"
+  >,
+): BrowserEnv {
+  return {
+    ...env,
+    query: async (name) =>
+      name === "geolocation"
+        ? { state: await shellGeolocationState(location) }
+        : await env.query!(name),
+    locate: async () => {
+      await location.requestPermission("whenInUse");
     },
   };
 }

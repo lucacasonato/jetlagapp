@@ -8,6 +8,7 @@ import type { InstantString, JetlagBridge } from "@jetlag/bridge";
 import { runAuthCheck } from "./auth-check.ts";
 import { runCourierCheck } from "./courier-check.ts";
 import { runDiagnosticsCheck } from "./diagnostics-check.ts";
+import { runForegroundLocationCheck } from "./foreground-location-check.ts";
 import { runLocationCheck } from "./location-check.ts";
 import { runMediaCheck } from "./media-check.ts";
 import { runNavCheck } from "./nav-check.ts";
@@ -24,6 +25,7 @@ declare const __JETLAG_BOOT__: {
   locationCheck: string | null;
   navCheck: boolean;
   diagnosticsCheck: boolean;
+  foregroundLocationCheck: boolean;
   authCheck: string | null;
 };
 
@@ -148,6 +150,17 @@ if (result.bridge && config.locationCheck) {
   } catch (error) {
     say(
       `location check failed: ${
+        error instanceof Error ? error.message : error
+      }`,
+    );
+  }
+}
+if (result.bridge && config.foregroundLocationCheck) {
+  try {
+    await runForegroundLocationCheck(result.bridge, say);
+  } catch (error) {
+    say(
+      `foreground location check failed: ${
         error instanceof Error ? error.message : error
       }`,
     );

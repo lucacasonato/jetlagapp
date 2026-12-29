@@ -84,6 +84,26 @@ export const BRIDGE_METHODS = {
     params: [z.literal("whenInUse")],
     result: s.LocationPermission,
   },
+  // The foreground position, for the page's own map, distances and answers: the
+  // shell's one position source, so the page asks the OS once (the web has none
+  // of these: it reads `navigator.geolocation`). Fixes come as `location.fix`
+  // events while a watch runs.
+  "location.getCurrent": {
+    capability: "location.foreground.v1",
+    // How old a held position may be, in milliseconds. 0: a new one.
+    params: [z.number().int().nonnegative()],
+    result: s.Fix,
+  },
+  "location.startWatch": {
+    capability: "location.foreground.v1",
+    params: [],
+    result: none,
+  },
+  "location.stopWatch": {
+    capability: "location.foreground.v1",
+    params: [],
+    result: none,
+  },
   "location.startSession": {
     capability: "location.session.v1",
     params: [s.LocationSessionConfig],
