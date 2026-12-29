@@ -135,3 +135,17 @@ test("a time adjustment says by how much, in either direction", () => {
   });
   expect(debit!.detail).toMatchObject({ key: "game.corrections.change.debit" });
 });
+
+test("a skipped hiding period is a testing line, next to the end it caused", () => {
+  const entries = auditEntries([
+    item("TestHidingSkipped", 3, { scheduledEndAt: at(30) }),
+    item("HidingPeriodEnded", 3, {}),
+  ], ctx);
+  expect(entries.map((e) => [e.type, e.group])).toEqual([
+    ["TestHidingSkipped", "testing"],
+    ["HidingPeriodEnded", "play"],
+  ]);
+  expect(entries[0]!.label).toEqual({
+    key: "game.audit.event.testHidingSkipped",
+  });
+});

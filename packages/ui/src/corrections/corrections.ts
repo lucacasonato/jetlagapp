@@ -212,7 +212,8 @@ export interface CorrectionsView {
 
 // -- the audit log ------------------------------------------------------------------
 
-export type AuditGroup = "play" | "correction";
+/** `testing` is what a tester did with the test tools, not play. */
+export type AuditGroup = "play" | "correction" | "testing";
 
 export interface AuditEntryView {
   readonly id: string;

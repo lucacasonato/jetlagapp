@@ -455,6 +455,10 @@ function evolveRun(state: PlayState, event: RunEvent): PlayState {
         seekingStartedAt: at,
       }));
 
+    case "TestHidingSkipped":
+      // For the audit: the `HidingPeriodEnded` after it moves the run.
+      return state;
+
     case "ZoneChanged":
       return updateRun(state, id, (r) => ({
         ...r,
@@ -808,6 +812,12 @@ function createPlayMachine(
     timeTraps?: TimeTrapPort;
     /** The stored events, for the plans of guided corrections (RULES-13). */
     log?: () => readonly PlayEvent[];
+    /**
+     * Accept the testing intents (`TestSkipHiding`). On for a server that is
+     * not in production (`APP_ENV`); off for everything else, so a machine
+     * built without it refuses them.
+     */
+    testTools?: boolean;
   } = {},
 ): PlayMachine {
   const cards: CardsPort | undefined = ports.cards === undefined ||
@@ -1008,6 +1018,30 @@ function createPlayMachine(
     return accept<PlayEvent>(...acc.drafts);
   }
 
+  /**
+   * The hiding period ends: seeking starts and the declared station is the
+   * zone. The timeout and `TestSkipHiding` both come through here, so a
+   * skipped period cannot end differently from one that ran out. Both are the
+   * clock's doing, whoever sent the intent.
+   */
+  function endHidingPeriod(
+    acc: Acc,
+    run: RunRecord,
+    ctx: DecideContext,
+  ): void {
+    const first = acc.drafts.length;
+    acc.push(rdraft(run.id, "HidingPeriodEnded", {}));
+    const zone = zoneOf(acc.state, run, ctx.now);
+    if (zone !== null) {
+      acc.push(rdraft(run.id, "ZoneChanged", { ...zone }));
+    }
+    if (ctx.actor !== "timer") {
+      for (let i = first; i < acc.drafts.length; i++) {
+        acc.drafts[i] = { ...acc.drafts[i]!, actor: "timer" } as Draft;
+      }
+    }
+  }
+
   function decideRun(
     state: PlayState,
     intent: RunIntent,
@@ -1103,6 +1137,22 @@ function createPlayMachine(
           duration: forSize(HIDING_PERIOD, state.settings.size),
           trigger: "hider",
         }));
+      }
+
+      case "TestSkipHiding": {
+        if (ports.testTools !== true) return no("error.test_tools_disabled");
+        const who = player();
+        if (isRejection(who)) return no(who.code);
+        if (run.phase !== "hiding_period") {
+          return no("error.hiding_period_not_running");
+        }
+        if (run.station === null) return no("error.station_not_declared");
+        const acc = new Acc(state, ctx);
+        acc.push(rdraft(run.id, "TestHidingSkipped", {
+          scheduledEndAt: runDeadline(state)?.at ?? null,
+        }));
+        endHidingPeriod(acc, run, ctx);
+        return accept<PlayEvent>(...acc.drafts);
       }
 
       case "DeclareStation": {
@@ -1357,14 +1407,9 @@ function createPlayMachine(
           trigger: "auto",
         }));
         break;
-      case "hiding_period_end": {
-        acc.push(rdraft(run.id, "HidingPeriodEnded", {}));
-        const zone = zoneOf(acc.state, run, ctx.now);
-        if (zone !== null) {
-          acc.push(rdraft(run.id, "ZoneChanged", { ...zone }));
-        }
+      case "hiding_period_end":
+        endHidingPeriod(acc, run, ctx);
         break;
-      }
       case "claim_auto_confirm":
         acc.push(rdraft(run.id, "HiderFoundConfirmed", {
           confirmedBy: null,

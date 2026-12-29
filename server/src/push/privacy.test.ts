@@ -114,6 +114,7 @@ const SAMPLES: { [K in GameEvent["type"]]: PayloadOf<GameEvent, K> } = {
   },
   LocationAnchorChanged: { membershipId: m("bo") },
   HidingPeriodEnded: {},
+  TestHidingSkipped: { scheduledEndAt: at },
   ZoneChanged: {
     validFrom: at,
     stationId: SECRET_STATION as Id<"Station">,

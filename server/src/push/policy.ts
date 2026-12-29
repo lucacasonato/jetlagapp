@@ -153,6 +153,8 @@ export const notificationPolicy: NotificationPolicy = {
     hider_team: () => urgent("hiding_period_ended_hider", "run.phase"),
     seeker_side: () => urgent("seeking_started", "run.phase"),
   },
+  // The end it causes (`HidingPeriodEnded`) is the one that notifies.
+  TestHidingSkipped: quiet,
   ZoneChanged: { hider_team: () => "inApp", seeker_side: () => null },
   EndGameDetected: quiet,
   // The text is generic on purpose: the hider's lock screen can be seen.

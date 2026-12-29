@@ -75,6 +75,8 @@ export const INTENT_CLASSES:
     CompleteGame: "system",
     // Runs.
     StartHidingPeriod: "R",
+    // Testing only. Judged against the state at receipt, so never queued.
+    TestSkipHiding: "O",
     DeclareStation: "R",
     SetLocationAnchor: "O",
     DeclareEndGame: "R",

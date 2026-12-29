@@ -67,6 +67,11 @@ export interface PlayGamesOptions {
   positions?: () => PositionSource | undefined;
   /** The account behind a membership. */
   userOf(gameId: string, membershipId: string): string | undefined;
+  /**
+   * Accept the testing intents (`TestSkipHiding`). On for any `APP_ENV` but
+   * production; off by default.
+   */
+  testTools?: boolean | undefined;
 }
 
 /** Stations of nowhere: any `DeclareStation` is refused. */
@@ -169,6 +174,7 @@ export class PlayDefinitions
       curseLocked: () => false,
     };
     const machine = createPlayMachine(stations, {
+      testTools: this.#o.testTools === true,
       ...(cards === undefined ? {} : { cards }),
       ...(geo === undefined ? {} : { questions: { geo: geo.port } }),
       ...(geo === undefined || seed === null ? {} : {

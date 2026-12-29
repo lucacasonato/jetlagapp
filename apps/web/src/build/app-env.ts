@@ -41,6 +41,7 @@ export const SIMULATED_LOCATION_MARK = "jetlag.simulatedLocation";
 export const TEST_TOOL_MARKS = [
   SIMULATED_LOCATION_MARK,
   "data-location-simulator",
+  "data-skip-hiding",
 ] as const;
 
 /** Which of the marks `text` holds. */
