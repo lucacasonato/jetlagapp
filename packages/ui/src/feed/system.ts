@@ -16,6 +16,9 @@ export const SYSTEM_EVENT_KEYS: Readonly<Record<SystemEventKind, string>> = {
   playerLeft: "feed.system.playerLeft",
   gameDayEnded: "feed.system.gameDayEnded",
   gameDayStarted: "feed.system.gameDayStarted",
+  correctionProposed: "feed.system.correctionProposed",
+  correctionApplied: "feed.system.correctionApplied",
+  disputeOpened: "feed.system.disputeOpened",
 };
 
 export const SYSTEM_EVENT_ICONS: Readonly<Record<SystemEventKind, IconName>> = {
@@ -30,6 +33,9 @@ export const SYSTEM_EVENT_ICONS: Readonly<Record<SystemEventKind, IconName>> = {
   playerLeft: "game.user",
   gameDayEnded: "time.clock",
   gameDayStarted: "time.clock",
+  correctionProposed: "game.flag",
+  correctionApplied: "ui.check",
+  disputeOpened: "ui.warning",
 };
 
 export const CATCH_UP_KEYS: Readonly<Record<CatchUpCount["kind"], string>> = {

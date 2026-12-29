@@ -1197,6 +1197,9 @@ const SYSTEM_EVENTS: Readonly<Record<string, SystemEventKind>> = {
   MemberLeft: "playerLeft",
   GameDayEnded: "gameDayEnded",
   GameDayStarted: "gameDayStarted",
+  CorrectionProposed: "correctionProposed",
+  CorrectionApplied: "correctionApplied",
+  DisputeOpened: "disputeOpened",
 };
 
 /** Lines of the Everyone feed for the game events the viewer received. */
@@ -1224,7 +1227,8 @@ export function systemLinesOf(
     if (seen.has(key)) continue;
     seen.add(key);
     const data = object(item.data);
-    const who = str(item.actor) ?? str(data?.["membershipId"]);
+    const who = str(item.actor) ?? str(data?.["membershipId"]) ??
+      str(data?.["proposedBy"]) ?? str(data?.["openedBy"]);
     const name = who === undefined ? undefined : people.get(who)?.name;
     out.push({
       rank,
@@ -1237,7 +1241,8 @@ export function systemLinesOf(
         // Who paused or resumed is part of the line: without a name it is
         // "someone".
         ...(event === "paused" || event === "resumed" ||
-            event === "playerLeft"
+            event === "playerLeft" || event === "correctionProposed" ||
+            event === "disputeOpened"
           ? {
             params: {
               name: name === undefined

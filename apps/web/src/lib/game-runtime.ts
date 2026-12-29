@@ -8,6 +8,7 @@
 // refuses (`state_unsafe_mutation`), and the shell would fail to render.
 import { getContext, setContext } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
+import type { CorrectionDesk } from "./controllers/correction-desk.ts";
 import type { CurseDesk } from "./controllers/curse-desk.ts";
 import type { FeedController } from "./controllers/feed.ts";
 import type { GameMapController } from "./controllers/game-map.ts";
@@ -43,6 +44,9 @@ export class GameRuntime {
   /** The cast sheet and the actions on curses, with their evidence. */
   readonly desk: CurseDesk;
   readonly #followDesk: () => void;
+  /** The request sheet and the actions on corrections and disputes. */
+  readonly corrections: CorrectionDesk;
+  readonly #followCorrections: () => void;
   readonly #followLayers: () => void;
   readonly #followClock: () => void;
   /** Which of the takeovers of a pause, a rest or a day start the viewer closed. */
@@ -57,6 +61,7 @@ export class GameRuntime {
     reminder: RedactReminder,
     map: GameMapController,
     desk: CurseDesk,
+    corrections: CorrectionDesk,
   ) {
     this.controller = controller;
     this.feed = feed;
@@ -79,6 +84,28 @@ export class GameRuntime {
     this.#followMap = createSubscriber((update) => map.onChange(update));
     this.desk = desk;
     this.#followDesk = createSubscriber((update) => desk.onChange(update));
+    this.corrections = corrections;
+    this.#followCorrections = createSubscriber((update) =>
+      corrections.onChange(update)
+    );
+  }
+
+  /** The request sheet's choices. Reading it in a template follows the desk. */
+  get correctionDraft() {
+    this.#followCorrections();
+    return this.corrections.draft();
+  }
+
+  /** What sending the request is doing, and the host's overrides. */
+  get correctionStatus() {
+    this.#follow();
+    this.#followCorrections();
+    return {
+      sending: this.corrections.sending,
+      failure: this.corrections.failure,
+      offline: this.corrections.offline,
+      overrides: this.corrections.overrides(),
+    };
   }
 
   /**
@@ -170,6 +197,7 @@ export class GameRuntime {
   dispose(): void {
     this.map.stop();
     this.desk.stop();
+    this.corrections.stop();
     this.feed.stop();
     this.photos.stop();
     this.controller.stop();

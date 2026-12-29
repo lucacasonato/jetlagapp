@@ -18,6 +18,7 @@
   import { onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import type { ActionState, DeclareState } from "./controllers/game.ts";
+  import { waitingFor } from "./controllers/correction-model.ts";
   import { playersOf } from "./controllers/players-model.ts";
   import {
     pauseDeliveryOf,
@@ -297,6 +298,9 @@
         onStop: () => simulated.stop(),
       }}
       onTakeAnchor={() => void takeAnchor()}
+      waiting={waitingFor(ready.state, ready.facts, ready.facts.viewer)}
+      onOpenCorrections={() =>
+      void goto(fill("/games/:gameId/corrections", page.params))}
       onOpenRun={(runId) =>
       void goto(fill("/games/:gameId/runs/:runId", { ...page.params, runId }))}
       onExit={() => void goto("/")}

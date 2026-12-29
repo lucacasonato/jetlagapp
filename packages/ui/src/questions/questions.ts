@@ -271,7 +271,9 @@ export interface ActiveItem {
     | "curse"
     | "move"
     | "freeze"
-    | "timeTraps";
+    | "timeTraps"
+    /** Requests for a correction that wait for the viewer. */
+    | "correction";
   /** The question's category, for its glyph. */
   readonly category?: QuestionCategory | undefined;
   /** Short text: the question, the curse's name. */

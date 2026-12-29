@@ -6,6 +6,8 @@
 <script lang="ts">
   import type { Standings } from "@jetlag/rules";
   import {
+    Badge,
+    Banner,
     Heading,
     List,
     ListItem,
@@ -37,6 +39,9 @@
     simulation?: SimulationView | undefined;
     takingAnchor?: boolean;
     onTakeAnchor?: (() => void) | undefined;
+    /** Requests that wait for this viewer to agree. */
+    waiting?: number;
+    onOpenCorrections: () => void;
     onOpenRun: (runId: string) => void;
     onExit: () => void;
   }
@@ -52,6 +57,8 @@
     simulation,
     takingAnchor = false,
     onTakeAnchor,
+    waiting = 0,
+    onOpenCorrections,
     onOpenRun,
     onExit,
   }: Props = $props();
@@ -59,6 +66,20 @@
 
 <div class="page" data-testid="game-panel">
   <Stack gap="500" padding="400">
+    <!-- A request that needs this player's answer comes first (03 §5.13). -->
+    {#if waiting > 0}
+      <div data-testid="corrections-waiting">
+        <Banner
+          tone="warning"
+          title={ref("game.gamePanel.correctionsWaiting", { count: waiting })}
+          actions={[{
+            label: ref("game.gamePanel.correctionsReview"),
+            variant: "primary",
+            onPress: onOpenCorrections,
+          }]}
+        />
+      </div>
+    {/if}
     {#if run !== undefined}
       <section class="run" data-testid="run-panel">{@render run()}</section>
     {/if}
@@ -114,6 +135,21 @@
         </div>
       {/if}
     </Stack>
+
+    <div data-testid="corrections-row">
+      <List label={ref("game.gamePanel.corrections")}>
+        <ListItem
+          title={ref("game.gamePanel.corrections")}
+          subtitle={ref("game.gamePanel.correctionsHint")}
+          chevron
+          onPress={onOpenCorrections}
+        >
+          {#snippet trailing()}
+            <Badge count={waiting} tone="accent" />
+          {/snippet}
+        </ListItem>
+      </List>
+    </div>
 
     <div data-testid="exit-game">
       <List label={ref("game.gamePanel.exit")}>
