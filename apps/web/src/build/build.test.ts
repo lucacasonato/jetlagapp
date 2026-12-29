@@ -5,7 +5,13 @@ import {
   SIMULATED_LOCATION_MARK,
   testToolMarksIn,
 } from "./app-env.ts";
-import { bucketOrigins, contentSecurityPolicy, parseOrigin } from "./csp.ts";
+import {
+  basemapFallbackUrl,
+  bucketOrigins,
+  contentSecurityPolicy,
+  DEFAULT_BASEMAP_FALLBACK_URL,
+  parseOrigin,
+} from "./csp.ts";
 import { headersFile, runtimeConfig } from "./deploy.ts";
 import { headersFor, parseHeaders } from "./headers.ts";
 
@@ -39,6 +45,7 @@ test("the api, its socket and the buckets go into connect-src", () => {
     "wss://api.example.com",
     "https://media.example.com",
     "https://maps.example.com",
+    "https://tiles.openfreemap.org",
     "jetlag-pack:",
     "blob:",
   ]);
@@ -59,7 +66,11 @@ test("origins must be https origins without a path", () => {
 });
 
 test("config.json carries the api and the bundle", () => {
-  expect(runtimeConfig({})).toEqual({ apiUrl: "", bundleId: "dev" });
+  expect(runtimeConfig({})).toEqual({
+    apiUrl: "",
+    bundleId: "dev",
+    basemapFallbackUrl: DEFAULT_BASEMAP_FALLBACK_URL,
+  });
   expect(
     runtimeConfig(
       {
@@ -72,7 +83,36 @@ test("config.json carries the api and the bundle", () => {
   ).toEqual({
     apiUrl: "https://api.example.com",
     bundleId: "2026.12.25-1",
+    basemapFallbackUrl: DEFAULT_BASEMAP_FALLBACK_URL,
   });
+});
+
+test("the editor's fallback basemap is a config value, and its origin is allowed", () => {
+  // OpenFreeMap unless the build names another (a self-hosted planet).
+  expect(basemapFallbackUrl({})).toBe("https://tiles.openfreemap.org/planet");
+  const own = {
+    JETLAG_BASEMAP_FALLBACK_URL: "https://maps.example.com/planet.pmtiles",
+  };
+  expect(runtimeConfig(own).basemapFallbackUrl).toBe(
+    "https://maps.example.com/planet.pmtiles",
+  );
+  expect(contentSecurityPolicy(own)["connect-src"]).toContain(
+    "https://maps.example.com",
+  );
+  expect(contentSecurityPolicy(own)["connect-src"]).not.toContain(
+    "https://tiles.openfreemap.org",
+  );
+  // Vector tiles are fetched, never loaded as images.
+  expect(contentSecurityPolicy({})["img-src"]).not.toContain(
+    "https://tiles.openfreemap.org",
+  );
+  expect(() => basemapFallbackUrl({ JETLAG_BASEMAP_FALLBACK_URL: "nope" }))
+    .toThrow();
+  expect(() =>
+    basemapFallbackUrl({
+      JETLAG_BASEMAP_FALLBACK_URL: "http://tiles.example.com/planet",
+    })
+  ).toThrow();
 });
 
 test("config.json names the sign-in providers a build has", () => {
@@ -112,6 +152,7 @@ test("config.json names its environment, and production names none", () => {
   expect(runtimeConfig({ JETLAG_APP_ENV: "production" })).toEqual({
     apiUrl: "",
     bundleId: "dev",
+    basemapFallbackUrl: DEFAULT_BASEMAP_FALLBACK_URL,
   });
   expect("appEnv" in runtimeConfig({})).toBe(false);
 });

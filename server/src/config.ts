@@ -5,6 +5,7 @@ import type { ApnsConfig } from "./drivers/push-apns.ts";
 import type { FcmConfig } from "./drivers/push-fcm.ts";
 import type { VapidConfig } from "./drivers/push-web.ts";
 import { DEFAULT_SEND_GUARD, type SendGuardConfig } from "./auth/send-guard.ts";
+import { NOMINATIM_URL } from "./maps/places.ts";
 
 export const APP_ENVS = ["local", "test", "staging", "production"] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
@@ -135,6 +136,14 @@ export interface Config {
   };
   /** The map-pipeline service (05 §10.6.1). Unset: map builds are off. */
   mapPipeline?: { url: string; token: string };
+  /**
+   * Where the border step's place search asks (02 §1.3): Nominatim's public
+   * instance by default (`PLACE_SEARCH_URL`). The e2e suites point it at a
+   * stub; `off` turns the search off (the route answers 503).
+   */
+  placeSearchUrl?: string;
+  /** Geofabrik's index of extracts, to name a found place's region. Default: Geofabrik. */
+  geofabrikIndexUrl?: string;
   /**
    * The media-worker service (05 §3.4). Unset: uploads stay `uploaded` and
    * nothing is processed.
@@ -526,6 +535,8 @@ const envSchema = z.object({
   MAP_PIPELINE_URL: z.url().optional(),
   MAP_PIPELINE_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
+  PLACE_SEARCH_URL: z.union([z.literal("off"), z.url()]).optional(),
+  GEOFABRIK_INDEX_URL: z.url().optional(),
   MEDIA_WORKER_URL: z.url().optional(),
   MEDIA_WORKER_TOKEN: z.string().min(16, "needs at least 16 characters")
     .optional(),
@@ -1029,6 +1040,15 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
         token: parsed.MAP_PIPELINE_TOKEN,
       }
       : undefined,
+    ...(parsed.PLACE_SEARCH_URL !== "off" && {
+      placeSearchUrl: (parsed.PLACE_SEARCH_URL ?? NOMINATIM_URL).replace(
+        /\/+$/,
+        "",
+      ),
+    }),
+    ...(parsed.GEOFABRIK_INDEX_URL !== undefined && {
+      geofabrikIndexUrl: parsed.GEOFABRIK_INDEX_URL,
+    }),
     mediaWorker: parsed.MEDIA_WORKER_URL !== undefined &&
         parsed.MEDIA_WORKER_TOKEN !== undefined
       ? {

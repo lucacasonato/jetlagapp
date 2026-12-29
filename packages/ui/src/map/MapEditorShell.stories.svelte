@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/svelte-vite";
   import MapEditorShell from "./MapEditorShell.svelte";
   import MapEditorDemo from "./MapEditorDemo.svelte";
+  import MapEditorNewDemo from "./MapEditorNewDemo.svelte";
   import StoryMap from "./StoryMap.svelte";
 
   const { Story } = defineMeta({
@@ -10,6 +11,28 @@
     parameters: { status: "beta" },
   });
 </script>
+
+<!-- A new map, before its first build: the hosted world map (OpenFreeMap's tiles in our basemap's colours) with its credits, to pan and zoom anywhere. The border step finds a place or draws one; Build draft says why it waits until there is a border. -->
+<Story name="NewMap">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <MapEditorNewDemo {map} />
+      {/snippet}
+    </StoryMap>
+  {/snippet}
+</Story>
+
+<!-- A new map after a search for "Monaco": the places found, the first one drawn dashed on the world map, each to add or to cut out. -->
+<Story name="NewMapSearched">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <MapEditorNewDemo {map} searched />
+      {/snippet}
+    </StoryMap>
+  {/snippet}
+</Story>
 
 <!-- The border step on the Monaco draft: the imported country, a drawn area and a cut-out (hatched, dashed red). The panel is a side panel on a wide editor and a bottom sheet on a phone; the steps are a column or a strip. -->
 <Story name="Border">

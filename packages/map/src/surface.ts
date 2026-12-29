@@ -1181,7 +1181,11 @@ function toError(error: { message: string }): Error {
 
 /** Registers the basemap archive with the protocol, by its source or its URL. */
 function registerBasemap(pm: Pm, basemap: BasemapSource | null): void {
-  if (basemap === null || protocol === undefined) return;
+  // A hosted provider's tiles come over plain HTTP, not the protocol.
+  if (
+    basemap === null || basemap.schema === "openmaptiles" ||
+    protocol === undefined
+  ) return;
   const source = basemap.source ?? new pm.FetchSource(basemap.url);
   protocol.add(new pm.PMTiles(source));
 }

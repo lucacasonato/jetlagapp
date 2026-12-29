@@ -11,18 +11,25 @@
 import type { PatchOp } from "@jetlag/api";
 import {
   areaM2,
+  type BasemapSource,
   type BorderPart,
   type BorderPartMode,
   borderResult,
+  hostedBasemap,
+  hostedCredits,
   type MapScene,
+  type MultiPoly,
   type Position,
   TRANSIT_MODES,
   type TransitMode,
 } from "@jetlag/map";
 import type {
   BorderPartView,
+  BoundaryResult,
   BuildView,
   ExcludeReason,
+  MapAttributionEntry,
+  MsgRef,
   StationView,
   TransitSystemView,
   ValidationEntry,
@@ -532,6 +539,163 @@ export function editorScene(
 
 /** Where the editor opens before anything is drawn: most of the world. */
 export const WORLD_BBOX = [-170, -58, 178, 75] as const;
+
+// ---- The basemap ----
+
+/** The basemap under the editor and the credits that go with it. */
+export interface EditorBasemap {
+  readonly basemap: BasemapSource | null;
+  readonly attribution: readonly MapAttributionEntry[];
+  /** The hosted provider's world map: there is no build to draw yet. */
+  readonly fallback: boolean;
+}
+
+// The map restyles when its basemap changes, by identity: one object per URL.
+const hosted = new Map<string, EditorBasemap>();
+
+/**
+ * Which basemap the editor draws (02 §2.2, §2.8). Once the draft has a build
+ * (or the map a published version), that map's own basemap extract, with its
+ * credits. Before that, the hosted provider of `basemapFallbackUrl`, so a new
+ * map is a world map to find the area on and to draw the border over.
+ */
+export function editorBasemap(
+  map:
+    | {
+      readonly basemap: BasemapSource | null;
+      readonly attribution: readonly MapAttributionEntry[];
+    }
+    | undefined,
+  fallbackUrl: string | undefined,
+): EditorBasemap {
+  if (map !== undefined) {
+    return {
+      basemap: map.basemap,
+      attribution: map.attribution,
+      fallback: false,
+    };
+  }
+  if (fallbackUrl === undefined || fallbackUrl === "") {
+    return { basemap: null, attribution: [], fallback: false };
+  }
+  let chosen = hosted.get(fallbackUrl);
+  if (chosen === undefined) {
+    chosen = {
+      basemap: hostedBasemap(fallbackUrl),
+      attribution: hostedCredits(fallbackUrl),
+      fallback: true,
+    };
+    hosted.set(fallbackUrl, chosen);
+  }
+  return chosen;
+}
+
+// ---- Places ----
+
+/** A place the border search found, as the server sends it. */
+export interface PlaceResult {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+  /** The Geofabrik extract it is in, when the server knows it. */
+  readonly region?: string | undefined;
+  readonly context?: string | undefined;
+  readonly bbox: readonly [number, number, number, number];
+  readonly geometry: MultiPoly;
+}
+
+/** Nominatim's address types, by the level names the editor has. */
+const PLACE_LEVELS: Readonly<Record<string, string>> = {
+  country: "country",
+  state: "state",
+  region: "state",
+  province: "state",
+  county: "county",
+  district: "county",
+  state_district: "county",
+  municipality: "city",
+  city: "city",
+  town: "city",
+  village: "city",
+  hamlet: "city",
+  city_district: "district",
+  borough: "district",
+  suburb: "district",
+  quarter: "district",
+  neighbourhood: "district",
+};
+
+/** A place's kind as the result list names it: "Country", "City or town", "Area". */
+export function placeLevel(kind: string): MsgRef {
+  return { key: `maps.editor.level.${PLACE_LEVELS[kind] ?? "other"}` };
+}
+
+// One list per answer, so the view sees new results only when there are.
+const listed = new WeakMap<readonly PlaceResult[], BoundaryResult[]>();
+
+/** The search's places as the border panel lists them. */
+export function boundaryResults(
+  places: readonly PlaceResult[],
+): BoundaryResult[] {
+  const known = listed.get(places);
+  if (known !== undefined) return known;
+  const made = places.map((p) => ({
+    id: p.id,
+    name: p.name,
+    level: placeLevel(p.kind),
+    ...(p.context === undefined ? {} : { context: p.context }),
+    areaM2: areaM2(p.geometry),
+    geometry: p.geometry,
+  }));
+  listed.set(places, made);
+  return made;
+}
+
+/** Why the draft cannot be built yet, or `undefined` when it can be. */
+export function buildBlocker(gaps: readonly DraftGap[]): MsgRef | undefined {
+  // The border first: a place found for it names the region too.
+  const first = gaps.includes("border") ? "border" : gaps[0];
+  return first === undefined
+    ? undefined
+    : { key: `maps.editor.basics.needs.${first}` };
+}
+
+/**
+ * The parts a place adds to (or cuts out of) the border: each polygon's
+ * outline, and for an added place its holes as cut-outs (an enclave stays
+ * out). Rings are open, as the draft keeps them.
+ */
+export function placeParts(
+  place: Pick<PlaceResult, "name" | "geometry">,
+  mode: BorderPartMode,
+  id: (index: number) => string,
+): BorderPartView[] {
+  const parts: BorderPartView[] = [];
+  const open = (ring: readonly (readonly [number, number])[]): Position[] => {
+    const out = ring.map(([lon, lat]) => [lon, lat] as Position);
+    const first = out[0];
+    const last = out.at(-1);
+    if (
+      first !== undefined && last !== undefined && out.length > 1 &&
+      first[0] === last[0] && first[1] === last[1]
+    ) out.pop();
+    return out;
+  };
+  for (const polygon of place.geometry) {
+    polygon.forEach((ring, i) => {
+      if (i > 0 && mode === "subtract") return;
+      const points = open(ring);
+      if (points.length < 3) return;
+      parts.push({
+        id: id(parts.length),
+        mode: i === 0 ? mode : "subtract",
+        ring: points,
+        name: place.name,
+      });
+    });
+  }
+  return parts;
+}
 
 // ---- Builds ----
 

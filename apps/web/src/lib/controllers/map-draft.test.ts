@@ -4,14 +4,19 @@ import {
   basicsPatch,
   bboxOf,
   borderPatch,
+  boundaryResults,
+  buildBlocker,
   buildViewOf,
   DEFAULT_BASEMAP_BUILD,
   draftGaps,
   duplicatesOf,
+  editorBasemap,
   type EditorMapData,
   exclusionsPatch,
   modesPatch,
   OSM_SYSTEM,
+  placeLevel,
+  placeParts,
   reasonCode,
   reasonOf,
   stationCountFor,
@@ -238,4 +243,109 @@ test("a build reads as none, running at a step, done, stale or failed", () => {
     state: "failed",
     failure: "internal",
   });
+});
+
+const FALLBACK = "https://tiles.openfreemap.org/planet";
+
+test("before a build the editor draws the hosted world map, with its credits", () => {
+  const before = editorBasemap(undefined, FALLBACK);
+  expect(before.fallback).toBe(true);
+  expect(before.basemap).toEqual({
+    url: FALLBACK,
+    maxZoom: 14,
+    schema: "openmaptiles",
+  });
+  expect(before.attribution.map((a) => a.text)).toEqual([
+    "© OpenStreetMap contributors · OpenFreeMap",
+    "OpenFreeMap © OpenMapTiles",
+  ]);
+  // The same object every time: the map restyles only when it changes.
+  expect(editorBasemap(undefined, FALLBACK)).toBe(before);
+  // A self-hosted planet archive is our own schema.
+  const own = editorBasemap(
+    undefined,
+    "https://maps.example.com/planet.pmtiles",
+  );
+  expect(own.basemap?.schema).toBe("protomaps");
+  expect(own.attribution.map((a) => a.text)).toContain("Protomaps");
+  // No provider configured: no basemap, as before.
+  expect(editorBasemap(undefined, undefined)).toEqual({
+    basemap: null,
+    attribution: [],
+    fallback: false,
+  });
+});
+
+test("after a build the draft's own basemap extract replaces the hosted one", () => {
+  const extract = {
+    url: "https://maps.example.com/mv_1/basemap.pmtiles",
+    maxZoom: 15,
+  };
+  const credits = [{
+    id: "osm",
+    kind: "osm" as const,
+    text: "© OpenStreetMap contributors",
+  }];
+  expect(editorBasemap({ basemap: extract, attribution: credits }, FALLBACK))
+    .toEqual({ basemap: extract, attribution: credits, fallback: false });
+  // A build whose basemap could not be read does not fall back to the provider.
+  expect(
+    editorBasemap({ basemap: null, attribution: credits }, FALLBACK).fallback,
+  ).toBe(false);
+});
+
+test("a found place becomes border parts: outlines, and holes cut out", () => {
+  const outer: [number, number][] = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]];
+  const hole: [number, number][] = [[1, 1], [2, 1], [2, 2], [1, 1]];
+  const island: [number, number][] = [[6, 0], [7, 0], [7, 1], [6, 0]];
+  const place = { name: "Somewhere", geometry: [[outer, hole], [island]] };
+  const parts = placeParts(place, "add", (i) => `p${i}`);
+  expect(parts.map((p) => [p.id, p.mode, p.ring.length, p.name])).toEqual([
+    ["p0", "add", 4, "Somewhere"],
+    ["p1", "subtract", 3, "Somewhere"],
+    ["p2", "add", 3, "Somewhere"],
+  ]);
+  // Cutting a place out takes its outlines only.
+  expect(placeParts(place, "subtract", (i) => `c${i}`).map((p) => p.mode))
+    .toEqual(["subtract", "subtract"]);
+  expect(bboxOf(parts)).toEqual([0, 0, 7, 4]);
+});
+
+test("place kinds come from the catalog, and Build draft says what is missing", () => {
+  expect(placeLevel("country")).toEqual({
+    key: "maps.editor.level.country",
+  });
+  expect(placeLevel("neighbourhood")).toEqual({
+    key: "maps.editor.level.district",
+  });
+  expect(placeLevel("aerodrome")).toEqual({
+    key: "maps.editor.level.other",
+  });
+  const ring: [number, number][] = [...SQUARE, SQUARE[0]].map((
+    [lon, lat],
+  ) => [lon, lat]);
+  const results = [{
+    id: "r1",
+    name: "Monaco",
+    kind: "country",
+    bbox: [7.4, 43.72, 7.44, 43.75] as const,
+    geometry: [[ring]],
+  }];
+  const listed = boundaryResults(results);
+  expect(listed[0]).toMatchObject({
+    id: "r1",
+    name: "Monaco",
+    level: { key: "maps.editor.level.country" },
+  });
+  expect(listed[0]!.areaM2).toBeGreaterThan(5_000_000);
+  // The same answer is the same list.
+  expect(boundaryResults(results)).toBe(listed);
+
+  expect(buildBlocker(draftGaps({}))).toEqual({
+    key: "maps.editor.basics.needs.border",
+  });
+  expect(buildBlocker(["border"])).toEqual({
+    key: "maps.editor.basics.needs.border",
+  });
+  expect(buildBlocker([])).toBeUndefined();
 });

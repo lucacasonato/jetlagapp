@@ -184,6 +184,22 @@ Deno.test("TLS cert and key must be set together", () => {
   assertEquals(error.issues.map((i) => i.variable), ["TLS_KEY_FILE"]);
 });
 
+Deno.test("the place search asks Nominatim unless pointed elsewhere or off", () => {
+  assertEquals(
+    parseConfig({ APP_ENV: "local" }).placeSearchUrl,
+    "https://nominatim.openstreetmap.org",
+  );
+  assertEquals(
+    parseConfig({ APP_ENV: "local", PLACE_SEARCH_URL: "http://127.0.0.1:9/" })
+      .placeSearchUrl,
+    "http://127.0.0.1:9",
+  );
+  assertEquals(
+    parseConfig({ APP_ENV: "local", PLACE_SEARCH_URL: "off" }).placeSearchUrl,
+    undefined,
+  );
+});
+
 Deno.test("map pipeline URL and token are optional and set together", () => {
   assertEquals(parseConfig({ APP_ENV: "local" }).mapPipeline, undefined);
   const config = parseConfig({

@@ -2,8 +2,9 @@
   The border step's panel (04 §5.7 `BorderEditor` tools, 02 §1.3). The map
   does the drawing (`MapEditorLayer`); this holds what goes with it:
 
-  - Draw an area or cut one out. While drawing, the corner count, Undo corner,
-    Cancel and Finish (from three corners).
+  - Draw an area or cut one out. While drawing, the corner count, the area
+    so far, Undo corner, Cancel and Done (from three corners). The panel stays
+    open while drawing on a wide editor.
   - The border's area, live, in the editor's units, with the recommended range
     of the map's size when there is one.
   - Import a boundary: a search (an OSM admin area: "Switzerland", "King
@@ -45,7 +46,12 @@
     selectedPart?: string | undefined;
     selectedVertex?: number | undefined;
     /** Corners placed so far, while drawing; `undefined` when not drawing. */
-    drawing?: { readonly mode: BorderPartMode; readonly corners: number } | undefined;
+    drawing?: {
+      readonly mode: BorderPartMode;
+      readonly corners: number;
+      /** The area of the corners placed so far, in square metres. */
+      readonly areaM2?: number | undefined;
+    } | undefined;
     /** The recommended area of the map's size, in square metres. */
     recommendedM2?: readonly [number, number] | undefined;
     query?: string;
@@ -165,6 +171,15 @@
             role="bodyStrong"
           />
         </LiveRegion>
+        {#if drawing.areaM2 !== undefined && drawing.areaM2 > 0}
+          <span data-drawing-area={Math.round(drawing.areaM2)}>
+            <Text
+              msg={{ key: "maps.editor.border.drawingArea", params: { area: messages.resolve(area(drawing.areaM2)) } }}
+              role="callout"
+              numeric
+            />
+          </span>
+        {/if}
         <Text msg={{ key: "maps.editor.border.drawingHelp" }} role="footnote" tone="secondary" />
         <div class="row">
           <IconButton

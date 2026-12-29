@@ -182,8 +182,11 @@ export {
   TIER_OPACITY,
 } from "./staleness.ts";
 export {
+  type BasemapCredit,
   type BasemapSource,
   buildStyle,
+  hostedBasemap,
+  hostedCredits,
   mapFontFamily,
   type StyleOptions,
 } from "./style.ts";

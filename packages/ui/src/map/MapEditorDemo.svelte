@@ -232,6 +232,7 @@
   // The map, framed above the phone sheet: the camera keeps clear of what it covers.
   let covered = $state(0);
   let detent = $state<Detent>();
+  let sheetLayout = $state<"side" | "bottom">("bottom");
   const pad = $derived<PaddingSides>({
     top: FIT_PADDING,
     left: FIT_PADDING,
@@ -243,7 +244,8 @@
   $effect(() => {
     const busy = (step === "border" && drawingOn) || (step === "stations" && placing && placed === undefined);
     untrack(() => {
-      detent = busy ? "peek" : detent === "peek" ? "medium" : detent;
+      if (busy && sheetLayout === "bottom") detent = "peek";
+      else if (!busy && detent === "peek") detent = "medium";
     });
   });
 
@@ -356,6 +358,7 @@
     {saveState}
     bind:detent
     bind:coveredBottom={covered}
+    bind:sheetLayout
     savedAt={Temporal.Instant.from("2026-12-24T12:03:00Z")}
     canUndo={past.length > 0}
     canRedo={future.length > 0}

@@ -5,8 +5,10 @@ import {
   CORS_BUCKETS,
   EXTERNAL,
   EXTERNAL_PIPELINE,
+  GEOFABRIK_INDEX,
   managedServices,
   PIPELINE_TOKEN,
+  PLACE_SEARCH,
   PORT_OFFSET,
   PORTS,
   ROOT,
@@ -377,6 +379,12 @@ export async function stack(options: StackOptions): Promise<void> {
         BUNDLES_S3_ACCESS_KEY_ID: S3_CREDENTIALS.accessKeyId,
         BUNDLES_S3_SECRET_ACCESS_KEY: S3_CREDENTIALS.secretAccessKey,
         LIVE_UPDATE_PUBLIC_KEY: await liveUpdatePublicKey(),
+        ...(PLACE_SEARCH === undefined
+          ? {}
+          : { PLACE_SEARCH_URL: PLACE_SEARCH }),
+        ...(GEOFABRIK_INDEX === undefined
+          ? {}
+          : { GEOFABRIK_INDEX_URL: GEOFABRIK_INDEX }),
         ...(withWorker
           ? {
             MEDIA_WORKER_URL: MEDIA_WORKER_URL,

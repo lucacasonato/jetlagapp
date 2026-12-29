@@ -7,7 +7,7 @@ import {
   plain,
   ready,
 } from "./map-helpers.ts";
-import { holdMapLibre, newGalleryContext } from "./stories.ts";
+import { holdMapLibre, HOSTED_TILES, newGalleryContext } from "./stories.ts";
 
 // Interaction tests for the map authoring components (DS-11): the editor
 // shell, the editor layer and the step panels. The checks that need the
@@ -335,5 +335,38 @@ test.describe("Around the map", () => {
     );
     await expect(page.getByRole("button", { name: "Publish version" }))
       .toHaveAttribute("aria-disabled", "true");
+  });
+});
+
+test.describe("A new map, before its first build", () => {
+  test.skip(({ browserName }) => browserName === "firefox", NO_WEBGL2);
+
+  test("the hosted world map is drawn (stubbed tiles), with its credits", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().startsWith(HOSTED_TILES)) {
+        asked.push(new URL(r.url()).pathname);
+      }
+    });
+    await open(page, "map-mapeditorshell--new-map");
+    await ready(page);
+    // The TileJSON, then tiles: all answered by the stub, never OpenFreeMap.
+    expect(asked).toContain("/planet");
+    expect(asked.some((p) => p.startsWith("/stub/"))).toBe(true);
+    await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
+    // Both credits stay on the map, not only behind the Credits button.
+    await expect(
+      page.getByText("© OpenStreetMap contributors · OpenFreeMap").first(),
+    ).toBeVisible();
+    // The map pans and zooms: zoom in from the world.
+    const before = await page.locator("[data-map-state]").getAttribute(
+      "data-zoom",
+    );
+    expect(before).not.toBeNull();
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(page.locator("[data-map-state]")).not.toHaveAttribute(
+      "data-zoom",
+      before!,
+    );
   });
 });

@@ -36,7 +36,11 @@ import {
   type EditorMapData,
   exclusionsPatch,
   modesPatch,
+  partsOfDoc,
+  placeParts,
+  type PlaceResult,
   reasonCode,
+  REGION_PATTERN,
   systemPatch,
 } from "./map-draft.ts";
 import { accessedMaps, type MapSource } from "./stations.ts";
@@ -53,6 +57,8 @@ export interface MapEditorDeps {
   /** How often a running build is read. */
   pollEvery?: Temporal.Duration;
   fetch?: typeof fetch;
+  /** The language of place names in the search. */
+  lang?: string | undefined;
 }
 
 /** The map the editor draws: the last build's, or the last published version's. */
@@ -87,7 +93,17 @@ export interface MapEditorReady {
     readonly state: PublishState;
     readonly version?: number | undefined;
   };
+  /** The border step's place search (02 §1.3). */
+  readonly places: PlaceSearchState;
 }
+
+export interface PlaceSearchState {
+  readonly query: string;
+  readonly state: "idle" | "searching" | "done" | "error";
+  readonly results: readonly PlaceResult[];
+}
+
+const NO_PLACES: PlaceSearchState = { query: "", state: "idle", results: [] };
 
 export type MapEditorModel =
   | { readonly kind: "loading" }
@@ -294,6 +310,7 @@ export class MapEditorController {
         building: false,
         problem: undefined,
         publish: { state: "idle" },
+        places: NO_PLACES,
       });
       await this.#lock(false);
       const remembered = this.#remembered();
@@ -731,6 +748,62 @@ export class MapEditorController {
       console.error(error);
       this.#patch({ mapLoading: false });
     }
+  }
+
+  // ---- The place search ----
+
+  #placeSearch = 0;
+
+  /**
+   * Searches places with an outline (the server asks OpenStreetMap). An empty
+   * query clears the results. Only the newest search's answer is kept.
+   */
+  async searchPlaces(query: string): Promise<void> {
+    const q = query.trim();
+    const mine = ++this.#placeSearch;
+    if (q.length < 2) {
+      this.#patch({ places: { query, state: "idle", results: [] } });
+      return;
+    }
+    this.#patch({ places: { query, state: "searching", results: [] } });
+    try {
+      const answer = await this.#deps.api.maps.places({
+        q,
+        ...(this.#deps.lang === undefined ? {} : { lang: this.#deps.lang }),
+      });
+      if (mine !== this.#placeSearch) return;
+      this.#patch({
+        places: {
+          query,
+          state: "done",
+          results: answer.items as readonly PlaceResult[],
+        },
+      });
+    } catch (error) {
+      if (mine !== this.#placeSearch) return;
+      console.error(error);
+      this.#patch({ places: { query, state: "error", results: [] } });
+    }
+  }
+
+  /**
+   * Adds a found place to the border, or cuts it out of it. The search is
+   * done with: its results clear.
+   */
+  addPlace(id: string, mode: "add" | "subtract"): void {
+    const ready = this.#ready();
+    const place = ready?.places.results.find((p) => p.id === id);
+    if (ready === undefined || place === undefined) return;
+    const stamp = this.#deps.now().epochMilliseconds.toString(36);
+    const added = placeParts(place, mode, (i) => `place-${id}-${stamp}-${i}`);
+    if (added.length === 0) return;
+    this.setBorder([...partsOfDoc(ready.doc), ...added]);
+    // The region the build extracts, when Basics has none yet.
+    if (
+      place.region !== undefined && mode === "add" &&
+      (ready.doc.region === undefined || !REGION_PATTERN.test(ready.doc.region))
+    ) this.setRegion(place.region);
+    this.#patch({ places: NO_PLACES });
   }
 
   // ---- Publishing ----

@@ -41,15 +41,16 @@ test("exclusions: the rule, Draw a zone, select one and label it", async ({ page
   await expectAccessible(page);
 });
 
-test("exclusions: while drawing, Finish waits for three corners", async ({ page }) => {
+test("exclusions: while drawing, Done waits for three corners", async ({ page }) => {
   await open(page, "map-exclusioneditor--drawing");
   await expect(page.locator('[data-drawing="exclusion"]')).toContainText(
     "Drawing a zone: 2 corners",
   );
-  await expect(page.getByRole("button", { name: "Finish" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  await expect(page.getByRole("button", { name: /^Done/ }))
+    .toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   await page.getByRole("button", { name: "Undo corner" }).click();
   await expect(last(page)).toHaveAttribute("data-last", "undo corner");
 });
@@ -106,6 +107,33 @@ test("versions: the owner marks one as wrong after a question; a viewer cannot",
   await open(page, "map-mapversionlist--viewer", {}, PHONE);
   await expect(page.getByRole("button", { name: /^More/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Map rules" })).toHaveCount(3);
+});
+
+test("a new map: Build draft says why it waits, and a place found becomes the border", async ({ page }) => {
+  await open(page, "map-mapeditorshell--new-map");
+  const demo = page.locator("[data-editor-new-demo]");
+  const build = page.getByRole("button", { name: "Build draft" });
+  await expect(build).toHaveAttribute("aria-disabled", "true");
+  await expect(build).toHaveAccessibleDescription(/Set the border first/);
+  await expect(page.locator("[data-build-next]")).toContainText(
+    "Set the border first. In Borders, find a place or draw an area.",
+  );
+
+  const search = page.getByRole("combobox", { name: "Find a place" });
+  await search.fill("Monaco");
+  await search.press("Enter");
+  const results = page.getByRole("list", { name: "Boundaries found" });
+  await expect(results.locator("[data-result]").first()).toContainText(
+    "Monaco",
+  );
+  await results.locator("[data-result]").first().getByRole("button", {
+    name: "Add",
+  }).click();
+  await expect(demo).not.toHaveAttribute("data-parts", "0");
+  await expect(build).not.toHaveAttribute("aria-disabled", "true");
+  await build.click();
+  await expect(demo).toHaveAttribute("data-last", "build");
+  await expectAccessible(page);
 });
 
 test("checks of one kind are one card with their subjects and one acknowledgement", async ({ page }) => {

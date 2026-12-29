@@ -15,6 +15,7 @@ import {
 } from "../../../dev-stack/src/config.ts";
 import { RATE_LIMIT_BYPASS } from "../env.ts";
 import { startFixturePipeline } from "./fixture-pipeline.ts";
+import { startFixturePlaces } from "./fixture-places.ts";
 
 /** Same flags as the `dev:stack` task in the root `deno.json`. */
 const devStackFlags = () => [
@@ -86,6 +87,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     blobDir: `${runDir}/blobs`,
     token: PIPELINE_TOKEN,
   });
+  // The border step's place search asks this, never Nominatim (`fixture-places.ts`).
+  const places = startFixturePlaces();
 
   const args = [
     "run",
@@ -113,6 +116,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
       DATA_DIR: dataDir,
       BLOB_DIR: `${runDir}/blobs`,
       JETLAG_MAP_PIPELINE_URL: pipeline.url,
+      JETLAG_PLACE_SEARCH_URL: places.url,
+      JETLAG_GEOFABRIK_INDEX_URL: `${places.url}/index-v1-nogeom.json`,
       NO_COLOR: "1",
     },
     stdin: "null",
@@ -188,6 +193,7 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     await exited;
     clearTimeout(timeout);
     await pipeline.stop();
+    await places.stop();
   };
 
   const timeoutMs = options.ios || options.android ? 25 * 60_000 : 5 * 60_000;
