@@ -77,3 +77,10 @@ link, passkeys (Chromium), Apple and Google through the dev issuer, the profile
 step and the permission primer. The game flows are marked `TODO` in
 `web/smoke.spec.ts`, `mixed/mixed.spec.ts` and `maestro/smoke.yaml`, with the
 steps each one will take.
+
+`android-back/back-flow.ts` walks the Android back button and the back gesture
+on an emulator (sign-in, Games, a game's tabs, Profile, the reaction layer, a
+question opened from the Feed). It is a script and not a suite: it needs a
+running stack, a debug build installed on the emulator, and the emulator's
+serial, and it refuses a serial that is not an emulator's. The command is in its
+header.

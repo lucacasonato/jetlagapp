@@ -102,8 +102,8 @@ export function connectNativeTabs(
  * Forwards the shell's back events to the back chain (`handleBack` and the
  * predictive back functions). What nobody handled leaves the app. It also
  * tells the shell whether the chain would take a back request
- * (`wantsBack()`): the shell sends events only then, and otherwise leaves back
- * to the system, so the back-to-home animation plays at the root. Returns
+ * (`wantsBack()`): the shell sends events only then, and otherwise moves the
+ * app to the background itself (the system would finish the activity). Returns
  * `null` where the shell has no back events (iOS, web), else the function
  * that unsubscribes.
  */

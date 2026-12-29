@@ -163,7 +163,7 @@ export function runNavCheck(bridge: JetlagBridge, say: (line: string) => void) {
     depth = n;
     lines.depth.textContent = `depth: ${n}`;
     // The page takes back only while a screen is pushed; at the root the
-    // system's back-to-home animation plays.
+    // shell moves the app to the background itself.
     const handled = n > 0;
     lines.handled.textContent = `back handled: ${handled}`;
     if (caps.has("nav.back.v1")) bridge.nav.setBackHandled(handled);

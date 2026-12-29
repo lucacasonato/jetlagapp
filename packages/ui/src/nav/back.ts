@@ -9,6 +9,10 @@
 //      with unsent changes registers one that returns `handled` to veto, and a
 //      `StackScreen` registers one that pops it. Children register after their
 //      parent, so a form inside a screen is asked before the screen.
+//   3. the fallback handlers (`fallback: true`), also the latest first. A tab
+//      bar registers one that goes to the first tab: whatever is open inside
+//      a tab, a screen of its stack or a form, is asked before it, whatever
+//      the order they mounted in.
 // It returns `default` when nobody took it: the shell then does what the
 // system does (leave the app, or the browser goes back).
 //
@@ -36,6 +40,8 @@ interface Entry {
   readonly handler: BackHandlerFn;
   /** Whether the handler would take a back request right now. */
   readonly wants: () => boolean;
+  /** Asked after every handler that is not a fallback. */
+  readonly fallback: boolean;
 }
 
 const handlers: Entry[] = [];
@@ -47,12 +53,16 @@ const handlers: Entry[] = [];
  * running it. The shell uses it to know if it should send back requests at
  * all (`subscribeBackWanted`). Call `refreshBackWanted()` when its answer
  * changes. Without it, a handler always counts as wanting back.
+ *
+ * A `fallback` handler is asked after all the others, however late they were
+ * registered: it is what back does when nothing inside the screen took it.
  */
 export function registerBackHandler(
   handler: BackHandlerFn,
   wants: () => boolean = () => true,
+  options: { readonly fallback?: boolean } = {},
 ): () => void {
-  const entry: Entry = { handler, wants };
+  const entry: Entry = { handler, wants, fallback: options.fallback === true };
   handlers.push(entry);
   refreshBackWanted();
   return () => {
@@ -65,7 +75,12 @@ export function registerBackHandler(
 /** Asks the registered handlers only, top first. */
 export function runBackHandlers(): BackResult {
   // A handler may remove itself or others while running.
-  for (const entry of [...handlers].reverse()) {
+  const asked = [...handlers].reverse();
+  const ordered = [
+    ...asked.filter((entry) => !entry.fallback),
+    ...asked.filter((entry) => entry.fallback),
+  ];
+  for (const entry of ordered) {
     if (handlers.includes(entry) && entry.handler() === "handled") {
       return "handled";
     }

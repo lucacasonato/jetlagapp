@@ -183,10 +183,17 @@ manifest sets `enableOnBackInvokedCallback`) that sends `navBack` (three-button
 back), and `navBackProgress`, `navBackCommit` and `navBackCancel` (predictive
 gesture, API 33+) to the page while it listens. The router answers by popping,
 or by calling `bridge.nav.exitApp()` (`moveTaskToBack`) when nothing took it.
-The callback is disabled until the page calls `bridge.nav.setBackHandled(true)`,
-which it does while an overlay or a handler would take back
-(`connectNativeBack`). While it is disabled the system handles back, and plays
-its back-to-home animation at the root.
+The callback is never off: the system's own handling of back at the root of this
+`singleTask` activity finishes it, and the page, its route and what is typed
+are lost. The page says whether it would take back with
+`bridge.nav.setBackHandled(true)`, which it does while an overlay or a handler
+would (`connectNativeBack`, called by `AppRoot`). While it says no (a root
+screen), or before it has started, the shell moves the task to the background
+itself (`moveTaskToBack`, as Home does), with no animation. The page owns the
+decision: an open layer closes first, then the screen on top goes back,
+then (from Feed, the third tab, Game, Maps, Rules or Profile) the tab bar goes
+to its first tab, and only a root screen leaves the app. Without the page
+connected, every back moves the task to the background, from any screen.
 
 Dialogs, the popup menu, date and time pickers, the share sheet and the
 settings screens are `bridge/ui/NativeDialogs.kt` (AppCompat dialogs; the app

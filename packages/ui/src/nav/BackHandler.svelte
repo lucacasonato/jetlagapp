@@ -21,9 +21,15 @@
   interface Props {
     onBack: () => BackResult;
     enabled?: boolean;
+    /**
+     * Asked after every handler that is not a fallback, whichever mounted
+     * first: for what back does when nothing inside the screen took it (a tab
+     * bar going to its first tab).
+     */
+    fallback?: boolean;
   }
 
-  const { onBack, enabled = true }: Props = $props();
+  const { onBack, enabled = true, fallback = false }: Props = $props();
 
   // Registered once, so its place in the order stays where it was mounted.
   // The props are read when a back request arrives.
@@ -32,6 +38,7 @@
     registerBackHandler(
       () => (enabled ? onBack() : "default"),
       () => enabled,
+      { fallback },
     )
   );
   $effect(() => {

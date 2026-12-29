@@ -11,6 +11,7 @@
   import {
     ActiveStrip,
     AppShell,
+    BackHandler,
     GameContextProvider,
     GameDayTimer,
     getMessagesContext,
@@ -30,6 +31,7 @@
   import { CorrectionDesk } from "./controllers/correction-desk.ts";
   import { CurseDesk } from "./controllers/curse-desk.ts";
   import { GameController } from "./controllers/game.ts";
+  import { tabBack } from "./controllers/tab-back.ts";
   import { GameMapController } from "./controllers/game-map.ts";
   import { createFeedController } from "./controllers/feed-setup.ts";
   import { unreadTotal } from "./controllers/feed-model.ts";
@@ -176,6 +178,21 @@
     if (tab !== undefined) void goto(fill(tab.path, page.params));
   }
 
+  // Android back from Feed, the third tab or Game goes to the Map, then leaves.
+  // Only where the shell sends back requests (see the app layout).
+  // svelte-ignore state_referenced_locally
+  const androidBack = app.bridge.capabilities.has("nav.back.v1");
+  const toFirst = tabBack(
+    () => selected,
+    () => tabs[0]?.id,
+    () => {
+      const first = tabs[0];
+      if (first !== undefined) {
+        void goto(fill(first.path, page.params), { replaceState: true });
+      }
+    },
+  );
+
   function select(id: string): void {
     // A question and a curse open their pages; the other items have no detail yet.
     const item = ready?.strip.find((candidate) => candidate.id === id);
@@ -279,6 +296,7 @@
 {/snippet}
 
 {#snippet shell()}
+  <BackHandler fallback enabled={androidBack && toFirst.wants()} onBack={() => toFirst.back()} />
   <NativeTabs
     items={nativeNav}
     value={selected}

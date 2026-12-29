@@ -142,3 +142,50 @@ test("wantsBack follows handlers, their wants and open layers", () => {
   expect(seen).toEqual([false, true, false, true, false]);
   expect(layer.listeners.size).toBe(1);
 });
+
+test("a fallback handler is asked last, whichever mounted last", () => {
+  const calls: string[] = [];
+  // A tab bar mounts after the screens it holds, and still comes last.
+  cleanups.push(registerBackHandler(() => {
+    calls.push("screen");
+    return "default";
+  }));
+  cleanups.push(registerBackHandler(
+    () => {
+      calls.push("tabs");
+      return "handled";
+    },
+    () => true,
+    { fallback: true },
+  ));
+  cleanups.push(registerBackHandler(() => {
+    calls.push("form");
+    return "default";
+  }));
+  expect(runBackHandlers()).toBe("handled");
+  expect(calls).toEqual(["form", "screen", "tabs"]);
+
+  calls.length = 0;
+  cleanups.push(registerBackHandler(() => {
+    calls.push("sheet-form");
+    return "handled";
+  }));
+  expect(runBackHandlers()).toBe("handled");
+  expect(calls).toEqual(["sheet-form"]);
+});
+
+test("a fallback that does not want back does not make the shell send it", () => {
+  const seen: boolean[] = [];
+  cleanups.push(subscribeBackWanted((wanted) => seen.push(wanted)));
+  let selected = "map";
+  cleanups.push(
+    registerBackHandler(() => "handled", () => selected !== "map", {
+      fallback: true,
+    }),
+  );
+  expect(wantsBack()).toBe(false);
+  expect(seen).toEqual([false]);
+  selected = "feed";
+  refreshBackWanted();
+  expect(seen).toEqual([false, true]);
+});

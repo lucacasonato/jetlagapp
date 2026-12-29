@@ -147,9 +147,11 @@ actions go to the native bar.
 
 ## BackHandler and the back chain
 
-`BackHandler` (`onBack(): "handled" | "default"`, `enabled`) registers for its
-lifetime. `back.ts` is the single entry: `handleBack()` closes the top overlay
-layer (`dismissTopLayer`), then asks handlers, most recent first. Returns
+`BackHandler` (`onBack(): "handled" | "default"`, `enabled`, `fallback`)
+registers for its lifetime. `back.ts` is the single entry: `handleBack()` closes
+the top overlay layer (`dismissTopLayer`), then asks handlers, most recent
+first, then the `fallback` handlers (a tab bar that goes to its first tab: it
+mounts after the screens inside it, and must be asked after them). Returns
 `default` when nobody took it. Shells and router call:
 
 - `handleBack()`: Android back button (`nav.back`), browser back. Web:
@@ -157,12 +159,15 @@ layer (`dismissTopLayer`), then asks handlers, most recent first. Returns
 - `backProgress`, `backCommit`, `backCancel`: predictive back
   (`nav.backProgress`, `nav.backCommit`, `nav.backCancel`).
 - `connectNativeBack(bridge)` wires all four events to these functions; what
-  nobody handled calls `nav.exitApp()`. Call it once at app start. It also sends
+  nobody handled calls `nav.exitApp()`. `AppRoot` calls it once at app start
+  (`native-back.test.ts` fails if it stops). It also sends
   `nav.setBackHandled(wantsBack())` at start and each time the answer changes:
   `wantsBack()` is true while an overlay layer is open or a handler that wants
   back is registered (`registerBackHandler(handler, wants)`; a `BackHandler`
   with `enabled={false}` does not). Android's shell takes back only while this
-  is true, so at the root the system's back-to-home animation plays.
+  is true; otherwise the shell moves the app to the background itself, because
+  the system's handling of back at the root finishes the activity (and the page
+  and its route with it).
 
 ## AppShell
 
@@ -216,9 +221,9 @@ Android checks, design review sign-off), copy review of the message keys (all
   against Android's own; `modal`/`sheet` presentations have an entrance but no
   drag-to-dismiss; haptics.
 - **BackHandler, back chain:** wired in the shells (NAT-03) and in the web
-  router (CLI-01). Android's system back-to-home preview is not shown while the
-  page listens for back events; the page could tell the shell when no handler is
-  registered.
+  router (CLI-01). Android's system back-to-home preview is not shown: the shell
+  always takes back, so that the root moves the task to the background instead
+  of finishing the activity.
 - **AppShell:** the window classes on real tablets and foldables; the split of
   the second pane is a fixed share.
 
