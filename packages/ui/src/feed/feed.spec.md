@@ -27,11 +27,15 @@ the screen (SCR-09) maps one to the other.
   guessed until then. Stays at the latest while the viewer is there; scrolled
   up, new items raise a pill with a count, and the viewer's own message always
   scrolls into view. Earlier items load near the top and keep the place on
-  screen. An `unread` item is the "new messages" line and the list opens on it.
-  `onViewedLatest(id)` is for the read marker. `role="feed"` with
-  `role="article"` items; `scrollToItem(id)` is exported for the catch-up jump
-  links. Rich card payloads come in as the `card` snippet. Day pills (`DayPill`)
-  separate calendar days and float at the top while scrolling.
+  screen. An `unread` item is the "new messages" line: the list opens with it a
+  quarter of the way down and the first unread message below it, or at the
+  bottom when all that follows the line fits on screen. With no line it opens at
+  `start` (the viewer's last place, or the latest). `onViewed(id)` is for the
+  read marker (the last item scrolled into view, once the list has opened) and
+  `onPosition` reports where the viewer is, for the next opening. `role="feed"`
+  with `role="article"` items; `scrollToItem(id)` is exported for the catch-up
+  jump links. Rich card payloads come in as the `card` snippet. Day pills
+  (`DayPill`) separate calendar days and float at the top while scrolling.
 - `MessageBubble`: the frame every message shares. Own and other, grouped,
   edited, deleted, reply preview, reactions, delivery. Queued bubbles have a
   dashed outline and `DeliveryStatus` says why. Phone looks: a long press (or

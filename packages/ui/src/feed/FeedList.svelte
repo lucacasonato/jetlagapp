@@ -10,10 +10,16 @@
     jumps down. The viewer's own message always scrolls into view.
   - Earlier items load when the top is near (`onLoadOlder`) and keep the place
     on screen. `loadingOlder` shows a spinner at the top.
-  - An `unread` item is the "new messages" line. The list opens on it when
-    there is one, otherwise at the latest.
-  - `onViewedLatest` tells the screen the id of the last item once the viewer
-    has seen it, for the read marker.
+  - An `unread` item is the "new messages" line. The list opens with it a
+    quarter of the way down and the first unread message right below it, or at
+    the bottom when everything after the line fits on screen (`openingScroll`).
+    With no line it opens where `start` says: the viewer's earlier place, or
+    the latest.
+  - `onViewed` tells the screen the id of the last item the viewer has seen
+    (scrolled into view), for the read marker. Nothing counts as seen before
+    the list has opened on its place. `onPosition` tells where the viewer is,
+    for the next time the list opens. `visit` counts up when the list is shown
+    again without being made again (a tab that stays mounted): it opens anew.
   - A day pill ("Today", "Yesterday", "Sat, Dec 27") stands above the first
     item of each calendar day in the viewer's zone, and above the "new
     messages" line when both fall on the same spot. While the viewer scrolls
@@ -24,7 +30,7 @@
   an item.
 -->
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import Pressable from "../foundations/Pressable.svelte";
   import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
@@ -38,10 +44,10 @@
   import EmptyState from "../feedback/EmptyState.svelte";
   import type { Snippet } from "svelte";
   import type { Attachment } from "svelte/attachments";
-  import type { FeedActions, FeedItem, RichCardItem } from "./feed.ts";
+  import type { FeedActions, FeedItem, FeedPosition, RichCardItem } from "./feed.ts";
   import FeedItemView from "./FeedItemView.svelte";
   import { continuesGroup } from "./grouping.ts";
-  import { atBottom, heightOf, prependedCount, visibleWindow } from "./virtual.ts";
+  import { atBottom, heightOf, openingScroll, prependedCount, visibleWindow } from "./virtual.ts";
 
   interface Props {
     items: readonly FeedItem[];
@@ -50,8 +56,14 @@
     hasOlder?: boolean;
     loadingOlder?: boolean;
     onLoadOlder?: (() => void) | undefined;
-    /** The viewer reached the latest item. */
-    onViewedLatest?: ((id: string) => void) | undefined;
+    /** The last item the viewer has seen, as they scroll. */
+    onViewed?: ((id: string) => void) | undefined;
+    /** Where the viewer is, as they scroll. */
+    onPosition?: ((position: FeedPosition) => void) | undefined;
+    /** Where to open when there is no "new messages" line. */
+    start?: FeedPosition | undefined;
+    /** Changes when the list is shown again: it opens anew. */
+    visit?: number | undefined;
     /** The card's own view, for the rich cards. */
     card?: Snippet<[RichCardItem]> | undefined;
     /** Names the feed: the channel. */
@@ -70,7 +82,10 @@
     hasOlder = false,
     loadingOlder = false,
     onLoadOlder,
-    onViewedLatest,
+    onViewed,
+    onPosition,
+    start,
+    visit,
     card,
     label,
     now,
@@ -91,6 +106,8 @@
 
   const ESTIMATE = 72;
   const OVERSCAN = 600;
+  /** The most frames the list takes to place itself as heights are measured. */
+  const SETTLE_FRAMES = 60;
   /** Within this many pixels of the top, earlier items load. */
   const LOAD_DISTANCE = 240;
 
@@ -105,6 +122,16 @@
   const nodes = new Map<Element, string>();
   let previous: readonly string[] = [];
   let started = false;
+  /** The list has opened on its place: what is in view now has been seen. */
+  let placed = $state(false);
+  /** Counts up to open the list anew. */
+  let epoch = $state(0);
+  let reported: string | undefined;
+  /** Heights were measured since the list last placed itself. */
+  let moved = false;
+  /** The list is placing itself again as the heights it guessed are measured. */
+  let settling = false;
+  let shownVisit = untrack(() => visit);
 
   const keys = $derived(items.map((item) => item.id));
   const view = $derived.by(() => {
@@ -140,7 +167,7 @@
         heights.set(key, height);
         changed = true;
         // An item above the viewport that changed size would push the page.
-        if (old !== undefined && scroller !== undefined && !stuck) {
+        if (old !== undefined && scroller !== undefined && !stuck && !settling) {
           const at = keys.indexOf(key);
           const top = heightOf(keys, at, heights, ESTIMATE);
           if (top + old <= scroller.scrollTop) scroller.scrollTop += height - old;
@@ -148,7 +175,8 @@
       }
       if (changed) {
         version += 1;
-        if (stuck) void tick().then(scrollToLatest);
+        moved = true;
+        if (stuck && !settling) void tick().then(scrollToLatest);
       }
     });
 
@@ -249,28 +277,134 @@
     stuck = atBottom(el.scrollTop, el.clientHeight, el.scrollHeight);
     if (stuck) arrived = 0;
     if (el.scrollTop < LOAD_DISTANCE) requestOlder();
+    if (placed) {
+      onPosition?.(positionOf(el));
+      report();
+    }
   }
 
-  // Start at the unread line, or at the latest.
+  /** The item at the top of the list, and the latest when the viewer is there. */
+  function positionOf(el: HTMLElement): FeedPosition {
+    if (stuck) return { kind: "latest" };
+    const top = el.getBoundingClientRect().top;
+    for (const slot of el.querySelectorAll<HTMLElement>(":scope > .slot")) {
+      const box = slot.getBoundingClientRect();
+      const id = slot.querySelector<HTMLElement>(".item")?.dataset["id"];
+      if (id !== undefined && box.bottom > top) return { kind: "item", id, offset: box.top - top };
+    }
+    return { kind: "latest" };
+  }
+
+  /** The last item scrolled into view, or the last item when at the bottom. */
+  function lastSeen(el: HTMLElement): string | undefined {
+    if (stuck) return items.findLast((item) => item.type !== "unread")?.id;
+    const edge = el.getBoundingClientRect().bottom;
+    let id: string | undefined;
+    for (const node of el.querySelectorAll<HTMLElement>(":scope > .slot .item")) {
+      const box = node.getBoundingClientRect();
+      // Seen once its end is in view, or when more than half of the list
+      // shows it (a message taller than the list can't have its end in view).
+      if (box.bottom > edge + 1 && edge - box.top < el.clientHeight / 2) break;
+      id = node.dataset["id"];
+    }
+    return id;
+  }
+
+  function report(): void {
+    const el = scroller;
+    if (el === undefined || !placed) return;
+    const id = lastSeen(el);
+    if (id === undefined || id === reported) return;
+    reported = id;
+    onViewed?.(id);
+  }
+
+  /** Puts the list where it opens: the unread line, the viewer's place, or the latest. */
+  function place(el: HTMLElement): void {
+    const unread = items.find((item) => item.type === "unread");
+    if (unread !== undefined) {
+      const top = heightOf(keys, keys.indexOf(unread.id), heights, ESTIMATE);
+      el.scrollTop = openingScroll({ top, scrollHeight: el.scrollHeight, viewport: el.clientHeight });
+      stuck = atBottom(el.scrollTop, el.clientHeight, el.scrollHeight);
+    } else if (start?.kind === "item" && keys.includes(start.id)) {
+      const top = heightOf(keys, keys.indexOf(start.id), heights, ESTIMATE);
+      el.scrollTop = Math.max(0, top - start.offset);
+      stuck = atBottom(el.scrollTop, el.clientHeight, el.scrollHeight);
+    } else {
+      scrollToLatest();
+      stuck = true;
+    }
+    scrollTop = el.scrollTop;
+  }
+
+  /** Opens the list anew: it places itself again once there are items. */
+  function restart(): void {
+    heights.clear();
+    started = false;
+    placed = false;
+    reported = undefined;
+    epoch = untrack(() => epoch) + 1;
+  }
+
+  // Shown again without being made again: open anew.
   $effect(() => {
+    if (visit === shownVisit) return;
+    shownVisit = visit;
+    restart();
+  });
+
+  // Open on the unread line, the viewer's place or the latest.
+  $effect(() => {
+    void epoch;
     const el = scroller;
     if (el === undefined || started || items.length === 0) return;
     started = true;
     viewport = el.clientHeight;
-    const unread = items.find((item) => item.type === "unread");
     void tick().then(() => {
-      if (unread === undefined) {
-        scrollToLatest();
-        stuck = true;
-      } else {
-        scrollToItem(unread.id);
-        // The heights above it were guessed: place it again once they are measured.
-        requestAnimationFrame(() => scrollToItem(unread.id));
-      }
-      scrollTop = el.scrollTop;
+      place(el);
       if (el.scrollTop < LOAD_DISTANCE) requestOlder();
+      settle(el);
     });
   });
+
+  /**
+   * The heights above the place were guessed. Place the list again each time
+   * some are measured, until a couple of frames pass with none (or enough
+   * frames pass that it is not going to settle), then it has opened.
+   */
+  function settle(el: HTMLElement): void {
+    settling = true;
+    moved = false;
+    let quiet = 0;
+    let frames = 0;
+    // Where the list put itself: a different place is the viewer's own scroll.
+    let at = el.scrollTop;
+    const step = (): void => {
+      if (scroller !== el || !started) {
+        settling = false;
+        return;
+      }
+      frames += 1;
+      const scrolledAway = Math.abs(el.scrollTop - at) > 2;
+      if (moved && !scrolledAway) {
+        moved = false;
+        quiet = 0;
+        place(el);
+        at = el.scrollTop;
+      } else {
+        quiet += 1;
+      }
+      if (scrolledAway || quiet >= 2 || frames >= SETTLE_FRAMES) {
+        settling = false;
+        placed = true;
+        onPosition?.(positionOf(el));
+        report();
+        return;
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
 
   $effect(() => {
     if (wasLoading && !loadingOlder) requested = false;
@@ -293,9 +427,8 @@
     }
     if (front < 0) {
       // A different list: start again.
-      heights.clear();
-      started = false;
       stuck = true;
+      restart();
       return;
     }
     const added = next.length - before.length;
@@ -310,10 +443,11 @@
     }
   });
 
-  // The latest item was seen.
+  // What the viewer sees as items arrive, once the list has opened.
   $effect(() => {
-    const last = items.at(-1);
-    if (stuck && last !== undefined && last.type !== "unread") onViewedLatest?.(last.id);
+    void keys;
+    void stuck;
+    if (placed) void tick().then(report);
   });
 </script>
 

@@ -579,13 +579,34 @@ test.describe("FeedList", () => {
         : el.scrollHeight - el.clientHeight - target;
     }, where);
 
-  test("opens on the unread line, and the pill jumps to the latest", async ({ page }) => {
+  test("opens at the bottom when what follows the unread line fits on screen", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
     await expect(page.getByRole("separator")).toContainText("2 new messages");
-    const pill = page.getByRole("button", { name: "Jump to latest" });
-    await expect(pill).toBeVisible();
-    await press(pill);
-    await expect(pill).toHaveCount(0);
+    await expect(page.getByRole("separator")).toBeInViewport();
+    await expect(page.getByRole("article").last()).toBeInViewport();
+    await expect(page.getByRole("article").last()).toContainText(
+      "Anyone near the station?",
+    );
+    await expect(page.getByRole("button", { name: "Jump to latest" }))
+      .toHaveCount(0);
+  });
+
+  test("opens with the unread line a quarter of the way down when a screenful follows it", async ({ page }) => {
+    await open(page, "feed-feedlist--long-unread");
+    const line = page.getByRole("separator");
+    await expect(line).toContainText("2 new messages");
+    await expect(line).toBeInViewport();
+    await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    const [box, area] = await Promise.all([
+      line.boundingBox(),
+      scroller(page).boundingBox(),
+    ]);
+    const from = (box!.y - area!.y) / area!.height;
+    expect(from).toBeGreaterThan(0.1);
+    expect(from).toBeLessThan(0.4);
+    // It is not at the bottom: the pill offers the latest.
+    await press(page.getByRole("button", { name: "Jump to latest" }));
     await expect(page.getByRole("article").last()).toContainText(
       "Anyone near the station?",
     );
@@ -593,7 +614,6 @@ test.describe("FeedList", () => {
 
   test("new messages while scrolled up do not move the page; the pill counts them", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
-    await press(page.getByRole("button", { name: "Jump to latest" }));
     await scrollTo(page, 400);
     await expect(page.getByRole("button", { name: "Jump to latest" }))
       .toBeVisible();
@@ -617,7 +637,6 @@ test.describe("FeedList", () => {
 
   test("the viewer's own message scrolls into view even when scrolled up", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
-    await press(page.getByRole("button", { name: "Jump to latest" }));
     await scrollTo(page, 400);
     await press(page.getByRole("button", { name: "Send a message" }));
     await expect(
@@ -628,7 +647,6 @@ test.describe("FeedList", () => {
 
   test("earlier pages load at the top, keep the place, and stop when there are no more", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
-    await press(page.getByRole("button", { name: "Jump to latest" }));
     await scrollTo(page, "top");
     await expect(page.getByText("1 page of earlier messages loaded"))
       .toBeVisible();
@@ -647,7 +665,6 @@ test.describe("FeedList", () => {
 
   test("only the items near the viewport are in the page", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
-    await press(page.getByRole("button", { name: "Jump to latest" }));
     await scrollTo(page, "top");
     await expect(page.getByText("1 page of earlier messages loaded"))
       .toBeVisible();
@@ -670,7 +687,6 @@ test.describe("FeedList", () => {
 
   test("a queued message retries from the feed", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
-    await press(page.getByRole("button", { name: "Jump to latest" }));
     const retry = page.getByRole("button", { name: "Retry now" });
     await expect(retry).toBeVisible();
     await press(retry);
@@ -679,7 +695,6 @@ test.describe("FeedList", () => {
 
   test("a reaction is added from the reaction button's pill", async ({ page }) => {
     await open(page, "feed-feedlist--interactive");
-    await press(page.getByRole("button", { name: "Jump to latest" }));
     await press(page.getByRole("button", { name: "Someone writes" }));
     const last = page.getByRole("article").last();
     await press(last.getByRole("button", { name: "Add reaction" }));

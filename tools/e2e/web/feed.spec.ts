@@ -472,6 +472,76 @@ test.describe("chat in Everyone", () => {
   });
 });
 
+test.describe("the new-messages line", () => {
+  test("it opens near the top, and a later visit only has what is still unread", async ({ browser }) => {
+    const { hider, seeker } = await playUntilSeeking(browser, {
+      position: SEEKERS,
+    });
+    await openFeed(hider);
+    const tab = (page: Page, name: RegExp): Locator =>
+      page.getByRole("navigation").getByRole("button", { name });
+    const line = seeker.getByTestId("feed-tab").getByRole("separator");
+    const list = seeker.getByRole("feed");
+    /** How far down the list a thing starts, in pixels. */
+    const below = async (thing: Locator): Promise<number> => {
+      const [box, area] = await Promise.all([
+        thing.boundingBox(),
+        list.boundingBox(),
+      ]);
+      return box!.y - area!.y;
+    };
+
+    // The seeker is on another tab when a message, taller than the list,
+    // comes. The Feed tab counts it.
+    const tall = Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`)
+      .join("\n\n");
+    await say(hider, tall);
+    await expect(tab(seeker, /feed/i)).toContainText("1");
+
+    // Opening the feed puts the line near the top, with the message below it.
+    await tab(seeker, /feed/i).click();
+    await expect(line).toBeVisible();
+    await expect(line).toHaveCount(1);
+    const height = (await list.boundingBox())!.height;
+    expect(await below(line)).toBeGreaterThanOrEqual(0);
+    expect(await below(line)).toBeLessThan(height / 2);
+    expect(await below(bubble(seeker, "Line 1"))).toBeGreaterThan(
+      await below(line),
+    );
+
+    // What was on screen is read: the tab's count goes.
+    await expect(tab(seeker, /feed/i)).not.toContainText("1");
+
+    // Away and back: the line is for what is still unread, and there is none.
+    // With nothing new, the list is where it was.
+    const scrolled = await list.evaluate((el) => el.scrollTop);
+    await tab(seeker, /map/i).click();
+    await expect(seeker.getByTestId("feed-tab")).toHaveCount(0);
+    await tab(seeker, /feed/i).click();
+    await expect(seeker.getByTestId("feed-tab")).toBeVisible();
+    await expect(bubble(seeker, "Line 1")).toBeVisible();
+    await expect(line).toHaveCount(0);
+    await expect.poll(() =>
+      list.evaluate((el, from) => Math.abs(el.scrollTop - from), scrolled)
+    ).toBeLessThan(40);
+
+    // Another message comes while the seeker is away: the line is above only
+    // that one.
+    await tab(seeker, /map/i).click();
+    await say(hider, "Second one");
+    await expect(tab(seeker, /feed/i)).toContainText("1");
+    await tab(seeker, /feed/i).click();
+    await expect(line).toHaveCount(1);
+    const second = bubble(seeker, "Second one");
+    await expect(second).toBeVisible();
+    expect(await below(second)).toBeGreaterThan(await below(line));
+    await expect(bubble(seeker, "Line 40")).toBeVisible();
+    expect(await below(bubble(seeker, "Line 40"))).toBeLessThan(
+      await below(line),
+    );
+  });
+});
+
 test.describe("channels", () => {
   test("the Seekers channel and the hider team's chat stay on their side", async ({ browser }) => {
     const { game, hider, seeker } = await playUntilSeeking(browser, {

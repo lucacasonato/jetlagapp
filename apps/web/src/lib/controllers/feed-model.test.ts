@@ -503,6 +503,43 @@ test("unread counts what others wrote after the read marker", () => {
   expect(unreadTotal(state, ME)).toBe(2);
 });
 
+test("what this device has shown the viewer counts as read before the server knows", () => {
+  const base = initialPlayStateOf(facts);
+  const message = (id: string, n: number) => ({
+    id,
+    channel: "everyone",
+    author: ANA,
+    at: Temporal.Instant.from(at(n)),
+    n,
+    kind: "text" as const,
+    recipients: null,
+    deleted: false,
+    reactions: {},
+    played: [],
+    mediaIds: [],
+  });
+  const state = {
+    ...base,
+    feed: {
+      ...base.feed,
+      count: 3,
+      messages: {
+        m1: message("m1", 1),
+        m2: message("m2", 2),
+        m3: message("m3", 3),
+      },
+      reads: { [ME]: { everyone: 1 } },
+    },
+  } as unknown as typeof base;
+  const of = (seen?: Map<string, number>) =>
+    unreadByChannel(state, ME, seen).get("everyone");
+  expect(of()).toEqual({ first: "m2", count: 2 });
+  expect(of(new Map([["everyone", 2]]))).toEqual({ first: "m3", count: 1 });
+  // The server's marker wins when it is ahead.
+  expect(of(new Map([["everyone", 0]]))).toEqual({ first: "m2", count: 2 });
+  expect(of(new Map([["everyone", 3]]))).toBeUndefined();
+});
+
 test("the outbox lists a queued message with its channel and may drop it", () => {
   const queued = record("PostMessage", {
     channel: "everyone",

@@ -521,6 +521,7 @@ export type {
   FeedActions,
   FeedAuthor,
   FeedItem,
+  FeedPosition,
   MediaThumb,
   MessageItem,
   Reaction,

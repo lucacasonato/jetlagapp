@@ -1116,16 +1116,25 @@ export interface Unread {
   readonly count: number;
 }
 
-/** Messages of others after the viewer's read marker, by channel. */
+/**
+ * Messages of others after the viewer's read marker, by channel. `seen` is
+ * what this device has shown the viewer and not yet had the server record (a
+ * marker waiting for a connection): the later of the two counts as read.
+ */
 export function unreadByChannel(
   state: PlayState,
   viewer: string,
+  seen?: ReadonlyMap<string, number>,
 ): ReadonlyMap<string, Unread> {
   const reads = state.feed.reads[viewer] ?? {};
   const found = new Map<string, Unread & { n: number }>();
   for (const message of Object.values(state.feed.messages)) {
     if (message.deleted || message.author === viewer) continue;
-    if ((reads[message.channel] ?? 0) >= message.n) continue;
+    const read = Math.max(
+      reads[message.channel] ?? 0,
+      seen?.get(message.channel) ?? 0,
+    );
+    if (read >= message.n) continue;
     const now = found.get(message.channel);
     found.set(
       message.channel,

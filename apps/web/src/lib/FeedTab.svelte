@@ -8,7 +8,7 @@
   import { page } from "$app/state";
   import { type MessageItem, ReactionPrefsStore, setReactionPrefsContext } from "@jetlag/ui";
   import { EDIT_WINDOW } from "@jetlag/rules";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { getAppContext } from "./context.ts";
   import type { FeedSnapshot } from "./controllers/feed.ts";
   import { storageOrUndefined } from "./controllers/identity.ts";
@@ -21,6 +21,12 @@
   const { app } = getAppContext();
   const runtime = getGameRuntime();
   const { feed } = runtime;
+
+  // A visit to the tab: what is "new" is decided now, before the list is
+  // drawn, from what is unread now. Leaving it ends the visit, so coming back
+  // starts a new one (a tab that stays mounted is told by the game shell).
+  feed.setActive(true);
+  onDestroy(() => feed.setActive(false));
 
   let snapshot = $state.raw<FeedSnapshot>(feed.snapshot());
   let text = $state("");
@@ -147,7 +153,8 @@
     onOpenLocation={() => feed.openLocation()}
     onDirections={(id) => feed.directions(id)}
     onOpenQuestion={openQuestion}
-    onViewedLatest={() => feed.viewedLatest()}
+    onViewed={(id) => feed.viewed(id)}
+    onPosition={(position) => feed.rememberPosition(position)}
     onCapture={() => void feed.capture()}
     onPick={() => void feed.pick()}
     onAttachFiles={(files) => void feed.attachFiles(files)}

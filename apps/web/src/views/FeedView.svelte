@@ -19,6 +19,7 @@
     QuestionCard,
     SegmentedControl,
     type FeedActions,
+    type FeedPosition,
     type MessageItem,
     type RichCardItem,
   } from "@jetlag/ui";
@@ -60,7 +61,8 @@
     onOpenLocation: () => void;
     onDirections: (id: string) => void;
     onOpenQuestion: (id: string) => void;
-    onViewedLatest: () => void;
+    onViewed: (id: string) => void;
+    onPosition: (position: FeedPosition) => void;
     onCapture: () => void;
     onPick: () => void;
     /** Pictures picked on the page: a hider writing where seekers read. */
@@ -222,7 +224,10 @@
           {actions}
           {card}
           label={messages.resolve(label)}
-          onViewedLatest={() => props.onViewedLatest()}
+          start={props.state.start}
+          visit={props.state.visit}
+          onViewed={props.onViewed}
+          onPosition={props.onPosition}
         />
       {/key}
     </div>

@@ -83,6 +83,8 @@ function setup(options: {
   now?: () => Temporal.Instant;
   /** Files the device still has, by local id. */
   files?: Record<string, { id: string; kind: string }>;
+  /** The Feed tab is on screen from the start (the default). */
+  active?: boolean;
 } = {}) {
   const submitted: Submitted[] = [];
   const cancelled: string[] = [];
@@ -92,7 +94,7 @@ function setup(options: {
   let items = options.items ?? [];
   let records = options.records ?? [];
   let retried = 0;
-  const state = initialPlayStateOf(facts);
+  let state = initialPlayStateOf(facts);
   const ready = (): GameReady =>
     ({
       kind: "ready",
@@ -114,6 +116,24 @@ function setup(options: {
     items: () => items,
     submit(input: Submitted) {
       submitted.push(input);
+      // The server takes a read marker and the read state follows.
+      if (input.type === "MarkChannelRead") {
+        const { channel, upTo } = input.payload as {
+          channel: string;
+          upTo: string;
+        };
+        const n = state.feed.messages[upTo]?.n ?? 0;
+        state = {
+          ...state,
+          feed: {
+            ...state.feed,
+            reads: {
+              ...state.feed.reads,
+              [ME]: { ...state.feed.reads[ME], [channel]: n },
+            },
+          },
+        };
+      }
       const record = {
         requestId: `0193a000-0000-7000-8000-00000000000${submitted.length}`,
         game: "g1",
@@ -205,6 +225,7 @@ function setup(options: {
     openMap: () => {},
     appleMaps: false,
   } as unknown as FeedControllerOptions);
+  feed.setActive(options.active ?? true);
   feed.start();
   const ready2 = () => {
     const snapshot = feed.snapshot();
@@ -219,6 +240,34 @@ function setup(options: {
     ready: ready2,
     setItems(next: StreamItem[]) {
       items = next;
+      for (const listener of listeners) listener();
+    },
+    /** Messages the folded state holds, with the viewer's read marker. */
+    setMessages(
+      list: { id: string; n: number; author: string }[],
+      read: number,
+    ) {
+      state = {
+        ...state,
+        feed: {
+          ...state.feed,
+          count: list.length,
+          messages: Object.fromEntries(list.map((m) => [m.id, {
+            id: m.id,
+            channel: "everyone",
+            author: m.author,
+            at: T0.add({ minutes: m.n }),
+            n: m.n,
+            kind: "text" as const,
+            recipients: null,
+            deleted: false,
+            reactions: {},
+            played: [],
+            mediaIds: [],
+          }])),
+          reads: { [ME]: { everyone: read } },
+        },
+      } as unknown as typeof state;
       for (const listener of listeners) listener();
     },
     setRecords(next: OutboxRecord[]) {
@@ -378,12 +427,170 @@ test("a queued message is retried now, and a refused edit rolls back with a noti
   expect(t.ready().notice).toBeDefined();
 });
 
-test("reaching the latest message sends the read marker once, and not offline", () => {
+test("seeing a message the state does not hold sends no read marker", () => {
   const t = setup({ items: [posted("msg_a", ANA, T0, "hello")] });
   // The folded state of this fixture holds no messages, so there is nothing
   // to mark: the marker needs the state's own message numbers.
-  t.feed.viewedLatest();
+  t.feed.viewed("msg_a");
   expect(t.submitted).toHaveLength(0);
+});
+
+/** A chat of messages from Ana, numbered from 1, in the log and the state. */
+function chat(t: ReturnType<typeof setup>, count: number, read: number) {
+  const ids = Array.from({ length: count }, (_, i) => `m${i + 1}`);
+  t.setItems(
+    ids.map((id, i) => posted(id, ANA, T0.add({ minutes: i + 1 }), id)),
+  );
+  t.setMessages(ids.map((id, i) => ({ id, n: i + 1, author: ANA })), read);
+  return ids;
+}
+
+/** The "new messages" line: how many, and the message right below it. */
+const lineOf = (t: ReturnType<typeof setup>) => {
+  const items = t.ready().items;
+  const at = items.findIndex((i) => i.type === "unread");
+  const line = items[at];
+  return line?.type === "unread"
+    ? { before: items[at + 1]?.id, count: line.count }
+    : undefined;
+};
+
+const markers = (t: ReturnType<typeof setup>) =>
+  t.submitted.filter((s) => s.type === "MarkChannelRead").map((s) =>
+    (s.payload as { upTo: string }).upTo
+  );
+
+test("a visit opens with the line before the first unread message", () => {
+  const t = setup({ active: false });
+  chat(t, 3, 1);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toEqual({ before: "m2", count: 2 });
+  expect(t.ready().items.map((i) => i.type)).toEqual([
+    "message",
+    "unread",
+    "message",
+    "message",
+  ]);
+});
+
+test("a visit with nothing unread has no line and opens at the latest", () => {
+  const t = setup({ active: false });
+  chat(t, 2, 2);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toBeUndefined();
+  expect(t.ready().start).toEqual({ kind: "latest" });
+});
+
+test("messages are read as they are seen, the line stays for the visit, and the next visit has no line for them", () => {
+  const t = setup({ active: false });
+  chat(t, 2, 1);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toEqual({ before: "m2", count: 1 });
+  t.feed.viewed("m2");
+  expect(markers(t)).toEqual(["m2"]);
+  // It stays where it was, so the viewer can see where they left off.
+  expect(lineOf(t)).toEqual({ before: "m2", count: 1 });
+  // Away and back: what was seen is not new again.
+  t.feed.setActive(false);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toBeUndefined();
+});
+
+test("a message that comes while the viewer is away is the only one the next line is above", () => {
+  const t = setup({ active: false });
+  chat(t, 2, 1);
+  t.feed.setActive(true);
+  t.feed.viewed("m2");
+  t.feed.setActive(false);
+  chat(t, 3, 2);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toEqual({ before: "m3", count: 1 });
+});
+
+test("only what was seen is read: the next line goes before the first message the viewer did not reach", () => {
+  const t = setup({ active: false });
+  chat(t, 4, 0);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toEqual({ before: "m1", count: 4 });
+  t.feed.viewed("m2");
+  expect(markers(t)).toEqual(["m2"]);
+  t.feed.setActive(false);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toEqual({ before: "m3", count: 2 });
+});
+
+test("seeing only the line reads nothing", () => {
+  const t = setup({ active: false });
+  chat(t, 2, 0);
+  t.feed.setActive(true);
+  t.feed.viewed("unread");
+  expect(markers(t)).toEqual([]);
+});
+
+test("nothing is read while the tab is not on screen", () => {
+  const t = setup({ active: false });
+  chat(t, 2, 0);
+  t.feed.viewed("m2");
+  expect(t.submitted).toHaveLength(0);
+  t.feed.setActive(true);
+  t.feed.setActive(false);
+  t.feed.viewed("m2");
+  expect(t.submitted).toHaveLength(0);
+});
+
+test("a marker that waits for a connection is sent when it returns, and counts as read meanwhile", async () => {
+  const t = setup({ active: false });
+  chat(t, 2, 0);
+  t.feed.setActive(true);
+  t.setConnection({ kind: "offline", since: T0 });
+  t.feed.viewed("m2");
+  expect(t.submitted).toHaveLength(0);
+  t.feed.setActive(false);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toBeUndefined();
+  t.setConnection({ kind: "live" });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(markers(t)).toEqual(["m2"]);
+  t.feed.stop();
+});
+
+test("a visit with nothing unread opens where the viewer left the list", () => {
+  const t = setup({ active: false });
+  chat(t, 5, 5);
+  t.feed.setActive(true);
+  expect(t.ready().start).toEqual({ kind: "latest" });
+  t.feed.rememberPosition({ kind: "item", id: "m2", offset: -12 });
+  t.feed.setActive(false);
+  t.feed.setActive(true);
+  expect(t.ready().start).toEqual({ kind: "item", id: "m2", offset: -12 });
+  // At the bottom, it is the bottom again.
+  t.feed.rememberPosition({ kind: "latest" });
+  t.feed.setActive(false);
+  t.feed.setActive(true);
+  expect(t.ready().start).toEqual({ kind: "latest" });
+});
+
+test("unread messages come before the place the viewer left", () => {
+  const t = setup({ active: false });
+  chat(t, 3, 3);
+  t.feed.setActive(true);
+  t.feed.rememberPosition({ kind: "item", id: "m1", offset: 0 });
+  t.feed.setActive(false);
+  chat(t, 4, 3);
+  t.feed.setActive(true);
+  expect(lineOf(t)).toEqual({ before: "m4", count: 1 });
+});
+
+test("a visit counts up each time the tab comes on screen", () => {
+  const t = setup({ active: false });
+  const first = t.ready().visit;
+  t.feed.setActive(true);
+  expect(t.ready().visit).toBe(first + 1);
+  t.feed.setActive(true);
+  expect(t.ready().visit).toBe(first + 1);
+  t.feed.setActive(false);
+  t.feed.setActive(true);
+  expect(t.ready().visit).toBe(first + 2);
 });
 
 test("after a gap of more than two minutes the new-messages line says how long, and a card holds the rest", async () => {

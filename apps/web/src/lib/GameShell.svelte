@@ -118,6 +118,9 @@
   $effect(() => {
     if (named !== undefined) remembered = named;
   });
+  // The Feed tab reads messages only while it is the tab on screen, and each
+  // time it comes back it starts a new visit (see `FeedController.setActive`).
+  $effect(() => runtime.feed.setActive(selected === "feed"));
   const third = $derived<ThirdTab>(ready?.model.third ?? named ?? remembered);
   const tabs = $derived(gameTabs(third));
   // The Feed tab counts what the viewer has not read.
