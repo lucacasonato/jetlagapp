@@ -55,6 +55,7 @@ import {
 } from "./answer-model.ts";
 import {
   type DeviceFix,
+  followLocation,
   type LocationEvent,
   type LocationSource,
 } from "./ask-location.ts";
@@ -842,7 +843,10 @@ export class QuestionDetailController {
 
   #followLocation(needed: boolean): void {
     if (needed && this.#stopLocation === undefined) {
-      this.#stopLocation = this.#o.location?.watch((e) => this.#onLocation(e));
+      const source = this.#o.location;
+      this.#stopLocation = source === undefined
+        ? undefined
+        : followLocation(source, (e) => this.#onLocation(e));
       if (this.#o.location === undefined) this.#locationFailure = "unavailable";
       // A watch reports a change. The answer needs a position that is
       // fresh when it is sent, so the device is asked now and then.

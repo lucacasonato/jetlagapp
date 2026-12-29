@@ -23,7 +23,11 @@ export type LocationEvent =
   | { readonly kind: "unavailable" };
 
 export interface LocationSource {
-  /** Follows the position until the returned function is called. */
+  /**
+   * Follows the position until the returned function is called. The listener
+   * is never called from inside `watch` itself: the first event comes later,
+   * as it does from a device.
+   */
   watch(listener: (event: LocationEvent) => void): () => void;
   /**
    * One position, asked for now. A held one up to `maxAgeMs` old will do
@@ -31,6 +35,37 @@ export interface LocationSource {
    * asks for `0`.
    */
   current(maxAgeMs?: number): Promise<LocationEvent>;
+}
+
+/**
+ * `source.watch(listener)` for a caller that keeps the returned function and
+ * may start a watch again from its own listener. Events a source sends from
+ * inside `watch`, against its contract, come a microtask later, once the
+ * caller holds the function: called at once, the listener would see no watch
+ * yet and start another, and so on until the stack runs out.
+ */
+export function followLocation(
+  source: LocationSource,
+  listener: (event: LocationEvent) => void,
+): () => void {
+  let ended = false;
+  let early: LocationEvent[] | undefined = [];
+  const stop = source.watch((event) => {
+    if (ended) return;
+    if (early !== undefined) early.push(event);
+    else listener(event);
+  });
+  const held = early;
+  early = undefined;
+  if (held.length > 0) {
+    queueMicrotask(() => {
+      for (const event of held) if (!ended) listener(event);
+    });
+  }
+  return () => {
+    ended = true;
+    stop();
+  };
 }
 
 interface PositionLike {
