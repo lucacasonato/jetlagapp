@@ -60,7 +60,7 @@
   const messages = getMessagesContext();
 
   const screen = $derived(screenById(id));
-  const parent = $derived(parentPath(screen, page.params));
+  const parent = $derived(parentPath(screen, page.params, page.url.searchParams));
   const root = $derived(screen.parent === undefined);
   const title = $derived(titleOverride ?? screen.title);
 

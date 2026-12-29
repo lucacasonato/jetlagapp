@@ -16,7 +16,7 @@
   import { HIDER_OFF_AT_START } from "./controllers/game-map-model.ts";
   import { mapLayersOf, seekersViewOn } from "./controllers/map-layers.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { fill, ref } from "./screens.ts";
+  import { fill, questionPath, ref } from "./screens.ts";
   import GameMapView from "../views/GameMapView.svelte";
   import type { GameMapSnapshot } from "../views/game-map.ts";
   import type { ActionState, DeclareState } from "./controllers/game.ts";
@@ -221,10 +221,7 @@
           latest={map.kind === "ready" ? map.latest : undefined}
           now={clock}
           onOpenQuestion={(id) =>
-            void goto(fill("/games/:gameId/questions/:questionId", {
-              ...page.params,
-              questionId: id,
-            }))}
+            void goto(questionPath(page.params, id, "map"))}
         />
       </Stack>
     {/if}

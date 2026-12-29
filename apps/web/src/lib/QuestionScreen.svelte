@@ -17,7 +17,7 @@
     QuestionDetailController,
   } from "./controllers/question-detail.ts";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { fill, ref } from "./screens.ts";
+  import { originOf, questionPath, ref } from "./screens.ts";
   import ErrorFrame from "../views/ErrorFrame.svelte";
   import GameStateFrame from "../views/GameStateFrame.svelte";
   import QuestionDetailView from "../views/QuestionDetailView.svelte";
@@ -62,10 +62,8 @@
   });
 
   function openQuestion(id: string): void {
-    void goto(fill("/games/:gameId/questions/:questionId", {
-      ...page.params,
-      questionId: id,
-    }));
+    // The replacement opens from the same tab as the question it replaces.
+    void goto(questionPath(page.params, id, originOf(page.url.searchParams)));
   }
 </script>
 

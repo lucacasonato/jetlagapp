@@ -5,11 +5,14 @@ import { expect, test } from "vitest";
 import {
   fill,
   gameTabs,
+  originOf,
   parentPath,
+  questionPath,
   reportRoute,
   screenById,
   screenForRoute,
   SCREENS,
+  tabOf,
   thirdTabOf,
 } from "./screens.ts";
 
@@ -187,4 +190,40 @@ test("the third in-game tab follows the screen it names", () => {
   expect(thirdTabOf(screenById("gameQuestion"))).toBe("questions");
   expect(thirdTabOf(screenById("gameNextRun"))).toBe("nextRun");
   expect(thirdTabOf(screenById("gameScore"))).toBeUndefined();
+});
+
+test("a question stays on the tab it was opened over", () => {
+  const question = screenById("gameQuestion");
+  const from = (query: string) => new URLSearchParams(query);
+  // Opened from the Feed or the Map: that tab stays selected.
+  expect(tabOf(question, from("from=feed"))).toBe("feed");
+  expect(tabOf(question, from("from=map"))).toBe("map");
+  // From the third tab, a link or a push, or an unknown origin: the third.
+  expect(tabOf(question, from(""))).toBe("third");
+  expect(tabOf(question, from("from=third"))).toBe("third");
+  expect(tabOf(question, from("from=nope"))).toBe("third");
+  expect(tabOf(question)).toBe("third");
+  // Other screens keep their own tab, whatever the query says.
+  expect(tabOf(screenById("gameFeed"), from("from=map"))).toBe("feed");
+  expect(tabOf(screenById("gameHand"), from("from=feed"))).toBe("third");
+  expect(tabOf(screenById("games"))).toBe("games");
+  expect(tabOf(undefined)).toBeUndefined();
+});
+
+test("a question's URL names its origin, and back without history goes there", () => {
+  const params = { gameId: "g1", questionId: "q1" };
+  expect(questionPath(params, "q2")).toBe("/games/g1/questions/q2");
+  expect(questionPath(params, "q2", "feed")).toBe(
+    "/games/g1/questions/q2?from=feed",
+  );
+  expect(originOf(new URLSearchParams("from=map"))).toBe("map");
+  expect(originOf(new URLSearchParams("from=hand"))).toBeUndefined();
+  expect(originOf(undefined)).toBeUndefined();
+
+  const question = screenById("gameQuestion");
+  expect(parentPath(question, params, new URLSearchParams("from=feed")))
+    .toBe("/games/g1/feed");
+  expect(parentPath(question, params, new URLSearchParams("from=map")))
+    .toBe("/games/g1");
+  expect(parentPath(question, params)).toBe("/games/g1/questions");
 });

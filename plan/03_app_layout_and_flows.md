@@ -245,7 +245,7 @@ Links (iOS, `apple-app-site-association`) and Android App Links
 | `/rooms/<roomId>/settings` | Room settings | host edits, others view | |
 | `/games/<gameId>` | Game shell, Map tab | member only | |
 | `/games/<gameId>/feed[/<channel>]` | Feed tab, scrolled to bottom | member | channel: `everyone` / `seekers` / `team` |
-| `/games/<gameId>/questions/<questionId>` | Question detail (for hider with pending question: Answer sheet opens) | member | Push for "question asked" lands here. |
+| `/games/<gameId>/questions/<questionId>` | Question detail (for hider with pending question: Answer sheet opens) | member | Push for "question asked" lands here. Opened from the Map or Feed it carries `?from=map` / `?from=feed`: that tab stays selected (rail, tab bar and native bar) and back without history goes to it. Otherwise the third tab is selected. |
 | `/games/<gameId>/curses/<curseId>` | Active curse detail | member | Push for "curse cast" lands here. |
 | `/games/<gameId>/draw/<drawId>` | Draw & keep picker | hider team only | Server returns 404 for others (no existence leak). |
 | `/games/<gameId>/hand` | Hand tab | hider team only | |
