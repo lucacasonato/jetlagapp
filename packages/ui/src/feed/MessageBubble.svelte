@@ -127,7 +127,11 @@
 
   function down(event: PointerEvent): void {
     if (!touchLook || deleted || event.button !== 0) return;
-    if ((event.target as Element).closest("button, a, [role=slider], input") !== null) return;
+    // A press on a photo, a video or the play button may still be a long
+    // press: a short one is theirs (open, play), a held one opens the layer,
+    // which then swallows the click that follows. Links, sliders and fields
+    // keep their own gestures.
+    if ((event.target as Element).closest("a, [role=slider], input, textarea") !== null) return;
     gesture = {
       id: event.pointerId,
       x: event.clientX,
@@ -490,6 +494,15 @@
 
   .row[data-touch] .bubble {
     -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* The system's own long press on a picture (its callout, or a drag) would
+     take the press from the message. */
+  .row[data-touch] :global(img),
+  .row[data-touch] :global(video) {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
     user-select: none;
   }
 

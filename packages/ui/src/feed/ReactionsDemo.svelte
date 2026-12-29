@@ -12,11 +12,13 @@
   import { getMessagesContext } from "../context/messages.ts";
   import Stack from "../foundations/Stack.svelte";
   import Text from "../foundations/Text.svelte";
-  import { CHAT, storyAuthors } from "../storydata-feed.ts";
+  import { CHAT, storyAuthors, storyMedia, storyPeaks } from "../storydata-feed.ts";
   import { storyClockStart } from "../storydata-game.ts";
   import ClockStage from "../time/ClockStage.svelte";
   import type { Reaction } from "./feed.ts";
+  import MediaMessage from "./MediaMessage.svelte";
   import MessageBubble from "./MessageBubble.svelte";
+  import VoiceMessage from "./VoiceMessage.svelte";
   import { ReactionPrefsStore, setReactionPrefsContext } from "./reaction-prefs.ts";
   import { plainBlocks } from "./rich.ts";
 
@@ -48,7 +50,10 @@
     other: [{ emoji: "\u{1F44D}", count: 2, own: false }],
     long: [],
     own: [{ emoji: "\u{1F525}", count: 1, own: true }, { emoji: "\u{1F602}", count: 2, own: false }],
+    photo: [],
+    voice: [],
   });
+  const photo = storyMedia(1);
   let last = $state<string>();
 
   function toggle(id: string, emoji: string): void {
@@ -120,6 +125,29 @@
           onReact={(emoji) => toggle("long", emoji)}
           onReply={action("reply")}
           onCopy={action("copy")}
+        />
+      </div>
+      <div data-demo="photo">
+        <MediaMessage
+          author={ana!}
+          sentAt={at(6)}
+          media={photo}
+          reactions={reactions["photo"]}
+          onOpen={action("open")}
+          onReact={(emoji) => toggle("photo", emoji)}
+          onReply={action("reply")}
+        />
+      </div>
+      <div data-demo="voice">
+        <VoiceMessage
+          author={ben!}
+          sentAt={at(5)}
+          duration={Temporal.Duration.from({ seconds: 12 })}
+          waveform={storyPeaks()}
+          reactions={reactions["voice"]}
+          onPlay={action("play")}
+          onReact={(emoji) => toggle("voice", emoji)}
+          onReply={action("reply")}
         />
       </div>
       <div data-demo="own">
