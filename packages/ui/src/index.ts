@@ -641,11 +641,15 @@ export { COIN_SIDES, type CoinSide, type RollSource } from "./dice/dice.ts";
 export { default as PauseOverlay } from "./pause/PauseOverlay.svelte";
 export { default as RestPeriodScreen } from "./pause/RestPeriodScreen.svelte";
 export { default as GameDayTimer } from "./pause/GameDayTimer.svelte";
+export { default as PauseControl } from "./pause/PauseControl.svelte";
+export { default as PauseSheet } from "./pause/PauseSheet.svelte";
+export { default as DayStartTakeover } from "./pause/DayStartTakeover.svelte";
 export {
   type DayStartLine,
   type FrozenClock,
   GAME_PAUSE_REASONS,
   type GamePauseReason,
+  PAUSE_REASON_KEYS,
   type PositionCheck,
   type ResumeRequirement,
 } from "./pause/pause.ts";

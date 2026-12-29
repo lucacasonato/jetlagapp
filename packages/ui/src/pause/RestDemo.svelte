@@ -15,9 +15,11 @@
   interface Props {
     host?: boolean;
     position?: PositionCheck;
+    /** No day is scheduled after this one. */
+    noNext?: boolean;
   }
 
-  const { host = false, position: check = { state: "unknown" } }: Props = $props();
+  const { host = false, position: check = { state: "unknown" }, noNext = false }: Props = $props();
 
   const rest = storyRest();
   const names = storyNames();
@@ -33,7 +35,7 @@
   ];
 
   const lines = $derived<DayStartLine[]>([
-    { id: "a", team: names.teamA, confirmedBy: inPosition ? names.first : undefined },
+    { id: "a", team: names.teamA, confirmedBy: inPosition ? names.first : undefined, mine: true },
     { id: "b", team: names.teamB, onNudge: () => (nudges += 1) },
   ]);
 </script>
@@ -47,7 +49,7 @@
   bind:open
   day={rest.day}
   startedAt={rest.startedAt}
-  nextStart={rest.nextStart}
+  nextStart={noNext ? undefined : rest.nextStart}
   viewerTimeZone="Europe/London"
   {clocks}
   positionLabel={cardMessages.positionLabel}

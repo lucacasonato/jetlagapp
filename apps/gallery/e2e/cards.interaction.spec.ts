@@ -750,22 +750,20 @@ test.describe("PauseOverlay", () => {
     await expect(readout(page, "pause")).toHaveText(rx("true|1|0|true"));
   });
 
-  test("a player has no force button; the host asks first, and holds", async ({ page }) => {
+  test("a player has no force button; the host holds, and is told the consequence", async ({ page }) => {
     await open(page, "pause-pauseoverlay--player");
     await expect(page.getByRole("button", { name: "Resume now" })).toHaveCount(
       0,
     );
     await open(page, "pause-pauseoverlay--host");
     const overlay = page.getByRole("dialog", { name: "Game paused" });
-    await overlay.getByRole("button", { name: "Resume now" }).click();
-    await expect(overlay.getByText("Resume without waiting?")).toBeVisible();
-    await expect(overlay.getByText(/3 people are not in position\./))
-      .toBeVisible();
-    // Keep waiting leaves everything as it was.
-    await overlay.getByRole("button", { name: "Keep waiting" }).click();
-    await expect(overlay.getByText("Resume without waiting?")).toHaveCount(0);
-    await overlay.getByRole("button", { name: "Resume now" }).click();
-    await overlay.getByRole("button", { name: "Resume now" }).last().focus();
+    await expect(
+      overlay.getByText(
+        "3 people are not in position. Resumes for everyone without waiting.",
+      ),
+    ).toBeVisible();
+    // One control, a hold (a swipe on phones): no button that resumes at once.
+    await overlay.getByRole("button", { name: "Resume now" }).focus();
     await page.keyboard.press("Enter");
     await overlay.getByRole("button", { name: "Resume now" }).last().click();
     await expect(readout(page, "pause")).toHaveText(rx("false|0|1|true"));
@@ -800,9 +798,11 @@ test.describe("RestPeriodScreen", () => {
     const screen = page.getByRole("dialog", { name: "Day 1 is over" });
     await expect(screen.getByText("Waiting")).toHaveCount(2);
     await screen.getByRole("button", { name: "I'm in position" }).click();
-    await expect(screen.getByText("You confirmed. Waiting for the others."))
+    // The row says it, and the button that confirmed is gone.
+    await expect(screen.getByText("You confirmed", { exact: true }))
       .toBeVisible();
-    await expect(screen.getByText(/ confirmed$/)).toHaveCount(1);
+    await expect(screen.getByRole("button", { name: "I'm in position" }))
+      .toHaveCount(0);
     await expect(readout(page, "rest")).toHaveText(rx("true|0|0"));
   });
 
@@ -821,8 +821,12 @@ test.describe("RestPeriodScreen", () => {
     const screen = page.getByRole("dialog", { name: "Day 1 is over" });
     await screen.getByRole("button", { name: "Start game day" }).click();
     await expect(screen.getByText("Start the day now?")).toBeVisible();
-    await expect(screen.getByText("A team has not confirmed.")).toBeVisible();
-    await expect(screen.getByText("The scheduled start is later."))
+    // What it skips is inside the warning, with the hold below it.
+    const warning = screen.getByRole("status").filter({
+      hasText: "Start the day now?",
+    });
+    await expect(warning.getByText("A team has not confirmed.")).toBeVisible();
+    await expect(warning.getByText("The scheduled start is later."))
       .toBeVisible();
     await screen.getByRole("button", { name: "Start game day" }).last().focus();
     await page.keyboard.press("Enter");
@@ -838,16 +842,22 @@ test.describe("RestPeriodScreen", () => {
 });
 
 test.describe("GameDayTimer", () => {
-  test("shows the day, the end in the room's time and the time left; the clock moves it", async ({ page }) => {
+  test("the header is one plain row and the chip says once how long is left; the clock moves it", async ({ page }) => {
     await open(page, "pause-gamedaytimer--scrub");
-    const day = page.getByRole("group", { name: named("Day 1 · ends *") });
-    await expect(day).toHaveCount(2);
-    const timer = day.first().getByRole("timer");
+    const header = page.getByRole("group", { name: named("Day 1 · ends *") });
+    await expect(header).toHaveCount(1);
+    await expect(header.getByRole("timer")).toContainText("28:00");
+    // A plain row: no state word and no caption under the digits.
+    await expect(header.getByText("Soon")).toHaveCount(0);
+    await expect(header.getByText("Clock time")).toHaveCount(0);
+    const chip = page.getByRole("group", { name: "Day 1 ends in" });
+    await expect(chip).toHaveCount(1);
+    const timer = chip.getByRole("timer");
     await expect(timer).toContainText("28:00");
     await expect(timer).toHaveAttribute("data-state", "attention");
     await press(page.getByRole("button", { name: "Forward 1m" }));
     await expect(timer).toContainText("27:00");
-    const hardOut = page.getByRole("group", { name: named("Hard out at *") });
+    const hardOut = page.getByRole("group", { name: "Hard out in" });
     await expect(hardOut.getByRole("timer")).toHaveAttribute(
       "data-state",
       "normal",

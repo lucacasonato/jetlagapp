@@ -49,6 +49,8 @@ export interface DayStartLine {
   /** The player whose confirmation stands for the team, once there is one. */
   readonly confirmedBy?: TextContent | undefined;
   readonly onNudge?: (() => void) | undefined;
+  /** The viewer's own team: its confirmed state reads "You confirmed". */
+  readonly mine?: boolean | undefined;
 }
 
 /** How far the viewer is from the saved position. */

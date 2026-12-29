@@ -29,6 +29,13 @@ export function teamSizes(count: number): [number, number] {
   return [first, count - first];
 }
 
+/** The room's game days and hard out, as zoned strings in the room's zone. */
+export interface LobbySchedule {
+  days: { startsAt: string; endsAt: string }[];
+  hardOutAt: string | null;
+  hardOutRunPolicy: "score_as_found" | "void_run";
+}
+
 export interface DeckEntry {
   defId: string;
   count: number;
@@ -40,7 +47,7 @@ export async function openLobby(
   /** The room's deck. The default is `DECK`, one of each. */
   deck: readonly DeckEntry[] = DECK.map((defId) => ({ defId, count: 1 })),
   /** The room plays with the expansion (the host owns it). */
-  options: { expansion?: boolean } = {},
+  options: { expansion?: boolean; schedule?: LobbySchedule } = {},
 ): Promise<Lobby> {
   const host = bots[0]!;
   const room = await host.createRoom({
@@ -51,7 +58,7 @@ export async function openLobby(
     ...(options.expansion === true ? { expansion: true } : {}),
     timeZone: zTimeZone.parse("Europe/Monaco"),
     deck: { entries: deck.map((entry) => ({ ...entry })) },
-    schedule: {
+    schedule: options.schedule ?? {
       days: [],
       hardOutAt: null,
       hardOutRunPolicy: "score_as_found",

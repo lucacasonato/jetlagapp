@@ -1,10 +1,11 @@
 <!--
-  The game day timer (03 §8.1, §8.5): "Day 1 · ends 21:00 (0:28)". The header
-  variant sits in the Game tab. The chip is for the active strip in the last
-  30 minutes of a day, and for the hard out in its last two hours (the screen
-  decides when to show it). The end is a scheduled time in the game's zone
-  (the clock is the wall clock, not the game clock), so the time shown is the
-  room's, and the countdown is a duration that no zone changes. At the end
+  The game day timer (03 §8.1, §8.5). The header variant sits in the Game tab:
+  one plain row, "Day 1 · ends 21:00" and the time left. The chip is for the
+  active strip in the last 30 minutes of a day, and for the hard out in its
+  last two hours (the screen decides when to show it): one expression of the
+  deadline, "Day 1 ends in 28:00". The end is a scheduled time in the game's
+  zone (the clock is the wall clock, not the game clock), so the time shown is
+  the room's, and the countdown is a duration that no zone changes. At the end
   everything pauses.
 -->
 <script lang="ts">
@@ -34,7 +35,9 @@
     critical: Temporal.Duration.from({ minutes: 1 }),
   };
   const text = $derived(
-    kind === "hardOut"
+    variant === "chip"
+      ? (kind === "hardOut" ? { key: "game.day.hardOutIn" } : { key: "game.day.endsIn", params: { day } })
+      : kind === "hardOut"
       ? { key: "game.day.hardOut", params: { at: endsAt } }
       : { key: "game.day.ends", params: { day, at: endsAt } },
   );
@@ -44,18 +47,17 @@
 <div class="timer" data-variant={variant} data-kind={kind} role="group" aria-label={messages.resolve(text)}>
   <span class="inner">
     <Icon name={kind === "hardOut" ? "ui.warning" : "time.clock"} size={variant === "chip" ? "sm" : "md"} />
-    <span aria-hidden="true">
+    <span class="what" aria-hidden="true">
       <Text msg={text} role={variant === "chip" ? "label" : "bodyStrong"} tone="inherit" numeric />
     </span>
-    <Countdown
-      kind="gameDay"
-      {label}
-      deadline={endsAt.toInstant()}
-      size={variant === "chip" ? "chip" : "s"}
-      {now}
-      {thresholds}
-      overdueBehaviour="stop"
-    />
+    {#if variant === "chip"}
+      <Countdown kind="gameDay" {label} deadline={endsAt.toInstant()} size="chip" {now} {thresholds} overdueBehaviour="stop" />
+    {:else}
+      <!-- A plain row: the digits only, in the one state. -->
+      <span class="left">
+        <Countdown kind="gameDay" {label} deadline={endsAt.toInstant()} size="s" {now} overdueBehaviour="stop" calm compact showBasis={false} />
+      </span>
+    {/if}
   </span>
 </div>
 
@@ -66,6 +68,10 @@
     max-inline-size: 100%;
   }
 
+  .timer[data-variant="header"] {
+    display: flex;
+  }
+
   .inner {
     display: inline-flex;
     flex-wrap: wrap;
@@ -73,11 +79,27 @@
     gap: var(--wp-space-100) var(--wp-space-300);
   }
 
+  .timer[data-variant="header"] .inner {
+    display: flex;
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+
+  .timer[data-variant="header"] .what {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
   .timer[data-variant="chip"] .inner {
     padding: var(--wp-space-100) var(--wp-space-300);
     border: var(--wp-border-frame-chip) solid var(--wp-sys-border-strong);
     border-radius: var(--wp-radius-pill);
     background: var(--wp-sys-surface-raised);
+  }
+
+  .left {
+    display: inline-flex;
+    margin-inline-start: auto;
   }
 
   .timer[data-kind="hardOut"] .inner {
