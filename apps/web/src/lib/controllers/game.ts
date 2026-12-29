@@ -38,7 +38,7 @@ import {
 } from "./hand-actions.ts";
 import { deriveHand, type HandView, type PlayPlan } from "./hand-model.ts";
 import { LifecycleActions, type LifecycleState } from "./lifecycle-actions.ts";
-import { questionLeftWhileStopped } from "./multi-day-model.ts";
+import { questionLeftWhileStopped, stoppedSince } from "./multi-day-model.ts";
 import {
   deriveGame,
   type GameModel,
@@ -836,16 +836,15 @@ function stripOf(
   const items: ActiveItem[] = [];
   const run = model.run;
   if (model.clock === "paused" || model.clock === "resting") {
-    const resting = model.clock === "resting";
+    // The full-screen overlay says what happened. The strip keeps a quiet
+    // handle to open it again: no timer and no promise about what clears it.
+    const since = stoppedSince(state.game);
     items.push({
       id: "pause",
       kind: "freeze",
-      label: ref(
-        resting
-          ? "game.countdown.pauseReason.rest"
-          : "game.countdown.pauseReason.game",
-      ),
-      untilCleared: true,
+      label: model.clock === "resting" || since === undefined
+        ? ref("game.countdown.pauseReason.rest")
+        : ref("game.strip.pausedAt", { at: since }),
     });
   }
   const question = pendingQuestion(state);

@@ -80,5 +80,6 @@
   "game.day.zone.title": "Times in this game are {$zone} time. Your phone is on {$device} time.",
   "game.rest.youConfirmed": "You confirmed",
   "game.day.endsIn": "Day {$day :integer} ends in",
-  "game.day.hardOutIn": "Hard out in"
+  "game.day.hardOutIn": "Hard out in",
+  "game.strip.pausedAt": "Paused at {$at :jl:datetime timeStyle=short}"
 }

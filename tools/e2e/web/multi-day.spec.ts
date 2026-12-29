@@ -211,6 +211,49 @@ test.describe("game days", () => {
 });
 
 test.describe("pause and resume", () => {
+  test("a seeker pauses, the hider sees it, the seeker asks to resume and the hider approves", async ({ browser }) => {
+    const { hider, seeker } = await playUntilSeeking(browser);
+
+    await openGameTab(seeker);
+    await seeker.getByTestId("pause-control").getByRole("button", {
+      name: /pause game/i,
+    }).click();
+    await seeker.getByTestId("pause-sheet").getByRole("button", {
+      name: /pause now/i,
+    }).click();
+
+    // The hider is on the other team and gets the overlay all the same, with
+    // the pauser's side still to say it is in position.
+    await expect(paused(hider)).toBeVisible(WAIT);
+    await expect(paused(seeker)).toBeVisible(WAIT);
+    await expect(paused(hider).getByText("Waiting", { exact: true }))
+      .toHaveCount(3);
+
+    // The seeker says they are in position: the hider's list follows.
+    await paused(seeker).getByRole("button", { name: /request resume/i })
+      .click();
+    await expect(paused(hider).getByText("In position", { exact: true }))
+      .toHaveCount(2, WAIT);
+    await expect(paused(hider).getByText("Waiting", { exact: true }))
+      .toHaveCount(1);
+
+    // Put away, the pause is a quiet "Paused" in the strip, not a claim about
+    // what clears it.
+    await paused(hider).getByRole("button", { name: /open chat/i }).click();
+    const strip = hider.locator("li[data-kind=freeze]");
+    await expect(strip).toContainText(/paused/i);
+    await expect(strip).not.toContainText(/cleared/i);
+    await strip.getByRole("button").first().click();
+
+    // The hider's word completes it: the game goes on for both.
+    await paused(hider).getByRole("button", { name: /request resume/i })
+      .click();
+    for (const page of [hider, seeker]) {
+      await expect(paused(page)).toHaveCount(0, WAIT);
+    }
+    await expect(hider.locator("li[data-kind=freeze]")).toHaveCount(0);
+  });
+
   test("a pause stops the game, the other side and the pauser resume it", async ({ browser }) => {
     const { game, hider, seeker } = await playUntilSeeking(browser);
     const hostIsHider = game.players[0]!.email === game.hider.email;
