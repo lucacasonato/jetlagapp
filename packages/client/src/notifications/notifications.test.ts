@@ -21,6 +21,7 @@ const deadline: AnswerDeadline = {
   subject: "question.q1",
   deadline: DEADLINE,
   question: "Radar 1 km",
+  questionId: "q1",
 };
 
 describe("planAnswerReminders", () => {
@@ -47,6 +48,17 @@ describe("planAnswerReminders", () => {
       category: "deadline",
       threadId: "g1",
     });
+  });
+
+  it("opens the question on a tap, or the questions tab without one", () => {
+    const now = at("2026-12-23T11:50:00Z");
+    for (const n of planAnswerReminders(deadline, now)) {
+      expect(n.route).toBe("/games/g1/questions/q1");
+    }
+    const { questionId: _, ...unknown } = deadline;
+    for (const n of planAnswerReminders(unknown, now)) {
+      expect(n.route).toBe("/games/g1/questions");
+    }
   });
 
   it("leaves out reminders that are already in the past", () => {

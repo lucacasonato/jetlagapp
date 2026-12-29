@@ -538,8 +538,10 @@ public struct LocalNotification: Codable, Sendable, Equatable {
     public var threadId: String
     /// Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.
     public var collapseId: String?
+    /// The in-app path a tap opens, such as "/games/g1/questions/q1" (03 §1.4). Without it a tap opens the game of `threadId`.
+    public var route: String?
 
-    public init(id: String, fireAt: InstantString, messageKey: String, args: MessageArgs, category: String, threadId: String, collapseId: String? = nil) {
+    public init(id: String, fireAt: InstantString, messageKey: String, args: MessageArgs, category: String, threadId: String, collapseId: String? = nil, route: String? = nil) {
         self.id = id
         self.fireAt = fireAt
         self.messageKey = messageKey
@@ -547,6 +549,7 @@ public struct LocalNotification: Codable, Sendable, Equatable {
         self.category = category
         self.threadId = threadId
         self.collapseId = collapseId
+        self.route = route
     }
 }
 

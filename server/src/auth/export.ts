@@ -94,6 +94,7 @@ export function collectExport(
       avatarMediaId: user.avatar_media_id,
       locale: user.locale,
       defaultUnits: user.default_units,
+      notificationSettings: json(user.notification_settings),
       createdAt: user.created_at,
       verifiedAt: user.verified_at,
     },

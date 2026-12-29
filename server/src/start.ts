@@ -35,6 +35,7 @@ import { MediaRetention } from "./media/retention.ts";
 import { FeedReads, StreamMediaAudience } from "./feed/read.ts";
 import { FeedService } from "./feed/service.ts";
 import type { AnnotationService } from "./annotations/mod.ts";
+import type { NotificationApi } from "./push/api.ts";
 import type { FeedGames } from "./feed/service.ts";
 import { MediaService } from "./media/service.ts";
 import { MediaStore } from "./media/store.ts";
@@ -137,6 +138,8 @@ export function startServer(
     games?: GameApi;
     /** Seekers' map annotations. Without it those routes answer 503. */
     annotations?: AnnotationService;
+    /** Notification settings and the test push. Without it those routes answer 503. */
+    notifications?: NotificationApi;
     /** `POST /locations`: the HTTP side of the position uplink. */
     locations?: LocationUplinkService;
     /** The game replay reads of the admin CLI. Without it those routes answer 503. */
@@ -464,6 +467,7 @@ export function startServer(
       ...(feed && { feed }),
       ...(options.games && { games: options.games }),
       ...(options.annotations && { annotations: options.annotations }),
+      ...(options.notifications && { notifications: options.notifications }),
       ...(options.locations && { locations: options.locations }),
       ...(options.adminGames && { adminGames: options.adminGames }),
     },

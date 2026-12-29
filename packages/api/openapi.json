@@ -33782,6 +33782,520 @@
         ]
       }
     },
+    "/v1/me/notifications": {
+      "get": {
+        "operationId": "me.notifications.get",
+        "summary": "The notification settings of the signed-in user",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "master": {
+                      "type": "boolean"
+                    },
+                    "categories": {
+                      "type": "object",
+                      "properties": {
+                        "game_events": {
+                          "type": "boolean"
+                        },
+                        "tracker": {
+                          "type": "boolean"
+                        },
+                        "chat": {
+                          "type": "boolean"
+                        },
+                        "reactions": {
+                          "type": "boolean"
+                        },
+                        "lobby": {
+                          "type": "boolean"
+                        },
+                        "system": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "game_events",
+                        "tracker",
+                        "chat",
+                        "reactions",
+                        "lobby",
+                        "system"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "quietHours": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "from",
+                        "to",
+                        "timeZone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hideDetails": {
+                      "type": "boolean"
+                    },
+                    "mutedChats": {
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    }
+                  },
+                  "required": [
+                    "master",
+                    "categories",
+                    "quietHours",
+                    "hideDetails",
+                    "mutedChats"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "user",
+          "verified": true
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "me.notifications.update",
+        "summary": "Replace the notification settings",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "master": {
+                    "type": "boolean"
+                  },
+                  "categories": {
+                    "type": "object",
+                    "properties": {
+                      "game_events": {
+                        "type": "boolean"
+                      },
+                      "tracker": {
+                        "type": "boolean"
+                      },
+                      "chat": {
+                        "type": "boolean"
+                      },
+                      "reactions": {
+                        "type": "boolean"
+                      },
+                      "lobby": {
+                        "type": "boolean"
+                      },
+                      "system": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "game_events",
+                      "tracker",
+                      "chat",
+                      "reactions",
+                      "lobby",
+                      "system"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "quietHours": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "from": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "to": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "enabled",
+                      "from",
+                      "to",
+                      "timeZone"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "hideDetails": {
+                    "type": "boolean"
+                  },
+                  "mutedChats": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                },
+                "required": [
+                  "master",
+                  "categories",
+                  "quietHours",
+                  "hideDetails",
+                  "mutedChats"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "master": {
+                      "type": "boolean"
+                    },
+                    "categories": {
+                      "type": "object",
+                      "properties": {
+                        "game_events": {
+                          "type": "boolean"
+                        },
+                        "tracker": {
+                          "type": "boolean"
+                        },
+                        "chat": {
+                          "type": "boolean"
+                        },
+                        "reactions": {
+                          "type": "boolean"
+                        },
+                        "lobby": {
+                          "type": "boolean"
+                        },
+                        "system": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "game_events",
+                        "tracker",
+                        "chat",
+                        "reactions",
+                        "lobby",
+                        "system"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "quietHours": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "from",
+                        "to",
+                        "timeZone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hideDetails": {
+                      "type": "boolean"
+                    },
+                    "mutedChats": {
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    }
+                  },
+                  "required": [
+                    "master",
+                    "categories",
+                    "quietHours",
+                    "hideDetails",
+                    "mutedChats"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "user",
+          "verified": true,
+          "rateLimit": "user.default"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
+      }
+    },
+    "/v1/me/notifications/test": {
+      "post": {
+        "operationId": "me.notifications.test",
+        "summary": "Send a test notification to the devices of the user",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "devices": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "devices"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request in progress",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy": {
+          "kind": "user",
+          "verified": true,
+          "rateLimit": "user.default"
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
+      }
+    },
     "/v1/me/devices": {
       "get": {
         "operationId": "me.devices.list",

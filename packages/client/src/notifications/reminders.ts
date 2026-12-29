@@ -11,6 +11,7 @@ import type {
   JetlagBridge,
   LocalNotification,
 } from "@jetlag/bridge";
+import { notificationRoute } from "@jetlag/api";
 import type { KeyValueStorage } from "../live-update/state.ts";
 
 const TWO_MINUTES_KEY = "native.reminder.answer.twoMinutes";
@@ -37,6 +38,8 @@ export interface AnswerDeadline {
   deadline: Temporal.Instant;
   /** The question as the player knows it ("Radar 1 km"), already rendered. */
   question: string;
+  /** The question a tap on a reminder opens. Without it the questions tab opens. */
+  questionId?: string;
 }
 
 /** The id the server uses as collapse key for this subject (05 §7.1). */
@@ -55,6 +58,11 @@ export function planAnswerReminders(
   now: Temporal.Instant,
 ): LocalNotification[] {
   const collapseId = collapseIdOf(d);
+  // N8 and N9 open the question (03 §7.2), as the pushes of the same deadline do.
+  const route = notificationRoute("answerDeadlineWarning", {
+    gameId: d.gameId,
+    questionId: d.questionId,
+  });
   const make = (
     fireAt: Temporal.Instant,
     stage: string,
@@ -68,6 +76,7 @@ export function planAnswerReminders(
       category: "deadline",
       threadId: d.gameId,
       collapseId,
+      route,
     };
 
   const out: (LocalNotification | null)[] = [
@@ -151,7 +160,9 @@ export function createReminderScheduler(
 
     for (const d of deadlines) {
       const key = collapseIdOf(d);
-      const fingerprint = `${d.deadline.toString()}|${d.question}`;
+      const fingerprint = `${d.deadline.toString()}|${d.question}|${
+        d.questionId ?? ""
+      }`;
       const plan = planAnswerReminders(d, now);
       const old = state[key];
       if (old && old.fingerprint === fingerprint) {

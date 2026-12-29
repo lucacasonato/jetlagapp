@@ -71,7 +71,8 @@ object LocalNotifications {
             category = n.category,
             threadId = n.threadId,
             data = mapOf(
-                "route" to "/games/${n.threadId}",
+                // The page checks the route again (`tapRoute`): a path of the app only.
+                "route" to (n.route ?: "/games/${n.threadId}"),
                 "gameId" to n.threadId,
                 "subject" to subject,
             ),

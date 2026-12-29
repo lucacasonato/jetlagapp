@@ -15,6 +15,7 @@ import type { RoomService } from "../rooms/service.ts";
 import type { LocAck, LocUpload, StreamPage } from "@jetlag/api/realtime";
 import type { AccountData, Auth, CiAuth } from "../auth/mod.ts";
 import type { AdminGamesService } from "../game/admin.ts";
+import type { NotificationApi } from "../push/api.ts";
 import type { DeadlineSource, DeployState } from "../deploy/mod.ts";
 import type { ErrorTelemetry } from "../telemetry/errors.ts";
 import type { IdempotencyStore } from "./idempotency.ts";
@@ -159,6 +160,8 @@ export interface ApiServices {
   idempotency: IdempotencyStore;
   /** Account deletion and export. Without it those routes answer 503. */
   accountData?: AccountData;
+  /** Notification settings and the test push. Without it those routes answer 503. */
+  notifications?: NotificationApi;
   /** Media uploads. Without it the media routes answer 503. */
   media?: MediaService;
   /** Rooms and invites. Without it their routes answer 503. */

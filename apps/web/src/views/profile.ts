@@ -17,6 +17,7 @@ export type ProfileSection =
   | "account"
   | "unlocks"
   | "preferences"
+  | "notifications"
   | "about"
   | "admin";
 

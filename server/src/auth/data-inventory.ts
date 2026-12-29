@@ -277,14 +277,17 @@ export const INVENTORY: readonly TableRule[] = [
     rows: "anonymise",
     where: "id = $userId",
     setTx: "display_name = '', avatar_media_id = NULL, locale = 'en'," +
-      " default_units = 'metric', created_at = $now, verified_at = NULL," +
-      " deleted_at = $now",
+      " default_units = 'metric', notification_settings = NULL," +
+      " created_at = $now, verified_at = NULL, deleted_at = $now",
     reason: "Tombstone. Its id is the pseudonym in game histories.",
     columns: {
       ...keep("id", PSEUDONYM),
       ...scrub("display_name", "Shown as the catalog's Deleted player."),
       ...scrub("avatar_media_id", "The avatar file is deleted."),
-      ...scrub("locale, default_units", "Settings of the person."),
+      ...scrub(
+        "locale, default_units, notification_settings",
+        "Settings of the person.",
+      ),
       ...scrub(
         "created_at",
         "Set to the deletion time. Sign-up time is theirs.",

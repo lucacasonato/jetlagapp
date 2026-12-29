@@ -1,0 +1,24 @@
+# A tap on a notification, from a cold start (SCR-16, 03 §1.4, §7.2). Android
+# only: Maestro passes `arguments` of `launchApp` as intent extras, and the
+# shell's notification opens the app with the same extra (`jetlag.tap`, see
+# `push/Presenter.kt`). The shell keeps the tap until the web layer listens, and
+# the page opens the route. The route is a rules chapter, which needs no
+# account. It lives in its own folder, like `nav-check`, so that
+# `maestro test tools/e2e/maestro` does not pick it up. Run it by hand:
+#
+#   maestro test tools/e2e/maestro/push-tap/android.yaml
+#
+# Not run on the machine it was written on: it has no Maestro and no emulator.
+# The iOS tap is the same path through `PushCenter`; its tap needs a banner
+# tapped on a simulator, which Maestro can't do (`xcrun simctl push` sends it).
+appId: dev.lcas.jetlagapp
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      jetlag.tap: '{"id":"question_asked","category":null,"threadId":null,"data":{"route":"/rules/quickstart"}}'
+# Not the Welcome screen the app starts on: the chapter the tap named.
+- extendedWaitUntil:
+    visible: "Overview"
+    timeout: 30000
+- assertNotVisible: "Welcome"

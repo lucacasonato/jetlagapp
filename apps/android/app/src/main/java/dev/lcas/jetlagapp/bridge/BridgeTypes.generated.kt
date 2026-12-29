@@ -384,6 +384,10 @@ data class LocalNotification(
      * Replaces a shown notification with the same collapse id. The server uses the same ids for its pushes.
      */
     val collapseId: String? = null,
+    /**
+     * The in-app path a tap opens, such as "/games/g1/questions/q1" (03 §1.4). Without it a tap opens the game of `threadId`.
+     */
+    val route: String? = null,
 )
 
 @Serializable

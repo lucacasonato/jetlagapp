@@ -70,7 +70,8 @@ enum LocalNotifications {
     static func userInfo(for n: LocalNotification) -> [String: String] {
         let collapse = n.collapseId ?? n.id
         var info: [String: String] = [
-            "route": "/games/\(n.threadId)",
+            // The page checks the route again (`tapRoute`): a path of the app only.
+            "route": n.route ?? "/games/\(n.threadId)",
             "gameId": n.threadId,
             "subject": collapse.hasPrefix(n.threadId + ":") ? String(collapse.dropFirst(n.threadId.count + 1)) : collapse,
             "notification": n.id,

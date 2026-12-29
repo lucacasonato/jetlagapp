@@ -47,6 +47,7 @@
     profileAccount: "account",
     profileUnlocks: "unlocks",
     profilePreferences: "preferences",
+    profileNotifications: "notifications",
     profileAbout: "about",
     profileAdmin: "admin",
   };

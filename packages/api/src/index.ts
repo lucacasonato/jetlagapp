@@ -12,6 +12,7 @@ export * from "./maps.ts";
 export * from "./feed.ts";
 export * from "./games.ts";
 export * from "./media.ts";
+export * from "./notifications.ts";
 export * from "./openapi.ts";
 export * from "./pagination.ts";
 export * from "./policy.ts";

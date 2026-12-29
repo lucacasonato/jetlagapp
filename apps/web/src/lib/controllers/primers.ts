@@ -74,6 +74,14 @@ export class Primers {
     return () => this.#listeners.delete(listener);
   }
 
+  /**
+   * What the platform says about a permission now, without asking. The
+   * notification settings show it as a warning when the system said no.
+   */
+  async status(kind: PrimerKind): Promise<PrimerState> {
+    return await this.#backend.status(kind);
+  }
+
   /** Asks for a permission the way 03 §3.4 says. One primer shows at a time. */
   async ask(kind: PrimerKind): Promise<PrimerOutcome> {
     if (this.#waiting !== undefined) return await this.#waiting;
