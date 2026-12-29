@@ -20,6 +20,7 @@
   import HiderCard from "../cards/HiderCard.svelte";
   import { getGameContext } from "../context/game.ts";
   import { getMessagesContext } from "../context/messages.ts";
+  import { useLook } from "../context/look.ts";
   import { sessionRef } from "../context/session-messages.ts";
   import Banner from "../feedback/Banner.svelte";
   import FlowStepper from "../flow/FlowStepper.svelte";
@@ -63,6 +64,8 @@
     /** The cast was sent and waits for the server. */
     casting?: boolean;
     offline?: boolean;
+    /** The server turned the cast down: what it said. Nothing was spent. */
+    failure?: TextContent | undefined;
     onCast: () => void;
     onCancel?: (() => void) | undefined;
   }
@@ -81,6 +84,7 @@
     preview,
     casting = false,
     offline = false,
+    failure,
     onCast,
     onCancel,
   }: Props = $props();
@@ -88,6 +92,7 @@
   const messages = getMessagesContext();
   const game = getGameContext();
   const current = $derived<SizeName>(size ?? (game === undefined ? "medium" : sizeName(game.size)));
+  const look = useLook();
   const hasParameters = $derived(parameters !== undefined);
   const steps = $derived<readonly FlowStep[]>([
     { id: "choose", title: { key: "game.cast.step.choose" } },
@@ -113,15 +118,10 @@
   const castReason = $derived<TextContent | undefined>(
     offline ? { key: "game.cast.offline.reason" } : undefined,
   );
-
-  function dismiss(): void {
-    open = false;
-    onCancel?.();
-  }
 </script>
 
 <Sheet bind:open title={{ key: "game.cast.title" }} size="large" onDismiss={onCancel}>
-  <div class="flow" data-step={id}>
+  <div class="flow" data-step={id} data-testid="cast-sheet">
     <FlowStepper {steps} current={step} onBack={step > 0 ? () => (step -= 1) : undefined} level={2} />
 
     {#if id === "choose"}
@@ -147,7 +147,7 @@
     {:else if id === "pay"}
       {#if chosenOption !== undefined}
         <Text msg={{ key: "game.cast.paying", params: { name: messages.resolve(chosenOption.card.name) } }} role="headline" as="h3" />
-        {#if chosenOption.card.cost !== undefined}
+        {#if chosenOption.card.cost !== undefined && cost.type !== "physical"}
           <Text msg={chosenOption.card.cost} role="body" tone="secondary" />
         {/if}
       {/if}
@@ -165,7 +165,13 @@
         state="casting"
         viewer="seeker"
         variant="full"
+        framed={false}
+        showState={false}
       />
+    {/if}
+
+    {#if failure !== undefined}
+      <Banner tone="danger" title={{ key: "game.cast.refused.title" }} body={failure} />
     {/if}
 
     {#if offline && id === "review"}
@@ -184,8 +190,9 @@
         />
       {:else}
         <HoldToConfirm
-          label={{ key: "game.cast.cast" }}
+          label={{ key: look.value === "web" ? "game.cast.castHold" : "game.cast.cast" }}
           size="lg"
+          showHint={look.value !== "web"}
           fullWidth
           disabled={casting || offline || preview === undefined}
           disabledReason={castReason}
@@ -195,7 +202,6 @@
           <Text msg={{ key: "game.cast.sending" }} role="callout" tone="secondary" />
         {/if}
       {/if}
-      <Button label={{ key: "game.cast.cancel" }} variant="tertiary" onPress={dismiss} />
     </footer>
   </div>
 </Sheet>

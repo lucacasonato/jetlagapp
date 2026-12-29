@@ -25,6 +25,7 @@ import type {
 import type { PlayState } from "@jetlag/rules";
 import type { MsgRef } from "@jetlag/i18n";
 import { ref } from "../screens.ts";
+import { deriveCast } from "./curse-model.ts";
 import {
   cardArgs,
   cardViewOf,
@@ -86,7 +87,7 @@ export interface HandView {
   readonly answerCards: readonly string[];
   /** The question that waits for the hider's answer. */
   readonly pendingQuestionId: string | undefined;
-  /** Kept cards that cast at once (Empty Mind). TODO(SCR-13): the cast flow. */
+  /** Kept cards that cast at once (Empty Mind). TODO(SCR-17): the expansion's cast-now cards. */
   readonly castNow: number;
 }
 
@@ -189,6 +190,7 @@ export function deriveHand(
   const clarifications: Record<string, MsgRef> = {};
   const answerCards: string[] = [];
   const waiting = openQuestion(run);
+  const castOptions = deriveCast(state, ctx);
 
   const blocked: MsgRef | undefined = run.phase !== "seeking"
     ? ref("game.hand.reason.notSeeking")
@@ -209,8 +211,12 @@ export function deriveHand(
       continue;
     }
     if (def.kind === "curse") {
-      // TODO(SCR-13): the cast flow.
-      playability[view.id] = no("game.hand.reason.curseSoon");
+      // Cast from its card or from the status sheet: the cast flow says why not.
+      const castable = castOptions?.options.find((o) => o.card.id === view.id)
+        ?.castable;
+      playability[view.id] = castable === undefined || castable.ok
+        ? YES
+        : { playable: false, reason: castable.reason };
       continue;
     }
     if (def.kind === "neutral") {

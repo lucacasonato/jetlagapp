@@ -111,6 +111,13 @@
   }
 
   function openQuestion(id: string): void {
+    if (id.startsWith("curse-")) {
+      void goto(fill("/games/:gameId/curses/:curseId", {
+        ...page.params,
+        curseId: id.replace(/^curse-/, ""),
+      }));
+      return;
+    }
     void goto(questionPath(page.params, id.replace(/^question-/, ""), "feed"));
   }
 

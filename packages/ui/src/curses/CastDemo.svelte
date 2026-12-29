@@ -1,6 +1,7 @@
 <!--
   Story harness for CurseCastFlow: a pretend server. The cost is a discard, a
-  die or a photo, by `mode`. A server roll is a fixed 4. A picked photo is
+  die, a photo, a note, a die the app rolls at the cast or a photo with a
+  clock, by `mode`. A server roll is a fixed 4. A picked photo is
   accepted at once. Cast closes the sheet, and the count and the steps are
   shown for the tests.
 -->
@@ -12,18 +13,23 @@
   import type { CardView } from "../cards/cards.ts";
   import type { RollSource } from "../dice/dice.ts";
   import { storyCard, STORY_CARDS, storyCurse, storyPictures } from "../storydata-cards.ts";
+  import { storyClockStart } from "../storydata-game.ts";
   import type { CastCost, CastOption } from "./cast.ts";
   import CurseCastFlow from "./CurseCastFlow.svelte";
   import type { EvidenceItem } from "./evidence.ts";
 
   interface Props {
-    mode: "discard" | "dice" | "physical" | "condition";
+    mode: "discard" | "dice" | "physical" | "condition" | "note" | "diceDeferred" | "timed";
     withParameters?: boolean;
+    /** The server turned the cast down. */
+    failed?: boolean;
+    /** A timed cost that casts as soon as it is done. */
+    immediate?: boolean;
     offline?: boolean;
     startStep?: number;
   }
 
-  const { mode, withParameters = false, offline = false, startStep = 0 }: Props = $props();
+  const { mode, withParameters = false, failed = false, immediate = false, offline = false, startStep = 0 }: Props = $props();
 
   const jammed = storyCard(STORY_CARDS.jammedDoor, "M", "curse-1");
   const zoologist = storyCard(STORY_CARDS.zoologist, "M", "curse-2");
@@ -51,6 +57,8 @@
   let optionsSet = $state(false);
   let casts = $state(0);
   let casting = $state(false);
+  let deferred = $state(true);
+  let startedAt = $state<Temporal.Instant | undefined>(undefined);
 
   const cost = $derived<CastCost>(
     mode === "discard"
@@ -68,6 +76,49 @@
         onEnter: (face) => {
           result = face;
           source = "physical";
+        },
+      }
+      : mode === "diceDeferred"
+      ? {
+        type: "dice",
+        result,
+        source,
+        noEffectOn: [1],
+        deferred,
+        onReset: () => (deferred = false),
+        onRoll: () => {
+          result = 4;
+          source = "server";
+        },
+        onEnter: (face) => {
+          result = face;
+          source = "physical";
+        },
+      }
+      : mode === "note"
+      ? { type: "note", lines: [cardMessages.note.check, cardMessages.note.forfeit] }
+      : mode === "timed"
+      ? {
+        type: "physical",
+        instruction: cardMessages.instruction.stack,
+        requirements: [{ id: "photo", label: cardMessages.requirement.photo, status: "unchecked", needsEvidence: true }],
+        items,
+        offline,
+        timer: {
+          label: cardMessages.timer.finish,
+          duration: Temporal.Duration.from({ minutes: 15 }),
+          startedAt,
+          immediate,
+          onStart: () => (startedAt = storyClockStart()),
+        },
+        onPick: (files) => {
+          items = [...items, ...files.map((_, index) => ({
+            id: `p-${items.length + index}`,
+            kind: "photo" as const,
+            src: storyPictures().second,
+            alt: cardMessages.evidenceAltCar,
+            upload: "submitted" as const,
+          }))];
         },
       }
       : mode === "condition"
@@ -110,6 +161,7 @@
   {cost}
   {offline}
   {casting}
+  failure={failed ? cardMessages.reason.blocking : undefined}
   parameters={withParameters ? parametersSlot : undefined}
   parametersValid={optionsSet}
   preview={{ name: curse.name, text: curse.text, clarification: curse.clarification, cost: { discardedCount: 2 } }}

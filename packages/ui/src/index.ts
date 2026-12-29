@@ -635,6 +635,23 @@ export {
   isEnded,
 } from "./curses/curses.ts";
 export {
+  categoryKey,
+  type ClaimView,
+  type ConstraintHandle,
+  type EvidenceKind,
+  type EvidenceRef,
+  type GateHandle,
+  type Handle,
+  type HandlingAction,
+  type HandlingStatus,
+  type HangmanHandle,
+  needsMedia,
+  type SpottyHandle,
+  type WatchHandle,
+} from "./curses/handling.ts";
+export { default as CurseHandling } from "./curses/CurseHandling.svelte";
+export { default as CurseReview } from "./curses/CurseReview.svelte";
+export {
   type EvidenceItem,
   type EvidenceSource,
   type EvidenceState,

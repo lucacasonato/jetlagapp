@@ -58,7 +58,7 @@
 <Story name="Text scrolls when it cannot fit">
   {#snippet template()}
     <PhoneWidth>
-      <CarouselDemo start={1} maxHeight="16rem" />
+      <CarouselDemo start={1} maxHeight="16rem" overflowing />
     </PhoneWidth>
   {/snippet}
 </Story>

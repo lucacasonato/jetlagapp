@@ -511,6 +511,10 @@ export interface Table {
   seeker: Page;
   /** The station the hider declared. */
   station: string;
+  gameId: string;
+  /** The two sides' api sessions, for what the screens do not do yet. */
+  hiderApi: Session;
+  seekerApi: Session;
   /** The seekers ask the question at `index` (0 to 8) and the hider answers it. */
   ask(index: number): Promise<void>;
 }
@@ -583,6 +587,9 @@ export async function seekingTable(
     hider,
     seeker,
     station,
+    gameId: game.gameId,
+    hiderApi,
+    seekerApi,
     ask: (index) =>
       askAndAnswer(seekerApi, hiderApi, game.gameId, clock, RADARS[index]!),
   };

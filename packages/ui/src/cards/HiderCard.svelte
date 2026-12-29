@@ -449,9 +449,27 @@
     overflow-wrap: anywhere;
   }
 
+  /* The text is an inline span: its own line height does not reach the line
+     box. The block around it needs the size and the unitless line height, or
+     the strut keeps the inherited one and the lines come out double spaced. */
   .body {
     display: block;
     min-inline-size: 0;
+  }
+
+  .face[data-density] .body {
+    font-size: var(--body-size);
+    line-height: 1.4;
+  }
+
+  .face[data-density] .title {
+    font-size: calc(var(--title-size) * var(--title-scale, 1));
+    line-height: 1.08;
+  }
+
+  .face[data-density] .cost-text {
+    font-size: var(--body-size);
+    line-height: 1.3;
   }
 
   .face[data-density] .body :global(.text) {

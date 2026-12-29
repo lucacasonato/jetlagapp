@@ -143,3 +143,94 @@ export async function pixelsOf(
     });
   }, { data: bytes.toString("base64"), points });
 }
+
+/**
+ * A car at the kerb in daylight, drawn on a canvas, for the specs of the
+ * curses that ask for a photo of a car. JPEG bytes, 1200 by 800.
+ */
+export async function carPhoto(page: Page): Promise<Buffer> {
+  const url = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200;
+    canvas.height = 800;
+    const g = canvas.getContext("2d")!;
+    const sky = g.createLinearGradient(0, 0, 0, 480);
+    sky.addColorStop(0, "#7db4e6");
+    sky.addColorStop(1, "#d9ecfb");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 1200, 800);
+    // A row of houses behind.
+    const houses = ["#c9b79c", "#b5a38a", "#d8c9b0", "#bba58b"];
+    houses.forEach((color, i) => {
+      g.fillStyle = color;
+      g.fillRect(i * 300, 220, 300, 280);
+      g.fillStyle = "#6b4f3a";
+      g.fillRect(i * 300 + 20, 190, 260, 40);
+      g.fillStyle = "#e9f2fb";
+      for (let w = 0; w < 3; w++) {
+        g.fillRect(i * 300 + 40 + w * 80, 270, 50, 70);
+      }
+    });
+    // Pavement and road.
+    g.fillStyle = "#b9b9b4";
+    g.fillRect(0, 500, 1200, 70);
+    g.fillStyle = "#4a4d55";
+    g.fillRect(0, 570, 1200, 230);
+    g.fillStyle = "rgba(255, 255, 255, 0.8)";
+    for (let x = 40; x < 1200; x += 200) g.fillRect(x, 700, 110, 10);
+    // The car: a long dark blue saloon.
+    g.fillStyle = "rgba(0, 0, 0, 0.28)";
+    g.beginPath();
+    g.ellipse(600, 650, 380, 34, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#1b2f5c";
+    g.beginPath();
+    g.moveTo(230, 610);
+    g.lineTo(250, 530);
+    g.quadraticCurveTo(300, 500, 400, 495);
+    g.lineTo(470, 420);
+    g.quadraticCurveTo(520, 395, 640, 395);
+    g.lineTo(780, 400);
+    g.quadraticCurveTo(850, 420, 900, 495);
+    g.lineTo(980, 510);
+    g.quadraticCurveTo(1010, 560, 985, 610);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#a9c9e8";
+    g.beginPath();
+    g.moveTo(490, 495);
+    g.lineTo(535, 435);
+    g.lineTo(640, 430);
+    g.lineTo(640, 495);
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    g.moveTo(665, 495);
+    g.lineTo(665, 430);
+    g.lineTo(765, 436);
+    g.lineTo(820, 495);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#e9edf2";
+    g.fillRect(228, 560, 16, 24);
+    g.fillStyle = "#f5c24a";
+    g.fillRect(962, 540, 24, 18);
+    for (const x of [400, 820]) {
+      g.fillStyle = "#111";
+      g.beginPath();
+      g.arc(x, 612, 62, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#c5c9d0";
+      g.beginPath();
+      g.arc(x, 612, 30, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "#e9edf2";
+    g.fillRect(540, 575, 120, 36);
+    g.fillStyle = "#1b2f5c";
+    g.font = "bold 26px sans-serif";
+    g.fillText("AU 2019", 553, 602);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  });
+  return Buffer.from(url.split(",")[1]!, "base64");
+}

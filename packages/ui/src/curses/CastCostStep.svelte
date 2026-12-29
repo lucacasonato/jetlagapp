@@ -12,6 +12,7 @@
   import ChecklistItem from "../inputs/ChecklistItem.svelte";
   import Stepper from "../inputs/Stepper.svelte";
   import Text from "../foundations/Text.svelte";
+  import Countdown from "../time/Countdown.svelte";
   import type { SizeName } from "../game/game.ts";
   import type { TextContent } from "../msg.ts";
   import type { CastCost } from "./cast.ts";
@@ -32,6 +33,10 @@
 <div class="cost">
   {#if cost.type === "none"}
     <Text msg={{ key: "game.cast.costNone" }} role="body" />
+  {:else if cost.type === "note"}
+    {#each cost.lines as line, index (index)}
+      <Text msg={line} role="body" />
+    {/each}
   {:else if cost.type === "discard"}
     <CardSelectGrid
       cards={cost.cards}
@@ -41,6 +46,12 @@
       ineligible={cost.ineligible}
       discardMe={cost.discardMe}
     />
+  {:else if cost.type === "dice" && cost.deferred === true}
+    <Text msg={{ key: "game.cast.diceDeferred" }} role="body" />
+    <Text msg={{ key: "game.cast.diceNoEffect", params: { faces: cost.noEffectOn.join(", ") } }} role="callout" tone="secondary" />
+    {#if cost.onReset !== undefined}
+      <Button label={{ key: "game.cast.diceReset" }} variant="tertiary" onPress={cost.onReset} />
+    {/if}
   {:else if cost.type === "dice"}
     <DiceRoller
       {label}
@@ -55,6 +66,21 @@
     <CoinFlip {label} result={cost.result} source={cost.source} flipping={cost.flipping} onFlip={cost.onFlip} onEnter={cost.onEnter} />
   {:else if cost.type === "physical"}
     <Text msg={cost.instruction} role="body" />
+    {#if cost.timer !== undefined && cost.timer.startedAt === undefined}
+      <Text msg={{ key: cost.timer.immediate ? "game.cast.timer.immediate" : "game.cast.timer.start", params: { duration: cost.timer.duration } }} role="callout" tone="secondary" />
+      <Button label={{ key: "game.cast.timer.go" }} size="lg" fullWidth loading={cost.timer.starting === true} onPress={cost.timer.onStart} />
+    {:else}
+    {#if cost.timer !== undefined && cost.timer.startedAt !== undefined}
+      <Countdown
+        kind="generic"
+        label={cost.timer.label}
+        deadline={cost.timer.startedAt.add(cost.timer.duration)}
+        startedAt={cost.timer.startedAt}
+        size="s"
+        showLabel
+        showBasis={false}
+      />
+    {/if}
     <EvidenceCapture
       requirements={cost.requirements}
       items={cost.items}
@@ -62,9 +88,11 @@
       offline={cost.offline}
       bind:caption
       onPick={cost.onPick}
+      onRequest={cost.onRequest}
       onRemove={cost.onRemove}
       onRetry={cost.onRetry}
     />
+    {/if}
   {:else if cost.type === "condition"}
     <ChecklistItem label={cost.condition.label} status={cost.condition.status} computed={cost.condition.computed} />
     {#if cost.checking === true}

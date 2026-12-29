@@ -12,6 +12,7 @@
     type ComposerVoice,
     Dialog,
     FeedList,
+    CurseCard,
     getMessagesContext,
     MediaViewer,
     PhotoRedactor,
@@ -176,6 +177,19 @@
 </script>
 
 {#snippet card(item: RichCardItem)}
+  {#each [props.state.curses.get(item.id)] as curse (item.id)}
+    {#if curse !== undefined}
+      <CurseCard
+        name={curse.name}
+        text={curse.text}
+        state={curse.state}
+        viewer={curse.viewer}
+        variant="feed"
+        timers={curse.timers}
+        onPress={() => props.onOpenQuestion(item.id)}
+      />
+    {/if}
+  {/each}
   {#each [props.state.questions.get(item.id)] as question (item.id)}
     {#if question !== undefined}
       <QuestionCard

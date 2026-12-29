@@ -3,6 +3,7 @@
   index of the card in the middle shown for the tests.
 -->
 <script lang="ts">
+  import { userText } from "../msg.ts";
   import { storyHand } from "../storydata-cards.ts";
   import CardCarousel from "./CardCarousel.svelte";
   import HiderCard from "./HiderCard.svelte";
@@ -13,11 +14,23 @@
     roomy?: boolean;
     /** A height the cards must fit, as `--carousel-max-height`. */
     maxHeight?: string | undefined;
+    /** One card has so much to read that it cannot fit at the smallest size. */
+    overflowing?: boolean;
   }
 
-  const { start = 0, roomy = false, maxHeight }: Props = $props();
+  const { start = 0, roomy = false, maxHeight, overflowing = false }: Props = $props();
 
-  const cards = storyHand("M", 5);
+  const LONG = Array.from(
+    { length: 12 },
+    () => "The seekers read every line of this card before they decide.",
+  ).join(" ");
+  const hand = storyHand("M", 5);
+  // The text of the third card runs on, so the limit cannot hold it.
+  const cards = hand.map((card, index) =>
+    overflowing && index === 2
+      ? { ...card, text: userText(LONG) }
+      : card
+  );
   // svelte-ignore state_referenced_locally
   let active = $state(start);
 </script>

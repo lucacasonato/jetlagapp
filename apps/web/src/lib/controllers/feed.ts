@@ -74,10 +74,11 @@ import {
   RedactDraft,
   type RedactReminder,
 } from "./redact.ts";
+import { deriveCurses } from "./curse-model.ts";
 import { seekerView } from "./questions-model.ts";
 import { userText } from "./user-text.ts";
 import type { VoicePlayer } from "./voice-player.ts";
-import type { FeedViewState, ViewerView } from "../../views/feed.ts";
+import type { FeedCurse, FeedViewState, ViewerView } from "../../views/feed.ts";
 
 export type FeedReady = FeedViewState & {
   readonly kind: "ready";
@@ -1244,6 +1245,7 @@ export class FeedController {
     const messages = shownMessages(log, game.records, viewer);
     const people = this.#people(game);
     const questions = new Map<string, SeekerQuestion>();
+    const curses = new Map<string, FeedCurse>();
     const extras: FeedItem[] = [];
     const ranks = new Map<string, number>();
     // The "new messages" line says how long the viewer was away when what is
@@ -1272,8 +1274,12 @@ export class FeedController {
           ? (entry.data as { questionId?: string } | null)?.questionId
           : undefined;
         if (id !== undefined) asked.set(`question-${id}`, rank);
+        const cast = entry.type === "CurseCast"
+          ? (entry.data as { curseId?: string } | null)?.curseId
+          : undefined;
+        if (cast !== undefined) asked.set(`curse-${cast}`, rank);
       }
-      for (const card of this.#cards(game, people, questions)) {
+      for (const card of this.#cards(game, people, questions, curses)) {
         extras.push(card);
         const rank = asked.get(card.id);
         if (rank !== undefined) ranks.set(card.id, rank);
@@ -1353,6 +1359,7 @@ export class FeedController {
       channel,
       items: feed,
       questions,
+      curses,
       canPost: spec.canPost,
       disabledReason: spec.canPost ? undefined : ref("game.feed.spectator"),
       softBlock: block === undefined ? undefined : {
@@ -1495,9 +1502,35 @@ export class FeedController {
     game: GameReady,
     people: ReadonlyMap<string, Participant>,
     into: Map<string, SeekerQuestion>,
+    curses: Map<string, FeedCurse>,
   ): FeedItem[] {
     const out: FeedItem[] = [];
     const state: PlayState = game.state;
+    // The curses of the run in play: everyone sees a cast curse (01 §9).
+    const model = deriveCurses(state, {
+      size: game.facts.settings.size,
+      now: this.#o.now(),
+    });
+    const viewer = game.model.role === "hider" ? "hider" : "seeker";
+    for (const curse of model.curses) {
+      const id = `curse-${curse.id}`;
+      curses.set(id, {
+        name: curse.name,
+        text: curse.text,
+        state: curse.state,
+        timers: curse.timers,
+        viewer,
+      });
+      out.push({
+        type: "card",
+        id,
+        kind: "curse",
+        bare: true,
+        at: curse.castAt,
+        title: curse.name,
+        summary: ref("game.feed.card.curseSummary", { name: curse.name }),
+      });
+    }
     for (const run of state.runs) {
       for (const record of run.questions) {
         const view = seekerView(record, run, {

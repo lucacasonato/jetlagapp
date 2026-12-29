@@ -131,6 +131,46 @@ function answerPhotoIds(
   return answer.mediaIds.filter((id): id is string => typeof id === "string");
 }
 
+/** The evidence lists of the intents that carry curse evidence (03 §2.9.6, §2.9.7). */
+function evidenceLists(
+  type: string,
+  payload: Record<string, unknown>,
+): readonly unknown[] {
+  switch (type) {
+    case "CastCurse":
+    case "ClaimCurseClear":
+    case "SatisfyCurseConstraint":
+    case "SubmitSniperPhoto":
+      return [payload["evidence"]];
+    case "PlayDuplicate":
+      return [
+        (payload["cast"] as { evidence?: unknown } | undefined)?.evidence,
+      ];
+    default:
+      return [];
+  }
+}
+
+/** The files a curse intent names as photo or video evidence. */
+function curseEvidenceIds(
+  type: string,
+  payload: Record<string, unknown>,
+): readonly string[] {
+  const ids: string[] = [];
+  for (const list of evidenceLists(type, payload)) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const e = item as { kind?: unknown; ref?: unknown } | null;
+      if (
+        e !== null && typeof e === "object" &&
+        (e.kind === "photo" || e.kind === "video") &&
+        typeof e.ref === "string"
+      ) ids.push(e.ref);
+    }
+  }
+  return ids;
+}
+
 const FAR_FUTURE_LIMIT = 1_000_000;
 
 /** Actions whose payload carries the hider's position, which only the server may supply. */
@@ -176,12 +216,13 @@ export class GameApi {
     userId: string,
     gameId: string,
     ids: readonly string[],
+    purpose: "answer_photo" | "evidence" = "answer_photo",
   ): void {
     for (const id of ids) {
       const record = this.#o.media?.get(id);
       if (
         record === undefined || record.ownerUserId !== userId ||
-        record.gameId !== gameId || record.purpose !== "answer_photo" ||
+        record.gameId !== gameId || record.purpose !== purpose ||
         !ANSWER_FILE_STATUSES.has(record.status)
       ) {
         throw violation({ code: "error.answer_file_unavailable" });
@@ -303,6 +344,10 @@ export class GameApi {
     }
     const photos = answerPhotoIds(body.type, payload);
     if (photos.length > 0) this.#checkAnswerFiles(userId, gameId, photos);
+    const evidence = curseEvidenceIds(body.type, payload);
+    if (evidence.length > 0) {
+      this.#checkAnswerFiles(userId, gameId, evidence, "evidence");
+    }
     const intent = {
       type: body.type,
       payload,
@@ -336,7 +381,7 @@ export class GameApi {
     if (body.type === "LeaveGame") this.#o.onLeft?.(gameId, userId);
     // The answer is in the log: its photos belong to the game now, and the
     // hash they were committed with is the one they must match.
-    for (const id of photos) {
+    for (const id of [...photos, ...evidence]) {
       this.#o.media?.markCommitted(id, result.receivedAt);
     }
 

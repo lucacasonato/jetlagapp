@@ -280,13 +280,14 @@ export class MediaService implements FeedMedia {
   async upload(
     gameId: string,
     files: readonly LocalMedia[],
-    context: SendContext,
+    context: Pick<SendContext, "signal">,
+    purpose: "chat" | "evidence" = "chat",
   ): Promise<string[]> {
     const ids: string[] = [];
     // One at a time: the connection that is there serves the first file best.
     for (const file of files) {
       try {
-        ids.push(await this.#one(gameId, file, context.signal));
+        ids.push(await this.#one(gameId, file, context.signal, purpose));
       } catch (error) {
         // The sender names the file in what it tells the screen.
         throw new MediaFileError(file.id, error);
@@ -304,6 +305,7 @@ export class MediaService implements FeedMedia {
     gameId: string,
     local: LocalMedia,
     signal: AbortSignal,
+    purpose: "chat" | "evidence",
   ): Promise<string> {
     const transfer = this.#transfers.get(local.id);
     if (transfer === undefined) throw new LocalFileLost();
@@ -319,7 +321,7 @@ export class MediaService implements FeedMedia {
       let plan: MultipartPlan;
       if (transfer.mediaId === undefined) {
         const made = await this.#o.api.create({
-          purpose: "chat",
+          purpose,
           gameId,
           // The server knows `audio/mp4`, not `audio/mp4;codecs=mp4a.40.2`.
           mime: (file.mime.split(";")[0] ?? file.mime).trim(),

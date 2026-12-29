@@ -26,6 +26,7 @@
   import EndOfRun from "./EndOfRun.svelte";
   import { createEliminationService } from "@jetlag/client";
   import { deviceLocation } from "./controllers/device-location.ts";
+  import { CurseDesk } from "./controllers/curse-desk.ts";
   import { GameController } from "./controllers/game.ts";
   import { GameMapController } from "./controllers/game-map.ts";
   import { createFeedController } from "./controllers/feed-setup.ts";
@@ -45,6 +46,8 @@
     type ThirdTab,
     thirdTabOf,
   } from "./screens.ts";
+  import CastOverlay from "./CastOverlay.svelte";
+  import CursePrompt from "./CursePrompt.svelte";
   import HandOverlays from "./HandOverlays.svelte";
   import PauseRest from "./PauseRest.svelte";
   import { stoppedKey, timersOf } from "./controllers/multi-day-model.ts";
@@ -83,6 +86,12 @@
       maps: app.maps,
       elimination: () => createEliminationService(),
       location: deviceLocation(app),
+    }),
+    new CurseDesk({
+      game,
+      bridge: app.bridge.media,
+      media: app.media,
+      connectivity: app.connectivity,
     }),
   );
 
@@ -140,13 +149,18 @@
   }
 
   function select(id: string): void {
-    // A question opens its card; the other items have no detail yet.
+    // A question and a curse open their pages; the other items have no detail yet.
     const item = ready?.strip.find((candidate) => candidate.id === id);
     if (item?.kind === "question") {
       const from = selected === "map" || selected === "feed"
         ? selected
         : undefined;
       void goto(questionPath(page.params, id, from));
+    } else if (item?.kind === "curse") {
+      void goto(fill("/games/:gameId/curses/:curseId", {
+        ...page.params,
+        curseId: id.replace(/^curse-/, ""),
+      }));
     }
     // The pause or the rest opens again over the tab.
     if (item?.kind === "freeze" && ready !== undefined) {
@@ -220,7 +234,10 @@
       {:else}
         {@render children()}
         <HandOverlays />
+        <CastOverlay />
         <StationPrompt />
+        <CursePrompt />
+        <!-- Last, so a pause or a rest is drawn over a blocking curse. -->
         <PauseRest />
       {/if}
     </Boundary>

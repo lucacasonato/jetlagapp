@@ -39,5 +39,7 @@
   "maps.editor.basics.needs.*",
   "maps.versions.lifecycle.*",
   "maps.detail.visibility.*",
-  "maps.editor.layerName.*"
+  "maps.editor.layerName.*",
+  "game.cast.ineligible.*",
+  "game.cast.record.*"
 ]
