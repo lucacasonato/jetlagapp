@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/svelte-vite";
   import MapDemo from "./MapDemo.svelte";
   import QuestionDemo from "./QuestionDemo.svelte";
+  import RadarAnswerDemo from "./RadarAnswerDemo.svelte";
   import StoryMap from "./StoryMap.svelte";
 
   const { Story } = defineMeta({
@@ -17,6 +18,28 @@
     <StoryMap>
       {#snippet children(map)}
         <QuestionDemo {map} variant="radar" />
+      {/snippet}
+    </StoryMap>
+  {/snippet}
+</Story>
+
+<!-- Radar answered "yes": the hider is inside the circle. The circle is kept, solid; everything outside it is ruled out, grey hatching. -->
+<Story name="RadarAnsweredYes">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <RadarAnswerDemo {map} answer="yes" />
+      {/snippet}
+    </StoryMap>
+  {/snippet}
+</Story>
+
+<!-- Radar answered "no": the hider is outside the circle. The area outside is kept, solid, and the circle is ruled out. The hatching never covers the side the hider is on. -->
+<Story name="RadarAnsweredNo">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <RadarAnswerDemo {map} answer="no" />
       {/snippet}
     </StoryMap>
   {/snippet}

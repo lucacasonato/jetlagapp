@@ -102,6 +102,107 @@ test.describe("A question on the map", () => {
   });
 });
 
+// The seekers' map after an answered radar: which side is shaded as kept. The
+// kept side of a result is the solid green fill ("yes" look); the ruled-out
+// side is grey hatching, which has no hue. Both stories have the same camera,
+// the same basemap and the same two spots, so what differs between the two
+// pages at a spot is what the answer draws there.
+test.describe("An answered radar", () => {
+  test.skip(({ browserName }) => browserName === "firefox", NO_WEBGL2);
+
+  /**
+   * How green the map is at `box` (centre and size, in CSS pixels of the
+   * page), as the mean of `g - (r + b) / 2` over its pixels.
+   */
+  async function greenness(
+    page: Page,
+    box: { x: number; y: number; size: number },
+  ): Promise<number> {
+    const half = box.size / 2;
+    const png = await page.screenshot({
+      clip: {
+        x: box.x - half,
+        y: box.y - half,
+        width: box.size,
+        height: box.size,
+      },
+    });
+    return await page.evaluate(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += data[i + 1]! - (data[i]! + data[i + 2]!) / 2;
+      }
+      return sum / (data.length / 4);
+    }, png.toString("base64"));
+  }
+
+  /** The map's centre, where the seekers asked, and a spot well outside the circle. */
+  async function spots(page: Page) {
+    const canvas = await page.locator("canvas.maplibregl-canvas").boundingBox();
+    if (canvas === null) throw new Error("no map canvas");
+    const at = (fx: number, fy: number, size: number) => ({
+      x: canvas.x + canvas.width * fx,
+      y: canvas.y + canvas.height * fy,
+      size,
+    });
+    // Inside the circle, off the star and the label; outside the circle, off
+    // the controls and the legend.
+    return { inside: at(0.42, 0.62, 40), outside: at(0.8, 0.22, 40) };
+  }
+
+  async function shade(page: Page, answer: "yes" | "no") {
+    await open(page, `map-questiongeometryoverlay--radar-answered-${answer}`);
+    await ready(page);
+    await expect(page.locator("[data-map-state]")).toHaveAttribute(
+      "data-settled",
+      "true",
+    );
+    const where = await spots(page);
+    return {
+      inside: await greenness(page, where.inside),
+      outside: await greenness(page, where.outside),
+    };
+  }
+
+  test("yes keeps the circle solid and no keeps the area around it", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error" || m.type() === "warning") {
+        errors.push(m.text());
+      }
+    });
+    const yes = await shade(page, "yes");
+    const no = await shade(page, "no");
+    // The hider's side is the one with the solid fill, never the hatching.
+    expect(yes.inside - no.inside).toBeGreaterThan(5);
+    expect(no.outside - yes.outside).toBeGreaterThan(5);
+    expect(errors.filter((w) => /image|style|layer/i.test(w))).toEqual([]);
+  });
+
+  test("the legend names the answered side, and never hatches it", async ({ page }) => {
+    await open(page, "map-questiongeometryoverlay--radar-answered-yes");
+    await ready(page);
+    const yes = page.getByRole("region", { name: "Legend" }).first();
+    await expect(yes).toContainText("Yes side, solid");
+    await expect(yes).toContainText("Ruled out, grey hatching");
+    await expect(yes).not.toContainText("No side");
+    await open(page, "map-questiongeometryoverlay--radar-answered-no");
+    await ready(page);
+    const no = page.getByRole("region", { name: "Legend" }).first();
+    await expect(no).toContainText("No side, where the hider is, solid");
+    await expect(no).not.toContainText("No side, hatched");
+  });
+});
+
 test.describe("Answer explanations", () => {
   test.skip(({ browserName }) => browserName === "firefox", NO_WEBGL2);
 

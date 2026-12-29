@@ -19,6 +19,8 @@ export interface EliminationView {
   readonly stationStates: ReadonlyMap<string, StationState>;
   readonly remaining: { readonly remaining: number; readonly total: number };
   readonly eliminatedShare: number;
+  /** How many constraints this result applied, for tests and reports. */
+  readonly applied: number;
 }
 
 /** This device's own position: not asked, being found, shown, refused, impossible. */
@@ -34,6 +36,12 @@ export interface GameMapReady {
   readonly players: readonly MapPlayer[];
   readonly zones: readonly ZoneInput[];
   readonly questions: readonly QuestionOverlay[];
+  /**
+   * How each drawn side of a question is filled, in question order: `yes`
+   * is solid (where the hider is), `no` hatched (ruled out). Said for tests
+   * and reports (`shadingOf`).
+   */
+  readonly shading: readonly string[];
   /** `undefined` before seeking, or while the worker has no answer yet. */
   readonly elimination: EliminationView | undefined;
   readonly own: OwnLocation;

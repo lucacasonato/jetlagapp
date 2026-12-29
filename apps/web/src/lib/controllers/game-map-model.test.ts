@@ -1,3 +1,4 @@
+import { containsPoint, type MultiPoly } from "@jetlag/map";
 import { zTimeZone } from "@jetlag/time";
 import type { QuestionRecord, RunRecord } from "@jetlag/rules";
 import { expect, test } from "vitest";
@@ -5,6 +6,8 @@ import {
   availabilityOf,
   eliminationInputOf,
   playersOf,
+  questionOverlaysOf,
+  shadingOf,
   zonesOf,
 } from "./game-map-model.ts";
 import type { RoomFacts } from "./room-facts.ts";
@@ -219,3 +222,45 @@ test("the elimination input has the answered questions only, with public fields"
   // Nothing hider-made goes in: no fix, no computation, no station.
   expect(JSON.stringify(input)).not.toContain("computation");
 });
+
+// A radar answered "yes" keeps the circle, "no" keeps the area outside it. The
+// answered side is where the hider is, so it is drawn solid, never as ruled out.
+for (const answer of ["yes", "no"] as const) {
+  test(`the radar answered ${answer} draws the hider's side, solid`, () => {
+    const border: MultiPoly = [[
+      [[7.37, 43.69], [7.47, 43.69], [7.47, 43.79], [7.37, 43.79], [
+        7.37,
+        43.69,
+      ]],
+    ]];
+    const asked = question({
+      answer: { ...question({}).answer, answer: { kind: answer } },
+    });
+    const overlays = questionOverlaysOf(
+      run({ questions: [asked] }),
+      facts,
+      border,
+    );
+    expect(overlays).toHaveLength(1);
+    const [overlay] = overlays;
+    expect(overlay!.mode).toBe("result");
+    const drawn = overlay!.geometry.regions.filter((r) => r.answered);
+    expect(drawn).toHaveLength(1);
+    // The seekers asked at (7.42, 43.74): the circle is around it.
+    const centre = [7.42, 43.74] as const;
+    const far = [7.45, 43.77] as const;
+    expect(containsPoint(drawn[0]!.polygons, [...centre])).toBe(
+      answer === "yes",
+    );
+    expect(containsPoint(drawn[0]!.polygons, [...far])).toBe(answer === "no");
+    expect(shadingOf(overlays)).toEqual(["yes"]);
+    // The engine is told the same answer.
+    const input = eliminationInputOf(
+      run({ questions: [asked] }),
+      facts,
+      [],
+      () => undefined,
+    );
+    expect(input.constraints[0]!.spec).toMatchObject({ answer });
+  });
+}

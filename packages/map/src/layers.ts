@@ -503,7 +503,7 @@ export function overlayLayers(
     ...outcomes: DiagramOutcome[]
   ): ExpressionSpecification => [
     "in",
-    ["get", "outcome"],
+    ["get", "look"],
     ["literal", outcomes],
   ];
   const qOpacity: ExpressionSpecification = [
@@ -531,7 +531,7 @@ export function overlayLayers(
     paint: {
       "fill-color": [
         "match",
-        ["get", "outcome"],
+        ["get", "look"],
         "yes",
         p.diagram.yes,
         "tentacleHit",

@@ -599,6 +599,81 @@ export function storyElimination(
   };
 }
 
+/** A radar the seekers asked and the hider answered, as the seekers' map shows it. */
+export interface StoryRadarAnswer {
+  readonly geometry: QuestionGeometry;
+  readonly mask: MultiPoly;
+  readonly candidates: MultiPoly;
+  readonly stationStates: Map<string, StationState>;
+  readonly remaining: number;
+  readonly total: number;
+  readonly share: number;
+}
+
+/** The radius of the radar in the answered-radar stories, in metres. */
+export const RADAR_STORY_M = 450;
+
+/**
+ * One radar at `storyAnchor`, answered `answer`: the diagram's result shape
+ * and the engine's own mask for the same answer. The hider is inside the
+ * circle after a "yes" and outside it after a "no".
+ */
+export function storyRadarAnswer(
+  map: StoryMap,
+  answer: "yes" | "no",
+): StoryRadarAnswer {
+  const answerMap = map.answerMap;
+  if (answerMap === undefined) throw new Error("this map has no answer data");
+  let engine = stationEngines.get(map);
+  if (engine === undefined) {
+    engine = new EliminationEngine(answerMap);
+    stationEngines.set(map, engine);
+  }
+  const anchor = storyAnchor(map);
+  const input: EliminationInput = {
+    units: "metric",
+    zoneRadius: m(100),
+    generation: 0,
+    constraints: [{
+      ...FIXED,
+      id: "radar",
+      spec: {
+        kind: "question",
+        asked: {
+          question: "radar.choose",
+          anchor: { lon: anchor[0], lat: anchor[1], accuracyM: 8 },
+          distance: m(RADAR_STORY_M),
+        },
+        answer,
+      },
+    }],
+    strict: false,
+  };
+  const result = engine.eliminate(input);
+  const masks = engine.mask(input, result);
+  const remaining = new Set(result.remaining);
+  const states = new Map<string, StationState>();
+  for (const id of map.stationIds) {
+    states.set(id, remaining.has(id) ? "default" : "eliminated");
+  }
+  const border = storyBorder(map);
+  return {
+    geometry: radarGeometry({
+      id: `story-radar-${answer}`,
+      border,
+      anchor,
+      radiusM: RADAR_STORY_M,
+      answer,
+    }),
+    mask: masks.mask as MultiPoly,
+    candidates: masks.candidates as MultiPoly,
+    stationStates: states,
+    remaining: result.remaining.length,
+    total: result.total,
+    share: areaShare(masks.mask as MultiPoly, border),
+  };
+}
+
 // ---- Seekers' annotations (DS-24) -----------------------------------------------
 
 /** A hand-drawn wobble from `a` to `b`, as a freehand line would come out. */
