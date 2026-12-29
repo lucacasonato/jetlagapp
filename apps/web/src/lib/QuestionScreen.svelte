@@ -38,6 +38,7 @@
     maps: app.maps,
     api: app.http.api,
     photos: runtime.photos,
+    reminder: runtime.reminder,
     questionId,
     location: browserLocation({
       geolocation: typeof navigator === "undefined"
@@ -87,7 +88,19 @@
     onPickPhoto={(file) => void controller.pickPhoto(file)}
     onConfirmPhoto={(confirmed) => controller.confirmPhoto(confirmed)}
     onSendPhoto={() => void controller.sendPhoto()}
-    onRoll={(roll) => void controller.sendRoll(roll)}
+    onEditPhoto={() => controller.editPhoto()}
+    redact={{
+      onTool: (tool) => controller.redact({ kind: "tool", tool }),
+      onMark: (mark) => controller.redact({ kind: "mark", mark }),
+      onUndo: () => controller.redact({ kind: "undo" }),
+      onReset: () => controller.redact({ kind: "reset" }),
+      onDismissReminder: () => controller.redact({ kind: "dismiss" }),
+      onSend: () => void controller.sendRedacted({ asIs: false }),
+      onSkip: () => void controller.sendRedacted({ asIs: true }),
+      onCancel: () => controller.cancelRedact(),
+    }}
+    onRoll=
+{(roll) => void controller.sendRoll(roll)}
     onRadius={(value) => controller.setRadius(value)}
     onSendRadius={() => void controller.sendRadius()}
     onReplacement={openQuestion}

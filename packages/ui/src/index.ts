@@ -251,6 +251,13 @@ export { default as RulesSnippet } from "./reference/RulesSnippet.svelte";
 export type { RulesBlock, RulesCell } from "./reference/rules.ts";
 export { default as MediaViewer } from "./media/MediaViewer.svelte";
 export type { MediaItem, MediaKind } from "./media/media.ts";
+export { default as PhotoRedactor } from "./media/PhotoRedactor.svelte";
+export {
+  cellSize,
+  type RedactMark,
+  type RedactPoint,
+  type RedactTool,
+} from "./media/redact.ts";
 export { default as QrScanner } from "./media/QrScanner.svelte";
 export {
   createNativeQrSource,

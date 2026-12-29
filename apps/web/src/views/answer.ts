@@ -10,6 +10,7 @@ import type {
   TextContent,
 } from "@jetlag/ui";
 import type { LocationView } from "./questions.ts";
+import type { RedactorView } from "./redact.ts";
 
 /** The photo the hider picked, before and after it is sent. */
 export type PhotoDraftView =
@@ -29,6 +30,8 @@ export interface PhotoPanelView {
   readonly requirement: TextContent;
   /** "My photo meets the rules above" is ticked. */
   readonly confirmed: boolean;
+  /** The redactor, open on the picture the hider picked. */
+  readonly editor: RedactorView | undefined;
 }
 
 /** The answer the phone worked out, to review and send. */

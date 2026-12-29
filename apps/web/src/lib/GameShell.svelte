@@ -27,6 +27,7 @@
   import { createFeedController } from "./controllers/feed-setup.ts";
   import { unreadTotal } from "./controllers/feed-model.ts";
   import { PhotoUploads } from "./controllers/photo-uploads.ts";
+  import { browserReminder } from "./controllers/redact-setup.ts";
   import { roomCache } from "./controllers/room-cache.ts";
   import { GameRuntime, setGameRuntime } from "./game-runtime.ts";
   import {
@@ -64,12 +65,15 @@
     stations: app.stations,
     now: () => app.http.serverClock.now(),
   });
+  const reminder = browserReminder();
   // svelte-ignore state_referenced_locally
   const runtime = new GameRuntime(
     game,
-    createFeedController(app, game, () => void goto(fill("/games/:gameId", { gameId }))),
+    createFeedController(app, game, () => void goto(fill("/games/:gameId", { gameId })), reminder),
     new PhotoUploads(app.http.api),
+    reminder,
   );
+
   setGameRuntime(runtime);
 
   onMount(() => {

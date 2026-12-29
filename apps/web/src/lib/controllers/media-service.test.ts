@@ -24,6 +24,7 @@ function setup(
     uploads?: ("uploaded" | "failed")[];
     bridge?: Partial<BridgeMedia>;
     status?: string;
+    fetch?: typeof fetch;
   } = {},
 ) {
   const calls: string[] = [];
@@ -97,9 +98,36 @@ function setup(
     bridge,
     now: () => NOW,
     sleep: () => Promise.resolve(),
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   });
   return { service, calls };
 }
+
+test("a picture the page made goes up with plain PUTs, not the bridge", async () => {
+  const puts: { url: string; body: unknown }[] = [];
+  const { service, calls } = setup({
+    fetch: ((url: string, init: RequestInit) => {
+      puts.push({ url, body: init.body });
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }) as unknown as typeof fetch,
+  });
+  const picture = new Blob(["picture"], { type: "image/jpeg" });
+  const thumb = new Blob(["thumb"], { type: "image/jpeg" });
+  service.rememberHeld(
+    { ...file, id: "page-1", kind: "image", mime: "image/jpeg" },
+    picture,
+    thumb,
+  );
+  const ids = await service.upload(
+    "g1",
+    [{ id: "page-1", kind: "image" }],
+    context,
+  );
+  expect(ids).toEqual(["med_1"]);
+  expect(calls).toEqual(["create", "complete"]);
+  expect(puts).toEqual([{ url: "https://b/put", body: picture }]);
+  expect(service.uploadOf("page-1")).toEqual({ state: "ready" });
+});
 
 const context = {
   idempotencyKey: "k",

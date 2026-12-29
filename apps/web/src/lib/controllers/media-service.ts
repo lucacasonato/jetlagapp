@@ -10,6 +10,9 @@
 //
 // The service also holds the short-lived addresses of files in messages: the
 // preview of a picture and the file of a picture, video or voice message.
+//
+// A picture the page made itself (a hider's, through the redactor) is held
+// here as bytes and goes up with plain PUTs instead of the bridge.
 import type { Api, FeedMedia, LocalMedia, SendContext } from "@jetlag/client";
 import {
   backoffDelay,
@@ -41,6 +44,8 @@ export interface MediaServiceOptions {
   poll?: Temporal.Duration;
   /** Waits. A test passes a fake. */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  /** For the pictures the page holds. A test passes a fake. */
+  fetch?: typeof fetch;
 }
 
 /** What is known of one file on its way. */
@@ -48,6 +53,8 @@ interface Transfer {
   file: MediaFile;
   mediaId?: string;
   info: UploadInfo;
+  /** The bytes, for a file the page made. Others are the bridge's. */
+  held?: { readonly blob: Blob; readonly thumb: Blob };
 }
 
 interface Address {
@@ -127,6 +134,15 @@ export class MediaService implements FeedMedia {
     return this.#transfers.get(localId)?.file;
   }
 
+  /** A picture the page made: its bytes stay here until it is sent. */
+  rememberHeld(file: MediaFile, blob: Blob, thumb: Blob): void {
+    this.#transfers.set(file.id, {
+      file,
+      info: { state: "waiting" },
+      held: { blob, thumb },
+    });
+  }
+
   /** Whether the device still has the file. */
   has(localId: string): boolean {
     return this.#transfers.has(localId);
@@ -134,9 +150,14 @@ export class MediaService implements FeedMedia {
 
   /** Forgets a file that will not be sent, and its copy on the device. */
   async drop(localId: string): Promise<void> {
+    const transfer = this.#transfers.get(localId);
+    const url = this.#locals.get(localId);
+    if (transfer?.held !== undefined && url !== undefined) {
+      URL.revokeObjectURL(url);
+    }
     this.#locals.delete(localId);
     this.#localLoading.delete(localId);
-    if (this.#transfers.delete(localId)) {
+    if (this.#transfers.delete(localId) && transfer?.held === undefined) {
       await this.#o.bridge.discard(localId).catch(() => undefined);
     }
   }
@@ -199,6 +220,21 @@ export class MediaService implements FeedMedia {
           await this.#o.api.upload({ id: transfer.mediaId }, { signal }),
         );
       }
+      if (transfer.held !== undefined) {
+        this.#set(transfer, {
+          state: "uploading",
+          sentBytes: 0,
+          totalBytes: file.bytes,
+        });
+        await this.#putHeld(transfer.held, plan, signal);
+        this.#set(transfer, { state: "processing" });
+        await this.#o.api.complete(
+          { id: transfer.mediaId, parts: [] },
+          { signal },
+        );
+        this.#set(transfer, { state: "ready" });
+        return transfer.mediaId;
+      }
       for (let attempt = 0;; attempt++) {
         this.#set(transfer, {
           state: "uploading",
@@ -248,6 +284,43 @@ export class MediaService implements FeedMedia {
       }
       throw error;
     }
+  }
+
+  /** The preview and the picture, each in one PUT. */
+  async #putHeld(
+    held: NonNullable<Transfer["held"]>,
+    plan: MultipartPlan,
+    signal: AbortSignal,
+  ): Promise<void> {
+    // The page makes pictures well under the single-upload limit.
+    if (plan.upload.kind !== "single") {
+      throw new Error("a picture of the page never needs a multipart upload");
+    }
+    const put = async (
+      to: {
+        url: string;
+        headers?: Readonly<Record<string, string>> | undefined;
+      },
+      body: Blob,
+    ) => {
+      let response: Response;
+      try {
+        response = await (this.#o.fetch ?? fetch)(to.url, {
+          method: "PUT",
+          headers: to.headers ?? {},
+          body,
+          signal,
+        });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        // A browser that blocks the bucket (CORS, CSP) lands here: the outbox
+        // backs off and, after a few, gives the message up as failed.
+        throw new TransferError("network", { cause: error });
+      }
+      if (!response.ok) throw new TransferError(`http.${response.status}`);
+    };
+    if (plan.thumb !== null) await put(plan.thumb, held.thumb);
+    await put(plan.upload, held.blob);
   }
 
   async #await(
@@ -367,6 +440,13 @@ export class MediaService implements FeedMedia {
   #fetchLocal(localId: string): Promise<string | undefined> {
     const known = this.#locals.get(localId);
     if (known !== undefined) return Promise.resolve(known);
+    // A picture the page made is shown from its own bytes.
+    const held = this.#transfers.get(localId)?.held;
+    if (held !== undefined) {
+      const url = URL.createObjectURL(held.blob);
+      this.#locals.set(localId, url);
+      return Promise.resolve(url);
+    }
     let loading = this.#localLoading.get(localId);
     if (loading === undefined) {
       const ask = this.#o.bridge.localUrl;

@@ -19,6 +19,8 @@ import { capture, run, waitFor } from "./proc.ts";
 import { assertPortsFree } from "./ports.ts";
 import { seed } from "./seed.ts";
 import { ensureBucket, S3 } from "./s3.ts";
+import type { Server } from "node:https";
+import { startExternalS3Proxy } from "./s3-proxy.ts";
 import { createDevices, type DeviceSelection } from "./native.ts";
 import {
   checkMediaTools,
@@ -157,7 +159,8 @@ export async function stack(options: StackOptions): Promise<void> {
   }
   await assertPortsFree({
     api: PORTS.api,
-    ...(managed.includes("s3") ? { s3: PORTS.s3 } : {}),
+    // The compose service or the proxy in front of the external bucket server.
+    s3: PORTS.s3,
     ...(managed.includes("mailpit")
       ? { "mailpit ui": PORTS.mailpitUi, "mailpit smtp": PORTS.mailpitSmtp }
       : {}),
@@ -175,6 +178,7 @@ export async function stack(options: StackOptions): Promise<void> {
   }
 
   const caCert = await Deno.readTextFile(TLS.ca);
+  let s3Proxy: Server | undefined;
   const s3 = new S3({ endpoint: URLS.s3, caCert });
   const encoder = new TextEncoder();
   const out = (text: string) => Deno.stdout.writeSync(encoder.encode(text));
@@ -237,6 +241,7 @@ export async function stack(options: StackOptions): Promise<void> {
       await api.status.catch(() => {});
       clearTimeout(timer);
     }
+    s3Proxy?.close();
     s3.close();
   };
 
@@ -258,6 +263,9 @@ export async function stack(options: StackOptions): Promise<void> {
     } else {
       console.log("using the s3 and mailpit services that are already running");
     }
+    // The external bucket server is plain http: it gets the stack's https
+    // origin (see s3-proxy.ts).
+    s3Proxy = await startExternalS3Proxy();
 
     await waitFor("s3", async () => {
       const response = await s3.fetch(`${URLS.s3}/health`);

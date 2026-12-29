@@ -6,6 +6,7 @@ import { systemLocalClock } from "@jetlag/client";
 import type { App } from "./app.ts";
 import { FeedController } from "./feed.ts";
 import type { GameController } from "./game.ts";
+import type { RedactReminder } from "./redact.ts";
 import { VoicePlayer } from "./voice-player.ts";
 
 const HINT_KEY = "jetlag.feed.voiceHint";
@@ -22,6 +23,7 @@ export function createFeedController(
   app: App,
   game: GameController,
   openMap: () => void,
+  reminder: RedactReminder,
 ): FeedController {
   const player = new VoicePlayer({
     audio: () => new Audio(),
@@ -71,6 +73,7 @@ export function createFeedController(
     },
     openMap,
     appleMaps: app.platform === "ios",
+    reminder,
   });
   return feed;
 }

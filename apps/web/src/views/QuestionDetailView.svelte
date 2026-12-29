@@ -26,6 +26,7 @@
   import PhotoSheet from "./PhotoSheet.svelte";
   import QuestionHeader from "./QuestionHeader.svelte";
   import RandomizeStep from "./RandomizeStep.svelte";
+  import type { RedactorActions } from "./redact.ts";
 
   interface Props {
     detail: QuestionDetailView;
@@ -37,6 +38,10 @@
     onPickPhoto: (file: File) => void;
     onConfirmPhoto: (confirmed: boolean) => void;
     onSendPhoto: () => void;
+    /** The redactor, open on a picked photo. */
+    redact: RedactorActions;
+    /** Opens the redactor again on the photo that waits. */
+    onEditPhoto: () => void;
     onRoll: (roll: number) => void;
     onRadius: (value: number) => void;
     onSendRadius: () => void;
@@ -53,6 +58,8 @@
     onPickPhoto,
     onConfirmPhoto,
     onSendPhoto,
+    redact,
+    onEditPhoto,
     onRoll,
     onRadius,
     onSendRadius,
@@ -135,7 +142,10 @@
         photo={detail.answer.photo}
         sending={detail.answer.status === "submitting"}
         onConfirm={onConfirmPhoto}
+        {redact}
+        onEdit={onEditPhoto}
       />
+
     {/if}
     {#if detail.receipt !== undefined}
       <div data-testid="answer-receipt" data-late={detail.receipt.late || undefined}>

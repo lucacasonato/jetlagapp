@@ -34,5 +34,9 @@
   "game.outbox.item.station": "Hiding station",
   "game.outbox.item.question": "Question",
   "game.outbox.item.answer": "Answer",
-  "game.outbox.item.other": "Change to the game"
+  "game.outbox.item.other": "Change to the game",
+  "game.feed.redact.reminder": "Seekers see this. Hide text, signs, station and street names.",
+  "game.feed.redact.done": "Done",
+  "game.feed.redact.alt": "The photo you attached",
+  "game.feed.notice.unreadable": "This photo could not be read. Choose another."
 }

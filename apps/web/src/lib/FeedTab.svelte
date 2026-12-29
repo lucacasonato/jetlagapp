@@ -148,6 +148,18 @@
     onViewedLatest={() => feed.viewedLatest()}
     onCapture={() => void feed.capture()}
     onPick={() => void feed.pick()}
+    onAttachFiles={(files) => void feed.attachFiles(files)}
+    onRedactAttachment={(id) => feed.openRedact(id)}
+    redact={{
+      onTool: (tool) => feed.redact({ kind: "tool", tool }),
+      onMark: (mark) => feed.redact({ kind: "mark", mark }),
+      onUndo: () => feed.redact({ kind: "undo" }),
+      onReset: () => feed.redact({ kind: "reset" }),
+      onDismissReminder: () => feed.redact({ kind: "dismiss" }),
+      onSend: () => void feed.applyRedact(),
+      onCancel: () => feed.cancelRedact(),
+    }}
+
     onShareLocation={() => void feed.shareLocation()}
     onRemoveAttachment={(id) => feed.removeAttachment(id)}
     onClearReply={() => feed.clearReply()}

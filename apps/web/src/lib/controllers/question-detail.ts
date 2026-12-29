@@ -66,6 +66,11 @@ import {
   releasePhoto,
 } from "./photo.ts";
 import type { PhotoUploads } from "./photo-uploads.ts";
+import {
+  type RedactChange,
+  RedactDraft,
+  type RedactReminder,
+} from "./redact.ts";
 import { placeNameOf } from "./questions.ts";
 import { answerText, reasonRef, refOf, seekerView } from "./questions-model.ts";
 import type { MapSource } from "./stations.ts";
@@ -82,6 +87,8 @@ export interface DetailOptions {
   location: LocationSource | undefined;
   api: Pick<Api, "media">;
   photos: PhotoUploads;
+  /** Whether the redactor's reminder was shown in a run. */
+  reminder: RedactReminder;
   questionId: string;
 }
 
@@ -123,7 +130,19 @@ interface MediaInfo {
 type PhotoDraft =
   | { kind: "none" }
   | { kind: "preparing" }
-  | { kind: "ready"; photo: PreparedPhoto; confirmed: boolean }
+  /** The redactor is open. `previous`: the picture made before it opened. */
+  | {
+    kind: "editing";
+    edit: RedactDraft;
+    confirmed: boolean;
+    previous?: PreparedPhoto;
+  }
+  | {
+    kind: "ready";
+    photo: PreparedPhoto;
+    edit: RedactDraft;
+    confirmed: boolean;
+  }
   | { kind: "failed"; reason: TextContent };
 
 export class QuestionDetailController {
@@ -191,7 +210,7 @@ export class QuestionDetailController {
     this.#stopLocation?.();
     clearInterval(this.#locationTimer);
     clearTimeout(this.#mediaTimer);
-    if (this.#photo.kind === "ready") releasePhoto(this.#photo.photo);
+    this.#dropPhoto();
     this.#listeners.clear();
   }
 
@@ -286,39 +305,145 @@ export class QuestionDetailController {
 
   // -- the hider's photo ------------------------------------------------------
 
-  /** The hider picked or took a picture: it is re-encoded and hashed here. */
+  /**
+   * The hider picked or took a picture. It opens in the redactor; nothing is
+   * encoded or sent until the hider sends from there.
+   */
   async pickPhoto(file: File): Promise<void> {
-    if (this.#photo.kind === "ready") releasePhoto(this.#photo.photo);
+    this.#dropPhoto();
     this.#photo = { kind: "preparing" };
     this.#notice = undefined;
     this.#recompute();
     try {
-      const photo = await preparePhoto(file);
-      if (this.#stopped) {
-        releasePhoto(photo);
-        return;
-      }
-      this.#photo = { kind: "ready", photo, confirmed: false };
+      // Only a picture this browser can read opens in the editor.
+      (await createImageBitmap(file)).close();
     } catch (error) {
       console.error(error);
       this.#photo = {
         kind: "failed",
         reason: ref("game.answer.photo.unreadable"),
       };
+      this.#recompute();
+      return;
     }
+    if (this.#stopped) return;
+    const run = this.#found()?.run.id;
+    const edit = RedactDraft.open(
+      file,
+      this.#o.reminder,
+      run === undefined ? undefined : `${this.#gameId()}:${run}`,
+    );
+    this.#photo = { kind: "editing", edit, confirmed: false };
+    this.#recompute();
+  }
+
+  /** Opens the editor again on a picture that is ready, with its marks. */
+  editPhoto(): void {
+    const draft = this.#photo;
+    if (draft.kind !== "ready" || this.#sending !== undefined) return;
+    this.#photo = {
+      kind: "editing",
+      edit: draft.edit,
+      confirmed: draft.confirmed,
+      previous: draft.photo,
+    };
     this.#recompute();
   }
 
   confirmPhoto(confirmed: boolean): void {
-    if (this.#photo.kind !== "ready") return;
+    if (this.#photo.kind !== "ready" && this.#photo.kind !== "editing") return;
     this.#photo = { ...this.#photo, confirmed };
     this.#recompute();
   }
 
   discardPhoto(): void {
-    if (this.#photo.kind === "ready") releasePhoto(this.#photo.photo);
+    this.#dropPhoto();
     this.#photo = { kind: "none" };
     this.#recompute();
+  }
+
+  /** What the redactor's buttons and gestures change. */
+  redact(change: RedactChange): void {
+    const draft = this.#photo;
+    if (draft.kind !== "editing" || draft.edit.busy) return;
+    draft.edit.apply(change);
+    this.#recompute();
+  }
+
+  /** Leaves the editor: back to the picture before it, or to none. */
+  cancelRedact(): void {
+    const draft = this.#photo;
+    if (draft.kind !== "editing" || draft.edit.busy) return;
+    if (draft.previous !== undefined) {
+      this.#photo = {
+        kind: "ready",
+        photo: draft.previous,
+        edit: draft.edit,
+        confirmed: draft.confirmed,
+      };
+    } else {
+      draft.edit.release();
+      this.#photo = { kind: "none" };
+    }
+    this.#recompute();
+  }
+
+  /**
+   * Burns the marks in (none for "Send as is"), re-encodes the picture and
+   * sends it. If the send fails, the picture waits on the page with its
+   * Send button.
+   */
+  async sendRedacted(options: { asIs: boolean }): Promise<void> {
+    const draft = this.#photo;
+    if (draft.kind !== "editing" || draft.edit.busy || !draft.confirmed) return;
+    const { edit } = draft;
+    edit.busy = true;
+    this.#notice = undefined;
+    this.#recompute();
+    let photo: PreparedPhoto;
+    try {
+      photo = await preparePhoto(edit.file, {
+        marks: options.asIs ? [] : edit.marks,
+      });
+    } catch (error) {
+      console.error(error);
+      edit.busy = false;
+      this.#photo = {
+        kind: "failed",
+        reason: ref("game.answer.photo.unreadable"),
+      };
+      edit.release();
+      if (draft.previous !== undefined) releasePhoto(draft.previous);
+      this.#recompute();
+      return;
+    }
+    edit.busy = false;
+    if (draft.previous !== undefined) releasePhoto(draft.previous);
+    if (options.asIs) edit.reset();
+    if (this.#stopped) {
+      releasePhoto(photo);
+      edit.release();
+      return;
+    }
+    this.#photo = { kind: "ready", photo, edit, confirmed: true };
+    this.#recompute();
+    await this.sendPhoto();
+  }
+
+  #gameId(): string {
+    const game = this.#o.game.snapshot();
+    return game.kind === "ready" ? game.model.gameId : "";
+  }
+
+  #dropPhoto(): void {
+    const draft = this.#photo;
+    if (draft.kind === "ready") {
+      releasePhoto(draft.photo);
+      draft.edit.release();
+    } else if (draft.kind === "editing") {
+      if (draft.previous !== undefined) releasePhoto(draft.previous);
+      draft.edit.release();
+    }
   }
 
   /** Commits the hash, sends the answer, then lets the picture go up. */
@@ -355,7 +480,9 @@ export class QuestionDetailController {
       answer: { kind: "photo", mediaIds: [created.mediaId] },
     });
     if (sent) {
-      // The upload outlives this page; it owns the picture now.
+      // The upload outlives this page; it owns the picture now. The original
+      // file goes.
+      draft.edit.release();
       this.#photo = { kind: "none" };
       this.#o.photos.start(found.record.id, created, draft.photo);
     }
@@ -839,11 +966,17 @@ export class QuestionDetailController {
       ? { kind: "ready", previewUrl: draft.photo.previewUrl }
       : draft.kind === "failed"
       ? { kind: "failed", reason: draft.reason }
+      : draft.kind === "editing"
+      ? { kind: "preparing" }
       : { kind: draft.kind };
     return {
       draft: view,
       requirement: { key: `question.${def.id}.clarification` },
-      confirmed: draft.kind === "ready" && draft.confirmed,
+      confirmed: (draft.kind === "ready" || draft.kind === "editing") &&
+        draft.confirmed,
+      editor: draft.kind === "editing"
+        ? draft.edit.view(this.#sending !== undefined)
+        : undefined,
     };
   }
 

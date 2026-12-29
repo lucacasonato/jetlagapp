@@ -14,6 +14,7 @@
     FeedList,
     getMessagesContext,
     MediaViewer,
+    PhotoRedactor,
     QuestionCard,
     SegmentedControl,
     type FeedActions,
@@ -22,6 +23,7 @@
   } from "@jetlag/ui";
   import { ref } from "../lib/screens.ts";
   import type { FeedViewState } from "./feed.ts";
+  import type { RedactorActions } from "./redact.ts";
 
   interface Props {
     state: FeedViewState;
@@ -56,6 +58,10 @@
     onViewedLatest: () => void;
     onCapture: () => void;
     onPick: () => void;
+    /** Pictures picked on the page: a hider writing where seekers read. */
+    onAttachFiles: (files: File[]) => void;
+    onRedactAttachment: (id: string) => void;
+    redact: RedactorActions;
     onShareLocation: () => void;
     onRemoveAttachment: (id: string) => void;
     onClearReply: () => void;
@@ -67,6 +73,8 @@
   // The composer's text. The screen keeps a draft for each channel.
   let { text = $bindable(""), ...props }: Props & { text?: string } = $props();
   const messages = getMessagesContext();
+  const editor = $derived(props.state.redactor);
+
 
   let list = $state<ReturnType<typeof FeedList>>();
   let confirmDelete = $state<string | undefined>(undefined);
@@ -227,8 +235,12 @@
         voice={props.voice}
         voiceHint={props.state.voiceHint}
         onSend={props.onSend}
-        onCapture={props.onCapture}
-        onPick={props.onPick}
+        onAttach={props.state.pageAttach ? props.onAttachFiles : undefined}
+        attachKinds={["image"]}
+        onCapture={props.state.pageAttach ? undefined : props.onCapture}
+        onPick={props.state.pageAttach ? undefined : props.onPick}
+        onRedactAttachment={props.onRedactAttachment}
+
         onAttachLocation={props.state.canShareLocation
         ? props.onShareLocation
         : undefined}
@@ -278,6 +290,29 @@
     onClose={props.onCloseMedia}
   />
 {/if}
+
+{#if editor !== undefined}
+  <PhotoRedactor
+    open
+    src={editor.src}
+    alt={ref("game.feed.redact.alt")}
+    marks={editor.marks}
+    tool={editor.tool}
+    busy={editor.busy}
+    reminder={editor.reminder
+    ? { title: ref("game.feed.redact.reminder") }
+    : undefined}
+    sendLabel={ref("game.feed.redact.done")}
+    onTool={props.redact.onTool}
+    onMark={props.redact.onMark}
+    onUndo={props.redact.onUndo}
+    onReset={props.redact.onReset}
+    onSend={props.redact.onSend}
+    onCancel={props.redact.onCancel}
+    onDismissReminder={props.redact.onDismissReminder}
+  />
+{/if}
+
 
 <style>
   .feed {
