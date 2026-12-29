@@ -17,12 +17,9 @@ export const VALIDATION_REGISTRY: readonly ValidationCheck[] = CHECKS;
 
 /**
  * Codes that no check reports yet, because the pipeline has no input or output
- * for them: the border is a bounding box (BORDER_INVALID), there are no
- * exclusion zones (STATION_IN_EXCLUSION, ZONE_OVERLAPS_EXCLUSION) and no
- * author size (SIZE_MISMATCH), the zone radius depends on a size
- * (STATION_NEAR_BORDER, DENSE_CLUSTER), the OSM stop order is not kept
- * (PATTERN_ORDER_SUSPECT), and stations outside the border are dropped before
- * they are counted (STATION_OUTSIDE_BORDER).
+ * for them: there is no author size (SIZE_MISMATCH), the zone radius depends
+ * on a size (STATION_NEAR_BORDER, ZONE_OVERLAPS_EXCLUSION, DENSE_CLUSTER), and
+ * the OSM stop order is not kept (PATTERN_ORDER_SUSPECT).
  */
 export function codesWithoutCheck(
   registry: readonly ValidationCheck[] = VALIDATION_REGISTRY,

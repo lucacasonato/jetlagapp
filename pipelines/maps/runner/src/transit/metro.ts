@@ -1,6 +1,7 @@
 // The metro line layer (02 §1.9, §2.5): one feature per line of a metro-like
 // mode, the geometry of its patterns. The feature id is the line id of the
 // bundle, so `metro_line:<id>` entries of the feature index name the same line.
+import type { ClipArea } from "@jetlag/geo";
 import type { TransitMode } from "@jetlag/geo/format";
 import type { FeatureTools } from "../features/tools.ts";
 import { quantizeLine, writeSeq } from "../features/seq.ts";
@@ -25,6 +26,22 @@ export interface MetroFeature {
 }
 
 type BBox = readonly [number, number, number, number];
+/** What the layer is cut to: a box, or the drawn border with its cut-outs and zones. */
+export type MetroArea = BBox | ClipArea;
+
+/**
+ * The parts of a path inside the area. A box, or an undrawn border with
+ * nothing cut out of it, takes the box path.
+ */
+function clipPath(
+  points: readonly (readonly [number, number])[],
+  area: MetroArea,
+): [number, number][][] {
+  if (Array.isArray(area)) return clipToBBox(points, area as BBox);
+  const a = area as ClipArea;
+  if (!a.drawn && a.featureArea === a.border) return clipToBBox(points, a.bbox);
+  return a.clipLine(points);
+}
 
 /** The parts of a path inside the bbox (Liang-Barsky on each segment, joined again). */
 export function clipToBBox(
@@ -87,12 +104,15 @@ export function clipToBBox(
  * A line with nothing inside it has no feature. Patterns that follow the same
  * track (one per direction, or the same shape twice) are kept once.
  */
-export function metroFeatures(network: Network, bbox: BBox): MetroFeature[] {
+export function metroFeatures(
+  network: Network,
+  bbox: MetroArea,
+): MetroFeature[] {
   const shapes = new Map<number, Map<string, [number, number][]>>();
   for (const pattern of network.patterns) {
     const line = network.lines[pattern.line]!;
     if (!isMetroLineMode(line.mode)) continue;
-    for (const part of clipToBBox(pattern.shape, bbox)) {
+    for (const part of clipPath(pattern.shape, bbox)) {
       const points = quantizeLine(part) as [number, number][];
       if (points.length < 2) continue;
       const forward = points.join(";");
@@ -118,7 +138,7 @@ export function metroFeatures(network: Network, bbox: BBox): MetroFeature[] {
 }
 
 /** Ids of the lines in the layer. */
-export function metroLineIds(network: Network, bbox: BBox): string[] {
+export function metroLineIds(network: Network, bbox: MetroArea): string[] {
   return metroFeatures(network, bbox).map((f) => f.id);
 }
 
@@ -128,7 +148,7 @@ export function metroLineIds(network: Network, bbox: BBox): string[] {
  */
 export async function writeMetroLayer(
   network: Network,
-  bbox: BBox,
+  bbox: MetroArea,
   work: string,
   tools: Pick<FeatureTools, "toFlatGeobuf">,
 ): Promise<LayerOutput | null> {

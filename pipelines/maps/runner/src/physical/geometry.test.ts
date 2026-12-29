@@ -61,12 +61,46 @@ Deno.test("the projection is centred on the bbox", () => {
   );
 });
 
-Deno.test("the region of a build is its bbox, with no exclusions yet", () => {
+Deno.test("the region of a build without a drawn border is its bbox, with no exclusions", () => {
   const region = clipRegionOf(TEST_INPUTS);
   assertEquals(region.bbox, [7.4, 43.7, 7.5, 43.8]);
   assertEquals(region.exclusions, []);
   assertEquals(region.border.length, 1);
   assertEquals(region.featuresInExclusionsCount, true);
+});
+
+Deno.test("the region of a build is the drawn border with its cut-outs, and the exclusion zones", () => {
+  const region = clipRegionOf({
+    ...TEST_INPUTS,
+    border: {
+      bbox: [7.4, 43.7, 7.5, 43.8],
+      shapes: [
+        {
+          id: "b",
+          mode: "add",
+          ring: [[7.4, 43.7], [7.5, 43.7], [7.5, 43.8], [7.4, 43.8]],
+        },
+        {
+          id: "c",
+          mode: "subtract",
+          ring: [[7.44, 43.74], [7.46, 43.74], [7.46, 43.76], [7.44, 43.76]],
+        },
+      ],
+    },
+    exclusions: [{
+      id: "z",
+      ring: [[7.41, 43.71], [7.43, 43.71], [7.43, 43.73], [7.41, 43.73]],
+    }],
+    featuresInExclusionsCount: false,
+  });
+  // One polygon: the outer ring and the hole, both closed.
+  assertEquals(region.border.length, 1);
+  assertEquals(region.border[0]!.length, 2);
+  for (const ring of region.border[0]!) assertEquals(ring[0], ring.at(-1));
+  assertEquals(region.exclusions.length, 1);
+  assertEquals(region.featuresInExclusionsCount, false);
+  const wkt = multiPolygonWkt(region.border);
+  assertEquals(wkt.split("), (").length, 2);
 });
 
 Deno.test("quotes in SQL strings are doubled", () => {

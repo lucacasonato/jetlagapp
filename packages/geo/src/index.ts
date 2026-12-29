@@ -27,6 +27,16 @@ export {
   pairedToMetres,
 } from "./units.ts";
 export {
+  ClipArea,
+  type ClipAreaInput,
+  type ClipPolygon,
+  type ClipPosition,
+  type ClipShape,
+  LINE_TOLERANCE_M,
+  polygonsAreaM2,
+  type StationPlace,
+} from "./clip.ts";
+export {
   type Coords,
   distanceToPolylineM,
   distanceToSegmentM,

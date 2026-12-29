@@ -39,6 +39,35 @@ const stationChecks: ValidationCheck = {
     bundle.stations.id.length === 0 ? [entry("NO_STATIONS")] : [],
 };
 
+const borderCheck: ValidationCheck = {
+  codes: ["BORDER_INVALID"],
+  // The shapes join to nothing (only cut-outs, or rings with under 3 points).
+  run: ({ borderInvalid }) =>
+    borderInvalid === true
+      ? [entry("BORDER_INVALID", { reason: "empty" })]
+      : [],
+};
+
+const placementCheck: ValidationCheck = {
+  codes: ["STATION_OUTSIDE_BORDER", "STATION_IN_EXCLUSION"],
+  run: ({ transit }) => {
+    const out: ValidationEntry[] = [];
+    // Counted after the drawn border: stations beyond the box never reach here.
+    if ((transit.outsideBorder ?? 0) > 0) {
+      out.push(
+        entry("STATION_OUTSIDE_BORDER", { count: transit.outsideBorder! }),
+      );
+    }
+    const excluded = transit.inExclusion ?? [];
+    if (excluded.length > 0) {
+      out.push(
+        entry("STATION_IN_EXCLUSION", { count: excluded.length }, excluded),
+      );
+    }
+    return out;
+  },
+};
+
 const demCheck: ValidationCheck = {
   codes: ["DEM_MISSING"],
   // No GLO-30 tile covers the map: the DEM is flat sea level.
@@ -250,7 +279,9 @@ const deckCheck: ValidationCheck = {
 };
 
 export const CHECKS: readonly ValidationCheck[] = [
+  borderCheck,
   stationChecks,
+  placementCheck,
   demCheck,
   queueCheck,
   availabilityCheck,

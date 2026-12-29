@@ -56,6 +56,13 @@ export interface StationResult {
   orphans: Orphan[];
   /** Groups left out because no member has a name. */
   unnamed: number;
+  /** Stations the border or an exclusion zone took out (02 §1.4). */
+  dropped: {
+    /** Outside the drawn border, or in one of its cut-outs. */
+    outside: number;
+    /** Ids of the stations inside an exclusion zone. */
+    excluded: string[];
+  };
 }
 
 export function stationIdOf(anchorRef: string, length = 12): string {
@@ -94,6 +101,12 @@ export function mergeStations(
   options: {
     bbox: readonly [number, number, number, number];
     primaryTimeZone: string;
+    /**
+     * Where a station lies relative to the drawn border and the exclusion
+     * zones. Checked after the author's moves, so a moved station counts where
+     * it ends up.
+     */
+    place?: (lon: number, lat: number) => "in" | "outside" | "excluded";
   },
 ): StationResult {
   // Candidates in a fixed order: sources as given, manual stations last.
@@ -337,6 +350,21 @@ export function mergeStations(
     if (edit.remove) draft.removed = true;
   }
 
+  // 6. The border and the exclusion zones: a station outside the border, or
+  //    inside an exclusion zone, is not a valid station (02 §1.4).
+  const dropped = { outside: 0, excluded: [] as string[] };
+  if (options.place) {
+    for (const d of drafts.values()) {
+      if (d.removed) continue;
+      const place = options.place(d.lon, d.lat);
+      if (place === "in") continue;
+      d.removed = true;
+      if (place === "outside") dropped.outside++;
+      else dropped.excluded.push(stationIdOf(d.anchor));
+    }
+    dropped.excluded.sort();
+  }
+
   const kept = [...drafts.values()].filter((d) => !d.removed);
   kept.sort((a, b) =>
     mortonKey(a.lon, a.lat, options.bbox) -
@@ -378,5 +406,6 @@ export function mergeStations(
     reviewQueue,
     orphans,
     unnamed,
+    dropped,
   };
 }

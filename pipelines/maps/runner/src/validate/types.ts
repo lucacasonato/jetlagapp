@@ -14,7 +14,16 @@ export interface ValidationInput {
   snapshot: SourceSnapshot;
   facts: BuildFacts;
   /** The transit layer's open items, which the bundle does not keep. */
-  transit: { reviewQueue: number; orphans: number };
+  transit: {
+    reviewQueue: number;
+    orphans: number;
+    /** Stations outside the drawn border, or in a cut-out (not in the bundle). */
+    outsideBorder?: number;
+    /** Ids of the stations an exclusion zone took out (not in the bundle). */
+    inExclusion?: readonly string[];
+  };
+  /** The author drew a border that joins to nothing; the box was used. */
+  borderInvalid?: boolean;
   availability: Readonly<Record<string, QuestionAvailability>>;
 }
 

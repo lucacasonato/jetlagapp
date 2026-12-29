@@ -83,8 +83,11 @@ export type ExclusionZone = z.infer<typeof ExclusionZone>;
  * The part of the frozen map draft (02 §1.1) that a build reads: the border
  * and the transit selection with its author overrides. The editor keeps the
  * shapes of the border and the exclusion zones; `bbox` is the box around the
- * border. TODO(MAP-04a): clip by `border.shapes` and `exclusions`. The
- * pipeline reads only `bbox` so far.
+ * border. The pipeline clips stations, features and layers by the drawn
+ * border (`border.shapes`) and marks or removes what lies in the exclusion
+ * zones (02 §1.3, §1.4). Without shapes (builds from before the editor kept
+ * them) the border is `bbox`. Exclusion zones have no time windows here: the
+ * zone is always on, so the bundle's `windows` stay unset.
  */
 export const BuildInputs = z.object({
   /** Geofabrik region path, for example `europe/monaco`. */
@@ -98,6 +101,11 @@ export const BuildInputs = z.object({
   }),
   /** Exclusion zones (02 §1.4). */
   exclusions: z.array(ExclusionZone).max(200).optional(),
+  /**
+   * `MapDraft.featuresInExclusionsCount` (02 §1.4): features inside exclusion
+   * zones exist in the game. Omitted: true.
+   */
+  featuresInExclusionsCount: z.boolean().optional(),
   /** IANA zone id (`MapDraft.primaryTimeZone`). */
   primaryTimeZone: z.string().min(1),
   /** Pinned Protomaps build, for example `20261222` (`MapDraft.basemapBuild`). */

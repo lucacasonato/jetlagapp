@@ -1,5 +1,6 @@
 // Fakes for tests: tools that write small files, and a fetch that serves a map of URLs.
 import {
+  type BBoxDeg,
   type BuildInputs,
   makeBuildRequest,
   TransitInputs,
@@ -7,7 +8,7 @@ import {
 import type { BuildDeps } from "./build.ts";
 import { silentLogger } from "./log.ts";
 import { MemoryStore } from "./store.ts";
-import type { FeatureTools } from "./features/tools.ts";
+import type { ClipTarget, FeatureTools } from "./features/tools.ts";
 import {
   type DuckdbRun,
   type ElevationRequest,
@@ -34,9 +35,17 @@ export class FakeFeatureTools implements FeatureTools {
     return path;
   }
 
+  /** What each `clip` call was asked to cut to: a box, or the drawn area as WKT. */
+  readonly targets: ClipTarget[] = [];
+
   /** The canned data is already inside the border: copy it. */
-  async clip(input: string, output: string): Promise<void> {
+  async clip(
+    input: string,
+    output: string,
+    target: ClipTarget,
+  ): Promise<void> {
     this.calls.push("clip");
+    this.targets.push(target);
     await Deno.copyFile(input, output);
   }
 
@@ -142,11 +151,16 @@ export class FakeTools implements Tools {
     return path;
   }
 
+  /** The box of the last basemap extract. */
+  basemapBbox: BBoxDeg | undefined;
+
   async basemapExtract(
     _source: string,
     output: string,
+    bbox: BBoxDeg,
   ): Promise<void> {
     this.#enter("basemapExtract");
+    this.basemapBbox = bbox;
     await Deno.writeTextFile(output, "basemap bytes");
   }
 

@@ -1,5 +1,6 @@
 // Small planar and spherical helpers for the feature step. Inputs are GeoJSON
 // positions `[lon, lat]` in degrees.
+import type { ClipArea } from "@jetlag/geo";
 import type { BBoxDeg } from "@jetlag/maps-protocol";
 
 export type Position = readonly [number, number];
@@ -111,6 +112,27 @@ export function distanceToBboxM(p: Position, bbox: BBoxDeg): number {
   const lat = Math.min(Math.max(p[1], bbox[1]), bbox[3]);
   if (lon === p[0] && lat === p[1]) return 0;
   return haversineM(p, [lon, lat]);
+}
+
+/**
+ * Metres from `p` to the border, 0 where a feature exists (02 §1.9), `Infinity`
+ * beyond `capM`. Without a drawn border this is the distance to the box. A
+ * feature inside an exclusion zone whose features do not count is outside.
+ */
+export function distanceToBorderM(
+  p: Position,
+  bbox: BBoxDeg,
+  area?: ClipArea,
+  capM = Infinity,
+): number {
+  const d = area?.drawn
+    ? area.distanceToBorderM(p[0], p[1], capM)
+    : distanceToBboxM(p, bbox);
+  if (
+    d === 0 && area !== undefined && !area.featuresInExclusionsCount &&
+    area.inExclusion(p[0], p[1])
+  ) return Infinity;
+  return d;
 }
 
 /** The point halfway along a line, measured on the sphere. */

@@ -3,6 +3,7 @@
 // a rebuild with fresher data finds the same objects. They apply in order. A
 // decision whose target is not in the build is returned as an orphan and has
 // no effect.
+import type { ClipArea } from "@jetlag/geo";
 import { degToE6, e6ToDeg } from "@jetlag/geo/format";
 import type {
   BBoxDeg,
@@ -11,7 +12,7 @@ import type {
 } from "@jetlag/maps-protocol";
 import type { BuiltCandidate, CategoryResult } from "./candidates.ts";
 import type { FeatureCategoryKey } from "./categories.ts";
-import { distanceToBboxM } from "./geometry.ts";
+import { distanceToBorderM } from "./geometry.ts";
 import type { CandidateStatus, SourceRef } from "./types.ts";
 
 /** Refs the author wants kept out of every pipeline merge, per category. */
@@ -30,6 +31,7 @@ export function detachedRefs(
 
 export interface DecisionContext {
   bbox: BBoxDeg;
+  area?: ClipArea;
   /** The status the rules alone give a candidate inside the border. */
   ruleStatus: (key: FeatureCategoryKey, c: BuiltCandidate) => CandidateStatus;
 }
@@ -71,9 +73,10 @@ export function applyDecisions(
 
   /** Border, then the author's verdict, then the rules. */
   const settle = (c: BuiltCandidate) => {
-    const outside = distanceToBboxM(
+    const outside = distanceToBorderM(
       [e6ToDeg(c.lonE6), e6ToDeg(c.latE6)],
       ctx.bbox,
+      ctx.area,
     ) > 0;
     c.signals = outside
       ? [...new Set([...c.signals, "outside_border_near" as const])]

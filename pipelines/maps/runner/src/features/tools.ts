@@ -1,4 +1,21 @@
+import { type ClipArea, type ClipPolygon, LINE_TOLERANCE_M } from "@jetlag/geo";
 import type { BBoxDeg } from "@jetlag/maps-protocol";
+import { multiPolygonWkt } from "../physical/geometry.ts";
+
+/** What a layer is cut to: a box, or a polygon (WKT in lon/lat) inside the box. */
+export type ClipTarget = BBoxDeg | { bbox: BBoxDeg; wkt: string };
+
+/**
+ * The target for the border (`polygons = area.border`) or the part of it where
+ * features exist (`area.featureArea`). A box border keeps the box.
+ */
+export function clipTargetOf(
+  area: ClipArea,
+  polygons: readonly ClipPolygon[],
+): ClipTarget {
+  if (!area.drawn && polygons === area.border) return area.bbox as BBoxDeg;
+  return { bbox: area.bbox as BBoxDeg, wkt: multiPolygonWkt(polygons) };
+}
 
 /** What the feature step needs from the command-line tools. Tests replace it. */
 export interface FeatureTools {
@@ -18,13 +35,14 @@ export interface FeatureTools {
     options?: { tags?: readonly string[]; polygonsOnly?: boolean },
   ): Promise<string>;
   /**
-   * Cuts the geometry of a GeoJSON sequence to the bbox, repairs it and
-   * simplifies it by `simplifyM`. Features that end up empty are dropped.
+   * Cuts the geometry of a GeoJSON sequence to the target (a box or the
+   * drawn border), repairs it and simplifies it by `simplifyM`. Lines within
+   * 1 m of the edge stay. Features that end up empty are dropped.
    */
   clip(
     input: string,
     output: string,
-    bbox: BBoxDeg,
+    target: ClipTarget,
     kind: "polygon" | "line",
     simplifyM: number,
   ): Promise<void>;
@@ -116,7 +134,7 @@ export class ProcessFeatureTools implements FeatureTools {
   async clip(
     input: string,
     output: string,
-    bbox: BBoxDeg,
+    target: ClipTarget,
     kind: "polygon" | "line",
     simplifyM: number,
   ): Promise<void> {
@@ -125,20 +143,29 @@ export class ProcessFeatureTools implements FeatureTools {
       await Deno.writeTextFile(output, "");
       return;
     }
-    const [x0, y0, x1, y1] = bbox;
-    const env = `ST_MakeEnvelope(${x0}, ${y0}, ${x1}, ${y1})`;
+    const env = Array.isArray(target)
+      ? `ST_MakeEnvelope(${target.join(", ")})`
+      : kind === "line"
+      ? `ST_Buffer(ST_MakeValid(ST_GeomFromText(${
+        sqlString((target as { wkt: string }).wkt)
+      })), ${LINE_TOLERANCE_M / M_PER_DEG})`
+      : `ST_MakeValid(ST_GeomFromText(${
+        sqlString((target as { wkt: string }).wkt)
+      }))`;
     const extract = kind === "polygon" ? 3 : 2;
     const sql = `
 LOAD spatial;
 SET geometry_always_xy = true;
 COPY (
   SELECT * EXCLUDE (geom, g), g AS geom FROM (
-    SELECT *, ST_CollectionExtract(
+    SELECT * EXCLUDE (clip_area), ST_CollectionExtract(
       ST_SimplifyPreserveTopology(
-        ST_Intersection(ST_MakeValid(geom), ${env}), ${simplifyM / M_PER_DEG}),
+        ST_Intersection(ST_MakeValid(geom), clip_area), ${
+      simplifyM / M_PER_DEG
+    }),
       ${extract}) AS g
-    FROM ST_Read(${sqlString(input)})
-    WHERE ST_Intersects(geom, ${env})
+    FROM ST_Read(${sqlString(input)}), (SELECT ${env} AS clip_area)
+    WHERE ST_Intersects(geom, clip_area)
   ) WHERE NOT ST_IsEmpty(g)
 ) TO ${sqlString(output)}
   WITH (FORMAT GDAL, DRIVER 'GeoJSONSeq');`;
