@@ -37,6 +37,7 @@ import { ref } from "../screens.ts";
 import {
   crowFlightM,
   type DeviceFix,
+  followLocation,
   type LocationEvent,
   type LocationSource,
   metresOf,
@@ -534,7 +535,10 @@ export class QuestionsController {
     const needsLocation = this.#draft !== undefined ||
       thermometer !== undefined;
     if (needsLocation && this.#stopLocation === undefined) {
-      this.#stopLocation = this.#o.location?.watch((e) => this.#onLocation(e));
+      const source = this.#o.location;
+      this.#stopLocation = source === undefined
+        ? undefined
+        : followLocation(source, (e) => this.#onLocation(e));
       if (this.#o.location === undefined) this.#locationFailure = "unavailable";
     } else if (!needsLocation && this.#stopLocation !== undefined) {
       this.#stopLocation();

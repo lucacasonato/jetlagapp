@@ -20,7 +20,11 @@ import {
 } from "@jetlag/map";
 import { currentRun, type RunRecord } from "@jetlag/rules";
 import type { MapAttributionEntry } from "@jetlag/ui";
-import { crowFlightM, type LocationSource } from "./ask-location.ts";
+import {
+  crowFlightM,
+  followLocation,
+  type LocationSource,
+} from "./ask-location.ts";
 import { historyItemOf, historyOf } from "./questions-model.ts";
 import { mapVersionLabel, placeNameOf } from "./questions.ts";
 import type { GameController, GameReady } from "./game.ts";
@@ -154,7 +158,7 @@ export class GameMapController {
     }
     if (this.#stopLocation !== undefined) return;
     this.#own = "waiting";
-    this.#stopLocation = source.watch((event) => {
+    this.#stopLocation = followLocation(source, (event) => {
       if (event.kind === "fix") {
         this.#ownFix = event.fix;
         this.#own = "on";
