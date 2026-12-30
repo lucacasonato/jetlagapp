@@ -43,6 +43,7 @@ export type { PointCategoryKey, TransitMode } from "@jetlag/geo/format";
 export { TRANSIT_MODES } from "@jetlag/geo/format";
 export {
   areaShare,
+  askPointGeometry,
   containsPoint,
   DIAGRAM_OUTCOMES,
   type DiagramLine,

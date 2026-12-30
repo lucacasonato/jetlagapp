@@ -310,10 +310,9 @@ export class GameMapController {
     const seeking = run !== undefined && run.phase !== "planning" &&
       run.phase !== "hiding_period";
     // The shapes are clipped to the border, which takes a while: only again
-    // when an answer changed.
+    // when a question was asked, answered or closed.
     const answered = run === undefined || !seeking ? [] : run.questions
-      .filter((q) => q.answer !== null)
-      .map((q) => `${q.id}:${q.answer!.answer.kind}`);
+      .map((q) => `${q.id}:${q.status}:${q.answer?.answer.kind ?? ""}`);
     const questions = this.#memo(
       "questions",
       `${run?.id}|${answered.join(",")}`,

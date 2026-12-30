@@ -124,6 +124,7 @@
   "maps.diagram.label.ifColder": "Hider here if colder",
   "maps.diagram.label.inArea": "Hider is in this area",
   "maps.diagram.label.hiderHere": "Hider is here",
+  "maps.diagram.askedAt": "Asked {$time :jl:datetime timeStyle=short}",
   "maps.controls.label": "Map controls",
   "maps.controls.zoomIn": "Zoom in",
   "maps.controls.zoomOut": "Zoom out",

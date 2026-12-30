@@ -1068,8 +1068,19 @@ export function overlayLayers(
       ],
       "icon-allow-overlap": true,
       "icon-ignore-placement": false,
+      // An ask point can carry a caption, the time it was asked; it gives
+      // way to other labels, the star does not.
+      ...labelLayout,
+      "text-field": ["get", "name"],
+      "text-anchor": "top",
+      "text-offset": [0, 1],
+      "text-optional": true,
     },
-    paint: {},
+    paint: {
+      "text-color": text,
+      "text-halo-color": halo,
+      "text-halo-width": 1.8,
+    },
   }, {
     id: GL.qHider,
     type: "symbol",

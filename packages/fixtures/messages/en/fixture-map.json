@@ -25,5 +25,8 @@
   "fixture.map.question.measuring": "Measuring: the area within the seekers' distance of a park. The hider is inside it, so closer.",
   "fixture.map.question.tentacle": "Tentacles: the region of one museum within {$radius :jl:distance} of the seekers. The hider is in it.",
   "fixture.map.question.divisionMatch": "Matching: the seekers' own neighbourhood. The hider is in it too.",
+  "fixture.map.question.askPreview": "Yes keeps the area within {$radius :jl:distance} of you. No keeps everything further away.",
+  "fixture.map.question.askedFrom": "The seekers asked from the star at {$time :jl:datetime timeStyle=short}.",
+  "fixture.map.question.kept": "The answer keeps the shaded area. The rest of the map is ruled out.",
   "fixture.map.annotation.open": "Open the editor again"
 }

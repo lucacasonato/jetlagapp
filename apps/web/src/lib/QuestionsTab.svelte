@@ -27,6 +27,7 @@
     game: runtime.controller,
     maps: app.maps,
     location: deviceLocation(app),
+    scene: runtime.map,
   });
 
   let snapshot = $state.raw<QuestionsSnapshot>(controller.snapshot());

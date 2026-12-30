@@ -7,19 +7,17 @@
 import type { LocItem } from "@jetlag/api/realtime";
 import type { AskedQuestion, Constraint, EliminationInput } from "@jetlag/geo";
 import {
+  askPointGeometry,
   hiderPrivate,
   type LayerAvailability,
   lookOf,
   type MultiPoly,
   type QuestionOverlay,
-  radarGeometry,
   shownInMode,
-  thermometerGeometry,
   type ZoneInput,
 } from "@jetlag/map";
 import {
   forSize,
-  getQuestion,
   HIDING_ZONE_RADIUS,
   type Length,
   lengthIn,
@@ -32,6 +30,7 @@ import type { RoomFacts } from "./room-facts.ts";
 import type { ViewerRole } from "./game-model.ts";
 import { metresOf } from "./ask-location.ts";
 import type { ManualConstraint } from "./annotation-model.ts";
+import { questionShapeOf } from "./question-preview.ts";
 
 /** A zone change as the viewer was sent it: seekers get no centre. */
 export interface ZoneChange {
@@ -373,9 +372,12 @@ export function eliminationInputOf(
 }
 
 /**
- * The shapes of the run's radar and thermometer questions as answered, in
- * the rulebook's diagram style (DS-10b). The other kinds are drawn by the
- * elimination mask. Seekers' overlays only: no hider position.
+ * The run's questions on the map, in the rulebook's diagram style (DS-10b):
+ * a radar or thermometer as answered, or with both outcomes while it waits
+ * for the answer; every other question by the point it was asked from (its
+ * shape is the elimination mask's). Each point is captioned with the time it
+ * was asked. Ask points and pins are public (01 §9). Seekers' overlays only:
+ * no hider position.
  */
 export function questionOverlaysOf(
   run: RunRecord,
@@ -384,46 +386,38 @@ export function questionOverlaysOf(
 ): QuestionOverlay[] {
   const overlays: QuestionOverlay[] = [];
   for (const q of run.questions) {
-    if (q.answer === null) continue;
-    const kind = q.answer.answer.kind;
     const id = q.catalogId as string;
+    const pins = q.thermometer;
+    const open = q.status === "pending" || q.status === "overdue";
+    const shaped = id.startsWith("radar.") ||
+      (id.startsWith("thermometer.") && pins !== null);
     try {
-      if (id.startsWith("radar.") && (kind === "yes" || kind === "no")) {
-        const def = getQuestion(q.catalogId);
-        const param = def.param as unknown;
-        const radius: Length | undefined = id === "radar.choose"
-          ? q.customRadius ?? undefined
-          : isPaired(param)
-          ? lengthIn(param, facts.settings.units)
-          : undefined;
-        if (radius === undefined) continue;
-        overlays.push({
-          viewer: "seeker",
-          mode: "result",
-          geometry: radarGeometry({
-            id: q.id,
-            border,
-            anchor: [q.askLocation.lon, q.askLocation.lat],
-            radiusM: metresOf(radius),
-            answer: kind,
-          }),
-        });
-      } else if (
-        id.startsWith("thermometer.") && q.thermometer !== null &&
-        (kind === "hotter" || kind === "colder")
-      ) {
-        overlays.push({
-          viewer: "seeker",
-          mode: "result",
-          geometry: thermometerGeometry({
-            id: q.id,
-            border,
-            start: [q.thermometer.startFix.lon, q.thermometer.startFix.lat],
-            end: [q.thermometer.endFix.lon, q.thermometer.endFix.lat],
-            answer: kind,
-          }),
-        });
+      if (shaped && (open || q.answer !== null)) {
+        const shape = questionShapeOf({
+          id: q.id,
+          catalogId: id,
+          anchor: pins?.endFix ?? q.askLocation,
+          start: pins?.startFix,
+          customRadius: q.customRadius,
+          answer: q.answer?.answer,
+        }, { border, index: undefined, units: facts.settings.units });
+        if (shape !== undefined) {
+          overlays.push({ ...shape.overlay, askedAt: q.askedAt });
+          continue;
+        }
       }
+      overlays.push({
+        viewer: "seeker",
+        mode: "result",
+        askedAt: q.askedAt,
+        geometry: askPointGeometry({
+          id: q.id,
+          border,
+          anchor: [q.askLocation.lon, q.askLocation.lat],
+          category: q.category,
+          variant: "radar",
+        }),
+      });
     } catch (error) {
       // A shape that cannot be built is left out; the mask still shows it.
       console.warn(error);
@@ -446,11 +440,4 @@ export function shadingOf(
     )
       .map((r) => lookOf(q.mode, r))
   );
-}
-
-function isPaired(
-  value: unknown,
-): value is Parameters<typeof lengthIn>[0] {
-  return typeof value === "object" && value !== null &&
-    "metric" in value && "imperial" in value;
 }

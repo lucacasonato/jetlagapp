@@ -54,6 +54,12 @@ import {
   usesOf,
 } from "./questions-model.ts";
 import type { MapSource } from "./stations.ts";
+import {
+  awaitScene,
+  type LoadedScene,
+  questionShapeOf,
+  type SceneSource,
+} from "./question-preview.ts";
 
 export interface QuestionsReady {
   readonly kind: "ready";
@@ -77,6 +83,8 @@ export interface QuestionsControllerOptions {
   maps: MapSource;
   /** `undefined`: the device has no way to ask where it is. */
   location: LocationSource | undefined;
+  /** The game's map, for the preview of a question. */
+  scene?: SceneSource | undefined;
 }
 
 /** The questions a thermometer sheet or a draft holds open. */
@@ -130,6 +138,10 @@ export class QuestionsController {
   #thermometerNotice: TextContent | undefined;
   #usesKey = "";
   #usesValue: DraftView["uses"];
+  #scene: LoadedScene | undefined;
+  #stopScene: (() => void) | undefined;
+  #previewKey = "";
+  #previewValue: DraftView["preview"];
   #stopped = false;
 
   constructor(options: QuestionsControllerOptions) {
@@ -148,6 +160,11 @@ export class QuestionsController {
   /** Follows the game and loads the map. */
   start(): void {
     this.#unwatchGame = this.#o.game.onChange(() => this.#recompute());
+    this.#stopScene = awaitScene(this.#o.scene, (scene) => {
+      this.#scene = scene;
+      this.#previewKey = "";
+      this.#recompute();
+    });
     this.#recompute();
     const game = this.#o.game.snapshot();
     if (game.kind === "ready") void this.#loadMap(game.facts.mapVersionId);
@@ -164,6 +181,7 @@ export class QuestionsController {
   stop(): void {
     this.#stopped = true;
     this.#unwatchGame?.();
+    this.#stopScene?.();
     this.#stopLocation?.();
     this.#listeners.clear();
   }
@@ -612,7 +630,47 @@ export class QuestionsController {
       uses: this.#uses(game, def, geo, custom ? draft : undefined),
       map: this.#map,
       location,
+      preview: this.#preview(game, def, draft),
     };
+  }
+
+  /** What a yes and a no would keep, around where the seekers stand now. */
+  #preview(
+    game: GameReady,
+    def: QuestionDef,
+    draft: Draft,
+  ): DraftView["preview"] {
+    const scene = this.#scene;
+    const fix = this.#fix;
+    if (scene === undefined || fix === undefined) return undefined;
+    const units = game.facts.settings.units;
+    const custom = def.id === "radar.choose";
+    // A few metres of drift do not change the picture.
+    const key = [
+      def.id,
+      fix.lat.toFixed(4),
+      fix.lon.toFixed(4),
+      custom ? draft.distance : "",
+      this.#pack === undefined ? "" : "map",
+    ].join("|");
+    if (key === this.#previewKey) return this.#previewValue;
+    this.#previewKey = key;
+    const shape = questionShapeOf({
+      id: `draft:${def.id}`,
+      catalogId: def.id,
+      anchor: fix,
+      customRadius: custom ? this.#customRadius(draft, units) : undefined,
+    }, {
+      border: scene.border,
+      index: this.#pack?.geoMap.prepared.index,
+      units,
+    });
+    this.#previewValue = shape === undefined ? undefined : {
+      scene: scene.scene,
+      basemap: scene.basemap,
+      ...shape,
+    };
+    return this.#previewValue;
   }
 
   #uses(

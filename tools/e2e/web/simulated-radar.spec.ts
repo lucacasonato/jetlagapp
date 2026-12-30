@@ -54,6 +54,11 @@ async function askRadar(seeker: Page): Promise<void> {
   }).click();
   const sheet = seeker.getByTestId("ask-sheet");
   await expect(sheet).toHaveAttribute("data-state", "valid");
+  // Before asking, the sheet shows what a yes and a no would keep, around
+  // where the seeker stands.
+  const preview = sheet.getByTestId("ask-preview");
+  await expect(preview).toHaveAttribute("data-variant", "radar");
+  await expect(preview).toHaveAttribute("data-mode", "preview");
   await sheet.getByRole("button", { name: /^ask$/i }).click();
   await expect(sheet).toBeHidden();
 }
@@ -87,6 +92,12 @@ for (
     await askRadar(seeker);
     await openQuestionPage(hider);
 
+    // The hider sees where the seekers asked from, and when, with both
+    // outcomes of the radar around it.
+    const hiderMap = hider.getByTestId("question-map");
+    await expect(hiderMap).toHaveAttribute("data-mode", "preview");
+    await expect(hiderMap.getByTestId("asked-from")).toBeVisible();
+
     // The server's own computation at the ask, from the position it holds.
     await expect.poll(async () => {
       const computed = (await gameView(hiderSession, game.gameId)).streams
@@ -100,6 +111,18 @@ for (
     await expect(panel).toHaveAttribute("data-status", "ready");
     await holdSendAnswer(hider);
     await expect(hider.getByTestId("answer-receipt")).toBeVisible();
+    // Answered: the page keeps the side of the answer.
+    await expect(hiderMap).toHaveAttribute("data-mode", "result");
+    await expect(hiderMap.getByTestId("asked-from")).toBeVisible();
+
+    // The seeker's page of the question shows the same.
+    await showTab(seeker, /history/i);
+    await seeker.getByTestId("question-history").locator(
+      "li[data-state=answered]",
+    ).first().getByRole("button").first().click();
+    const seekerMap = seeker.getByTestId("question-map");
+    await expect(seekerMap).toHaveAttribute("data-mode", "result");
+    await expect(seekerMap).toHaveAttribute("data-variant", "radar");
 
     // The server recomputed it from the same position and agrees.
     const session = await sessionOf(seeker.context(), env, game.seeker.email);

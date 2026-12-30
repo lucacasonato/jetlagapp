@@ -9,7 +9,7 @@ import type {
   QuestionView,
   TextContent,
 } from "@jetlag/ui";
-import type { LocationView } from "./questions.ts";
+import type { LocationView, PreviewView } from "./questions.ts";
 import type { RedactorView } from "./redact.ts";
 
 /** The photo the hider picked, before and after it is sent. */
@@ -141,6 +141,13 @@ export interface QuestionDetailView {
     | undefined;
   /** The question that replaced this one, after a Randomize. */
   readonly replacementId: string | undefined;
+  /**
+   * The question on the map: where it was asked from and when, and what the
+   * answer keeps once there is one. Public geometry only (D6).
+   */
+  readonly map:
+    | (PreviewView & { readonly askedAt: Temporal.Instant })
+    | undefined;
 }
 
 export type { LocationView };

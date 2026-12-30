@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import {
+    AnswerExplanationVisual,
     Dialog,
     QuestionCard,
     Text,
@@ -134,6 +135,31 @@
         : () => onReplacement(detail.replacementId!)}
       />
     {/if}
+    {#if detail.map !== undefined}
+      <div
+        class="map"
+        data-testid="question-map"
+        data-mode={detail.map.overlay.mode}
+        data-variant={detail.map.overlay.geometry.variant}
+      >
+        <div data-testid="asked-from">
+          <Text
+            msg={ref("game.questions.preview.askedFrom", {
+              time: detail.map.askedAt,
+            })}
+            role="callout"
+            tone="secondary"
+            as="p"
+          />
+        </div>
+        <AnswerExplanationVisual
+          scene={detail.map.scene}
+          basemap={detail.map.basemap}
+          overlay={detail.map.overlay}
+          description={detail.map.description}
+        />
+      </div>
+    {/if}
     {#if detail.answer !== undefined}
       <AnswerBody panel={detail.answer} onRetryLocation={onRefreshLocation} />
     {/if}
@@ -229,6 +255,12 @@
     flex: 1 1 auto;
     flex-direction: column;
     gap: var(--wp-space-400);
+  }
+
+  .map {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
   }
 
   .page[data-layout="dock"] {
