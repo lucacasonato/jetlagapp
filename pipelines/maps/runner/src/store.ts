@@ -1,4 +1,5 @@
 import { AwsClient } from "aws4fetch";
+import { writeBody } from "./sources.ts";
 
 export interface ObjectInfo {
   key: string;
@@ -164,6 +165,9 @@ export class FsStore implements ObjectStore {
   }
 }
 
+/** Parts of a multipart upload that are sent at once. */
+const UPLOAD_PARTS = 4;
+
 export interface S3Options {
   endpoint: string;
   region: string;
@@ -229,20 +233,23 @@ export class S3Store implements ObjectStore {
   }
 
   async downloadTo(key: string, path: string): Promise<boolean> {
-    const response = await this.#send("GET", this.#url(key));
+    const url = this.#url(key);
+    const response = await this.#send("GET", url);
     if (response.status === 404) {
       await response.body?.cancel();
       return false;
     }
     if (!response.ok || !response.body) {
+      await response.body?.cancel();
       throw new StoreError(`GET ${key}`, response.status);
     }
-    const file = await Deno.open(path, {
-      write: true,
-      create: true,
-      truncate: true,
+    // Large objects come in a few ranges at once (`writeBody`).
+    await writeBody(response, path, {
+      request: (headers) => this.#send("GET", url, { headers }),
+      maxBytes: Number.MAX_SAFE_INTEGER,
+      fail: (status) => new StoreError(`GET ${key}`, status),
+      tooLarge: () => new StoreError(`GET ${key}`, 0),
     });
-    await response.body.pipeTo(file.writable);
     return true;
   }
 
@@ -282,30 +289,48 @@ export class S3Store implements ObjectStore {
     )?.[1];
     if (uploadId === undefined) throw new StoreError(`POST ${key}`, 0);
     const query = `uploadId=${encodeURIComponent(uploadId)}`;
-    const file = await Deno.open(path, { read: true });
+    const count = Math.ceil(size / this.#partBytes);
+    const parts: { n: number; etag: string }[] = new Array(count);
     try {
-      const parts: { n: number; etag: string }[] = [];
-      for (let offset = 0, n = 1; offset < size; n++) {
-        const chunk = new Uint8Array(Math.min(this.#partBytes, size - offset));
-        let filled = 0;
-        while (filled < chunk.byteLength) {
-          const read = await file.read(chunk.subarray(filled));
-          if (read === null) throw new StoreError(`read ${key}`, 0);
-          filled += read;
+      // A few parts at once: one stream to the bucket is slower than its link.
+      let next = 0;
+      const worker = async () => {
+        const file = await Deno.open(path, { read: true });
+        try {
+          while (next < count) {
+            const i = next++;
+            const offset = i * this.#partBytes;
+            const chunk = new Uint8Array(
+              Math.min(this.#partBytes, size - offset),
+            );
+            await file.seek(offset, Deno.SeekMode.Start);
+            let filled = 0;
+            while (filled < chunk.byteLength) {
+              const read = await file.read(chunk.subarray(filled));
+              if (read === null) throw new StoreError(`read ${key}`, 0);
+              filled += read;
+            }
+            const n = i + 1;
+            const response = await this.#send(
+              "PUT",
+              `${url}?partNumber=${n}&${query}`,
+              { body: chunk },
+            );
+            await response.body?.cancel();
+            const etag = response.headers.get("etag");
+            if (!response.ok || etag === null) {
+              throw new StoreError(`PUT ${key} part ${n}`, response.status);
+            }
+            parts[i] = { n, etag };
+          }
+        } finally {
+          file.close();
         }
-        const response = await this.#send(
-          "PUT",
-          `${url}?partNumber=${n}&${query}`,
-          { body: chunk },
-        );
-        await response.body?.cancel();
-        const etag = response.headers.get("etag");
-        if (!response.ok || etag === null) {
-          throw new StoreError(`PUT ${key} part ${n}`, response.status);
-        }
-        parts.push({ n, etag });
-        offset += chunk.byteLength;
-      }
+      };
+      const settled = await Promise.allSettled(
+        Array.from({ length: Math.min(UPLOAD_PARTS, count) }, worker),
+      );
+      for (const s of settled) if (s.status === "rejected") throw s.reason;
       const xml = "<CompleteMultipartUpload>" +
         parts.map((p) =>
           `<Part><PartNumber>${p.n}</PartNumber><ETag>${
@@ -326,8 +351,6 @@ export class S3Store implements ObjectStore {
         r.body?.cancel()
       ).catch(() => {});
       throw error;
-    } finally {
-      file.close();
     }
   }
 
