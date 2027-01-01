@@ -97,6 +97,28 @@ Deno.test("the smallest extract that holds the whole border is the region", () =
   );
 });
 
+Deno.test("an extract in a folder of its own name is the folder's region", () => {
+  // How Geofabrik's index lists most extracts now.
+  const extracts = extractsOf({
+    type: "FeatureCollection",
+    features: [
+      feature(
+        "noord-holland",
+        "europe/netherlands/noord-holland/noord-holland",
+        box(4.4, 52.1, 5.4, 53.2),
+      ),
+      feature("monaco", "europe/monaco/monaco", box(7.4, 43.7, 7.5, 43.8)),
+      // Not a folder of its own name: kept.
+      feature("x", "europe/x/y", box(0, 0, 1, 1)),
+    ],
+  });
+  assertEquals(extracts.map((x) => x.path), [
+    "europe/netherlands/noord-holland",
+    "europe/monaco",
+    "europe/x/y",
+  ]);
+});
+
 Deno.test("the border's areas, else its box, are what must fit", () => {
   assertEquals(
     borderRings({
