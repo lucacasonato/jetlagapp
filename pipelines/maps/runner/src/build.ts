@@ -45,7 +45,12 @@ import {
 } from "./sources.ts";
 import { type ObjectStore, StoreError } from "./store.ts";
 import { runPack } from "./pack.ts";
-import { buildPhysicalLayers, type PhysicalResult } from "./physical/mod.ts";
+import {
+  buildPhysicalLayers,
+  fetchLandCut,
+  type PhysicalResult,
+} from "./physical/mod.ts";
+import { fetchDemSources } from "./physical/dem.ts";
 import { buildStationIndex, type StationIndex } from "./station-index/mod.ts";
 import { resolveBasemapBuild } from "./basemap.ts";
 import { ToolError, type Tools } from "./tools.ts";
@@ -173,6 +178,37 @@ async function storeCut(
     new TextEncoder().encode(JSON.stringify(sidecar)),
     "application/json",
   );
+}
+
+/** The tool that cuts the basemap, as pinned in the Dockerfile. Bump it with pmtiles. */
+const BASEMAP_TOOL = "go-pmtiles=1.31.2";
+
+/** Cache key of a basemap build cut to a box. */
+export function basemapCutKey(
+  build: string,
+  bbox: BBoxDeg,
+  maxZoom: number,
+): string {
+  const id = createHash("sha256")
+    .update(JSON.stringify({ bbox, maxZoom, tool: BASEMAP_TOOL }))
+    .digest("hex").slice(0, 32);
+  return `sources/basemap-cut/${build}/${id}.pmtiles`;
+}
+
+/** The basemap cut to the box at `output`: from the bucket, or cut and kept there. */
+async function cachedBasemap(
+  store: ObjectStore,
+  tools: Tools,
+  source: string,
+  build: string,
+  output: string,
+  bbox: BBoxDeg,
+  maxZoom: number,
+): Promise<void> {
+  const key = basemapCutKey(build, bbox, maxZoom);
+  if (await store.downloadTo(key, output)) return;
+  await tools.basemapExtract(source, output, bbox, maxZoom);
+  await store.putFile(key, output, "application/octet-stream");
 }
 
 export interface BuildDeps {
@@ -430,6 +466,46 @@ export async function runBuild(
       return { value: await resolveExtract(config, inputs, deps.fetchFn) };
     });
 
+    // Sources that need only the border's box and the extract date: the land
+    // polygons and the DEM tiles. Started early, awaited where they are used;
+    // a failed build must not leave them unhandled.
+    const physicalDir = `${work}/physical`;
+    let prefetch: {
+      land: Promise<string>;
+      dem: Promise<string[]>;
+    } | undefined;
+    const startPrefetch = () => {
+      if (prefetch) return prefetch;
+      const bbox = inputs.border.bbox;
+      const made = Deno.mkdir(physicalDir, { recursive: true });
+      prefetch = {
+        land: made.then(() =>
+          fetchLandCut({
+            store,
+            tools,
+            config,
+            extractDate: extract.date,
+            frame: frameBoxOf(bbox),
+            path: `${physicalDir}/land.fgb`,
+            now,
+            fetchFn: deps.fetchFn,
+          })
+        ),
+        dem: made.then(() =>
+          fetchDemSources({
+            base: config.demBase,
+            bbox,
+            store,
+            dir: physicalDir,
+            fetchFn: deps.fetchFn,
+          })
+        ),
+      };
+      for (const p of Object.values(prefetch)) p.catch(() => {});
+      return prefetch;
+    };
+    let sourceStored: Promise<void> | undefined;
+
     // 2. The extract, from the S3 cache or from Geofabrik. A map whose
     //    border was built before needs only its cuts (step 3), not the region.
     const source = `${work}/source.osm.pbf`;
@@ -443,6 +519,9 @@ export async function runBuild(
       "extract",
       async () => {
         const cut = await fetchCachedCut(store, cutKey, frame, near);
+        // A new border is a new build: what needs only the border's box is
+        // fetched while the region downloads and is cut.
+        if (!cut) startPrefetch();
         if (cut) {
           progress("extract", {
             code: "extract.cut_cache_hit",
@@ -484,18 +563,22 @@ export async function runBuild(
             code: "extract.cache_store",
             bytes: got.bytes,
           });
-          await store.putFile(sourceKey, source, "application/octet-stream");
-          await store.putBytes(
-            `${sourceKey}.json`,
-            new TextEncoder().encode(JSON.stringify({
-              sha256: got.sha256,
-              bytes: got.bytes,
-              region: extract.region,
-              date: extract.date,
-              fetchedAt: now().toString(),
-            })),
-            "application/json",
-          );
+          // Kept in the bucket while the extract is cut; the clip waits for it.
+          sourceStored = (async () => {
+            await store.putFile(sourceKey, source, "application/octet-stream");
+            await store.putBytes(
+              `${sourceKey}.json`,
+              new TextEncoder().encode(JSON.stringify({
+                sha256: got.sha256,
+                bytes: got.bytes,
+                region: extract.region,
+                date: extract.date,
+                fetchedAt: now().toString(),
+              })),
+              "application/json",
+            );
+          })();
+          sourceStored.catch(() => {});
         }
         // The feeds are part of the source snapshot, so they come before the version id.
         const feeds = await loadFeeds(inputs.transit.feeds, {
@@ -633,6 +716,7 @@ export async function runBuild(
           CUT_RELATION_TYPES,
         );
         // The region is not read again, and it is the largest file of the build.
+        await sourceStored;
         await Deno.remove(source);
         await storeCut(store, cutKey, frame, near, timestamp);
       }
@@ -641,10 +725,14 @@ export async function runBuild(
     });
 
     // The basemap extract only reads the network: it runs while the layers
-    // are built, and the basemap step waits for it.
+    // are built, and the basemap step waits for it. The cut is kept in the
+    // bucket by build and box, so a rebuild of the border reads it from there.
     const basemapPath = `${work}/basemap.pmtiles`;
-    const basemapTask = tools.basemapExtract(
+    const basemapTask = cachedBasemap(
+      store,
+      tools,
       basemapSource(config, snapshot.basemapBuild),
+      snapshot.basemapBuild,
       basemapPath,
       // The pack covers the box of the border plus a margin (02 §2.6), whatever
       // the border's shape: the basemap is for display and for offline use.
@@ -653,6 +741,8 @@ export async function runBuild(
     );
     // Awaited in the basemap step; a failed build must not leave it unhandled.
     basemapTask.catch(() => {});
+    // A rebuild of a border whose cuts were cached starts these only now.
+    const early = startPrefetch();
 
     // 4. Layers: the transit layer (MAP-03), the feature step (MAP-04a) and
     //    the physical layers: coastline, water, borders, streets, DEM (MAP-04b).
@@ -746,6 +836,8 @@ export async function runBuild(
             config,
             now,
             fetchFn: deps.fetchFn,
+            land: early.land,
+            demSources: early.dem,
             adminBorderSources: border,
             adminCoverageSources: coverage,
             progress: (code, count) =>

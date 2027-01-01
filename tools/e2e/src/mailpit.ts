@@ -94,7 +94,7 @@ export class MailpitClient {
         if (code !== undefined) return { code, mail };
       }
       return undefined;
-    }, { timeoutMs: options.timeoutMs ?? 10_000 });
+    }, { timeoutMs: options.timeoutMs ?? 10_000, intervalMs: 100 });
   }
 
   /** Ids of the messages to `address` now, to pass as `ignore` later. */

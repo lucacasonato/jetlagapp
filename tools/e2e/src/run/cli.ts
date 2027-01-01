@@ -3,6 +3,7 @@
 // `.local/e2e-artifacts/<suite>/`.
 import { ROOT, TLS } from "../../../dev-stack/src/config.ts";
 import { ProbeClient } from "../probe.ts";
+import { shardFiles, takeShard } from "../shards.ts";
 import { collectFailure } from "./collect.ts";
 import {
   createDriver,
@@ -22,7 +23,8 @@ const USAGE = `usage: deno task e2e:<suite> [--headless] [-- <playwright args>]
 
 --headless     no simulator or emulator window
 After --, the rest goes to \`playwright test\` (web and mixed), for example
-\`-- --project=chromium\`.
+\`-- --project=chromium\`. \`--shard=1/3\` is not Playwright's: the web suite deals
+its spec files out by duration (src/shards.ts, shard-timings.json).
 Failures leave logs, the mail dump, the database and recordings in
 .local/e2e-artifacts/<suite>/.
 `;
@@ -57,6 +59,21 @@ export function parseArgs(args: string[]): {
     headless: own.includes("--headless"),
     playwrightArgs,
   };
+}
+
+/**
+ * Playwright takes file arguments as patterns on the path. A `--shard` becomes
+ * the files of that shard (src/shards.ts), which keeps the shards the same
+ * length; Playwright's own split goes by test count.
+ */
+export function shardArgs(suite: Suite, args: string[]): string[] {
+  const { args: rest, shard } = takeShard(args);
+  if (shard === undefined) return rest;
+  if (suite !== "web") throw new Error("--shard is for the web suite");
+  const files = shardFiles(shard).map((f) =>
+    `/web/${f.replaceAll(".", "\\.")}$`
+  );
+  return [...rest, ...files];
 }
 
 async function runPlaywright(
@@ -144,7 +161,7 @@ async function main(): Promise<void> {
         NODE_EXTRA_CA_CERTS: TLS.ca,
       }, [
         ...(suite === "mixed" ? ["--project=chromium"] : []),
-        ...playwrightArgs,
+        ...shardArgs(suite, playwrightArgs),
       ]);
     }
     console.log(`[e2e] ${suite}: passed`);

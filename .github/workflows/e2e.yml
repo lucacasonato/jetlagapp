@@ -92,9 +92,13 @@ env:
 jobs:
   web:
     # One job per browser, in three shards, side by side, so the suite fits in
-    # the step timeout however many specs it has.
-    # When a job gets slow, add a shard (do not raise the timeout). Each job has
-    # its own stack and service containers.
+    # the step timeout however many specs it has. The runner deals the spec
+    # files out by how long each takes (tools/e2e/shard-timings.json), not by
+    # count, so the shards are the same length. The step prints the time of
+    # every file at its end. When the shards get slow, run
+    # `pnpm e2e:web -- --project=webkit` and `deno task e2e:timings` to refresh
+    # the timings first, and only then add a shard (do not raise the timeout).
+    # Each job has its own stack and service containers.
     name: e2e:web (${{ matrix.browser }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 15

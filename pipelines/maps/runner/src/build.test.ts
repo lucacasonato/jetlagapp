@@ -337,7 +337,7 @@ Deno.test("a build whose manifest is missing a file is rebuilt", async () => {
   try {
     const first = await runBuild(await testRequest(), deps, () => {});
     const basemap = [...deps.store.objects.keys()].find((k) =>
-      k.endsWith(".pmtiles")
+      k.startsWith("pm/") && k.endsWith(".pmtiles")
     )!;
     deps.store.objects.delete(basemap);
     const again = await runBuild(await testRequest(), deps, () => {});
@@ -442,8 +442,11 @@ Deno.test("an extract above the size cap fails while downloading", async () => {
     const error = await failure(deps);
     assertEquals(error.step, "extract");
     assertEquals(error.failure.code, "map.too_large");
-    // Nothing was cached.
-    assertEquals(deps.store.writes, []);
+    // The extract was not cached (the basemap cut, fetched meanwhile, may be).
+    assertEquals(
+      deps.store.writes.filter((k) => k.startsWith("sources/osm/")),
+      [],
+    );
   } finally {
     await deps.cleanup();
   }
