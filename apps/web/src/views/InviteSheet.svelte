@@ -47,6 +47,7 @@
           {roomName}
           code={invite.code}
           expiresAt={invite.expiresAt}
+          size="lg"
         />
         <div data-testid="share-link">
           <ShareLink
