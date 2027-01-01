@@ -321,6 +321,23 @@ test("each new subscription lists what changed since the last head", async () =>
   expect(ready(controller).annotations).toHaveLength(1);
 });
 
+test("a frame that arrives while the first list is on its way is not wiped by it", async () => {
+  let answer: (list: { items: []; head: number }) => void = () => {};
+  const { controller, feed } = setup({
+    list: () => new Promise((resolve) => (answer = resolve)),
+  });
+  await settled();
+  // The server listed before these were written; the socket has them.
+  feed.frame([item("ann_a", pin(7.4, 43.7), 1)]);
+  feed.frame([item("ann_b", pin(7.5, 43.8), 2)]);
+  answer({ items: [], head: 0 });
+  await settled();
+  expect(ready(controller).annotations.map((a) => a.id)).toEqual([
+    "ann_a",
+    "ann_b",
+  ]);
+});
+
 test("offline: an annotation shows at once as pending, merges when the server answers, and is never retried here", async () => {
   const { controller, game, calls, answer } = setup({
     list: () => Promise.reject(new NetworkError(new Error("offline"))),

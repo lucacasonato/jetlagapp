@@ -48,20 +48,41 @@ export function takeShard(
   return { args: rest, shard };
 }
 
+/** How many tests a spec file declares (`test(`, `test.only(`, `test.fixme(`). */
+export function testCount(source: string): number {
+  return source.match(/^\s*test(?:\.\w+)?\(/gm)?.length ?? 0;
+}
+
 /**
  * Longest file first onto the shard with the least time so far. A file that is
- * not in `timings` yet (a new spec) counts as the median one, so it still
- * lands on a shard until the timings are updated.
+ * not in `timings` yet (a new spec) is weighed as its tests (`tests`, by file)
+ * times the median seconds per test of the files that are, so a big new spec
+ * is not dealt out as a small one until the timings are updated. Without its
+ * test count it counts as the median file; a `-shots` spec skips itself and
+ * counts as nothing.
  */
 export function assignShards(
   files: string[],
   timings: Record<string, number>,
   count: number,
+  tests: Record<string, number> = {},
 ): string[][] {
-  const known = files.flatMap((f) => (f in timings ? [timings[f]!] : []))
-    .sort((a, b) => a - b);
-  const fallback = known[Math.floor(known.length / 2)] ?? 1;
-  const weight = (f: string) => timings[f] ?? fallback;
+  const median = (values: number[]) =>
+    values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const known = files.filter((f) => f in timings);
+  const perFile = median(known.map((f) => timings[f]!)) ?? 1;
+  const perTest = median(
+    known.filter((f) => timings[f]! > 0 && (tests[f] ?? 0) > 0)
+      .map((f) => timings[f]! / tests[f]!),
+  );
+  const weight = (f: string): number => {
+    if (f in timings) return timings[f]!;
+    if (f.endsWith("-shots.spec.ts")) return 0;
+    const n = tests[f];
+    return perTest !== undefined && n !== undefined && n > 0
+      ? perTest * n
+      : perFile;
+  };
   const shards = Array.from({ length: count }, () => ({
     files: [] as string[],
     seconds: 0,
@@ -90,6 +111,10 @@ export function readTimings(file = TIMINGS_FILE): Record<string, number> {
 
 /** The spec files that shard `shard` runs. */
 export function shardFiles(shard: Shard): string[] {
-  const shards = assignShards(specFiles(), readTimings(), shard.count);
+  const files = specFiles();
+  const tests = Object.fromEntries(
+    files.map((f) => [f, testCount(readFileSync(join(WEB_DIR, f), "utf8"))]),
+  );
+  const shards = assignShards(files, readTimings(), shard.count, tests);
   return shards[shard.index - 1]!;
 }
