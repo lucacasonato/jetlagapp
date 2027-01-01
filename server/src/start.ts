@@ -234,9 +234,10 @@ export function startServer(
   // Rooms ask the library whether a version may be pinned.
   if (maps) options.rooms?.attachMaps(maps.library);
   const mapsSweep = maps && new PollLoop(
-    () => {
+    async () => {
       maps.sweep();
-      return Promise.resolve(false);
+      await maps.collectBlobs?.();
+      return false;
     },
     {
       idle: Temporal.Duration.from({ hours: 1 }),

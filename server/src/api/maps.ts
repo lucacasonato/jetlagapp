@@ -259,13 +259,13 @@ export const mapsRouter = {
       })
     ),
     delete: os.maps.delete.handler(({ context, input }) =>
-      mapped(() => {
+      mapped(async () => {
         const maps = mapsOf(context);
         const { userId } = userOf(context);
-        if (maps.authoring === undefined) {
-          maps.library.remove(userId, input.mapId);
-        } else maps.authoring.deleteMap(userId, input.mapId);
-        return { mapId: input.mapId };
+        const outcome = maps.authoring === undefined
+          ? maps.library.remove(userId, input.mapId)
+          : await maps.authoring.deleteMap(userId, input.mapId);
+        return { mapId: input.mapId, outcome };
       })
     ),
     gallery: os.maps.gallery.handler(({ context, input }) => {

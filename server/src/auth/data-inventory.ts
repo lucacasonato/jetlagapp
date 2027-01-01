@@ -550,6 +550,16 @@ export const INVENTORY: readonly TableRule[] = [
   },
   {
     database: "main",
+    table: "map_blob_gc",
+    rows: "retain",
+    reason: "Bucket paths of map versions that are gone. No user id.",
+    columns: keep(
+      "prefix, version_id, due_at",
+      "Queue for deleting map files from the bucket. Not linked to a person.",
+    ),
+  },
+  {
+    database: "main",
     table: "map_sandboxes",
     rows: "retain",
     reason: "Marks a room as a sandbox. The room itself is retained.",
