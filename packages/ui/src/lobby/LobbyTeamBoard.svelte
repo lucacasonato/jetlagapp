@@ -4,7 +4,8 @@
   reported (`onMove`, `onReorder`, `onShuffle`) and the lists it is given next
   are the truth.
 
-  Moving a player has two ways. Dragging a row onto a team works with a mouse.
+  Moving a player has two ways. Dragging a row onto a team works with a mouse
+  and with a finger (on the handle, or after a short hold; see BoardPlayer).
   The "Move" menu on every row works with a keyboard, a screen reader and a
   finger, and is always there while the board is `editable`. The hiding order
   has earlier/later buttons per team. A move is announced.
@@ -34,6 +35,7 @@
     inHidingOrder,
     moveInOrder,
   } from "./board.ts";
+  import { hitZone, type Zone } from "./drag.ts";
 
   interface Props {
     teams: readonly BoardTeam[];
@@ -117,18 +119,32 @@
     return undefined;
   }
 
-  function drop(event: DragEvent, to: Destination): void {
-    event.preventDefault();
-    over = undefined;
-    const id = event.dataTransfer?.getData("text/plain");
-    const found = id === undefined ? undefined : find(id);
-    if (found !== undefined && found.from !== to) move(found.player, to);
+  let board = $state<HTMLElement>();
+
+  /** The team (or the unassigned list) under a point, if any. */
+  function zoneAt(x: number, y: number): { to: Destination } | undefined {
+    if (board === undefined) return undefined;
+    // A team has `data-drop` with its id, the unassigned list `data-drop-none`.
+    const zones = [...board.querySelectorAll<HTMLElement>("[data-drop], [data-drop-none]")]
+      .map((el): Zone => ({
+        to: el.dataset["drop"] ?? null,
+        rect: el.getBoundingClientRect(),
+      }));
+    return hitZone(zones, x, y);
   }
 
-  function allow(event: DragEvent, to: Destination): void {
-    if (!editable) return;
-    event.preventDefault();
-    over = to;
+  /** A lifted row is over a place that is not the one it came from. */
+  function hover(id: string, x: number, y: number): void {
+    const from = find(id)?.from;
+    const hit = zoneAt(x, y);
+    over = hit === undefined || hit.to === from ? undefined : hit.to;
+  }
+
+  function drop(id: string, x: number, y: number): void {
+    over = undefined;
+    const found = find(id);
+    const hit = zoneAt(x, y);
+    if (found !== undefined && hit !== undefined && found.from !== hit.to) move(found.player, hit.to);
   }
 
   function shift(id: string, by: -1 | 1): void {
@@ -137,7 +153,7 @@
   }
 </script>
 
-<div class="board" role="group" aria-label={messages.resolve({ key: "lobby.board.label" })} aria-busy={shuffling || undefined}>
+<div bind:this={board} class="board" role="group" aria-label={messages.resolve({ key: "lobby.board.label" })} aria-busy={shuffling || undefined}>
   {#if showOrder}
     <div class="order-bar">
       <Heading msg={{ key: "lobby.board.order" }} level={3} />
@@ -165,9 +181,7 @@
         class="team"
         animate:flip={{ duration: flipMs }}
         data-over={over === entry.team.id || undefined}
-        ondragover={(event) => allow(event, entry.team.id)}
-        ondragleave={() => (over = undefined)}
-        ondrop={(event) => drop(event, entry.team.id)}
+        data-drop={entry.team.id}
         aria-label={messages.resolve({
           key: "lobby.board.teamRegion",
           params: { name: messages.resolve(entry.team.name), position: index + 1 },
@@ -230,6 +244,9 @@
                 {editable}
                 targets={targetsFor(entry.team.id)}
                 onMove={(to) => move(player, to)}
+                onHover={(x, y) => hover(player.id, x, y)}
+                onDrop={(x, y) => drop(player.id, x, y)}
+                onCancel={() => (over = undefined)}
               />
             {/each}
           </ul>
@@ -242,10 +259,8 @@
     class="unassigned"
     data-over={over === null || undefined}
     data-editable={editable || undefined}
+    data-drop-none
     aria-labelledby="{uid}-unassigned"
-    ondragover={(event) => allow(event, null)}
-    ondragleave={() => (over = undefined)}
-    ondrop={(event) => drop(event, null)}
   >
     <Heading msg={{ key: "lobby.board.unassigned" }} level={4} id="{uid}-unassigned" />
     {#if unassigned.length === 0}
@@ -253,7 +268,15 @@
     {:else}
       <ul class="players">
         {#each unassigned as player (player.id)}
-          <BoardPlayer {player} {editable} targets={targetsFor(null)} onMove={(to) => move(player, to)} />
+          <BoardPlayer
+            {player}
+            {editable}
+            targets={targetsFor(null)}
+            onMove={(to) => move(player, to)}
+            onHover={(x, y) => hover(player.id, x, y)}
+            onDrop={(x, y) => drop(player.id, x, y)}
+            onCancel={() => (over = undefined)}
+          />
         {/each}
       </ul>
     {/if}
