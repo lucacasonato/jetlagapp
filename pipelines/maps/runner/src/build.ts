@@ -463,7 +463,9 @@ export async function runBuild(
           limitKm2: config.limits.maxBboxAreaKm2,
         });
       }
-      return { value: await resolveExtract(config, inputs, deps.fetchFn) };
+      return {
+        value: await resolveExtract(config, inputs, deps.fetchFn, logger),
+      };
     });
 
     // Sources that need only the border's box and the extract date: the land
@@ -548,6 +550,7 @@ export async function runBuild(
           const got = await download(extract.url, source, {
             maxBytes: config.limits.maxExtractBytes,
             fetchFn: deps.fetchFn,
+            logger,
             onProgress: (bytes, total) => {
               const t = performance.now();
               if (t - last < PROGRESS_INTERVAL_MS) return;

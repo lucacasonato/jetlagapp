@@ -6,6 +6,7 @@ import { FakeClock } from "@jetlag/time";
 import {
   borderRings,
   extractsOf,
+  type GeofabrikRefusal,
   RegionFinder,
   smallestContaining,
 } from "./regions.ts";
@@ -186,7 +187,12 @@ const indexFetch = (
     );
   }) as typeof fetch;
 
+const DAY = Temporal.Duration.from({ hours: 24 });
+const MINUTES = (minutes: number) => Temporal.Duration.from({ minutes });
+const START = Temporal.Instant.from("2027-01-01T19:00:00Z");
+
 Deno.test("a read that fails at once does not fail every later call", async () => {
+  const clock = new FakeClock(START);
   let calls = 0;
   const fetchFn = ((input: URL | RequestInfo, init?: RequestInit) => {
     calls++;
@@ -194,23 +200,42 @@ Deno.test("a read that fails at once does not fail every later call", async () =
     if (calls === 1) throw new TypeError("sync failure");
     return indexFetch(() => Response.json(INDEX))(input, init);
   }) as typeof fetch;
-  const finder = new RegionFinder({ url: "https://geofabrik.test", fetchFn });
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    fetchFn,
+    now: () => clock.now(),
+  });
   await assertRejects(() => finder.regionFor([TURIN]), TypeError);
+  clock.advance(MINUTES(11));
   assertEquals(
     (await finder.regionFor([TURIN]))?.path,
     "europe/italy/nord-ovest",
   );
 });
 
-Deno.test("a failed read is tried again by the next call", async () => {
+Deno.test("a failed read is not tried again until the backoff is over", async () => {
+  const clock = new FakeClock(START);
   let fail = true;
+  let reads = 0;
   const finder = new RegionFinder({
     url: "https://geofabrik.test",
-    fetchFn: indexFetch(() =>
-      fail ? new Response("busy", { status: 503 }) : Response.json(INDEX)
-    ),
+    now: () => clock.now(),
+    fetchFn: indexFetch(() => {
+      reads++;
+      return fail
+        ? new Response("busy", { status: 503 })
+        : Response.json(INDEX);
+    }),
   });
   await assertRejects(() => finder.regionFor([TURIN]));
+  // Every call in the backoff fails at once, with no request to Geofabrik.
+  for (let i = 0; i < 5; i++) {
+    await assertRejects(() => finder.regionFor([TURIN]));
+  }
+  clock.advance(MINUTES(9));
+  await assertRejects(() => finder.regionFor([TURIN]));
+  assertEquals(reads, 1);
+  clock.advance(MINUTES(2));
   fail = false;
   assertEquals(
     (await finder.regionFor([TURIN]))?.path,
@@ -218,8 +243,8 @@ Deno.test("a failed read is tried again by the next call", async () => {
   );
 });
 
-Deno.test("the held index serves while Geofabrik is down, and is read again after five minutes", async () => {
-  const clock = new FakeClock(Temporal.Instant.from("2027-01-01T19:00:00Z"));
+Deno.test("the held index serves while Geofabrik is down, and is read again after ten minutes", async () => {
+  const clock = new FakeClock(START);
   let down = false;
   let reads = 0;
   const finder = new RegionFinder({
@@ -245,7 +270,10 @@ Deno.test("the held index serves while Geofabrik is down, and is read again afte
   // It does not read again on every call while it is down.
   await finder.regionFor([TURIN]);
   assertEquals(reads, 2);
-  clock.advance(Temporal.Duration.from({ minutes: 6 }));
+  clock.advance(MINUTES(9));
+  await finder.regionFor([TURIN]);
+  assertEquals(reads, 2);
+  clock.advance(MINUTES(2));
   down = false;
   await finder.regionFor([TURIN]);
   assertEquals(reads, 3);
@@ -310,4 +338,160 @@ Deno.test("a Turin border in any shape finds Piemonte's extract", async () => {
   );
   // A border with no corner: no region, and no error.
   assertEquals(await finder.regionFor([[]]), undefined);
+});
+
+/** A Geofabrik stub that counts its requests and keeps what was asked. */
+function stub(options: { etag?: string; slow?: boolean } = {}) {
+  const log: { method: string; path: string; headers: Headers }[] = [];
+  let release: (() => void) | undefined;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const fetchFn = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const headers = new Headers(init?.headers);
+    log.push({ method: init?.method ?? "GET", path: url.pathname, headers });
+    if (options.slow) await gate;
+    if (url.pathname === "/index-v1.json") {
+      if (
+        options.etag !== undefined &&
+        headers.get("if-none-match") === options.etag
+      ) return new Response(null, { status: 304 });
+      return Response.json(INDEX, {
+        headers: options.etag === undefined ? {} : { etag: options.etag },
+      });
+    }
+    return new Response(null, { headers: { "content-length": "42000" } });
+  }) as typeof fetch;
+  return { fetchFn, log, release: () => release?.() };
+}
+
+const indexReads = (log: { path: string }[]) =>
+  log.filter((r) => r.path === "/index-v1.json").length;
+
+Deno.test("the index is kept for a day, then asked for again", async () => {
+  const clock = new FakeClock(START);
+  const { fetchFn, log } = stub();
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    fetchFn,
+    now: () => clock.now(),
+  });
+  await finder.regionFor([TURIN]);
+  clock.advance(Temporal.Duration.from({ hours: 23 }));
+  for (let i = 0; i < 10; i++) await finder.regionFor([TURIN]);
+  assertEquals(indexReads(log), 1);
+  clock.advance(Temporal.Duration.from({ hours: 2 }));
+  await finder.regionFor([TURIN]);
+  assertEquals(indexReads(log), 2);
+});
+
+Deno.test("a due index is asked for with its ETag, and a 304 keeps it for another day", async () => {
+  const clock = new FakeClock(START);
+  const { fetchFn, log } = stub({ etag: '"v1"' });
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    fetchFn,
+    now: () => clock.now(),
+  });
+  await finder.regionFor([TURIN]);
+  assertEquals(log[0]!.headers.get("if-none-match"), null);
+  clock.advance(DAY.add(MINUTES(1)));
+  assertEquals(
+    (await finder.regionFor([TURIN]))?.path,
+    "europe/italy/nord-ovest",
+  );
+  const reads = log.filter((r) => r.path === "/index-v1.json");
+  assertEquals(reads.length, 2);
+  assertEquals(reads[1]!.headers.get("if-none-match"), '"v1"');
+  // The 304 started a new day: nothing more is asked for.
+  clock.advance(Temporal.Duration.from({ hours: 23 }));
+  await finder.regionFor([TURIN]);
+  assertEquals(indexReads(log), 2);
+});
+
+Deno.test("calls at the same time share one read of the index and one HEAD", async () => {
+  const { fetchFn, log, release } = stub({ slow: true });
+  const finder = new RegionFinder({ url: "https://geofabrik.test", fetchFn });
+  const all = Promise.all(
+    Array.from({ length: 8 }, () => finder.regionFor([TURIN])),
+  );
+  // Let the calls reach the request before it answers.
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  release();
+  const regions = await all;
+  assertEquals(new Set(regions.map((r) => r?.bytes)), new Set([42_000]));
+  assertEquals(indexReads(log), 1);
+  assertEquals(log.filter((r) => r.method === "HEAD").length, 1);
+});
+
+Deno.test("an extract's size is asked for once a day, and a failure waits ten minutes", async () => {
+  const clock = new FakeClock(START);
+  let heads = 0;
+  let headFails = true;
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    now: () => clock.now(),
+    fetchFn: ((input: URL | RequestInfo, init?: RequestInit) => {
+      if (new URL(String(input)).pathname === "/index-v1.json") {
+        return Promise.resolve(Response.json(INDEX));
+      }
+      assertEquals(init?.method, "HEAD");
+      heads++;
+      return Promise.resolve(
+        headFails
+          ? new Response(null, { status: 503 })
+          : new Response(null, { headers: { "content-length": "7" } }),
+      );
+    }) as typeof fetch,
+  });
+  assertEquals((await finder.regionFor([TURIN]))?.bytes, undefined);
+  await finder.regionFor([TURIN]);
+  assertEquals(heads, 1);
+  clock.advance(MINUTES(11));
+  headFails = false;
+  assertEquals((await finder.regionFor([TURIN]))?.bytes, 7);
+  assertEquals(heads, 2);
+  // Kept all day, though the index is due again meanwhile.
+  clock.advance(Temporal.Duration.from({ hours: 23 }));
+  await finder.regionFor([TURIN]);
+  assertEquals(heads, 2);
+  clock.advance(Temporal.Duration.from({ hours: 2 }));
+  await finder.regionFor([TURIN]);
+  assertEquals(heads, 3);
+});
+
+Deno.test("every request names the app with a contact URL", async () => {
+  const { fetchFn, log } = stub();
+  await new RegionFinder({ url: "https://geofabrik.test", fetchFn })
+    .regionFor([TURIN]);
+  assertEquals(log.length, 2);
+  for (const request of log) {
+    const agent = request.headers.get("user-agent")!;
+    assertEquals(agent.includes("https://github.com/"), true);
+    assertEquals(agent.includes("@"), false);
+  }
+});
+
+Deno.test("a refused connection or a refusing status is reported once", async () => {
+  const clock = new FakeClock(START);
+  const refusals: GeofabrikRefusal[] = [];
+  let mode: "refused" | "blocked" = "refused";
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    now: () => clock.now(),
+    onRefused: (r) => refusals.push(r),
+    fetchFn: (() =>
+      mode === "refused"
+        ? Promise.reject(new Deno.errors.ConnectionRefused("refused"))
+        : Promise.resolve(new Response("no", { status: 429 }))) as typeof fetch,
+  });
+  await assertRejects(() => finder.regionFor([TURIN]));
+  await assertRejects(() => finder.regionFor([TURIN]));
+  assertEquals(refusals.length, 1);
+  assertEquals(refusals[0]!.host, "geofabrik.test");
+  assertEquals(refusals[0]!.errorName, "ConnectionRefused");
+  clock.advance(MINUTES(11));
+  mode = "blocked";
+  await assertRejects(() => finder.regionFor([TURIN]));
+  assertEquals(refusals.length, 2);
+  assertEquals(refusals[1]!.status, 429);
 });
