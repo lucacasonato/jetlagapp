@@ -187,6 +187,18 @@ with the age of the location, zones. `MapAttribution`: the OSM credit is always
 on the map, a button opens every credit with its licence; entries are bundle
 data.
 
+## Framing clear of the overlays
+
+With `clearOverlays` a `MapView` measures what covers it: every element marked
+`data-map-overlay` in the nearest `data-map-frame` (the control column, the
+credits, the scale bar, the annotation bar, the screen's chip and rules button).
+Each one takes a band on the side where it costs the least of the map
+(`overlayInsets`). The bands become MapLibre's padding, so a fit centres the
+game area in the free part with an even `FIT_MARGIN` (14 px) around it, and a
+move to a point centres it there. A ResizeObserver follows the overlays; while
+the person leaves the camera alone, a change frames the area again. The view
+exposes `data-free-box` and `data-area-box` for tests.
+
 ## MapScaleBar
 
 Every `MapView` draws a scale bar at the bottom start, above the credits (off

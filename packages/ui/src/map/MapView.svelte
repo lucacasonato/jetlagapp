@@ -29,6 +29,16 @@
   A scale bar (`MapScaleBar`) sits at the bottom start, above the credits, on
   every map that is not switched off with `scaleBar`.
 
+  `clearOverlays`: the game area is framed in the part of the map that
+  nothing covers. The view measures what is over it (every element marked
+  `data-map-overlay` in the nearest `data-map-frame`, or in the view), keeps
+  MapLibre's padding on the rest, and a fit adds only `FIT_MARGIN` around the
+  area. While the person leaves the camera alone, a change of the overlays or
+  of the size frames the area again.
+
+  In a screen that runs on under a floating tab bar (`--wp-under-bar`, iOS),
+  the overlays at the bottom sit above the bar.
+
   `children` are drawn over the map: controls, legend and credits.
 -->
 <script lang="ts">
@@ -39,6 +49,7 @@
     type BasemapSource,
     type CameraState,
     type CameraTarget,
+    FIT_MARGIN,
     FIT_PADDING,
     type MapHit,
     type MapLayerId,
@@ -46,6 +57,7 @@
     MapSurface,
     type MultiPoly,
     overlayData,
+    type PaddingSides,
     type PointRef,
     playerData,
     type Position,
@@ -63,6 +75,7 @@
   import type { TextContent } from "../msg.ts";
   import { setMapViewContext } from "./map-context.ts";
   import MapScaleBar from "./MapScaleBar.svelte";
+  import { NO_INSETS, overlayInsets, sameInsets } from "./overlay-insets.ts";
   import {
     type MapHandle,
     type MapPlayer,
@@ -102,6 +115,8 @@
     handle?: MapHandle | undefined;
     /** The scale bar at the bottom start (follows the game's units). */
     scaleBar?: boolean;
+    /** Frame the game area clear of the overlays over the map (see above). */
+    clearOverlays?: boolean;
     onCamera?: ((camera: CameraState) => void) | undefined;
     onTap?: ((hit: MapHit, at: Position) => void) | undefined;
     /** The person moved the map themselves (so following should stop). */
@@ -133,6 +148,7 @@
     describedBy,
     handle = $bindable(),
     scaleBar = true,
+    clearOverlays = false,
     onCamera,
     onTap,
     onGesture,
@@ -146,6 +162,16 @@
   const clock = getClockContext();
 
   let host = $state<HTMLDivElement>();
+  let root = $state<HTMLDivElement>();
+  /** What the overlays cover, and the size of the view they were measured in. */
+  let layout = $state<{ insets: PaddingSides; width: number; height: number }>({
+    insets: NO_INSETS,
+    width: 0,
+    height: 0,
+  });
+  /** The last fit, while the person leaves the camera alone. */
+  let framed: CameraTarget | undefined;
+  const fitPadding = $derived(clearOverlays ? FIT_MARGIN : FIT_PADDING);
   let surface = $state<MapSurface>();
   let phase = $state<MapState>("loading");
   let basemapFailed = $state(false);
@@ -220,11 +246,13 @@
       basemap,
       lang: language,
       visible,
-      camera: camera ?? { bounds: scene.bbox, padding: FIT_PADDING },
+      camera: camera ?? { bounds: scene.bbox, padding: fitPadding },
+      insets: clearOverlays ? layout.insets : undefined,
       interactive,
       reducedMotion,
       labels: { map: messages.resolve(label ?? { key: "maps.view.label" }) },
     }));
+    framed = "bounds" in start.camera ? start.camera : undefined;
     MapSurface.create({
       container: element,
       ...start,
@@ -234,7 +262,10 @@
         onCamera?.(next);
       },
       onTap: (hit, at) => onTap?.(hit, at),
-      onGesture: () => onGesture?.(),
+      onGesture: () => {
+        framed = undefined;
+        onGesture?.();
+      },
       onHover: (point) => {
         hovered = point;
       },
@@ -364,8 +395,97 @@
     const target = camera;
     if (surface === undefined || target === undefined || target === lastCamera) return;
     lastCamera = target;
-    surface.moveTo(target);
+    move(surface, target);
   });
+
+  function move(target: MapSurface, to: CameraTarget, animate = true): void {
+    framed = "bounds" in to ? to : undefined;
+    target.moveTo(to, animate);
+  }
+
+  // What covers the map: measured when an overlay comes, goes or changes size,
+  // and when the view does (at most once a frame).
+  $effect(() => {
+    const view = root;
+    if (!clearOverlays || view === undefined) return;
+    const scope = view.closest("[data-map-frame]") ?? view;
+    let frame = 0;
+    const measure = (): void => {
+      frame = 0;
+      const box = view.getBoundingClientRect();
+      const boxes = [...scope.querySelectorAll("[data-map-overlay]")]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
+      const next = {
+        insets: overlayInsets(box, boxes),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+      };
+      const now = untrack(() => layout);
+      if (!sameInsets(next.insets, now.insets) || next.width !== now.width || next.height !== now.height) {
+        layout = next;
+      }
+    };
+    const schedule = (): void => {
+      if (frame === 0) frame = requestAnimationFrame(measure);
+    };
+    const sizes = new ResizeObserver(schedule);
+    sizes.observe(view);
+    let watched = new Set<Element>();
+    const scan = (): void => {
+      const now = new Set(scope.querySelectorAll("[data-map-overlay]"));
+      for (const e of watched) if (!now.has(e)) sizes.unobserve(e);
+      for (const e of now) if (!watched.has(e)) sizes.observe(e);
+      watched = now;
+      schedule();
+    };
+    const overlay = (node: Node): boolean =>
+      node instanceof Element && (node.matches("[data-map-overlay]") || node.querySelector("[data-map-overlay]") !== null);
+    const tree = new MutationObserver((records) => {
+      if (records.some((r) => [...r.addedNodes, ...r.removedNodes].some(overlay))) scan();
+    });
+    tree.observe(scope, { childList: true, subtree: true });
+    scan();
+    measure();
+    return () => {
+      cancelAnimationFrame(frame);
+      sizes.disconnect();
+      tree.disconnect();
+    };
+  });
+
+  // The padding follows the overlays. A framed area is framed again.
+  $effect(() => {
+    const target = surface;
+    const next = layout;
+    if (target === undefined || !clearOverlays) return;
+    untrack(() => {
+      target.setInsets(next.insets);
+      if (framed !== undefined) target.moveTo(framed, false);
+    });
+  });
+
+  /** Left, top, right and bottom of a box in the view, for tests. */
+  const boxText = (b: { left: number; top: number; right: number; bottom: number }): string =>
+    [b.left, b.top, b.right, b.bottom].map((n) => n.toFixed(1)).join(" ");
+  const areaBox = $derived.by(() => {
+    void live;
+    if (!clearOverlays || surface === undefined) return undefined;
+    const [w, s, e, n] = scene.bbox;
+    const a = surface.project([w, n]);
+    const b = surface.project([e, s]);
+    return boxText({ left: a.x, top: a.y, right: b.x, bottom: b.y });
+  });
+  const freeBox = $derived(
+    clearOverlays && layout.width > 0
+      ? boxText({
+        left: layout.insets.left,
+        top: layout.insets.top,
+        right: layout.width - layout.insets.right,
+        bottom: layout.height - layout.insets.bottom,
+      })
+      : undefined,
+  );
 
   $effect(() => {
     const made = surface;
@@ -374,8 +494,8 @@
       zoomIn: () => made.zoomBy(1),
       zoomOut: () => made.zoomBy(-1),
       resetNorth: () => made.resetNorth(),
-      fit: () => made.moveTo({ bounds: scene.bbox, padding: FIT_PADDING }),
-      moveTo: (target, animate) => made.moveTo(target, animate),
+      fit: () => move(made, { bounds: scene.bbox, padding: fitPadding }),
+      moveTo: (target, animate) => move(made, target, animate),
       camera: () => made.camera(),
       idle: () => made.idle(),
       benchmark: (durationMs) => made.benchmark(scene.bbox, durationMs),
@@ -401,6 +521,7 @@
 
 <div
   class="view"
+  bind:this={root}
   data-map-state={phase}
   data-tiles={tilesLoading ? "loading" : "idle"}
   data-settled={settled}
@@ -412,6 +533,8 @@
   data-theme-drawn={drawTheme}
   data-zoom={live === undefined ? undefined : live.zoom.toFixed(2)}
   data-bearing={live === undefined ? undefined : live.bearing.toFixed(1)}
+  data-area-box={areaBox}
+  data-free-box={freeBox}
   style:--map-overlay-bottom={bottomInset > 0 ? bottomInset : undefined}
 >
   <div class="canvas" bind:this={host}></div>
@@ -439,7 +562,7 @@
   {/if}
 
   {#if scaleBar}
-    <div class="scalebar"><MapScaleBar /></div>
+    <div class="scalebar" data-map-overlay><MapScaleBar /></div>
   {/if}
 
   {#if children !== undefined}
@@ -457,6 +580,9 @@
     overflow: hidden;
     background: var(--wp-map-base-land);
     isolation: isolate;
+    /* What covers the bottom of the map: the annotation bar, or a floating
+       tab bar the map runs on under. The bottom overlays sit above it. */
+    --map-bottom: max(var(--map-overlay-bottom, 0) * 1px, var(--wp-under-bar, 0px));
   }
 
   .canvas {
@@ -507,7 +633,7 @@
      controls and the status chip sit higher or at the other side. */
   .scalebar {
     position: absolute;
-    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-100));
+    inset-block-end: calc(var(--map-bottom, 0px) + var(--wp-space-100));
     inset-inline-start: var(--wp-space-100);
     z-index: 1;
     max-inline-size: calc(100% - 2 * var(--wp-space-100));
@@ -515,7 +641,7 @@
   }
 
   .view:has(:global(.credits[data-placement="overlay"])) .scalebar {
-    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-100) + var(--wp-size-icon-md) + 2 * var(--wp-space-050));
+    inset-block-end: calc(var(--map-bottom, 0px) + var(--wp-space-100) + var(--wp-size-icon-md) + 2 * var(--wp-space-050));
   }
 
   /* Under a notice when there is one. */

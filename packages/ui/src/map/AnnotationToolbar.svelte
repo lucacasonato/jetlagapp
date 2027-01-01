@@ -214,7 +214,7 @@
   data-shape={shape}
   data-tool={tool}
 >
-  <div class="panel" bind:this={bar}>
+  <div class="panel" bind:this={bar} data-map-overlay>
     {#if shape === "bar"}
       {@render actions()}
     {/if}
@@ -277,7 +277,7 @@
   /* The bar: across the bottom, inside the safe area. */
   .toolbar[data-shape="bar"] {
     inset-inline: var(--wp-space-200);
-    inset-block-end: calc(var(--wp-space-200) + var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    inset-block-end: calc(var(--wp-space-200) + var(--wp-under-bar, var(--wp-safe-bottom, env(safe-area-inset-bottom, 0px))));
     justify-content: center;
   }
 
