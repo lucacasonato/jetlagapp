@@ -8,12 +8,15 @@ import {
   DEM_CANONICAL_ZOOM,
   DEM_MARGIN_M,
   DEM_MIN_ZOOM,
+  DEM_SNAPSHOT_ID,
   DEM_STEP_M,
 } from "./constants.ts";
 import { expandBbox } from "./geometry.ts";
 import { encodePng } from "./png.ts";
 import { buildPmtiles, type Tile } from "./pmtiles.ts";
 import { BuildFailure } from "../errors.ts";
+import { download } from "../sources.ts";
+import type { ObjectStore } from "../store.ts";
 import type { ElevationRequest, Tools } from "../tools.ts";
 
 export const TILE_SIZE = 256;
@@ -147,6 +150,55 @@ export async function findDemSources(
     }
   }
   return found;
+}
+
+/** A GLO-30 tile is about 40 MB; anything far larger is not one. */
+const DEM_TILE_MAX_BYTES = 256 * 1024 * 1024;
+
+/** Bucket key of a cached GLO-30 tile. The dataset release names it. */
+export function demTileKey(name: string): string {
+  return `sources/dem/${DEM_SNAPSHOT_ID}/${name}.tif`;
+}
+
+/**
+ * The GLO-30 tiles of the map as local files in `dir`, in the order of
+ * `glo30Cells`: from the bucket, or once from the source and then kept in
+ * the bucket. A directory `base` (fixtures) is read in place.
+ */
+export async function fetchDemSources(options: {
+  base: string;
+  bbox: BBoxDeg;
+  store: ObjectStore;
+  dir: string;
+  fetchFn?: typeof fetch | undefined;
+}): Promise<string[]> {
+  const { base, bbox, store, dir } = options;
+  if (base.startsWith("/")) return await findDemSources(base, bbox);
+  await Deno.mkdir(dir, { recursive: true });
+  const names = glo30Cells(bbox).map(({ lat, lon }) => glo30Name(lat, lon));
+  const local = await Promise.all(names.map(async (name, i) => {
+    const path = `${dir}/dem-source-${i}.tif`;
+    return await store.downloadTo(demTileKey(name), path) ? path : null;
+  }));
+  if (local.every((p) => p !== null)) return local;
+  // Open ocean has no tile: those the bucket lacks are looked up at the source.
+  const found = new Set(
+    await findDemSources(base, bbox, options.fetchFn).then((urls) =>
+      urls.map((u) => u.split("/").at(-2)!)
+    ),
+  );
+  await Promise.all(names.map(async (name, i) => {
+    if (local[i] !== null || !found.has(name)) return;
+    const path = `${dir}/dem-source-${i}.tif`;
+    await download(`${base}/${name}/${name}.tif`, path, {
+      maxBytes: DEM_TILE_MAX_BYTES,
+      source: "dem",
+      ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+    });
+    await store.putFile(demTileKey(name), path, "image/tiff");
+    local[i] = path;
+  }));
+  return local.filter((p) => p !== null);
 }
 
 // ---- Tiles ----
