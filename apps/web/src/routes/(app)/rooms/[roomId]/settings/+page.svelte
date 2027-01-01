@@ -1,5 +1,8 @@
 <script lang="ts">
-  import Screen from "#lib/Screen.svelte";
+  import { page } from "$app/state";
+  import RoomSettingsScreen from "#lib/RoomSettingsScreen.svelte";
 </script>
 
-<Screen id="roomSettings" />
+{#key page.params["roomId"]}
+  <RoomSettingsScreen roomId={page.params["roomId"] ?? ""} />
+{/key}

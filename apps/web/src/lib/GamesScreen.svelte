@@ -13,6 +13,8 @@
   import type { HomeView } from "../views/games-home.ts";
   import { getAppContext } from "./context.ts";
   import { GameController } from "./controllers/game.ts";
+  import { takeNotice } from "./controllers/notices.ts";
+  import type { MsgRef } from "@jetlag/i18n";
   import { createGateOf, homeViewOf, loadHome } from "./controllers/games-home.ts";
   import { LiveGames } from "./controllers/live-games.ts";
   import { roomCache } from "./controllers/room-cache.ts";
@@ -27,6 +29,8 @@
 
   let shown = $state.raw<State>({ kind: "loading" });
   let loading = false;
+  // A note another screen left, such as "The host deleted Monaco."
+  let notice = $state.raw<MsgRef | undefined>(takeNotice());
   // Counts the changes of the live games, so the card draws what they know.
   let seen = $state(0);
 
@@ -108,6 +112,8 @@
       onJoin={() => void goto("/join")}
       onUnlock={() => void goto("/unlock")}
       onRetry={() => void load()}
+      {notice}
+      onDismissNotice={() => (notice = undefined)}
     />
   {:else}
     <div class="loading" data-testid="games-loading">

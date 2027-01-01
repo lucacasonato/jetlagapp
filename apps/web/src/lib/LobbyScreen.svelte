@@ -15,6 +15,7 @@
   import { getAppContext } from "./context.ts";
   import { LobbyModel, type InviteStore, type LobbyState } from "./controllers/lobby.ts";
   import { browserFacts } from "./controllers/readiness-report.ts";
+  import { lobbyExitNotice, postNotice } from "./controllers/notices.ts";
   import { lobbyOf, sequenceOf } from "./controllers/rooms.ts";
   import { problemText } from "./controllers/problem-text.ts";
   import { StartSequence, type SequenceState } from "./controllers/start-sequence.ts";
@@ -82,8 +83,23 @@
     void goto(`/games/${encodeURIComponent(roomId)}`, { replaceState: replace });
   }
 
+  // The player is out of the room (left, or it was deleted): back to the
+  // games list, with a note saying why.
+  let exited = false;
+  function exitLobby(state: LobbyState): void {
+    if (exited || state.exit === undefined) return;
+    exited = true;
+    const name = state.room?.settings.name;
+    if (name !== undefined) postNotice(lobbyExitNotice(state.exit, name));
+    void goto("/", { replaceState: true });
+  }
+
   function onState(next: LobbyState): void {
     lobby = next;
+    if (next.phase === "exited") {
+      exitLobby(next);
+      return;
+    }
     if (next.phase === "loading" || next.phase === "failed") return;
     const started = next.phase === "started";
     startedAtOpen ??= started;
@@ -176,6 +192,7 @@
       onRetryInvite={() => void model.openInvite()}
       onOpenSettings={() => void goto(`/rooms/${encodeURIComponent(roomId)}/settings`)}
       onOpenRules={(href) => void goto(href)}
+      onLeaveRoom={() => void model.leaveRoom()}
       onDismissError={() => model.dismissError()}
     />
     {#if sequenceView !== undefined}
