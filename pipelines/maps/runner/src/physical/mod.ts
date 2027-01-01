@@ -18,6 +18,7 @@
 import { createHash } from "node:crypto";
 import type { CategoryKey, LayerFileKey } from "@jetlag/geo/format";
 import type {
+  BBoxDeg,
   BuildInputs,
   CurationDecision,
   OrphanedDecision,
@@ -35,7 +36,7 @@ import {
   DEM_SNAPSHOT_ID,
   STREET_BUFFER_M,
 } from "./constants.ts";
-import { buildDem, findDemSources } from "./dem.ts";
+import { buildDem, fetchDemSources } from "./dem.ts";
 import { areaVerdicts, attachDecisions } from "./decisions.ts";
 import { checkLayerFile, readFgbHeaderOf } from "./fgb.ts";
 import { aeqdProj, clipRegionOf, expandBbox } from "./geometry.ts";
@@ -173,6 +174,43 @@ export interface PhysicalContext {
     | Promise<Partial<Record<1 | 2 | 3 | 4, string>>>;
   /** Reports progress as a code and a count. */
   progress: (code: string, count?: number) => void;
+  /** The land polygons cut to the frame (`fetchLandCut`), when already started. */
+  land?: Promise<string>;
+  /** The DEM's source tiles (`fetchDemSources`), when already started. */
+  demSources?: Promise<string[]>;
+}
+
+/**
+ * The land polygons of the month cut to `frame` (FlatGeobuf) at `path`. The
+ * cut is cached next to the month's zip: a rebuild of the same map does not
+ * fetch the whole zip (about 900 MB) again.
+ */
+export async function fetchLandCut(options: {
+  store: ObjectStore;
+  tools: Pick<Tools, "cutLand">;
+  config: Pick<RunnerConfig, "landBase" | "limits">;
+  extractDate: string;
+  frame: BBoxDeg;
+  path: string;
+  now: () => Temporal.Instant;
+  fetchFn?: typeof fetch | undefined;
+}): Promise<string> {
+  const { store, path } = options;
+  const cutKey = landCutKey(options.extractDate, options.frame);
+  if (await store.downloadTo(cutKey, path)) return path;
+  const zip = `${path}.zip`;
+  await fetchLandZip({
+    store,
+    settings: options.config,
+    extractDate: options.extractDate,
+    path: zip,
+    now: options.now,
+    fetchFn: options.fetchFn,
+  });
+  await options.tools.cutLand(zip, path, options.frame);
+  await Deno.remove(zip);
+  await store.putFile(cutKey, path, "application/octet-stream");
+  return path;
 }
 
 async function hashFile(path: string): Promise<string> {
@@ -316,11 +354,13 @@ export async function buildPhysicalLayers(
   // theirs either way, in the order of a sequential build.
   const demProgress: [string, number][] = [];
   const buildDemFile = async () => {
-    const sources = await findDemSources(
-      ctx.config.demBase,
+    const sources = await (ctx.demSources ?? fetchDemSources({
+      base: ctx.config.demBase,
       bbox,
-      ctx.fetchFn,
-    );
+      store: ctx.store,
+      dir,
+      fetchFn: ctx.fetchFn,
+    }));
     demProgress.push(["layers.dem_sources", sources.length]);
     const dem = await buildDem({
       bbox,
@@ -337,26 +377,14 @@ export async function buildPhysicalLayers(
   // Awaited below; this only keeps a failure from being unhandled meanwhile.
   demTask?.catch(() => {});
 
-  // 1. Land polygons for the frame.
-  const landZip = `${dir}/land.zip`;
-  const landCut = `${dir}/land.fgb`;
+  // 1. Land polygons for the frame: fetched while the extract is cut, when
+  //    the build started it (`land`).
   progress("layers.land");
-  // The cut is cached next to the month's zip: a rebuild of the same map
-  // does not fetch the whole zip (about 900 MB) again.
-  const cutKey = landCutKey(ctx.extractDate, frame);
-  if (!await ctx.store.downloadTo(cutKey, landCut)) {
-    await fetchLandZip({
-      store: ctx.store,
-      settings: ctx.config,
-      extractDate: ctx.extractDate,
-      path: landZip,
-      now: ctx.now,
-      fetchFn: ctx.fetchFn,
-    });
-    await tools.cutLand(landZip, landCut, frame);
-    await Deno.remove(landZip);
-    await ctx.store.putFile(cutKey, landCut, "application/octet-stream");
-  }
+  const landCut = await (ctx.land ?? fetchLandCut({
+    ...ctx,
+    frame,
+    path: `${dir}/land.fgb`,
+  }));
 
   // 2. OSM objects. Water comes from an extract of the frame that keeps
   //    multipolygon relations whole; borders and streets from a smaller one.

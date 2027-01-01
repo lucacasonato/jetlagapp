@@ -194,8 +194,8 @@ export function coastlineSql(p: SqlParams): string {
   // that the zone of a wider channel always lies inside the zone of a narrower one.
   const zone = (suffix: string, open: number) => `
 CREATE OR REPLACE TABLE opened_parts${suffix} AS
-SELECT unnest(ST_Dump(ST_Buffer(ST_Buffer(ST_SimplifyPreserveTopology(g, ${SIMPLIFY_M}.0), ${-open}, ${q}), ${open}, ${q}))).geom AS g
-FROM water_all;
+SELECT unnest(ST_Dump(ST_Buffer(ST_Buffer(g, ${-open}, ${q}), ${open}, ${q}))).geom AS g
+FROM water_simple;
 
 CREATE OR REPLACE TABLE coastal_zone${suffix} AS
 SELECT ST_Buffer(COALESCE(ST_Union_Agg(p.g), ${EMPTY_POLYGON}), ${
@@ -223,6 +223,10 @@ SELECT ST_Union(
 CREATE OR REPLACE TABLE great_lakes AS
 SELECT COALESCE(ST_Union_Agg(g), ${EMPTY_POLYGON}) AS g FROM osm_water
 WHERE wikidata IN (${list(GREAT_LAKE_WIKIDATA)});
+
+-- The three openings start from the same simplified water: simplified once.
+CREATE OR REPLACE TABLE water_simple AS
+SELECT ST_SimplifyPreserveTopology(g, ${SIMPLIFY_M}.0) AS g FROM water_all;
 ${zone("", r)}${zone("_lo", lo)}${zone("_hi", hi)}
 CREATE OR REPLACE TABLE coastal_water AS
 SELECT ST_Intersection(w.g, z.g) AS g FROM water_all w, coastal_zone z;
