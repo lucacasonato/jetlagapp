@@ -103,6 +103,7 @@ export const PROBLEMS = {
   "room.map_unavailable": { status: 422, type: "validation" },
   "room.expansion_locked": { status: 409, type: "room" },
   "room.already_started": { status: 409, type: "room" },
+  "room.deleted": { status: 410, type: "room" },
   "room.full": { status: 409, type: "room" },
   "room.start_blocked": { status: 409, type: "room" },
   "room.start_rejected": { status: 409, type: "room" },

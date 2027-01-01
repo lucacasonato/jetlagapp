@@ -40,9 +40,14 @@ export function landingOf(preview: InvitePreview): LandingView {
 
 /** What a failed preview means for the page. */
 export function landingOfError(error: unknown): LandingView {
-  return problemCode(error) === "invite.invalid"
-    ? { kind: "invalid" }
-    : { kind: "failed", error: problemText(error) };
+  switch (problemCode(error)) {
+    case "invite.invalid":
+      return { kind: "invalid" };
+    case "room.deleted":
+      return { kind: "deleted" };
+    default:
+      return { kind: "failed", error: problemText(error) };
+  }
 }
 
 /** What a failed join means for a landing page that showed a room. */
@@ -57,6 +62,8 @@ export function landingAfterFailedJoin(
       return { kind: "started" };
     case "invite.invalid":
       return { kind: "invalid" };
+    case "room.deleted":
+      return { kind: "deleted" };
     default:
       return { ...landing, joining: false, error: problemText(error) };
   }

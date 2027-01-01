@@ -43,6 +43,7 @@ export const LOG_EVENTS = {
   "room.created": ["roomId", "userId"],
   "room.joined": ["roomId", "userId"],
   "room.left": ["roomId", "userId", "reason"],
+  "room.deleted": ["roomId", "userId", "members"],
   "room.started": ["gameId", "teams", "members"],
   "room.start_failed": ["gameId"],
   "room.start_recovered": ["gameId"],

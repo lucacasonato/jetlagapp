@@ -396,10 +396,17 @@ Deno.test("invites that are wrong, revoked, expired or used up all answer the sa
     h.sim.clock.advance(INVITE_TTL.add({ minutes: 1 }));
     await invalid(old.token, "expired");
 
-    // A closed room's invites are dead too.
+    // A room the host deleted says so, to a link or code that still worked.
     const fresh = await make();
     assertEquals((await h.call("ada", "DELETE", room(id))).status, 200);
-    await invalid(fresh.token, "closed room");
+    for (const way of [fresh.token, fresh.code]) {
+      const preview = await h.call("bo", "GET", `/v1/invites/${way}`);
+      assertEquals([preview.status, preview.body.code], [410, "room.deleted"]);
+      const accept = await h.call("bo", "POST", `/v1/invites/${way}/accept`);
+      assertEquals([accept.status, accept.body.code], [410, "room.deleted"]);
+    }
+    // Dead invites stay plain "invalid": nothing tells whose room it was.
+    await invalid(revoked.token, "revoked token of a deleted room");
   } finally {
     await h.stop();
   }

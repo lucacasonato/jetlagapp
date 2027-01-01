@@ -410,6 +410,7 @@ export const roomRoutes = {
     policy: memberPolicy,
     input: zRoomPath,
     output: zRoomView,
+    errors: problemErrors("room.deleted"),
   }),
   update: route({
     method: "PATCH",
@@ -434,12 +435,13 @@ export const roomRoutes = {
   delete: route({
     method: "DELETE",
     path: "/v1/rooms/{roomId}",
-    summary: "Close a lobby (host). Its invites stop working",
+    summary:
+      "Delete a lobby (host). Members then read it as gone, and so does a link or code that opens it",
     tags,
     policy: ownerPolicy,
     input: zRoomPath,
     output: z.object({ roomId: zRoomId }),
-    errors: problemErrors("room.already_started"),
+    errors: problemErrors("auth.forbidden", "room.already_started"),
   }),
   start: route({
     method: "POST",
@@ -617,7 +619,11 @@ export const inviteRoutes = {
     policy: userPolicy,
     input: z.object({ token: z.string().min(1).max(64) }),
     output: zInvitePreview,
-    errors: problemErrors("invite.invalid", "rate_limit.exceeded"),
+    errors: problemErrors(
+      "invite.invalid",
+      "room.deleted",
+      "rate_limit.exceeded",
+    ),
   }),
   accept: route({
     method: "POST",
@@ -629,6 +635,7 @@ export const inviteRoutes = {
     output: zRoomView,
     errors: problemErrors(
       "invite.invalid",
+      "room.deleted",
       "rate_limit.exceeded",
       "room.full",
       "room.already_started",

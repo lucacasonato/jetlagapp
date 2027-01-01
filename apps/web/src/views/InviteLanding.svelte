@@ -102,6 +102,13 @@
       body={{ key: "games.join.landing.startedBody" }}
       action={{ label: { key: "common.action.goToGames" }, onPress: onNotNow }}
     />
+  {:else if landing.kind === "deleted"}
+    <EmptyState
+      icon="ui.error"
+      title={{ key: "games.join.landing.deletedTitle" }}
+      body={{ key: "games.join.landing.deletedBody" }}
+      action={{ label: { key: "common.action.goToGames" }, onPress: onNotNow }}
+    />
   {:else if landing.kind === "full"}
     <EmptyState
       icon="ui.lock"
