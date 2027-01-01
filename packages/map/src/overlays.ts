@@ -29,6 +29,8 @@ export type OverlayMode = "preview" | "result";
 interface OverlayBase {
   readonly geometry: QuestionGeometry;
   readonly mode: OverlayMode;
+  /** When it was asked: a caption under the point it was asked from. */
+  readonly askedAt?: Temporal.Instant | undefined;
 }
 
 /** What a seeker sees: the answered side only. */
@@ -161,6 +163,7 @@ export const QUESTION_LAYER = "questions";
 export function overlayData(
   questions: readonly QuestionOverlay[],
   labelOf: (label: DiagramLabel) => string,
+  askedAtOf?: (at: Temporal.Instant) => string,
 ): OverlayData {
   const areas: OverlayData["areas"]["features"][number][] = [];
   const lines: OverlayData["lines"]["features"][number][] = [];
@@ -226,7 +229,18 @@ export function overlayData(
         });
       });
     }
+    // A thermometer is asked from its end pin, every other question from
+    // its one ask point.
+    const askedFrom = g.points.some((p) => p.kind === "askEnd")
+      ? "askEnd"
+      : "ask";
+    const caption = q.askedAt === undefined || askedAtOf === undefined
+      ? undefined
+      : askedAtOf(q.askedAt);
     for (const p of g.points) {
+      const name = caption !== undefined && p.kind === askedFrom
+        ? caption
+        : p.name ?? "";
       points.push({
         type: "Feature",
         id: p.id,
@@ -235,7 +249,7 @@ export function overlayData(
           id: p.id,
           layerId: QUESTION_LAYER,
           kind: p.kind,
-          name: p.name ?? "",
+          name,
         },
       });
     }

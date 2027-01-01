@@ -1,6 +1,7 @@
 // The props the Questions tab views take (V2-17). The questions controller
 // builds these from the game's snapshot; the views know nothing of where they
 // come from.
+import type { BasemapSource, MapScene, QuestionOverlay } from "@jetlag/map";
 import type { Length, QuestionCategory } from "@jetlag/rules";
 import type {
   CardCost,
@@ -64,6 +65,15 @@ export interface HistoryItem {
   readonly deadline?: DeadlineView;
 }
 
+/** What a question tests, drawn on a crop of the map. */
+export interface PreviewView {
+  readonly scene: MapScene;
+  readonly basemap: BasemapSource | null;
+  readonly overlay: QuestionOverlay;
+  /** What the picture shows, in words: its text alternative. */
+  readonly description: TextContent;
+}
+
 /** The question being written: a sheet over the tab. */
 export interface DraftView {
   readonly question: QuestionRef;
@@ -93,6 +103,8 @@ export interface DraftView {
     | undefined;
   readonly map: MapState;
   readonly location: LocationView;
+  /** Both outcomes around where the seekers stand, once the map is here. */
+  readonly preview: PreviewView | undefined;
 }
 
 /** A thermometer that was started and is not asked yet (03 §5.4). */

@@ -1,9 +1,11 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
+  DESKTOP,
   expectAccessible,
   NO_WEBGL2,
   open,
   openSummary,
+  PHONE,
   plain,
   ready,
 } from "./map-helpers.ts";
@@ -321,3 +323,59 @@ test.describe("Around the overlays", () => {
     await expect(legend).not.toContainText("Colder side, down chevrons");
   });
 });
+
+// The question before it is asked and on its page, on a phone and a desktop.
+for (const [width, viewport] of [["390", PHONE], ["1280", DESKTOP]] as const) {
+  test.describe(`The question preview at ${width}`, () => {
+    test.skip(({ browserName }) => browserName === "firefox", NO_WEBGL2);
+
+    test("the ask sheet's circle follows the distance, above the cost and the button", async ({ page }) => {
+      await open(page, "map-questionpreview--ask-preview", {}, viewport);
+      await ready(page);
+      const preview = page.getByTestId("ask-preview");
+      await expect(preview).toHaveAttribute("data-radius", "450");
+      await expect(preview.getByRole("figure")).toContainText(
+        "Yes keeps the area within 450 m of you.",
+      );
+      await page.getByRole("button", { name: /^increase/i }).click();
+      await expect(preview).toHaveAttribute("data-radius", "500");
+      await expect(preview.getByRole("figure")).toContainText(
+        "Yes keeps the area within 500 m of you.",
+      );
+      // The picture sits above what the question costs and the send button,
+      // and fits the width.
+      const box = (await preview.boundingBox())!;
+      const send = (await page.getByRole("button", { name: /^ask$/i })
+        .boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(send.y);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport[0]);
+      await expectAccessible(page);
+    });
+
+    for (const viewer of ["seeker", "hider"] as const) {
+      test(`the ${viewer}'s page shows where the seekers asked, and what the answer keeps`, async ({ page }) => {
+        await open(
+          page,
+          `map-questionpreview--question-page-${viewer}`,
+          {},
+          viewport,
+        );
+        await ready(page);
+        const map = page.getByTestId("question-map");
+        await expect(map).toHaveAttribute("data-mode", "result");
+        await expect(map.getByTestId("asked-from")).toContainText(
+          "The seekers asked from the star at",
+        );
+        await expect(map.getByRole("figure")).toContainText(
+          "The answer keeps the shaded area.",
+        );
+        await page.getByRole("button", { name: "Show the preview" }).click();
+        await expect(map).toHaveAttribute("data-mode", "preview");
+        await expect(map.getByRole("figure")).toContainText("Yes keeps");
+        const box = (await map.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport[0]);
+        await expectAccessible(page);
+      });
+    }
+  });
+}

@@ -347,6 +347,7 @@
     surface?.setQuestions(overlayData(
       questions,
       (label) => messages.resolve({ key: `maps.diagram.label.${label}` }),
+      (at) => messages.resolve({ key: "maps.diagram.askedAt", params: { time: at } }),
     ));
   });
 

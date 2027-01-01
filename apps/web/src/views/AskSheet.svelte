@@ -5,7 +5,14 @@
   the first phase, which starts it. A view: props in, callbacks out (V2-17).
 -->
 <script lang="ts">
-  import { Banner, QuestionComposer, Sheet, Stack, Text } from "@jetlag/ui";
+  import {
+    AnswerExplanationVisual,
+    Banner,
+    QuestionComposer,
+    Sheet,
+    Stack,
+    Text,
+  } from "@jetlag/ui";
   import { ref } from "../lib/screens.ts";
   import LocationNote from "./LocationNote.svelte";
   import type { DraftView } from "./questions.ts";
@@ -87,6 +94,24 @@
                 />
               {/if}
             </div>
+          {/snippet}
+          {#snippet preview()}
+            {#if view.preview !== undefined}
+              <div
+                class="preview"
+                data-testid="ask-preview"
+                data-variant={view.preview.overlay.geometry.variant}
+                data-mode={view.preview.overlay.mode}
+              >
+                <AnswerExplanationVisual
+                  scene={view.preview.scene}
+                  basemap={view.preview.basemap}
+                  overlay={view.preview.overlay}
+                  description={view.preview.description}
+                  variant="mini"
+                />
+              </div>
+            {/if}
           {/snippet}
         </QuestionComposer>
         {#if view.notice !== undefined}

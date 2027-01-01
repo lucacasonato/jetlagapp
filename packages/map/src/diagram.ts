@@ -695,6 +695,28 @@ export function divisionGeometry(
   }, input.border);
 }
 
+/**
+ * Only where the seekers asked: a question whose shape is not drawn (it is
+ * left to the elimination mask, or the map has no data for it).
+ */
+export function askPointGeometry(
+  input: Common & {
+    readonly anchor: Position;
+    readonly category: QuestionCategory;
+    readonly variant: QuestionVariant;
+  },
+): QuestionGeometry {
+  return finish({
+    id: input.id,
+    variant: input.variant,
+    category: input.category,
+    regions: [],
+    lines: [],
+    points: [{ id: `${input.id}:ask`, kind: "ask", at: input.anchor }],
+    focus: frameOf([input.anchor], 600),
+  }, input.border);
+}
+
 /** Share of `border` covered by `area`, by area on the flat plane (0 to 1). */
 export function areaShare(area: MultiPoly, border: MultiPoly): number {
   const [, s, , n] = boxOf(border);

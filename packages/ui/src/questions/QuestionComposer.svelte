@@ -64,6 +64,8 @@
       readonly definition: CategoryDefinitionView;
     } | undefined;
     delivery?: Snippet | undefined;
+    /** What the question tests, on a crop of the map: above the cost and the send button. */
+    preview?: Snippet | undefined;
     /** The send button, when the step is not "Ask" (the first phase of a thermometer starts it). */
     sendLabel?: TextContent | undefined;
     onDistanceChange?: ((value: number) => void) | undefined;
@@ -87,6 +89,7 @@
     location,
     uses,
     delivery,
+    preview,
     sendLabel,
     onDistanceChange,
     onPlacePin,
@@ -173,6 +176,10 @@
         <CategoryDefinitionCard definition={uses.definition} variant="compact" />
       </Disclosure>
     </div>
+  {/if}
+
+  {#if preview !== undefined}
+    {@render preview()}
   {/if}
 
   <div class="cost">

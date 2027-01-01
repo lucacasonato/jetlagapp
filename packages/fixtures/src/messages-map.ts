@@ -31,6 +31,7 @@ export const mapMessages = {
     measuring: ref("fixture.map.question.measuring"),
     tentacle: ref("fixture.map.question.tentacle", { radius: { metres: 700 } }),
     divisionMatch: ref("fixture.map.question.divisionMatch"),
+    kept: ref("fixture.map.question.kept"),
   },
   annotation: {
     open: ref("fixture.map.annotation.open"),
@@ -41,6 +42,14 @@ export const mapMessages = {
     tapNone: ref("fixture.map.tapNone"),
   },
 } as const;
+
+/** What a yes and a no to a radar of `metres` would keep. */
+export const askPreview = (metres: number): FixtureRef =>
+  ref("fixture.map.question.askPreview", { radius: { metres } });
+
+/** Where and when the seekers asked. */
+export const askedFrom = (time: Temporal.Instant): FixtureRef =>
+  ref("fixture.map.question.askedFrom", { time });
 
 /** The result of a frame-rate measurement. */
 export const frameRate = (

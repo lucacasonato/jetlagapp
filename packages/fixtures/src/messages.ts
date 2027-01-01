@@ -133,4 +133,11 @@ export {
 // Fixtures for the scoring and results components (DS-12).
 export { resultsMessages } from "./messages-results.ts";
 // Fixtures for the map components (DS-10a).
-export { frameRate, mapMessages, mapScale, tapped } from "./messages-map.ts";
+export {
+  askedFrom,
+  askPreview,
+  frameRate,
+  mapMessages,
+  mapScale,
+  tapped,
+} from "./messages-map.ts";

@@ -55,5 +55,14 @@
   "game.questions.reason.thermometerNotStarted": "Start the thermometer first.",
   "game.questions.reason.thermometerShort": "You have not travelled far enough.",
   "game.questions.reason.movingTransit": "Seekers must be on moving transit for this question.",
-  "game.questions.reason.other": "The rules do not allow that right now."
+  "game.questions.reason.other": "The rules do not allow that right now.",
+  "game.questions.preview.radar": "Yes keeps the area within {$radius :jl:distance} of you. No keeps everything further away.",
+  "game.questions.preview.thermometerStart": "The thermometer starts here. Travel {$distance :jl:distance}, then the line halfway between the two pins splits the map into hotter and colder.",
+  "game.questions.preview.thermometer": "The dashed line is halfway between the two pins. Hotter keeps the side of the end pin, colder the side of the start pin.",
+  "game.questions.preview.matching": "Yes keeps the area nearest to the same place as yours. No keeps the area nearest to any other.",
+  "game.questions.preview.measuring": "Closer keeps the area inside the dashed line. Further keeps everything outside it.",
+  "game.questions.preview.tentacle": "The answer says which of these places within {$radius :jl:distance} the hider is nearest to, or that none is in reach.",
+  "game.questions.preview.askOnly": "The star is where the question is asked from.",
+  "game.questions.preview.result": "The answer keeps the shaded area. The rest of the map is ruled out.",
+  "game.questions.preview.askedFrom": "The seekers asked from the star at {$time :jl:datetime timeStyle=short}."
 }

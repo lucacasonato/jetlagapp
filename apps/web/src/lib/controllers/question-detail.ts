@@ -75,6 +75,12 @@ import {
 import { placeNameOf } from "./questions.ts";
 import { answerText, reasonRef, refOf, seekerView } from "./questions-model.ts";
 import type { MapSource } from "./stations.ts";
+import {
+  awaitScene,
+  type LoadedScene,
+  questionShapeOf,
+  type SceneSource,
+} from "./question-preview.ts";
 
 export type DetailSnapshot =
   | { readonly kind: "loading" }
@@ -91,6 +97,8 @@ export interface DetailOptions {
   /** Whether the redactor's reminder was shown in a run. */
   reminder: RedactReminder;
   questionId: string;
+  /** The game's map, for the question's shape. */
+  scene?: SceneSource | undefined;
 }
 
 /** The sheet shows a send that settles in under this as "sending", not "queued". */
@@ -171,6 +179,10 @@ export class QuestionDetailController {
     distance: number;
   } | undefined;
   readonly #media = new Map<string, MediaInfo>();
+  #scene: LoadedScene | undefined;
+  #stopScene: (() => void) | undefined;
+  #shapeKey = "";
+  #shapeValue: QuestionDetailView["map"];
   #stopped = false;
 
   constructor(options: DetailOptions) {
@@ -190,6 +202,10 @@ export class QuestionDetailController {
   start(): void {
     this.#unwatchGame = this.#o.game.onChange(() => this.#recompute());
     this.#unwatchPhotos = this.#o.photos.onChange(() => this.#recompute());
+    this.#stopScene = awaitScene(this.#o.scene, (scene) => {
+      this.#scene = scene;
+      this.#recompute();
+    });
     this.#recompute();
     const wait = () => {
       const game = this.#o.game.snapshot();
@@ -208,6 +224,7 @@ export class QuestionDetailController {
     this.#stopped = true;
     this.#unwatchGame?.();
     this.#unwatchPhotos?.();
+    this.#stopScene?.();
     this.#stopLocation?.();
     clearInterval(this.#locationTimer);
     clearTimeout(this.#mediaTimer);
@@ -836,9 +853,51 @@ export class QuestionDetailController {
         ? { at: record.answer.receivedAt, late: record.answer.late }
         : undefined,
       replacementId: base.replacementId,
+      map: this.#shape(record, facts.settings.units),
     };
     this.#watchMedia(record);
     this.#set({ kind: "ready", view });
+  }
+
+  /**
+   * The question on the map, from its public record: where it was asked,
+   * the radius or the pins, and the answer once it was sent.
+   */
+  #shape(
+    record: QuestionRecord,
+    units: GameReady["facts"]["settings"]["units"],
+  ): QuestionDetailView["map"] {
+    const scene = this.#scene;
+    if (scene === undefined) return undefined;
+    const answer = record.answer?.answer;
+    const key = [
+      record.id,
+      JSON.stringify(answer ?? null),
+      this.#pack === undefined ? "" : "map",
+    ].join("|");
+    if (key === this.#shapeKey) return this.#shapeValue;
+    this.#shapeKey = key;
+    const pins = record.thermometer;
+    const shape = questionShapeOf({
+      id: record.id,
+      catalogId: record.catalogId,
+      anchor: pins?.endFix ?? record.askLocation,
+      start: pins?.startFix,
+      customRadius: record.customRadius,
+      answer,
+    }, {
+      border: scene.border,
+      index: this.#pack?.geoMap.prepared.index,
+      units,
+    });
+    this.#shapeValue = shape === undefined ? undefined : {
+      scene: scene.scene,
+      basemap: scene.basemap,
+      askedAt: record.askedAt,
+      description: shape.description,
+      overlay: { ...shape.overlay, askedAt: record.askedAt },
+    };
+    return this.#shapeValue;
   }
 
   #followLocation(needed: boolean): void {

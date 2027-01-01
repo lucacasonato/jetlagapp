@@ -40,6 +40,7 @@
     reminder: runtime.reminder,
     questionId,
     location: deviceLocation(app),
+    scene: runtime.map,
   });
 
   let snapshot = $state.raw<DetailSnapshot>(controller.snapshot());
