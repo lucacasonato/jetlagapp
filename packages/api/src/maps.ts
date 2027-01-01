@@ -448,12 +448,21 @@ export const mapRoutes = {
   delete: route({
     method: "DELETE",
     path: "/v1/maps/{mapId}",
-    summary: "Delete a map. Versions that rooms use stay readable",
+    summary:
+      "Delete a map, or archive it when it has a published version. Versions that rooms use stay readable",
     tags,
     policy: authorPolicy,
     input: mapParam,
-    output: z.object({ mapId: zMapId }).strict(),
-    errors: problemErrors("map.not_found", "auth.forbidden"),
+    output: z.object({
+      mapId: zMapId,
+      /** `archived`: it had a published version, which stays for the games that use it. */
+      outcome: z.enum(["deleted", "archived"]),
+    }).strict(),
+    errors: problemErrors(
+      "map.not_found",
+      "auth.forbidden",
+      "map.build_running",
+    ),
   }),
   gallery: route({
     method: "GET",
