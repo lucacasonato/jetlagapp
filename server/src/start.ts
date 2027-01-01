@@ -206,9 +206,12 @@ export function startServer(
     store: options.mapsStore ?? drivers.blob,
     production: config.appEnv === "production",
     // A build's region comes from its border (Geofabrik's index).
-    regions: new RegionFinder(
-      config.geofabrikUrl === undefined ? {} : { url: config.geofabrikUrl },
-    ),
+    regions: new RegionFinder({
+      ...(config.geofabrikUrl === undefined
+        ? {}
+        : { url: config.geofabrikUrl }),
+      onRefused: (refusal) => logger.warn("map.geofabrik.refused", refusal),
+    }),
     extractCapBytes: config.mapExtractCapBytes,
     // The border step's place search: Nominatim, from here, never the client.
     ...(config.placeSearchUrl !== undefined && {

@@ -57,6 +57,7 @@ export const LOG_EVENTS = {
   "map.build.stream_error": ["buildId", "errorName", "attempt"],
   "map.build.start_failed": ["mapId", "errorName"],
   "map.region.index_failed": ["errorName", "errorMessage"],
+  "map.geofabrik.refused": ["host", "status", "errorName", "errorMessage"],
   "map.diff.unavailable": ["mapId", "errorName"],
   "map.published": ["mapId", "versionId", "warnings"],
   "map.imported": ["mapId", "versionId", "outcome", "dryRun", "uploaded"],

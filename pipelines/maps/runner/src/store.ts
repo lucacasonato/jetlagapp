@@ -243,9 +243,11 @@ export class S3Store implements ObjectStore {
       await response.body?.cancel();
       throw new StoreError(`GET ${key}`, response.status);
     }
-    // Large objects come in a few ranges at once (`writeBody`).
+    // Our own bucket: large objects come in a few ranges at once
+    // (`writeBody`).
     await writeBody(response, path, {
       request: (headers) => this.#send("GET", url, { headers }),
+      parallel: true,
       maxBytes: Number.MAX_SAFE_INTEGER,
       fail: (status) => new StoreError(`GET ${key}`, status),
       tooLarge: () => new StoreError(`GET ${key}`, 0),
