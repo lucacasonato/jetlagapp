@@ -117,10 +117,22 @@ Deno.test("builds the layer files and the DEM, in dependency order", async () =>
     );
     assertEquals(deps.tools.calls.filter((c) => c === "osmExport").length, 3);
 
-    // The setup script comes first, then each layer's script, count and export.
-    const [setup, coast] = deps.tools.scripts;
+    // The setup script comes first, then the coastline's stages (the water
+    // and the three width tests in their own databases), then each layer's
+    // script, count and export.
+    const [setup, prepare, ...rest] = deps.tools.scripts;
     assert(setup!.includes("CREATE OR REPLACE TABLE region"));
-    assert(coast!.includes("coastline_out"));
+    assert(prepare!.includes("CREATE OR REPLACE TABLE water_coarse"));
+    const stages = rest.slice(0, 4);
+    assertEquals(
+      stages.filter((s) => s.includes("TABLE water_all AS")).length,
+      1,
+    );
+    assertEquals(
+      stages.filter((s) => s.includes("TABLE opened_parts AS")).length,
+      3,
+    );
+    assert(rest[4]!.includes("coastline_out"));
     assert(deps.tools.scripts.some((s) => s.includes("FROM streets_out")));
     // The database and the land file are not left behind in the artifacts list.
     assert(!result.artifacts.some((a) => a.path.endsWith(".duckdb")));

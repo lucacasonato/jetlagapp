@@ -24,7 +24,7 @@ import type {
   OrphanedDecision,
 } from "@jetlag/maps-protocol";
 import { BuildFailure } from "../errors.ts";
-import type { RunnerConfig } from "../config.ts";
+import { PIPELINE_VERSION, type RunnerConfig } from "../config.ts";
 import type { ObjectStore } from "../store.ts";
 import type { Tools } from "../tools.ts";
 import {
@@ -42,6 +42,33 @@ import { checkLayerFile, readFgbHeaderOf } from "./fgb.ts";
 import { aeqdProj, clipRegionOf, expandBbox } from "./geometry.ts";
 import { fetchLandZip, landCutKey } from "./land.ts";
 import * as sql from "./sql.ts";
+
+/** The tool that runs the coastline's stages, as pinned in the Dockerfile. */
+const COAST_TOOL = "duckdb=2.0.1";
+
+/**
+ * Cache key of the coastline's stages (the water and the width tests) of a
+ * border box. They depend on the frame's OSM water and land, the width, and
+ * the rules of this pipeline version.
+ */
+export function coastCacheKey(
+  sourceId: string,
+  extractDate: string,
+  bbox: BBoxDeg,
+  widthM: number,
+): string {
+  const id = createHash("sha256")
+    .update(JSON.stringify({
+      sourceId,
+      land: extractDate.slice(0, 7),
+      bbox,
+      widthM,
+      pipeline: PIPELINE_VERSION,
+      tool: COAST_TOOL,
+    }))
+    .digest("hex").slice(0, 32);
+  return `sources/coast/${id}`;
+}
 
 /** What the manifest needs to know about a file of this step. */
 export type ArtifactRole =
@@ -151,6 +178,11 @@ export interface PhysicalContext {
   parallel?: boolean;
   /** `YYYY-MM-DD` of that extract. */
   extractDate: string;
+  /**
+   * Names the OSM extract the frame was cut from, for the cache of the
+   * coastline's stages. Missing: they are not cached.
+   */
+  sourceId?: string;
   work: string;
   store: ObjectStore;
   tools: Tools;
@@ -234,7 +266,8 @@ interface LayerEntry {
   columns: readonly string[];
   geometry: "MULTILINESTRING" | "MULTIPOLYGON";
   geometryType: "MultiLineString" | "MultiPolygon";
-  script: (p: sql.SqlParams) => string;
+  /** The coastline's script also reads the databases of its stages. */
+  script: (p: sql.SqlParams, stages: sql.CoastStages) => string;
   empty: string;
 }
 
@@ -442,6 +475,69 @@ export async function buildPhysicalLayers(
     bordersFile,
     streetsFile,
   }));
+  // The coastline's stages: the water and the three width tests are
+  // independent, each in a database of its own, so they can run at once.
+  // They read only the frame's OSM water and land, so a rebuild of the same
+  // border takes them from the bucket.
+  const stages: sql.CoastStages = {
+    water: `${dir}/coast-water.duckdb`,
+    zones: {
+      "": `${dir}/coast-zone.duckdb`,
+      _lo: `${dir}/coast-zone_lo.duckdb`,
+      _hi: `${dir}/coast-zone_hi.duckdb`,
+    },
+  };
+  const stageFiles: [string, string][] = [
+    ["water", stages.water],
+    ...Object.entries(stages.zones).map(([suffix, path]): [string, string] => [
+      `zone${suffix}`,
+      path,
+    ]),
+  ];
+  const coastKey = ctx.sourceId === undefined
+    ? undefined
+    : coastCacheKey(ctx.sourceId, ctx.extractDate, bbox, params.widthM);
+  const fromCache = coastKey !== undefined &&
+    await ctx.store.head(`${coastKey}.json`) !== null &&
+    (await Promise.all(
+      stageFiles.map(([name, path]) =>
+        ctx.store.downloadTo(`${coastKey}/${name}.duckdb`, path)
+      ),
+    )).every(Boolean);
+  if (!fromCache) {
+    await run(sql.coastPrepareSql(params));
+    const stageRuns = [
+      () =>
+        tools.duckdb({
+          database: stages.water,
+          script: sql.coastWaterSql(params, database),
+        }),
+      ...sql.coastZones(params).map((zone) => () =>
+        tools.duckdb({
+          database: stages.zones[zone.suffix],
+          script: sql.coastZoneSql(params, database, zone),
+        })
+      ),
+    ];
+    // At the same time only with the memory for it: each takes up to 2.5 GB.
+    if (ctx.parallel) await Promise.all(stageRuns.map((f) => f()));
+    else for (const f of stageRuns) await f();
+    if (coastKey !== undefined) {
+      for (const [name, path] of stageFiles) {
+        await ctx.store.putFile(
+          `${coastKey}/${name}.duckdb`,
+          path,
+          "application/octet-stream",
+        );
+      }
+      // Last: it marks the stages complete.
+      await ctx.store.putBytes(
+        `${coastKey}.json`,
+        new TextEncoder().encode("{}"),
+        "application/json",
+      );
+    }
+  }
   const artifacts: PhysicalArtifact[] = [];
   const absent: { id: string; reason: string }[] = [];
   const featureCounts: PhysicalResult["featureCounts"] = {};
@@ -464,7 +560,7 @@ export async function buildPhysicalLayers(
   }
   entries.splice(after + 1, 0, ...borderEntries);
   for (const entry of entries) {
-    await run(entry.script(params));
+    await run(entry.script(params, stages));
     const n = await count(entry.table);
     progress(`layers.${EXPORT_NAME[entry.id]}`, n);
     featureCounts[entry.category] = n;
@@ -514,7 +610,9 @@ export async function buildPhysicalLayers(
   const orphans = attachDecisions(review, inputs.curation?.decisions ?? []);
   progress("layers.review.coastline", review.coastline.length);
   progress("layers.review.body_of_water", review.bodyOfWater.length);
-  await Deno.remove(database).catch(() => {});
+  for (const db of [database, stages.water, ...Object.values(stages.zones)]) {
+    await Deno.remove(db).catch(() => {});
+  }
 
   // 4. The DEM, started at the beginning when in parallel.
   const { dem, demPath, described } = await (demTask ?? buildDemFile());

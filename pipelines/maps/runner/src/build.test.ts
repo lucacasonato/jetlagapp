@@ -303,6 +303,7 @@ Deno.test("a rebuild with the same border reuses the cut and not the region", as
   try {
     const first = await runBuild(await testRequest(), deps, () => {});
     const calls = deps.tools.calls.length;
+    const scripts = deps.tools.scripts.length;
     const downloads: string[] = [];
     const store = deps.store;
     const downloadTo = store.downloadTo.bind(store);
@@ -320,6 +321,11 @@ Deno.test("a rebuild with the same border reuses the cut and not the region", as
     // Same region file, same timestamp: only the basemap changed the snapshot.
     const later = deps.tools.calls.slice(calls);
     assert(!later.includes("replicationTimestamp"));
+    // The coastline's stages (the water and the width tests) come from the bucket.
+    const laterScripts = deps.tools.scripts.slice(scripts);
+    assert(!laterScripts.some((s) => s.includes("water_coarse")));
+    assert(laterScripts.some((s) => s.includes("coastline_out")));
+    assert(downloads.some((k) => k.startsWith("sources/coast/")));
     assertEquals(deps.tools.extracts.length, 2 * 4 - 2);
     assert(!downloads.some((k) => k.startsWith("sources/osm/")));
     assert(downloads.some((k) => k.endsWith("/near.osm.pbf")));

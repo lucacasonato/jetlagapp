@@ -16,11 +16,19 @@ const params: sql.SqlParams = {
   frame: expandBbox(region.bbox, 50_000),
   widthM: COASTLINE_WIDTH_M,
 };
+const STAGES: sql.CoastStages = {
+  water: "/work/coast-water.duckdb",
+  zones: {
+    "": "/work/coast-zone.duckdb",
+    _lo: "/work/coast-zone_lo.duckdb",
+    _hi: "/work/coast-zone_hi.duckdb",
+  },
+};
 const NONE = { coastAccepted: [], coastRejected: [], waterAccepted: [] };
 
 Deno.test("without decisions the coast is cut into pieces straight from the merged shore", () => {
   for (const p of [params, { ...params, verdicts: NONE }]) {
-    const script = sql.coastlineSql(p);
+    const script = sql.coastlineSql(p, STAGES);
     assert(!script.includes("coast_edited"));
     assert(script.includes("FROM coast_merged WHERE ST_Length(g) > 0"));
     assert(!sql.waterSql(p).includes("water_review WHERE id IN"));
@@ -35,7 +43,7 @@ Deno.test("rejected stretches are cut out of the coast, accepted ones are added"
       coastAccepted: ["rb1"],
       coastRejected: ["ra1", "ra2"],
     },
-  });
+  }, STAGES);
   assert(script.includes("CREATE OR REPLACE TABLE coast_edited AS"));
   // The cut is the rejected stretches the rules include, with a margin.
   assert(script.includes("ST_Buffer(g, 2.0, 16)"));
@@ -57,20 +65,20 @@ Deno.test("rejected stretches are cut out of the coast, accepted ones are added"
   const accept = sql.coastlineSql({
     ...params,
     verdicts: { ...NONE, coastAccepted: ["rb1"] },
-  });
+  }, STAGES);
   assert(!accept.includes("ST_Difference(m.g, c.g)"));
   assert(accept.includes("SELECT g FROM coast_merged\nUNION ALL"));
   const reject = sql.coastlineSql({
     ...params,
     verdicts: { ...NONE, coastRejected: ["ra1"] },
-  });
+  }, STAGES);
   assert(!reject.includes("UNION ALL\nSELECT g FROM coast_review_m"));
   // An id is data, not SQL.
   assert(
     sql.coastlineSql({
       ...params,
       verdicts: { ...NONE, coastRejected: ["r'; DROP TABLE x;--"] },
-    }).includes("'r''; DROP TABLE x;--'"),
+    }, STAGES).includes("'r''; DROP TABLE x;--'"),
   );
 });
 

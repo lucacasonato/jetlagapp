@@ -830,6 +830,7 @@ export async function runBuild(
             near,
             parallel: deps.parallelLayers ?? false,
             extractDate: extract.date,
+            sourceId: cutKey,
             work,
             store,
             tools,
