@@ -11,3 +11,5 @@ coverage/
 storybook-static/
 .claude/
 __pycache__/
+# Firebase client config for FCM push: a CI secret, never committed.
+apps/android/app/google-services.json
