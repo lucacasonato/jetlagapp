@@ -8,6 +8,7 @@ type Listener = (payload: never) => void;
 /** A fake shell: records calls and lets a test fire events. */
 function fakeShell() {
   const calls: string[] = [];
+  const resets: NavStackEntry[][] = [];
   const listeners = new Map<string, Listener>();
   const describe = (e: NavStackEntry) => e.route;
   const navstack = {
@@ -24,19 +25,24 @@ function fakeShell() {
       e: NavStackEntry,
     ) => (calls.push(`replace ${describe(e)}`), Promise.resolve()),
     reset: (es: NavStackEntry[]) => (
-      calls.push(`reset ${es.map(describe).join(" ")}`), Promise.resolve()
+      calls.push(`reset ${es.map(describe).join(" ")}`),
+        resets.push(es),
+        Promise.resolve()
     ),
     capture: (i: number) => (calls.push(`capture ${i}`), Promise.resolve()),
     freeze: () => (calls.push("freeze"), Promise.resolve()),
     thaw: () => void calls.push("thaw"),
     pop: (n: number) => (calls.push(`pop ${n}`), Promise.resolve()),
-    update: (e: NavStackEntry) => void calls.push(`update ${e.title}`),
+    update: (e: NavStackEntry) =>
+      void calls.push(
+        `update ${e.route} ${e.title} ${e.barHidden ? "hidden" : "bar"}`,
+      ),
     setBackGuarded: (g: boolean) => void calls.push(`guarded ${g}`),
   };
   const bridge = { navstack } as unknown as JetlagBridge;
   const fire = (event: string, payload: unknown) =>
     (listeners.get(event) as ((p: unknown) => void) | undefined)?.(payload);
-  return { calls, bridge, fire };
+  return { calls, resets, bridge, fire };
 }
 
 function setup() {
@@ -61,15 +67,21 @@ function setup() {
       return () => {};
     },
   });
+  // A screen says what its bar shows for the route it draws: by default the
+  // route of the last target made, the one a test is moving to.
+  let drawn = "/";
   const meta = (title: string, extra: Partial<ScreenMeta> = {}) =>
     stack.setScreen(
-      { title, barHidden: false, trailing: [], ...extra },
+      { route: drawn, title, barHidden: false, trailing: [], ...extra },
       (ref) => ref.key,
     );
-  const target = (path: string, routeId: string) => ({
-    url: new URL(path, "https://app.test"),
-    route: { id: routeId },
-  });
+  const target = (path: string, routeId: string) => {
+    drawn = path;
+    return {
+      url: new URL(path, "https://app.test"),
+      route: { id: routeId },
+    };
+  };
   return {
     shell,
     stack,
@@ -133,7 +145,7 @@ describe("NativeStack", () => {
     expect(t.shell.calls).toEqual([
       "reset /rules /rules/hiding",
       "freeze",
-      "update ",
+      "update /rules  hidden",
       "capture 0",
       "reset /rules /rules/hiding",
       "thaw",
@@ -179,6 +191,59 @@ describe("NativeStack", () => {
     t.setIndex(2);
     await t.stack.afterNavigate({ type: "goto", from: map, to: feed });
     expect(t.shell.calls).toEqual(["cover", "reset /games/g1/feed"]);
+  });
+
+  // The game shell draws a spinner until the game has loaded: no screen says
+  // what its bar shows yet, and the lobby before it must not answer for it. A
+  // bar left over from the lobby puts the native bar (and its height, in the
+  // web view's top inset) over the role banner, which pads for the inset again.
+  test("a root screen that is not drawn yet has no bar, not the lobby's", async () => {
+    const t = setup();
+    const lobby = t.target("/rooms/r1", "/(app)/rooms/[roomId]");
+    const game = t.target("/games/r1", "/games/[gameId]");
+    t.meta("Weekend game", { route: "/rooms/r1" });
+    t.stack.beforeNavigate({ type: "goto", from: lobby, to: game });
+    t.setIndex(2);
+    await t.stack.afterNavigate({ type: "goto", from: lobby, to: game });
+    expect(t.shell.resets.at(-1)).toMatchObject([
+      { route: "/games/r1", barHidden: true },
+    ]);
+  });
+
+  test("the game's map then draws itself over the placeholder", async () => {
+    const t = setup();
+    const lobby = t.target("/rooms/r1", "/(app)/rooms/[roomId]");
+    const game = t.target("/games/r1", "/games/[gameId]");
+    t.meta("Weekend game", { route: "/rooms/r1" });
+    t.stack.beforeNavigate({ type: "goto", from: lobby, to: game });
+    t.setIndex(2);
+    await t.stack.afterNavigate({ type: "goto", from: lobby, to: game });
+    t.shell.calls.length = 0;
+    t.meta("Map", { route: "/games/r1", barHidden: true });
+    expect(t.shell.calls).toEqual(["update /games/r1 Map hidden"]);
+  });
+
+  test("a screen that mounts before the shell has entered it does not move the one on top", async () => {
+    const t = setup();
+    const lobby = t.target("/rooms/r1", "/(app)/rooms/[roomId]");
+    const game = t.target("/games/r1", "/games/[gameId]");
+    await t.stack.afterNavigate({ type: "enter", from: null, to: lobby });
+    t.meta("Weekend game", { route: "/rooms/r1" });
+    t.shell.calls.length = 0;
+    t.stack.beforeNavigate({ type: "goto", from: lobby, to: game });
+    t.setIndex(2);
+    const entering = t.stack.afterNavigate({
+      type: "goto",
+      from: lobby,
+      to: game,
+    });
+    // The map is drawn while the router waits for the paint.
+    t.meta("Map", { route: "/games/r1", barHidden: true });
+    await entering;
+    expect(t.shell.calls.filter((c) => c.startsWith("update"))).toEqual([]);
+    expect(t.shell.resets.at(-1)).toMatchObject([
+      { route: "/games/r1", title: "Map", barHidden: true },
+    ]);
   });
 
   test("the page's back guard reaches the shell, and its requests the chain", () => {

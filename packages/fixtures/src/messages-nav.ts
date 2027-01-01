@@ -54,6 +54,9 @@ export const navMessages = {
     sendBack: ref("fixture.nav.demoSendBack"),
     dialogTitle: ref("fixture.nav.demoDialogTitle"),
     dialogClose: ref("fixture.nav.demoDialogClose"),
+    startGame: ref("fixture.nav.demoStartGame"),
+    loadingGame: ref("fixture.nav.demoLoadingGame"),
+    mapBody: ref("fixture.nav.demoMapBody"),
   },
 } as const;
 

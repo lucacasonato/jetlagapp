@@ -42,5 +42,8 @@
   "fixture.nav.demoVetoes": "Vetoes: {$count :integer}",
   "fixture.nav.demoDirtyState": "Unsent changes: {$state}",
   "fixture.nav.demoDialogTitle": "A dialog",
-  "fixture.nav.demoDialogClose": "Close"
+  "fixture.nav.demoDialogClose": "Close",
+  "fixture.nav.demoStartGame": "Start the game",
+  "fixture.nav.demoLoadingGame": "Opening the game",
+  "fixture.nav.demoMapBody": "The map fills the screen under the role strip."
 }
