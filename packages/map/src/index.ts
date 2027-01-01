@@ -199,7 +199,7 @@ export {
   type CameraPadding,
   type CameraState,
   type CameraTarget,
-  CONTROLS_CLEAR_PADDING,
+  FIT_MARGIN,
   FIT_PADDING,
   type HitTarget,
   type MapHit,

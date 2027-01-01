@@ -64,17 +64,6 @@ export interface PaddingSides {
   readonly left: number;
 }
 
-/**
- * Fitted bounds clear of the map's control column at the end (with room for
- * a region label at the area's edge) and of the credits at the bottom.
- */
-export const CONTROLS_CLEAR_PADDING: CameraPadding = {
-  top: 24,
-  right: 128,
-  bottom: 48,
-  left: 24,
-};
-
 export type CameraTarget =
   | { readonly bounds: Bbox; readonly padding?: CameraPadding | undefined }
   | {
@@ -155,6 +144,8 @@ export interface MapSurfaceOptions {
   readonly lang: string;
   readonly visible: ReadonlySet<MapLayerId>;
   readonly camera: CameraTarget;
+  /** What overlays cover from the start (`setInsets`). */
+  readonly insets?: PaddingSides | undefined;
   /** Gestures and keyboard. Off for a static view. */
   readonly interactive: boolean;
   /** No animated camera moves. */
@@ -194,6 +185,13 @@ export interface BenchmarkResult {
 
 /** Space kept around the game area when the camera fits it, in pixels. */
 export const FIT_PADDING = 32;
+
+/**
+ * Space kept around the game area when the camera fits it clear of the map's
+ * overlays (`setInsets`): the overlays are already left out, so only a
+ * small, even margin is added, in pixels.
+ */
+export const FIT_MARGIN = 14;
 
 /** Zoom range the controls respect. */
 export const MIN_ZOOM = 2;
@@ -466,6 +464,10 @@ export class MapSurface {
     // Two-finger rotation stays (the compass resets it); nothing tilts.
     map.touchZoomRotate.enableRotation();
     const surface = new MapSurface(map, options);
+    if (options.insets !== undefined) {
+      surface.setInsets(options.insets);
+      if ("bounds" in options.camera) surface.moveTo(options.camera, false);
+    }
     await new Promise<void>((resolve, reject) => {
       map.once("load", () => resolve());
       map.once("error", (event) => reject(event.error));
@@ -1055,6 +1057,28 @@ export class MapSurface {
     };
   }
 
+  /**
+   * The part of the map that overlays cover on each side, in pixels
+   * (MapLibre's padding). A fit frames its bounds in the rest, and a move to
+   * a point centres it there. What is on screen stays where it is.
+   */
+  setInsets(insets: PaddingSides): void {
+    const map = this.#map;
+    const now = map.getPadding();
+    if (
+      now.top === insets.top && now.right === insets.right &&
+      now.bottom === insets.bottom && now.left === insets.left
+    ) {
+      return;
+    }
+    const canvas = map.getCanvas();
+    const x = insets.left +
+      (canvas.clientWidth - insets.left - insets.right) / 2;
+    const y = insets.top +
+      (canvas.clientHeight - insets.top - insets.bottom) / 2;
+    map.jumpTo({ padding: { ...insets }, center: map.unproject([x, y]) });
+  }
+
   /** Moves the camera. A reduced-motion surface jumps. */
   moveTo(target: CameraTarget, animate = true): void {
     const duration = animate && !this.#options.reducedMotion && !softwareGl()
@@ -1085,14 +1109,24 @@ export class MapSurface {
 
   /**
    * Padding that leaves room to fit something: a sheet taller than the map
-   * leaves a strip at the top, never nothing.
+   * leaves a strip at the top, never nothing. The insets (`setInsets`) are
+   * taken off first.
    */
   #fitting(p: PaddingSides): PaddingSides {
     const canvas = this.#map.getCanvas();
+    const { top = 0, bottom = 0, left = 0, right = 0 } = this.#map.getPadding();
     const room = (size: number, a: number, b: number): number =>
       a + b <= size - 64 ? 1 : Math.max(0, (size - 64) / (a + b));
-    const v = room(canvas.clientHeight, p.top, p.bottom);
-    const h = room(canvas.clientWidth, p.left, p.right);
+    const v = room(
+      Math.max(0, canvas.clientHeight - top - bottom),
+      p.top,
+      p.bottom,
+    );
+    const h = room(
+      Math.max(0, canvas.clientWidth - left - right),
+      p.left,
+      p.right,
+    );
     return {
       top: p.top * v,
       bottom: p.bottom * v,
