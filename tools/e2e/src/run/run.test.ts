@@ -1,6 +1,6 @@
 import { assertEquals, assertThrows } from "@std/assert";
 import { DatabaseSync } from "node:sqlite";
-import { parseArgs } from "./cli.ts";
+import { parseArgs, shardArgs } from "./cli.ts";
 import { dumpEventLog } from "./collect.ts";
 import { stackUrls } from "./stack.ts";
 
@@ -67,4 +67,17 @@ Deno.test("dumpEventLog reads game_events in order", async () => {
   } finally {
     await Deno.remove(file);
   }
+});
+
+Deno.test("shardArgs turns --shard into the files of that shard", () => {
+  assertEquals(shardArgs("web", ["--project=webkit"]), ["--project=webkit"]);
+  const all = [1, 2, 3].flatMap((i) =>
+    shardArgs("web", ["--project=webkit", `--shard=${i}/3`]).slice(1)
+  );
+  assertEquals(new Set(all).size, all.length);
+  assertEquals(
+    all.every((f) => /^\/web\/[\w-]+\\\.spec\\\.ts\$$/.test(f)),
+    true,
+  );
+  assertThrows(() => shardArgs("mixed", ["--shard=1/3"]), Error, "web suite");
 });
