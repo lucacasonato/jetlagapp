@@ -75,6 +75,15 @@ the version code.
 | `ANDROID_UPLOAD_KEY_ALIAS` | `upload`, or whatever alias was used |
 | `ANDROID_UPLOAD_KEY_PASSWORD` | key password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | the whole service account JSON key |
+| `ANDROID_GOOGLE_SERVICES_JSON` | the whole `google-services.json`, needed for FCM push (below) |
+
+`google-services.json` comes from the Firebase console: project settings, the
+Android app `dev.lcas.jetlagapp`, "Download google-services.json". The release
+job writes it to `apps/android/app/google-services.json` (mode 600) before the
+build. The file is ignored by Git and must never be committed, because the repo
+is public. If the secret is empty (forks, local builds), the file is not
+written, the google-services plugin is skipped with a warning and push does not
+work.
 
 ## Notifications and exact alarms
 
