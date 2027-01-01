@@ -92,6 +92,15 @@
     return fullScreen.onActiveChange((active) => (covered = active));
   });
 
+  // A modal layer (a sheet, a dialog) covers the bottom bar only.
+  // svelte-ignore state_referenced_locally
+  let barCovered = $state(fullScreen?.bottomBarHidden ?? false);
+  $effect(() => {
+    if (fullScreen === undefined) return;
+    barCovered = fullScreen.bottomBarHidden;
+    return fullScreen.onBottomBarChange((hidden) => (barCovered = hidden));
+  });
+
   let root = $state<HTMLElement>();
   let measured = $state<WindowClass>("compact");
 
@@ -132,6 +141,7 @@
   data-floating-bar={floating || undefined}
   style:--wp-bar-overlap={overlap}
   data-covered={covered || undefined}
+  data-bar-covered={barCovered || undefined}
   data-strip-folded={stripFolded || undefined}
 >
   {#if sideNav}
@@ -192,7 +202,8 @@
 
   /* Hidden, not removed: out of the picture and the accessibility tree. */
   .shell[data-covered] :global(nav.side),
-  .shell[data-covered] :global(nav.bar) {
+  .shell[data-covered] :global(nav.bar),
+  .shell[data-bar-covered] :global(nav.bar) {
     visibility: hidden;
   }
 

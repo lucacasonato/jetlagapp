@@ -509,7 +509,7 @@
     position: absolute;
     inset-inline: 0;
     inset-block-start: var(--sheet-top);
-    inset-block-end: var(--wp-inset-bottom, 0px);
+    inset-block-end: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
     visibility: hidden;
     pointer-events: none;
   }
@@ -535,7 +535,7 @@
        to the bar's room, else it is unset): the surface runs on behind it to
        the bottom edge, and the detent's height is measured above it. Without
        a detent height the sum is invalid and the panel sizes to its content. */
-    block-size: calc(var(--wp-sheet-height) + var(--wp-inset-bottom, 0px));
+    block-size: calc(var(--wp-sheet-height) + var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)));
     max-block-size: calc(100% - var(--sheet-top));
     overflow: hidden;
     border-start-start-radius: var(--wp-radius-xl);
@@ -767,7 +767,7 @@
   }
 
   .room {
-    block-size: var(--wp-inset-bottom, 0px);
+    block-size: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
   }
 
   @keyframes scrim-in {
