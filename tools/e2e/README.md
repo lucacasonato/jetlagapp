@@ -18,6 +18,16 @@ arguments to `playwright test`, for example
 Each run starts `tools/dev-stack` with `CLOCK=sim` and its own data directory
 (`.local/e2e/<suite>/`), runs the suite and stops the stack.
 
+- **Shards.** CI runs the web suite as `-- --project=<browser> --shard=i/3`.
+  That flag is not Playwright's (which splits by test count, and counts a
+  skipped `-shots` test like a slow one): `src/shards.ts` deals the spec files
+  out by the seconds in `shard-timings.json`, longest first onto the lightest
+  shard, and a spec that is not in the file counts as a median one. Every run
+  prints the time of each spec file and writes `spec-timings.json` to the
+  artifacts folder; after adding or slowing specs, run
+  `pnpm e2e:web -- --project=webkit` unsharded and `deno task e2e:timings` to
+  rewrite the file. Keep each shard under 6 minutes; add a shard only when
+  balancing can't.
 - **Ports.** The web suite uses its own port set (`JETLAG_PORT_OFFSET=10000`,
   api on 18443, Mailpit on 18025) and compose project, so it runs next to
   `pnpm dev:stack`. The native shells are built for the default ports, so the
