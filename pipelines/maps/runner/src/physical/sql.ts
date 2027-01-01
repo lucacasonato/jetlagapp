@@ -14,6 +14,7 @@ import {
   COAST_REVIEW_MIN_M,
   COAST_REVIEW_SHARE,
   COAST_SEGMENT_M,
+  COAST_TEST_SIMPLIFY_M,
   COORD_STEP_DEG,
   GREAT_LAKE_WIKIDATA,
   NON_STREET_HIGHWAYS,
@@ -23,6 +24,7 @@ import {
   STREET_JOIN_M,
   WATER_MIN_NAMED_M2,
   WATER_MIN_UNNAMED_M2,
+  WATER_SIMPLIFY_M,
 } from "./constants.ts";
 import type { AreaVerdicts } from "./decisions.ts";
 import {
@@ -177,57 +179,136 @@ ${
   }`;
 }
 
-/**
- * Coastline (02 §2.3). Water is the sea (the frame minus the land polygons)
- * plus the OSM water polygons. The water is opened (eroded and dilated by half
- * the width), so only places where a disc of the full width fits remain. The
- * opened parts that reach the frame edge (the open sea) or a Great Lake are
- * the coastal core, and the shore within `COAST_CORNER_SHARE` of the radius of
- * that core is the coast. A lagoon behind a mouth narrower than the width is
- * its own part, reaches neither, and so is not coast.
- * Tables: `water_all`, `coastal_water`, `coastline_out`.
- */
-export function coastlineSql(p: SqlParams): string {
-  const r = p.widthM / 2;
-  const q = BUFFER_QUAD_SEGMENTS;
-  // The zones for the review band use the corner buffer of the main width, so
-  // that the zone of a wider channel always lies inside the zone of a narrower one.
-  const zone = (suffix: string, open: number) => `
-CREATE OR REPLACE TABLE opened_parts${suffix} AS
-SELECT unnest(ST_Dump(ST_Buffer(ST_Buffer(g, ${-open}, ${q}), ${open}, ${q}))).geom AS g
-FROM water_simple;
+/** A zone of the width test: the main width, or the review band's edges. */
+export interface CoastZone {
+  /** Table suffix: `""`, `"_lo"` or `"_hi"`. */
+  suffix: "" | "_lo" | "_hi";
+  /** Opening radius, metres. */
+  open: number;
+}
 
-CREATE OR REPLACE TABLE coastal_zone${suffix} AS
-SELECT ST_Buffer(COALESCE(ST_Union_Agg(p.g), ${EMPTY_POLYGON}), ${
-    r * COAST_CORNER_SHARE
-  }, ${q}) AS g
-FROM opened_parts${suffix} p, region r, great_lakes gl
-WHERE ST_Intersects(p.g, ST_Buffer(ST_Boundary(r.frame), ${open + 1}))
-   OR ST_Intersects(p.g, gl.g);
-`;
-  const edited = (p.verdicts?.coastAccepted.length ?? 0) > 0 ||
-    (p.verdicts?.coastRejected.length ?? 0) > 0;
-  const lo = r * (1 - COAST_REVIEW_SHARE);
-  const hi = r * (1 + COAST_REVIEW_SHARE);
-  // The shore inside `zone` and the border, as lines.
-  const shore = (zoneSql: string, from: string) =>
-    `SELECT ST_Intersection(ST_Intersection(ST_Boundary(w.g), ST_Buffer(r.frame, -1.0)), ST_Intersection(${zoneSql}, k.g)) AS g
-FROM water_all w, region r, clip k, ${from}`;
+/** The three width tests (02 §2.3 step 5): the width, and 80% and 120% of it. */
+export function coastZones(p: SqlParams): CoastZone[] {
+  const r = p.widthM / 2;
+  return [
+    { suffix: "", open: r },
+    { suffix: "_lo", open: r * (1 - COAST_REVIEW_SHARE) },
+    { suffix: "_hi", open: r * (1 + COAST_REVIEW_SHARE) },
+  ];
+}
+
+/**
+ * The databases the coastline's stages write: the water, and one per width
+ * test. They run at the same time, each in its own database, reading the
+ * layers' database read-only.
+ */
+export interface CoastStages {
+  water: string;
+  zones: Record<CoastZone["suffix"], string>;
+}
+
+/**
+ * Coastline, first stage (02 §2.3). The OSM water is unioned and each part of
+ * the union is simplified by `WATER_SIMPLIFY_M`; a coarser copy of all water
+ * (`COAST_TEST_SIMPLIFY_M`) is what the width test reads.
+ * Tables: `osm_water_union`, `great_lakes`, `water_coarse`.
+ */
+export function coastPrepareSql(p: SqlParams): string {
+  // Simplified without regard to topology, then repaired: the width test only
+  // asks where a disc of hundreds of metres fits.
+  const coarse = (g: string) =>
+    `ST_MakeValid(ST_Simplify(${g}, ${COAST_TEST_SIMPLIFY_M}.0))`;
   return `${preamble(p)}
-CREATE OR REPLACE TABLE water_all AS
-SELECT ST_Union(
-  ST_Difference(r.frame, l.g),
-  COALESCE((SELECT ST_Union_Agg(ST_Intersection(g, r.frame)) FROM osm_water), ${EMPTY_POLYGON})
-) AS g FROM region r, land l;
+CREATE OR REPLACE TABLE osm_water_union AS
+SELECT unnest(ST_Dump(COALESCE(ST_Union_Agg(ST_Intersection(w.g, r.frame)), ${EMPTY_POLYGON}))).geom AS g
+FROM osm_water w, region r;
 
 CREATE OR REPLACE TABLE great_lakes AS
 SELECT COALESCE(ST_Union_Agg(g), ${EMPTY_POLYGON}) AS g FROM osm_water
 WHERE wikidata IN (${list(GREAT_LAKE_WIKIDATA)});
 
--- The three openings start from the same simplified water: simplified once.
-CREATE OR REPLACE TABLE water_simple AS
-SELECT ST_SimplifyPreserveTopology(g, ${SIMPLIFY_M}.0) AS g FROM water_all;
-${zone("", r)}${zone("_lo", lo)}${zone("_hi", hi)}
+CREATE OR REPLACE TABLE water_coarse AS
+SELECT ST_Union(
+  ${coarse("ST_Difference(r.frame, l.g)")},
+  COALESCE((SELECT ST_Union_Agg(${
+    coarse("g")
+  }) FROM osm_water_union), ${EMPTY_POLYGON})
+) AS g FROM region r, land l;
+`;
+}
+
+const attach = (database: string, as: string) =>
+  `ATTACH ${sqlString(database)} AS ${as} (READ_ONLY);\n`;
+
+/**
+ * Coastline, water stage: the sea (the frame minus the land polygons) plus
+ * the simplified OSM water, in its own database. Table: `water_all`.
+ */
+export function coastWaterSql(p: SqlParams, layers: string): string {
+  return `${preamble(p)}${attach(layers, "layers")}
+CREATE OR REPLACE TABLE water_all AS
+SELECT ST_Union(
+  ST_Difference(r.frame, l.g),
+  COALESCE((SELECT ST_Union_Agg(ST_SimplifyPreserveTopology(g, ${WATER_SIMPLIFY_M}.0)) FROM layers.osm_water_union), ${EMPTY_POLYGON})
+) AS g FROM layers.region r, layers.land l;
+`;
+}
+
+/**
+ * Coastline, one width test, in its own database. The coarse water is opened
+ * (eroded and dilated by `open`), so only places where a disc of twice that
+ * fits remain. The opened parts that reach the frame edge (the open sea) or a
+ * Great Lake are the coastal core, and the shore within `COAST_CORNER_SHARE`
+ * of the main radius of that core is the coast. A lagoon behind a mouth
+ * narrower than the width is its own part, reaches neither, and so is not
+ * coast. The zones for the review band use the corner buffer of the main
+ * width, so that the zone of a wider channel always lies inside the zone of a
+ * narrower one. Table: `coastal_zone{suffix}`.
+ */
+export function coastZoneSql(
+  p: SqlParams,
+  layers: string,
+  zone: CoastZone,
+): string {
+  const q = BUFFER_QUAD_SEGMENTS;
+  const { suffix, open } = zone;
+  return `${preamble(p)}${attach(layers, "layers")}
+CREATE OR REPLACE TABLE opened_parts AS
+SELECT unnest(ST_Dump(ST_Buffer(ST_Buffer(g, ${-open}, ${q}), ${open}, ${q}))).geom AS g
+FROM layers.water_coarse;
+
+CREATE OR REPLACE TABLE coastal_zone${suffix} AS
+SELECT ST_Buffer(COALESCE(ST_Union_Agg(p.g), ${EMPTY_POLYGON}), ${
+    (p.widthM / 2) * COAST_CORNER_SHARE
+  }, ${q}) AS g
+FROM opened_parts p, layers.region r, layers.great_lakes gl
+WHERE ST_Intersects(p.g, ST_Buffer(ST_Boundary(r.frame), ${open + 1}))
+   OR ST_Intersects(p.g, gl.g);
+`;
+}
+
+/**
+ * Coastline, last stage, in the layers' database (02 §2.3): the shore of the
+ * water inside the coastal zone is the coast. Tables: `water_all`,
+ * `coastal_water`, `coastline_out`.
+ */
+export function coastlineSql(p: SqlParams, stages: CoastStages): string {
+  const edited = (p.verdicts?.coastAccepted.length ?? 0) > 0 ||
+    (p.verdicts?.coastRejected.length ?? 0) > 0;
+  // The shore inside `zone` and the border, as lines.
+  const shore = (zoneSql: string, from: string) =>
+    `SELECT ST_Intersection(ST_Intersection(ST_Boundary(w.g), ST_Buffer(r.frame, -1.0)), ST_Intersection(${zoneSql}, k.g)) AS g
+FROM water_all w, region r, clip k, ${from}`;
+  const zones = coastZones(p).map(({ suffix }) =>
+    `${
+      attach(stages.zones[suffix], `zone_db${suffix}`)
+    }CREATE OR REPLACE TABLE coastal_zone${suffix} AS SELECT * FROM zone_db${suffix}.coastal_zone${suffix};
+`
+  ).join("");
+  return `${preamble(p)}${
+    attach(stages.water, "water_db")
+  }CREATE OR REPLACE TABLE water_all AS SELECT * FROM water_db.water_all;
+${zones}
 CREATE OR REPLACE TABLE coastal_water AS
 SELECT ST_Intersection(w.g, z.g) AS g FROM water_all w, coastal_zone z;
 

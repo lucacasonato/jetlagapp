@@ -26,6 +26,19 @@ export const COAST_CORNER_SHARE = 0.5;
 export const COAST_SEGMENT_M = 5_000;
 
 /**
+ * The OSM water is simplified by this much (each part of its union) before
+ * the sea is added: the coast and the sea come from this water. A country of
+ * ditches (the Netherlands) has millions of corners in the coast frame.
+ */
+export const WATER_SIMPLIFY_M = 5;
+
+/**
+ * The width test (the openings) reads a coarser copy of the water. It only
+ * decides which shore is coast; the lines come from the water above.
+ */
+export const COAST_TEST_SIMPLIFY_M = 25;
+
+/**
  * Coast whose narrowest channel is within this share of the width (either
  * way) goes to the review queue (02 §2.3 step 5).
  */

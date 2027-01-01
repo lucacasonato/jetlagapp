@@ -213,6 +213,8 @@ export class FakeTools implements Tools {
   async duckdb(run: DuckdbRun): Promise<string> {
     this.#enter("duckdb");
     this.scripts.push(run.script);
+    // DuckDB creates the database file, as the real tool does.
+    await Deno.writeFile(run.database, new Uint8Array(), { append: true });
     const target = /TO '([^']+\.fgb)'/.exec(run.script);
     if (target) {
       const base = sample(

@@ -22,6 +22,14 @@ const params: sql.SqlParams = {
   frame: expandBbox(region.bbox, 50_000),
   widthM: COASTLINE_WIDTH_M,
 };
+const STAGES: sql.CoastStages = {
+  water: "/work/coast-water.duckdb",
+  zones: {
+    "": "/work/coast-zone.duckdb",
+    _lo: "/work/coast-zone_lo.duckdb",
+    _hi: "/work/coast-zone_hi.duckdb",
+  },
+};
 const INPUTS = {
   landPath: "/work/land.fgb",
   waterFile: "/work/water.ndjson",
@@ -33,7 +41,14 @@ Deno.test("every script loads the extension and uses the map's projection", () =
   for (
     const script of [
       sql.setupSql(params, INPUTS),
-      sql.coastlineSql(params),
+      sql.coastPrepareSql(params),
+      sql.coastWaterSql(params, "/work/layers.duckdb"),
+      sql.coastZoneSql(
+        params,
+        "/work/layers.duckdb",
+        sql.coastZones(params)[0]!,
+      ),
+      sql.coastlineSql(params, STAGES),
       sql.waterSql(params),
       sql.bordersSql(params),
       sql.streetsSql(params),
@@ -48,21 +63,49 @@ Deno.test("every script loads the extension and uses the map's projection", () =
 });
 
 Deno.test("the coastline opens the water by half the width", () => {
-  const script = sql.coastlineSql(params);
-  // 1.6 km: erode by 800 m, then dilate by 800 m.
+  const zone = (p: sql.SqlParams, suffix: "" | "_lo" | "_hi") =>
+    sql.coastZoneSql(
+      p,
+      "/work/layers.duckdb",
+      sql.coastZones(p).find((z) => z.suffix === suffix)!,
+    );
+  const script = zone(params, "");
+  // 1.6 km: erode by 800 m, then dilate by 800 m, the coarse copy of the water.
   assert(script.includes("ST_Buffer(ST_Buffer("));
   assert(script.includes(", -800, 16), 800, 16)"));
+  assert(script.includes("FROM layers.water_coarse"));
   // The shore within half the radius of the opened water still counts.
   assert(script.includes(`${800 * COAST_CORNER_SHARE}`));
   // Open sea is what reaches the edge of the frame, within one radius.
   assert(script.includes("ST_Boundary(r.frame), 801)"));
-  for (const id of GREAT_LAKE_WIKIDATA) assert(script.includes(`'${id}'`));
+  // The review band: 80% and 120% of the width.
+  assert(zone(params, "_lo").includes(", -640, 16), 640, 16)"));
+  assert(zone(params, "_hi").includes(", -960, 16), 960, 16)"));
+  const prepare = sql.coastPrepareSql(params);
+  for (const id of GREAT_LAKE_WIKIDATA) assert(prepare.includes(`'${id}'`));
   // A different width gives a different opening.
   assert(
-    sql.coastlineSql({ ...params, widthM: 1609.344 }).includes(
+    zone({ ...params, widthM: 1609.344 }, "").includes(
       ", -804.672, 16), 804.672, 16)",
     ),
   );
+});
+
+Deno.test("the coast comes from the water simplified by 5 m, the width test from a 25 m copy", () => {
+  const prepare = sql.coastPrepareSql(params);
+  // Each part of the union of the OSM water is simplified, after the union.
+  assert(prepare.includes("ST_Dump(COALESCE(ST_Union_Agg(ST_Intersection("));
+  assert(prepare.includes("ST_Simplify(g, 25.0)"));
+  assert(
+    sql.coastWaterSql(params, "/work/layers.duckdb").includes(
+      "ST_SimplifyPreserveTopology(g, 5.0)) FROM layers.osm_water_union",
+    ),
+  );
+  // The last stage reads what the stages wrote.
+  const script = sql.coastlineSql(params, STAGES);
+  for (const db of [STAGES.water, ...Object.values(STAGES.zones)]) {
+    assert(script.includes(`ATTACH '${db}'`));
+  }
 });
 
 Deno.test("layers are clipped to the border; exclusions only when they do not count", () => {
