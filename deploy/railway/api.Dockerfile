@@ -36,9 +36,11 @@ WORKDIR /src
 COPY . .
 RUN pnpm install --frozen-lockfile --filter "@jetlag/server..." --filter "@jetlag/backup..." --filter "@jetlag/otlp-scrub..."
 # The OTLP scrubbing relay (PLAT-09) must not trace itself, so it is compiled
-# before OTEL_DENO is set.
+# before OTEL_DENO is set. It needs the network beyond loopback: Railway's
+# collector is at a private address (e.g. http://[fd12::10]:4318) that is only
+# known at runtime, and the relay only ever sends to OTLP_SCRUB_UPSTREAM.
 RUN deno compile \
-  --allow-net=127.0.0.1,0.0.0.0 --allow-env \
+  --allow-net --allow-env \
   --output /out/jetlag-otlp-scrub tools/otlp-scrub/src/main.ts
 # `deno compile` bakes in the OTel switch from the build environment. Setting
 # OTEL_DENO only at runtime leaves a compiled binary without any export.
