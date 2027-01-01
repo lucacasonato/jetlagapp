@@ -338,6 +338,35 @@ test("a frame that arrives while the first list is on its way is not wiped by it
   ]);
 });
 
+test("a frame does not move the head: the next list still asks for what came before it", async () => {
+  // Written before the socket subscribed (its frame was missed) and after.
+  const lists = [
+    { items: [], head: 0 },
+    {
+      items: [
+        { id: "ann_a", runId: RUN, shape: pin(7.4, 43.7), rev: 4 },
+        { id: "ann_b", runId: RUN, shape: pin(7.5, 43.8), rev: 5 },
+      ],
+      head: 5,
+    },
+  ];
+  const { controller, feed, calls } = setup({
+    list: () => Promise.resolve(lists.shift()!),
+  });
+  await settled();
+  feed.frame([item("ann_b", pin(7.5, 43.8), 5)]);
+  feed.subscribe();
+  await settled();
+  expect(calls.lists).toEqual([
+    { gameId: GAME, runId: RUN },
+    { gameId: GAME, runId: RUN },
+  ]);
+  expect(ready(controller).annotations.map((a) => a.id).sort()).toEqual([
+    "ann_a",
+    "ann_b",
+  ]);
+});
+
 test("offline: an annotation shows at once as pending, merges when the server answers, and is never retried here", async () => {
   const { controller, game, calls, answer } = setup({
     list: () => Promise.reject(new NetworkError(new Error("offline"))),
