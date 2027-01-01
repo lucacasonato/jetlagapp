@@ -44,6 +44,7 @@
     type BannerState,
     connectedState,
   } from "./controllers/banner.ts";
+  import { onForeground } from "./controllers/shell-notifications.ts";
   import { setAppContext } from "./context.ts";
   import { catalog } from "./messages.ts";
   import PrimerHost from "./PrimerHost.svelte";
@@ -201,6 +202,12 @@
       document.removeEventListener("visibilitychange", resumed);
       grace.stop();
     });
+    // Notifications turned on in the system settings: the server gets the
+    // token when the app comes back to the front.
+    if (app.pushSync !== undefined) {
+      const sync = app.pushSync;
+      stops.push(onForeground({ window, document }, () => void sync.sync()));
+    }
     // Android: the shell sends back requests to the back chain, and leaves the
     // app for what the chain does not take (`connectNativeBack`).
     const stopBack = connectNativeBack(app.bridge);

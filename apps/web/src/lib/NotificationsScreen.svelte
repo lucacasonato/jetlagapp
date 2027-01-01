@@ -14,6 +14,7 @@
     NotificationSettingsModel,
     type SettingsState,
   } from "./controllers/notification-settings.ts";
+  import { onForeground } from "./controllers/shell-notifications.ts";
   import { getProfileLayout } from "./profile-layout.ts";
   import Screen from "./Screen.svelte";
   import { ref } from "./screens.ts";
@@ -36,6 +37,8 @@
         : status === "notAsked"
         ? "notAsked"
         : "granted";
+      // Turned on in the system settings: the server needs the token now.
+      if (permission === "granted") void app.pushSync?.sync();
     } catch {
       // Without an answer there is nothing to warn about.
       permission = "granted";
@@ -56,7 +59,12 @@
     });
     void model.load();
     void readPermission();
-    return stop;
+    // Back from the system settings: what the system says may have changed.
+    const stopForeground = onForeground({ window, document }, () => void readPermission());
+    return () => {
+      stop();
+      stopForeground();
+    };
   });
 </script>
 

@@ -50,6 +50,10 @@
     onShare?: ((url: string) => void) | undefined;
     onResetInvite: () => void;
     onRetryInvite: () => void;
+    /** What the system says about notifications, while they are not on. */
+    notifications?: "notAsked" | "denied" | undefined;
+    /** The notifications row: the primer, or the system settings once it said no. */
+    onNotifications?: (() => void) | undefined;
     onOpenSettings: () => void;
     onOpenRules: (href: string) => void;
     /** A player who is not the host leaves, after a hold or a swipe. */
@@ -73,6 +77,8 @@
     onShare,
     onResetInvite,
     onRetryInvite,
+    notifications,
+    onNotifications,
     onOpenSettings,
     onOpenRules,
     onLeaveRoom,
@@ -130,6 +136,26 @@
           dismissible
           onDismiss={onDismissError}
         />
+      </div>
+    {/if}
+
+    {#if notifications !== undefined && onNotifications !== undefined}
+      <div class="wide first" data-testid="lobby-notifications" data-state={notifications}>
+        {#if notifications === "denied"}
+          <Banner
+            tone="warning"
+            title={{ key: "profile.notifications.permission.deniedTitle" }}
+            body={{ key: "profile.notifications.permission.deniedBody" }}
+            actions={[{ label: { key: "profile.notifications.permission.fix" }, onPress: onNotifications }]}
+          />
+        {:else}
+          <Banner
+            tone="info"
+            title={{ key: "profile.notifications.permission.offTitle" }}
+            body={{ key: "profile.notifications.permission.offBody" }}
+            actions={[{ label: { key: "profile.notifications.permission.turnOn" }, onPress: onNotifications }]}
+          />
+        {/if}
       </div>
     {/if}
 
