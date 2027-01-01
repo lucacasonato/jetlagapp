@@ -1,6 +1,6 @@
 import { assertEquals, assertMatch } from "@std/assert";
 import { FakeClock } from "@jetlag/time";
-import { Logger } from "./log.ts";
+import { Logger, safeErrorMessage } from "./log.ts";
 import { scrubAttributes } from "./otel.ts";
 
 function setup(level: "debug" | "info" | "warn" | "error" = "info") {
@@ -115,4 +115,37 @@ Deno.test("span attribute scrubbing cleans text, URLs and query attributes", () 
       "paths": ["/a", "/b"],
     },
   );
+});
+
+Deno.test("an error message is logged as one short line with URLs cut to their path", () => {
+  const { lines, logger } = setup();
+  const error = new TypeError(
+    "error sending request for url (https://user:pw@geofabrik.test/index-v1.json?token=abc&lat=45.1#x):\n  client error (Connect)",
+    { cause: new Error("dns error: no record") },
+  );
+  logger.warn("map.region.index_failed", {
+    errorName: error.name,
+    errorMessage: safeErrorMessage(error),
+  });
+  assertEquals(
+    lines[0].errorMessage,
+    "error sending request for url (https://geofabrik.test/index-v1.json): client error (Connect): dns error: no record",
+  );
+  assertEquals("droppedFields" in lines[0], false);
+});
+
+Deno.test("an error message hides long tokens and is cut to 300 characters", () => {
+  assertEquals(
+    safeErrorMessage(new Error(`bad ${"a1B2".repeat(10)} header`)),
+    "bad [token] header",
+  );
+  assertEquals(
+    safeErrorMessage(new Error("connect to 203.0.113.7:443 for ada@x.test")),
+    "connect to [ip]:443 for [email]",
+  );
+  const long = safeErrorMessage(new Error("word ".repeat(200)));
+  assertEquals(long?.length, 300);
+  assertEquals(long?.endsWith("…"), true);
+  assertEquals(safeErrorMessage("not an error"), undefined);
+  assertEquals(safeErrorMessage(new Error("  ")), undefined);
 });

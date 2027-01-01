@@ -15,7 +15,7 @@ import type { Clock } from "@jetlag/time";
 import type { BlobStore } from "../drivers/blob.ts";
 import { instantFromDb, instantToDb } from "../db/time.ts";
 import { transaction } from "../db/transaction.ts";
-import type { Logger } from "../log.ts";
+import { type Logger, safeErrorMessage } from "../log.ts";
 import { buildInputsOf, withBuildRegion } from "./draft-doc.ts";
 import type { DraftStore } from "./drafts.ts";
 import { MapError } from "./errors.ts";
@@ -354,6 +354,7 @@ export class MapAuthoring {
     } catch (error) {
       this.#logger?.warn("map.region.index_failed", {
         errorName: error instanceof Error ? error.name : "unknown",
+        errorMessage: safeErrorMessage(error),
       });
       throw new MapError("server.unavailable");
     }

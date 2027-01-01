@@ -2,6 +2,7 @@
 // stubbed Geofabrik: the smallest extract that holds the whole border, else
 // a larger one; its size from a HEAD. No test reaches Geofabrik.
 import { assertEquals, assertRejects } from "@std/assert";
+import { FakeClock } from "@jetlag/time";
 import {
   borderRings,
   extractsOf,
@@ -168,4 +169,145 @@ Deno.test("the finder reads Geofabrik's index once, and the size by a HEAD", asy
     fetchFn: () => Promise.resolve(new Response("no", { status: 503 })),
   });
   await assertRejects(() => down.regionFor([TURIN]));
+});
+
+const indexFetch = (
+  onIndex: () => Response | Promise<Response>,
+): typeof fetch =>
+  ((input: URL | RequestInfo, init?: RequestInit) => {
+    const url = new URL(String(input));
+    if (url.pathname === "/index-v1.json") {
+      return Promise.resolve(onIndex());
+    }
+    return Promise.resolve(
+      new Response(init?.method === "HEAD" ? null : "", {
+        headers: { "content-length": "1000" },
+      }),
+    );
+  }) as typeof fetch;
+
+Deno.test("a read that fails at once does not fail every later call", async () => {
+  let calls = 0;
+  const fetchFn = ((input: URL | RequestInfo, init?: RequestInit) => {
+    calls++;
+    // Throws, not rejects: the read fails before it awaits anything.
+    if (calls === 1) throw new TypeError("sync failure");
+    return indexFetch(() => Response.json(INDEX))(input, init);
+  }) as typeof fetch;
+  const finder = new RegionFinder({ url: "https://geofabrik.test", fetchFn });
+  await assertRejects(() => finder.regionFor([TURIN]), TypeError);
+  assertEquals(
+    (await finder.regionFor([TURIN]))?.path,
+    "europe/italy/nord-ovest",
+  );
+});
+
+Deno.test("a failed read is tried again by the next call", async () => {
+  let fail = true;
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    fetchFn: indexFetch(() =>
+      fail ? new Response("busy", { status: 503 }) : Response.json(INDEX)
+    ),
+  });
+  await assertRejects(() => finder.regionFor([TURIN]));
+  fail = false;
+  assertEquals(
+    (await finder.regionFor([TURIN]))?.path,
+    "europe/italy/nord-ovest",
+  );
+});
+
+Deno.test("the held index serves while Geofabrik is down, and is read again after five minutes", async () => {
+  const clock = new FakeClock(Temporal.Instant.from("2027-01-01T19:00:00Z"));
+  let down = false;
+  let reads = 0;
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    now: () => clock.now(),
+    fetchFn: indexFetch(() => {
+      reads++;
+      return down ? new Response("no", { status: 503 }) : Response.json(INDEX);
+    }),
+  });
+  assertEquals(
+    (await finder.regionFor([TURIN]))?.path,
+    "europe/italy/nord-ovest",
+  );
+  // A day on: the index is due, Geofabrik is down, the held one is used.
+  clock.advance(Temporal.Duration.from({ hours: 25 }));
+  down = true;
+  assertEquals(
+    (await finder.regionFor([TURIN]))?.path,
+    "europe/italy/nord-ovest",
+  );
+  assertEquals(reads, 2);
+  // It does not read again on every call while it is down.
+  await finder.regionFor([TURIN]);
+  assertEquals(reads, 2);
+  clock.advance(Temporal.Duration.from({ minutes: 6 }));
+  down = false;
+  await finder.regionFor([TURIN]);
+  assertEquals(reads, 3);
+});
+
+Deno.test("a Turin border in any shape finds Piemonte's extract", async () => {
+  // Geofabrik's index holds MultiPolygons: several areas, and holes.
+  const multi = (
+    id: string,
+    path: string,
+    polygons: Pair[][][],
+    parent?: string,
+  ) => ({
+    type: "Feature",
+    properties: {
+      id,
+      name: id,
+      ...(parent === undefined ? {} : { parent }),
+      urls: { pbf: `https://download.geofabrik.de/${path}-latest.osm.pbf` },
+    },
+    geometry: { type: "MultiPolygon", coordinates: polygons },
+  });
+  const index = {
+    type: "FeatureCollection",
+    features: [
+      multi("europe", "europe", [[box(-25, 34, 45, 72)]]),
+      multi("italy", "europe/italy", [[box(6.6, 36.6, 18.6, 47.1)]], "europe"),
+      // Two areas, the second far off, and a hole (a lake) that the border
+      // does not touch.
+      multi(
+        "piemonte",
+        "europe/italy/piemonte/piemonte",
+        [
+          [box(6.6, 44.0, 9.3, 46.5), box(8.0, 45.3, 8.2, 45.4)],
+          [box(9.9, 44.1, 10.0, 44.2)],
+        ],
+        "italy",
+      ),
+    ],
+  };
+  const finder = new RegionFinder({
+    url: "https://geofabrik.test",
+    fetchFn: indexFetch(() => Response.json(index)),
+  });
+  const piemonte = "europe/italy/piemonte";
+  // Open and closed rings, several areas, a single corner.
+  assertEquals((await finder.regionFor([TURIN]))?.path, piemonte);
+  assertEquals(
+    (await finder.regionFor([[...TURIN, TURIN[0]!]]))?.path,
+    piemonte,
+  );
+  assertEquals(
+    (await finder.regionFor([TURIN, [[7.0, 44.5], [7.1, 44.5], [7.1, 44.6]]]))
+      ?.path,
+    piemonte,
+  );
+  assertEquals((await finder.regionFor([[[7.6, 45.0]]]))?.path, piemonte);
+  // Across the extract's edge: Italy.
+  assertEquals(
+    (await finder.regionFor([[[7.6, 45.0], [9.6, 45.0], [9.6, 45.2]]]))?.path,
+    "europe/italy",
+  );
+  // A border with no corner: no region, and no error.
+  assertEquals(await finder.regionFor([[]]), undefined);
 });

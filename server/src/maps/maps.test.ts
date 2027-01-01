@@ -1640,6 +1640,32 @@ Deno.test("a build's region comes from the border, not from what the draft says"
   assertEquals(s.state.requests.at(-1)?.inputs.region, "europe/monaco");
 });
 
+Deno.test("an index that cannot be read is logged with a safe message, and answers 503", async () => {
+  const regions = new RegionFinder({
+    url: "https://geofabrik.test",
+    fetchFn: (() =>
+      Promise.reject(
+        new TypeError(
+          "error sending request for url (https://user:pw@geofabrik.test/index-v1.json?token=abc123&lat=45.07): connection reset",
+        ),
+      )) as typeof fetch,
+  });
+  const s = await setup({ regions });
+  const owner = s.user("Ada");
+  const map = await s.readyMap(owner);
+  const shown = await s.call(owner, "GET", `/v1/maps/${map.id}/draft/region`);
+  assertEquals(shown.status, 503);
+  await shown.body?.cancel();
+  const line = s.t.logs.map((l) => JSON.parse(l) as Record<string, unknown>)
+    .find((l) => l.event === "map.region.index_failed");
+  assertEquals(line?.errorName, "TypeError");
+  assertEquals(
+    line?.errorMessage,
+    "error sending request for url (https://geofabrik.test/index-v1.json): connection reset",
+  );
+  assertEquals(line?.droppedFields, undefined);
+});
+
 Deno.test("a build is picked up again after the api restarted", async () => {
   const s = await setup();
   const author = s.user("Author");

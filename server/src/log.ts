@@ -1,3 +1,4 @@
+import { scrubText } from "@jetlag/api/scrub";
 import { type Clock, zInstant } from "@jetlag/time";
 import { z } from "zod";
 import { LOG_LEVELS, type LogLevel } from "./config.ts";
@@ -54,7 +55,7 @@ export const LOG_EVENTS = {
   "map.build.event": ["buildId", "seq", "type", "step", "code"],
   "map.build.stream_error": ["buildId", "errorName", "attempt"],
   "map.build.start_failed": ["mapId", "errorName"],
-  "map.region.index_failed": ["errorName"],
+  "map.region.index_failed": ["errorName", "errorMessage"],
   "map.diff.unavailable": ["mapId", "errorName"],
   "map.published": ["mapId", "versionId", "warnings"],
   "map.imported": ["mapId", "versionId", "outcome", "dryRun", "uploaded"],
@@ -215,6 +216,32 @@ function scrub(value: unknown): unknown {
 /** Temporal values and anything else with its own `toJSON` serialise themselves. */
 function isJsonNative(value: object): boolean {
   return typeof (value as { toJSON?: unknown }).toJSON === "function";
+}
+
+/** The longest `errorMessage` kept. */
+const ERROR_MESSAGE_CHARS = 300;
+
+/**
+ * An error's message, made safe to log as `errorMessage`: `scrubText` cuts
+ * URLs to their path (no credentials, query string or fragment) and hides
+ * tokens, emails, IP addresses and coordinates, and the text is one trimmed
+ * line of at most 300 characters. Meant for errors of calls to a fixed host
+ * (no user text in them); `undefined` for a non-error. A `cause` is appended,
+ * as Deno puts the network detail there.
+ */
+export function safeErrorMessage(error: unknown): string | undefined {
+  if (!(error instanceof Error)) return undefined;
+  const parts: string[] = [];
+  for (
+    let e: unknown = error;
+    e instanceof Error && parts.length < 3;
+    e = e.cause
+  ) parts.push(e.message);
+  const text = scrubText(parts.join(": ")).replace(/\s+/g, " ").trim();
+  if (text === "") return undefined;
+  return text.length > ERROR_MESSAGE_CHARS
+    ? `${text.slice(0, ERROR_MESSAGE_CHARS - 1)}…`
+    : text;
 }
 
 export type LogSink = (line: string) => void;
