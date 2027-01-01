@@ -2,10 +2,10 @@
   The Game tab body (controller, 03 §2.7 G19): the current run first (the
   planning, hiding, Move or seeking panel, with the zone, the timers and the
   newest question), its actions pinned at the bottom (start the end game,
-  found), then the day timers and the pause control, the players, the
-  standings, the pauses, the run summaries and the way out of the shell (once
-  the game is over, the standings and the run summaries come first; the order
-  is `GamePanel`'s). The Map tab is
+  found), then the day timers and the pause control, the teams with their
+  players and scores, the run summaries, the pauses and the way out of the
+  shell (once the game is over, the teams and the run summaries come first;
+  the order is `GamePanel`'s). The Map tab is
   the map alone. The rest of the tab (schedule, outbox) comes with its own
   tasks.
 

@@ -1,11 +1,12 @@
 <!--
   The log of the game's pauses (03 §8.6): who paused, when, how long and why.
-  Nothing shows until there has been one. A view: props in (V2-17).
+  It is for looking back, so it is quiet: one closed row at the end of the
+  Game tab that opens to the list. Nothing shows until there has been one. A
+  view: props in (V2-17).
 -->
 <script lang="ts">
-  import { List, ListItem, PAUSE_REASON_KEYS, Text } from "@jetlag/ui";
+  import { Disclosure, PAUSE_REASON_KEYS, Text } from "@jetlag/ui";
   import { ref } from "../lib/screens.ts";
-  import GameSection from "./GameSection.svelte";
   import type { PauseLogProps } from "./types.ts";
 
   interface Props {
@@ -16,29 +17,64 @@
 </script>
 
 {#if log.length > 0}
-  <GameSection title={ref("game.pause.log.title")}>
-    <div data-testid="pause-log">
-      <List label={ref("game.pause.log.title")}>
+  <section class="card" data-testid="pause-history">
+    <Disclosure
+      title={ref("game.pause.log.count", { count: log.length })}
+      level={2}
+    >
+      <ul class="log" data-testid="pause-log">
         {#each log as entry (entry.id)}
-          <ListItem
-            title={entry.name}
-            subtitle={entry.length === undefined
-            ? ref("game.pause.log.open", { at: entry.at })
-            : ref("game.pause.log.closed", {
-              at: entry.at,
-              length: entry.length,
-            })}
-          >
-            {#snippet trailing()}
+          <li class="entry">
+            <span class="line">
+              <Text msg={entry.name} role="callout" tone="primary" maxLines={1} />
               <Text
                 msg={{ key: PAUSE_REASON_KEYS[entry.reason] }}
-                role="callout"
+                role="caption"
                 tone="secondary"
               />
-            {/snippet}
-          </ListItem>
+            </span>
+            <Text
+              msg={entry.length === undefined
+              ? ref("game.pause.log.open", { at: entry.at })
+              : ref("game.pause.log.closed", {
+                at: entry.at,
+                length: entry.length,
+              })}
+              role="caption"
+              tone="secondary"
+            />
+          </li>
         {/each}
-      </List>
-    </div>
-  </GameSection>
+      </ul>
+    </Disclosure>
+  </section>
 {/if}
+
+<style>
+  /* A filled card like the rows above it, so its edges line up with them. */
+  .card {
+    overflow: hidden;
+    border-radius: var(--wp-radius-lg);
+    background: var(--wp-sys-surface-raised);
+  }
+
+  .log {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-300);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .entry {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .line {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wp-space-300);
+  }
+</style>

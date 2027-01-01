@@ -1,9 +1,9 @@
 <!--
   The Game tab (03 §2.7, G19): during a run its panel, the day timers and the
-  pause control, then the players, the standings, the pauses and the runs that
-  have a result; once the game is over the standings and the runs come first.
-  The corrections and the way out of the shell close it. A view: props in,
-  callbacks out (V2-17).
+  pause control, then the teams with their players and scores and the runs
+  that have a result; once the game is over the teams and the runs come first.
+  The log of pauses, the test tools, the corrections and the way out of the
+  shell close it. A view: props in, callbacks out (V2-17).
 -->
 <script lang="ts">
   import type { Standings } from "@jetlag/rules";
@@ -12,7 +12,6 @@
     Banner,
     List,
     ListItem,
-    ScoreBoard,
     type ScoreBoardTeam,
     Stack,
     TeamRoster,
@@ -72,17 +71,16 @@
   }: Props = $props();
 </script>
 
-{#snippet standingsSection()}
-  <GameSection title={ref("game.gamePanel.standings")}>
-    <div data-testid="standings">
-      <ScoreBoard {standings} {teams} {gameEnded} />
-    </div>
-  </GameSection>
-{/snippet}
-
-{#snippet playersSection()}
+{#snippet teamsSection()}
   {#if players !== undefined}
-    <TeamRoster {players} {takingAnchor} {onTakeAnchor} />
+    <TeamRoster
+      {players}
+      {standings}
+      scores={teams}
+      {gameEnded}
+      {takingAnchor}
+      {onTakeAnchor}
+    />
   {/if}
 {/snippet}
 
@@ -140,20 +138,18 @@
     {/if}
 
     {#if gameEnded}
-      {@render standingsSection()}
+      {@render teamsSection()}
       {@render runsSection()}
-      {@render playersSection()}
-      {#if pauses !== undefined}{@render pauses()}{/if}
     {:else}
       {#if run !== undefined}
         <section class="run" data-testid="run-panel">{@render run()}</section>
       {/if}
       {#if days !== undefined}{@render days()}{/if}
-      {@render playersSection()}
-      {@render standingsSection()}
-      {#if pauses !== undefined}{@render pauses()}{/if}
+      {@render teamsSection()}
       {@render runsSection()}
     {/if}
+    <!-- The record of pauses is for looking back: quiet, at the end. -->
+    {#if pauses !== undefined}{@render pauses()}{/if}
 
     {#if simulation !== undefined}
       <SimulationEntry {simulation} extra={testing} />

@@ -127,7 +127,7 @@ test.describe("pictures", () => {
 
       await hider.getByRole("dialog").getByRole("button").first().click();
       await seeker.getByRole("dialog").getByRole("button").first().click();
-      await expect(hider.getByTestId("standings")).toBeVisible(WAIT);
+      await expect(hider.getByTestId("players")).toBeVisible(WAIT);
       await shoot([a, b], look, "8-game-tab", { tall: true });
     });
   }
