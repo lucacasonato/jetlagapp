@@ -120,8 +120,12 @@ export function extractsOf(index: unknown): Extract[] {
     const id = p?.["id"];
     if (typeof id !== "string") continue;
     const pbf = (p?.["urls"] as { pbf?: unknown } | undefined)?.pbf;
+    // Geofabrik moved most extracts into a folder of their own name
+    // (`europe/netherlands/noord-holland/noord-holland-latest.osm.pbf`).
+    // The region is the folder: the pipeline adds the file name to it.
     const path = typeof pbf === "string"
       ? /^https?:\/\/[^/]+\/(.+)-latest\.osm\.pbf$/.exec(pbf)?.[1]
+        ?.replace(/(^|\/)([^/]+)\/\2$/, "$1$2")
       : undefined;
     if (path === undefined || !PATH.test(path)) continue;
     const polygons = polygonsOf((f as { geometry?: unknown }).geometry);

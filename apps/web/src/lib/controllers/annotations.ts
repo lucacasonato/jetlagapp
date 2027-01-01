@@ -447,10 +447,12 @@ export class AnnotationController {
       });
       if (this.#runId !== runId) return;
       if (after === undefined) {
-        // Without `after` it is the whole live set: what is not in it is gone.
+        // Without `after` it is the whole live set: what is not in it is
+        // gone. Except what a frame brought while this list was on its way:
+        // that is newer than the list's `head`, and the list cannot know it.
         const live = new Set(list.items.map((i) => i.id));
-        for (const id of [...this.#stored.keys()]) {
-          if (!live.has(id)) this.#stored.delete(id);
+        for (const [id, held] of [...this.#stored]) {
+          if (!live.has(id) && held.rev <= list.head) this.#stored.delete(id);
         }
       }
       this.#apply(list.items);

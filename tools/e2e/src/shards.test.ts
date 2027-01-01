@@ -5,6 +5,7 @@ import {
   readTimings,
   specFiles,
   takeShard,
+  testCount,
 } from "./shards.ts";
 
 Deno.test("parseShard and takeShard", () => {
@@ -30,6 +31,29 @@ Deno.test("assignShards gives a new spec the median weight", () => {
   const shards = assignShards(["a", "b", "c", "new"], timings, 2);
   assertEquals(shards.flat().sort(), ["a", "b", "c", "new"]);
   assertEquals(shards.map((s) => s.length), [2, 2]);
+});
+
+Deno.test("assignShards weighs a new spec by its tests at the median seconds per test", () => {
+  // 10 s per test: the new spec is 100 s, more than all the others together.
+  const timings = { a: 20, b: 30, c: 40 };
+  const tests = { a: 2, b: 3, c: 4, new: 10, "new-shots.spec.ts": 5 };
+  const shards = assignShards(
+    ["a", "b", "c", "new", "new-shots.spec.ts"],
+    timings,
+    2,
+    tests,
+  );
+  assertEquals(shards[0]!.includes("new"), true);
+  assertEquals(shards[0], ["new"]);
+});
+
+Deno.test("testCount counts the tests a spec declares", () => {
+  assertEquals(
+    testCount(
+      '  test("a", async () => {});\ntest.fixme("b", () => {});\n// test("c")',
+    ),
+    2,
+  );
 });
 
 Deno.test("every web spec is in exactly one shard, and none is stale", () => {
