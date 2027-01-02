@@ -36,16 +36,18 @@ Not in this task: `MeasureTool`, `PlayerTrail`, `PinMarker`, `CurseAidOverlay`,
 their own toggles (`questions`, `eliminated`, `candidates`, group "Questions" of
 the layer list, on by default, offered through `LayerAvailability.overlays`).
 
-**Question geometry** (`QuestionGeometryOverlay`) is drawn like the rulebook
-diagrams (04 §2.2.7 O2): flat fills at map-legible opacity (`map.diagram.*`), a
-dashed dark radius, bisector or buffer line, a filled star where the seekers
-asked (an outlined star for the end of a thermometer), a dot and a name for each
-feature the question used, and white capital labels with a navy halo. Every
-outcome has a pattern as well as a colour, so it survives greyscale and
-red/green CVD: yes is solid, no is a 45 degree hatch, hotter has up chevrons,
-colder down chevrons, the tentacle region of the answer is amber and the other
-regions blue. The edge of each region is in the colour of its question's
-category (`map.question.*`), which ties the shape to its question card.
+**Where the hider cannot be is crossed out, and nothing else is.** What the
+answers rule out, and outside the game border, have one look: a neutral,
+hue-free dim with a 45 degree hatch (`map.eliminated.fill`, `.hatch`), the same
+for every question, in light and dark. Where the hider can still be has no
+overlay at all: no tint, no fill, no label. A thin line (`map.eliminated.edge`)
+marks where the two meet.
+
+**Question geometry** (`QuestionGeometryOverlay`) draws a question's lines and
+markers only: a dashed dark radius, bisector or buffer line, a filled star where
+the seekers asked (an outlined star for the end of a thermometer) with the time,
+and a dot and a name for each feature the question used. No side of a question
+is filled and no region is labelled.
 
 - `QuestionGeometry` is plain data: regions (each with an outcome, whether it is
   the answered side, and a label point), lines, points and a `focus` box. The
@@ -54,28 +56,24 @@ category (`map.question.*`), which ties the shape to its question card.
   question's inputs for display: circles and half-planes on a flat plane around
   the question, clipped to the game border with polyclip. Authoritative answers
   and the elimination mask come from `@jetlag/geo`, whose regions can be passed
-  in the same shape. The label point is the widest part of the part of a region
-  that the frame shows, away from the markers.
-- `mode`: `preview` draws both outcomes, each labelled with what it would mean
-  ("Hider here if yes"); `result` draws the answered side only (tentacle regions
-  that were not the answer stay, they are public). Preview fills are fainter.
-  The hatched "no" look is the ruled-out look and belongs to a preview: in a
-  result the answered side is where the hider is, so a "no" answer draws the
-  "no" side solid (`lookOf`, legend entry `noKept`), never hatched.
-- Viewer: a `seeker` overlay has no hider position and its result label is
-  "Hider is in this area". A hider overlay is `HiderPrivate<HiderOverlay>` (only
-  `hiderPrivate()` makes one): it adds the hider's own dot with "Hider is here"
-  under it (D6). A seeker's overlay type cannot carry the position.
-- Labels are `maps.diagram.label.*`; the legend entries are
-  `maps.legend.question.*`. A label gives way to a star or a dot (the markers
-  are placed first) and moves to its side; if no place is free it is dropped.
+  in the same shape.
+- `mode`: `preview` is a question that waits for its answer: nothing is hatched,
+  only its line and star show. `result` has an answer, and `excludedBy` is the
+  part of the game area outside the answered side.
+- Viewer: a `seeker` overlay has no hider position. A hider overlay is
+  `HiderPrivate<HiderOverlay>` (only `hiderPrivate()` makes one): it adds the
+  hider's own dot with "Hider is here" under it (D6). A seeker's overlay type
+  cannot carry the position.
 
-**Elimination mask** (`EliminationMask`): one neutral, hue-free shape, the part
-of the border the questions have ruled out, from the engine's `mask` (02 §4.5):
-a flat fill and a thin hatch (`map.eliminated.*`), under lines and labels so it
-does not pile up colour as questions accumulate. **Candidate area**
-(`CandidateArea`): a 1.5 px edge round what is still possible, from the engine's
-`candidates`. Stations the questions ruled out are hollow (`stationStates`).
+**Exclusion**: `excludedArea(questions, border, extra)` joins what every
+answered question rules out and the engine's `mask` (02 §4.5) into one shape, so
+where two answers rule out the same place it is drawn once and no darker. The
+caller passes it as `eliminated`; `shownExclusion` picks the questions' own part
+with the `questions` layer, and the whole with the `eliminated` layer.
+`outcomeExclusions(geometry, border)` gives, before a question is asked, what
+each answer would rule out, captioned `maps.diagram.label.*` ("If yes", "If
+no"). **Candidate area** (`CandidateArea`): a 1.5 px edge round what is still
+possible. Stations the questions ruled out are hollow (`stationStates`).
 
 `MapSummary` takes `questions` (the caller's sentences, one per question),
 `eliminatedShare` ("12% of the game area is ruled out") and `remaining`.
@@ -91,9 +89,11 @@ lists and feed items, `full` 4:3 for the computed-answer panel).
 A `figure` named by its sentence, which is also shown under the picture. The
 frame is the question's `focus` box; only the border and the question's shapes
 are drawn, not stations or transit. The canvas is not interactive, `aria-hidden`
-and out of the tab order (the sentence says what it shows). A preview shows both
-outcomes for the seekers before sending; the explanation of an answer is the
-result. In the story harness the hider stands in the answered region.
+and out of the tab order (the sentence says what it shows). `excluded` is what
+the answer rules out, hatched. Before sending, `outcomes` draws one small
+picture per answer, side by side, each hatching what that answer would rule out
+and captioned "If yes", "If no". In the story harness the hider stands in the
+answered region.
 
 Message keys: `maps.diagram.label.*`, `maps.legend.question.*`,
 `maps.legend.eliminated`, `maps.legend.candidate`, `maps.layer.questions`,
@@ -102,11 +102,13 @@ Message keys: `maps.diagram.label.*`, `maps.legend.question.*`,
 
 Stories: `Map/QuestionGeometryOverlay` (radar, thermometer, matching a place,
 measuring, tentacles, matching a division; buttons for preview and result and
-for the hider's view), `Map/EliminationMask` (from the geo engine on Monaco,
-with buttons for the next question), `Map/AnswerExplanationVisual` (seeker,
-hider, preview, all six as thumbnails). Tests:
-`packages/map/src/overlays.test.ts` for the geometry and what a seeker never
-gets, `apps/gallery/e2e/map-overlays.*` for the drawn maps.
+for the hider's view), `Map/Exclusion` (no answers, a radar yes and no, several
+overlapping, a thermometer, outside the play area), `Map/EliminationMask` (from
+the geo engine on Monaco, with buttons for the next question),
+`Map/AnswerExplanationVisual` (seeker, hider, preview, all six as thumbnails).
+Tests: `packages/map/src/overlays.test.ts` for the geometry and what a seeker
+never gets, `packages/map/src/exclusion.test.ts` for what is ruled out,
+`apps/gallery/e2e/map-overlays.*` for the drawn maps.
 
 ## MapView
 
@@ -186,6 +188,18 @@ is no fix. All 48 px targets.
 with the age of the location, zones. `MapAttribution`: the OSM credit is always
 on the map, a button opens every credit with its licence; entries are bundle
 data.
+
+## Framing clear of the overlays
+
+With `clearOverlays` a `MapView` measures what covers it: every element marked
+`data-map-overlay` in the nearest `data-map-frame` (the control column, the
+credits, the scale bar, the annotation bar, the screen's chip and rules button).
+Each one takes a band on the side where it costs the least of the map
+(`overlayInsets`). The bands become MapLibre's padding, so a fit centres the
+game area in the free part with an even `FIT_MARGIN` (14 px) around it, and a
+move to a point centres it there. A ResizeObserver follows the overlays; while
+the person leaves the camera alone, a change frames the area again. The view
+exposes `data-free-box` and `data-area-box` for tests.
 
 ## MapScaleBar
 

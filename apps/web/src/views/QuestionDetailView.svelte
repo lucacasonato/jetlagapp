@@ -157,6 +157,7 @@
           basemap={detail.map.basemap}
           overlay={detail.map.overlay}
           description={detail.map.description}
+          excluded={detail.map.excluded}
         />
       </div>
     {/if}

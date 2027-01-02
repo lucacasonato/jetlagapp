@@ -8,12 +8,13 @@ import type { LocItem } from "@jetlag/api/realtime";
 import type { AskedQuestion, Constraint, EliminationInput } from "@jetlag/geo";
 import {
   askPointGeometry,
+  excludedArea,
+  excludedBy,
+  type Exclusion,
   hiderPrivate,
   type LayerAvailability,
-  lookOf,
   type MultiPoly,
   type QuestionOverlay,
-  shownInMode,
   type ZoneInput,
 } from "@jetlag/map";
 import {
@@ -372,10 +373,10 @@ export function eliminationInputOf(
 }
 
 /**
- * The run's questions on the map, in the rulebook's diagram style (DS-10b):
- * a radar or thermometer as answered, or with both outcomes while it waits
- * for the answer; every other question by the point it was asked from (its
- * shape is the elimination mask's). Each point is captioned with the time it
+ * The run's questions on the map (DS-10b): a radar or thermometer with its
+ * line and star, whose answer rules out a side (`exclusionOf`); nothing is
+ * hatched while it waits for the answer. Every other question by the point
+ * it was asked from (what it rules out is the elimination mask's). Each point is captioned with the time it
  * was asked. Ask points and pins are public (01 §9). Seekers' overlays only:
  * no hider position.
  */
@@ -427,17 +428,39 @@ export function questionOverlaysOf(
 }
 
 /**
- * How each drawn side of the questions is filled (`lookOf`), in order. After
- * a radar the side the hider is on is `yes` (solid), whatever the answer: the
- * hatched `no` look is the ruled-out one.
+ * What the map hatches: the union of what every answered question rules out
+ * (`excludedArea`), alone and joined with the engine's `mask` when there is
+ * one. The area that is still possible has no overlay.
+ */
+export function exclusionOf(
+  questions: readonly QuestionOverlay[],
+  border: MultiPoly,
+  mask: MultiPoly | undefined,
+): Exclusion {
+  const own = excludedArea(questions, border);
+  return {
+    questions: own,
+    all: mask === undefined || mask.length === 0
+      ? own
+      : excludedArea([], border, [own, mask]),
+  };
+}
+
+/**
+ * How each question with sides looks on the map, in order: `pending` while
+ * it waits for its answer (nothing hatched, only its line and star),
+ * `hatched` once its answer rules something out, `clear` when the answer
+ * rules out nothing of the game area. Said for tests and reports.
  */
 export function shadingOf(
   questions: readonly QuestionOverlay[],
+  border: MultiPoly,
 ): readonly string[] {
-  return questions.flatMap((q) =>
-    q.geometry.regions.filter((r) =>
-      shownInMode(q.mode, r) && r.polygons.length > 0
-    )
-      .map((r) => lookOf(q.mode, r))
+  return questions.filter((q) => q.geometry.regions.length > 0).map((q) =>
+    q.mode === "preview"
+      ? "pending"
+      : excludedBy(q, border).length > 0
+      ? "hatched"
+      : "clear"
   );
 }

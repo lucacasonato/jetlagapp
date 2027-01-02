@@ -8,9 +8,11 @@ import {
   askPointGeometry,
   type BasemapSource,
   type DiagramSite,
+  excludedBy,
   type MapScene,
   measuringGeometry,
   type MultiPoly,
+  outcomeExclusions,
   type Position,
   type QuestionGeometry,
   type QuestionOverlay,
@@ -64,6 +66,37 @@ export interface PreviewContext {
 export interface QuestionShape {
   readonly overlay: QuestionOverlay;
   readonly description: TextContent;
+}
+
+/** One answer a question can get, and what it would rule out (hatched). */
+export interface PreviewOutcome {
+  readonly label: TextContent;
+  readonly excluded: MultiPoly;
+}
+
+/**
+ * Before a question is asked: one picture per answer, each hatching what
+ * that answer would rule out. None for a question with nothing to tell apart.
+ */
+export function outcomesOf(
+  shape: QuestionShape,
+  border: MultiPoly,
+): readonly PreviewOutcome[] {
+  return outcomeExclusions(shape.overlay.geometry, border).map((o) => ({
+    label: ref(`maps.diagram.label.${o.label}`),
+    excluded: o.excluded,
+  }));
+}
+
+/**
+ * Once a question is asked: what its answer rules out, hatched. Nothing while
+ * it waits for the answer; then only its line and star show.
+ */
+export function answeredExclusion(
+  shape: QuestionShape,
+  border: MultiPoly,
+): MultiPoly {
+  return excludedBy(shape.overlay, border);
 }
 
 /** How many places a matching or measuring preview draws around the seekers. */

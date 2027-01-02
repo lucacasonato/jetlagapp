@@ -26,7 +26,7 @@ import {
   type MapDiff,
   type VersionFacts,
 } from "./facts.ts";
-import type { MapLibrary, VersionRecord } from "./library.ts";
+import type { MapLibrary, MapRemoval, VersionRecord } from "./library.ts";
 import type { MapBuilds } from "./builds.ts";
 import type { Json } from "./patch.ts";
 import { borderRings, type BuildRegion, type RegionFinder } from "./regions.ts";
@@ -829,15 +829,31 @@ export class MapAuthoring {
     return this.#library.isSandbox(roomId);
   }
 
-  /** Deletes a map with its sandbox rooms. */
-  deleteMap(userId: string, mapId: string): void {
+  /**
+   * Deletes a map, or archives it when it has a published version
+   * (`MapLibrary.remove`), with its sandbox rooms. Refused while a build of it
+   * runs: the pipeline has no way to cancel a job, and a job is shared by
+   * everyone who builds the same inputs, so the author waits for it to end.
+   */
+  async deleteMap(userId: string, mapId: string): Promise<MapRemoval> {
     this.#library.owned(userId, mapId);
-    transaction(this.#db, () => {
+    // A build that ended while nobody looked is recorded first.
+    for (const id of this.#library.runningBuilds(mapId)) {
+      try {
+        await this.#sync(this.#buildRow(mapId, id));
+      } catch {
+        // The pipeline does not answer: the build counts as running.
+      }
+    }
+    if (this.#library.runningBuilds(mapId).length > 0) {
+      throw new MapError("map.build_running");
+    }
+    return transaction(this.#db, () => {
       const rooms = this.#db.prepare(
         "SELECT room_id FROM map_sandboxes WHERE map_id = ?",
       ).all(mapId) as unknown as { room_id: string }[];
       for (const { room_id } of rooms) this.#dropRoom(room_id);
-      this.#library.remove(userId, mapId);
+      return this.#library.remove(userId, mapId);
     });
   }
 

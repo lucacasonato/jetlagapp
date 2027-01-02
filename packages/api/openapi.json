@@ -8970,7 +8970,7 @@
       },
       "delete": {
         "operationId": "maps.delete",
-        "summary": "Delete a map. Versions that rooms use stay readable",
+        "summary": "Delete a map, or archive it when it has a published version. Versions that rooms use stay readable",
         "tags": [
           "maps"
         ],
@@ -9001,10 +9001,18 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 80
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "deleted",
+                        "archived"
+                      ]
                     }
                   },
                   "required": [
-                    "mapId"
+                    "mapId",
+                    "outcome"
                   ],
                   "additionalProperties": false
                 }
@@ -9042,7 +9050,7 @@
             }
           },
           "409": {
-            "description": "Request in progress",
+            "description": "409",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -35259,6 +35267,7 @@
               "map.nothing_to_undo",
               "map.nothing_to_redo",
               "map.build_not_ready",
+              "map.build_running",
               "map.build_stale",
               "map.validation_blocked",
               "map.warnings_unacknowledged",
@@ -35455,6 +35464,7 @@
                     "map.nothing_to_undo",
                     "map.nothing_to_redo",
                     "map.build_not_ready",
+                    "map.build_running",
                     "map.build_stale",
                     "map.validation_blocked",
                     "map.warnings_unacknowledged",

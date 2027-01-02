@@ -12,15 +12,15 @@
 -->
 <script lang="ts">
   import {
-    type CameraPadding,
     type CameraState,
     type CameraTarget,
-    CONTROLS_CLEAR_PADDING,
+    FIT_MARGIN,
     type FeatureDetails,
     type LayerGroup,
     type LegendSection,
     type MapLayerId,
     type Position,
+    shownExclusion,
   } from "@jetlag/map";
   import {
     annotationCamera,
@@ -116,6 +116,8 @@
   const look = useLook();
   let drawing = $state(untrack(() => !slowGl));
   const ready = $derived(map.kind === "ready" ? map : undefined);
+  // What is hatched: the controller's one shape for the layers that are on.
+  const excluded = $derived(ready === undefined ? [] : shownExclusion(ready.exclusion, visible));
 
   // The players' ages on the map move on in steps of five seconds: each step
   // redraws the map, which is not free on a phone. Without players there is
@@ -135,9 +137,9 @@
   let handle = $state<MapHandle>();
   let live = $state<CameraState>();
 
-  // The game area is framed clear of the control column and the credits, so
-  // nothing on it sits under them.
-  const padding: CameraPadding = CONTROLS_CLEAR_PADDING;
+  // The game area is framed in the part of the map nothing covers (the map
+  // measures its overlays: `clearOverlays`), with a small even margin.
+  const padding = FIT_MARGIN;
   // The hider sees their own zone first, with where they are; everyone else
   // the whole game area. It is worked out before the map is made, so the map
   // opens there, and it changes once, when the hider's zone appears: a new
@@ -270,10 +272,11 @@
   data-annotating={railed || undefined}
   bind:clientHeight={height}
   bind:clientWidth={width}
+  data-map-frame
 >
   <!-- Over the map in every state: drawn, waiting to be asked for, loading. -->
   {#if status !== undefined}
-    <div class="status">{@render status()}</div>
+    <div class="status" data-map-overlay>{@render status()}</div>
   {/if}
   {#if annotations?.notice !== undefined && annotationActions !== undefined}
     <div class="problem" data-testid="annotation-problem">
@@ -329,12 +332,13 @@
       players={ready.players}
       zones={ready.zones}
       questions={ready.questions}
-      eliminated={ready.elimination?.eliminated}
+      eliminated={excluded}
       candidates={ready.elimination?.candidates}
       stationStates={ready.elimination?.stationStates}
       now={mapNow}
       describedBy={summaryId}
       {camera}
+      clearOverlays
       bind:handle
       onCamera={(c) => (live = c)}
       onGesture={() => (following = false)}
@@ -368,9 +372,7 @@
         onZoomIn={() => handle?.zoomIn()}
         onZoomOut={() => handle?.zoomOut()}
         onCompass={() => handle?.resetNorth()}
-        onFit={() =>
-          ready !== undefined &&
-          handle?.moveTo({ bounds: ready.scene.bbox, padding })}
+        onFit={() => handle?.fit()}
         onLocate={() => {
           following = !following;
           followedAt = "";
@@ -382,7 +384,7 @@
         onLayers={() => (layersOpen = !layersOpen)}
         onLegend={() => (legendOpen = !legendOpen)}
       />
-      <div class="rules" data-testid="map-rules">
+      <div class="rules" data-testid="map-rules" data-map-overlay>
         <IconButton
           icon="ui.info"
           label={ref("game.map.rules")}

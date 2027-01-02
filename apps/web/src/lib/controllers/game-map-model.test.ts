@@ -1,10 +1,11 @@
-import { containsPoint, type MultiPoly } from "@jetlag/map";
+import { areaShare, containsPoint, type MultiPoly } from "@jetlag/map";
 import { zTimeZone } from "@jetlag/time";
 import type { QuestionRecord, RunRecord } from "@jetlag/rules";
 import { expect, test } from "vitest";
 import {
   availabilityOf,
   eliminationInputOf,
+  exclusionOf,
   playersOf,
   questionOverlaysOf,
   shadingOf,
@@ -223,37 +224,32 @@ test("the elimination input has the answered questions only, with public fields"
   expect(JSON.stringify(input)).not.toContain("computation");
 });
 
-// A radar answered "yes" keeps the circle, "no" keeps the area outside it. The
-// answered side is where the hider is, so it is drawn solid, never as ruled out.
+// A radar answered "yes" rules out the area outside the circle, "no" the
+// circle. What is ruled out is hatched; the hider's side has nothing over it.
+const BOX: MultiPoly = [[
+  [[7.37, 43.69], [7.47, 43.69], [7.47, 43.79], [7.37, 43.79], [7.37, 43.69]],
+]];
+// The seekers asked at (7.42, 43.74): the circle is around it.
+const CENTRE = [7.42, 43.74] as [number, number];
+const FAR = [7.45, 43.77] as [number, number];
+
 for (const answer of ["yes", "no"] as const) {
-  test(`the radar answered ${answer} draws the hider's side, solid`, () => {
-    const border: MultiPoly = [[
-      [[7.37, 43.69], [7.47, 43.69], [7.47, 43.79], [7.37, 43.79], [
-        7.37,
-        43.69,
-      ]],
-    ]];
+  test(`the radar answered ${answer} hatches the side the hider is not on`, () => {
     const asked = question({
       answer: { ...question({}).answer, answer: { kind: answer } },
     });
     const overlays = questionOverlaysOf(
       run({ questions: [asked] }),
       facts,
-      border,
+      BOX,
     );
     expect(overlays).toHaveLength(1);
-    const [overlay] = overlays;
-    expect(overlay!.mode).toBe("result");
-    const drawn = overlay!.geometry.regions.filter((r) => r.answered);
-    expect(drawn).toHaveLength(1);
-    // The seekers asked at (7.42, 43.74): the circle is around it.
-    const centre = [7.42, 43.74] as const;
-    const far = [7.45, 43.77] as const;
-    expect(containsPoint(drawn[0]!.polygons, [...centre])).toBe(
-      answer === "yes",
-    );
-    expect(containsPoint(drawn[0]!.polygons, [...far])).toBe(answer === "no");
-    expect(shadingOf(overlays)).toEqual(["yes"]);
+    expect(overlays[0]!.mode).toBe("result");
+    const { questions, all } = exclusionOf(overlays, BOX, undefined);
+    expect(containsPoint(questions, CENTRE)).toBe(answer === "no");
+    expect(containsPoint(questions, FAR)).toBe(answer === "yes");
+    expect(all).toBe(questions);
+    expect(shadingOf(overlays, BOX)).toEqual(["hatched"]);
     // The engine is told the same answer.
     const input = eliminationInputOf(
       run({ questions: [asked] }),
@@ -264,6 +260,57 @@ for (const answer of ["yes", "no"] as const) {
     expect(input.constraints[0]!.spec).toMatchObject({ answer });
   });
 }
+
+test("a question that waits for its answer hatches nothing, only its star and line", () => {
+  const waiting = question({ status: "pending", answer: null });
+  const overlays = questionOverlaysOf(
+    run({ questions: [waiting] }),
+    facts,
+    BOX,
+  );
+  expect(overlays[0]!.mode).toBe("preview");
+  expect(overlays[0]!.geometry.points.map((p) => p.kind)).toEqual(["ask"]);
+  expect(exclusionOf(overlays, BOX, undefined).questions).toEqual([]);
+  expect(shadingOf(overlays, BOX)).toEqual(["pending"]);
+});
+
+test("the answers and the engine's mask are one hatched shape", () => {
+  const asked = question({
+    answer: { ...question({}).answer, answer: { kind: "no" } },
+  });
+  const overlays = questionOverlaysOf(
+    run({ questions: [asked] }),
+    facts,
+    BOX,
+  );
+  // The engine ruled out the north-east corner, which overlaps nothing of
+  // the circle, and a strip through the circle, which overlaps it.
+  const mask: MultiPoly = [
+    [[[7.44, 43.76], [7.47, 43.76], [7.47, 43.79], [7.44, 43.79], [
+      7.44,
+      43.76,
+    ]]],
+  ];
+  const { questions, all } = exclusionOf(overlays, BOX, mask);
+  expect(containsPoint(all, CENTRE)).toBe(true);
+  expect(containsPoint(all, FAR)).toBe(true);
+  expect(containsPoint(questions, FAR)).toBe(false);
+  expect(areaShare(all, BOX)).toBeCloseTo(
+    areaShare(questions, BOX) + areaShare(mask, BOX),
+    4,
+  );
+  const strip: MultiPoly = [
+    [[[7.41, 43.70], [7.43, 43.70], [7.43, 43.78], [7.41, 43.78], [
+      7.41,
+      43.70,
+    ]]],
+  ];
+  const joined = exclusionOf(overlays, BOX, strip).all;
+  // Drawn once: less than the two parts added up, as they overlap.
+  expect(areaShare(joined, BOX)).toBeLessThan(
+    areaShare(questions, BOX) + areaShare(strip, BOX) - 0.001,
+  );
+});
 
 test("only a seeker's map offers the annotations layer (02 §3.2)", () => {
   const seeking = run({});

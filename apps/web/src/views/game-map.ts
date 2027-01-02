@@ -2,6 +2,7 @@
 // (`lib/controllers/game-map.ts`) makes it, the view draws it.
 import type {
   BasemapSource,
+  Exclusion,
   LayerAvailability,
   MapScene,
   MultiPoly,
@@ -44,11 +45,15 @@ export interface GameMapReady {
   readonly zones: readonly ZoneInput[];
   readonly questions: readonly QuestionOverlay[];
   /**
-   * How each drawn side of a question is filled, in question order: `yes`
-   * is solid (where the hider is), `no` hatched (ruled out). Said for tests
-   * and reports (`shadingOf`).
+   * How each question with sides looks, in question order: `pending`,
+   * `hatched` or `clear`. Said for tests and reports (`shadingOf`).
    */
   readonly shading: readonly string[];
+  /**
+   * What the answers rule out, hatched as one shape (`shownExclusion` picks
+   * it for the layers that are on). The possible area has no overlay.
+   */
+  readonly exclusion: Exclusion;
   /** `undefined` before seeking, or while the worker has no answer yet. */
   readonly elimination: EliminationView | undefined;
   readonly own: OwnLocation;
