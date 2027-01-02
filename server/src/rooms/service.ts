@@ -245,6 +245,10 @@ export class RoomService {
 
   /** `view`, with the RNG seed of a game that has ended (01 §8.4). */
   async viewRevealing(roomId: string, viewerUserId: string): Promise<RoomView> {
+    // Members still read a lobby the host deleted: they learn it is gone.
+    if (this.#isDeleted(this.#room(roomId))) {
+      throw new RoomError("room.deleted");
+    }
     const view = this.view(roomId, viewerUserId);
     if (view.game === null || view.game.endedAt === null) return view;
     const seed = await this.revealSeed(roomId);
@@ -370,15 +374,22 @@ export class RoomService {
     return this.view(roomId, userId);
   }
 
-  /** Closes a lobby. Its invites stop working. */
+  /**
+   * The host deletes a lobby. The row stays as a tombstone: `archived` with
+   * no game, which the lists skip and reads answer with `room.deleted`. Its
+   * invites are left alone, so a link or code that still works says the room
+   * was deleted instead of "invalid". A room that has started is refused
+   * (`room.already_started`). The log line is the audit entry.
+   */
   delete(userId: string, roomId: string): void {
-    this.#lobby(roomId);
-    const now = this.#o.clock.now();
-    transaction(this.#o.db, () => {
-      this.#store.setStatus(roomId, "archived");
-      this.#store.revokeInvites(roomId, now);
+    const room = this.#lobby(roomId);
+    if (room.owner_user_id !== userId) throw new RoomError("auth.forbidden");
+    this.#store.setStatus(roomId, "archived");
+    this.#o.logger?.info("room.deleted", {
+      roomId,
+      userId,
+      members: this.#store.activeCount(roomId),
     });
-    this.#o.logger?.info("room.left", { roomId, userId, reason: "closed" });
   }
 
   // -- teams -----------------------------------------------------------------
@@ -767,14 +778,20 @@ export class RoomService {
       );
     }
     const now = this.#o.clock.now();
+    const room = row === undefined ? undefined : this.#store.room(row.room_id);
     if (
-      row === undefined || row.revoked_at !== null ||
+      row === undefined || room === undefined || row.revoked_at !== null ||
       Temporal.Instant.compare(instantFromDb(row.expires_at), now) <= 0 ||
       row.uses >= row.max_uses ||
-      this.#store.room(row.room_id)?.status === "archived"
+      room.status === "archived" && !this.#isDeleted(room)
     ) {
       this.#o.logger?.warn("invite.rejected", { reason: "invalid" });
       throw new RoomError("invite.invalid");
+    }
+    // Only a link that still works says why: the host deleted the room.
+    if (this.#isDeleted(room)) {
+      this.#o.logger?.warn("invite.rejected", { reason: "deleted" });
+      throw new RoomError("room.deleted");
     }
     return row;
   }
@@ -963,6 +980,11 @@ export class RoomService {
     const room = this.#store.room(roomId);
     if (room === undefined) throw new RoomError("auth.forbidden");
     return room;
+  }
+
+  /** The host deleted the room: it was archived before any game began. */
+  #isDeleted(room: RoomRow): boolean {
+    return room.status === "archived" && !this.#store.hasGame(room.id);
   }
 
   /** The room, if it is still a lobby. */

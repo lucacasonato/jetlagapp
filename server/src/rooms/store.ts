@@ -147,6 +147,12 @@ export class RoomStore {
     );
   }
 
+  /** Whether a game was ever started in the room. */
+  hasGame(id: string): boolean {
+    return this.#db.prepare("SELECT 1 AS n FROM games WHERE id = ?").get(id) !==
+      undefined;
+  }
+
   setOwner(id: string, userId: string): void {
     this.#db.prepare("UPDATE rooms SET owner_user_id = ? WHERE id = ?").run(
       userId,

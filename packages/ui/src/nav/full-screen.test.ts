@@ -85,3 +85,36 @@ test("asking transients to close does not count as an open overlay", () => {
   overlays.dismissTransients();
   expect(overlays.count).toBe(0);
 });
+
+test("a modal layer hides the bottom bar but is not a full-screen overlay", () => {
+  const overlays = new FullScreenOverlays();
+  const heard: boolean[] = [];
+  const stop = overlays.onBottomBarChange((hidden) => heard.push(hidden));
+  const fullScreen: boolean[] = [];
+  overlays.onActiveChange((active) => fullScreen.push(active));
+  const sheet = overlays.registerModal();
+  expect(overlays.bottomBarHidden).toBe(true);
+  expect(overlays.active).toBe(false);
+  sheet();
+  expect(overlays.bottomBarHidden).toBe(false);
+  expect(heard).toEqual([true, false]);
+  expect(fullScreen).toEqual([]);
+  stop();
+});
+
+test("the bar returns only when the last modal layer and overlay are gone", () => {
+  const overlays = new FullScreenOverlays();
+  const heard: boolean[] = [];
+  overlays.onBottomBarChange((hidden) => heard.push(hidden));
+  const sheet = overlays.registerModal();
+  const viewer = overlays.register();
+  const dialog = overlays.registerModal();
+  sheet();
+  sheet();
+  expect(overlays.bottomBarHidden).toBe(true);
+  viewer();
+  expect(overlays.bottomBarHidden).toBe(true);
+  dialog();
+  expect(overlays.bottomBarHidden).toBe(false);
+  expect(heard).toEqual([true, false]);
+});

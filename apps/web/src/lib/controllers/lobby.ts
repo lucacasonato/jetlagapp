@@ -5,7 +5,9 @@
 // a fake api and fake timers.
 //
 // The lobby has no realtime stream yet, so it reads the room again every few
-// seconds while the page is in front, and after every change of its own.
+// seconds while the page is in front, and after every change of its own. That
+// read is also how a member learns the host deleted the room: the api answers
+// it with `room.deleted`.
 // TODO(SRV-06b): subscribe to room changes instead of polling.
 import type { Api } from "@jetlag/client";
 import { problemCode } from "./problem-text.ts";
@@ -24,7 +26,10 @@ export interface LobbyApi {
     delete: Rooms["teams"]["delete"];
     shuffle: Rooms["teams"]["shuffle"];
   };
-  members: { update: Rooms["members"]["update"] };
+  members: {
+    update: Rooms["members"]["update"];
+    remove: Rooms["members"]["remove"];
+  };
   invites: { create: Rooms["invites"]["create"] };
 }
 
@@ -39,13 +44,21 @@ export type InviteState =
   }
   | { readonly kind: "failed"; readonly error: unknown };
 
+/**
+ * Why the player is no longer in the lobby: `hostDeleted` (someone else
+ * deleted it), `deleted` (this player did), `left`.
+ */
+export type LobbyExit = "hostDeleted" | "deleted" | "left";
+
 export interface LobbyState {
   /**
    * `loading` until the room is there. `lobby` while teams form. `started`
    * when the host started the game while this page was open: the start
-   * sequence shows. `failed` when the room cannot be read at all.
+   * sequence shows. `failed` when the room cannot be read at all. `exited`
+   * when the room is gone for this player: see `exit`.
    */
-  readonly phase: "loading" | "lobby" | "started" | "failed";
+  readonly phase: "loading" | "lobby" | "started" | "failed" | "exited";
+  readonly exit: LobbyExit | undefined;
   readonly room: RoomView | undefined;
   /** The error that made the phase `failed`. */
   readonly error: unknown;
@@ -101,6 +114,7 @@ export class LobbyModel {
   #state: LobbyState = {
     phase: "loading",
     room: undefined,
+    exit: undefined,
     error: undefined,
     actionError: undefined,
     busy: new Set(),
@@ -146,7 +160,10 @@ export class LobbyModel {
   }
 
   #schedule(): void {
-    if (!this.#running || this.#state.phase === "started") return;
+    if (!this.#running) return;
+    if (this.#state.phase === "started" || this.#state.phase === "exited") {
+      return;
+    }
     const ms = (this.#o.pollEvery ?? POLL_EVERY).total({
       unit: "milliseconds",
     });
@@ -167,7 +184,9 @@ export class LobbyModel {
       this.#take(room);
       await this.#report(room);
     } catch (error) {
-      if (this.#state.room === undefined) {
+      if (problemCode(error) === "room.deleted") {
+        this.#exit("hostDeleted");
+      } else if (this.#state.room === undefined) {
         this.#set({ phase: "failed", error });
       }
     } finally {
@@ -175,7 +194,15 @@ export class LobbyModel {
     }
   }
 
+  /** The room is gone for this player. The polling stops. */
+  #exit(exit: LobbyExit): void {
+    if (this.#state.phase === "exited") return;
+    this.stop();
+    this.#set({ phase: "exited", exit });
+  }
+
   #take(room: RoomView): void {
+    if (this.#state.phase === "exited") return;
     this.#set({
       room,
       error: undefined,
@@ -329,6 +356,19 @@ export class LobbyModel {
     });
   }
 
+  /** A player who is not the host leaves the room. */
+  async leaveRoom(): Promise<void> {
+    const room = this.#state.room;
+    if (room === undefined) return;
+    await this.#change("leave", async () => {
+      await this.#o.api.members.remove({
+        roomId: this.#o.roomId,
+        userId: room.viewer.userId,
+      });
+      this.#exit("left");
+    });
+  }
+
   // -- Invites ----------------------------------------------------------------
 
   /**
@@ -419,7 +459,10 @@ export function withTeam(
   };
 }
 
-/** Whether a failed change means the room has moved on (started, or closed). */
+/**
+ * Whether a failed change means the room has moved on (started, or deleted by
+ * the host). The read that follows says which.
+ */
 export function roomMovedOn(error: unknown): boolean {
   const code = problemCode(error);
   return code === "room.already_started";

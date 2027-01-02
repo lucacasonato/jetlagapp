@@ -58,6 +58,7 @@ import { createWebShell, type WebShell } from "./web-shell.ts";
 import { createReporter } from "./errors.ts";
 import { passkeysFor } from "./passkeys.ts";
 import { Primers } from "./primers.ts";
+import { PushSync, withShellNotifications } from "./shell-notifications.ts";
 import {
   accessedMaps,
   type MapSource,
@@ -142,6 +143,12 @@ export interface App {
   readonly stepUp: StepUp;
   /** The permission primers: `primers.ask("notifications")` (03 §3.4). */
   readonly primers: Primers;
+  /**
+   * Keeps this device's push token on the server. In a shell only: the web
+   * registers its subscription elsewhere. Run `sync()` when the app comes
+   * back to the front.
+   */
+  readonly pushSync: PushSync | undefined;
   /**
    * Makes up this device's position, for testing. Only in a local or staging
    * build; `undefined` everywhere else, and the code is not in a production
@@ -382,7 +389,67 @@ async function build(): Promise<App> {
     native && bridge.capabilities.has("location.permission.v1")
       ? withShellLocation(browserEnv(), bridge.location)
       : browserEnv();
-  const primers = new Primers(webBackend(environment), platform);
+  // Notifications are the app's own in a shell, too: the web view's
+  // `Notification` would say "blocked" without ever asking.
+  const shellPush = native && bridge.capabilities.has("push.permission.v1") &&
+      bridge.capabilities.has("push.register.v1")
+    ? bridge.push
+    : undefined;
+  const pushSync = shellPush === undefined ? undefined : new PushSync({
+    push: shellPush,
+    send: async (registration) => {
+      const state = await http.auth.state();
+      if (state.kind !== "signed_in" || registration.provider === "webpush") {
+        return;
+      }
+      await http.api.me.devices.registerPush(
+        registration.provider === "apns"
+          ? {
+            deviceId: state.deviceId,
+            provider: "apns",
+            token: registration.token,
+            environment: registration.environment,
+            bundleId: config.bundleId,
+            timeSensitiveEnabled: false,
+            locale,
+          }
+          : {
+            deviceId: state.deviceId,
+            provider: "fcm",
+            token: registration.token,
+            bundleId: config.bundleId,
+            locale,
+          },
+      );
+    },
+  });
+  const primers = new Primers(
+    shellPush === undefined ? webBackend(environment) : withShellNotifications(
+      webBackend(environment),
+      {
+        push: shellPush,
+        openSettings: bridge.capabilities.has("ui.openSettings.v1")
+          ? (kind) => bridge.ui.openSettings(kind)
+          : undefined,
+        onRegistration: (registration) => void pushSync?.submit(registration),
+      },
+    ),
+    platform,
+  );
+  if (pushSync !== undefined) {
+    // The token changes now and then, and a new session has none on the server.
+    if (bridge.capabilities.has("push.events.v1")) {
+      bridge.push.addListener(
+        "tokenRefresh",
+        (registration) => void pushSync.submit(registration),
+      );
+    }
+    http.auth.onChange(() => {
+      pushSync.reset();
+      void pushSync.sync();
+    });
+    void pushSync.sync();
+  }
   // Builds for local and staging name a dev issuer (05 §17.4). They also let
   // the E2E suite open a primer, which no screen does until the lobby exists.
   if (config.social?.devIssuerUrl !== undefined) {
@@ -549,6 +616,7 @@ async function build(): Promise<App> {
     tabs,
     stepUp,
     primers,
+    pushSync,
     simulatedLocation,
     realtime: realtimeClient,
     connectionExpected: () => expectation.expected(),

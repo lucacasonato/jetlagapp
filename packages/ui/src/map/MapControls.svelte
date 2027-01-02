@@ -160,6 +160,7 @@
   aria-label={messages.resolve({ key: "maps.controls.label" })}
   data-look={look.value}
   data-placement={placement}
+  data-map-overlay={placement === "overlay" || undefined}
 >
   {#if look.value === "android"}
     <!-- Round buttons, each on its own. The map tools sit at the top end, as
@@ -240,7 +241,7 @@
   /* Android: tools at the top end, my location at the bottom end. */
   .controls[data-look="android"][data-placement="overlay"] {
     inset-block-start: var(--wp-space-400);
-    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-400));
+    inset-block-end: calc(var(--map-bottom, 0px) + var(--wp-space-400));
     inset-inline-end: var(--wp-space-400);
     justify-content: space-between;
     pointer-events: none;

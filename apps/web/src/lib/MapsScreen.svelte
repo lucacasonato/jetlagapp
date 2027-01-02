@@ -1,6 +1,6 @@
 <!--
   The Maps tab (controller, 03 §2.3 M1): reads the author's maps, gates New
-  map on the base game and opens what is pressed.
+  map on the base game, deletes or archives a map and opens what is pressed.
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
@@ -35,6 +35,7 @@
       subtitle: m.latestVersion === null
         ? { key: "maps.home.row.draft", params: { at: m.updatedAt } }
         : { key: "maps.home.row.version", params: { number: m.latestVersion.number, at: m.updatedAt } },
+      published: m.latestVersion !== null,
     })),
   );
 </script>
@@ -46,8 +47,13 @@
     create={gate}
     creating={model.kind === "ready" && model.creating}
     createFailed={model.kind === "ready" ? model.createFailed : undefined}
+    notice={model.kind === "ready" ? model.notice : undefined}
+    removeFailed={model.kind === "ready" ? model.removeFailed : undefined}
+    removing={model.kind === "ready" && model.removing !== undefined}
     onOpen={(id) => void goto(mapPath(id))}
     onCreate={(title) => void controller.create(title)}
+    onRemove={(id) => void controller.remove(id)}
+    onDismiss={() => controller.dismiss()}
     onUnlock={() => void goto(unlockPath("base", "/maps"))}
     onRetry={() => void controller.load()}
   />

@@ -50,10 +50,10 @@
         "fill": {
           "$type": "color",
           "$value": "#C9CFD799",
-          "$description": "Neutral hue-free scrim, lighter and desaturated so it reads on any basemap: ink 300 at 60% / ink 300 at 16%, 45 degree hatch 1 px per 8 px. Also drawn outside the game area",
+          "$description": "Neutral hue-free dim over where the hider cannot be (ruled out, and outside the game area), under a 45 degree hatch 1.25 px per 8 px: ink 300 at 60% washes the light map out, black 36% darkens the dark map, so the area still possible stays the brightest",
           "$extensions": {
             "app.jetlag.modes": {
-              "dark": "#AEB8C429"
+              "dark": "#0000005C"
             }
           }
         },
@@ -64,6 +64,16 @@
           "$extensions": {
             "app.jetlag.modes": {
               "dark": "#FFFFFF47"
+            }
+          }
+        },
+        "edge": {
+          "$type": "color",
+          "$value": "#202F4073",
+          "$description": "1 px line where the ruled-out area meets the area that is still possible: ink 45% on the light map, white 40% on the dark map",
+          "$extensions": {
+            "app.jetlag.modes": {
+              "dark": "#FFFFFF66"
             }
           }
         }

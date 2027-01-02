@@ -14,7 +14,10 @@
   import StartSequenceView from "../views/StartSequence.svelte";
   import { getAppContext } from "./context.ts";
   import { LobbyModel, type InviteStore, type LobbyState } from "./controllers/lobby.ts";
+  import { LobbyNotifications, type LobbyNotificationState } from "./controllers/lobby-notifications.ts";
+  import { onForeground } from "./controllers/shell-notifications.ts";
   import { browserFacts } from "./controllers/readiness-report.ts";
+  import { lobbyExitNotice, postNotice } from "./controllers/notices.ts";
   import { lobbyOf, sequenceOf } from "./controllers/rooms.ts";
   import { problemText } from "./controllers/problem-text.ts";
   import { StartSequence, type SequenceState } from "./controllers/start-sequence.ts";
@@ -62,12 +65,21 @@
         app.native && app.bridge.capabilities.has("location.permission.v1")
           ? app.bridge.location
           : undefined,
+        app.pushSync !== undefined ? app.bridge.push : undefined,
       ),
     teamName: (number) =>
       messages.resolve(ref("lobby.teams.defaultName", { number })),
     invites,
   });
 
+  // svelte-ignore state_referenced_locally
+  const notifications = new LobbyNotifications({
+    primers: app.primers,
+    store: storageOrUndefined("localStorage"),
+    autoPrompt: app.native,
+    sync: app.pushSync === undefined ? undefined : () => app.pushSync!.sync(),
+  });
+  let notificationState = $state<LobbyNotificationState>("granted");
   let lobby = $state.raw<LobbyState>(model.state);
   let sequence = $state.raw<SequenceState | undefined>(undefined);
   // Whether the room was already started when it was first read.
@@ -82,8 +94,23 @@
     void goto(`/games/${encodeURIComponent(roomId)}`, { replaceState: replace });
   }
 
+  // The player is out of the room (left, or it was deleted): back to the
+  // games list, with a note saying why.
+  let exited = false;
+  function exitLobby(state: LobbyState): void {
+    if (exited || state.exit === undefined) return;
+    exited = true;
+    const name = state.room?.settings.name;
+    if (name !== undefined) postNotice(lobbyExitNotice(state.exit, name));
+    void goto("/", { replaceState: true });
+  }
+
   function onState(next: LobbyState): void {
     lobby = next;
+    if (next.phase === "exited") {
+      exitLobby(next);
+      return;
+    }
     if (next.phase === "loading" || next.phase === "failed") return;
     const started = next.phase === "started";
     startedAtOpen ??= started;
@@ -104,12 +131,26 @@
       if (document.visibilityState === "visible") void model.refresh();
     };
     document.addEventListener("visibilitychange", visible);
+    const stopNotifications = notifications.onChange((next) => (notificationState = next));
+    // Back from the system settings: read what the system says again.
+    const stopForeground = onForeground({ window, document }, () => void notifications.refresh());
     return () => {
       stop();
       model.stop();
       show.stop();
       document.removeEventListener("visibilitychange", visible);
+      stopNotifications();
+      stopForeground();
+      notifications.stop();
     };
+  });
+
+  // The primer waits for the lobby itself: not over a skeleton or an error.
+  let arrived = false;
+  $effect(() => {
+    if (arrived || lobby.room === undefined) return;
+    arrived = true;
+    void notifications.arrive();
   });
 
   const room = $derived(lobby.room);
@@ -174,8 +215,11 @@
       onShare={share}
       onResetInvite={() => void model.resetInvite()}
       onRetryInvite={() => void model.openInvite()}
+      notifications={notificationState === "granted" ? undefined : notificationState}
+      onNotifications={() => void notifications.press()}
       onOpenSettings={() => void goto(`/rooms/${encodeURIComponent(roomId)}/settings`)}
       onOpenRules={(href) => void goto(href)}
+      onLeaveRoom={() => void model.leaveRoom()}
       onDismissError={() => model.dismissError()}
     />
     {#if sequenceView !== undefined}

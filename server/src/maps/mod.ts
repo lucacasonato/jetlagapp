@@ -11,6 +11,7 @@ import {
 } from "./authoring.ts";
 import type { MapBuilds } from "./builds.ts";
 import { MapAccessSigner } from "./access.ts";
+import { collectBlobs } from "./blobs.ts";
 import { MapCuration } from "./curation.ts";
 import { DraftStore } from "./drafts.ts";
 import { MapImporter } from "./import.ts";
@@ -20,6 +21,7 @@ import type { RegionFinder } from "./regions.ts";
 
 export * from "./access.ts";
 export * from "./authoring.ts";
+export * from "./blobs.ts";
 export * from "./builds.ts";
 export * from "./curation.ts";
 export * from "./draft-doc.ts";
@@ -47,6 +49,8 @@ export interface Maps {
   places?: PlaceSearch;
   /** Deletes expired sandbox rooms and previews, and collects old versions. */
   sweep(): { sandboxes: number; versions: number };
+  /** Deletes the bucket files of versions that are gone, after their wait. Needs the maps bucket. */
+  collectBlobs?(): Promise<number>;
 }
 
 export function createMaps(options: {
@@ -122,6 +126,15 @@ export function createMaps(options: {
     }),
     ...(authoring === undefined ? {} : { authoring }),
     ...(options.places === undefined ? {} : { places: options.places }),
+    ...(options.store === undefined ? {} : {
+      collectBlobs: () =>
+        collectBlobs({
+          db,
+          clock,
+          store: options.store!,
+          logger: options.logger,
+        }),
+    }),
     sweep: () =>
       authoring === undefined
         ? { sandboxes: 0, versions: library.collect().length }

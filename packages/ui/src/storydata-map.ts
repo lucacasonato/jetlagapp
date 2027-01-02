@@ -845,3 +845,90 @@ export function storyAnnotationCamera(map: StoryMap): CameraTarget {
 export function storyAnnotationId(n: number): string {
   return annId(100 + n);
 }
+
+/** The stories of what the answers rule out (`Map/Exclusion`). */
+export type ExclusionStory =
+  | "noAnswers"
+  | "radarYes"
+  | "radarNo"
+  | "overlapping"
+  | "thermometer"
+  | "outside";
+
+/**
+ * The seekers' questions of an exclusion story and where the camera looks.
+ * Around `storyAnchor`: a 450 m radar, two more that overlap it, or the
+ * thermometer of the question stories. "outside" looks past the border.
+ */
+export function storyExclusion(
+  map: StoryMap,
+  story: ExclusionStory,
+): { questions: QuestionOverlay[]; camera: CameraTarget } {
+  const border = storyBorder(map);
+  const anchor = storyAnchor(map);
+  const radar = (
+    id: string,
+    at: Position,
+    radiusM: number,
+    answer: "yes" | "no",
+  ) => radarGeometry({ id, border, anchor: at, radiusM, answer });
+  const result = (geometry: QuestionGeometry): QuestionOverlay => ({
+    geometry,
+    mode: "result",
+    viewer: "seeker",
+  });
+  const around = (geometries: readonly QuestionGeometry[]): CameraTarget => ({
+    bounds: [
+      Math.min(...geometries.map((g) => g.focus[0])),
+      Math.min(...geometries.map((g) => g.focus[1])),
+      Math.max(...geometries.map((g) => g.focus[2])),
+      Math.max(...geometries.map((g) => g.focus[3])),
+    ],
+    padding: FIT_PADDING,
+  });
+  switch (story) {
+    case "noAnswers": {
+      const g = radar("pending", anchor, RADAR_STORY_M, "yes");
+      return {
+        questions: [{ geometry: g, mode: "preview", viewer: "seeker" }],
+        camera: around([g]),
+      };
+    }
+    case "radarYes":
+    case "radarNo": {
+      const answer = story === "radarYes" ? "yes" : "no";
+      const g = radar(story, anchor, RADAR_STORY_M, answer);
+      return { questions: [result(g)], camera: around([g]) };
+    }
+    case "overlapping": {
+      const gs = [
+        radar("wide", [anchor[0] + 0.002, anchor[1]], 1200, "yes"),
+        radar("west", anchor, RADAR_STORY_M, "no"),
+        radar(
+          "east",
+          [anchor[0] + 0.005, anchor[1] + 0.001],
+          RADAR_STORY_M,
+          "no",
+        ),
+      ];
+      return { questions: gs.map(result), camera: around(gs) };
+    }
+    case "thermometer": {
+      const g = storyQuestion(map, "thermometer");
+      return { questions: [result(g)], camera: around([g]) };
+    }
+    case "outside": {
+      const [w, s, e, n] = map.scene.bbox;
+      const g = radar("edge", anchor, 900, "yes");
+      const padLon = (e - w) * 0.35;
+      const padLat = (n - s) * 0.35;
+      return {
+        questions: [result(g)],
+        camera: {
+          bounds: [w - padLon, s - padLat, e + padLon, n + padLat],
+          padding: 0,
+        },
+      };
+    }
+  }
+}

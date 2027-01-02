@@ -18,6 +18,7 @@ export type LandingView =
     readonly error?: TextContent | undefined;
   }
   | { readonly kind: "started" }
+  | { readonly kind: "deleted" }
   | { readonly kind: "full" }
   | { readonly kind: "invalid" }
   | { readonly kind: "failed"; readonly error: TextContent };

@@ -34,7 +34,14 @@
   const folded = $derived(placement === "overlay" && !expanded && view?.bottomCrowded === true);
 </script>
 
-<aside class="credits" data-placement={placement} data-expanded={expanded || undefined}>
+<!-- Over the map it covers a corner (`data-map-overlay`, see MapView), not
+     while its list is open. -->
+<aside
+  class="credits"
+  data-placement={placement}
+  data-expanded={expanded || undefined}
+  data-map-overlay={(placement === "overlay" && !expanded) || undefined}
+>
   <div class="bar">
     {#if headline !== undefined && !folded}
       <span class="line"><Text msg={userText(headline.text)} role="caption" tone="inherit" maxLines={1} /></span>
@@ -79,7 +86,7 @@
 
   .credits[data-placement="overlay"] {
     position: absolute;
-    inset-block-end: calc(var(--map-overlay-bottom, 0) * 1px + var(--wp-space-100));
+    inset-block-end: calc(var(--map-bottom, 0px) + var(--wp-space-100));
     inset-inline-start: var(--wp-space-100);
     z-index: 2;
   }

@@ -29,6 +29,20 @@ inside the real app window alike.
   else `env(safe-area-inset-*)`), and placement keeps inside that padding.
   Layers that fill the screen (Dialog scrim, Sheet, takeovers, MediaViewer)
   cover it and keep their bars and actions out of the insets.
+- **Bottom bar.** A modal layer covers the bottom bar (the tab bar, the
+  navigation bar), as an iOS sheet, an Android modal bottom sheet and a web
+  dialog all do: while one is open the bar is out of the picture and takes no
+  press. `Overlay` registers every modal layer with the app's
+  `FullScreenOverlays` (`registerModal`), so nothing is done per screen. The web
+  bars hide (`visibility`, they keep their room), and the iOS shell hides its
+  native tab bar through the same state (`bottomBarHidden`). The side navigation
+  (sidebar, rail) stays, under the scrim. The modal layers are the Dialog, the
+  Sheet (not a peeked blocking one, not a persistent one), the Popover as a
+  sheet, the reaction focus layer, the media viewer, the photo editor and the
+  takeovers. Popovers, menus, tooltips and the persistent sheet are not modal
+  and keep the bar. A sheet reads its bottom inset (`--wp-inset-bottom`, else
+  the safe area) as room below its last row, and its surface runs to the
+  screen's edge.
 - **Stacking.** `popup` layers (Popover, Menu, Tooltip) sit above `overlay`
   layers (Dialog, Sheet), and toasts above both.
 - **Motion.** A layer stays mounted until its exit animation has finished. All

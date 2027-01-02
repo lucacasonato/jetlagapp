@@ -186,6 +186,13 @@ compact under 37.5 rem (600 px), medium to 52.5 rem (840 px), expanded above.
 `chrome="native"` the bottom bar is the placeholder at every size. Landmarks:
 one `nav`, one `main`.
 
+In the iOS look the bottom bar floats (the capsule, or the native bar). The
+content area runs on under it and the shell sets `--wp-bar-overlap` (its
+height). A `StackScreen` keeps its content above the bar, unless it is
+`underBar` (the game's Map tab): then it runs to the bottom edge and its content
+gets `--wp-under-bar`, which the map's bottom overlays sit above. Android and
+the web keep a flat bar below the content.
+
 ## Message keys
 
 `common.action.back`, `a11y.nav.main`, `a11y.nav.badgeDot` (in

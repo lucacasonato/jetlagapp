@@ -1,7 +1,8 @@
 <!--
   A map's page (controller, 03 §2.3 M2): reads the map and its versions, and
   turns the view's presses into deprecating a version, changing who can see
-  the map, or going to the editor, a new room or a version's Map rules.
+  the map, deleting or archiving it (then it goes back to the Maps tab), or going
+  to the editor, a new room or a version's Map rules.
 -->
 <script lang="ts">
   import { goto } from "$app/navigation";
@@ -19,7 +20,10 @@
   let model = $state.raw<MapDetailModel>(controller.model);
 
   onMount(() => {
-    const stop = controller.subscribe(() => (model = controller.model));
+    const stop = controller.subscribe(() => {
+      model = controller.model;
+      if (model.kind === "removed") void goto("/maps", { replaceState: true });
+    });
     void controller.load();
     return stop;
   });
@@ -47,11 +51,13 @@
       {versions}
       busy={model.busy}
       problem={model.problem}
+      removing={model.removing}
       onEdit={() => void goto(editorPath(mapId))}
       onCreateRoom={() => void goto(`/rooms/new?mapId=${encodeURIComponent(mapId)}`)}
       onRules={(n) => void goto(`${mapPath(mapId)}/versions/${n}/rules`)}
       onDeprecate={(id) => void controller.deprecate(id)}
       onVisibility={(v) => void controller.setVisibility(v)}
+      onRemove={() => void controller.remove()}
     />
   {:else if model.kind === "loading"}
     <div class="wait"><Skeleton shape="card" /></div>

@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/svelte-vite";
   import MapDemo from "./MapDemo.svelte";
   import LargeGameDemo from "./LargeGameDemo.svelte";
+  import MapShellDemo from "./MapShellDemo.svelte";
   import { storyCameras } from "../storydata-map.ts";
   import StoryMap from "./StoryMap.svelte";
 
@@ -120,5 +121,27 @@
 <Story name="LargeGame">
   {#snippet template()}
     <LargeGameDemo />
+  {/snippet}
+</Story>
+
+<!-- The Map tab in the game's tabs. The game area is framed in the part of the map nothing covers: under the chip and the button, beside the control column, above the scale bar and the credits, with the same margin all round. -->
+<Story name="InTheShell">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <MapShellDemo {map} />
+      {/snippet}
+    </StoryMap>
+  {/snippet}
+</Story>
+
+<!-- iOS with the shell's native tab bar: the map runs on under the floating bar to the bottom edge, and the scale bar and the credits sit above the bar. -->
+<Story name="UnderNativeTabBar">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <MapShellDemo {map} chrome="native" />
+      {/snippet}
+    </StoryMap>
   {/snippet}
 </Story>

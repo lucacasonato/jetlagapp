@@ -16,6 +16,7 @@ import {
   buildScene,
   type MapScene,
   type MultiPoly,
+  possibleArea,
   type StationState,
 } from "@jetlag/map";
 import { currentRun, type RunRecord } from "@jetlag/rules";
@@ -31,6 +32,7 @@ import type { GameController, GameReady } from "./game.ts";
 import {
   availabilityOf,
   eliminationInputOf,
+  exclusionOf,
   type OwnFix,
   playersOf,
   questionOverlaysOf,
@@ -93,6 +95,8 @@ export class GameMapController {
   #service: EliminationService | undefined;
   #inputKey = "";
   #elimination: EliminationView | undefined;
+  /** Counts the engine's answers, so the hatched shape follows the newest. */
+  #eliminationSeq = 0;
   #stopped = false;
   #seekersView = false;
   /** The map is on screen: only then is the elimination worth running. */
@@ -322,6 +326,16 @@ export class GameMapController {
           : questionOverlaysOf(run, facts, border),
     );
     this.#eliminate(run, snapshot, loaded, seeking, border, timeline);
+    const elimination = seeking ? this.#elimination : undefined;
+    // What the answers rule out, joined into one shape with the engine's
+    // mask. Clipping takes a while: only again when either changed.
+    const exclusion = this.#memo(
+      "exclusion",
+      `${run?.id}|${answered.join(",")}|${
+        elimination === undefined ? "" : this.#eliminationSeq
+      }`,
+      () => exclusionOf(questions, border, elimination?.eliminated),
+    );
     const players = this.#same(
       "players",
       playersOf(
@@ -375,8 +389,23 @@ export class GameMapController {
       players,
       zones,
       questions,
-      shading: shadingOf(questions),
-      elimination: seeking ? this.#elimination : undefined,
+      shading: this.#memo(
+        "shading",
+        `${run?.id}|${answered.join(",")}`,
+        () => shadingOf(questions, border),
+      ),
+      exclusion,
+      elimination: elimination === undefined ? undefined : this.#memo(
+        "possible",
+        `${this.#eliminationSeq}|${answered.join(",")}`,
+        // The edge of what is still possible, where the hatch stops.
+        () => ({
+          ...elimination,
+          candidates: elimination.candidates.length === 0
+            ? []
+            : possibleArea(border, exclusion.all),
+        }),
+      ),
       own: this.#own,
       focus: focus === undefined ? undefined : this.#same("focus", focus),
       // A fix's accuracy is noise at the edge: only a clear miss counts.
@@ -442,6 +471,7 @@ export class GameMapController {
         if (result.eliminated.length > 0) {
           for (const id of result.remaining) states.set(id, "candidate");
         }
+        this.#eliminationSeq++;
         this.#elimination = {
           eliminated: mask.mask,
           candidates: result.eliminated.length > 0 ? mask.candidates : [],
