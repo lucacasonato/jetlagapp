@@ -63,6 +63,6 @@
   "game.questions.preview.measuring": "Closer keeps the area inside the dashed line. Further keeps everything outside it.",
   "game.questions.preview.tentacle": "The answer says which of these places within {$radius :jl:distance} the hider is nearest to, or that none is in reach.",
   "game.questions.preview.askOnly": "The star is where the question is asked from.",
-  "game.questions.preview.result": "The answer keeps the shaded area. The rest of the map is ruled out.",
+  "game.questions.preview.result": "The hatched area is ruled out. The hider is somewhere in the clear area.",
   "game.questions.preview.askedFrom": "The seekers asked from the star at {$time :jl:datetime timeStyle=short}."
 }

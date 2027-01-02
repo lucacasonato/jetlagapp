@@ -13,6 +13,7 @@
     Banner,
     getMessagesContext,
     Button,
+    Divider,
     Heading,
     KeyValue,
     type MapVersionRow,
@@ -23,6 +24,9 @@
     unitsOf,
     userText,
   } from "@jetlag/ui";
+  import ConfirmSheet from "./ConfirmSheet.svelte";
+  import DangerRow from "./DangerRow.svelte";
+  import { removeText } from "./map-remove.ts";
 
   interface Props {
     title: string;
@@ -32,11 +36,14 @@
     versions: readonly MapVersionRow[];
     busy?: string | undefined;
     problem?: MsgRef | undefined;
+    /** Deleting or archiving is on its way. */
+    removing?: boolean;
     onEdit: () => void;
     onCreateRoom: () => void;
     onRules: (number: number) => void;
     onDeprecate: (id: string) => void;
     onVisibility: (visibility: "private" | "unlisted" | "public") => void;
+    onRemove: () => void;
   }
 
   const {
@@ -47,12 +54,18 @@
     versions,
     busy,
     problem,
+    removing = false,
     onEdit,
     onCreateRoom,
     onRules,
     onDeprecate,
     onVisibility,
+    onRemove,
   }: Props = $props();
+
+  // A map with a published version is archived, not deleted (02 §1.12).
+  const ask = $derived(removeText(versions.length > 0));
+  let confirming = $state(false);
 
   const latest = $derived(versions.find((v) => v.lifecycle === "current") ?? versions[0]);
   const VISIBILITIES = ["private", "unlisted", "public"] as const;
@@ -127,9 +140,29 @@
         <MapVersionList {versions} {owner} {busy} {onRules} {onDeprecate} />
       </section>
     </div>
+
+    {#if owner}
+      <div class="danger" data-testid="map-danger">
+        <Divider />
+        <DangerRow
+          label={ask.label}
+          name="remove-map"
+          onPress={() => (confirming = true)}
+        />
+      </div>
+    {/if}
   </div>
   <div class="bar">{@render main("bar")}</div>
 </div>
+
+<ConfirmSheet
+  bind:open={confirming}
+  title={ask.title}
+  label={ask.label}
+  consequence={ask.consequence}
+  disabled={removing}
+  onConfirm={onRemove}
+/>
 
 <style>
   .detail {
@@ -192,6 +225,13 @@
 
   .column > :global(.button) {
     align-self: flex-start;
+  }
+
+  .danger {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
+    margin-block-start: var(--wp-space-400);
   }
 
   .bar {

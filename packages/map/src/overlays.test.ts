@@ -10,7 +10,6 @@ import {
   imageNames,
   layerGroups,
   legendSections,
-  lookOf,
   measuringGeometry,
   type MultiPoly,
   overlayData,
@@ -18,7 +17,6 @@ import {
   type QuestionGeometry,
   type QuestionOverlay,
   radarGeometry,
-  regionLabel,
   tentacleGeometry,
   thermometerGeometry,
   voronoiGeometry,
@@ -215,52 +213,20 @@ describe("overlay data", () => {
     viewer: "seeker",
   });
 
-  test("a preview draws both sides, a result only the answered one", () => {
-    expect(overlayData([seeker("preview")], labelOf).areas.features)
-      .toHaveLength(2);
-    const result = overlayData([seeker("result")], labelOf);
-    expect(result.areas.features.map((f) => f.properties.outcome)).toEqual([
-      "yes",
-    ]);
-  });
-
-  test("a result never draws the answered side as ruled out, yes or no", () => {
-    for (const answer of ["yes", "no"] as const) {
-      const g = radarGeometry({
-        id: `r-${answer}`,
-        border,
-        anchor: middle,
-        radiusM: 400,
-        answer,
-      });
-      const far: Position = [middle[0] + 0.01, middle[1] + 0.01];
-      const result = overlayData(
-        [{ geometry: g, mode: "result", viewer: "seeker" }],
-        labelOf,
-      ).areas.features;
-      // Only the answered side is drawn, it holds the hider's area, and it is
-      // drawn solid: the grey hatch means ruled out.
-      expect(result).toHaveLength(1);
-      const [kept] = result;
-      expect(kept!.properties.outcome).toBe(answer);
-      expect(kept!.properties.look).toBe("yes");
-      const keptPolygons = kept!.geometry.coordinates as MultiPoly;
-      expect(inside(keptPolygons, middle)).toBe(answer === "yes");
-      expect(inside(keptPolygons, far)).toBe(answer === "no");
+  test("no side of a question is filled: only its lines and markers", () => {
+    for (const mode of ["preview", "result"] as const) {
+      const data = overlayData([seeker(mode)], labelOf);
+      expect(Object.keys(data).sort()).toEqual(["labels", "lines", "points"]);
+      expect(data.lines.features.map((f) => f.properties.kind)).toEqual([
+        "radius",
+      ]);
+      expect(data.points.features.map((f) => f.properties.kind)).toEqual([
+        "ask",
+      ]);
     }
   });
 
-  test("a preview keeps the hatch on the no side", () => {
-    expect(lookOf("preview", { outcome: "no", answered: true })).toBe("no");
-    expect(lookOf("preview", { outcome: "no", answered: false })).toBe("no");
-    expect(lookOf("result", { outcome: "no", answered: true })).toBe("yes");
-    expect(lookOf("result", { outcome: "hotter", answered: true })).toBe(
-      "hotter",
-    );
-    expect(lookOf("result", { outcome: "yes", answered: true })).toBe("yes");
-  });
-
-  test("the legend of a no result says the solid side is the no side", () => {
+  test("the legend names the hatch, not a fill per side", () => {
     const g = radarGeometry({
       id: "r-no",
       border,
@@ -275,28 +241,18 @@ describe("overlay data", () => {
       players: [],
       zones: [],
       questions: [{ geometry: g, mode: "result" }],
+      eliminated: true,
     });
     const entries = sections.find((x) => x.id === "questions")!.entries;
-    const keys = entries.map((x) => x.key);
-    expect(keys).toContain("maps.legend.question.noKept");
-    expect(keys).not.toContain("maps.legend.question.no");
-    expect(entries.find((x) => x.id === "diagram:noKept")!.symbol).toEqual({
-      kind: "diagram",
-      outcome: "yes",
-    });
+    expect(entries.map((x) => x.id)).toEqual(["radius", "ask", "eliminated"]);
   });
 
-  test("labels follow mode and viewer", () => {
-    const preview = overlayData([seeker("preview")], labelOf).labels.features;
-    expect(preview.map((f) => f.properties.text).sort()).toEqual([
-      "ifNo",
-      "ifYes",
-    ]);
-    expect(
-      overlayData([seeker("result")], labelOf).labels.features.map((f) =>
-        f.properties.text
-      ),
-    ).toEqual(["inArea"]);
+  test("no region is labelled on the map: only the hider's own dot", () => {
+    for (const mode of ["preview", "result"] as const) {
+      expect(overlayData([seeker(mode)], labelOf).labels.features).toEqual(
+        [],
+      );
+    }
     const hider = hiderPrivate({
       geometry: radar,
       mode: "result" as const,
@@ -307,6 +263,7 @@ describe("overlay data", () => {
     expect(own.labels.features.map((f) => f.properties.text)).toEqual([
       "hiderHere",
     ]);
+    expect(own.labels.features[0]!.properties.below).toBe(true);
     expect(own.points.features.some((f) => f.properties.kind === "hider")).toBe(
       true,
     );
@@ -337,34 +294,6 @@ describe("overlay data", () => {
     };
     expect([seekerWithPosition, unbranded]).toHaveLength(2);
   });
-
-  test("regionLabel names the measuring sides apart from yes and no", () => {
-    expect(regionLabel("measuring", "yes", true, "preview", "seeker")).toBe(
-      "ifCloser",
-    );
-    expect(regionLabel("radar", "yes", true, "preview", "seeker")).toBe(
-      "ifYes",
-    );
-    expect(regionLabel("tentacle", "tentacleOther", false, "preview", "seeker"))
-      .toBeUndefined();
-  });
-
-  test("the tentacle options that were not the answer stay in a result", () => {
-    const g = tentacleGeometry({
-      id: "t",
-      border,
-      anchor: middle,
-      radiusM: 700,
-      options: sites,
-      answer: "b",
-    });
-    const data = overlayData([{
-      geometry: g,
-      mode: "result",
-      viewer: "seeker",
-    }], labelOf);
-    expect(data.areas.features).toHaveLength(3);
-  });
 });
 
 describe("overlay layers", () => {
@@ -373,9 +302,6 @@ describe("overlay layers", () => {
     for (
       const name of [
         "eliminated-hatch",
-        "diagram:no",
-        "diagram:hotter",
-        "diagram:colder",
         "diagram:ask",
         "diagram:askEnd",
       ]
@@ -421,8 +347,6 @@ describe("overlay layers", () => {
       x,
     ) => x.id);
     expect(entries).toEqual([
-      "diagram:hotter",
-      "diagram:colder",
       "radius",
       "ask",
       "askEnd",

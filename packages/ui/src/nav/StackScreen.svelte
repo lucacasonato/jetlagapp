@@ -93,6 +93,12 @@
      * its background still runs edge to edge.
      */
     bar?: boolean;
+    /**
+     * Runs on under a floating tab bar to the bottom edge (iOS, `AppShell`),
+     * as a map does. The content gets the height the bar covers as
+     * `--wp-under-bar`, to keep what it draws at the bottom above the bar.
+     */
+    underBar?: boolean;
     animateEnter?: boolean;
     children: Snippet;
   }
@@ -111,6 +117,7 @@
     trailing = [],
     largeTitle = false,
     bar: wantsBar = true,
+    underBar = false,
     animateEnter = true,
     children,
   }: Props = $props();
@@ -430,6 +437,7 @@
   data-look={theme.look}
   data-enter={enters || undefined}
   data-bar={bar || undefined}
+  data-under-bar={underBar || undefined}
   data-moving={offset > 0 || undefined}
   data-previewing={preview !== undefined || undefined}
   data-leaving={leaving || undefined}
@@ -524,6 +532,22 @@
     transform: scale(0.9);
     transition: transform var(--wp-motion-duration-base) var(--wp-motion-easing-exit),
       opacity var(--wp-motion-duration-base) var(--wp-motion-easing-exit);
+  }
+
+  /* Above a floating tab bar (`AppShell`), unless the screen runs on under
+     it: then its content gets the height the bar covers (`--wp-under-bar`).
+     Screens inside this one start from nothing. */
+  .screen {
+    padding-block-end: var(--wp-bar-overlap, 0px);
+  }
+
+  .screen[data-under-bar] {
+    padding-block-end: 0;
+    --wp-under-bar: var(--wp-bar-overlap, 0px);
+  }
+
+  .body {
+    --wp-bar-overlap: 0px;
   }
 
   /* No bar to pad for the top inset: the screen does. */

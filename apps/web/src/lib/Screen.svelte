@@ -45,6 +45,8 @@
      * windows it has no top bar: the frame shows the title and the way back.
      */
     onboarding?: boolean;
+    /** Runs on under a floating tab bar (iOS), as a map does (`StackScreen`). */
+    underBar?: boolean;
   }
 
   const {
@@ -55,6 +57,7 @@
     large = true,
     trailing,
     onboarding = false,
+    underBar = false,
   }: Props = $props();
 
   const { app, back, nativeStack } = getAppContext();
@@ -149,6 +152,7 @@
   {largeTitle}
   animateEnter={!root}
   bar={bar && !ownHeader}
+  {underBar}
 >
   {#if children !== undefined}
     {@render children()}

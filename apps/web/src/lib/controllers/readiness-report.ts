@@ -44,13 +44,26 @@ export function reportOf(
 
 /**
  * Reads the permissions this browser has. Missing APIs are left out. In a
- * shell the location permission is the app's, read from the bridge.
+ * shell the location and notification permissions are the app's, read from
+ * the bridge: the web view's own `Notification` is not what the system has.
  */
 export async function browserFacts(
   shell?: Pick<JetlagBridge["location"], "permissionStatus">,
+  push?: Pick<JetlagBridge["push"], "permissionStatus">,
 ): Promise<BrowserFacts> {
   const facts: BrowserFacts = {};
-  if (typeof Notification !== "undefined") {
+  if (push !== undefined) {
+    try {
+      const { authorization } = await push.permissionStatus();
+      facts.notifications = authorization === "granted"
+        ? "granted"
+        : authorization === "denied"
+        ? "denied"
+        : "default";
+    } catch {
+      // The shell could not answer: leave it out.
+    }
+  } else if (typeof Notification !== "undefined") {
     facts.notifications = Notification.permission;
   }
   try {

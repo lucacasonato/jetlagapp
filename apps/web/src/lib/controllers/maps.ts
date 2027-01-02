@@ -9,12 +9,35 @@ import {
 } from "@jetlag/api";
 import { type Api, ApiProblemError } from "@jetlag/client";
 import type { MsgRef } from "@jetlag/ui";
+import { postMapNotice, takeMapNotice } from "./map-notice.ts";
+import { userText } from "./user-text.ts";
 
 export type MapsApi = Pick<Api, "maps">;
 
 export const mapPath = (id: string): string =>
   `/maps/${encodeURIComponent(id)}`;
 export const editorPath = (id: string): string => `${mapPath(id)}/edit`;
+
+/** A map with a published version is archived, not deleted (02 §1.12). */
+export type MapRemoval = "deleted" | "archived";
+
+/** What the author is told after a map went. */
+export function removedNotice(outcome: MapRemoval, title: string): MsgRef {
+  return {
+    key: outcome === "archived"
+      ? "maps.remove.notice.archived"
+      : "maps.remove.notice.deleted",
+    params: { map: userText(title) },
+  };
+}
+
+/** Why a map could not be deleted: a running build gets its own words. */
+export function removeProblemOf(error: unknown): MsgRef {
+  return error instanceof ApiProblemError &&
+      error.code === "map.build_running"
+    ? { key: "error.map.build_running" }
+    : { key: "maps.remove.failed" };
+}
 
 export type MapsListModel =
   | { readonly kind: "loading" }
@@ -24,6 +47,11 @@ export type MapsListModel =
     readonly maps: readonly PlayerMapView[];
     readonly creating: boolean;
     readonly createFailed: MsgRef | undefined;
+    /** The map being deleted or archived. */
+    readonly removing: string | undefined;
+    readonly removeFailed: MsgRef | undefined;
+    /** A note left by the last delete, or by the map page. */
+    readonly notice: MsgRef | undefined;
   };
 
 /** Reads the author's maps and makes new ones. */
@@ -63,9 +91,50 @@ export class MapsListController {
         maps,
         creating: false,
         createFailed: undefined,
+        removing: undefined,
+        removeFailed: undefined,
+        notice: takeMapNotice(),
       });
     } catch {
       if (this.#model.kind !== "ready") this.#set({ kind: "failed" });
+    }
+  }
+
+  /**
+   * Deletes a map, or archives it when it has a published version. The server
+   * decides which and refuses while a build of the map runs. Only the owner
+   * can, and the list only holds their maps.
+   */
+  async remove(mapId: string): Promise<void> {
+    const model = this.#model;
+    if (model.kind !== "ready" || model.removing !== undefined) return;
+    const title = model.maps.find((m) => m.id === mapId)?.title ?? "";
+    this.#set({ ...model, removing: mapId, removeFailed: undefined });
+    try {
+      const { outcome } = await this.#api.maps.delete({ mapId });
+      const now = this.#model;
+      if (now.kind !== "ready") return;
+      this.#set({
+        ...now,
+        maps: now.maps.filter((m) => m.id !== mapId),
+        removing: undefined,
+        notice: removedNotice(outcome, title),
+      });
+    } catch (error) {
+      const now = this.#model;
+      if (now.kind !== "ready") return;
+      this.#set({
+        ...now,
+        removing: undefined,
+        removeFailed: removeProblemOf(error),
+      });
+    }
+  }
+
+  dismiss(): void {
+    const model = this.#model;
+    if (model.kind === "ready") {
+      this.#set({ ...model, notice: undefined, removeFailed: undefined });
     }
   }
 
@@ -98,6 +167,8 @@ export class MapsListController {
 export type MapDetailModel =
   | { readonly kind: "loading" }
   | { readonly kind: "notFound" }
+  /** The map was deleted or archived from this page: the screen leaves it. */
+  | { readonly kind: "removed" }
   | { readonly kind: "failed" }
   | {
     readonly kind: "ready";
@@ -106,6 +177,8 @@ export type MapDetailModel =
     /** The version being deprecated. */
     readonly busy: string | undefined;
     readonly problem: MsgRef | undefined;
+    /** Deleting or archiving is on its way. */
+    readonly removing: boolean;
   };
 
 /** A map's page: what it is, its versions, sharing. */
@@ -146,6 +219,7 @@ export class MapDetailController {
         versions: versions.items.map((v) => zMapVersion.parse(v)),
         busy: undefined,
         problem: undefined,
+        removing: false,
       });
     } catch (error) {
       this.#set({
@@ -204,6 +278,30 @@ export class MapDetailController {
           ...now,
           map: model.map,
           problem: { key: "maps.detail.problem" },
+        });
+      }
+    }
+  }
+
+  /**
+   * Deletes the map, or archives it when it has a published version. Games and
+   * rooms that use a version keep it. A failure keeps the page and says why.
+   */
+  async remove(): Promise<void> {
+    const model = this.#model;
+    if (model.kind !== "ready" || model.removing) return;
+    this.#set({ ...model, removing: true, problem: undefined });
+    try {
+      const { outcome } = await this.#api.maps.delete({ mapId: this.#mapId });
+      postMapNotice(removedNotice(outcome, model.map.title));
+      this.#set({ kind: "removed" });
+    } catch (error) {
+      const now = this.#model;
+      if (now.kind === "ready") {
+        this.#set({
+          ...now,
+          removing: false,
+          problem: removeProblemOf(error),
         });
       }
     }
