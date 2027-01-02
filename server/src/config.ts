@@ -148,6 +148,12 @@ export interface Config {
    */
   geofabrikUrl?: string;
   /**
+   * `MAP_REGIONS_GEOFABRIK_FALLBACK=1`: while the maps bucket has no OSM
+   * mirror yet (`osm/current.json`), pick regions from Geofabrik's index.
+   * Off: such a border cannot be built until the mirror is ready.
+   */
+  geofabrikFallback: boolean;
+  /**
    * The largest extract the map pipeline takes (`MAP_EXTRACT_CAP_MB`, the
    * pipeline's `MAX_EXTRACT_MB`), so the editor warns before a build.
    */
@@ -545,6 +551,7 @@ const envSchema = z.object({
     .optional(),
   PLACE_SEARCH_URL: z.union([z.literal("off"), z.url()]).optional(),
   GEOFABRIK_URL: z.url().optional(),
+  MAP_REGIONS_GEOFABRIK_FALLBACK: z.enum(["0", "1"]).default("0"),
   MAP_EXTRACT_CAP_MB: z.coerce.number().int().min(1).default(2_048),
   MEDIA_WORKER_URL: z.url().optional(),
   MEDIA_WORKER_TOKEN: z.string().min(16, "needs at least 16 characters")
@@ -1058,6 +1065,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     ...(parsed.GEOFABRIK_URL !== undefined && {
       geofabrikUrl: parsed.GEOFABRIK_URL.replace(/\/+$/, ""),
     }),
+    geofabrikFallback: parsed.MAP_REGIONS_GEOFABRIK_FALLBACK === "1",
     mapExtractCapBytes: parsed.MAP_EXTRACT_CAP_MB * 1024 * 1024,
     mediaWorker: parsed.MEDIA_WORKER_URL !== undefined &&
         parsed.MEDIA_WORKER_TOKEN !== undefined

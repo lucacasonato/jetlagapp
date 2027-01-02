@@ -29,7 +29,8 @@ import {
 import type { MapLibrary, MapRemoval, VersionRecord } from "./library.ts";
 import type { MapBuilds } from "./builds.ts";
 import type { Json } from "./patch.ts";
-import { borderRings, type BuildRegion, type RegionFinder } from "./regions.ts";
+import { borderRings, type BuildRegion } from "./regions.ts";
+import type { RegionSource } from "./mirror-regions.ts";
 
 /** One step of a build, as the author's editor is told (`map.build.progress`). */
 export interface BuildProgress {
@@ -165,11 +166,11 @@ export interface AuthoringOptions {
    */
   progress?: (userId: string, progress: BuildProgress) => void;
   /**
-   * Picks the Geofabrik region from the border at build time (02 §2.2): the
+   * Picks the region from the border at build time (02 §2.2): the
    * draft's own `region` is ignored when it can. Without it (tests, a stack
    * offline) the draft's region is used as it is.
    */
-  regions?: RegionFinder;
+  regions?: RegionSource;
   /** The largest extract the pipeline takes, for the review step's warning. */
   extractCapBytes?: number;
   newId?: () => string;
@@ -192,7 +193,7 @@ export class MapAuthoring {
   readonly #store: BlobStore;
   readonly #rooms: SandboxRooms;
   readonly #progress: AuthoringOptions["progress"];
-  readonly #regions: RegionFinder | undefined;
+  readonly #regions: RegionSource | undefined;
   readonly #capBytes: number;
   readonly #newId: (prefix: string) => string;
 

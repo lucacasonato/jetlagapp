@@ -17,7 +17,7 @@ import { DraftStore } from "./drafts.ts";
 import { MapImporter } from "./import.ts";
 import { MapLibrary } from "./library.ts";
 import type { PlaceSearch } from "./places.ts";
-import type { RegionFinder } from "./regions.ts";
+import type { RegionSource } from "./mirror-regions.ts";
 
 export * from "./access.ts";
 export * from "./authoring.ts";
@@ -67,8 +67,8 @@ export function createMaps(options: {
   progress?: (userId: string, progress: BuildProgress) => void;
   /** The place search of the border step. */
   places?: PlaceSearch;
-  /** Picks a build's Geofabrik region from its border. */
-  regions?: RegionFinder;
+  /** Picks a build's region from its border (our OSM mirror). */
+  regions?: RegionSource;
   /** The pipeline's extract cap, for the review step's warning. */
   extractCapBytes?: number;
   newId?: () => string;

@@ -44,6 +44,20 @@ import { fetchLandZip, landCutKey } from "./land.ts";
 import * as sql from "./sql.ts";
 
 /** The tool that runs the coastline's stages, as pinned in the Dockerfile. */
+/** `tags-filter` expressions of the water areas (read from the frame). */
+export const WATER_FILTER = [
+  "a/natural=water",
+  "a/waterway=riverbank",
+  "a/natural=bay",
+  "a/natural=strait",
+  "a/landuse=reservoir",
+  "a/landuse=basin",
+] as const;
+/** `tags-filter` expression of the admin borders drawn on the map. */
+export const BORDER_FILTER = ["w/boundary=administrative"] as const;
+/** `tags-filter` expression of the streets. */
+export const STREET_FILTER = ["w/highway"] as const;
+
 const COAST_TOOL = "duckdb=2.0.1";
 
 /**
@@ -445,24 +459,22 @@ export async function buildPhysicalLayers(
     });
     return n === 0 ? null : out;
   };
-  const waterFile = await exported("water", framePbf, [
-    "a/natural=water",
-    "a/waterway=riverbank",
-    "a/natural=bay",
-    "a/natural=strait",
-    "a/landuse=reservoir",
-    "a/landuse=basin",
-  ], "polygon");
+  const waterFile = await exported(
+    "water",
+    framePbf,
+    [...WATER_FILTER],
+    "polygon",
+  );
   const bordersFile = await exported(
     "borders",
     nearPbf,
-    ["w/boundary=administrative"],
+    [...BORDER_FILTER],
     "linestring",
   );
   const streetsFile = await exported(
     "streets",
     nearPbf,
-    ["w/highway"],
+    [...STREET_FILTER],
     "linestring",
   );
   await Deno.remove(framePbf);

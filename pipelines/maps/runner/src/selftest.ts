@@ -8,6 +8,7 @@ import type { RunnerConfig } from "./config.ts";
 import { createLogger } from "./log.ts";
 import { PHYSICAL_INPUTS, physicalSelftest } from "./physical/selftest.ts";
 import { assertCutChangesNothing } from "./clip-equivalence.ts";
+import { assertMirrorChangesNothing } from "./mirror/selftest.ts";
 import { MemoryStore } from "./store.ts";
 import { ProcessTools } from "./tools.ts";
 
@@ -158,6 +159,20 @@ export async function selftest(
       });
     }
     log("clip selftest ok: the cut extract builds the same objects");
+    // Our copy of the planet, cut into pieces, builds the same maps.
+    for (
+      const [inputs, name] of [
+        [FIXTURE_INPUTS, "fixture"],
+        [PHYSICAL_INPUTS, "physical"],
+      ] as const
+    ) {
+      await assertMirrorChangesNothing(
+        inputs,
+        `${fixturesDir}/geofabrik/test/${name}/${name}-261222.osm.pbf`,
+        { tools, config, now, logger, fetchFn },
+        log,
+      );
+    }
   } catch (error) {
     // The build error says which step failed; the causes say why.
     for (let e: unknown = error; e instanceof Error; e = e.cause) {

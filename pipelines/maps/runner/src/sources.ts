@@ -19,6 +19,9 @@ export const USER_AGENT =
  */
 export const PARALLEL_RANGE_HOSTS: readonly string[] = [
   "copernicus-dem-30m.s3.amazonaws.com",
+  // OpenStreetMap on AWS (Open Data): the planet, for the mirror's bootstrap.
+  "osm-planet-eu-central-1.s3.amazonaws.com",
+  "osm-planet-us-west-2.s3.amazonaws.com",
 ];
 
 /** Whether `url` may be fetched in parallel ranges: only listed hosts. */

@@ -38,6 +38,9 @@ import type { ObjectStore } from "../store.ts";
 const SIMPLIFY_M = 1;
 /** Objects up to 100 m outside the border still show as "outside" in the queue. */
 const PAD_DEG = 0.002;
+/** `tags-filter` expression of the admin divisions. */
+export const ADMIN_FILTER = ["r/boundary=administrative"] as const;
+
 const ADMIN_TAGS = [
   "name",
   "admin_level",
@@ -286,7 +289,7 @@ export async function runFeatureStep(
     work,
     "admin",
     bbox,
-    ["r/boundary=administrative"],
+    ADMIN_FILTER,
     { tags: ADMIN_TAGS, polygonsOnly: true },
   );
   const adminClipped = `${work}/admin.clipped.geojsonseq`;

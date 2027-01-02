@@ -10,6 +10,8 @@
 #   pmtiles (go-pmtiles) 1.31.2
 # The pipeline itself is the Deno program in pipelines/maps/runner, compiled
 # into one binary.
+# The same image runs the OSM mirror (`maps-pipeline osm-update`, 02 §2.2.1)
+# as the `osm-mirror` cron service, with the planet on a volume at OSM_DIR.
 
 ARG DEBIAN_IMAGE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 

@@ -112,9 +112,11 @@ export function makeSnapshot(
   basemapBuild: string,
   signals?: SignalSources,
   feeds: readonly FeedVersionRef[] = [],
+  osmSequence?: number,
 ): SourceSnapshot {
   return {
     osmReplicationAt: osmReplicationAt.toString(),
+    ...(osmSequence === undefined ? {} : { osmSequence }),
     feeds: feeds.toSorted((a, b) =>
       a.feedId < b.feedId ? -1 : a.feedId > b.feedId ? 1 : 0
     ),

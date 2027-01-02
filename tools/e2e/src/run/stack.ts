@@ -14,7 +14,7 @@ import {
   TLS,
 } from "../../../dev-stack/src/config.ts";
 import { RATE_LIMIT_BYPASS } from "../env.ts";
-import { startFixturePipeline } from "./fixture-pipeline.ts";
+import { seedFixtureMirror, startFixturePipeline } from "./fixture-pipeline.ts";
 import { startFixturePlaces } from "./fixture-places.ts";
 
 /** Same flags as the `dev:stack` task in the root `deno.json`. */
@@ -87,6 +87,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
     blobDir: `${runDir}/blobs`,
     token: PIPELINE_TOKEN,
   });
+  // The api picks a map's region from this mirror's manifest.
+  await seedFixtureMirror(`${runDir}/blobs`);
   // The border step's place search asks this, never Nominatim (`fixture-places.ts`).
   const places = startFixturePlaces();
 
@@ -117,7 +119,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
       BLOB_DIR: `${runDir}/blobs`,
       JETLAG_MAP_PIPELINE_URL: pipeline.url,
       JETLAG_PLACE_SEARCH_URL: places.url,
-      // Geofabrik's index and extract sizes, for the region of a border.
+      // Geofabrik's index and extract sizes: only the fallback, which the
+      // seeded mirror leaves unused.
       JETLAG_GEOFABRIK_URL: places.url,
       NO_COLOR: "1",
     },
