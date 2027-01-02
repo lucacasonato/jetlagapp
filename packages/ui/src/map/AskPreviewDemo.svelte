@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { askPreview } from "@jetlag/fixtures/messages";
-  import { type QuestionOverlay, radarGeometry } from "@jetlag/map";
+  import { outcomeExclusions, type QuestionOverlay, radarGeometry } from "@jetlag/map";
   import QuestionComposer from "../questions/QuestionComposer.svelte";
   import { storyAnchor, storyBorder, type StoryMap } from "../storydata-map.ts";
   import AnswerExplanationVisual from "./AnswerExplanationVisual.svelte";
@@ -29,6 +29,13 @@
       answer: "yes",
     }),
   });
+  // One picture per answer, each crossing out what that answer would rule out.
+  const outcomes = $derived(
+    outcomeExclusions(overlay.geometry, storyBorder(map)).map((o) => ({
+      label: { key: `maps.diagram.label.${o.label}` },
+      excluded: o.excluded,
+    })),
+  );
 </script>
 
 <div class="sheet">
@@ -43,7 +50,7 @@
   >
     {#snippet preview()}
       <div data-testid="ask-preview" data-radius={radius}>
-        <AnswerExplanationVisual scene={map.scene} basemap={map.basemap} {overlay} description={askPreview(radius)} variant="mini" />
+        <AnswerExplanationVisual scene={map.scene} basemap={map.basemap} {overlay} description={askPreview(radius)} {outcomes} variant="mini" />
       </div>
     {/snippet}
   </QuestionComposer>

@@ -10,7 +10,7 @@
   });
 </script>
 
-<!-- A seeker's explanation of a radar answer: the result side only, labelled "Hider is in this area", with the sentence under it as the text alternative. -->
+<!-- A seeker's explanation of a radar answer: what the answer rules out is crossed out, the rest is clear, with the sentence under it as the text alternative. -->
 <Story name="Seeker">
   {#snippet template()}
     <StoryMap>
@@ -21,7 +21,7 @@
   {/snippet}
 </Story>
 
-<!-- The hider's explanation: the same side, plus their own dot and "Hider is here". -->
+<!-- The hider's explanation: the same, plus their own dot and "Hider is here". -->
 <Story name="Hider">
   {#snippet template()}
     <StoryMap>
@@ -32,7 +32,7 @@
   {/snippet}
 </Story>
 
-<!-- The preview a seeker sees before sending: both outcomes drawn, each with what it would mean. -->
+<!-- The preview a seeker sees before sending: one picture per answer, "If hotter" and "If colder", each crossing out what that answer would rule out. -->
 <Story name="Preview">
   {#snippet template()}
     <StoryMap>

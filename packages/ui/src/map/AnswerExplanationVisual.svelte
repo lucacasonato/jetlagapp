@@ -1,22 +1,23 @@
 <!--
-  Shows why a question was answered the way it was, as the rulebook's diagram
-  does (04 §5.9.13, §2.2.7 O2): the game border, the dashed radius or dividing
-  line, a star where the seekers asked, a dot for each feature the question
-  used, and the regions filled and labelled in capitals. A crop of the map, so
-  it sits in a card, a panel or a feed item.
+  Shows why a question was answered the way it was (04 §5.9.13, §2.2.7 O2):
+  the game border, the dashed radius or dividing line, a star where the
+  seekers asked and a dot for each feature the question used. What the
+  answer rules out is crossed out with the map's hatch (`excluded`); where
+  the hider can still be has nothing over it. A crop of the map, so it sits
+  in a card, a panel or a feed item.
 
-  The viewer decides what is drawn. A seeker sees the side of the answer and
-  "Hider is in this area". The hider sees the same and their own dot, "Hider
-  is here"; that dot only arrives inside a `HiderPrivate` overlay (D6). A
-  preview draws both outcomes so the seekers can see what each answer would
-  mean.
+  The viewer decides what is drawn. The hider also sees their own dot, "Hider
+  is here"; that dot only arrives inside a `HiderPrivate` overlay (D6). Before
+  a question is asked, `outcomes` draws one small picture per answer, each
+  hatching what that answer would rule out, captioned "If yes", "If no".
+  While a question waits for its answer nothing is hatched.
 
   The picture is not interactive and its canvas is hidden from assistive
   technology: the sentence under it (`description`, from the caller) is the
   text alternative, and says what the diagram shows in the room's units.
 -->
 <script lang="ts">
-  import { type BasemapSource, FIT_PADDING, type MapLayerId, type MapScene, type QuestionOverlay } from "@jetlag/map";
+  import { type BasemapSource, FIT_PADDING, type MapLayerId, type MapScene, type MultiPoly, type QuestionOverlay } from "@jetlag/map";
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
   import MapView from "./MapView.svelte";
@@ -31,9 +32,16 @@
     basemap?: BasemapSource | null | undefined;
     /** `mini` is a thumbnail for lists, `full` the diagram of a panel. */
     variant?: "mini" | "full";
+    /** What the answer rules out, hatched. */
+    excluded?: MultiPoly | undefined;
+    /**
+     * Before asking: one picture per answer, side by side, each hatching what
+     * that answer would rule out. Two or more replace the single picture.
+     */
+    outcomes?: readonly { readonly label: TextContent; readonly excluded: MultiPoly }[];
   }
 
-  const { scene, overlay, description, basemap = null, variant = "full" }: Props = $props();
+  const { scene, overlay, description, basemap = null, variant = "full", excluded = [], outcomes = [] }: Props = $props();
 
   // The border and the question's shapes: stations and transit would compete
   // with the diagram.
@@ -51,10 +59,41 @@
   const captionId = $props.id();
 </script>
 
-<figure class="visual" data-variant={variant} data-viewer={overlay.viewer} data-mode={overlay.mode} aria-labelledby={captionId}>
-  <div class="frame" data-shape={shape}>
-    <MapView {scene} {basemap} {visible} questions={[overlay]} {camera} interactive={false} label={description} />
-  </div>
+<figure
+  class="visual"
+  data-variant={variant}
+  data-viewer={overlay.viewer}
+  data-mode={overlay.mode}
+  data-outcomes={outcomes.length >= 2 ? outcomes.length : undefined}
+  aria-labelledby={captionId}
+>
+  {#if outcomes.length >= 2}
+    <!-- The pictures are one image for assistive technology: the caption says what they show. -->
+    <div class="outcomes" aria-hidden="true">
+      {#each outcomes as outcome, i (i)}
+        <div class="outcome">
+          <Text msg={outcome.label} role="label" tone="secondary" as="span" />
+          <div class="frame" data-shape={shape}>
+            <MapView
+              {scene}
+              {basemap}
+              {visible}
+              questions={[overlay]}
+              eliminated={outcome.excluded}
+              {camera}
+              interactive={false}
+              scaleBar={false}
+              label={outcome.label}
+            />
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else}
+    <div class="frame" data-shape={shape}>
+      <MapView {scene} {basemap} {visible} questions={[overlay]} eliminated={excluded} {camera} interactive={false} label={description} />
+    </div>
+  {/if}
   <figcaption id={captionId}>
     <Text msg={description} role="callout" />
   </figcaption>
@@ -103,6 +142,19 @@
 
   .frame :global(.view) {
     min-block-size: 0;
+  }
+
+  .outcomes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: var(--wp-space-200);
+  }
+
+  .outcome {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-050);
+    min-inline-size: 0;
   }
 
   figcaption {

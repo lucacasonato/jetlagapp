@@ -11,7 +11,7 @@
   });
 </script>
 
-<!-- Before asking: a custom radar in the ask sheet. The crop of the map shows what a yes and a no would keep around where the seekers stand, above the cost and the send button. Change the distance and the circle follows. -->
+<!-- Before asking: a custom radar in the ask sheet. Two crops of the map, "If yes" and "If no", each cross out what that answer would rule out around where the seekers stand, above the cost and the send button. Change the distance and the circle follows. -->
 <Story name="AskPreview">
   {#snippet template()}
     <StoryMap>
@@ -22,7 +22,7 @@
   {/snippet}
 </Story>
 
-<!-- The seekers' page of a radar: where and when they asked, and the side the answer keeps. "Show the preview" shows the question while it waits, with both outcomes. -->
+<!-- The seekers' page of a radar: where and when they asked, and what the answer rules out, crossed out. "Show the preview" shows the question while it waits: only its star and circle. -->
 <Story name="QuestionPageSeeker">
   {#snippet template()}
     <StoryMap>

@@ -22,7 +22,7 @@ export function layerSymbol(id: MapLayerId): LegendSymbol {
     case "metroLines":
       return { kind: "line", mode: "metro", color: "" };
     case "questions":
-      return { kind: "diagram", outcome: "no" };
+      return { kind: "askPoint", end: false };
     case "eliminated":
       return { kind: "eliminated" };
     case "candidates":

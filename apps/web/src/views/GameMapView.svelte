@@ -20,6 +20,7 @@
     type LegendSection,
     type MapLayerId,
     type Position,
+    shownExclusion,
   } from "@jetlag/map";
   import {
     annotationCamera,
@@ -115,6 +116,8 @@
   const look = useLook();
   let drawing = $state(untrack(() => !slowGl));
   const ready = $derived(map.kind === "ready" ? map : undefined);
+  // What is hatched: the controller's one shape for the layers that are on.
+  const excluded = $derived(ready === undefined ? [] : shownExclusion(ready.exclusion, visible));
 
   // The players' ages on the map move on in steps of five seconds: each step
   // redraws the map, which is not free on a phone. Without players there is
@@ -329,7 +332,7 @@
       players={ready.players}
       zones={ready.zones}
       questions={ready.questions}
-      eliminated={ready.elimination?.eliminated}
+      eliminated={excluded}
       candidates={ready.elimination?.candidates}
       stationStates={ready.elimination?.stationStates}
       now={mapNow}

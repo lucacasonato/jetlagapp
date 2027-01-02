@@ -19,11 +19,12 @@
   discs and the hider a rounded square, so the two read apart without colour.
   Players need a clock: the `ClockProvider`'s, or `now`.
 
-  Questions are drawn as the rulebook diagrams are (`questions`: regions with
-  outcome fills and patterns, a dashed radius or dividing line, a star where
-  the seekers asked, features, labels). The seekers' running elimination is one
-  hatched grey shape (`eliminated`) and the edge of what is still possible
-  (`candidates`). What the viewer may see is decided before the data gets here:
+  Questions are drawn by their lines and markers (`questions`: a dashed radius
+  or dividing line, a star where the seekers asked, features); no side is
+  filled. What the answers rule out is one hatched, hue-free shape
+  (`eliminated`, from `excludedArea`), the same look as outside the border,
+  and the area that is still possible has no overlay. `candidates` is the edge
+  of what is still possible. What the viewer may see is decided before the data gets here:
   a hider's own position comes only inside a `HiderPrivate` overlay (D6).
 
   A scale bar (`MapScaleBar`) sits at the bottom start, above the credits, on
@@ -97,7 +98,7 @@
     zones?: readonly ZoneInput[];
     /** Question geometry. A result holds only what the viewer may see (D6). */
     questions?: readonly QuestionOverlay[];
-    /** The area the questions have ruled out, hatched. */
+    /** What the answers rule out, as one shape (`excludedArea`), hatched. */
     eliminated?: MultiPoly | undefined;
     /** The edge of the area that is still possible. */
     candidates?: MultiPoly | undefined;

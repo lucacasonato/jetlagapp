@@ -76,6 +76,7 @@ import { placeNameOf } from "./questions.ts";
 import { answerText, reasonRef, refOf, seekerView } from "./questions-model.ts";
 import type { MapSource } from "./stations.ts";
 import {
+  answeredExclusion,
   awaitScene,
   type LoadedScene,
   questionShapeOf,
@@ -896,6 +897,8 @@ export class QuestionDetailController {
       askedAt: record.askedAt,
       description: shape.description,
       overlay: { ...shape.overlay, askedAt: record.askedAt },
+      excluded: answeredExclusion(shape, scene.border),
+      outcomes: [],
     };
     return this.#shapeValue;
   }

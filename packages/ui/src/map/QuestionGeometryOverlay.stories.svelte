@@ -12,7 +12,7 @@
   });
 </script>
 
-<!-- Radar. The preview outlines both outcomes with what each would mean; the result keeps the side of the answer. The star is where the seekers asked, the dashed circle is the radius. -->
+<!-- Radar. While it waits for the answer only the star where the seekers asked and the dashed radius show; the result crosses out the side the hider is not on. -->
 <Story name="Radar">
   {#snippet template()}
     <StoryMap>
@@ -23,7 +23,7 @@
   {/snippet}
 </Story>
 
-<!-- Radar answered "yes": the hider is inside the circle. The circle is kept, solid; everything outside it is ruled out, grey hatching. -->
+<!-- Radar answered "yes": the hider is inside the circle. Everything outside it is crossed out, with the engine's mask in the same shape; the circle has nothing over it. -->
 <Story name="RadarAnsweredYes">
   {#snippet template()}
     <StoryMap>
@@ -34,7 +34,7 @@
   {/snippet}
 </Story>
 
-<!-- Radar answered "no": the hider is outside the circle. The area outside is kept, solid, and the circle is ruled out. The hatching never covers the side the hider is on. -->
+<!-- Radar answered "no": the hider is outside the circle. The circle is crossed out; the hatching never covers the side the hider is on. -->
 <Story name="RadarAnsweredNo">
   {#snippet template()}
     <StoryMap>
@@ -45,7 +45,7 @@
   {/snippet}
 </Story>
 
-<!-- Thermometer. The dashed line is halfway between the start (filled star) and the end (outlined star). Hotter has up chevrons, colder down chevrons, so the two sides differ without colour. -->
+<!-- Thermometer. The dashed line is halfway between the start (filled star) and the end (outlined star). Answered, the side the hider is not on is crossed out. -->
 <Story name="Thermometer">
   {#snippet template()}
     <StoryMap>
@@ -78,7 +78,7 @@
   {/snippet}
 </Story>
 
-<!-- Tentacles: the circle around the seekers is split by the nearest of four museums. The region of the answer is amber and the others blue. -->
+<!-- Tentacles: the circle around the seekers is split by the nearest of four museums. Everything but the region of the answer is crossed out. -->
 <Story name="Tentacles">
   {#snippet template()}
     <StoryMap>

@@ -92,17 +92,24 @@ export {
   DIAGRAM_LABELS,
   type DiagramLabel,
   type HiderOverlay,
-  lookOf,
   type OverlayData,
   overlayData,
   type OverlayMode,
   QUESTION_LAYER,
   type QuestionOverlay,
-  regionLabel,
   type SeekerOverlay,
-  shownInMode,
   singleArea,
 } from "./overlays.ts";
+export {
+  excludedArea,
+  excludedBy,
+  type Excluding,
+  type Exclusion,
+  type OutcomeExclusion,
+  outcomeExclusions,
+  possibleArea,
+  shownExclusion,
+} from "./exclusion.ts";
 export {
   DIVISION_LAYER_IDS,
   DIVISION_LEVELS,
