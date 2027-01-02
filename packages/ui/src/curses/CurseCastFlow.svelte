@@ -122,7 +122,7 @@
 
 <Sheet bind:open title={{ key: "game.cast.title" }} size="large" onDismiss={onCancel}>
   <div class="flow" data-step={id} data-testid="cast-sheet">
-    <FlowStepper {steps} current={step} onBack={step > 0 ? () => (step -= 1) : undefined} level={2} />
+    <FlowStepper {steps} current={step} onBack={step > 0 ? () => (step -= 1) : undefined} level={2} backSlot={false} />
 
     {#if id === "choose"}
       {#if options.length === 0}

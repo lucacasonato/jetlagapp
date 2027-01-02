@@ -13,6 +13,7 @@
   import { storyClockStart } from "../storydata-game.ts";
   import { cardDef } from "@jetlag/rules";
   import type { MoveWindowView, PowerupChoice, PowerupEffect } from "./powerup.ts";
+  import PickList from "./PickList.svelte";
   import PowerupPlayFlow from "./PowerupPlayFlow.svelte";
 
   interface Props {
@@ -50,6 +51,9 @@
   const moveWindow = $derived(
     effect === "move" ? (cardArgs(cardDef(STORY_CARDS.move)!, "M")["window"] as Temporal.Duration) : undefined,
   );
+
+  const NAMES = ["Monaco-Ville", "Larvotto", "Fontvieille"];
+  const stations = NAMES.map((label, index) => ({ value: `s-${index}`, label }));
 
   let open = $state(true);
   let chosen = $state<readonly string[]>([]);
@@ -91,9 +95,15 @@
   {moving}
   target={effect === "veto" || effect === "randomize" ? cardMessages.question : undefined}
   placement={effect === "timeTrap" ? placement : undefined}
+  placementValid={chosen.length > 0}
   onPlay={play}
 />
 
 {#snippet placement()}
-  <Text msg={cardMessages.placement} role="body" />
+  <PickList
+    label={cardMessages.placement}
+    options={stations}
+    value={chosen[0]}
+    onChange={(station) => (chosen = [station])}
+  />
 {/snippet}

@@ -10,7 +10,7 @@
   import { page } from "$app/state";
   import { Banner } from "@jetlag/ui";
   import { getGameRuntime } from "./game-runtime.ts";
-  import { questionPath } from "./screens.ts";
+  import { questionPath, ref } from "./screens.ts";
   import HandPanel from "../views/HandPanel.svelte";
 
   const runtime = getGameRuntime();
@@ -42,6 +42,21 @@
       title={runtime.notice}
       dismissible
       onDismiss={() => runtime.desk.dismissNotice()}
+    />
+  </div>
+{/if}
+
+{#if hand !== undefined && hand.castNow.length > 0}
+  <div class="notice" data-testid="cast-now">
+    <Banner
+      tone="warning"
+      title={ref("game.hand.castNow.title")}
+      body={ref("game.hand.castNow.body")}
+      actions={[{
+        label: ref("game.hand.castNow.action"),
+        variant: "primary",
+        onPress: () => runtime.desk.openCast(hand?.castNow[0]?.id),
+      }]}
     />
   </div>
 {/if}

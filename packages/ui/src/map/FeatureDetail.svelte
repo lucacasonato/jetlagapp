@@ -21,6 +21,7 @@
   import type { Snippet } from "svelte";
   import IconButton from "../actions/IconButton.svelte";
   import { useLook } from "../context/look.ts";
+  import Icon from "../foundations/Icon.svelte";
   import Text from "../foundations/Text.svelte";
   import { type TextContent, userText } from "../msg.ts";
   import Sheet from "../overlays/Sheet.svelte";
@@ -37,9 +38,11 @@
      * station marks). It is given the details it is for.
      */
     actions?: Snippet<[FeatureDetails]> | undefined;
+    /** A Time Trap on this station: what it is worth now and how it grows. */
+    trap?: { value: Temporal.Duration; step: Temporal.Duration; interval: Temporal.Duration } | undefined;
   }
 
-  const { details, onClose, placement = "overlay", actions }: Props = $props();
+  const { details, onClose, placement = "overlay", actions, trap }: Props = $props();
 
   const look = useLook();
   const uid = $props.id();
@@ -153,6 +156,15 @@
       {#if distance !== undefined}
         <Text msg={distance} role="callout" />
       {/if}
+      {#if trap !== undefined && details.kind === "station"}
+        <div class="trap" data-testid="feature-trap">
+          <span class="trap-icon"><Icon name="card.timeBonus" size="md" /></span>
+          <div class="trap-text">
+            <Text msg={{ key: "maps.feature.trap", params: { value: trap.value } }} role="bodyStrong" />
+            <Text msg={{ key: "game.trap.grows", params: { step: trap.step, interval: trap.interval } }} role="footnote" tone="secondary" />
+          </div>
+        </div>
+      {/if}
       {#if byMode.length > 0}
         <section class="lines" aria-labelledby="{uid}-lines">
           <Text
@@ -256,6 +268,30 @@
     align-items: center;
     gap: var(--wp-space-200);
     min-block-size: var(--wp-size-icon-md);
+  }
+
+  /* The trap has its own colour on the map (the station's mark), so the line
+     that names it wears the same one. */
+  .trap {
+    display: flex;
+    align-items: center;
+    gap: var(--wp-space-300);
+    padding: var(--wp-space-200) var(--wp-space-300);
+    border-radius: var(--wp-radius-md);
+    border-inline-start: var(--wp-space-100) solid var(--wp-map-station-time-trap);
+    background: color-mix(in srgb, var(--wp-map-station-time-trap) 14%, var(--wp-sys-surface-raised));
+  }
+
+  .trap-icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--wp-map-station-time-trap);
+  }
+
+  .trap-text {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
   }
 
   .lead {

@@ -23,7 +23,7 @@
   "game.score.pauses": ".input {$count :integer} .match $count one {{{$count} pause not counted, {$total :jl:duration style=long}}} * {{{$count} pauses not counted, {$total :jl:duration style=long}}}",
   "game.score.pause.line": "{$reason}, {$length :jl:duration style=long}",
   "game.score.line.seal": "Cast at {$at :jl:duration style=digital}",
-  "game.score.line.percent": "{$name}, {$share :percent} of base time",
+  "game.score.line.percent": "{$name} +{$share :percent}",
   "game.score.line.copies": "{$name} copies {$copies}",
   "game.score.line.copiesNone": "{$name} has no time bonus to copy",
   "game.score.line.tinyCasts": ".input {$casts :integer} .match $casts one {{Cast {$casts} time}} * {{Cast {$casts} times}}",

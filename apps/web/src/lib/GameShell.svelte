@@ -55,7 +55,9 @@
   import CastOverlay from "./CastOverlay.svelte";
   import CorrectionOverlay from "./CorrectionOverlay.svelte";
   import CursePrompt from "./CursePrompt.svelte";
+  import DeckPrompt from "./DeckPrompt.svelte";
   import HandOverlays from "./HandOverlays.svelte";
+  import LongShotPrompt from "./LongShotPrompt.svelte";
   import PauseRest from "./PauseRest.svelte";
   import { stoppedKey, timersOf } from "./controllers/multi-day-model.ts";
   import StationPrompt from "./StationPrompt.svelte";
@@ -227,6 +229,10 @@
         curseId: id.replace(/^curse-/, ""),
       }));
     }
+    // The traps are listed in the Game tab, with what each is worth now.
+    if (item?.kind === "timeTraps") {
+      void goto(fill("/games/:gameId/score", page.params));
+    }
     if (item?.kind === "correction") {
       void goto(fill("/games/:gameId/corrections", page.params));
     }
@@ -308,6 +314,8 @@
         <CorrectionOverlay />
         <StationPrompt />
         <CursePrompt />
+        <DeckPrompt />
+        <LongShotPrompt />
         <!-- Last, so a pause or a rest is drawn over a blocking curse. -->
         <PauseRest />
       {/if}

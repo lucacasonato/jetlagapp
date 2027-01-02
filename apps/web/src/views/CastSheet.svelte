@@ -26,6 +26,7 @@
     evidence: readonly EvidenceItem[];
     stations: StationsView;
     questions: readonly BanOption[];
+    seekers: readonly { id: string; name: string }[];
     onSet: (patch: Partial<Omit<CastFlowState, "open" | "offline">>) => void;
     onChoose: (cardId: string | undefined) => void;
     onAssert: (id: string, on: boolean) => void;
@@ -43,6 +44,7 @@
     evidence,
     stations,
     questions,
+    seekers,
     onSet,
     onChoose,
     onAssert,
@@ -115,6 +117,7 @@
       {flow}
       {stations}
       {questions}
+      {seekers}
       {onSet}
       {onAssert}
     />

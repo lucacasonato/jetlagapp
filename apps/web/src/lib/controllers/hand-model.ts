@@ -87,8 +87,8 @@ export interface HandView {
   readonly answerCards: readonly string[];
   /** The question that waits for the hider's answer. */
   readonly pendingQuestionId: string | undefined;
-  /** Kept cards that cast at once (Empty Mind). TODO(SCR-17): the expansion's cast-now cards. */
-  readonly castNow: number;
+  /** Kept cards that are cast at once (Empty Mind). They wait to be cast. */
+  readonly castNow: readonly CardView[];
 }
 
 export interface HandContext {
@@ -156,7 +156,7 @@ function copyBlock(
     const block = moveBlock(run, ctx);
     return block === undefined ? undefined : block;
   }
-  // TODO(SCR-17): Time Trap and the other expansion cards.
+  if (effect === "timeTrap") return undefined;
   return ref("game.hand.reason.copyExpansion");
 }
 
@@ -241,17 +241,18 @@ export function deriveHand(
       }
       continue;
     }
-    if (effect === "timeTrap") {
-      // TODO(SCR-17): the station picker and the placement.
-      playability[view.id] = no("game.hand.reason.timeTrapSoon");
-      continue;
-    }
     if (blocked !== undefined) {
       playability[view.id] = { playable: false, reason: blocked };
       continue;
     }
     const others = hand.filter((c) => c.instance.id !== entry.instance.id);
     const rest = others.map((c) => c.view);
+    if (effect === "timeTrap") {
+      // The station is chosen in the play sheet, from the map's list.
+      plans[view.id] = { cardId: view.id, effect, card: view, hand: rest };
+      playability[view.id] = YES;
+      continue;
+    }
     if (effect === "move") {
       const block = moveBlock(run, ctx);
       if (block !== undefined) {
@@ -357,7 +358,7 @@ export function deriveHand(
     clarifications,
     answerCards,
     pendingQuestionId: waiting?.id,
-    castNow: deck.castNow.length,
+    castNow: known(deck.castNow, ctx.size).map((c) => c.view),
   };
 }
 

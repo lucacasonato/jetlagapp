@@ -25,6 +25,7 @@
   import GameMapView from "../views/GameMapView.svelte";
   import MapStatusChip from "../views/MapStatusChip.svelte";
   import { mapStatusOf } from "./controllers/map-status.ts";
+  import { deriveTraps } from "./controllers/trap-model.ts";
 
   const runtime = getGameRuntime();
   const { app } = getAppContext();
@@ -104,6 +105,14 @@
     );
   });
 
+  // A Time Trap on the tapped station: its value grows with the hider clock.
+  const trap = $derived.by(() => {
+    if (picked?.kind !== "station" || ready === undefined) return undefined;
+    return deriveTraps(ready.state, clock, () => undefined).stations.get(
+      picked.id,
+    );
+  });
+
   const status = $derived(
     ready === undefined ? undefined : mapStatusOf(ready, drawn?.outsideZoneM),
   );
@@ -168,6 +177,7 @@
         void goto(fill("/games/:gameId/map-rules/:categoryId?", page.params))}
       status={status === undefined ? undefined : chip}
       {details}
+      {trap}
       onPick={(hit) => (picked = hit)}
       onGround={simulated === undefined ? undefined : (at) => {
         if (simulated.mode !== "armed") return false;

@@ -119,6 +119,7 @@
   "game.powerup.step.confirm": "Confirm",
   "game.powerup.target": "For: {$question}",
   "game.powerup.discarding": ".input {$count :integer} .match $count one {{Discarding {$count} card}} * {{Discarding {$count} cards}}",
+  "game.powerup.explain.timeTrap": "Both sides see the station and what the trap is worth, from now on.",
   "game.powerup.explain.duplicateOf": "This card becomes a copy of {$name}.",
   "game.powerup.explain.move": ".input {$count :integer} .match $count one {{You discard {$count} card, the seekers learn your station, and you get {$window :jl:duration style=long} to set up somewhere new. The seekers are frozen and your hiding clock stops until it ends.}} * {{You discard your {$count} cards, the seekers learn your station, and you get {$window :jl:duration style=long} to set up somewhere new. The seekers are frozen and your hiding clock stops until it ends.}}",
   "game.powerup.move.title": "The seekers learn the station you are at now",

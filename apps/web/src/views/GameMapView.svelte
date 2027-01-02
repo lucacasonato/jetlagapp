@@ -40,7 +40,7 @@
     Spinner,
     useLook,
   } from "@jetlag/ui";
-  import { type Snippet, untrack } from "svelte";
+  import { type ComponentProps, type Snippet, untrack } from "svelte";
   import type {
     AnnotationActions,
     AnnotationsView,
@@ -66,6 +66,8 @@
     status?: Snippet | undefined;
     /** The tapped station or place, whose details are open. */
     details?: FeatureDetails | undefined;
+    /** A Time Trap on the tapped station, with what it is worth now. */
+    trap?: ComponentProps<typeof FeatureDetail>["trap"];
     /** A station or place was tapped, or its details closed (`undefined`). */
     onPick?: (
       (hit: { kind: "station" | "poi"; id: string } | undefined) => void
@@ -103,6 +105,7 @@
     onMapRules,
     status,
     details,
+    trap,
     onPick = () => {},
     onGround,
     annotations,
@@ -257,6 +260,10 @@
   ? undefined
   : `${own.position[1].toFixed(5)},${own.position[0].toFixed(5)}`}
   data-zones={ready?.zones.map((z) => z.variant).sort().join(" ")}
+  data-trapped={ready === undefined
+  ? undefined
+  : [...ready.stationStates].filter(([, state]) => state === "timeTrap")
+    .map(([id]) => id).sort().join(" ")}
   data-remaining={ready?.elimination === undefined
   ? undefined
   : `${ready.elimination.remaining.remaining}/${ready.elimination.remaining.total}`}
@@ -334,7 +341,7 @@
       questions={ready.questions}
       eliminated={excluded}
       candidates={ready.elimination?.candidates}
-      stationStates={ready.elimination?.stationStates}
+      stationStates={ready.stationStates}
       now={mapNow}
       describedBy={summaryId}
       {camera}
@@ -423,6 +430,7 @@
     <!-- Beside the map, not in it: on a wide window it takes its room. -->
     <FeatureDetail
       {details}
+      {trap}
       onClose={() => onPick(undefined)}
       actions={annotations !== undefined && annotationActions !== undefined
       ? marks

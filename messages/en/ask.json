@@ -206,7 +206,7 @@
   "ask.strip.blocking": "Blocks",
   "ask.strip.untilCleared": "Until cleared",
   "ask.strip.notDelivered": "Not sent",
-  "ask.strip.timeTraps": "{$count :integer} time traps",
+  "ask.strip.timeTraps": ".input {$count :integer} .match $count one {{{$count} time trap}} * {{{$count} time traps}}",
   "ask.strip.more": "Show {$count :integer} more items",
   "ask.strip.moreShort": "+{$count :integer}",
   "ask.strip.sheetTitle": "Active items",

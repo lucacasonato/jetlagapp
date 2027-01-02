@@ -68,7 +68,12 @@
         </span>
       </span>
       <span class="text">
-        <Text msg={option.label} />
+        <span class="line">
+          <Text msg={option.label} />
+          {#if option.trailing !== undefined}
+            <span class="trailing"><Text msg={option.trailing} role="callout" tone="secondary" numeric /></span>
+          {/if}
+        </span>
         {#if option.description !== undefined}
           <Text id={`${name}-${option.value}`} msg={option.description} role="footnote" tone="secondary" />
         {/if}
@@ -142,6 +147,18 @@
     inset-inline: var(--wp-space-400) 0;
     block-size: var(--wp-border-outline);
     background: color-mix(in srgb, var(--wp-sys-border-default) 30%, transparent);
+  }
+
+  .line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--wp-space-300);
+    min-inline-size: 0;
+  }
+
+  .trailing {
+    flex: none;
   }
 
   .text {

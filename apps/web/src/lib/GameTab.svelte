@@ -30,6 +30,7 @@
   } from "./controllers/multi-day-model.ts";
   import { zoneDismissal } from "./controllers/zone-dismissal.ts";
   import DaysPanel from "../views/DaysPanel.svelte";
+  import ExpansionSection from "./ExpansionSection.svelte";
   import { fill, questionPath, ref } from "./screens.ts";
   import { getGameRuntime } from "./game-runtime.ts";
   import GamePanel from "../views/GamePanel.svelte";
@@ -302,6 +303,10 @@
   {/if}
 {/snippet}
 
+{#snippet expansion()}
+  <ExpansionSection />
+{/snippet}
+
 {#snippet days()}
   {#if ready !== undefined}
     <DaysPanel
@@ -333,6 +338,7 @@
     <GamePanel
       {days}
       {pauses}
+      {expansion}
       standings={ready.board.standings}
       teams={ready.board.teams}
       gameEnded={ready.over !== undefined}

@@ -7,9 +7,12 @@
   (V2-17).
 -->
 <script lang="ts">
+  import type { IconName } from "@jetlag/tokens";
   import {
     Banner,
     Checkbox,
+    getMessagesContext,
+    PickList,
     Select,
     Stack,
     Stepper,
@@ -27,11 +30,30 @@
     flow: CastFlowState;
     stations: StationsView;
     questions: readonly BanOption[];
+    /** The seekers, for the Passenger Princess. */
+    seekers: readonly { id: string; name: string }[];
     onSet: (patch: Partial<Omit<CastFlowState, "open" | "offline">>) => void;
     onAssert: (id: string, on: boolean) => void;
   }
 
-  const { plan, flow, stations, questions, onSet, onAssert }: Props = $props();
+  const { plan, flow, stations, questions, seekers, onSet, onAssert }: Props =
+    $props();
+
+  const messages = getMessagesContext();
+  // The question of the Gilded Inquiry, as a list the hider can search.
+  const secretOptions = $derived(
+    plan.params.includes("secret")
+      ? questions.map((q) => ({
+        value: q.id,
+        label: messages.resolve(q.text),
+        group: {
+          id: q.category,
+          label: ref(`question.category.${q.category}.name`),
+          icon: `category.${q.category}` as IconName,
+        },
+      }))
+      : [],
+  );
 
   const kind = $derived(plan.physical?.record);
   const numeric = $derived(recordIsNumber(plan));
@@ -116,6 +138,31 @@
         max={99}
         onChange={(value) => onSet({ pattern: value })}
       />
+    {/if}
+
+    {#if plan.params.includes("secret")}
+      <div data-testid="cast-secret">
+        <Stack gap="300">
+          <Banner tone="info" title={ref("game.cast.param.secretTitle")} body={ref("game.cast.param.secretBody")} />
+          <PickList
+            label={ref("game.cast.param.secret")}
+            options={secretOptions}
+            value={flow.secret}
+            onChange={(value) => onSet({ secret: value })}
+          />
+        </Stack>
+      </div>
+    {/if}
+
+    {#if plan.params.includes("member")}
+      <div data-testid="cast-member">
+        <Select
+          label={ref("game.cast.param.member")}
+          options={seekers.map((m) => ({ value: m.id, label: userText(m.name) }))}
+          value={flow.member}
+          onChange={(value) => onSet({ member: value })}
+        />
+      </div>
     {/if}
 
     {#if plan.params.includes("banned")}

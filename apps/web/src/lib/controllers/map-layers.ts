@@ -79,7 +79,7 @@ export function legendOf(
   return legendSections({
     scene: map.scene,
     visible,
-    stationStates: new Set(map.elimination?.stationStates.values() ?? []),
+    stationStates: new Set(map.stationStates.values()),
     players: map.players.map((p) => ({
       role: p.role,
       group: p.group,

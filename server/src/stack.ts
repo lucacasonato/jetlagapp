@@ -215,6 +215,7 @@ export async function buildStack(options: StackOptions): Promise<Stack> {
     userOf: (gameId, membership) => late.rooms?.userOf(gameId, membership),
     // The testing intents (skip the hiding period): never in production.
     testTools: config.appEnv !== "production",
+    listedDeckOrder: config.e2eListedDeckOrder === true,
   });
 
   const notificationSettings = new NotificationSettingsStore(main);

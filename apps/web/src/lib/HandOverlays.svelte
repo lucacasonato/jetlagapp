@@ -9,6 +9,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { crowFlightM } from "./controllers/ask-location.ts";
   import { getGameRuntime } from "./game-runtime.ts";
   import CardDetailSheet from "../views/CardDetailSheet.svelte";
   import DiscardConfirm from "../views/DiscardConfirm.svelte";
@@ -84,6 +85,27 @@
     }
   }
 
+  // How far each station is from the hider: from their own position when the
+  // map has it, else from the station they hide at.
+  const distances = $derived.by(() => {
+    const list = ready?.stations.kind === "ready" ? ready.stations.list : [];
+    if (list.length === 0) return undefined;
+    const map = runtime.mapSnapshot;
+    const own = map.kind === "ready"
+      ? map.players.find((p) => p.group === "self")?.position
+      : undefined;
+    const home = list.find((s) => s.id === ready?.model.run?.station);
+    const origin = own !== undefined
+      ? { lon: own[0], lat: own[1] }
+      : home === undefined
+      ? undefined
+      : { lon: home.lon, lat: home.lat };
+    if (origin === undefined) return undefined;
+    return Object.fromEntries(
+      list.map((s) => [s.id, crowFlightM(origin, { lon: s.lon, lat: s.lat })]),
+    );
+  });
+
   const offer = $derived(hand?.offer);
   const reveal = $derived(offer === undefined ? state?.reveal : undefined);
   const forced = $derived(
@@ -138,12 +160,15 @@
     {plan}
     sending={state.play.kind === "sending"}
     failure={state.play.kind === "failed" ? state.play.reason : undefined}
+    stations={ready?.stations ?? { kind: "idle" }}
+    {distances}
     onPlay={(chosen, discardIds) => void play(chosen, discardIds)}
     onCancel={() => {
       controller.dismissPlay();
       handUi.closePlay();
     }}
     onDismissFailure={() => controller.dismissPlay()}
+    onRetryStations={() => controller.retryStations()}
   />
   <DiscardConfirm
     name={discardCard?.name}

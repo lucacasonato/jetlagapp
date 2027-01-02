@@ -40,6 +40,24 @@ export function cardArgs(
   );
 }
 
+/**
+ * The message arguments of a cast condition's label: its limit for a size
+ * (`maxDistance` and `minDistance` are the label's `distance`).
+ */
+export function conditionArgs(
+  params: Readonly<Record<string, unknown>> | undefined,
+  size: Size,
+): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).map((
+      [name, value],
+    ) => [
+      name === "maxDistance" || name === "minDistance" ? "distance" : name,
+      forSize(value, size),
+    ]),
+  );
+}
+
 const SIZE_LETTER: Readonly<Record<SizeName, Size>> = {
   small: "S",
   medium: "M",

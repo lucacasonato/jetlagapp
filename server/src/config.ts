@@ -205,6 +205,12 @@ export interface Config {
    * unless `APP_ENV=local` or `test`.
    */
   e2eRateLimitBypass?: string;
+  /**
+   * `E2E_LISTED_DECK_ORDER=1`: decks are not shuffled, the first card of the
+   * room's deck is on top, so a browser suite knows what a draw shows. Refused
+   * unless `APP_ENV=local` or `test`.
+   */
+  e2eListedDeckOrder?: boolean;
 }
 
 /** One workflow and environment that may hold one CI scope. */
@@ -580,6 +586,7 @@ const envSchema = z.object({
   UNLOCK_PEPPERS: z.string().min(1).optional(),
   E2E_RATE_LIMIT_BYPASS: z.string().min(32, "needs at least 32 characters")
     .optional(),
+  E2E_LISTED_DECK_ORDER: z.enum(["1"]).optional(),
   UNLOCK_PEPPER_CURRENT: z.string().min(1).optional(),
   ROOM_MAX_PLAYERS: z.string().regex(/^\d+$/, "must be an integer")
     .transform(Number).pipe(z.number().int().min(2).max(50)).default(12),
@@ -1004,6 +1011,16 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
       message: `is refused when APP_ENV=${parsed.APP_ENV}`,
     });
   }
+  if (
+    parsed.E2E_LISTED_DECK_ORDER !== undefined &&
+    parsed.APP_ENV !== "local" && parsed.APP_ENV !== "test"
+  ) {
+    issues.push({
+      code: "config.invalid",
+      variable: "E2E_LISTED_DECK_ORDER",
+      message: `is refused when APP_ENV=${parsed.APP_ENV}`,
+    });
+  }
   if (issues.length > 0) throw new ConfigError(issues);
 
   return {
@@ -1086,6 +1103,9 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     otelEnabled: parsed.OTEL_DENO === "true",
     ...(parsed.E2E_RATE_LIMIT_BYPASS !== undefined && {
       e2eRateLimitBypass: parsed.E2E_RATE_LIMIT_BYPASS,
+    }),
+    ...(parsed.E2E_LISTED_DECK_ORDER !== undefined && {
+      e2eListedDeckOrder: true,
     }),
   };
 }
