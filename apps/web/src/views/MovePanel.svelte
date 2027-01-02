@@ -11,6 +11,7 @@
   import type {
     DeclareView,
     MovePanelView,
+    StationSearchView,
     StationsView,
   } from "./types.ts";
 
@@ -19,12 +20,22 @@
     move: MovePanelView;
     stations: StationsView;
     declare: DeclareView;
+    search: StationSearchView;
+    onQuery: (query: string) => void;
     onDeclare: (stationId: string) => void;
     onRetryStations: () => void;
   }
 
-  const { role, move, stations, declare, onDeclare, onRetryStations }: Props =
-    $props();
+  const {
+    role,
+    move,
+    stations,
+    declare,
+    search,
+    onQuery,
+    onDeclare,
+    onRetryStations,
+  }: Props = $props();
 </script>
 
 <div data-testid="move-panel" data-role={role}>
@@ -68,6 +79,8 @@
         <StationPicker
           {stations}
           {declare}
+          {search}
+          {onQuery}
           {onDeclare}
           onRetry={onRetryStations}
         />

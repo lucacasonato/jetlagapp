@@ -2,6 +2,7 @@
 // The roles, test ids and the content catalog's card names find things; the
 // draft copy never does, except for the few buttons that have no other handle.
 import { expect, type Locator, type Page } from "@playwright/test";
+import { chooseStation } from "../src/game-setup.ts";
 
 export const open = (page: Page, tab: RegExp) =>
   page.getByRole("navigation").getByRole("button", { name: tab }).click();
@@ -126,18 +127,7 @@ export async function declareOther(
   scope: Locator,
   not: string,
 ): Promise<string> {
-  const radios = scope.getByTestId("station-picker").getByRole("radio");
-  await expect(radios.nth(1)).toBeVisible();
-  const count = await radios.count();
-  for (let i = 0; i < count; i++) {
-    const name = (await radios.nth(i).evaluate((el) =>
-      (el as HTMLInputElement).labels?.[0]?.textContent ?? ""
-    )).trim();
-    if (name !== not) {
-      await radios.nth(i).check();
-      await scope.getByTestId("declare-station").getByRole("button").click();
-      return name;
-    }
-  }
-  throw new Error("no other station");
+  const { name } = await chooseStation(scope, { not });
+  await scope.getByTestId("declare-station").getByRole("button").click();
+  return name;
 }

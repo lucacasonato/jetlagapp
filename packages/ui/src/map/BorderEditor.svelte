@@ -7,10 +7,11 @@
     open while drawing on a wide editor.
   - The border's area, live, in the editor's units, with the recommended range
     of the map's size when there is one.
-  - Import a boundary: a search (an OSM admin area: "Switzerland", "King
-    County"), results with their kind and area, each to add or to cut out.
-    Hovering or focusing a result previews it on the map. Only when the
-    screen can search (`onSearch`).
+  - Import a boundary: a field-looking button opens the place search (an OSM
+    admin area: "Switzerland", "King County") in a `SearchOverlay`, with the
+    results and their kind and area. The panel never lists them: a pick
+    previews the place on the map and shows it here, to add or to cut out.
+    Only when the screen can search (`onSearch`).
   - The parts the border is made of, in order: select one, turn an added part
     into a cut-out and back, delete it.
   - The corners of the selected part, the list alternative to the handles on
@@ -24,12 +25,11 @@
   import Button from "../actions/Button.svelte";
   import IconButton from "../actions/IconButton.svelte";
   import Disclosure from "../containers/Disclosure.svelte";
-  import Spinner from "../display/Spinner.svelte";
-  import Banner from "../feedback/Banner.svelte";
+  import SearchOverlay from "../overlays/SearchOverlay.svelte";
   import Icon from "../foundations/Icon.svelte";
   import SplitRow from "../foundations/SplitRow.svelte";
   import Text from "../foundations/Text.svelte";
-  import SearchField from "../inputs/SearchField.svelte";
+  import SearchTrigger from "../inputs/SearchTrigger.svelte";
   import Menu from "../overlays/Menu.svelte";
   import LiveRegion from "../a11y/LiveRegion.svelte";
   import { getMessagesContext } from "../context/messages.ts";
@@ -137,6 +137,22 @@
   const menuPart = $derived(parts.find((p) => p.id === menuFor));
 
   /** Degrees as the list shows them: five decimals, about a metre. */
+  // The place search runs in an overlay; the panel keeps the place it found.
+  // What is typed there is only what the field shows: the screen gets the
+  // query when it is searched for.
+  let searching = $state(false);
+  let typed = $state("");
+  const shown = $derived(results.find((r) => r.id === previewed));
+
+  /** "Country · 41,285 km²", and where it is when two share a name. */
+  function meta(r: BoundaryResult): MsgRef {
+    const level = messages.resolve(r.level);
+    const size = messages.resolve(area(r.areaM2));
+    return r.context === undefined
+      ? { key: "maps.editor.border.resultMeta", params: { level, area: size } }
+      : { key: "maps.editor.border.resultMetaIn", params: { level, area: size, place: r.context } };
+  }
+
   function where(p: readonly [number, number]): MsgRef {
     return { key: "maps.editor.border.cornerAt", params: { lat: p[1], lon: p[0] } };
   }
@@ -223,64 +239,69 @@
   {#if onSearch !== undefined}
   <section class="section" aria-labelledby="border-import">
     <Text msg={{ key: "maps.editor.border.importTitle" }} role="headline" as="h3" id="border-import" />
-    <SearchField
+    <SearchTrigger
       label={{ key: "maps.editor.border.search" }}
       placeholder={{ key: "maps.editor.border.searchPlaceholder" }}
-      value={query}
-      onSubmit={(q) => onSearch?.(q)}
+      value={query === "" ? undefined : userText(query)}
+      onPress={() => {
+        typed = query;
+        searching = true;
+      }}
     />
-    {#if searchState === "searching"}
-      <div class="searching"><Spinner size="sm" label={{ key: "maps.editor.border.searching" }} /></div>
-    {:else if searchState === "error"}
-      <Banner
-        tone="danger"
-        title={{ key: "maps.editor.border.searchError" }}
-        actions={[{ label: { key: "maps.editor.retry" }, onPress: () => onSearch?.(query) }]}
-      />
-    {:else if searchState === "done" && results.length === 0}
-      <Text msg={{ key: "maps.editor.border.noResults", params: { query } }} role="footnote" tone="secondary" />
-    {/if}
-    {#if results.length > 0 && searchState !== "searching"}
+    <!-- The place on the map, picked in the search (or the first found). -->
+    {#if shown !== undefined}
       <ul class="results" aria-label={messages.resolve({ key: "maps.editor.border.results" })}>
-        {#each results as r (r.id)}
-          <li
-            class="result"
-            data-result={r.id}
-            data-previewed={r.id === previewed || undefined}
-            onpointerenter={() => onPreview?.(r.id)}
-            onpointerleave={() => onPreview?.(undefined)}
-            onfocusin={() => onPreview?.(r.id)}
-          >
-            <span class="result-text">
-              <Text msg={userText(r.name)} role="bodyStrong" maxLines={1} />
-              <Text
-                msg={r.context === undefined
-                  ? { key: "maps.editor.border.resultMeta", params: { level: messages.resolve(r.level), area: messages.resolve(area(r.areaM2)) } }
-                  : { key: "maps.editor.border.resultMetaIn", params: { level: messages.resolve(r.level), area: messages.resolve(area(r.areaM2)), place: r.context } }}
-                role="footnote"
-                tone="secondary"
-                maxLines={2}
-              />
-            </span>
-            <span class="result-actions">
-              <Button
-                variant="secondary"
-                size="md"
-                label={{ key: "maps.editor.border.add" }}
-                onPress={() => onImport?.(r.id, "add")}
-              />
-              <IconButton
-                variant="outlined"
-                icon="map.subtract"
-                label={{ key: "maps.editor.border.subtractNamed", params: { name: r.name } }}
-                onPress={() => onImport?.(r.id, "subtract")}
-              />
-            </span>
-          </li>
-        {/each}
+        <li class="result" data-result={shown.id} data-previewed>
+          <span class="result-text">
+            <Text msg={userText(shown.name)} role="bodyStrong" maxLines={1} />
+            <Text msg={meta(shown)} role="footnote" tone="secondary" maxLines={2} />
+          </span>
+          <span class="result-actions">
+            <Button
+              variant="secondary"
+              size="md"
+              label={{ key: "maps.editor.border.add" }}
+              onPress={() => onImport?.(shown.id, "add")}
+            />
+            <IconButton
+              variant="outlined"
+              icon="map.subtract"
+              label={{ key: "maps.editor.border.subtractNamed", params: { name: shown.name } }}
+              onPress={() => onImport?.(shown.id, "subtract")}
+            />
+          </span>
+        </li>
       </ul>
     {/if}
   </section>
+  <SearchOverlay
+    bind:open={searching}
+    label={{ key: "maps.editor.border.search" }}
+    placeholder={{ key: "maps.editor.border.searchPlaceholder" }}
+    query={typed}
+    onQuery={(q) => (typed = q)}
+    results={typed.trim() === query.trim() && searchState === "done"
+      ? results.map((r) => ({
+        id: r.id,
+        label: userText(r.name),
+        detail: meta(r),
+        icon: "map.boundary" as const,
+        selected: r.id === previewed,
+      }))
+      : []}
+    status={searchState === "searching" ? "loading" : searchState === "error" ? "error" : "ready"}
+    error={{ key: "maps.editor.border.searchError" }}
+    onRetry={() => onSearch?.(typed)}
+    empty={searchState === "done" && typed.trim() === query.trim()
+      ? { key: "maps.editor.border.noResults", params: { query } }
+      : undefined}
+    hint={{ key: "maps.editor.border.searchHint" }}
+    onSubmit={(q) => onSearch?.(q)}
+    submitLabel={typed.trim() === query.trim() && searchState === "done"
+      ? undefined
+      : { key: "maps.editor.border.searchFor", params: { query: typed.trim() } }}
+    onPick={(id) => onPreview?.(id)}
+  />
   {/if}
 
   <section class="section" aria-labelledby="border-parts">
@@ -435,12 +456,6 @@
 
   .fit[data-fits="false"] {
     color: var(--wp-sys-status-warning-fg);
-  }
-
-  .searching {
-    display: flex;
-    justify-content: center;
-    padding: var(--wp-space-200);
   }
 
   .results,

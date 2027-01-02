@@ -51,9 +51,20 @@ has focus, a value or a placeholder.
   pill; web outlined. Deviation from 04: "suggestions slot" is a data prop so
   the combobox semantics stay in one place.
 - **Select**: the platform `<select>` by default (iOS picker, Android dropdown,
-  web listbox, native accessibility). `searchable` is a combobox with the same
-  keys as SearchField and a "No matches" state. `placeholder` defaults to
+  web listbox, native accessibility). With `searchable` (long lists: time zones,
+  stations) the field is a button (`aria-haspopup="dialog"`) that opens a
+  `SearchOverlay` with every option, filtered as the person types, and a "No
+  matches" state. The page never holds the list. `placeholder` defaults to
   "Choose".
+- **SearchTrigger**: a button drawn as a search field (magnifier, placeholder or
+  the chosen `value`) that opens a `SearchOverlay`. A search with a list of
+  results always goes through it, never a SearchField with a list in the page.
+  iOS grey bar, Android M3 search bar (a tall filled pill), web outlined. A tap
+  focuses a hidden field first (`keyboard-primer.ts`) so iOS raises the keyboard
+  for the overlay's field.
+- **search.ts**: `SearchItem`, `SearchSection`, and the matching the controllers
+  share: fold case and accents, every word must match, names that start with the
+  query first (`searchText`).
 - **DateTimePicker**: `mode` date, time or datetime; `value`, `min`, `max` are
   `Temporal.PlainDate`, `PlainTime` or `ZonedDateTime`; `timeZone` (datetime
   only) defaults to the game zone, then the device zone, and shows as a chip.

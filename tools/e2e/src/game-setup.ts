@@ -372,10 +372,7 @@ export async function playUntilSeeking(
   );
   await hider.getByTestId("start-hiding").getByRole("button").click();
   await expect(hider.getByTestId("hiding-countdown")).toBeVisible();
-  await expect(async () => {
-    await hider.getByTestId("station-picker").getByRole("radio").first()
-      .check();
-  }).toPass();
+  await chooseStation(hider);
   await hider.getByTestId("declare-station").getByRole("button").click();
   await expect(hider.getByTestId("declared-station")).toBeVisible();
   // Both pages open again once the hiding period is over. The jump closes
@@ -416,12 +413,54 @@ export async function showTab(page: Page, name: RegExp): Promise<void> {
   }).click();
 }
 
-/** The hider picks the first station of the list and declares it. */
+/** A station chosen in the station search: its id and its name. */
+export interface ChosenStation {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Opens the station search of the picker in `scope` and picks a station:
+ * the `index`th of the list a query finds (`query`, default "a" matches
+ * nearly every name), or the first whose name is not `not`. The overlay is
+ * a layer of the page, outside `scope`.
+ */
+export async function chooseStation(
+  scope: Page | Locator,
+  options: { index?: number; not?: string; query?: string } = {},
+): Promise<ChosenStation> {
+  const page = "page" in scope && typeof scope.page === "function"
+    ? scope.page()
+    : scope as Page;
+  const overlay = page.getByTestId("search-overlay");
+  await expect(async () => {
+    await scope.getByTestId("station-search").getByRole("button").click({
+      timeout: 2_000,
+    });
+    await expect(overlay).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  const field = overlay.getByRole("combobox");
+  await expect(field).toBeFocused();
+  await field.fill(options.query ?? "a");
+  const rows = overlay.getByRole("option");
+  await expect(rows.first()).toBeVisible();
+  const count = await rows.count();
+  for (let i = options.index ?? 0; i < count; i++) {
+    const row = rows.nth(i);
+    const id = (await row.getAttribute("data-value")) ?? "";
+    const name = (await row.locator("[data-type]").first().innerText())
+      .replace(/[⁦-⁩]/g, "").trim();
+    if (name === options.not) continue;
+    await row.click();
+    await expect(overlay).toHaveCount(0);
+    return { id, name };
+  }
+  throw new Error("no station to choose");
+}
+
+/** The hider picks a station from the search and declares it. */
 export async function declareFirstStation(hider: Page): Promise<void> {
-  const picker = hider.getByTestId("station-picker");
-  const first = picker.getByRole("radio").first();
-  await expect(first).toBeVisible();
-  await first.check();
+  await chooseStation(hider);
   await hider.getByTestId("declare-station").getByRole("button").click();
   await expect(hider.getByTestId("declared-station")).toBeVisible();
 }
@@ -592,13 +631,7 @@ export async function seekingTable(
 
   await hider.getByTestId("start-hiding").getByRole("button").click();
   await expect(hider.getByTestId("hiding-countdown")).toBeVisible();
-  const first = hider.getByTestId("station-picker").getByRole("radio").first();
-  await expect(first).toBeVisible();
-  const station =
-    (await first.evaluate((el) =>
-      (el as HTMLInputElement).labels?.[0]?.textContent ?? ""
-    )).trim();
-  await first.check();
+  const station = (await chooseStation(hider)).name;
   await hider.getByTestId("declare-station").getByRole("button").click();
   await expect(hider.getByTestId("declared-station")).toContainText(station);
   await clock.advance("PT30M");

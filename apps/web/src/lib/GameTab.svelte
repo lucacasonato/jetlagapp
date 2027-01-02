@@ -29,6 +29,10 @@
     zoneNoteOf,
   } from "./controllers/multi-day-model.ts";
   import { zoneDismissal } from "./controllers/zone-dismissal.ts";
+  import {
+    herePosition,
+    stationSearchOf,
+  } from "./controllers/station-search.ts";
   import DaysPanel from "../views/DaysPanel.svelte";
   import { fill, questionPath, ref } from "./screens.ts";
   import { getGameRuntime } from "./game-runtime.ts";
@@ -194,6 +198,16 @@
       : declareView(ready.declare, run?.station ?? undefined),
   );
   const stationsView = $derived(ready?.stations ?? { kind: "idle" as const });
+  // The hider's station search: the query, and the nearest stations to this
+  // device while nothing is typed.
+  let stationQuery = $state("");
+  const stationSearch = $derived(
+    stationSearchOf({
+      stations: stationsView.kind === "ready" ? stationsView.list : [],
+      query: stationQuery,
+      here: map.kind === "ready" ? herePosition(map.players) : undefined,
+    }),
+  );
   const move = $derived(run?.move);
   // The run's actions show while seeking, outside a Move window, unless the
   // seekers still wait for the hider's station.
@@ -235,6 +249,8 @@
           declared: ready.moveNames.declared,
         }}
         stations={stationsView}
+        search={stationSearch}
+        onQuery={(query) => (stationQuery = query)}
         declare={declareView(ready.declare, move.declared ?? undefined)}
         onDeclare={(id) => void controller.declareStation(id)}
         onRetryStations={() => controller.retryStations()}
@@ -245,6 +261,8 @@
         team={ready.hiderTeam}
         timer={run.hiding}
         stations={stationsView}
+        search={stationSearch}
+        onQuery={(query) => (stationQuery = query)}
         {declare}
         stationName={ready.stationName}
         onDeclare={(id) => void controller.declareStation(id)}

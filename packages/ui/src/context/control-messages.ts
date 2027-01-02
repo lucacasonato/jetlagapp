@@ -30,6 +30,10 @@ export const CONTROL_KEYS = {
   codeCharacter: "a11y.codeInput.character",
   codeComplete: "a11y.codeInput.complete",
   searchResults: "a11y.search.results",
+  searchCount: "a11y.search.count",
+  close: "common.action.close",
+  loading: "common.state.loading",
+  retry: "common.action.retry",
 } as const;
 
 export type ControlMessage = keyof typeof CONTROL_KEYS;

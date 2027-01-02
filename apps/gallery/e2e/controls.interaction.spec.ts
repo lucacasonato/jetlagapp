@@ -579,19 +579,29 @@ test.describe("Select", () => {
     await value(page).toHaveValueText("bern");
   });
 
-  test("searchable: filter, pick with the keyboard", async ({ page }) => {
+  test("searchable: the field opens a search, filter, pick with the keyboard", async ({ page }) => {
     await open(page, "primitives-select--searchable");
-    const input = page.getByRole("combobox", { name: "Hiding station" });
-    await input.click();
-    await expect(page.getByRole("option")).toHaveCount(5);
+    const field = page.getByRole("button", { name: /^Hiding station/ });
+    await expect(field).toHaveAttribute("aria-haspopup", "dialog");
+    await field.click();
+    const dialog = page.getByRole("dialog", { name: "Hiding station" });
+    const input = dialog.getByRole("combobox", { name: "Hiding station" });
+    await expect(input).toBeFocused();
+    await expect(dialog.getByRole("option")).toHaveCount(5);
     await input.fill("ba");
-    await expect(page.getByRole("option")).toHaveCount(1);
+    await expect(dialog.getByRole("option")).toHaveCount(1);
     await input.press("ArrowDown");
     await input.press("Enter");
+    await expect(dialog).toHaveCount(0);
     await value(page).toHaveValueText("basel");
-    await expect(input).toHaveValue("Basel SBB");
-    await input.fill("qqq");
-    await expect(page.getByText("No matches")).toBeVisible();
+    await expect(field).toHaveText("Basel SBB");
+    await expect(field).toBeFocused();
+    await field.click();
+    await dialog.getByRole("combobox").fill("qqq");
+    await expect(dialog.getByText("No matches")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await value(page).toHaveValueText("basel");
   });
 });
 
@@ -709,20 +719,12 @@ test.describe("Fields per platform", () => {
     await expect(outline).not.toHaveCSS("border-color", rest);
   });
 
-  test("the searchable select list hangs under the field and is as wide", async ({ page }) => {
+  test("the searchable select lists nothing in the page; its list is in the overlay", async ({ page }) => {
     await open(page, "primitives-select--searchable");
-    const input = page.getByRole("combobox", { name: "Hiding station" });
-    await input.click();
-    const field = await frameOf(input).boundingBox();
-    const list = await page.getByRole("listbox").boundingBox();
-    expect(field).not.toBeNull();
-    expect(list).not.toBeNull();
-    expect(Math.abs((list?.x ?? 0) - (field?.x ?? 0))).toBeLessThanOrEqual(4);
-    expect(Math.abs((list?.width ?? 0) - (field?.width ?? 0)))
-      .toBeLessThanOrEqual(6);
-    expect(list?.y ?? 0).toBeGreaterThanOrEqual(
-      (field?.y ?? 0) + (field?.height ?? 0),
-    );
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Hiding station/ }).click();
+    const list = page.getByRole("dialog").getByRole("listbox");
+    await expect(list).toBeVisible();
   });
 
   test("search: the height stays while typing; Android has a back arrow and a placeholder", async ({ page }) => {

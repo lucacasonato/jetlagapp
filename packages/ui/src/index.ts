@@ -220,6 +220,8 @@ export {
 export { default as TextField } from "./inputs/TextField.svelte";
 export { default as TextArea } from "./inputs/TextArea.svelte";
 export { default as SearchField } from "./inputs/SearchField.svelte";
+export { default as SearchTrigger } from "./inputs/SearchTrigger.svelte";
+export { default as SearchOverlay } from "./overlays/SearchOverlay.svelte";
 export { default as CodeInput } from "./inputs/CodeInput.svelte";
 export { default as Switch } from "./inputs/Switch.svelte";
 export { default as Checkbox } from "./inputs/Checkbox.svelte";
@@ -232,6 +234,16 @@ export { default as DateTimePicker } from "./inputs/DateTimePicker.svelte";
 export { default as DurationInput } from "./inputs/DurationInput.svelte";
 export { default as ChecklistItem } from "./inputs/ChecklistItem.svelte";
 export type { ListboxOption } from "./inputs/combobox.ts";
+export {
+  foldSearch,
+  matchesSearch,
+  type SearchItem,
+  type SearchSection,
+  type SearchStatus,
+  searchText,
+  searchWords,
+  sectionItems,
+} from "./inputs/search.ts";
 export type { CodeCharset } from "./inputs/code.ts";
 export type { DurationField } from "./inputs/duration.ts";
 export type { ChecklistStatus, ChoiceOption } from "./inputs/types.ts";

@@ -7,12 +7,18 @@
   import { Sheet, Stack, Text } from "@jetlag/ui";
   import { ref } from "../lib/screens.ts";
   import StationPicker from "./StationPicker.svelte";
-  import type { DeclareView, StationsView } from "./types.ts";
+  import type {
+    DeclareView,
+    StationSearchView,
+    StationsView,
+  } from "./types.ts";
 
   interface Props {
     open: boolean;
     stations: StationsView;
     declare: DeclareView;
+    search: StationSearchView;
+    onQuery: (query: string) => void;
     /** The window of a Move ended without a station, not the hiding period. */
     afterMove?: boolean;
     onDeclare: (stationId: string) => void;
@@ -23,6 +29,8 @@
     open,
     stations,
     declare,
+    search,
+    onQuery,
     afterMove = false,
     onDeclare,
     onRetryStations,
@@ -52,6 +60,8 @@
       <StationPicker
         {stations}
         {declare}
+        {search}
+        {onQuery}
         {onDeclare}
         onRetry={onRetryStations}
       />

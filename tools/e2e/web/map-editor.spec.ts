@@ -70,6 +70,26 @@ const SQUARE: [number, number][] = [[-120, -90], [120, -90], [120, 90], [
 ]];
 const SMALL: [number, number][] = [[-30, -20], [30, -20], [0, 30]];
 
+/** Picks the time zone: the field opens a search overlay, where the list is. */
+async function pickZone(page: Page, zone: string): Promise<void> {
+  await page.getByRole("button", { name: /^Time zone/ }).click();
+  const overlay = page.getByRole("dialog", { name: "Time zone" });
+  await overlay.getByRole("combobox").fill(zone);
+  await overlay.getByRole("option", { name: zone, exact: true }).click();
+  await expect(overlay).toHaveCount(0);
+}
+
+/** Finds a place by name and picks its first boundary, in the search overlay. */
+async function findPlace(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: /^Find a place/ }).click();
+  const overlay = page.getByRole("dialog", { name: "Find a place" });
+  const field = overlay.getByRole("combobox", { name: "Find a place" });
+  await field.fill(name);
+  await field.press("Enter");
+  await overlay.getByRole("option").first().click();
+  await expect(overlay).toHaveCount(0);
+}
+
 async function saved(page: Page): Promise<void> {
   await expect(editor(page)).toHaveAttribute("data-save", "saved");
 }
@@ -135,11 +155,7 @@ test("an author draws a map, builds it, curates a station and publishes it", asy
   await expect(editor(page)).toHaveAttribute("data-step", "basics");
 
   // Basics: the time zone (the region is picked from the border).
-  const zone = page.getByRole("combobox", { name: "Time zone" });
-  await zone.click();
-  await zone.fill("Europe/Monaco");
-  await page.getByRole("option", { name: "Europe/Monaco", exact: true })
-    .click();
+  await pickZone(page, "Europe/Monaco");
   await saved(page);
 
   if (browserName === "firefox") {
@@ -265,11 +281,7 @@ test("a new map: a world map from the start, the border found by name, built and
 
   // Basics (the time zone; the region comes from the place found), then on
   // to the border.
-  const zone = page.getByRole("combobox", { name: "Time zone" });
-  await zone.click();
-  await zone.fill("Europe/Monaco");
-  await page.getByRole("option", { name: "Europe/Monaco", exact: true })
-    .click();
+  await pickZone(page, "Europe/Monaco");
   await saved(page);
   await page.getByRole("button", { name: "Next: Borders" }).click();
   await expect(editor(page)).toHaveAttribute("data-step", "border");
@@ -284,9 +296,7 @@ test("a new map: a world map from the start, the border found by name, built and
   );
 
   // The border, found by name (the stack's stub Nominatim answers).
-  const search = page.getByRole("combobox", { name: "Find a place" });
-  await search.fill("Monaco");
-  await search.press("Enter");
+  await findPlace(page, "Monaco");
   const result = page.getByRole("list", { name: "Boundaries found" })
     .locator("[data-result]").first();
   await expect(result).toContainText("Monaco");

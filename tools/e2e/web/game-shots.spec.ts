@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
-import { seedGame, signIn } from "../src/game-setup.ts";
+import { chooseStation, seedGame, signIn } from "../src/game-setup.ts";
 
 const env = e2eEnv();
 const clock = new SimClockClient(env.apiUrl);
@@ -104,11 +104,27 @@ test.describe("pictures", () => {
       await shoot(both, look, "1-planning");
 
       await hider.page.getByTestId("start-hiding").getByRole("button").click();
-      await expect(hider.page.getByRole("radio").first()).toBeVisible();
+      const trigger = hider.page.getByTestId("station-search").getByRole(
+        "button",
+      );
+      await expect(trigger).toBeVisible();
       await expect(seeker.page.getByTestId("hiding-countdown")).toBeVisible();
       await shoot(both, look, "2-hiding");
 
-      await hider.page.getByRole("radio").nth(2).check();
+      // The station search: nothing typed, typing, the results.
+      const overlay = hider.page.getByTestId("search-overlay");
+      await trigger.click();
+      await expect(overlay).toBeVisible();
+      await shoot([hider], look, "2a-search-empty");
+      await overlay.getByRole("combobox").fill("mo");
+      await shoot([hider], look, "2b-search-typing");
+      await overlay.getByRole("combobox").fill("a");
+      await expect(overlay.getByRole("option").first()).toBeVisible();
+      await shoot([hider], look, "2c-search-results");
+      await hider.page.keyboard.press("Escape");
+      await expect(overlay).toHaveCount(0);
+
+      await chooseStation(hider.page, { index: 2 });
       await shoot([hider], look, "3-hiding-chosen");
 
       await hider.page.getByTestId("declare-station").getByRole("button")

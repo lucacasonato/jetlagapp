@@ -150,9 +150,14 @@ test("a new map: Build draft says why it waits, and a place found becomes the bo
     "Set the border first. In Borders, find a place or draw an area.",
   );
 
-  const search = page.getByRole("combobox", { name: "Find a place" });
+  await page.getByRole("button", { name: /^Find a place/ }).click();
+  const overlay = page.getByRole("dialog", { name: "Find a place" });
+  const search = overlay.getByRole("combobox", { name: "Find a place" });
   await search.fill("Monaco");
-  await search.press("Enter");
+  // The row over the results runs the search, as Enter does.
+  await overlay.getByRole("button", { name: /^Search for .*Monaco/ }).click();
+  await overlay.getByRole("option").first().click();
+  await expect(overlay).toHaveCount(0);
   const results = page.getByRole("list", { name: "Boundaries found" });
   await expect(results.locator("[data-result]").first()).toContainText(
     "Monaco",

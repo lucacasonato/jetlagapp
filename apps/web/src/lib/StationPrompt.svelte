@@ -8,6 +8,10 @@
 <script lang="ts">
   import { getGameRuntime } from "./game-runtime.ts";
   import type { DeclareState } from "./controllers/game.ts";
+  import {
+    herePosition,
+    stationSearchOf,
+  } from "./controllers/station-search.ts";
   import StationSheet from "../views/StationSheet.svelte";
   import type { DeclareView } from "../views/types.ts";
 
@@ -44,13 +48,28 @@
   const open = $derived(
     ready?.model.role === "hider" && run?.stationOpen === true,
   );
+
+  // The station search: the query, and the nearest stations to this device
+  // while nothing is typed.
+  const stations = $derived(ready?.stations ?? { kind: "idle" as const });
+  const map = $derived(runtime.mapSnapshot);
+  let query = $state("");
+  const search = $derived(
+    stationSearchOf({
+      stations: stations.kind === "ready" ? stations.list : [],
+      query,
+      here: map.kind === "ready" ? herePosition(map.players) : undefined,
+    }),
+  );
 </script>
 
 {#if ready !== undefined && declare !== undefined}
   <StationSheet
     {open}
-    stations={ready.stations ?? { kind: "idle" }}
+    {stations}
     {declare}
+    {search}
+    onQuery={(next) => (query = next)}
     {afterMove}
     onDeclare={(id) => void controller.declareStation(id)}
     onRetryStations={() => controller.retryStations()}

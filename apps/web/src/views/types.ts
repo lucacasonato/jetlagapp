@@ -42,6 +42,11 @@ export interface DeclareView {
 }
 
 export type {
+  StationHit,
+  StationSearchView,
+} from "../lib/controllers/station-search.ts";
+
+export type {
   GameOverView,
   NextRunView,
   OrderEntry,
