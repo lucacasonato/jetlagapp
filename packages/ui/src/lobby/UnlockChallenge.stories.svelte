@@ -1,6 +1,8 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/svelte-vite";
   import Stack from "../foundations/Stack.svelte";
+  import StackHost from "../nav/StackHost.svelte";
+  import StackScreen from "../nav/StackScreen.svelte";
   import { storyClockStart } from "../storydata-game.ts";
   import ClockStage from "../time/ClockStage.svelte";
   import UnlockChallenge from "./UnlockChallenge.svelte";
@@ -45,22 +47,48 @@
   {/snippet}
 </Story>
 
-<!-- On a phone the buttons stay at the foot of the screen. A block that starts before any question was issued has no prompt. -->
+<!--
+  On a phone the buttons are the screen's pinned foot: the screen's body scrolls
+  above them and they are not part of it. The second phone is short, so the
+  content has to scroll. A block that starts before any question was issued has
+  no prompt.
+-->
 <Story name="Pinned">
   {#snippet template()}
     <ClockStage start={storyClockStart()} scrub={false}>
-      <div class="phone">
-        <UnlockChallenge product="base" {challenge} skipsRemaining={2} pinned onSubmit={() => {}} onNewQuestion={() => {}} />
+      <div class="phone" data-testid="phone-tall">
+        <StackHost safeBottom>
+          <StackScreen id="unlock-tall" title={{ key: "unlock.intro.title" }} animateEnter={false}>
+            <div class="page">
+              <UnlockChallenge product="base" {challenge} skipsRemaining={2} pinned onSubmit={() => {}} onNewQuestion={() => {}} />
+            </div>
+          </StackScreen>
+        </StackHost>
       </div>
-      <div class="phone">
-        <UnlockChallenge
-          product="base"
-          state="lockedOut"
-          pinned
-          blockedUntil={storyClockStart().add({ minutes: 15 })}
-          onSubmit={() => {}}
-          onLeave={() => {}}
-        />
+      <div class="phone" data-short data-testid="phone-short">
+        <StackHost safeBottom>
+          <StackScreen id="unlock-short" title={{ key: "unlock.intro.title" }} animateEnter={false}>
+            <div class="page">
+              <UnlockChallenge product="base" {challenge} skipsRemaining={2} pinned onSubmit={() => {}} onNewQuestion={() => {}} />
+            </div>
+          </StackScreen>
+        </StackHost>
+      </div>
+      <div class="phone" data-testid="phone-locked">
+        <StackHost safeBottom>
+          <StackScreen id="unlock-locked" title={{ key: "unlock.intro.title" }} animateEnter={false}>
+            <div class="page">
+              <UnlockChallenge
+                product="base"
+                state="lockedOut"
+                pinned
+                blockedUntil={storyClockStart().add({ minutes: 15 })}
+                onSubmit={() => {}}
+                onLeave={() => {}}
+              />
+            </div>
+          </StackScreen>
+        </StackHost>
       </div>
     </ClockStage>
   {/snippet}
@@ -68,16 +96,25 @@
 
 <style>
   .phone {
-    --wp-unlock-gutter: var(--wp-space-400);
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
     inline-size: 24rem;
     block-size: 36rem;
     margin-block-end: var(--wp-space-400);
-    padding: var(--wp-space-400) var(--wp-space-400) 0;
-    overflow: auto;
     border: 1px solid var(--wp-sys-border-subtle);
     background: var(--wp-sys-surface-base);
+  }
+
+  .phone[data-short] {
+    block-size: 20rem;
+  }
+
+  .page {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 100%;
+    box-sizing: border-box;
+    padding: var(--wp-space-200) var(--wp-space-400) 0;
   }
 </style>

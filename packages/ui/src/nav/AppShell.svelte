@@ -86,10 +86,16 @@
   const fullScreen = getFullScreenOverlays();
   // svelte-ignore state_referenced_locally
   let covered = $state(fullScreen?.active ?? false);
+  // A page of its own (creating a room) also takes the bottom bar's room.
+  let reclaimed = $state(fullScreen?.reclaimsBar ?? false);
   $effect(() => {
     if (fullScreen === undefined) return;
     covered = fullScreen.active;
-    return fullScreen.onActiveChange((active) => (covered = active));
+    reclaimed = fullScreen.reclaimsBar;
+    return fullScreen.onActiveChange((active) => {
+      covered = active;
+      reclaimed = fullScreen.reclaimsBar;
+    });
   });
 
   // A modal layer (a sheet, a dialog) covers the bottom bar only.
@@ -142,6 +148,7 @@
   style:--wp-bar-overlap={overlap}
   data-covered={covered || undefined}
   data-bar-covered={barCovered || undefined}
+  data-reclaimed={reclaimed || undefined}
   data-strip-folded={stripFolded || undefined}
 >
   {#if sideNav}
@@ -205,6 +212,11 @@
   .shell[data-covered] :global(nav.bar),
   .shell[data-bar-covered] :global(nav.bar) {
     visibility: hidden;
+  }
+
+  /* A flow that is a page of its own: the bottom bar leaves no band. */
+  .shell[data-reclaimed] :global(nav.bar) {
+    display: none;
   }
 
   .column {

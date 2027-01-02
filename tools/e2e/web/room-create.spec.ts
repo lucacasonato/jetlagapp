@@ -361,6 +361,20 @@ test.describe("create room", () => {
     expect(rooms.items).toHaveLength(1);
   });
 
+  test("the stepper has the page's inset and Next sits at the bottom of the window", async ({ page, context }) => {
+    await signInWithMaps(context, env);
+    await open(page);
+    const view = page.viewportSize()!;
+    // The header lines up with the content, not the screen's edge.
+    const title = (await page.getByRole("heading", { name: "Map", exact: true })
+      .boundingBox())!;
+    expect(title.x).toBeGreaterThanOrEqual(16);
+    // The primary action is at the bottom, whatever the content's height.
+    const box = (await next(page).boundingBox())!;
+    expect(box.y + box.height).toBeGreaterThan(view.height - 48);
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+  });
+
   test("without the base game nothing can be created", async ({ page, context }) => {
     await signInWithMaps(context, env, { products: [] });
     await page.goto(`${env.webUrl}/rooms/new`);

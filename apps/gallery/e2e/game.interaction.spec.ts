@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import type { GalleryGlobals } from "../src/globals.ts";
+import { scrollersIn } from "./scrollers.ts";
 import { openStory } from "./stories.ts";
 
 // Interaction tests for the game atoms, time, lobby, onboarding and sync
@@ -424,6 +425,56 @@ test.describe("UnlockChallenge", () => {
         name: "Get a different question (2 left today)",
       }),
     ).toBeVisible();
+  });
+});
+
+test.describe("UnlockChallenge pinned to a screen", () => {
+  test("one thing scrolls, and the buttons are not part of it", async ({ page }) => {
+    await open(page, "lobby-unlockchallenge--pinned");
+
+    // Short phone: the content is taller than the room above the buttons.
+    const short = page.getByTestId("phone-short");
+    await expect(short.getByRole("button", { name: "Check", exact: true }))
+      .toBeVisible();
+    const scrollers = await scrollersIn(short);
+    expect(scrollers.map((s) => s.name)).toEqual(["div[stack-body]"]);
+    expect(scrollers[0]!.scrollHeight).toBeGreaterThan(
+      scrollers[0]!.clientHeight,
+    );
+
+    // The buttons sit under the scroller, inside the phone, and never in it.
+    const body = short.locator("[data-stack-body]");
+    const check = short.getByRole("button", { name: "Check", exact: true });
+    expect(
+      await body.evaluate(
+        (el, b) => el.contains(b),
+        await check.elementHandle(),
+      ),
+    )
+      .toBe(false);
+    const bodyBox = (await body.boundingBox())!;
+    const checkBox = (await check.boundingBox())!;
+    const phoneBox = (await short.boundingBox())!;
+    expect(checkBox.y).toBeGreaterThanOrEqual(bodyBox.y + bodyBox.height - 1);
+    expect(checkBox.y + checkBox.height).toBeLessThanOrEqual(
+      phoneBox.y + phoneBox.height,
+    );
+
+    // Scrolling the content leaves the buttons where they are.
+    await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const after = (await check.boundingBox())!;
+    expect(after.y).toBeCloseTo(checkBox.y, 0);
+
+    // The tall phone and the lockout fit: at most the one scroller.
+    for (const id of ["phone-tall", "phone-locked"]) {
+      const found = await scrollersIn(page.getByTestId(id));
+      expect(found.length, id).toBeLessThanOrEqual(1);
+      expect(found.every((s) => s.name === "div[stack-body]"), id).toBe(true);
+    }
+    const lockedLeave = page.getByTestId("phone-locked").getByRole("button", {
+      name: "Unlock later",
+    });
+    await expect(lockedLeave).toBeVisible();
   });
 });
 

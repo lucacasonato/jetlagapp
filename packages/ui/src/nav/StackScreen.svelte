@@ -49,6 +49,7 @@
   import { currentGhost, markPopArrival, takePopArrival } from "./ghosts.ts";
   import { prefersReducedMotion } from "./motion.ts";
   import { nativeStack } from "./native-stack.ts";
+  import { setScreenFootContext } from "./screen-foot.ts";
   import { getStackHostContext } from "./stack-context.ts";
   import {
     alongDirection,
@@ -402,6 +403,29 @@
     scrolled = (body?.scrollTop ?? 0) > 8;
   }
 
+  // The screen's pinned actions (`PinnedFoot`): drawn under the body, which is
+  // the only thing here that scrolls.
+  let foot = $state.raw<Snippet>();
+  let claimed = $state.raw<readonly BarAction[]>([]);
+  setScreenFootContext({
+    claim(next) {
+      foot = next;
+      return () => {
+        if (foot === next) foot = undefined;
+      };
+    },
+    claimActions(next) {
+      claimed = next;
+      return () => {
+        if (claimed === next) claimed = [];
+      };
+    },
+  });
+  // The bar's actions: the props', then what the screen's content claimed.
+  const actions = $derived<readonly BarAction[]>(
+    claimed.length === 0 ? trailing : [...trailing, ...claimed],
+  );
+
   // A body that scrolls takes focus, so the keyboard can scroll it.
   let scrollable = $state(false);
   $effect(() => {
@@ -438,6 +462,7 @@
   data-enter={enters || undefined}
   data-bar={bar || undefined}
   data-under-bar={underBar || undefined}
+  data-foot={foot !== undefined || undefined}
   data-moving={offset > 0 || undefined}
   data-previewing={preview !== undefined || undefined}
   data-leaving={leaving || undefined}
@@ -452,7 +477,7 @@
         {subtitle}
         {backTitle}
         {leading}
-        {trailing}
+        trailing={actions}
         {largeTitle}
         {titleId}
         collapsed={scrolled}
@@ -474,6 +499,11 @@
   >
     {@render children()}
   </div>
+  {#if foot !== undefined}
+    <div class="foot" data-safe-bottom={host?.safeBottom || undefined} data-stack-foot>
+      {@render foot()}
+    </div>
+  {/if}
 
   {#if swipeable}
     <!-- The swipe is a pointer shortcut: the back button does the same. -->
@@ -579,6 +609,33 @@
        its own on top. */
     transition: padding-block-end var(--wp-keyboard-duration, 0s)
       var(--wp-keyboard-easing, ease-out);
+  }
+
+  /* The actions under the body (`PinnedFoot`) do not scroll, so they take
+     what the body would pad for the keyboard and the home indicator. */
+  .screen[data-foot] .body {
+    padding-block-end: 0;
+    scroll-padding-block-end: 0;
+  }
+
+  .foot {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    padding-inline-start: var(--wp-inset-start, env(safe-area-inset-left, 0px));
+    padding-inline-end: var(--wp-inset-end, env(safe-area-inset-right, 0px));
+    padding-block-end: var(--wp-keyboard-inset, 0px);
+    background: var(--wp-sys-surface-base);
+    border-block-start: 1px solid var(--wp-sys-border-subtle);
+    transition: padding-block-end var(--wp-keyboard-duration, 0s)
+      var(--wp-keyboard-easing, ease-out);
+  }
+
+  .foot[data-safe-bottom] {
+    padding-block-end: max(
+      var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)),
+      var(--wp-keyboard-inset, 0px)
+    );
   }
 
   /* The keyboard covers the home indicator. */

@@ -1,11 +1,12 @@
 <!--
   The page of an unlock screen (view). On a phone the content is one column
-  and the actions (`foot`) stay at the bottom of the screen over it. On a wide
+  and the actions (`foot`) are the screen's pinned foot: they stay at the
+  bottom while the content above them scrolls, and are not part of it. On a wide
   screen the content sits in a card next to an optional `aside`, and the
   actions follow the content inside the card: no bar across the page.
 -->
 <script lang="ts">
-  import { Card } from "@jetlag/ui";
+  import { Card, PinnedFoot } from "@jetlag/ui";
   import type { Snippet } from "svelte";
 
   interface Props {
@@ -42,14 +43,13 @@
   <div class="narrow" data-testid="unlock" data-layout="narrow">
     <div class="body" data-flush={flush || undefined}>{@render children()}</div>
     {#if foot !== undefined}
-      <div class="foot">{@render foot()}</div>
+      <PinnedFoot column="narrow">{@render foot()}</PinnedFoot>
     {/if}
   </div>
 {/if}
 
 <style>
   .narrow {
-    --wp-unlock-gutter: var(--wp-space-400);
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -69,17 +69,6 @@
 
   .body[data-flush] {
     padding-block-end: 0;
-  }
-
-  .foot {
-    position: sticky;
-    inset-block-end: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--wp-space-200);
-    padding: var(--wp-space-200) var(--wp-space-400);
-    background: var(--wp-sys-surface-base);
-    border-block-start: 1px solid var(--wp-sys-border-subtle);
   }
 
   .wide {

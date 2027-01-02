@@ -166,6 +166,7 @@
         skipsRemaining={model.skipsRemaining}
         swapping={model.swapping}
         pinned={!wide}
+        column="narrow"
         bind:answer
         onSubmit={actions.onSubmit}
         onNewQuestion={actions.onNewQuestion}

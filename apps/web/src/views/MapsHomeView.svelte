@@ -6,25 +6,26 @@
   version: a swipe on touch looks, the row's menu everywhere. It asks in a
   small sheet with the hold control before anything goes.
 
-  On a phone New map stays at the bottom of the screen, in reach of the
-  thumb; from a wide window it sits at the head of the page. New map asks for
-  a name in a dialog and opens the editor.
+  New map is a "+" in the top bar on iOS and the web, and an extended FAB at
+  the bottom end on Android; no list has a band of buttons along the bottom.
+  New map asks for a name in a dialog and opens the editor.
 -->
 <script lang="ts">
   import {
     Banner,
-    Button,
     Dialog,
     EmptyState,
     ErrorState,
-    Heading,
+    FAB,
     List,
     ListItem,
     ListSection,
     type MsgRef,
+    ScreenActions,
     Skeleton,
     TextField,
     type UserText,
+    useLook,
   } from "@jetlag/ui";
   import { tick } from "svelte";
   import ConfirmSheet from "./ConfirmSheet.svelte";
@@ -80,29 +81,23 @@
 
   let asking = $state(false);
   let name = $state("");
+  const look = useLook();
   const start = () => (create === "open" ? (asking = true) : onUnlock());
 </script>
 
-{#snippet newMap(where: string)}
-  {#if create !== "hidden"}
-    <span data-testid={`new-map-${where}`}>
-      <Button
-        label={{ key: "maps.home.new" }}
-        icon={create === "locked" ? "ui.lock" : "ui.add"}
-        variant={create === "locked" ? "secondary" : "primary"}
-        fullWidth={where === "bar"}
-        onPress={start}
-      />
-    </span>
-  {/if}
-{/snippet}
+<ScreenActions
+  actions={create !== "hidden" && status === "ready" && maps.length > 0 && look.value !== "android"
+    ? [{
+      id: "new-map",
+      icon: create === "locked" ? "ui.lock" : "ui.add",
+      label: { key: "maps.home.new" },
+      onPress: start,
+    }]
+    : []}
+/>
 
 <div class="home" data-testid="maps-home" data-state={status}>
   <div class="page">
-    <div class="head">
-      <Heading msg={{ key: "maps.home.title" }} level={2} />
-      <span class="head-action">{@render newMap("head")}</span>
-    </div>
     {#if removeFailed !== undefined}
       <div data-testid="maps-problem"><Banner tone="danger" title={removeFailed} dismissible onDismiss={onDismiss} /></div>
     {:else if notice !== undefined}
@@ -148,8 +143,17 @@
       </List>
     {/if}
   </div>
-  {#if status === "ready" && maps.length > 0}
-    <div class="bar">{@render newMap("bar")}</div>
+  {#if status === "ready" && maps.length > 0 && create !== "hidden" && look.value === "android"}
+    <div class="bar" data-testid="new-map-bar">
+      <div class="fab">
+        <FAB
+          icon={create === "locked" ? "ui.lock" : "ui.add"}
+          label={{ key: "maps.home.new" }}
+          extended
+          onPress={start}
+        />
+      </div>
+    </div>
   {/if}
 </div>
 
@@ -211,36 +215,29 @@
     padding: var(--wp-space-400);
   }
 
-  .head {
-    display: none;
-  }
-
   .empty {
     padding-block-start: var(--wp-space-600);
   }
 
+  /* Android: the extended FAB floats at the end, above the navigation bar. */
   .bar {
     position: sticky;
     inset-block-end: 0;
     z-index: 1;
-    box-sizing: border-box;
-    padding: var(--wp-space-200) var(--wp-space-400);
-    padding-block-end: calc(var(--wp-space-200) + env(safe-area-inset-bottom));
-    background: var(--wp-sys-surface-raised);
+    pointer-events: none;
+  }
+
+  .fab {
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--wp-space-400);
+  }
+
+  .fab > :global(*) {
+    pointer-events: auto;
   }
 
   @container (min-width: 56rem) {
-    .head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--wp-space-300);
-    }
-
-    .bar {
-      display: none;
-    }
-
     .page {
       gap: var(--wp-space-500);
       padding: var(--wp-space-600);

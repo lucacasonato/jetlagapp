@@ -400,6 +400,8 @@ export { default as NavigationBar } from "./nav/NavigationBar.svelte";
 export { default as NavigationRail } from "./nav/NavigationRail.svelte";
 export { default as Sidebar } from "./nav/Sidebar.svelte";
 export { default as TopBar } from "./nav/TopBar.svelte";
+export { default as PinnedFoot } from "./nav/PinnedFoot.svelte";
+export { default as ScreenActions } from "./nav/ScreenActions.svelte";
 export { default as StackHost } from "./nav/StackHost.svelte";
 export { default as StackScreen } from "./nav/StackScreen.svelte";
 export { default as BackHandler } from "./nav/BackHandler.svelte";

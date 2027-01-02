@@ -15,6 +15,7 @@ import { e2eEnv } from "../src/env.ts";
 import { newEmail, signIn } from "../src/game-setup.ts";
 import { forgetAttempts, rightWord, seedBank } from "../src/unlock.ts";
 import { WRONG_WORD } from "../src/unlock-bank.ts";
+import { scrollersIn } from "./scrollers.ts";
 
 const env = e2eEnv();
 const clock = new SimClockClient(env.apiUrl);
@@ -125,6 +126,81 @@ test.describe("on a phone", () => {
     const view = page.viewportSize()!;
     // Above the tab bar, in the lower part of the screen.
     expect(box!.y).toBeGreaterThan(view.height * 0.6);
+  });
+
+  test("one thing scrolls, and the buttons are outside it", async ({ page, context }) => {
+    // Short enough that the question is taller than the room above the buttons.
+    await page.setViewportSize({ width: 390, height: 480 });
+    await signInWithMaps(context, env, { products: [] });
+    await page.goto(`${env.webUrl}/unlock`);
+    await expect(page.getByTestId("unlock-prompt")).toBeVisible();
+
+    // The screen's body is the only scroll container with something to scroll:
+    // not the page, not the panel, not a box around the content.
+    const found = await scrollersIn(page.locator("html"));
+    expect(found.map((s) => s.name)).toEqual(["div[stack-body]"]);
+    expect(found[0]!.scrollHeight).toBeGreaterThan(found[0]!.clientHeight);
+
+    // The buttons are under it, never in it.
+    const body = page.locator("[data-stack-body]");
+    const check = button(page, "unlock.answer.submit");
+    expect(
+      await body.evaluate(
+        (el, b) => el.contains(b),
+        await check.elementHandle(),
+      ),
+    )
+      .toBe(false);
+    const bodyBox = (await body.boundingBox())!;
+    const before = (await check.boundingBox())!;
+    expect(before.y).toBeGreaterThanOrEqual(bodyBox.y + bodyBox.height - 1);
+    expect(before.y + before.height).toBeLessThanOrEqual(480);
+
+    // Scrolling the content leaves them where they are, and the page stays put.
+    await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const after = (await check.boundingBox())!;
+    expect(after.y).toBeCloseTo(before.y, 0);
+    expect(await page.evaluate(() => document.scrollingElement!.scrollTop))
+      .toBe(0);
+    // The field is reachable above the buttons.
+    const field =
+      (await page.getByLabel(t("unlock.answer.label")).boundingBox())!;
+    expect(field.y + field.height).toBeLessThanOrEqual(after.y);
+  });
+
+  test("with the keyboard open the field and the buttons sit above it", async ({ page, context }) => {
+    // What the shells report: the web view keeps its size, the page pads.
+    await page.addInitScript(() =>
+      document.documentElement.style.setProperty("--wp-keyboard-inset", "0px")
+    );
+    await signInWithMaps(context, env, { products: [] });
+    await page.goto(`${env.webUrl}/unlock`);
+    await expect(page.getByTestId("unlock-prompt")).toBeVisible();
+    const field = page.getByLabel(t("unlock.answer.label"));
+    await field.focus();
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty(
+        "--wp-keyboard-inset",
+        "336px",
+      );
+      globalThis.dispatchEvent(
+        new CustomEvent("keyboardinset", {
+          detail: { bottom: 336, duration: 0 },
+        }),
+      );
+    });
+    await field.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+
+    const found = await scrollersIn(page.locator("html"));
+    expect(found.map((s) => s.name)).toEqual(["div[stack-body]"]);
+    const view = page.viewportSize()!;
+    const check = (await button(page, "unlock.answer.submit").boundingBox())!;
+    expect(check.y + check.height).toBeLessThanOrEqual(view.height - 336 + 1);
+    // Not under the buttons.
+    const box = (await field.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(check.y);
+    expect(await page.evaluate(() => document.scrollingElement!.scrollTop))
+      .toBe(0);
   });
 
   test("a different question costs a swap, and the swaps run out", async ({ page, context }) => {
@@ -261,6 +337,12 @@ test.describe("on a desktop", () => {
     const check = await button(page, "unlock.answer.submit").boundingBox();
     const view = page.viewportSize()!;
     expect(check!.y + check!.height).toBeLessThan(view.height * 0.8);
+    // The page and the card do not scroll as well: at most one scroller, and
+    // on a window this short it is the screen's body.
+    await page.setViewportSize({ width: 1280, height: 420 });
+    const found = await scrollersIn(page.locator("html"));
+    expect(found.map((s) => s.name)).toEqual(["div[stack-body]"]);
+    await page.setViewportSize({ width: 1280, height: 900 });
     await answer(page, await rightWord(page));
     await expect(page.getByTestId("unlock-success")).toBeVisible();
   });

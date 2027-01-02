@@ -12,6 +12,7 @@
     EmptyState,
     FlowStepper,
     Heading,
+    PinnedFoot,
     RoomSettingsSummary,
     Stack,
     Text,
@@ -72,7 +73,7 @@
 
 {#snippet deckBuilder(builder: NonNullable<typeof model.deckBuilder>)}
   <div data-testid="deck-page" {@attach atTop}>
-    <DeckBuilder model={builder} actions={actions.deck} stickyFoot />
+    <DeckBuilder model={builder} actions={actions.deck} stickyFoot={!model.wide} />
   </div>
 {/snippet}
 
@@ -127,7 +128,9 @@
 {:else}
   <div class="narrow" data-testid="room-create">
     {#if model.deckBuilder === undefined}
-      <FlowStepper steps={model.steps} current={model.step} backSlot={false} />
+      <div class="stepper">
+        <FlowStepper steps={model.steps} current={model.step} backSlot={false} />
+      </div>
     {/if}
     <div class="body" data-deck={model.deckBuilder !== undefined || undefined}>
       {#if model.deckBuilder !== undefined}
@@ -137,7 +140,7 @@
       {/if}
     </div>
     {#if model.deckBuilder === undefined}
-    <footer class="foot">
+    <PinnedFoot column="medium">
       <Stack gap="200">
         {@render failure()}
         <div class="actions" data-first={model.step === 0 || undefined}>
@@ -167,7 +170,7 @@
           {/if}
         </div>
       </Stack>
-    </footer>
+    </PinnedFoot>
     {/if}
   </div>
 {/if}
@@ -178,6 +181,12 @@
     flex-direction: column;
     min-block-size: 100%;
     max-inline-size: 40rem;
+    margin-inline: auto;
+  }
+
+  /* The stepper has no side padding of its own: it takes the content's. */
+  .stepper {
+    padding-inline: var(--wp-space-400);
   }
 
   .body {
@@ -197,14 +206,6 @@
 
   .actions[data-first] {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .foot {
-    position: sticky;
-    inset-block-end: 0;
-    padding: var(--wp-space-200) var(--wp-space-400);
-    background: var(--wp-sys-surface-base);
-    border-block-start: 1px solid var(--wp-sys-border-subtle);
   }
 
   .wide {

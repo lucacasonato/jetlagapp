@@ -89,24 +89,22 @@ test.describe("games", () => {
     await expect(page).toHaveURL(/\/rooms\/new$/);
   });
 
-  test("a phone keeps the actions at the bottom, a wide window moves them to the head", async ({ page, context }) => {
+  test("the actions are a plus in the top bar with a menu, and no band along the bottom", async ({ page, context }) => {
     const session = await account(context);
     await createRoom(session, session.account.userId, "Lobby night");
     await page.setViewportSize(PHONE);
     await openGames(page);
 
-    const bar = page.getByTestId("games-bar");
-    await expect(bar).toBeVisible();
-    await expect(page.getByTestId("games-actions")).toBeHidden();
-    await bar.getByRole("button", { name: "Create room" }).click();
+    await expect(page.getByTestId("games-bar")).toHaveCount(0);
+    const add = page.getByRole("button", { name: "Create room" });
+    await add.click();
+    await page.getByRole("menuitem", { name: "Create room" }).click();
     await expect(page).toHaveURL(/\/rooms\/new$/);
 
     await page.goBack();
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(bar).toBeHidden();
-    const head = page.getByTestId("games-actions");
-    await expect(head).toBeVisible();
-    await head.getByRole("button", { name: "Join with a code" }).click();
+    await page.getByRole("button", { name: "Create room" }).click();
+    await page.getByRole("menuitem", { name: "Join with a code" }).click();
     await expect(page).toHaveURL(/\/join$/);
   });
 
@@ -546,8 +544,7 @@ test.describe("unlock state", () => {
       timeout: 25_000,
     });
     await page.setViewportSize({ width: 1280, height: 800 });
-    const head = page.getByTestId("games-actions");
-    await expect(head.getByRole("button", { name: "Create room" }))
+    await expect(page.getByRole("button", { name: "Create room" }))
       .toBeVisible();
     await expect(page.getByText(LOCK_TEXT)).toHaveCount(0);
   });
