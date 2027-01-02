@@ -479,8 +479,21 @@ export async function moveClock(
   await clock.advance(duration);
   for (const page of pages) {
     await page.reload();
-    await expect(page.getByRole("navigation")).toBeVisible({ timeout: 20_000 });
+    await shellIsUp(page);
   }
+}
+
+/**
+ * The game shell is on the page again after a reload. A modal dialog (the one
+ * that says a day is over, a curse) takes everything behind it out of the
+ * accessibility tree, the navigation with it, and opens as soon as the page has
+ * caught up: the navigation can be visible for a moment only, or never to a
+ * check that polls. It is in the document from the first render, so that is
+ * what this waits for.
+ */
+export async function shellIsUp(page: Page): Promise<void> {
+  await expect(page.getByRole("navigation", { includeHidden: true }).first())
+    .toBeAttached({ timeout: 20_000 });
 }
 
 /**
