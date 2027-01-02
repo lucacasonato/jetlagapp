@@ -5,7 +5,12 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
-import { seedGame, signIn, storedText } from "../src/game-setup.ts";
+import {
+  chooseStation,
+  seedGame,
+  signIn,
+  storedText,
+} from "../src/game-setup.ts";
 
 const env = e2eEnv();
 const clock = new SimClockClient(env.apiUrl);
@@ -101,17 +106,29 @@ test.describe("the hiding period", () => {
     await expect(seeker).toHaveURL(/\/score$/);
     await expect(seeker.getByTestId("hiding-panel")).toBeVisible();
 
-    // The hider declares a station from the map's list.
+    // The hider declares a station found in the station search. The page
+    // holds no list: the field-looking button opens the search overlay.
     const picker = hider.getByTestId("station-picker");
-    await expect(picker.getByRole("radio").first()).toBeVisible();
-    const first = picker.getByRole("radio").first();
-    const stationId = await first.inputValue();
-    const stationName = (await picker.getByRole("radio").first()
-      .evaluate((el) =>
-        (el as HTMLInputElement).labels?.[0]?.textContent ?? ""
-      )).trim();
+    await expect(picker.getByRole("listbox")).toHaveCount(0);
+    await expect(picker.getByRole("radio")).toHaveCount(0);
+    const trigger = picker.getByTestId("station-search").getByRole("button");
+    await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    await trigger.click();
+    const overlay = hider.getByTestId("search-overlay");
+    await expect(overlay).toHaveAttribute("role", "dialog");
+    const field = overlay.getByRole("combobox");
+    await expect(field).toBeFocused();
+    // Escape leaves it without a choice.
+    await hider.keyboard.press("Escape");
+    await expect(overlay).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(picker.getByTestId("station-choice")).toHaveCount(0);
+    const { id: stationId, name: stationName } = await chooseStation(hider);
     expect(stationName).not.toBe("");
-    await first.check();
+    // The choice shows on the page until it is declared.
+    await expect(picker.getByTestId("station-choice")).toContainText(
+      stationName,
+    );
     await hider.getByTestId("declare-station").getByRole("button").click();
     await expect(hider.getByTestId("declared-station")).toContainText(
       stationName,
@@ -180,14 +197,7 @@ test.describe("the hiding period", () => {
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveCount(1);
 
-    const first = sheet.getByRole("radio").first();
-    await expect(first).toBeVisible();
-    const stationId = await first.inputValue();
-    const stationName =
-      (await first.evaluate((el) =>
-        (el as HTMLInputElement).labels?.[0]?.textContent ?? ""
-      )).trim();
-    await first.check();
+    const { id: stationId, name: stationName } = await chooseStation(sheet);
     await sheet.getByTestId("declare-station").getByRole("button").click();
 
     await expect(hider.getByTestId("station-sheet")).toHaveCount(0);

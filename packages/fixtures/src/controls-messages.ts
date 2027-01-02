@@ -89,6 +89,10 @@ export const controlMessages = {
     luzern: k("station.luzern"),
     stGallen: k("station.stGallen"),
   },
+  search: {
+    nearest: k("search.nearest"),
+    empty: k("search.empty"),
+  },
   check: {
     within: k("check.within"),
     photo: k("check.photo"),
@@ -103,6 +107,14 @@ export const controlMessages = {
 /** "{count} rotation(s)", with plural rules. */
 export const rotations = (count: number): FixtureRef =>
   ref("fixture.controls.count.rotations", { count });
+
+/** A distance, as the end of a search row. */
+export const searchDistance = (metres: number): FixtureRef =>
+  ref("fixture.controls.search.distance", { distance: { metres } });
+
+/** "Showing {shown} of {total}", under a search's results. */
+export const searchMore = (shown: number, total: number): FixtureRef =>
+  ref("fixture.controls.search.more", { shown, total });
 
 /** "{count} rock(s)", with plural rules. */
 export const rocks = (count: number): FixtureRef =>

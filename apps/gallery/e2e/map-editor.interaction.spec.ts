@@ -184,13 +184,26 @@ test.describe("Around the map", () => {
 
   test("a boundary is found and added; a part becomes a cut-out", async ({ page }) => {
     await open(page, "map-mapeditorshell--border");
-    const search = page.getByRole("combobox", { name: "Find a place" });
+    // The panel lists nothing: the search and its results are in an overlay.
+    await page.getByRole("button", { name: /^Find a place/ }).click();
+    const overlay = page.getByRole("dialog", { name: "Find a place" });
+    const search = overlay.getByRole("combobox", { name: "Find a place" });
+    await expect(search).toBeFocused();
     await search.fill("Monaco");
     await search.press("Enter");
+    const found = overlay.getByRole("option");
+    await expect(found).toHaveCount(3);
+    await expect.poll(plain(overlay.getByRole("listbox"))).toContain(
+      "Quarter in Monaco",
+    );
+    const second = await found.nth(1).getAttribute("data-value");
+    await found.nth(1).click();
+    await expect(overlay).toHaveCount(0);
+    // The pick is shown in the panel, and on the map, to add or cut out.
     const results = page.getByRole("list", { name: "Boundaries found" });
-    await expect(results.getByRole("listitem")).toHaveCount(3);
-    await expect.poll(plain(results)).toContain("Quarter in Monaco");
-    await results.getByRole("listitem").nth(1).getByRole("button", {
+    await expect(results.getByRole("listitem")).toHaveCount(1);
+    await expect(results.locator(`[data-result="${second}"]`)).toHaveCount(1);
+    await results.getByRole("listitem").getByRole("button", {
       name: "Add",
     }).click();
     await expect(demo(page)).toHaveAttribute("data-parts", "4");

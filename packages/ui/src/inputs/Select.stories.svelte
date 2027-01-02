@@ -38,7 +38,7 @@
   {/snippet}
 </Story>
 
-<!-- Type to filter. Arrow keys move, Enter picks, Escape closes. -->
+<!-- The field opens a search overlay: type to filter, arrow keys move, Enter picks, Escape closes. -->
 <Story name="Searchable">
   {#snippet template()}
     <Stateful initial={undefined as string | undefined} show={(v) => v ?? ""}>

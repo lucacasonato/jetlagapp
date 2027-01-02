@@ -23,6 +23,7 @@
   "a11y.codeInput.character": "Character {$position} of {$length}",
   "a11y.codeInput.complete": "Code complete",
   "a11y.search.results": ".input {$count :integer} .match $count 0 {{No suggestions}} one {{{$count} suggestion}} * {{{$count} suggestions}}",
+  "a11y.search.count": ".input {$count :integer} .match $count 0 {{No results}} one {{{$count} result}} * {{{$count} results}}",
   "common.action.close": "Close",
   "common.action.dismiss": "Dismiss",
   "common.action.remove": "Remove",

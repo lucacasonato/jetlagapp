@@ -13,6 +13,11 @@ export function byName(a: Station, b: Station): number {
   return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 }
 
+/** A name folded for matching: lower case, without accents. */
+export function foldName(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 /**
  * Stations whose name has every word of `query` in it, ignoring case and
  * accents. An empty query keeps all of them.
@@ -21,8 +26,7 @@ export function filterStations(
   stations: readonly Station[],
   query: string,
 ): readonly Station[] {
-  const fold = (text: string) =>
-    text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const fold = foldName;
   const words = fold(query).split(/\s+/).filter((w) => w !== "");
   if (words.length === 0) return stations;
   return stations.filter((s) => {

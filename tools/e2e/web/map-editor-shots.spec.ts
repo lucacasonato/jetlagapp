@@ -74,9 +74,12 @@ test("new map editor", async ({ page, context, browserName }) => {
   await settled();
   await shoot(page, "new-map-border", sizes);
   await page.setViewportSize({ width: 1280, height: 800 });
-  const search = page.getByRole("combobox", { name: "Find a place" });
+  await page.getByRole("button", { name: /^Find a place/ }).click();
+  const search = page.getByRole("dialog", { name: "Find a place" })
+    .getByRole("combobox");
   await search.fill("Monaco");
   await search.press("Enter");
+  await page.getByRole("dialog").getByRole("option").first().click();
   await expect(page.locator("[data-result]").first()).toBeVisible();
   await page.waitForTimeout(1500);
   await settled();

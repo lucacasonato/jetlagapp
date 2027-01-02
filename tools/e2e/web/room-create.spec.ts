@@ -57,10 +57,12 @@ async function pickMap(page: Page, title: string): Promise<void> {
 }
 
 async function pickZone(page: Page, zone: string): Promise<void> {
-  const box = page.getByRole("combobox", { name: "Time zone" });
-  await box.click();
-  await box.fill(zone);
-  await page.getByRole("option", { name: zone, exact: true }).click();
+  // The field opens a search overlay, where the list is.
+  await page.getByRole("button", { name: /^Time zone/ }).click();
+  const overlay = page.getByRole("dialog", { name: "Time zone" });
+  await overlay.getByRole("combobox").fill(zone);
+  await overlay.getByRole("option", { name: zone, exact: true }).click();
+  await expect(overlay).toHaveCount(0);
 }
 
 async function fillDay(

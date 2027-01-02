@@ -14,6 +14,7 @@
   import StationPicker from "./StationPicker.svelte";
   import type {
     DeclareView,
+    StationSearchView,
     StationsView,
     TimerView,
   } from "./types.ts";
@@ -26,6 +27,9 @@
     declare: DeclareView;
     /** The declared station's name, once the list has it. */
     stationName: string | undefined;
+    /** The station search, for the hider. */
+    search: StationSearchView;
+    onQuery: (query: string) => void;
     onDeclare: (stationId: string) => void;
     onRetryStations: () => void;
   }
@@ -37,6 +41,8 @@
     stations,
     declare,
     stationName,
+    search,
+    onQuery,
     onDeclare,
     onRetryStations,
   }: Props = $props();
@@ -89,7 +95,14 @@
       {:else}
         <Text msg={ref("game.hiding.station.none")} role="callout" tone="secondary" />
       {/if}
-      <StationPicker {stations} {declare} {onDeclare} onRetry={onRetryStations} />
+      <StationPicker
+        {stations}
+        {declare}
+        {search}
+        {onQuery}
+        {onDeclare}
+        onRetry={onRetryStations}
+      />
     </Stack>
   {:else}
     <Stack gap="100">

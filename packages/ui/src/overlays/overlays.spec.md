@@ -164,6 +164,34 @@ heading and name), `children`, `onDismiss`, `arrow`, `spotlight`.
   (toasts, the team board), and it keeps to the safe area. `IconButton` uses it
   for its label (`describe={false}`: the label is already its name).
 
+## SearchOverlay
+
+Search in a layer of its own, opened from a `SearchTrigger` (or a searchable
+Select). A view: `query`, `suggestions` (sections, shown while the query is
+empty: recent or nearby) and `results` come in; `onQuery`, `onPick`, `onSubmit`
+(a search that runs on request, with an optional "Search for …" row) and
+`onClose` go out. The caller's controller filters.
+
+- A dialog (`aria-modal`) named by `label`. The field has the focus on open and
+  is a combobox over one listbox (sections are `group`s); the arrow keys move
+  `aria-activedescendant`, Enter picks, a status says "N results". Tab stays
+  inside; focus goes back to the trigger.
+- Escape, the back chain (Android back), Cancel (iOS), the back arrow (Android,
+  web) and, on wide windows, the scrim and a close button close it. A pick
+  closes it and plays the selection haptic.
+- Under the medium breakpoint it fills the app and registers as a full-screen
+  overlay (the tab bar goes). iOS: the search controller (field in the top bar,
+  Cancel at the trailing edge, the bar rises in). Android: the M3 search view
+  (back arrow, a borderless field in a tinted header, a divider). Web: the
+  Android shape with an outlined field.
+- From the medium breakpoint: a dialog near the top (40rem wide, at most 36rem
+  tall) over a scrim, as a command palette. A full-screen list on a desktop
+  window is rows too long to read across, and the page stays in view.
+- The list is the only area that scrolls (`overscroll-behavior: contain`). Its
+  end pads by `--wp-keyboard-inset` (from the shell, or measured here from the
+  visual viewport) and the safe area, so the last rows scroll above the
+  keyboard. A touch drag of the list puts the keyboard away.
+
 ## Haptics
 
 A destructive Dialog action plays a warning through the haptics service, and so
