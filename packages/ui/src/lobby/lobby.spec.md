@@ -10,9 +10,17 @@
 `onMove`, `onReorder`, `onShuffle`, `onRemoveTeam`. A view: it reports every
 change and draws the lists it is given next.
 
-- Two ways to move a player: dragging a row onto a team (pointer), and the "Move
-  {name}" menu on every row ("Move to {team}", "Remove from team"). The menu is
-  the mandatory non-drag way. A move is announced.
+- Two ways to move a player: dragging a row onto a team (Pointer Events: mouse,
+  finger, pen), and the "Move {name}" menu on every row ("Move to {team}",
+  "Remove from team"). The menu is the mandatory non-drag way, and the way for a
+  keyboard and a screen reader. A move is announced.
+- Drag rules (`drag.ts`): a mouse lifts the row after 4 px. A finger lifts it
+  after 4 px on the handle (the only part with `touch-action: none`), or after a
+  250 ms hold anywhere on the row; a finger that moves more than 8 px before the
+  hold is a scroll and nothing lifts. The lifted row follows the pointer with a
+  raised shadow, the team under it is highlighted, the page scrolls within 72 px
+  of the edge, and a light haptic plays on pickup and on drop. Escape puts the
+  row back. The handle shows on every editable row.
 - The hiding order has earlier/later buttons per team and a "Shuffle order"
   button. The caller draws the order (the board never calls a random function).
   Teams reorder with a short flip animation, off with reduced motion.
@@ -92,8 +100,9 @@ controller decides what that is. Needs a `ClockProvider`.
 All: 310% font scale, screen reader passes, greyscale and CVD review, device
 checks, design sign-off, `reviewed` copy. Specific:
 
-- LobbyTeamBoard: touch drag is not built (the menu covers touch); drag onto an
-  empty team on iOS/Android WebViews is untested; real-device check of the menu.
+- LobbyTeamBoard: touch drag is tested with touch pointer events (Chromium,
+  WebKit) and real touch on Chromium only; a check on real iOS and Android
+  WebViews (scroll against hold, edge scroll) and of the menu is still open.
 - InviteQR: scan test with a phone camera in sunlight and on iOS and Android
   devices; brightness boost needs the shell (`onDisplay`); the boarding-pass
   artwork against the physical game.
