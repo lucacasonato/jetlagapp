@@ -253,6 +253,95 @@ test.describe("Other maps", () => {
     expect(scale.y + scale.height).toBeLessThanOrEqual(credit.y + 1);
   });
 
+  for (
+    const [story, look] of [["in-the-shell", "web"], [
+      "in-the-shell",
+      "android",
+    ], ["under-native-tab-bar", "ios"]] as const
+  ) {
+    test(`${look}, ${story}: the fit centres the area in the free part of the map`, async ({ page }) => {
+      await open(page, `map-mapview--${story}`, { look }, PHONE);
+      await ready(page);
+      await page.getByRole("button", { name: "Show the whole game area" })
+        .click();
+      const view = page.locator("[data-map-state]");
+      await expect(view).toHaveAttribute("data-settled", "true");
+      const frame = () =>
+        view.evaluate((v) => {
+          const r = v.getBoundingClientRect();
+          const nums = (a: string) =>
+            (v.getAttribute(a) ?? "").split(" ").map(Number);
+          const overlays = [...v.querySelectorAll("[data-map-overlay]")]
+            .map((e) => e.getBoundingClientRect())
+            .filter((b) => b.width > 0 && b.height > 0)
+            .map((
+              b,
+            ) => [
+              b.left - r.left,
+              b.top - r.top,
+              b.right - r.left,
+              b.bottom - r.top,
+            ]);
+          const canvas = v.querySelector("canvas")!.getBoundingClientRect();
+          const bar = document.querySelector(
+            "[data-native-simulation] .native, nav.bar",
+          );
+          return {
+            area: nums("data-area-box"),
+            free: nums("data-free-box"),
+            overlays,
+            canvasBottom: canvas.bottom,
+            barTop: bar?.getBoundingClientRect().top,
+            // The bottom edge of the simulated screen.
+            height: document.querySelector("[data-native-simulation]")
+              ?.getBoundingClientRect().bottom ?? innerHeight,
+          };
+        });
+      await expect(async () => {
+        const { area, free, overlays } = await frame();
+        const [al, at, ar, ab] = area as [number, number, number, number];
+        const [fl, ft, fr, fb] = free as [number, number, number, number];
+        const m = {
+          left: al - fl,
+          right: fr - ar,
+          top: at - ft,
+          bottom: fb - ab,
+        };
+        expect(Math.abs(m.left - m.right), JSON.stringify(m))
+          .toBeLessThanOrEqual(3);
+        expect(Math.abs(m.top - m.bottom), JSON.stringify(m))
+          .toBeLessThanOrEqual(3);
+        expect(Math.min(...Object.values(m)), JSON.stringify(m))
+          .toBeGreaterThanOrEqual(11);
+        expect(Math.min(...Object.values(m)), JSON.stringify(m))
+          .toBeLessThanOrEqual(17);
+        for (
+          const [l, t, r, b] of overlays as [number, number, number, number][]
+        ) {
+          const clear = r <= al + 3 || ar <= l + 3 || b <= at + 3 ||
+            ab <= t + 3;
+          expect(
+            clear,
+            `an overlay at ${[l, t, r, b].join(",")} covers the area`,
+          ).toBe(true);
+        }
+      }).toPass({ timeout: 10_000 });
+      await expect(page.locator("[data-scale-bar]")).toBeVisible();
+      const { canvasBottom, barTop, height } = await frame();
+      const scale = (await page.locator("[data-scale-bar]").boundingBox())!;
+      const credit = (await page.locator(".credits").boundingBox())!;
+      if (look === "ios") {
+        // The map runs on under the floating bar to the bottom edge; the
+        // credits sit above it.
+        expect(canvasBottom).toBeGreaterThanOrEqual(height - 1);
+        expect(credit.y + credit.height).toBeLessThanOrEqual(barTop! + 1);
+      } else {
+        expect(canvasBottom).toBeLessThanOrEqual(barTop! + 1);
+      }
+      expect(scale.y + scale.height).toBeLessThanOrEqual(credit.y + 1);
+    });
+  }
+
   test("the legend panel opens above the scale bar, not over it", async ({ page }) => {
     await open(page, "map-mapview--default");
     await ready(page);

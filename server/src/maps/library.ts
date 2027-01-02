@@ -18,6 +18,19 @@ export const SUPERSEDED_RETENTION: Temporal.Duration = Temporal.Duration.from({
   hours: 180 * 24,
 });
 
+/**
+ * The files of a version that is gone wait this long in the bucket before they
+ * are deleted (`collectBlobs`). The pipeline keeps a finished job for its
+ * inputs in memory, so deleting at once could leave it handing out files that
+ * no longer exist.
+ */
+export const BLOB_GRACE: Temporal.Duration = Temporal.Duration.from({
+  hours: 7 * 24,
+});
+
+/** What `remove` did: `archived` when the map had a published version. */
+export type MapRemoval = "deleted" | "archived";
+
 export type Lifecycle = "preview" | "current" | "superseded" | "deprecated";
 export type MapSize = "S" | "M" | "L";
 
@@ -288,19 +301,74 @@ export class MapLibrary {
   }
 
   /**
-   * Hides the map from its owner. Its draft and builds go. Versions stay: rooms
-   * may use them, and the rest are collected by `collect`.
+   * Takes a map away from its owner's list, the gallery and the room pickers.
+   * Its draft and build records go, and so do its previews that no room uses,
+   * with their files (queued for `collectBlobs`).
+   *
+   * A map with a published version is `archived`: the row stays as a tombstone
+   * and every published version stays, for the rooms and games that pin them
+   * (02 §1.12). Other maps are `deleted`. Either way the map can no longer be
+   * opened, edited, forked or pinned by a new room.
    */
-  remove(userId: string, mapId: string): void {
+  remove(userId: string, mapId: string): MapRemoval {
     this.owned(userId, mapId);
-    transaction(this.#db, () => {
+    return transaction(this.#db, () => {
+      const published = this.#db.prepare(
+        `SELECT 1 FROM player_map_versions
+         WHERE map_id = ? AND lifecycle <> 'preview' LIMIT 1`,
+      ).get(mapId) !== undefined;
+      const files = new Map<string, string>();
+      const previews = this.#db.prepare(
+        `SELECT id, manifest_path FROM player_map_versions v
+         WHERE map_id = ? AND lifecycle = 'preview'
+           AND NOT EXISTS (SELECT 1 FROM rooms r WHERE r.map_version_id = v.id)`,
+      ).all(mapId) as unknown as { id: string; manifest_path: string | null }[];
+      for (const { id, manifest_path } of previews) {
+        if (manifest_path !== null) files.set(id, manifest_path);
+      }
+      // Builds that ended well but were never previewed or published.
+      const builds = this.#db.prepare(
+        `SELECT summary_json FROM map_builds
+         WHERE map_id = ? AND state = 'succeeded' AND summary_json IS NOT NULL`,
+      ).all(mapId) as unknown as { summary_json: string }[];
+      for (const { summary_json } of builds) {
+        const summary = JSON.parse(summary_json) as BuildSummary;
+        files.set(summary.mapVersionId, summary.manifestPath);
+      }
+      const drop = this.#db.prepare(
+        "DELETE FROM player_map_versions WHERE id = ?",
+      );
+      for (const { id } of previews) drop.run(id);
+      this.#queueBlobs(files);
       this.#drafts.remove(mapId);
       this.#db.prepare("DELETE FROM map_builds WHERE map_id = ?").run(mapId);
       const now = instantToDb(this.#clock.now());
       this.#db.prepare(
         "UPDATE player_maps SET deleted_at = ?, updated_at = ? WHERE id = ?",
       ).run(now, now, mapId);
+      return published ? "archived" : "deleted";
     });
+  }
+
+  /** The builds of the map that are running, as far as the database knows. */
+  runningBuilds(mapId: string): string[] {
+    return (this.#db.prepare(
+      "SELECT id FROM map_builds WHERE map_id = ? AND state = 'running'",
+    ).all(mapId) as unknown as { id: string }[]).map((r) => r.id);
+  }
+
+  /** Queues the files of versions that are gone: version id to manifest path. */
+  #queueBlobs(files: ReadonlyMap<string, string>): void {
+    const due = instantToDb(this.#clock.now().add(BLOB_GRACE));
+    const queue = this.#db.prepare(
+      `INSERT INTO map_blob_gc (prefix, version_id, due_at) VALUES (?, ?, ?)
+       ON CONFLICT (prefix) DO UPDATE SET due_at = excluded.due_at`,
+    );
+    for (const [versionId, manifestPath] of files) {
+      const slash = manifestPath.lastIndexOf("/");
+      if (slash < 0) continue;
+      queue.run(manifestPath.slice(0, slash + 1), versionId, due);
+    }
   }
 
   // ---- Versions ----
@@ -577,24 +645,29 @@ export class MapLibrary {
 
   /**
    * Drops previews past their expiry and superseded versions older than 180
-   * days that no room uses. Returns the ids removed. Their artifacts are
-   * content-addressed and shared, so the object store is cleaned separately.
+   * days that no room uses. Returns the ids removed. Their files in the bucket
+   * are queued and deleted later by `collectBlobs`.
    */
   collect(): string[] {
     const now = this.#clock.now();
     const stale = this.#db.prepare(
-      `SELECT id FROM player_map_versions v
+      `SELECT id, manifest_path FROM player_map_versions v
        WHERE ((lifecycle = 'preview' AND expires_at <= ?)
           OR (lifecycle = 'superseded' AND published_at <= ?))
          AND NOT EXISTS (SELECT 1 FROM rooms r WHERE r.map_version_id = v.id)`,
     ).all(
       instantToDb(now),
       instantToDb(now.subtract(SUPERSEDED_RETENTION)),
-    ) as unknown as { id: string }[];
+    ) as unknown as { id: string; manifest_path: string | null }[];
     const remove = this.#db.prepare(
       "DELETE FROM player_map_versions WHERE id = ?",
     );
-    for (const { id } of stale) remove.run(id);
+    const files = new Map<string, string>();
+    for (const { id, manifest_path } of stale) {
+      remove.run(id);
+      if (manifest_path !== null) files.set(id, manifest_path);
+    }
+    this.#queueBlobs(files);
     return stale.map((s) => s.id);
   }
 

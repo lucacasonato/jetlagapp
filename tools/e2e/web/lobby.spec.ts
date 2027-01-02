@@ -447,4 +447,29 @@ test.describe("invite and lobby", () => {
       await late.context.close();
     }
   });
+
+  test("notifications: the lobby offers them in a row, the primer explains, Not now leaves the row", async ({ browser }) => {
+    const host = await player(browser, "Hana");
+    try {
+      const room = await createRoom(host);
+      await visit(host.page, `${env.webUrl}/rooms/${room.id}`);
+      await expect(host.page.getByTestId("lobby")).toBeVisible();
+
+      // A browser asks from a gesture: the row is there, no sheet by itself.
+      // (A headless browser may already say "denied".)
+      const row = host.page.getByTestId("lobby-notifications");
+      await expect(row).toHaveAttribute("data-state", /^(notAsked|denied)$/);
+      await expect(host.page.getByRole("dialog")).toHaveCount(0);
+
+      // The row opens the primer. "Not now" leaves the row.
+      await row.getByRole("button").click();
+      const sheet = host.page.getByRole("dialog");
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole("button", { name: /not now/i }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(row).toBeVisible();
+    } finally {
+      await host.context.close();
+    }
+  });
 });

@@ -168,17 +168,20 @@ const toMulti = (geom: clip.Geom): MultiPoly => {
   return geom as unknown as MultiPoly;
 };
 
-const intersect = (a: MultiPoly, b: MultiPoly): MultiPoly =>
+/** The part of `a` inside `b`. */
+export const intersect = (a: MultiPoly, b: MultiPoly): MultiPoly =>
   a.length === 0 || b.length === 0
     ? []
     : toMulti(clip.intersection(a as clip.Geom, b as clip.Geom));
 
-const subtract = (a: MultiPoly, b: MultiPoly): MultiPoly =>
+/** `a` without `b`. */
+export const subtract = (a: MultiPoly, b: MultiPoly): MultiPoly =>
   a.length === 0 ? [] : b.length === 0 ? a : toMulti(
     clip.difference(a as clip.Geom, b as clip.Geom),
   );
 
-const union = (parts: readonly MultiPoly[]): MultiPoly => {
+/** All of `parts` as one shape, so no two parts overlap. */
+export const union = (parts: readonly MultiPoly[]): MultiPoly => {
   const [first, ...rest] = parts.filter((p) => p.length > 0);
   if (first === undefined) return [];
   return rest.length === 0 ? first : toMulti(

@@ -130,6 +130,16 @@ export class Primers {
     await this.#backend.openSettings?.(current.kind);
   }
 
+  /**
+   * The system settings for a permission, without a sheet: what a "Fix" row
+   * does. `false` when the platform has no settings page to open.
+   */
+  async openSettingsFor(kind: PrimerKind): Promise<boolean> {
+    if (this.#backend.openSettings === undefined) return false;
+    await this.#backend.openSettings(kind);
+    return true;
+  }
+
   /** "Not now", and closing the sheet. */
   skip(): void {
     const current = this.#open;

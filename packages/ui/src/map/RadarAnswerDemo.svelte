@@ -1,8 +1,9 @@
 <!--
   Story harness for the answered radar: the seekers' map after a radar was
-  answered, with the diagram's result and the engine's mask for the same
-  answer. After a "yes" the circle is kept and the rest is ruled out, after a
-  "no" it is the other way round. It is not part of the design system.
+  answered, with what the answer rules out joined with the engine's mask for
+  the same answer, crossed out as one shape. After a "yes" the rest of the
+  map is crossed out, after a "no" the circle. It is not part of the design
+  system.
 -->
 <script lang="ts">
   import { mapMessages } from "@jetlag/fixtures/messages";

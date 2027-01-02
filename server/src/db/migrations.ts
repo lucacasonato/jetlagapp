@@ -70,6 +70,9 @@ import main0021 from "../../migrations/main/0021_annotations.sql" with {
 import main0022 from "../../migrations/main/0022_notification_settings.sql" with {
   type: "text",
 };
+import main0023 from "../../migrations/main/0023_map_blob_gc.sql" with {
+  type: "text",
+};
 import ephemeral0001 from "../../migrations/ephemeral/0001_ephemeral.sql" with {
   type: "text",
 };
@@ -112,6 +115,7 @@ export const mainMigrations: Migration[] = defineMigrations({
   "0020_refresh_grace": main0020,
   "0021_annotations": main0021,
   "0022_notification_settings": main0022,
+  "0023_map_blob_gc": main0023,
 });
 
 export const ephemeralMigrations: Migration[] = defineMigrations({

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.getcapacitor.JSObject
@@ -19,7 +20,6 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import dev.lcas.jetlagapp.bridge.LocalNotification
 import dev.lcas.jetlagapp.bridge.NotifPermission
-import dev.lcas.jetlagapp.bridge.NotifPermissionAuthorization
 import dev.lcas.jetlagapp.bridge.bridgeJson
 import java.lang.ref.WeakReference
 import kotlinx.serialization.builtins.ListSerializer
@@ -67,16 +67,19 @@ class JetlagPushPlugin : Plugin() {
     fun register(call: PluginCall) {
         if (permitted()) {
             fetchToken(call)
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ASKED, true).apply()
+        } else if (NotificationPermissionState.canPrompt(Build.VERSION.SDK_INT, runtimeGranted())) {
+            // The system shows its prompt and calls `afterPermission` with the answer.
             requestPermissionForAlias("notifications", call, "afterPermission")
         } else {
+            // Before Android 13, or blocked in the system settings: no prompt can help.
             call.reject("notification permission not granted", "permissionDenied")
         }
     }
 
     @PermissionCallback
     fun afterPermission(call: PluginCall) {
+        // Whatever the answer, the system has been asked now.
+        prefs().edit().putBoolean(ASKED, true).apply()
         if (permitted()) fetchToken(call) else call.reject("notification permission not granted", "permissionDenied")
     }
 
@@ -122,22 +125,26 @@ class JetlagPushPlugin : Plugin() {
         call.resolve()
     }
 
-    private fun permitted(): Boolean =
-        NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-            (
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
-                )
+    private fun prefs() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** `POST_NOTIFICATIONS`. Always true before Android 13, where it does not exist. */
+    private fun runtimeGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun enabled(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    private fun permitted(): Boolean = runtimeGranted() && enabled()
+
+    /** Read fresh on every call: the person can change it in the system settings at any time. */
     private fun permission(): NotifPermission {
-        val asked = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ASKED, false)
-        val state = when {
-            permitted() -> NotifPermissionAuthorization.Granted
-            // Before Android 13 nobody asks: notifications are on unless turned off.
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || asked -> NotifPermissionAuthorization.Denied
-            else -> NotifPermissionAuthorization.NotDetermined
-        }
+        val host = activity
+        val rationale = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && host != null &&
+            ActivityCompat.shouldShowRequestPermissionRationale(host, Manifest.permission.POST_NOTIFICATIONS)
+        // A rationale is only ever offered after a refusal, so it also means "asked".
+        val asked = prefs().getBoolean(ASKED, false) || rationale
+        val state = NotificationPermissionState.of(Build.VERSION.SDK_INT, runtimeGranted(), enabled(), asked)
         return NotifPermission(authorization = state, timeSensitive = false)
     }
 

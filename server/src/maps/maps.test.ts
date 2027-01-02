@@ -64,9 +64,15 @@ const BORDER = [7.4, 43.7, 7.5, 43.8];
 function fakePipeline(
   store: MemoryBlobStore,
   bundle: MapBundle,
-  state: { validation: ValidationEntry[]; requests: BuildRequest[] },
+  state: {
+    validation: ValidationEntry[];
+    requests: BuildRequest[];
+    /** New jobs stay running until this is false again. */
+    hold?: boolean;
+  },
 ) {
   const jobs = new Map<string, BuildEvent[]>();
+  const held = new Map<string, BuildEvent[]>();
   return {
     async submit(request: BuildRequest): Promise<SubmitResponse> {
       state.requests.push(request);
@@ -91,7 +97,7 @@ function fakePipeline(
           inputHash: request.inputHash,
           attempt: 1,
         };
-        jobs.set(request.inputHash, [
+        const events: BuildEvent[] = [
           { ...base, seq: 1, type: "job.queued" },
           {
             ...base,
@@ -107,7 +113,11 @@ function fakePipeline(
               basemapBytes: 0,
             },
           },
-        ]);
+        ];
+        if (state.hold === true) {
+          jobs.set(request.inputHash, events.slice(0, 1));
+          held.set(request.inputHash, events);
+        } else jobs.set(request.inputHash, events);
       }
       return {
         status: {
@@ -121,8 +131,21 @@ function fakePipeline(
       };
     },
     async *events(inputHash: string, after: number) {
-      for (const event of jobs.get(inputHash) ?? []) {
-        if (event.seq > after) yield event;
+      while (true) {
+        for (const event of jobs.get(inputHash) ?? []) {
+          if (event.seq > after) {
+            yield event;
+            after = event.seq;
+          }
+        }
+        const rest = held.get(inputHash);
+        if (rest === undefined) return;
+        if (state.hold === true) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        } else {
+          jobs.set(inputHash, rest);
+          held.delete(inputHash);
+        }
       }
     },
   };
@@ -158,6 +181,7 @@ async function setup(
       },
     ] as ValidationEntry[],
     requests: [] as BuildRequest[],
+    hold: false,
   };
   const client = fakePipeline(store, golden.bundle, state);
   const builds = new MapBuilds({
@@ -1218,6 +1242,270 @@ Deno.test("deleting a map hides it but keeps versions that rooms use", async () 
   );
 });
 
+/** A published map and a room that pins its first version. */
+async function publishedWithRoom(s: Awaited<ReturnType<typeof setup>>) {
+  const author = s.user("Author");
+  const guest = s.user("Guest");
+  const map = await s.readyMap(author);
+  const built = await s.build(author, map.id);
+  const warnings = built["result"].report.entries
+    .map((e: { severity: string }, i: number) =>
+      e.severity === "warning" ? i : -1
+    )
+    .filter((i: number) => i >= 0);
+  const v1 = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", `/v1/maps/${map.id}/publish`, {
+      buildId: built["id"],
+      changelog: "First",
+      acknowledgedWarnings: warnings,
+    }),
+  );
+  await s.ok(
+    await s.call(author, "PATCH", `/v1/maps/${map.id}`, {
+      visibility: "public",
+    }),
+  );
+  const room = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", "/v1/rooms", {
+      name: "Game",
+      size: "M",
+      units: "metric",
+      timeZone: "Europe/Monaco",
+      mapVersionId: v1["id"],
+    }),
+  );
+  const invite = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", `/v1/rooms/${room["id"]}/invites`, {}),
+  );
+  await s.ok(
+    await s.call(guest, "POST", `/v1/invites/${invite["token"]}/accept`),
+  );
+  return { author, guest, map, v1, room };
+}
+
+const WEEK_AND_A_DAY = Temporal.Duration.from({ hours: 8 * 24 });
+
+Deno.test("the owner deletes an unpublished map: draft, builds, preview and files go", async () => {
+  const s = await setup();
+  const author = s.user("Author");
+  const map = await s.readyMap(author);
+  const built = await s.build(author, map.id);
+  const sandbox = await s.ok<Record<string, any>>(
+    await s.call(author, "POST", `/v1/maps/${map.id}/sandbox`, {
+      buildId: built["id"],
+    }),
+  );
+  const versionId: string = sandbox["versionId"];
+  const manifest = s.maps.library.version(versionId)!.manifestPath!;
+  const prefix = manifest.slice(0, manifest.lastIndexOf("/") + 1);
+  assert((await s.store.list(prefix)).length > 0);
+
+  assertEquals(
+    await s.ok(await s.call(author, "DELETE", `/v1/maps/${map.id}`)),
+    { mapId: map.id, outcome: "deleted" },
+  );
+  await s.refused(
+    await s.call(author, "GET", `/v1/maps/${map.id}`),
+    404,
+    "map.not_found",
+  );
+  await s.refused(
+    await s.call(author, "GET", `/v1/maps/${map.id}/draft`),
+    404,
+    "map.not_found",
+  );
+  assertEquals(
+    (await s.ok<{ items: unknown[] }>(await s.call(author, "GET", "/v1/maps")))
+      .items,
+    [],
+  );
+  const count = (table: string, column = "map_id") =>
+    s.t.storage.main.prepare(
+      `SELECT COUNT(*) AS n FROM ${table} WHERE ${column} = ?`,
+    ).get(map.id);
+  assertEquals(count("map_builds"), { n: 0 });
+  assertEquals(count("map_drafts"), { n: 0 });
+  assertEquals(count("map_sandboxes"), { n: 0 });
+  assertEquals(s.maps.library.version(versionId), null);
+  assertEquals(
+    s.t.storage.main.prepare("SELECT COUNT(*) AS n FROM rooms WHERE id = ?")
+      .get(sandbox["roomId"]),
+    { n: 0 },
+  );
+
+  // The files wait out the grace period, then go.
+  assertEquals(await s.maps.collectBlobs!(), 0);
+  assert((await s.store.list(prefix)).length > 0);
+  s.t.clock.advance(WEEK_AND_A_DAY);
+  assertEquals(await s.maps.collectBlobs!(), 1);
+  assertEquals(await s.store.list(prefix), []);
+  assertEquals(
+    s.t.storage.main.prepare("SELECT COUNT(*) AS n FROM map_blob_gc").get(),
+    { n: 0 },
+  );
+});
+
+Deno.test("files of a deleted map stay while another map's build uses the same version", async () => {
+  const s = await setup();
+  const author = s.user("Author");
+  // The same draft gives the same inputs, so the same version id and files.
+  const a = await s.readyMap(author, "Same");
+  const b = await s.readyMap(author, "Same");
+  const builtA = await s.build(author, a.id);
+  await s.build(author, b.id);
+  const row = s.t.storage.main.prepare(
+    "SELECT summary_json FROM map_builds WHERE id = ?",
+  ).get(builtA["id"]) as { summary_json: string };
+  const path: string = JSON.parse(row.summary_json).manifestPath;
+  const prefix = path.slice(0, path.lastIndexOf("/") + 1);
+
+  await s.ok(await s.call(author, "DELETE", `/v1/maps/${a.id}`));
+  s.t.clock.advance(WEEK_AND_A_DAY);
+  assertEquals(await s.maps.collectBlobs!(), 1);
+  assert((await s.store.list(prefix)).length > 0);
+
+  // Map B goes too: now nothing needs them.
+  await s.ok(await s.call(author, "DELETE", `/v1/maps/${b.id}`));
+  s.t.clock.advance(WEEK_AND_A_DAY);
+  assertEquals(await s.maps.collectBlobs!(), 1);
+  assertEquals(await s.store.list(prefix), []);
+});
+
+Deno.test("only the owner deletes a map", async () => {
+  const s = await setup();
+  const author = s.user("Author");
+  const other = s.user("Other");
+  const map = await s.readyMap(author);
+
+  // Private: the map is not even visible to someone else.
+  await s.refused(
+    await s.call(other, "DELETE", `/v1/maps/${map.id}`),
+    404,
+    "map.not_found",
+  );
+  // Shared: visible, so refused rather than hidden.
+  await s.ok(
+    await s.call(author, "PATCH", `/v1/maps/${map.id}`, {
+      visibility: "unlisted",
+    }),
+  );
+  await s.refused(
+    await s.call(other, "DELETE", `/v1/maps/${map.id}`),
+    403,
+    "auth.forbidden",
+  );
+  await s.refused(
+    await s.call(null, "DELETE", `/v1/maps/${map.id}`),
+    401,
+    "auth.unauthenticated",
+  );
+  assertEquals(
+    (await s.ok<Record<string, any>>(
+      await s.call(author, "GET", `/v1/maps/${map.id}`),
+    ))["id"],
+    map.id,
+  );
+  assertEquals(
+    s.t.storage.main.prepare(
+      "SELECT COUNT(*) AS n FROM map_drafts WHERE map_id = ?",
+    ).get(map.id),
+    { n: 1 },
+  );
+});
+
+Deno.test("a published map with a game is archived: hidden, and the game keeps its version", async () => {
+  const s = await setup();
+  const { author, guest, map, v1, room } = await publishedWithRoom(s);
+  const manifest = s.maps.library.version(v1["id"])!.manifestPath!;
+
+  assertEquals(
+    await s.ok(await s.call(author, "DELETE", `/v1/maps/${map.id}`)),
+    { mapId: map.id, outcome: "archived" },
+  );
+  // Hidden from the list, the gallery and direct reads.
+  await s.refused(
+    await s.call(guest, "GET", `/v1/maps/${map.id}`),
+    404,
+    "map.not_found",
+  );
+  assertEquals(
+    (await s.ok<{ items: unknown[] }>(
+      await s.call(guest, "GET", "/v1/gallery/maps"),
+    )).items,
+    [],
+  );
+  // New rooms cannot pick it, by map or by version.
+  const another = (body: Record<string, unknown>) =>
+    s.call(guest, "POST", "/v1/rooms", {
+      name: "Again",
+      size: "M",
+      units: "metric",
+      timeZone: "Europe/Monaco",
+      ...body,
+    });
+  await s.refused(
+    await another({ mapVersionId: v1["id"] }),
+    422,
+    "room.map_unavailable",
+  );
+  await s.refused(
+    await another({ mapId: map.id }),
+    422,
+    "room.map_unavailable",
+  );
+
+  // The room and its members keep the version, its files and its row.
+  const read = await s.ok<Record<string, any>>(
+    await s.call(guest, "GET", `/v1/rooms/${room["id"]}`),
+  );
+  assertEquals(read["map"].mapVersionId, v1["id"]);
+  await s.ok(
+    await s.call(
+      guest,
+      "GET",
+      `/v1/map-versions/${v1["id"]}/access?roomId=${room["id"]}`,
+    ),
+  );
+  assertEquals(s.maps.library.version(v1["id"])?.lifecycle, "current");
+  s.t.clock.advance(WEEK_AND_A_DAY);
+  await s.maps.collectBlobs!();
+  assert(await s.store.head(manifest) !== null);
+  // Not even after the retention sweeps.
+  s.t.clock.advance(Temporal.Duration.from({ hours: 400 * 24 }));
+  s.maps.sweep();
+  await s.maps.collectBlobs!();
+  assert(s.maps.library.version(v1["id"]) !== null);
+  assert(await s.store.head(manifest) !== null);
+});
+
+Deno.test("a map cannot be deleted while a build runs, and can when it ended", async () => {
+  const s = await setup();
+  const author = s.user("Author");
+  const map = await s.readyMap(author);
+  s.state.hold = true;
+  const started = await s.ok<{ id: string; state: string }>(
+    await s.call(author, "POST", `/v1/maps/${map.id}/builds`),
+  );
+  assertEquals(started.state, "running");
+
+  await s.refused(
+    await s.call(author, "DELETE", `/v1/maps/${map.id}`),
+    409,
+    "map.build_running",
+  );
+  // Nothing changed: the map, its draft and the build are still there.
+  await s.ok(await s.call(author, "GET", `/v1/maps/${map.id}`));
+  await s.ok(await s.call(author, "GET", `/v1/maps/${map.id}/draft`));
+
+  // The build ends without anyone reading it: the delete records the end.
+  s.state.hold = false;
+  await new Promise((r) => setTimeout(r, 50));
+  assertEquals(
+    await s.ok(await s.call(author, "DELETE", `/v1/maps/${map.id}`)),
+    { mapId: map.id, outcome: "deleted" },
+  );
+});
+
 // ---- Sandbox rooms and retention ----
 
 Deno.test("a sandbox room pins the preview, refreshes in place and is deleted after seven days", async () => {
@@ -1438,9 +1726,16 @@ Deno.test("old superseded versions are collected after 180 days unless a room pi
   s.t.clock.advance(Temporal.Duration.from({ hours: 2 * 24 }));
   // Version 2 is superseded and old and unreferenced. Version 1 is pinned.
   // Version 3 is current.
+  const queued = () =>
+    s.t.storage.main.prepare(
+      "SELECT version_id FROM map_blob_gc ORDER BY version_id",
+    ).all();
+  assertEquals(queued(), []);
   assertEquals(s.maps.library.collect(), [ids[1]]);
   assert(s.maps.library.version(ids[0]!) !== null);
   assert(s.maps.library.version(ids[2]!) !== null);
+  // The collected version's files are queued for the bucket sweep.
+  assertEquals(queued(), [{ version_id: ids[1] }]);
 });
 
 Deno.test("room creation pins versions through the map library", async () => {

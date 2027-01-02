@@ -25,6 +25,7 @@ const MAIN_TABLES = [
   "intent_results",
   "invites",
   "jobs",
+  "map_blob_gc",
   "map_builds",
   "map_draft_ops",
   "map_drafts",

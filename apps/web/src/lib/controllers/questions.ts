@@ -57,6 +57,7 @@ import type { MapSource } from "./stations.ts";
 import {
   awaitScene,
   type LoadedScene,
+  outcomesOf,
   questionShapeOf,
   type SceneSource,
 } from "./question-preview.ts";
@@ -669,6 +670,8 @@ export class QuestionsController {
       scene: scene.scene,
       basemap: scene.basemap,
       ...shape,
+      excluded: [],
+      outcomes: outcomesOf(shape, scene.border),
     };
     return this.#previewValue;
   }

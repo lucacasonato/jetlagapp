@@ -55,3 +55,16 @@ test("stopping gives the bar back and stops following", () => {
   overlays.register();
   expect(calls).toEqual([true, false]);
 });
+
+test("a modal sheet hides the native bar and it returns when the sheet closes", () => {
+  const overlays = new FullScreenOverlays();
+  const { port, calls } = shell(["nav.v1"]);
+  connectFullScreenTabBar(overlays, port);
+  const sheet = overlays.registerModal();
+  expect(calls).toEqual([true]);
+  const dialog = overlays.registerModal();
+  sheet();
+  expect(calls).toEqual([true]);
+  dialog();
+  expect(calls).toEqual([true, false]);
+});

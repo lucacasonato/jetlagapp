@@ -3,7 +3,7 @@
 // Role is a shape as well as a colour: seekers are discs, hiders are rounded
 // squares, so the two read apart in greyscale (04 §3.8, DS4).
 
-import { fade, mix, withAlpha } from "./colour.ts";
+import { fade, mix } from "./colour.ts";
 import { IMAGE_RATIO } from "./layers.ts";
 import type { MapPalette } from "./palette.ts";
 import { playerIconName, type PlayerRole } from "./players.ts";
@@ -288,30 +288,6 @@ function hatchTile(
   return { name, image: capture(el) };
 }
 
-/** One chevron per tile, pointing up or down: the thermometer's two sides. */
-function chevronTile(
-  name: string,
-  direction: "up" | "down",
-  ground: string,
-  line: string,
-): MapImage {
-  const size = 12;
-  const [ctx, el] = canvas(size);
-  ctx.fillStyle = ground;
-  ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = line;
-  ctx.lineWidth = 1;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  const [near, far] = direction === "up" ? [7.5, 4.5] : [4.5, 7.5];
-  ctx.beginPath();
-  ctx.moveTo(3.5, near);
-  ctx.lineTo(6, far);
-  ctx.lineTo(8.5, near);
-  ctx.stroke();
-  return { name, image: capture(el) };
-}
-
 /** The seekers' ask point: a filled star, or an outlined one for an end point. */
 function drawStar(p: MapPalette, outline: boolean): MapImage {
   const [ctx, el] = canvas(SHAPE_BOX);
@@ -331,15 +307,10 @@ function drawStar(p: MapPalette, outline: boolean): MapImage {
   };
 }
 
-/** The diagram's patterns and stars, and the elimination hatch. */
+/** The diagram's stars, and the hatch of what is ruled out. */
 function drawOverlayImages(p: MapPalette): MapImage[] {
-  const d = p.diagram;
   return [
-    hatchTile("eliminated-hatch", 8, undefined, p.eliminated.hatch, 1),
-    // The "no" side is what the question rules out: the mask's own look.
-    hatchTile("diagram:no", 8, p.eliminated.fill, p.eliminated.hatch, 1),
-    chevronTile("diagram:hotter", "up", d.hotter, withAlpha(d.hotter, 0.55)),
-    chevronTile("diagram:colder", "down", d.colder, withAlpha(d.colder, 0.55)),
+    hatchTile("eliminated-hatch", 8, undefined, p.eliminated.hatch, 1.25),
     drawStar(p, false),
     drawStar(p, true),
   ];
@@ -352,9 +323,6 @@ export function imageNames(): string[] {
     "chip",
     "diagram:label",
     "eliminated-hatch",
-    "diagram:no",
-    "diagram:hotter",
-    "diagram:colder",
     "diagram:ask",
     "diagram:askEnd",
   ];

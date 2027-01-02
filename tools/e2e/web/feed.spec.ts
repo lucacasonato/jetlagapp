@@ -85,6 +85,64 @@ async function reactFromPicker(
   await expect(picker).toHaveCount(0);
 }
 
+/**
+ * The names of the files the page has put in its media cache (IndexedDB
+ * `jetlag-media-<user>`, keys `<media id>/<name>`). The app keeps what the
+ * device sent after the upload, in the background, and a reload before it is
+ * done loses it.
+ */
+async function cachedFiles(page: Page): Promise<string[]> {
+  return await page.evaluate(async () => {
+    const keys: string[] = [];
+    for (const info of await indexedDB.databases()) {
+      if (!info.name?.startsWith("jetlag-media-")) continue;
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(info.name!);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const rows = await new Promise<IDBValidKey[]>((resolve, reject) => {
+        const request = db.transaction("blobs").objectStore("blobs")
+          .getAllKeys();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      keys.push(...rows.map(String));
+    }
+    return keys;
+  });
+}
+
+/**
+ * Whether this page can keep a blob in IndexedDB. WebKit in a Playwright
+ * context (it has no disk) cannot: the write aborts with no error. The app's
+ * cache then holds nothing, and a reload has nothing to wait for.
+ */
+async function idbKeepsBlobs(page: Page): Promise<boolean> {
+  return await page.evaluate(async () => {
+    try {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("e2e-blob-probe");
+        request.onupgradeneeded = () => request.result.createObjectStore("b");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("b", "readwrite");
+        tx.objectStore("b").put(new Blob(["x"]), "k");
+        tx.oncomplete = () => resolve();
+        tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("abort"));
+      });
+      db.close();
+      indexedDB.deleteDatabase("e2e-blob-probe");
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** A tap starts a hands-free recording; it lasts a moment, then it is sent. */
 async function record(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Record voice message" }).click();
@@ -189,6 +247,13 @@ test.describe("media", () => {
       );
     await expect.poll(() => width(seeker)).toBeGreaterThanOrEqual(1024);
     await expect(sent.getByLabel(/waiting to send|sends when/i)).toHaveCount(0);
+    // The sender's own copy goes into the device's cache in the background,
+    // after the message is settled. The reload below needs it there, so it
+    // waits for it: a reload that came first would lose the picture.
+    if (await idbKeepsBlobs(seeker)) {
+      await expect.poll(() => cachedFiles(seeker), { timeout: 30_000 })
+        .toContainEqual(expect.stringMatching(/^med_.+\/original$/));
+    }
 
     // A reload that can reach the api, but not the media files: no address
     // for the picture can be had, so it comes from this device by its id.
@@ -296,8 +361,26 @@ test.describe("media", () => {
   });
 });
 
+/**
+ * Whether this browser can record at all. WebKit on Linux (the CI image) has no
+ * `MediaRecorder`, and the app then leaves the mic out of the composer, so a
+ * recording cannot start there: these tests can only pass where it exists.
+ */
+async function browserRecords(browser: Browser): Promise<boolean> {
+  const page = await browser.newPage();
+  try {
+    return await page.evaluate(() => typeof MediaRecorder === "function");
+  } finally {
+    await page.close();
+  }
+}
+
 test.describe("voice", () => {
-  test.beforeEach(async () => {
+  test.beforeEach(async ({ browser }) => {
+    test.skip(
+      !await browserRecords(browser),
+      "this browser has no MediaRecorder, so the composer has no mic",
+    );
     test.skip(
       !await bucketTrustsTheClock(),
       "the sim clock is too far ahead of the bucket's for a signed upload",

@@ -130,6 +130,8 @@ export const PROBLEMS = {
   "map.nothing_to_undo": { status: 409, type: "map" },
   "map.nothing_to_redo": { status: 409, type: "map" },
   "map.build_not_ready": { status: 409, type: "map" },
+  // A build of the map is still running, so it cannot be deleted yet.
+  "map.build_running": { status: 409, type: "map" },
   // The draft or the published version changed after the build started.
   "map.build_stale": { status: 409, type: "map" },
   "map.validation_blocked": { status: 422, type: "map" },
