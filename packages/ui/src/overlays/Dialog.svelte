@@ -195,8 +195,8 @@
     box-sizing: border-box;
     block-size: 100%;
     padding: var(--wp-space-400);
-    padding-block: max(var(--wp-space-400), var(--wp-inset-top, 0px))
-      max(var(--wp-space-400), var(--wp-inset-bottom, 0px));
+    padding-block: max(var(--wp-space-400), var(--wp-inset-top, env(safe-area-inset-top, 0px)))
+      max(var(--wp-space-400), var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)));
     background: var(--wp-sys-surface-overlay);
     pointer-events: auto;
     animation: scrim-in var(--wp-motion-duration-base) var(--wp-motion-easing-out) both;
