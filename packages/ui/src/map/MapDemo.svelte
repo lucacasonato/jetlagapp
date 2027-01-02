@@ -11,6 +11,7 @@
     type CameraTarget,
     defaultVisible,
     distanceOrigin,
+    excludedArea,
     featureDetails,
     type LayerAvailability,
     layerGroups,
@@ -19,7 +20,9 @@
     type MapLayerId,
     type MultiPoly,
     OVERLAY_LAYER_IDS,
+    possibleArea,
     type QuestionOverlay,
+    shownExclusion,
     stalenessTier,
   } from "@jetlag/map";
   import Button from "../actions/Button.svelte";
@@ -36,6 +39,7 @@
   import MapSummary from "./MapSummary.svelte";
   import MapView from "./MapView.svelte";
   import {
+    storyBorder,
     storyMapNow,
     type StoryMap,
     storyPlayers,
@@ -62,6 +66,7 @@
     questions?: readonly QuestionOverlay[];
     /** What the questions' sentences say, for the summary. */
     questionTexts?: readonly { readonly id: string; readonly text: TextContent }[];
+    /** The engine's mask. It is joined with what the questions rule out. */
     eliminated?: MultiPoly | undefined;
     candidates?: MultiPoly | undefined;
     /** Share ruled out, for the summary. */
@@ -131,6 +136,16 @@
   let chosen = $state<ReadonlySet<MapLayerId> | undefined>();
   const visible = $derived(chosen ?? initial);
 
+  // What the app's controller works out: what the answers rule out, joined
+  // with the engine's mask into one shape, and the edge of what is left.
+  const border = $derived(storyBorder(map));
+  const exclusion = $derived.by(() => {
+    const own = excludedArea(questions, border);
+    return { questions: own, all: eliminated === undefined ? own : excludedArea([], border, [own, eliminated]) };
+  });
+  const hatched = $derived(shownExclusion(exclusion, visible));
+  const possible = $derived(candidates === undefined ? undefined : possibleArea(border, exclusion.all));
+
   let offset = $state<number | undefined>();
   const seconds = $derived(offset ?? start);
   const now = $derived(storyMapNow().add({ seconds }));
@@ -182,7 +197,7 @@
       })),
       zones: zones.map((z) => z.variant),
       questions: questions.map((q) => ({ geometry: q.geometry, mode: q.mode })),
-      eliminated: eliminated !== undefined && eliminated.length > 0,
+      eliminated: hatched.length > 0,
       candidates: candidates !== undefined && candidates.length > 0,
     }),
   );
@@ -216,8 +231,8 @@
       {players}
       {zones}
       {questions}
-      {eliminated}
-      {candidates}
+      eliminated={hatched}
+      candidates={possible}
       {stationStates}
       {camera}
       {now}

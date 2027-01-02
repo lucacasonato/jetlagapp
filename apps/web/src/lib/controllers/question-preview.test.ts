@@ -1,9 +1,13 @@
-import type { MultiPoly } from "@jetlag/map";
+import { containsPoint, type MultiPoly } from "@jetlag/map";
 import type { QuestionRecord, RunRecord } from "@jetlag/rules";
 import { zTimeZone } from "@jetlag/time";
 import { expect, test } from "vitest";
 import { questionOverlaysOf } from "./game-map-model.ts";
-import { questionShapeOf } from "./question-preview.ts";
+import {
+  answeredExclusion,
+  outcomesOf,
+  questionShapeOf,
+} from "./question-preview.ts";
 import type { RoomFacts } from "./room-facts.ts";
 
 const facts = {
@@ -113,6 +117,47 @@ test("a yes to a radar keeps the inside of the circle", () => {
   // The kept area is the 1 km disc: about 0.009° of latitude each way.
   expect(n - s).toBeLessThan(0.02);
   expect(e - w).toBeLessThan(0.03);
+});
+
+test("before asking, each answer hatches what it would rule out", () => {
+  const shape = questionShapeOf({
+    id: "draft",
+    catalogId: "radar.choose",
+    anchor: ASK,
+    customRadius: { unit: "km", value: 1 },
+  }, context)!;
+  const outcomes = outcomesOf(shape, border);
+  expect(outcomes.map((o) => o.label)).toEqual([
+    { key: "maps.diagram.label.ifYes" },
+    { key: "maps.diagram.label.ifNo" },
+  ]);
+  const far: [number, number] = [7.45, 43.77];
+  const at: [number, number] = [ASK.lon, ASK.lat];
+  expect(containsPoint(outcomes[0]!.excluded, far)).toBe(true);
+  expect(containsPoint(outcomes[0]!.excluded, at)).toBe(false);
+  expect(containsPoint(outcomes[1]!.excluded, at)).toBe(true);
+  expect(containsPoint(outcomes[1]!.excluded, far)).toBe(false);
+  // Nothing is ruled out until the question is answered.
+  expect(answeredExclusion(shape, border)).toEqual([]);
+});
+
+test("an answered radar hatches the side the hider is not on", () => {
+  const shape = (kind: "yes" | "no") =>
+    questionShapeOf({
+      id: "q",
+      catalogId: "radar.choose",
+      anchor: ASK,
+      customRadius: { unit: "km", value: 1 },
+      answer: { kind },
+    }, context)!;
+  const far: [number, number] = [7.45, 43.77];
+  const at: [number, number] = [ASK.lon, ASK.lat];
+  const yes = answeredExclusion(shape("yes"), border);
+  expect(containsPoint(yes, far)).toBe(true);
+  expect(containsPoint(yes, at)).toBe(false);
+  const no = answeredExclusion(shape("no"), border);
+  expect(containsPoint(no, at)).toBe(true);
+  expect(containsPoint(no, far)).toBe(false);
 });
 
 test("a thermometer being started has its pin and its distance, no sides", () => {

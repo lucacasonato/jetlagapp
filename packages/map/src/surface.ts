@@ -858,19 +858,12 @@ export class MapSurface {
 
   #flushOverlays(): void {
     const q = this.#questions;
-    this.#source(SOURCES.qAreas)?.setData((q?.areas ?? EMPTY) as never);
     this.#source(SOURCES.qLines)?.setData((q?.lines ?? EMPTY) as never);
     this.#source(SOURCES.qPoints)?.setData((q?.points ?? EMPTY) as never);
     this.#source(SOURCES.qLabels)?.setData((q?.labels ?? EMPTY) as never);
-    // Outside the game area is out of play as well, and looks it: the same
-    // hatch, so nothing outside the border reads as still possible.
-    const outside = this.#scene === undefined || this.#eliminated.length === 0
-      ? []
-      : outsideMask(this.#scene.border).features.map((f) =>
-        f.geometry.coordinates as unknown as MultiPoly[number]
-      );
+    // Outside the game area has the same look from the border's own mask.
     this.#source(SOURCES.eliminated)?.setData(
-      singleArea([...this.#eliminated, ...outside]) as never,
+      singleArea(this.#eliminated) as never,
     );
     this.#source(SOURCES.candidates)?.setData(
       singleArea(this.#candidates) as never,

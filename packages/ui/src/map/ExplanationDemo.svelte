@@ -4,8 +4,8 @@
 -->
 <script lang="ts">
   import { mapMessages } from "@jetlag/fixtures/messages";
-  import type { OverlayMode, QuestionVariant } from "@jetlag/map";
-  import { storyOverlay, type StoryMap, type StoryView, storyQuestion } from "../storydata-map.ts";
+  import { excludedBy, type OverlayMode, outcomeExclusions, type QuestionVariant } from "@jetlag/map";
+  import { storyBorder, storyOverlay, type StoryMap, type StoryView, storyQuestion } from "../storydata-map.ts";
   import AnswerExplanationVisual from "./AnswerExplanationVisual.svelte";
 
   interface Props {
@@ -21,6 +21,15 @@
 
   const ALL: readonly QuestionVariant[] = ["radar", "thermometer", "voronoi", "measuring", "tentacle", "divisionMatch"];
   const shown = $derived(variant === undefined ? ALL : [variant]);
+  const border = $derived(storyBorder(map));
+  // A preview shows one picture per answer; a result crosses out what it rules out.
+  const outcomesOf = (each: QuestionVariant) =>
+    mode === "preview"
+      ? outcomeExclusions(storyQuestion(map, each), border).map((o) => ({
+          label: { key: `maps.diagram.label.${o.label}` },
+          excluded: o.excluded,
+        }))
+      : [];
 </script>
 
 <div class="grid" data-count={shown.length}>
@@ -29,6 +38,8 @@
       scene={map.scene}
       basemap={map.basemap}
       overlay={storyOverlay(storyQuestion(map, each), mode, viewer)}
+      excluded={excludedBy(storyOverlay(storyQuestion(map, each), mode, viewer), border)}
+      outcomes={outcomesOf(each)}
       description={mapMessages.question[each]}
       variant={size}
     />

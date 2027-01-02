@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { askedFrom, askPreview, mapMessages } from "@jetlag/fixtures/messages";
-  import { type QuestionOverlay, radarGeometry } from "@jetlag/map";
+  import { excludedBy, type QuestionOverlay, radarGeometry } from "@jetlag/map";
   import Button from "../actions/Button.svelte";
   import Text from "../foundations/Text.svelte";
   import QuestionCard from "../questions/QuestionCard.svelte";
@@ -40,6 +40,8 @@
       answer: "yes",
     }),
   });
+  // Nothing is crossed out while the question waits for its answer.
+  const excluded = $derived(excludedBy(overlay, storyBorder(map)));
 </script>
 
 <ClockStage start={storyQuestionClock()} scrub={false}>
@@ -53,7 +55,7 @@
       <div data-testid="asked-from">
         <Text msg={askedFrom(askedAt)} role="callout" tone="secondary" as="p" />
       </div>
-      <AnswerExplanationVisual scene={map.scene} basemap={map.basemap} {overlay} description={answered ? mapMessages.question.kept : askPreview(RADIUS_M)} />
+      <AnswerExplanationVisual scene={map.scene} basemap={map.basemap} {overlay} {excluded} description={answered ? mapMessages.question.kept : askPreview(RADIUS_M)} />
     </div>
   </div>
 </ClockStage>

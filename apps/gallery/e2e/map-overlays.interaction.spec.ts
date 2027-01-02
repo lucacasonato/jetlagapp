@@ -58,23 +58,24 @@ test.describe("A question on the map", () => {
     const legend = page.getByRole("region", { name: "Legend" }).first();
     for (
       const text of [
-        "Yes side, solid",
-        "No side, hatched",
         "Radius or dividing line, dashed",
         "Where the seekers asked, a star",
       ]
     ) {
       await expect(legend).toContainText(text);
     }
+    // A question that waits for its answer rules nothing out yet.
+    await expect(legend).not.toContainText("Ruled out");
   });
 
-  test("the result keeps the answered side only, and the legend follows", async () => {
+  test("the result crosses out what the answer rules out, and the legend follows", async () => {
     await page.getByRole("button", { name: "Show the result" }).click();
     const legend = page.getByRole("region", { name: "Legend" }).first();
-    await expect(legend).toContainText("Yes side, solid");
-    await expect(legend).not.toContainText("No side, hatched");
+    await expect(legend).toContainText("Ruled out, hatched");
     await page.getByRole("button", { name: "Show the preview" }).click();
-    await expect(legend).toContainText("No side, hatched");
+    await expect(legend).not.toContainText("Ruled out");
+    await page.getByRole("button", { name: "Show the result" }).click();
+    await expect(legend).toContainText("Ruled out, hatched");
   });
 
   test("the summary says what the question shows", async () => {
@@ -96,7 +97,8 @@ test.describe("A question on the map", () => {
     await page.keyboard.press("Enter");
     const legend = page.getByRole("region", { name: "Legend" }).first();
     await expect(legend).toBeVisible();
-    await expect(legend).not.toContainText("Yes side, solid");
+    await expect(legend).not.toContainText("Ruled out");
+    await expect(legend).not.toContainText("Where the seekers asked");
   });
 
   test("has no accessibility violations with the question drawn", async () => {
@@ -104,19 +106,22 @@ test.describe("A question on the map", () => {
   });
 });
 
-// The seekers' map after an answered radar: which side is shaded as kept. The
-// kept side of a result is the solid green fill ("yes" look); the ruled-out
-// side is grey hatching, which has no hue. Both stories have the same camera,
-// the same basemap and the same two spots, so what differs between the two
-// pages at a spot is what the answer draws there.
+// The map after an answered radar, the question alone (`Map/Exclusion`):
+// which side is crossed out. The ruled-out side has a hue-free dim and a
+// diagonal hatch over it; the side the hider is on has nothing over it. Both stories have the same camera, the same basemap
+// and the same two spots, so what differs between the two pages at a spot is
+// what the answer draws there.
 test.describe("An answered radar", () => {
   test.skip(({ browserName }) => browserName === "firefox", NO_WEBGL2);
 
   /**
-   * How green the map is at `box` (centre and size, in CSS pixels of the
-   * page), as the mean of `g - (r + b) / 2` over its pixels.
+   * How hatched the map is at `box` (centre and size, in CSS pixels of the
+   * page). The hatch is lines along `x + y = c`, 8 px apart: a step of
+   * (2, 2) crosses half a line gap, a step of (2, -2) runs along a line. The
+   * basemap has no such direction, so the difference of the two is about
+   * zero where nothing is hatched.
    */
-  async function greenness(
+  async function hatch(
     page: Page,
     box: { x: number; y: number; size: number },
   ): Promise<number> {
@@ -129,7 +134,8 @@ test.describe("An answered radar", () => {
         height: box.size,
       },
     });
-    return await page.evaluate(async (base64) => {
+    const scale = await page.evaluate(() => globalThis.devicePixelRatio);
+    return await page.evaluate(async ([base64, ratio]) => {
       const image = new Image();
       image.src = `data:image/png;base64,${base64}`;
       await image.decode();
@@ -138,16 +144,31 @@ test.describe("An answered radar", () => {
       canvas.height = image.height;
       const context = canvas.getContext("2d")!;
       context.drawImage(image, 0, 0);
-      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-      let sum = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        sum += data[i + 1]! - (data[i]! + data[i + 2]!) / 2;
+      const { data, width, height } = context.getImageData(
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
+      const lum = (x: number, y: number) => {
+        const i = (y * width + x) * 4;
+        return data[i]! * 0.3 + data[i + 1]! * 0.59 + data[i + 2]! * 0.11;
+      };
+      const d = Math.round(2 * (ratio as number));
+      let across = 0;
+      let along = 0;
+      let n = 0;
+      for (let y = d; y < height - d; y++) {
+        for (let x = 0; x < width - d; x++) {
+          across += Math.abs(lum(x, y) - lum(x + d, y + d));
+          along += Math.abs(lum(x, y) - lum(x + d, y - d));
+          n++;
+        }
       }
-      return sum / (data.length / 4);
-    }, png.toString("base64"));
+      return (across - along) / n;
+    }, [png.toString("base64"), scale] as const);
   }
 
-  /** The map's centre, where the seekers asked, and a spot well outside the circle. */
   async function spots(page: Page) {
     const canvas = await page.locator("canvas.maplibregl-canvas").boundingBox();
     if (canvas === null) throw new Error("no map canvas");
@@ -162,7 +183,7 @@ test.describe("An answered radar", () => {
   }
 
   async function shade(page: Page, answer: "yes" | "no") {
-    await open(page, `map-questiongeometryoverlay--radar-answered-${answer}`);
+    await open(page, `map-exclusion--radar-${answer}`);
     await ready(page);
     await expect(page.locator("[data-map-state]")).toHaveAttribute(
       "data-settled",
@@ -170,12 +191,12 @@ test.describe("An answered radar", () => {
     );
     const where = await spots(page);
     return {
-      inside: await greenness(page, where.inside),
-      outside: await greenness(page, where.outside),
+      inside: await hatch(page, where.inside),
+      outside: await hatch(page, where.outside),
     };
   }
 
-  test("yes keeps the circle solid and no keeps the area around it", async ({ page }) => {
+  test("yes crosses out the area around the circle and no the circle", async ({ page }) => {
     const errors: string[] = [];
     page.on("console", (m) => {
       if (m.type() === "error" || m.type() === "warning") {
@@ -184,24 +205,20 @@ test.describe("An answered radar", () => {
     });
     const yes = await shade(page, "yes");
     const no = await shade(page, "no");
-    // The hider's side is the one with the solid fill, never the hatching.
-    expect(yes.inside - no.inside).toBeGreaterThan(5);
-    expect(no.outside - yes.outside).toBeGreaterThan(5);
+    // The side the hider is not on is hatched, and the other side is not.
+    expect(no.inside - yes.inside).toBeGreaterThan(3);
+    expect(yes.outside - no.outside).toBeGreaterThan(3);
     expect(errors.filter((w) => /image|style|layer/i.test(w))).toEqual([]);
   });
 
-  test("the legend names the answered side, and never hatches it", async ({ page }) => {
-    await open(page, "map-questiongeometryoverlay--radar-answered-yes");
-    await ready(page);
-    const yes = page.getByRole("region", { name: "Legend" }).first();
-    await expect(yes).toContainText("Yes side, solid");
-    await expect(yes).toContainText("Ruled out, grey hatching");
-    await expect(yes).not.toContainText("No side");
-    await open(page, "map-questiongeometryoverlay--radar-answered-no");
-    await ready(page);
-    const no = page.getByRole("region", { name: "Legend" }).first();
-    await expect(no).toContainText("No side, where the hider is, solid");
-    await expect(no).not.toContainText("No side, hatched");
+  test("the legend names the hatch, the same for either answer", async ({ page }) => {
+    for (const answer of ["yes", "no"]) {
+      await open(page, `map-questiongeometryoverlay--radar-answered-${answer}`);
+      await ready(page);
+      const legend = page.getByRole("region", { name: "Legend" }).first();
+      await expect(legend).toContainText("Ruled out, hatched");
+      await expect(legend).toContainText("Radius or dividing line, dashed");
+    }
   });
 });
 
@@ -256,7 +273,7 @@ test.describe("The elimination mask", () => {
     await ready(page);
     expect(errors.filter((w) => /image|style|layer/i.test(w))).toEqual([]);
     const legend = page.getByRole("region", { name: "Legend" }).first();
-    await expect(legend).toContainText("Ruled out, grey hatching");
+    await expect(legend).toContainText("Ruled out, hatched");
     await expect(legend).toContainText("Edge of what is still possible");
     await expect(legend).toContainText("Station ruled out");
   });
@@ -312,15 +329,32 @@ test.describe("Around the overlays", () => {
     }
   });
 
-  test("a preview and a result differ in the legend of the thermometer", async ({ page }) => {
+  test("a thermometer crosses out a side only once it is answered", async ({ page }) => {
     await open(page, "map-questiongeometryoverlay--thermometer");
     const legend = page.getByRole("region", { name: "Legend" }).first();
-    await expect(legend).toContainText("Hotter side, up chevrons");
-    await expect(legend).toContainText("Colder side, down chevrons");
     await expect(legend).toContainText("End of the thermometer");
+    await expect(legend).not.toContainText("Ruled out");
     await page.getByRole("button", { name: "Show the result" }).click();
-    await expect(legend).toContainText("Hotter side, up chevrons");
-    await expect(legend).not.toContainText("Colder side, down chevrons");
+    await expect(legend).toContainText("Ruled out, hatched");
+    await expect(legend).toContainText("End of the thermometer");
+  });
+
+  test("the exclusion stories cross out only what is ruled out", async ({ page }) => {
+    const stories = {
+      "no-answers": false,
+      "radar-yes": true,
+      "radar-no": true,
+      "overlapping": true,
+      "thermometer": true,
+      "outside-play-area": true,
+    } as const;
+    for (const [story, ruledOut] of Object.entries(stories)) {
+      await open(page, `map-exclusion--${story}`);
+      const legend = page.getByRole("region", { name: "Legend" }).first();
+      await expect(legend).toContainText("Where the seekers asked, a star");
+      if (ruledOut) await expect(legend).toContainText("Ruled out, hatched");
+      else await expect(legend).not.toContainText("Ruled out");
+    }
   });
 });
 
@@ -337,6 +371,12 @@ for (const [width, viewport] of [["390", PHONE], ["1280", DESKTOP]] as const) {
       await expect(preview.getByRole("figure")).toContainText(
         "Yes keeps the area within 450 m of you.",
       );
+      // One picture per answer, told apart by their captions.
+      const figure = preview.getByRole("figure");
+      await expect(figure).toHaveAttribute("data-outcomes", "2");
+      await expect(figure.locator("canvas")).toHaveCount(2);
+      await expect(figure).toContainText("If yes");
+      await expect(figure).toContainText("If no");
       await page.getByRole("button", { name: /^increase/i }).click();
       await expect(preview).toHaveAttribute("data-radius", "500");
       await expect(preview.getByRole("figure")).toContainText(
@@ -367,7 +407,7 @@ for (const [width, viewport] of [["390", PHONE], ["1280", DESKTOP]] as const) {
           "The seekers asked from the star at",
         );
         await expect(map.getByRole("figure")).toContainText(
-          "The answer keeps the shaded area.",
+          "The hatched area is ruled out.",
         );
         await page.getByRole("button", { name: "Show the preview" }).click();
         await expect(map).toHaveAttribute("data-mode", "preview");

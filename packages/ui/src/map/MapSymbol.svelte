@@ -109,26 +109,6 @@
       stroke-width={levelWidth[symbol.level]}
       stroke-dasharray={levelDash[symbol.level]}
     />
-  {:else if symbol.kind === "diagram"}
-    <defs>
-      <pattern id="{uid}-no" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="6" height="6" class="diagram no" />
-        <path d="M0 0v6" class="pattern-line no" />
-      </pattern>
-      <pattern id="{uid}-hotter" width="10" height="10" patternUnits="userSpaceOnUse">
-        <rect width="10" height="10" class="diagram hotter" />
-        <path d="M2 6.5L5 3.5L8 6.5" class="pattern-line hotter" />
-      </pattern>
-      <pattern id="{uid}-colder" width="10" height="10" patternUnits="userSpaceOnUse">
-        <rect width="10" height="10" class="diagram colder" />
-        <path d="M2 3.5L5 6.5L8 3.5" class="pattern-line colder" />
-      </pattern>
-    </defs>
-    {#if symbol.outcome === "no" || symbol.outcome === "hotter" || symbol.outcome === "colder"}
-      <rect x="3" y="7" width="26" height="18" rx="2" fill="url(#{uid}-{symbol.outcome})" class="diagram-edge" />
-    {:else}
-      <rect x="3" y="7" width="26" height="18" rx="2" class={["diagram", symbol.outcome, "diagram-edge"]} />
-    {/if}
   {:else if symbol.kind === "askPoint"}
     <path d={star(12.5, 5.4)} class={["ask", symbol.end && "end"]} />
   {:else if symbol.kind === "feature"}
@@ -350,56 +330,6 @@
   .division {
     fill: none;
     stroke: color-mix(in srgb, var(--wp-map-base-label-text) 75%, var(--wp-map-base-land));
-  }
-
-  .diagram.yes {
-    fill: var(--wp-map-diagram-yes);
-  }
-
-  .diagram.no {
-    fill: var(--wp-map-eliminated-fill);
-  }
-
-  .diagram.hotter {
-    fill: var(--wp-map-diagram-hotter);
-  }
-
-  .diagram.colder {
-    fill: var(--wp-map-diagram-colder);
-  }
-
-  .diagram.tentacleHit {
-    fill: var(--wp-map-diagram-tentacle-hit);
-  }
-
-  .diagram.tentacleOther {
-    fill: var(--wp-map-diagram-tentacle-other);
-  }
-
-  .diagram-edge {
-    stroke: var(--wp-map-diagram-radius);
-    stroke-width: 1.25;
-    stroke-opacity: 0.6;
-  }
-
-  .pattern-line {
-    fill: none;
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .pattern-line.no {
-    stroke: var(--wp-map-eliminated-hatch);
-    stroke-width: 1;
-  }
-
-  .pattern-line.hotter {
-    stroke: color-mix(in srgb, var(--wp-map-diagram-hotter) 85%, transparent);
-  }
-
-  .pattern-line.colder {
-    stroke: color-mix(in srgb, var(--wp-map-diagram-colder) 85%, transparent);
   }
 
   .ask {
