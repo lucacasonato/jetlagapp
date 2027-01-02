@@ -95,8 +95,7 @@ checks, design sign-off, `reviewed` copy. Specific:
 - LobbyTeamBoard: touch drag is not built (the menu covers touch); drag onto an
   empty team on iOS/Android WebViews is untested; real-device check of the menu.
 - InviteQR: scan test with a phone camera in sunlight and on iOS and Android
-  devices; brightness boost needs the shell (`onDisplay`); the boarding-pass
-  artwork against the physical game.
+  devices; brightness boost needs the shell (`onDisplay`).
 - UnlockChallenge: the "grab your rulebook" illustration and the line-counting
   illustration (03); the expansion question (`unlock.expansion.question`) is the
   screen's, not this component's.

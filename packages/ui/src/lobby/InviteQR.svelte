@@ -1,6 +1,7 @@
 <!--
-  A QR code that opens the invite link, styled as a boarding pass (04 §5.4).
-  The code encodes the `url` it is given (the server issues it, SRV-06). The
+  A QR code that opens the invite link (04 §5.4). It has no frame or fill of
+  its own: it sits straight on the sheet or card that holds it, so it is never
+  a card in a card. The code encodes the `url` it is given (the server issues it, SRV-06). The
   same information is always written next to it: the short join code and the
   link, so the QR is never the only way in. The code is dark on a light field
   in every theme, because scanners need it.
@@ -58,9 +59,9 @@
   });
 </script>
 
-<article class="pass" data-state={state} data-size={size}>
+<article class="invite" data-state={state} data-size={size}>
   <header class="head">
-    <Heading msg={{ key: "lobby.invite.title", params: { room: messages.resolve(roomName) } }} level={3} tone="inherit" />
+    <Heading msg={{ key: "lobby.invite.title", params: { room: messages.resolve(roomName) } }} level={3} />
   </header>
   <div class="body">
     <div class="qr" data-state={state}>
@@ -115,37 +116,19 @@
 </article>
 
 <style>
-  .pass {
+  .invite {
     display: flex;
     flex-direction: column;
+    gap: var(--wp-space-300);
     box-sizing: border-box;
     max-inline-size: 28rem;
-    border: var(--wp-border-frame-card) solid var(--wp-sys-surface-inverse);
-    border-radius: var(--wp-radius-card);
-    background: var(--wp-sys-surface-raised);
-    color: var(--wp-sys-text-primary);
-    overflow: hidden;
   }
 
-  .head {
-    padding: var(--wp-space-300) var(--wp-space-400);
-    /* The inverse pair, not the badge field: on a dark sheet the field is
-       the sheet colour and the band would disappear. */
-    background: var(--wp-sys-surface-inverse);
-    color: var(--wp-sys-text-inverse);
-  }
-
-  /* The tear line between the stub and the code. */
   .body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wp-space-400);
-    padding: var(--wp-space-400);
-  }
-
-  .body:not(:last-child) {
-    border-block-end: var(--wp-border-frame-chip) dashed var(--wp-sys-border-default);
   }
 
   .qr {
@@ -155,7 +138,7 @@
     line-height: 0;
   }
 
-  .pass[data-size="lg"] .qr {
+  .invite[data-size="lg"] .qr {
     inline-size: 14rem;
   }
 
@@ -219,7 +202,4 @@
     white-space: nowrap;
   }
 
-  .foot {
-    padding: var(--wp-space-300) var(--wp-space-400);
-  }
 </style>
