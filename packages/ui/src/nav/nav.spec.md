@@ -137,6 +137,14 @@ actions go to the native bar.
 - A native pop (back button, edge swipe) is followed by the router going back in
   history; the still stays until the route is drawn. The keyboard leaves with
   the screen; the page's keyboard inset is held until the pop ends.
+- The bar a screen asks for (title, actions, hidden or not) belongs to its route
+  (`ScreenMeta.route`). A screen that is not drawn yet, or is never drawn (the
+  game shell shows a spinner until the game has loaded), gets the bar the screen
+  table gives its route (hidden for a root screen), never the bar of the screen
+  that was on top before it: the lobby's bar must not stay over the game after
+  it, with its height in the web view's top inset under the role strip, which
+  pads for the inset itself. A screen that mounts before the shell has entered
+  its route does not update the screen on top.
 - A root screen (each tab's first screen) resets the stack. A deep link opens
   with its parents (screens.ts) below it, each drawn once for its still.
 - `StackScreen` wants back only with `backBehaviour="confirm"`. While

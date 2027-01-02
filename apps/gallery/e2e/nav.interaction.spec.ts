@@ -777,6 +777,58 @@ test.describe("AppShell", () => {
     expect(back.y + back.height).toBeLessThanOrEqual(bar.y + 1);
   });
 
+  // The status bar is 54px on the phone of the story. Whoever is at the top of
+  // the game takes it once: the role strip, with the map screen below it
+  // padding for nothing. A second pad would show as empty colour above the
+  // role in the strip (product owner bug, NAT-10: "double top inset right
+  // after the game starts").
+  test("the role strip takes the top inset once, at the start and after a tab switch", async ({ page }) => {
+    await open(page, "navigation-appshell--game-start", { look: "ios" }, [
+      390,
+      844,
+    ]);
+    const banner = page.getByRole("region", { name: /hiding/i });
+    await expect(banner).toHaveCount(0);
+
+    const measure = () =>
+      page.evaluate(() => {
+        const phone = document.querySelector(".phone")!;
+        const top = phone.getBoundingClientRect().top + phone.clientTop;
+        const banner = document.querySelector<HTMLElement>(".banner")!;
+        const inner = banner.querySelector<HTMLElement>(".inner")!;
+        const screen = document.querySelector<HTMLElement>(
+          "[data-stack-screen]",
+        )!;
+        const probe = document.createElement("div");
+        probe.style.paddingBlockStart = "var(--wp-space-300)";
+        banner.append(probe);
+        const space = parseFloat(getComputedStyle(probe).paddingBlockStart);
+        probe.remove();
+        return {
+          space,
+          bannerPadding: parseFloat(getComputedStyle(banner).paddingBlockStart),
+          screenPadding: parseFloat(getComputedStyle(screen).paddingBlockStart),
+          roleOffset: inner.getBoundingClientRect().top - top,
+          bannerTop: banner.getBoundingClientRect().top - top,
+        };
+      });
+
+    await page.getByRole("button", { name: "Start the game" }).click();
+    await expect(banner).toBeVisible();
+    await expect(page.locator("[data-stack-screen]")).toHaveCount(1);
+    const started = await measure();
+    expect(started.bannerTop).toBe(0);
+    expect(started.bannerPadding).toBe(54 + started.space);
+    expect(started.screenPadding).toBe(0);
+    expect(started.roleOffset).toBe(54 + started.space);
+
+    await page.getByRole("button", { name: /^Cards/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Cards" }))
+      .toBeVisible();
+    const switched = await measure();
+    expect(switched).toEqual(started);
+  });
+
   test("in a short window the strip folds away while a shell reports a keyboard", async ({ page }) => {
     await page.addInitScript(() => {
       document.addEventListener("readystatechange", () => {

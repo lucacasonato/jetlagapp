@@ -35,6 +35,13 @@ export interface BarItem {
 
 /** What the screen on top tells the shell's bar. */
 export interface ScreenMeta {
+  /**
+   * The route this screen draws (`routeOf`). The bar it asks for belongs to
+   * that route alone: a screen that is not drawn yet, or never is (the game
+   * shell shows a spinner before its first screen), must not borrow the bar of
+   * the screen that was on top before it.
+   */
+  readonly route: string;
   readonly title: string;
   /** The screen draws its own bar (a large title), or none. */
   readonly barHidden: boolean;
@@ -78,7 +85,10 @@ interface Entry {
   readonly backable: boolean;
 }
 
-function routeOf(url: URL): string {
+/** The route of a URL as the native stack names it. */
+export function routeOf(
+  url: { readonly pathname: string; readonly search: string },
+): string {
   return url.pathname + url.search;
 }
 
@@ -124,8 +134,10 @@ export class NativeStack {
     if (this.#pending !== undefined || this.#following || this.#building) {
       return;
     }
+    // Only the screen on top is told: a screen that mounts while the router
+    // is still on its way to it is picked up when the shell enters it.
     const top = this.#stack.at(-1);
-    if (top === undefined) return;
+    if (top === undefined || !sameRoute(top.entry.route, meta.route)) return;
     const entry = this.#entry(top.entry.route);
     this.#stack[this.#stack.length - 1] = { ...top, entry };
     this.#deps.bridge.navstack.update(entry);
@@ -225,7 +237,7 @@ export class NativeStack {
       await this.#deps.painted();
       const chain = this.#chain(route);
       this.#stack = chain.map((r, i) => ({
-        entry: i === chain.length - 1 ? this.#entry(r) : this.#parentEntry(r),
+        entry: i === chain.length - 1 ? this.#entry(r) : this.#placeholder(r),
         backable: false,
       }));
       await navstack.reset(this.#stack.map((e) => e.entry));
@@ -261,13 +273,22 @@ export class NativeStack {
     }
   }
 
+  /**
+   * What the bar of `route` shows. Its own screen says so once it is drawn;
+   * until then (and for a route with no screen of its own yet) the screen
+   * table does, never the screen that was drawn before it: the bar of a lobby
+   * must not stay over the game that follows it.
+   */
   #entry(route: string): NavStackEntry {
-    const meta = this.#meta;
+    const meta = this.#meta !== undefined && sameRoute(this.#meta.route, route)
+      ? this.#meta
+      : undefined;
+    if (meta === undefined) return this.#placeholder(route);
     return {
       route,
-      title: meta?.title ?? "",
-      barHidden: meta?.barHidden ?? true,
-      trailing: (meta?.trailing ?? []).map((item): NavStackBarItem => ({
+      title: meta.title,
+      barHidden: meta.barHidden,
+      trailing: meta.trailing.map((item): NavStackBarItem => ({
         id: item.id,
         icon: item.icon,
         label: item.label,
@@ -275,8 +296,8 @@ export class NativeStack {
     };
   }
 
-  /** A screen below a deep link, before it has been drawn. */
-  #parentEntry(route: string): NavStackEntry {
+  /** A screen that has not been drawn yet: a screen below a deep link, or one still loading. */
+  #placeholder(route: string): NavStackEntry {
     const screen = matchScreen(pathOf(route))?.screen;
     return {
       route,
@@ -300,6 +321,15 @@ export class NativeStack {
     }
     return chain;
   }
+}
+
+/** Two routes name the same place, however each was spelled (escapes). */
+function sameRoute(a: string, b: string): boolean {
+  if (a === b) return true;
+  const base = "http://route.invalid";
+  const left = new URL(a, base);
+  const right = new URL(b, base);
+  return left.pathname === right.pathname && left.search === right.search;
 }
 
 function pathOf(route: string): string {

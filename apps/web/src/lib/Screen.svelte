@@ -15,6 +15,7 @@
   import type { Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { getAppContext } from "./context.ts";
+  import { routeOf } from "./controllers/native-stack.ts";
   import {
     parentPath,
     ref,
@@ -108,6 +109,7 @@
   $effect(() => {
     nativeStack?.setScreen(
       {
+        route: routeOf(page.url),
         title: messages.resolve(title),
         barHidden: !bar || ownHeader || largeTitle,
         trailing: (trailing ?? []).map((action) => ({

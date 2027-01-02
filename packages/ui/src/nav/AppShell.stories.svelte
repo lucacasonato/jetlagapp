@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/svelte-vite";
   import AppShell from "./AppShell.svelte";
   import AppShellDemo from "./AppShellDemo.svelte";
+  import GameStartDemo from "./GameStartDemo.svelte";
 
   const { Story } = defineMeta({
     title: "Navigation/AppShell",
@@ -47,5 +48,18 @@
 <Story name="NativeChrome">
   {#snippet template()}
     <AppShellDemo chrome="native" windowClass="compact" slots />
+  {/snippet}
+</Story>
+
+<!-- A game that has just started, under a 54px status bar: the screen pads for it until the role strip arrives, then the strip does. The top inset is taken once. -->
+<Story name="GameStart">
+  {#snippet template()}
+    <GameStartDemo />
+  {/snippet}
+</Story>
+
+<Story name="GameStarted">
+  {#snippet template()}
+    <GameStartDemo started />
   {/snippet}
 </Story>
