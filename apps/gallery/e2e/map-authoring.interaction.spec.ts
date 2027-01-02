@@ -55,6 +55,35 @@ test("exclusions: while drawing, Done waits for three corners", async ({ page })
   await expect(last(page)).toHaveAttribute("data-last", "undo corner");
 });
 
+test.describe("basics by touch", () => {
+  // Firefox has no touch emulation: there the same picker is pressed with
+  // the pointer (the iOS look picks the sheet either way).
+  test.use({
+    hasTouch: async ({ browserName }, use) => {
+      await use(browserName !== "firefox");
+    },
+  });
+
+  test("the time zone is picked from a sheet with a search", async ({ page, browserName }) => {
+    const press = (locator: ReturnType<Page["locator"]>) =>
+      browserName === "firefox" ? locator.click() : locator.tap();
+    await open(page, "map-mapbasics--new", { look: "ios" }, PHONE);
+    // A button, not a typing field: it opens the list in a sheet.
+    const field = page.getByRole("button", { name: /Time zone/ });
+    await press(field);
+    const sheet = page.getByRole("dialog", { name: "Time zone" });
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("searchbox").or(sheet.getByRole("combobox")).first()
+      .fill("Zur");
+    await expect(sheet.getByRole("button")).toContainText(["Europe/Zurich"]);
+    await press(sheet.getByRole("button", { name: "Europe/Zurich" }));
+    await expect(sheet).toBeHidden();
+    await expect(last(page)).toHaveAttribute("data-last", "zone Europe/Zurich");
+    await expect(field).toContainText("Europe/Zurich");
+    await expectAccessible(page);
+  });
+});
+
 test("basics: what a build needs, no region asked, and text is reported when the field is left", async ({ page }) => {
   await open(page, "map-mapbasics--new");
   await expect(page.locator("[data-map-basics]")).toContainText(

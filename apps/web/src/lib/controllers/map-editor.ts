@@ -599,6 +599,30 @@ export class MapEditorController {
     if (ready === undefined) return;
     this.#edit(borderPatch(ready.doc, parts), "border");
     void this.#refreshRegion();
+    if (ready.doc.primaryTimeZone === undefined) void this.#defaultZone();
+  }
+
+  /**
+   * A map with no time zone yet takes the zone where its border is (Turin:
+   * Europe/Rome). The author can change it in Basics; one they picked is
+   * never replaced.
+   */
+  async #defaultZone(): Promise<void> {
+    await this.#settled();
+    const bbox = this.#ready()?.doc.border?.bbox;
+    if (bbox === undefined) return;
+    try {
+      const { zone } = await this.#deps.api.maps.placeZone({
+        lon: (bbox[0] + bbox[2]) / 2,
+        lat: (bbox[1] + bbox[3]) / 2,
+      });
+      if (zone !== null && this.#ready()?.doc.primaryTimeZone === undefined) {
+        this.setTimeZone(zone);
+      }
+    } catch (error) {
+      // No default: the author picks the zone in Basics.
+      console.error(error);
+    }
   }
 
   // ---- The region ----

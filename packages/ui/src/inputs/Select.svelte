@@ -4,6 +4,11 @@
   with their accessibility for free. With `searchable` it is a combobox: type
   to filter, the arrow keys move, Enter picks, Escape closes. The label is
   always visible. Like TextField, it has supporting text and an error.
+
+  On touch (the iOS and Android looks, or a coarse pointer) a searchable
+  select is a button that opens a sheet with a search field and the list:
+  a popup under a field is lost on a phone, where the keyboard moves the
+  page and a list of hundreds (time zones) needs room to scroll.
 -->
 <script lang="ts">
   import { getMessagesContext } from "../context/messages.ts";
@@ -13,6 +18,9 @@
   import Text from "../foundations/Text.svelte";
   import type { TextContent } from "../msg.ts";
   import { getOptionalThemeContext } from "../context/theme.ts";
+  import { useLook } from "../context/look.ts";
+  import Sheet from "../overlays/Sheet.svelte";
+  import SearchField from "./SearchField.svelte";
   import { pixels, trackPosition } from "../overlays/anchored.ts";
   import Overlay from "../overlays/Overlay.svelte";
   import { parsePlacement, type Side } from "../overlays/position.ts";
@@ -69,6 +77,20 @@
     value = next;
     onChange?.(next);
   }
+
+  // Touch: the list in a sheet.
+  const look = useLook();
+  const coarse = typeof matchMedia === "function" &&
+    matchMedia("(pointer: coarse)").matches;
+  const touch = $derived(searchable && (look.value !== "web" || coarse));
+  let picking = $state(false);
+  let sheetQuery = $state("");
+  const sheetOptions = $derived(
+    filterOptions(
+      options.map((option) => ({ option, text: messages.resolve(option.label) })),
+      sheetQuery,
+    ).map(({ option }) => option),
+  );
 
   // Searchable
   let focused = $state(false);
@@ -149,7 +171,25 @@
 </script>
 
 <FieldShell bind:frame {label} {ids} {supportingText} {error} {required} {disabled} floated>
-  {#if searchable}
+  {#if touch}
+    <button
+      type="button"
+      class="wp-field-input picker"
+      id={ids.control}
+      aria-haspopup="dialog"
+      aria-expanded={picking}
+      aria-describedby={described}
+      data-picker
+      {disabled}
+      onclick={() => {
+        sheetQuery = "";
+        picking = true;
+      }}
+    >
+      <span class={["picked", selected === undefined && "placeholder"]}>{selected === undefined ? placeholderText : selectedText}</span>
+    </button>
+    <span class="wp-field-affix chevron"><ControlGlyph name="chevronDown" /></span>
+  {:else if searchable}
     <input
       class="wp-field-input"
       id={ids.control}
@@ -205,7 +245,41 @@
   {/if}
 </FieldShell>
 
-{#if searchable}
+{#if touch}
+  <Sheet bind:open={picking} title={label} size="large" onDismiss={() => (picking = false)}>
+    <div class="sheet-picker" data-select-sheet>
+      <SearchField
+        label={label}
+        placeholder={placeholder ?? controlRef("choose")}
+        value={sheetQuery}
+        onInput={(q) => (sheetQuery = q)}
+        onSubmit={(q) => (sheetQuery = q)}
+      />
+      {#if sheetOptions.length === 0}
+        <Text msg={controlRef("noMatches")} tone="secondary" />
+      {:else}
+        <ul class="choices" aria-label={messages.resolve(label)}>
+          {#each sheetOptions as option (option.value)}
+            <li>
+              <button
+                type="button"
+                class="choice"
+                aria-current={option.value === value ? "true" : undefined}
+                disabled={option.disabled}
+                onclick={() => {
+                  choose(option.value);
+                  picking = false;
+                }}
+              >
+                <Text msg={option.label} role="body" tone="inherit" maxLines={1} />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </Sheet>
+{:else if searchable}
   <VisuallyHidden id={labelId}><Text msg={label} /></VisuallyHidden>
   <!-- The input keeps the focus: the layer does not take it or give it back. -->
   <Overlay {open} tier="popup" moveFocus={false} returnFocus={false}>
@@ -255,6 +329,71 @@
   .popup[data-placed="false"] {
     opacity: 0;
     pointer-events: none;
+  }
+
+  .picker {
+    display: flex;
+    align-items: center;
+    inline-size: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .picked {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .picked.placeholder {
+    color: var(--wp-sys-text-secondary);
+  }
+
+  .sheet-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wp-space-200);
+  }
+
+  .choices {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .choice {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: var(--wp-size-target-min);
+    margin: 0;
+    padding-block: var(--wp-space-200);
+    padding-inline: var(--wp-space-300);
+    border: 0;
+    border-radius: var(--wp-radius-md);
+    background: transparent;
+    color: var(--wp-sys-text-primary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .choice[aria-current="true"] {
+    background: var(--wp-sys-role-neutral-container);
+    color: var(--wp-sys-role-neutral-on-container);
+    font-weight: 600;
+  }
+
+  .choice:disabled {
+    color: var(--wp-sys-text-disabled);
+    cursor: not-allowed;
   }
 
   :global(select.wp-field-input) {

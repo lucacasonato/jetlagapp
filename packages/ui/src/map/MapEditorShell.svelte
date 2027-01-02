@@ -31,6 +31,7 @@
   import Sheet from "../overlays/Sheet.svelte";
   import type { Detent } from "../overlays/detents.ts";
   import type { DraftSaveState, EditorStep, StepStatus } from "./map-editor.ts";
+  import { getFullScreenOverlays } from "../nav/full-screen.ts";
 
   interface Props {
     /** The map's name (user text). */
@@ -160,6 +161,16 @@
     };
   });
 
+  // On a phone the editor is a full-screen page: the tab bar goes, so the
+  // sheet reaches the bottom edge, and comes back when the editor closes.
+  const fullScreen = getFullScreenOverlays();
+  /** The sheet has been measured: its layout is known, not the default. */
+  let laidOut = $state(false);
+  $effect(() => {
+    if (fullScreen === undefined || !laidOut || sheetLayout !== "bottom") return;
+    return fullScreen.registerPage();
+  });
+
   // What the bottom sheet covers of the stage.
   $effect(() => {
     const area = stage;
@@ -167,11 +178,15 @@
     const measure = () => {
       const sheet = area.querySelector<HTMLElement>("[data-overlay-panel]");
       if (sheet === null || sheet.dataset["layout"] !== "bottom") {
-        if (sheet !== null) sheetLayout = "side";
+        if (sheet !== null) {
+          sheetLayout = "side";
+          laidOut = true;
+        }
         coveredBottom = 0;
         return;
       }
       sheetLayout = "bottom";
+      laidOut = true;
       const covered = area.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
       coveredBottom = Math.max(0, Math.round(covered));
     };
@@ -329,6 +344,7 @@
       <Sheet
         open
         persistent
+        detents={["peek", "medium", "full"]}
         title={panelTitle ?? step?.label ?? { key: "maps.editor.title" }}
         bind:detent
       >
@@ -342,6 +358,8 @@
 
 <style>
   .shell {
+    /* The bottom inset as the app gives it (the shell's, else the browser's). */
+    --wp-editor-inset-bottom: var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -505,6 +523,12 @@
      as an end padding, so the map is in the flow, not stretched to the
      padding box. */
   .stage {
+    /* The bar above took the top inset; the sheet must not pad for it again.
+       The bottom inset is the page's own on a phone (the tab bar has gone,
+       `registerPage`): the sheet's surface runs on to the bottom edge and
+       pads for the home indicator once. */
+    --wp-inset-top: 0px;
+    --wp-inset-bottom: var(--wp-editor-inset-bottom);
     position: relative;
     display: flex;
     flex: 1 1 auto;
@@ -516,6 +540,9 @@
     position: relative;
     flex: 1 1 auto;
     min-inline-size: 0;
+    /* What floats on the map (its notes, its controls) stays under the
+       sheet when the sheet is pulled up over it. */
+    isolation: isolate;
   }
 
   .map > :global(.view) {

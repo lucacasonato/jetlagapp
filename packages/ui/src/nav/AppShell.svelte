@@ -91,6 +91,14 @@
     covered = fullScreen.active;
     return fullScreen.onActiveChange((active) => (covered = active));
   });
+  // A full-screen page: the bars give up their room as well.
+  // svelte-ignore state_referenced_locally
+  let paged = $state(fullScreen?.pageActive ?? false);
+  $effect(() => {
+    if (fullScreen === undefined) return;
+    paged = fullScreen.pageActive;
+    return fullScreen.onPageChange((active) => (paged = active));
+  });
 
   // A modal layer (a sheet, a dialog) covers the bottom bar only.
   // svelte-ignore state_referenced_locally
@@ -142,6 +150,7 @@
   style:--wp-bar-overlap={overlap}
   data-covered={covered || undefined}
   data-bar-covered={barCovered || undefined}
+  data-paged={paged || undefined}
   data-strip-folded={stripFolded || undefined}
 >
   {#if sideNav}
@@ -198,6 +207,18 @@
     overflow: hidden;
     background: var(--wp-sys-surface-base);
     color: var(--wp-sys-text-primary);
+  }
+
+  /* A full-screen page (the map editor on a phone) reaches the bottom edge:
+     the bottom bar gives up its room, and the page pads for the home
+     indicator itself. */
+  .shell[data-paged] :global(nav.bar),
+  .shell[data-paged] :global(.reserve[data-chrome="native"]) {
+    display: none;
+  }
+
+  .shell[data-paged] .panes {
+    --wp-safe-bottom: initial;
   }
 
   /* Hidden, not removed: out of the picture and the accessibility tree. */

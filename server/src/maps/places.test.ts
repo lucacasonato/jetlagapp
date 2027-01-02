@@ -14,6 +14,7 @@ import {
   PlaceSearchUnavailable,
   simplifyPlace,
   simplifyRing,
+  zoneIn,
 } from "./places.ts";
 
 type Pair = [number, number];
@@ -300,4 +301,38 @@ Deno.test("GET /v1/map-places answers places, and 503 when the search cannot", a
   );
   assertEquals(forbidden.status, 403);
   await forbidden.body?.cancel();
+});
+
+Deno.test("a border's time zone: the country's zone, the nearest when it has several", async () => {
+  // Turin is in Italy: Europe/Rome, though Monaco and Zurich are nearer.
+  assertEquals(zoneIn("it", 7.68, 45.07), "Europe/Rome");
+  // The United States: the zone whose principal place is nearest.
+  assertEquals(zoneIn("us", -122.4, 37.8), "America/Los_Angeles");
+  assertEquals(zoneIn("us", -74.0, 40.7), "America/New_York");
+  assertEquals(zoneIn("zz", 0, 0), null);
+
+  const time = fakeTime();
+  const asked: string[] = [];
+  const fetchFn = ((input: URL | RequestInfo, init?: RequestInit) => {
+    const url = new URL(String(input));
+    asked.push(`${url.pathname}?lat=${url.searchParams.get("lat")}`);
+    assertEquals(
+      new Headers(init?.headers).get("user-agent"),
+      PLACE_SEARCH_USER_AGENT,
+    );
+    return Promise.resolve(
+      Response.json(
+        url.searchParams.get("lat") === "0"
+          ? { error: "Unable to geocode" }
+          : { address: { country: "Italia", country_code: "it" } },
+      ),
+    );
+  }) as typeof fetch;
+  const search = new PlaceSearch({ fetchFn, ...time });
+  assertEquals(await search.zoneAt(7.68, 45.07), "Europe/Rome");
+  // The same place again is not asked again.
+  assertEquals(await search.zoneAt(7.68, 45.07), "Europe/Rome");
+  assertEquals(asked, ["/reverse?lat=45.07"]);
+  // At sea: no zone.
+  assertEquals(await search.zoneAt(0, 0), null);
 });

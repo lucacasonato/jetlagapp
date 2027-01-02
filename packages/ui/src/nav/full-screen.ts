@@ -45,6 +45,48 @@ export class FullScreenOverlays {
     return this.#open > 0;
   }
 
+  #pages = 0;
+  readonly #pageListeners = new Set<Listener>();
+
+  /**
+   * True while a full-screen page is open (the map editor on a phone): the
+   * bars are not only hidden but give up their room, so the page reaches the
+   * bottom edge. Overlays keep the room, so what they cover does not move.
+   */
+  get pageActive(): boolean {
+    return this.#pages > 0;
+  }
+
+  /** Calls `listener` whenever `pageActive` turns on or off. */
+  onPageChange(listener: (active: boolean) => void): () => void {
+    const wrapped: Listener = () => listener(this.pageActive);
+    this.#pageListeners.add(wrapped);
+    return () => this.#pageListeners.delete(wrapped);
+  }
+
+  /**
+   * Counts a page that takes the whole screen: the navigation goes (the
+   * shell's tab bar too) and gives up its room. Returns the release.
+   */
+  registerPage(): () => void {
+    const release = this.register();
+    this.#setPages(this.#pages + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.#setPages(this.#pages - 1);
+      release();
+    };
+  }
+
+  #setPages(next: number): void {
+    const was = this.#pages > 0;
+    this.#pages = next;
+    if (was === next > 0) return;
+    for (const listener of [...this.#pageListeners]) listener();
+  }
+
   /**
    * Counts one overlay as open. Returns the function that takes it back,
    * which counts once however often it is called.

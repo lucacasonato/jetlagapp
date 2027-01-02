@@ -151,6 +151,7 @@ function fakeApi(options: { locked?: boolean } = {}) {
         calls.push({ route: "publish", input });
         return { number: 1 };
       },
+      placeZone: async () => ({ zone: "Europe/Monaco" }),
       places: async (input: Record<string, unknown>) => {
         calls.push({ route: "places", input });
         if (input["q"] === "nowhere") {
@@ -289,6 +290,10 @@ test("a place found by the search becomes the border, and Build draft can go", a
   expect(fake.doc()["border"]).toBeDefined();
   // The server names the region the border builds from, for Review.
   await vi.waitFor(() => expect(ready().region?.path).toBe("europe/monaco"));
+  // No time zone yet: the border's place gives one.
+  await vi.waitFor(() =>
+    expect(ready().doc.primaryTimeZone).toBe("Europe/Monaco")
+  );
 
   // A failed search says so; one letter is no search.
   await controller.searchPlaces("nowhere");
