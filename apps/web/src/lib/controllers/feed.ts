@@ -1531,7 +1531,36 @@ export class FeedController {
         summary: ref("game.feed.card.curseSummary", { name: curse.name }),
       });
     }
+    // The Time Traps are public: where one was placed, and what it paid.
+    const names = game.stations.kind === "ready" ? game.stations.list : [];
     for (const run of state.runs) {
+      for (const trap of run.timeTraps) {
+        const station = names.find((s) => s.id === trap.stationId)?.name;
+        const where = station === undefined
+          ? ref("game.trap.unnamed")
+          : userText(station);
+        out.push({
+          type: "card",
+          id: `trap-${trap.id}`,
+          kind: "timeTrap",
+          at: trap.placedAt,
+          title: ref("game.feed.card.trapPlaced", { station: where }),
+          summary: ref("game.feed.card.trapPlaced", { station: where }),
+        });
+        if (trap.triggeredAt !== null && trap.valueAtTrigger !== null) {
+          out.push({
+            type: "card",
+            id: `trap-hit-${trap.id}`,
+            kind: "timeTrap",
+            at: trap.triggeredAt,
+            title: ref("game.feed.card.trapTriggered", { station: where }),
+            detail: ref("game.feed.card.trapValue", {
+              value: trap.valueAtTrigger,
+            }),
+            summary: ref("game.feed.card.trapTriggered", { station: where }),
+          });
+        }
+      }
       for (const record of run.questions) {
         const view = seekerView(record, run, {
           state,

@@ -4,29 +4,34 @@
 // The state is what this viewer's streams carried, so a seeker's score is the
 // public part until the run is revealed and nothing here reads what the viewer
 // was not sent.
+import { splitCards } from "@jetlag/client";
 import {
   activeRun,
   BETWEEN_RUN_PLANNING_MAX,
+  type CardInstance,
   CLAIM_AUTO_CONFIRM,
   clockStateOf,
   exclusionsOf,
   type PlayState,
   rankTeams,
   remaining,
+  resolveDuplicates,
   type RunRecord,
   type RunResult,
   SCORE_DISPUTE_WINDOW,
+  type Size,
   type Standings,
   type TeamId,
 } from "@jetlag/rules";
 import type {
   AwardLine,
+  HandLine,
   PauseReason,
   RunEnding,
   ScoreBoardTeam,
   ScoreView,
 } from "@jetlag/ui";
-import { balance, ZERO } from "@jetlag/time";
+import { balance, scale, ZERO } from "@jetlag/time";
 import type { GameTimer, ViewerRole } from "./game-model.ts";
 import type { RoomFacts } from "./room-facts.ts";
 import { TEAM_SLOTS, userText } from "./user-text.ts";
@@ -238,10 +243,65 @@ function pausesOf(state: PlayState, run: RunRecord): PauseInterval[] {
   return out.sort((a, b) => Temporal.Instant.compare(a.start, b.start));
 }
 
+/**
+ * The cards of the hand that counted toward the score: fixed bonuses, the
+ * percentage ones (a share of the base time, which they do not stack on) and
+ * what each Duplicate copied. Empty while the hand is hidden from the viewer.
+ */
+export function handLinesOf(
+  run: RunRecord,
+  size: Size,
+  score: ScoreView,
+): HandLine[] {
+  if (score.handBonus === undefined) return [];
+  const { known } = splitCards(run.deck.hand);
+  const lines: HandLine[] = [];
+  const nameOf = (id: string) => ({ key: `card.${id}.name` });
+  for (const { card, def } of known) {
+    if (def.kind === "time_bonus" && def.value !== undefined) {
+      lines.push({
+        id: card.id,
+        kind: "fixed",
+        name: nameOf(def.id),
+        value: (def.value as Record<Size, Temporal.Duration>)[size],
+      });
+    } else if (def.kind === "time_bonus_pct" && def.value !== undefined) {
+      const percent = (def.value as { percent: number }).percent;
+      lines.push({
+        id: card.id,
+        kind: "percent",
+        name: nameOf(def.id),
+        value: scale(score.base, percent / 100),
+        percent,
+      });
+    }
+  }
+  const copies = resolveDuplicates(
+    known.map((k) => k.card),
+    size,
+    score.base,
+    run.scoring.assignments,
+  );
+  for (const copy of copies) {
+    const copied = known.find((k) => k.card.id === copy.copiesCardId);
+    const own = known.find((k) => k.card.id === copy.duplicateCardId);
+    lines.push({
+      id: copy.duplicateCardId,
+      kind: "duplicate",
+      name: nameOf(own?.def.id ?? "duplicate"),
+      value: copy.value,
+      ...(copied === undefined ? {} : { copies: nameOf(copied.def.id) }),
+    });
+  }
+  return lines;
+}
+
 /** What only the events of the run can tell. */
 export interface RunDetail {
   readonly ending: RunEnding;
   readonly score: ScoreView;
+  /** The cards that counted, for the lines under the hand terms. */
+  readonly hand: readonly HandLine[];
   readonly awards: readonly AwardLine[];
   readonly pauses: readonly PauseInterval[];
   readonly questionsAsked: number;
@@ -285,9 +345,13 @@ function detailOf(
   state: PlayState,
   run: RunRecord,
   now: Temporal.Instant,
+  size: Size,
+  kept: ReadonlyMap<string, readonly CardInstance[]>,
 ): RunDetail | undefined {
   const score = scoreOfRun(run);
   if (score === undefined) return undefined;
+  const own = handLinesOf(run, size, score);
+  const remembered = kept.get(run.id);
   const scored = run.phase === "scored" || run.phase === "aborted";
   const closes = run.scoring.score === null
     ? undefined
@@ -296,6 +360,12 @@ function detailOf(
   return {
     ending: endingOf(run),
     score,
+    // A device that changed sides no longer has the cards: it kept them.
+    hand: own.length > 0 || remembered === undefined ? own : handLinesOf(
+      { ...run, deck: { ...run.deck, hand: remembered } },
+      size,
+      score,
+    ),
     awards: run.scoring.awards.map((a) => ({
       id: a.id,
       source: a.source,
@@ -328,6 +398,7 @@ export function summariesOf(
   count: number,
   viewRuns: readonly ViewRun[] = [],
   now: Temporal.Instant = Temporal.Now.instant(),
+  kept: ReadonlyMap<string, readonly CardInstance[]> = new Map(),
 ): RunSummaryModel[] {
   const out: RunSummaryModel[] = [];
   for (let index = 0; index < count; index++) {
@@ -335,7 +406,7 @@ export function summariesOf(
     const run = state.runs.find((r) => r.index === index);
     const detail = run === undefined || run.phase === "settlement"
       ? undefined
-      : detailOf(state, run, now);
+      : detailOf(state, run, now, facts.settings.size, kept);
     const known = viewRuns.find((r) => r.index === index);
     const total = detail !== undefined
       ? wholeSeconds(totalOf(detail.score))

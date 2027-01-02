@@ -20,7 +20,7 @@
   "fixture.cards.requirement.photo": "The photo shows the car and its price",
   "fixture.cards.requirement.water": "Seekers are near a body of water",
   "fixture.cards.parameters": "Pick the options for this curse here.",
-  "fixture.cards.placement": "The station picker goes here.",
+  "fixture.cards.placement": "Station",
   "fixture.cards.positionLabel": "Saved at the station",
   "fixture.cards.skip.team": "A team has not confirmed.",
   "fixture.cards.skip.early": "The scheduled start is later.",

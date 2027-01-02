@@ -23,6 +23,17 @@
   {/snippet}
 </Story>
 
+<!-- A station with a Time Trap on it: what the trap is worth now and how it grows. -->
+<Story name="Station with a Time Trap">
+  {#snippet template()}
+    <StoryMap>
+      {#snippet children(map)}
+        <FeatureDetailDemo {map} kind="station" trapped />
+      {/snippet}
+    </StoryMap>
+  {/snippet}
+</Story>
+
 <!-- A tapped place: its category with the layer's symbol. With the location off, the distance is from the centre of the hiding zone. -->
 <Story name="Place">
   {#snippet template()}

@@ -5,7 +5,8 @@
   - Draw and expand powerups confirm; "Discard 2, Draw 3" first asks which
     cards to discard.
   - Duplicate asks which card to copy.
-  - Time Trap asks for a station (the `placement` slot).
+  - Time Trap asks for a station (the `placement` slot) and is placed by hold,
+    because the station is public from then on.
   - Move discards the hand and tells the seekers where the hider was, so it is
     confirmed by hold, with the window and what freezes spelled out. Once the
     play is accepted the sheet shows the Move window as a timer: the seekers
@@ -116,6 +117,8 @@
   const explain = $derived<TextContent | undefined>(
     effect === "move"
       ? { key: "game.powerup.explain.move", params: { count: hand.length, window: moveWindow ?? Temporal.Duration.from({ minutes: 0 }) } }
+      : effect === "timeTrap"
+      ? { key: "game.powerup.explain.timeTrap" }
       : effect === "duplicate" && copied !== undefined
       ? { key: "game.powerup.explain.duplicateOf", params: { name: messages.resolve(copied.name) } }
       : undefined,
@@ -143,7 +146,7 @@
       </section>
     {:else}
       {#if steps.length > 1}
-        <FlowStepper {steps} current={step} onBack={step > 0 ? () => (step -= 1) : undefined} level={2} />
+        <FlowStepper {steps} current={step} onBack={step > 0 ? () => (step -= 1) : undefined} level={2} backSlot={false} />
       {/if}
 
       {#if id === "choose"}
@@ -185,7 +188,7 @@
         {#if offline}
           <Banner tone="warning" title={{ key: "game.powerup.offlineTitle" }} body={{ key: "game.powerup.offline" }} />
         {/if}
-        {#if effect === "move"}
+        {#if effect === "move" || effect === "timeTrap"}
           <HoldToConfirm
             label={{ key: CONFIRM_KEYS[effect] }}
             size="lg"

@@ -27,6 +27,7 @@ import {
   type LocationSource,
 } from "./ask-location.ts";
 import { historyItemOf, historyOf } from "./questions-model.ts";
+import { deriveTraps, trapStationStates } from "./trap-model.ts";
 import { mapVersionLabel, placeNameOf } from "./questions.ts";
 import type { GameController, GameReady } from "./game.ts";
 import {
@@ -406,6 +407,12 @@ export class GameMapController {
             : possibleArea(border, exclusion.all),
         }),
       ),
+      stationStates: this.#stationStates(
+        elimination,
+        trapStationStates(
+          deriveTraps(snapshot.state, now, () => undefined).stations,
+        ),
+      ),
       own: this.#own,
       focus: focus === undefined ? undefined : this.#same("focus", focus),
       // A fix's accuracy is noise at the edge: only a clear miss counts.
@@ -414,6 +421,16 @@ export class GameMapController {
         : undefined,
       latest: latest === undefined ? undefined : historyItemOf(latest, now),
     });
+  }
+
+  /** The elimination's marks with the trapped stations on top, the same map while nothing changed. */
+  #stationStates(
+    elimination: EliminationView | undefined,
+    trapped: ReadonlyMap<string, StationState>,
+  ): ReadonlyMap<string, StationState> {
+    const merged = new Map([...(elimination?.stationStates ?? []), ...trapped]);
+    const key = [...merged].map(([id, state]) => `${id}:${state}`).join("|");
+    return this.#memo("stationStates", key, () => merged);
   }
 
   /** Runs the engine when its input changed. The answer comes back later. */

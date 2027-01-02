@@ -72,6 +72,8 @@ export interface PlayGamesOptions {
    * production; off by default.
    */
   testTools?: boolean | undefined;
+  /** Local and test stacks: decks are dealt in the order the room lists them. */
+  listedDeckOrder?: boolean | undefined;
 }
 
 /** Stations of nowhere: any `DeclareStation` is refused. */
@@ -172,6 +174,7 @@ export class PlayDefinitions
       rng: new Rng(seed),
       deck: deckOf(db, gameId),
       curseLocked: () => false,
+      ...(this.#o.listedDeckOrder === true ? { listedOrder: true } : {}),
     };
     const machine = createPlayMachine(stations, {
       testTools: this.#o.testTools === true,

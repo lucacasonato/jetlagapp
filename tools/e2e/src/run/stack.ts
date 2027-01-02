@@ -113,6 +113,8 @@ export async function startStack(options: StackOptions): Promise<Stack> {
       CLOCK: "sim",
       // The harness's own sign-ins skip the api's rate limits.
       E2E_RATE_LIMIT_BYPASS: RATE_LIMIT_BYPASS.token,
+      // Decks are dealt in the order a spec lists them.
+      E2E_LISTED_DECK_ORDER: "1",
       DATA_DIR: dataDir,
       BLOB_DIR: `${runDir}/blobs`,
       JETLAG_MAP_PIPELINE_URL: pipeline.url,

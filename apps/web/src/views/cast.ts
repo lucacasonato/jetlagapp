@@ -139,6 +139,8 @@ export function detailsValid(
   if (plan.params.includes("destination") && flow.destination === undefined) {
     return false;
   }
+  if (plan.params.includes("secret") && flow.secret === undefined) return false;
+  if (plan.params.includes("member") && flow.member === undefined) return false;
   if (plan.homeAddress && flow.homeAddress.trim() === "") return false;
   const asserted = [
     ...plan.conditions.filter((c) => c.level === "asserted").map((c) => c.id),

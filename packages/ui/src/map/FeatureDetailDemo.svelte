@@ -11,9 +11,18 @@
     map: StoryMap;
     kind: "station" | "poi";
     from?: "you" | "zone";
+    /** A Time Trap sits on the station. */
+    trapped?: boolean;
   }
 
-  const { map, kind, from = "you" }: Props = $props();
+  const { map, kind, from = "you", trapped = false }: Props = $props();
+
+  const minutes = (n: number) => Temporal.Duration.from({ minutes: n });
+  const trap = $derived(
+    trapped && kind === "station"
+      ? { value: minutes(18), step: minutes(6), interval: minutes(30) }
+      : undefined,
+  );
 
   const id = $derived(
     kind === "station"
@@ -33,4 +42,4 @@
   });
 </script>
 
-<FeatureDetail {details} placement="inline" onClose={() => (closed = true)} />
+<FeatureDetail {details} {trap} placement="inline" onClose={() => (closed = true)} />

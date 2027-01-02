@@ -56,6 +56,11 @@ export interface GameMapReady {
   readonly exclusion: Exclusion;
   /** `undefined` before seeking, or while the worker has no answer yet. */
   readonly elimination: EliminationView | undefined;
+  /**
+   * How each station is marked: the elimination's marks, and a Time Trap on
+   * top of them (its station is public to both sides).
+   */
+  readonly stationStates: ReadonlyMap<string, StationState>;
   readonly own: OwnLocation;
   /**
    * The hider's own zone and position, to frame the map on: hider only, and

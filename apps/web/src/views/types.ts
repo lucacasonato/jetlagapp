@@ -125,6 +125,27 @@ export interface PlayPlanView {
   readonly copies?: Readonly<Record<string, CopyPlanView>> | undefined;
 }
 
+/** What only the hider knows about the expansion curses, in words. */
+export interface SecretsView {
+  readonly predictions: readonly {
+    readonly curseId: string;
+    /** The sentence of the question predicted for the next ask. */
+    readonly predicted: string | undefined;
+    readonly hits: number;
+    readonly misses: number;
+  }[];
+  readonly gilded: readonly {
+    readonly curseId: string;
+    readonly secret: string | undefined;
+    readonly triggered: boolean;
+  }[];
+  readonly tricksters: readonly {
+    readonly curseId: string;
+    readonly remaining: number;
+    readonly used: boolean;
+  }[];
+}
+
 /** A game day timer: when the day (or the game) ends, in the room zone. */
 export interface DayTimerProps {
   readonly kind: "dayEnd" | "hardOut";

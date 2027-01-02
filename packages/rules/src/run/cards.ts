@@ -80,6 +80,11 @@ export interface CardsPort {
   deck: DeckConfig;
   /** A curse cannot be cast now (curse lock, 01 §5.4). */
   curseLocked(state: PlayState): boolean;
+  /**
+   * Local and test stacks only: the deck is not shuffled, so the first card of
+   * the config is on top. A browser suite then knows what a draw shows.
+   */
+  listedOrder?: boolean;
 }
 
 export const CARD_EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -125,7 +130,9 @@ export function shuffleDraft(port: CardsPort, runId: RunId): Draft {
     id: `${runId}:card-${i + 1}` as CardId,
     defId,
   }));
-  const order = port.rng.stream(`deck/${runId}`, 0).shuffle(cards);
+  const order = port.listedOrder === true
+    ? cards
+    : port.rng.stream(`deck/${runId}`, 0).shuffle(cards);
   return deckDraft(runId, "DeckShuffled", { order }) as Draft;
 }
 

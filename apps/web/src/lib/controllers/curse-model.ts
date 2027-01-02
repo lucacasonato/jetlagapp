@@ -51,7 +51,7 @@ export type {
   WatchHandle,
 } from "@jetlag/ui";
 import { ref } from "../screens.ts";
-import { cardArgs, cardViewOf } from "./cards.ts";
+import { cardArgs, cardViewOf, conditionArgs } from "./cards.ts";
 
 type Args = MsgRef["params"];
 
@@ -123,7 +123,7 @@ function bySizeDuration(
 }
 
 /** A timer on the game clock, as the countdowns take it. */
-function timerOf(
+export function timerOf(
   state: PlayState,
   id: string,
   kind: CurseTimer["kind"],
@@ -595,7 +595,15 @@ export function deriveCurses(
 // -- casting -------------------------------------------------------------------
 
 /** What a cast needs from the hider besides the cost. */
-export type ParamKind = "country" | "banned" | "destination" | "pattern";
+export type ParamKind =
+  | "country"
+  | "banned"
+  | "destination"
+  | "pattern"
+  /** Gilded Inquiry: the question the hider picks in secret. */
+  | "secret"
+  /** Passenger Princess: the seeker the hider picks. */
+  | "member";
 
 export interface CostLine {
   readonly kind:
@@ -672,6 +680,8 @@ export interface CastModel {
   readonly options: readonly CastOptionView[];
   /** A cost the hider started is open: the card it is for. */
   readonly casting: string | undefined;
+  /** A kept card that has to be cast now (Empty Mind), if there is one. */
+  readonly now: string | undefined;
   /** Why no curse can be cast now, if none can. */
   readonly lock: MsgRef | undefined;
 }
@@ -748,13 +758,16 @@ function discardPlan(
   return { constraint, cards, ineligible, discardMe };
 }
 
-function conditionPlans(def: CardDef): ConditionPlan[] {
+function conditionPlans(def: CardDef, size: Size): ConditionPlan[] {
   return def.costs.flatMap((c) =>
     c.type === "condition"
       ? [{
         id: c.id,
         level: c.check,
-        label: ref(`condition.${c.id}.label`),
+        label: ref(
+          `condition.${c.id}.label`,
+          conditionArgs(c.params, size) as Args,
+        ),
       }]
       : []
   );
@@ -766,6 +779,12 @@ function paramsOf(def: CardDef): ParamKind[] {
   if (def.effects.some((e) => e.type === "question_ban")) out.push("banned");
   if (def.id === "curse_mediocre_travel_agent") out.push("destination");
   if (def.id === "curse_u_turn") out.push("pattern");
+  if (def.effects.some((e) => e.type === "secret_question_trap")) {
+    out.push("secret");
+  }
+  if (def.effects.some((e) => e.type === "role_assignment")) {
+    out.push("member");
+  }
   return out;
 }
 
@@ -811,7 +830,7 @@ export function castPlanOf(
         instruction: ref(`card.${def.id}.cost`, cardArgs(def, size) as Args),
       }
       : undefined,
-    conditions: conditionPlans(def),
+    conditions: conditionPlans(def, size),
     params: paramsOf(def),
     info,
     homeAddress: def.costs.some((c) => c.type === "share_home_address"),
@@ -847,7 +866,9 @@ export function deriveCast(
     ? undefined
     : ref(`card.${blockingCurse.defId}.name`);
   const options: CastOptionView[] = [];
-  for (const card of run.deck.hand) {
+  // A card kept with "cast when kept" (Empty Mind) is not in the hand: it is
+  // cast from where it lies, ahead of the hand.
+  for (const card of [...run.deck.castNow, ...run.deck.hand]) {
     const def = cardDef(card.defId);
     const view = cardViewOf(card, ctx.size);
     if (def === undefined || view === undefined || def.kind !== "curse") {
@@ -881,6 +902,7 @@ export function deriveCast(
   return {
     options,
     casting: casting?.cardId,
+    now: run.deck.castNow[0]?.id,
     lock: blockedName === undefined
       ? undefined
       : ref("game.cast.reason.blocked", { name: blockedName }),

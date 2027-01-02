@@ -570,7 +570,7 @@ async function apiSession(
 export async function seekingTable(
   browser: Browser,
   deck: Readonly<Record<string, number>>,
-  options: { context?: BrowserContextOptions } = {},
+  options: { context?: BrowserContextOptions; expansion?: boolean } = {},
 ): Promise<Table> {
   const env = e2eEnv();
   const clock = new SimClockClient(env.apiUrl);
@@ -579,15 +579,22 @@ export async function seekingTable(
   for (const email of emails) {
     sessions.set(email, await apiSession(browser, email));
   }
-  const game = await seedGame({ deck, emails });
+  const game = await seedGame({
+    deck,
+    emails,
+    ...(options.expansion === true ? { expansion: true } : {}),
+  });
   const hiderApi = sessions.get(game.hider.email)!;
   const seekerApi = sessions.get(game.seeker.email)!;
-  const hider = await openGame(browser, game.hider.email, game.gameId, options);
+  const page = options.context === undefined
+    ? {}
+    : { context: options.context };
+  const hider = await openGame(browser, game.hider.email, game.gameId, page);
   const seeker = await openGame(
     browser,
     game.seeker.email,
     game.gameId,
-    options,
+    page,
   );
 
   await hider.getByTestId("start-hiding").getByRole("button").click();

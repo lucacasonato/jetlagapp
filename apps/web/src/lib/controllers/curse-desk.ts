@@ -10,6 +10,7 @@
 // are queued intents with the curse as subject, so a screen shows them as not
 // delivered until the events come.
 import {
+  ApiProblemError,
   type IntentInput,
   IntentRejectedError,
   OfflineRefusal,
@@ -34,7 +35,10 @@ import type { MediaService } from "./media-service.ts";
 
 /** The rule a refusal names, or the problem's own code. */
 export function ruleOf(error: unknown): { rule: string; condition?: string } {
-  if (error instanceof IntentRejectedError) {
+  // A cast is sent at once, so the server's answer can come as a problem.
+  if (
+    error instanceof IntentRejectedError || error instanceof ApiProblemError
+  ) {
     const params = error.problem.params;
     const rule = params["rule"];
     const condition = params["condition"];
@@ -89,6 +93,11 @@ export function curseRefusal(rule: string, params?: MsgRef["params"]): MsgRef {
       return ref("game.cast.refused.ban");
     case "error.curse_home_address_required":
       return ref("game.cast.refused.address");
+    case "error.curse_secret_required":
+    case "error.unknown_question":
+      return ref("game.cast.refused.secret");
+    case "error.curse_member_required":
+      return ref("game.cast.refused.member");
     case "error.game_paused":
       return ref("game.hand.reason.paused");
     default:
@@ -108,6 +117,7 @@ export function handlingRefusal(rule: string): MsgRef {
       return ref("game.curse.refused.dwell");
     case "error.curse_frozen":
       return ref("game.curse.refused.frozen");
+    case "error.long_shot_resolved":
     case "error.curse_claim_open":
     case "error.curse_gate_cleared":
     case "error.no_open_clear_claim":
@@ -149,7 +159,14 @@ const CURSE_TYPES: ReadonlySet<string> = new Set([
   "SetSpottyMapping",
   "RollSpottyCategory",
   "CompleteForcedAction",
+  "PredictQuestion",
+  "GuessLongShotStation",
+  "ReorderTop",
+  "SearchPick",
 ]);
+
+/** The subject of the deck operations (Prophet, Empty Mind): no curse of their own. */
+export const DECK_SUBJECT = "deck";
 
 /** The records of a curse's actions, as the page shows them. */
 export function actionStatusOf(
@@ -200,6 +217,10 @@ export interface CastFlowState {
   readonly banned: readonly string[];
   readonly destination: string | undefined;
   readonly pattern: number | undefined;
+  /** Gilded Inquiry: the question picked in secret. */
+  readonly secret: string | undefined;
+  /** Passenger Princess: the seeker picked. */
+  readonly member: string | undefined;
   readonly homeAddress: string;
   /** The conditions the hider asserted. */
   readonly assertions: readonly string[];
@@ -222,6 +243,8 @@ const CLOSED: CastFlowState = {
   banned: [],
   destination: undefined,
   pattern: undefined,
+  secret: undefined,
+  member: undefined,
   homeAddress: "",
   assertions: [],
   asserting: [],
@@ -496,6 +519,9 @@ export class CurseDesk {
     if (plan.params.includes("pattern") && f.pattern !== undefined) {
       params["pattern"] = f.pattern;
     }
+    if (plan.params.includes("member") && f.member !== undefined) {
+      params["member"] = f.member;
+    }
     const assertions = [
       ...plan.conditions.filter((c) => c.level === "asserted").map((c) => c.id),
       ...f.assertions.filter((id) => f.asserting.includes(id)),
@@ -524,6 +550,9 @@ export class CurseDesk {
         ? {}
         : { record: f.record }),
       ...(plan.homeAddress ? { homeAddress: f.homeAddress.trim() } : {}),
+      ...(plan.params.includes("secret") && f.secret !== undefined
+        ? { secret: f.secret }
+        : {}),
       ...(assertions.length === 0 ? {} : { assertions }),
       ...(Object.keys(params).length === 0 ? {} : { params }),
     };
@@ -545,9 +574,12 @@ export class CurseDesk {
       return;
     }
     const { rule, condition } = ruleOf(error);
-    const params = condition === undefined
+    // The label of the condition, with the limits of the card for this game.
+    const named = condition === undefined
       ? undefined
-      : { condition: ref(`condition.${condition}.label`) };
+      : this.#option()?.plan.conditions.find((c) => c.id === condition)
+        ?.label ?? ref(`condition.${condition}.label`);
+    const params = named === undefined ? undefined : { condition: named };
     const asked = rule === "error.curse_condition_assertion_required" &&
         condition !== undefined && !this.#flow.asserting.includes(condition)
       ? [...this.#flow.asserting, condition]
@@ -641,6 +673,43 @@ export class CurseDesk {
     return this.#send("StartCurseCooldown", curseId, {
       key: `doorway:${name.trim()}`,
     });
+  }
+
+  /** Soothsayer: the question the hider expects next, in secret. */
+  predict(curseId: string, catalogId: string): Promise<void> {
+    return this.#send("PredictQuestion", curseId, { catalogId });
+  }
+
+  /** Long Shot: the station the seekers name. */
+  guessLongShot(curseId: string, stationId: string): Promise<void> {
+    return this.#send("GuessLongShotStation", curseId, { stationId });
+  }
+
+  /** Prophet: the top cards of the draw pile in the order the hider chose. */
+  reorderTop(order: readonly string[]): Promise<void> {
+    return this.#sendDeck("ReorderTop", { order: [...order] });
+  }
+
+  /** Empty Mind: the cards the hider picked from the draw pile. */
+  searchPick(cardIds: readonly string[]): Promise<void> {
+    return this.#sendDeck("SearchPick", { cardIds: [...cardIds] });
+  }
+
+  /** What the deck operations are doing. */
+  deckStatus(): CurseActionStatus {
+    return this.statusOf(DECK_SUBJECT);
+  }
+
+  async #sendDeck(
+    type: string,
+    payload: IntentInput["payload"],
+  ): Promise<void> {
+    try {
+      await this.#o.game.submit({ type, payload, subject: DECK_SUBJECT });
+    } catch (error) {
+      console.error(error);
+    }
+    this.#changed();
   }
 
   /** The seekers meet the constraint of their next question. */

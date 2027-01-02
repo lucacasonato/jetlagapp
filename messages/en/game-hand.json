@@ -2,7 +2,6 @@
   "game.hand.reason.timeBonus": "Time bonuses can't be played. Keep them to score.",
   "game.hand.reason.nothing": "This card does nothing.",
   "game.hand.reason.answerSheet": "Play it when you answer a question.",
-  "game.hand.reason.timeTrapSoon": "Time Traps can't be placed from here yet.",
   "game.hand.reason.notSeeking": "Cards can be played once seeking has started.",
   "game.hand.reason.paused": "The game is paused.",
   "game.hand.reason.noMoreDraws": "You can't draw cards while Empty Mind is active.",

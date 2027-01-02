@@ -102,6 +102,7 @@ function setup(options: {
       state,
       records,
       facts,
+      stations: { kind: "idle" },
     }) as unknown as GameReady;
   const game = {
     snapshot: ready,

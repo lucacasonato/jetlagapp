@@ -47,6 +47,7 @@
         runCount={summary.count}
         team={userText(summary.team)}
         score={detail.score}
+        hand={detail.hand}
         awards={detail.awards}
         pauses={detail.pauses}
         questionsAsked={detail.questionsAsked}

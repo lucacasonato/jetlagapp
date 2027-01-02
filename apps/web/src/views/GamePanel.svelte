@@ -37,6 +37,8 @@
     days?: Snippet | undefined;
     /** The log of pauses. */
     pauses?: Snippet | undefined;
+    /** The Time Traps and the hider's secrets of the expansion curses. */
+    expansion?: Snippet | undefined;
     /** Every team and its members. */
     players?: PlayersView | undefined;
     /** Test builds only: the location simulator, for a phone with no keys. */
@@ -60,6 +62,7 @@
     run,
     days,
     pauses,
+    expansion,
     players,
     simulation,
     testing,
@@ -148,6 +151,7 @@
       {#if run !== undefined}
         <section class="run" data-testid="run-panel">{@render run()}</section>
       {/if}
+      {#if expansion !== undefined}{@render expansion()}{/if}
       {#if days !== undefined}{@render days()}{/if}
       {@render playersSection()}
       {@render standingsSection()}

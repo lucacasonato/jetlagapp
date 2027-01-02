@@ -693,10 +693,16 @@ test.describe("PowerupPlayFlow", () => {
   test("time trap: place it, then confirm", async ({ page }) => {
     await open(page, "curses-powerupplayflow--time-trap");
     const flow = dialog(page);
-    await expect(flow.getByText("The station picker goes here.")).toBeVisible();
+    // Next waits for a station.
+    await off(flow.getByRole("button", { name: /^Next( |$)/ }));
+    await flow.getByRole("radio", { name: "Larvotto" }).check();
     await flow.getByRole("button", { name: /^Next( |$)/ }).click();
-    await flow.getByRole("button", { name: "Place Time Trap" }).click();
-    await expect(readout(page, "plays")).toHaveText(rx("1:"));
+    // The station is public from then on: placing is a hold.
+    const place = flow.getByRole("button", { name: "Place Time Trap" });
+    await place.focus();
+    await page.keyboard.down("Enter");
+    await expect(readout(page, "plays")).toHaveText(rx("1:s-1"));
+    await page.keyboard.up("Enter");
   });
 
   test("offline: playing is off and says why", async ({ page }) => {

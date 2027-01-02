@@ -14,10 +14,13 @@ import {
   type ProblemInfo,
   type RealtimeClient,
   reviveWire,
+  splitCards,
   type Subscription,
   type ViewedPlayEvent,
 } from "@jetlag/client";
 import {
+  activeRun,
+  type CardInstance,
   isFinal,
   type PlayState,
   type ProjectedEvent,
@@ -42,6 +45,7 @@ import {
 import { deriveHand, type HandView, type PlayPlan } from "./hand-model.ts";
 import { LifecycleActions, type LifecycleState } from "./lifecycle-actions.ts";
 import { questionLeftWhileStopped, stoppedSince } from "./multi-day-model.ts";
+import { deriveTraps } from "./trap-model.ts";
 import {
   deriveGame,
   type GameModel,
@@ -196,6 +200,11 @@ export class GameController {
   #actions: HandActions;
   readonly #lifecycle: LifecycleActions;
   #play: PlayStatus = { kind: "idle" };
+  /**
+   * The cards that counted in each run's score, kept while this device could
+   * read them: once it changes sides the next run's stream has not got them.
+   */
+  readonly #hands = new Map<string, readonly CardInstance[]>();
   /** Stream positions of direct draws that were here before the screen opened. */
   #revealFrom: number | undefined;
   #revealed = new Set<number>();
@@ -527,6 +536,25 @@ export class GameController {
     this.#recompute();
   }
 
+  #rememberHands(state: PlayState): void {
+    for (const run of state.runs) {
+      // Until the run is scored the hand can still change.
+      if (run.scoring.score !== null) continue;
+      const { known } = splitCards(run.deck.hand);
+      if (known.length > 0) this.#hands.set(run.id, known.map((k) => k.card));
+    }
+  }
+
+  /** Says that the seekers passed through a trapped station (either side). */
+  async triggerTrap(trapId: string): Promise<void> {
+    try {
+      await this.#actions.triggerTrap(trapId);
+    } catch (error) {
+      console.error(error);
+    }
+    this.#recompute();
+  }
+
   /** The plan to play a card from the hand, if it can be played now. */
   playPlan(cardId: string): PlayPlan | undefined {
     const snapshot = this.#snapshot;
@@ -711,7 +739,15 @@ export class GameController {
       ? { ...derived, third: derived.role === "hider" ? "hand" : "questions" }
       : derived;
     const run = model.run;
-    const summaries = summariesOf(state, facts, runCount, summary?.runs, now);
+    this.#rememberHands(state);
+    const summaries = summariesOf(
+      state,
+      facts,
+      runCount,
+      summary?.runs,
+      now,
+      this.#hands,
+    );
     const board = boardOf(facts, summaries);
     this.#refreshWhenRunEnds(sync, state);
     const stationName = run?.station == null
@@ -724,7 +760,9 @@ export class GameController {
       stations.kind === "idle" &&
       ((model.role === "hider" &&
         (run?.phase === "hiding_period" || run?.phase === "seeking")) ||
-        run?.move !== undefined)
+        run?.move !== undefined ||
+        // Both sides name the stations of the Time Traps and the Long Shot.
+        needsStationNames(state))
     ) queueMicrotask(() => this.loadStations());
     const hand = model.role === "hider"
       ? deriveHand(state, { size: facts.settings.size, clock: model.clock })
@@ -857,6 +895,15 @@ export class GameController {
   }
 }
 
+/** A Time Trap or a Long Shot guess is on: its station is named from the map's list. */
+function needsStationNames(state: PlayState): boolean {
+  const run = activeRun(state);
+  return run !== undefined && (run.timeTraps.length > 0 ||
+    run.curses.instances.some((c) =>
+      c.status === "active" && c.special?.kind === "long_shot"
+    ));
+}
+
 function declareState(
   records: readonly OutboxRecord[],
   runId: string | undefined,
@@ -971,6 +1018,9 @@ function stripOf(
   // The live curses: the ones that block first (03 §5.10).
   if (run?.phase === "seeking") {
     items.push(...deriveCurses(state, { size, now }).strip);
+    // Traps are public: both sides count the ones still waiting.
+    const traps = deriveTraps(state, now, () => undefined).strip;
+    if (traps !== undefined) items.push(traps);
   }
   return items;
 }

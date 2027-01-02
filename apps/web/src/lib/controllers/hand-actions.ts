@@ -133,6 +133,16 @@ export class HandActions {
     });
   }
 
+  /** Either side says the seekers passed through a trapped station. */
+  async triggerTrap(trapId: string): Promise<void> {
+    await this.#o.outbox()?.submit({
+      game: this.#o.gameId,
+      type: "TriggerTimeTrap",
+      payload: { trapId },
+      subject: trapId,
+    });
+  }
+
   async discard(cardIds: readonly string[]): Promise<void> {
     await this.#o.outbox()?.submit({
       game: this.#o.gameId,
@@ -144,7 +154,7 @@ export class HandActions {
 
   /**
    * Plays a card. `chosen` is what the play sheet collected: the cards to
-   * discard, or the card to copy. A copy that needs its own discards passes
+   * discard, the card to copy, or the station of a Time Trap. A copy that needs its own discards passes
    * them in `discardIds`. Throws what `playFailure` reads.
    */
   async play(
@@ -177,21 +187,35 @@ export class HandActions {
           ...subject,
         });
         return;
-      case "duplicate":
+      case "timeTrap":
+        await outbox.submit({
+          game,
+          type: "PlaceTimeTrap",
+          payload: { cardId: plan.cardId, stationId: chosen[0] ?? "" },
+          ...subject,
+        });
+        return;
+      case "duplicate": {
+        // A copy of a Time Trap takes its station in the copy's own list.
+        const placing = plan.copies?.[chosen[0] ?? ""]?.effect === "timeTrap";
         await outbox.submit({
           game,
           type: "PlayDuplicate",
           payload: {
             cardId: plan.cardId,
             targetCardId: chosen[0] ?? "",
-            ...(discardIds.length === 0 ? {} : { discardIds: [...discardIds] }),
+            ...(placing
+              ? { stationId: discardIds[0] ?? "" }
+              : discardIds.length === 0
+              ? {}
+              : { discardIds: [...discardIds] }),
           },
           ...subject,
         });
         return;
+      }
       default:
-        // Veto and Randomize are played from the answer sheet (SCR-10) and
-        // Time Trap from its placement (SCR-17).
+        // Veto and Randomize are played from the answer sheet (SCR-10).
         throw new Error(`not played from the hand: ${plan.effect}`);
     }
   }

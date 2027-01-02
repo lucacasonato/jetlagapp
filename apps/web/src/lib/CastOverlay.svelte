@@ -36,6 +36,25 @@
     }
   });
 
+  // The seekers, for the curse that picks one (Passenger Princess).
+  const seekers = $derived(
+    ready === undefined || !flow.open
+      ? []
+      : ready.facts.members.filter((m) =>
+        m.teamId !== null && m.teamId !== ready.model.run?.hiderTeamId
+      ).map((m) => ({ id: m.membershipId, name: m.displayName })),
+  );
+
+  // A kept card that is cast the moment it is kept (Empty Mind) opens its
+  // sheet by itself, once. If the hider closes it, the Hand tab offers it again.
+  let offered = "";
+  $effect(() => {
+    const id = model?.now;
+    if (id === undefined || id === offered || flow.open) return;
+    offered = id;
+    desk.openCast(id, true);
+  });
+
   const questions = $derived<readonly BanOption[]>(
     ready === undefined || !flow.open
       ? []
@@ -54,6 +73,7 @@
     evidence={runtime.castEvidence}
     stations={ready.stations}
     {questions}
+    {seekers}
     onSet={(patch) => desk.set(patch)}
     onChoose={(id) => desk.choose(id)}
     onAssert={(id, on) => desk.assert(id, on)}

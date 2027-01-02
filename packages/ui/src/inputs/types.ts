@@ -7,6 +7,8 @@ export interface ChoiceOption {
   readonly value: string;
   readonly label: TextContent;
   readonly description?: TextContent | undefined;
+  /** At the end of the row, in the secondary colour: a distance, a count. */
+  readonly trailing?: TextContent | undefined;
   readonly icon?: IconName | undefined;
   readonly disabled?: boolean | undefined;
 }
