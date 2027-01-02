@@ -306,8 +306,11 @@ test.describe("pause and resume", () => {
     for (const page of [hider, seeker]) {
       await expect(paused(page)).toHaveCount(0, WAIT);
     }
-    // The pause is in the log with how long it lasted.
+    // The pause is in the log with how long it lasted, behind a closed row.
     await openGameTab(pauser);
+    await pauser.getByTestId("pause-history").getByRole("button", {
+      name: /pauses \(1\)/i,
+    }).click();
     await expect(pauser.getByTestId("pause-log").getByRole("listitem"))
       .toHaveCount(1);
     await expect(pauser.getByTestId("pause-control")).toHaveAttribute(

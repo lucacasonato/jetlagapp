@@ -85,7 +85,7 @@
   "game.player.location.on": "Sharing location",
   "game.player.location.off": "Not sharing location",
   "game.player.location.unavailable": "Location unavailable",
-  "game.players.title": "Players",
+  "game.players.title": "Teams",
   "game.players.anchor": "Location anchor",
   "game.players.seen": "Location from {$age :jl:duration style=narrow smallestUnit=second} ago",
   "game.players.noLocation": "No location yet",

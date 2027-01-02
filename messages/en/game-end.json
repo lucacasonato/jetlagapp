@@ -46,7 +46,6 @@
   "game.nextRun.order.entry": "Run {$index :integer}, {$team}",
   "game.nextRun.order.pending": "Not played",
   "game.nextRun.over": "The game is over. The final standings are under Game.",
-  "game.gamePanel.standings": "Standings",
   "game.gamePanel.simulateHeading": "Testing",
   "game.gamePanel.simulate": "Simulate location",
   "game.gamePanel.simulateHint": "Pick where you are on the map. For testing.",

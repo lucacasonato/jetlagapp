@@ -140,10 +140,10 @@ test.describe("the end of a run", () => {
       await expect(page.getByRole("dialog")).toContainText(winner, WAIT);
     }
     await hider.getByRole("dialog").getByRole("button").first().click();
-    await expect(hider.getByTestId("standings")).toBeVisible(WAIT);
+    await expect(hider.getByTestId("players")).toBeVisible(WAIT);
     // The winner screen and the scoreboard read the same standings.
     await expect(
-      hider.getByTestId("standings").locator('[data-rank="1"]'),
+      hider.getByTestId("players").locator('[data-rank="1"]'),
     ).toContainText(winner, WAIT);
     await expect(hider.getByTestId("run-list").getByRole("button")).toHaveCount(
       2,
@@ -153,7 +153,7 @@ test.describe("the end of a run", () => {
     await hider.getByTestId("exit-game").getByRole("button").click();
     await expect(hider).toHaveURL(`${env.webUrl}/`);
     await seeker.getByRole("dialog").getByRole("button").first().click();
-    await expect(seeker.getByTestId("standings")).toBeVisible(WAIT);
+    await expect(seeker.getByTestId("players")).toBeVisible(WAIT);
   });
 
   test("a claim that nobody answers stands after two minutes", async ({ browser }) => {

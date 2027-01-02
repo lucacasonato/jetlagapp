@@ -217,7 +217,7 @@ test.describe("TeamRoster", () => {
   test("a hider sees both teams, the anchor and the seekers' locations, and takes the anchor", async ({ page }) => {
     await open(page, "game-teamroster--hider-view");
     const roster = page.getByTestId("players");
-    await expect(roster.getByRole("heading", { name: "Players" }))
+    await expect(roster.getByRole("heading", { name: "Teams" }))
       .toBeVisible();
     const lists = roster.getByRole("list");
     await expect(lists).toHaveCount(2);
@@ -254,6 +254,32 @@ test.describe("TeamRoster", () => {
     await expect(hiders.locator("[data-location]")).toHaveCount(0);
     await expect(hiders.getByTestId("anchor")).toHaveCount(0);
     await expect(page.getByTestId("take-anchor")).toHaveCount(0);
+  });
+
+  test("each team is listed once, ranked only once a run is scored", async ({ page }) => {
+    await open(page, "game-teamroster--hider-view");
+    const roster = page.getByTestId("players");
+    await expect(roster.locator("[data-team]")).toHaveCount(2);
+    await expect(roster.locator("[data-rank]")).toHaveCount(0);
+    await expect(roster.locator("[data-team]").first()).toContainText(
+      "No run scored yet",
+    );
+
+    await open(page, "game-teamroster--ranked");
+    const teams = page.getByTestId("players").locator("[data-team]");
+    await expect(teams).toHaveCount(4);
+    // The longest best run first; the teams with no run share the last rank.
+    await expect(teams.nth(0)).toHaveAttribute("data-rank", "1");
+    await expect(teams.nth(0)).toContainText("3:50");
+    await expect(teams.nth(1)).toHaveAttribute("data-rank", "2");
+    await expect(teams.nth(1)).toContainText("2:10");
+    await expect(teams.nth(2)).toContainText("No run scored yet");
+    await expect(page.getByText("Winner")).toHaveCount(0);
+
+    await open(page, "game-teamroster--game-ended");
+    await expect(
+      page.getByTestId("players").locator("[data-winner]"),
+    ).toContainText("Winner");
   });
 });
 
