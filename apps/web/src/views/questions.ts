@@ -1,7 +1,12 @@
 // The props the Questions tab views take (V2-17). The questions controller
 // builds these from the game's snapshot; the views know nothing of where they
 // come from.
-import type { BasemapSource, MapScene, QuestionOverlay } from "@jetlag/map";
+import type {
+  BasemapSource,
+  MapScene,
+  MultiPoly,
+  QuestionOverlay,
+} from "@jetlag/map";
 import type { Length, QuestionCategory } from "@jetlag/rules";
 import type {
   CardCost,
@@ -72,6 +77,16 @@ export interface PreviewView {
   readonly overlay: QuestionOverlay;
   /** What the picture shows, in words: its text alternative. */
   readonly description: TextContent;
+  /** What the answer rules out, hatched. Empty until it is answered. */
+  readonly excluded: MultiPoly;
+  /**
+   * Before asking: one picture per answer, each hatching what that answer
+   * would rule out. Empty for one picture.
+   */
+  readonly outcomes: readonly {
+    readonly label: TextContent;
+    readonly excluded: MultiPoly;
+  }[];
 }
 
 /** The question being written: a sheet over the tab. */

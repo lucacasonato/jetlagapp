@@ -245,6 +245,45 @@ describe("createNativePushModule", () => {
     expect(removed).toEqual(["tap"]);
   });
 
+  it("reads the permission from the plugin on every call, so a change in the system settings shows", async () => {
+    const { port } = fakePort();
+    const answers = ["notDetermined", "denied", "granted"] as const;
+    let calls = 0;
+    port.permissionStatus = () =>
+      Promise.resolve({
+        authorization: answers[calls++]!,
+        timeSensitive: false,
+      });
+    const bridge = await createNativeBridge({
+      plugin: { hello: () => Promise.resolve(hello) },
+      modules: [createNativePushModule({ port })],
+    });
+    expect((await bridge.push.permissionStatus()).authorization).toBe(
+      "notDetermined",
+    );
+    expect((await bridge.push.permissionStatus()).authorization).toBe("denied");
+    expect((await bridge.push.permissionStatus()).authorization).toBe(
+      "granted",
+    );
+    expect(calls).toBe(3);
+  });
+
+  it("turns a refusal into a permissionDenied error", async () => {
+    const { port } = fakePort();
+    port.register = () =>
+      Promise.reject({
+        code: "permissionDenied",
+        message: "notification permission not granted",
+      });
+    const bridge = await createNativeBridge({
+      plugin: { hello: () => Promise.resolve(hello) },
+      modules: [createNativePushModule({ port })],
+    });
+    await expect(bridge.push.register()).rejects.toMatchObject({
+      code: "permissionDenied",
+    });
+  });
+
   it("rejects a registration the shell got wrong", async () => {
     const { port } = fakePort();
     port.register = () => Promise.resolve({ provider: "apns" });

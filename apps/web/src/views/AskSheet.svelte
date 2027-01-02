@@ -108,6 +108,8 @@
                   basemap={view.preview.basemap}
                   overlay={view.preview.overlay}
                   description={view.preview.description}
+                  excluded={view.preview.excluded}
+                  outcomes={view.preview.outcomes}
                   variant="mini"
                 />
               </div>

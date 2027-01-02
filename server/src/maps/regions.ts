@@ -11,6 +11,9 @@
 /** Geofabrik's download server. `GEOFABRIK_URL` points elsewhere (tests). */
 export const GEOFABRIK_URL = "https://download.geofabrik.de";
 
+/** How long a held index is kept after a failed read of a new one. */
+const RETRY_AFTER = Temporal.Duration.from({ minutes: 5 });
+
 /** Names the app, as Geofabrik asks of automated clients. */
 const USER_AGENT =
   "JetLagHideAndSeek-MapEditor/1.0 (server-side region lookup)";
@@ -226,27 +229,46 @@ export class RegionFinder {
       Temporal.Instant.compare(this.#now(), known.readAt.add(this.#keepFor)) <
         0
     ) return known.extracts;
-    this.#reading ??= (async () => {
-      try {
-        const response = await this.#fetch(`${this.#url}/index-v1.json`, {
-          headers: { "user-agent": USER_AGENT },
-        });
-        if (!response.ok) {
-          await response.body?.cancel();
-          throw new Error(`geofabrik index: ${response.status}`);
-        }
-        const extracts = extractsOf(await response.json());
-        this.#index = {
-          readAt: this.#now(),
-          extracts,
-          byId: new Map(extracts.map((x) => [x.id, x])),
-        };
-        return extracts;
-      } finally {
+    if (this.#reading === undefined) {
+      // Cleared only once it has settled, and after it is stored here: a read
+      // that fails at once (a `fetch` that throws) must not stay in `#reading`
+      // and fail every later call.
+      const reading = this.#read().finally(() => {
         this.#reading = undefined;
-      }
-    })();
+      });
+      this.#reading = reading;
+    }
     return await this.#reading;
+  }
+
+  /**
+   * Reads the index. When Geofabrik cannot be reached and an older index is
+   * held, the older one is used and the next read is tried after
+   * `RETRY_AFTER`, so an outage does not stop builds or hit Geofabrik on every
+   * call.
+   */
+  async #read(): Promise<Extract[]> {
+    try {
+      const response = await this.#fetch(`${this.#url}/index-v1.json`, {
+        headers: { "user-agent": USER_AGENT },
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`geofabrik index: ${response.status}`);
+      }
+      const extracts = extractsOf(await response.json());
+      this.#index = {
+        readAt: this.#now(),
+        extracts,
+        byId: new Map(extracts.map((x) => [x.id, x])),
+      };
+      return extracts;
+    } catch (error) {
+      const old = this.#index;
+      if (old === undefined) throw error;
+      old.readAt = this.#now().add(RETRY_AFTER).subtract(this.#keepFor);
+      return old.extracts;
+    }
   }
 
   /** The extract's size from Geofabrik, by a HEAD of it; kept. */

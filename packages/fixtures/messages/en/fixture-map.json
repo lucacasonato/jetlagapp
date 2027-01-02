@@ -27,6 +27,6 @@
   "fixture.map.question.divisionMatch": "Matching: the seekers' own neighbourhood. The hider is in it too.",
   "fixture.map.question.askPreview": "Yes keeps the area within {$radius :jl:distance} of you. No keeps everything further away.",
   "fixture.map.question.askedFrom": "The seekers asked from the star at {$time :jl:datetime timeStyle=short}.",
-  "fixture.map.question.kept": "The answer keeps the shaded area. The rest of the map is ruled out.",
+  "fixture.map.question.kept": "The hatched area is ruled out. The hider is somewhere in the clear area.",
   "fixture.map.annotation.open": "Open the editor again"
 }

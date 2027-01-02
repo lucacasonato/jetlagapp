@@ -13,6 +13,7 @@ export const ROOM_PROBLEMS = [
   "auth.sends_paused",
   "rate_limit.exceeded",
   "room.already_started",
+  "room.deleted",
   "room.expansion_locked",
   "room.full",
   "room.map_unavailable",

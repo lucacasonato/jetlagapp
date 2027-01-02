@@ -9,6 +9,7 @@ import {
   type LegendSection,
   legendSections,
   type MapLayerId,
+  shownExclusion,
   stalenessTier,
 } from "@jetlag/map";
 import type { GameMapReady } from "../../views/game-map.ts";
@@ -89,7 +90,7 @@ export function legendOf(
       geometry: q.geometry,
       mode: q.mode,
     })),
-    eliminated: (map.elimination?.eliminated.length ?? 0) > 0,
+    eliminated: shownExclusion(map.exclusion, visible).length > 0,
     candidates: (map.elimination?.candidates.length ?? 0) > 0,
   });
 }

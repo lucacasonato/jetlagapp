@@ -15,6 +15,12 @@
   then a placeholder that reserves the room the native bar covers, at every
   size (see `TabBar`).
 
+  In the iOS look the bottom bar floats (the native bar, or the capsule of
+  `TabBar`). The content area then runs on under it, to the bottom edge, and
+  `--wp-bar-overlap` says how much of it the bar (and the strip above it)
+  covers. A `StackScreen` keeps its content above the bar, unless it asks to
+  run on under it (`underBar`, a map).
+
   Landmarks: the navigation is a `nav`, the content a `main`. Game status
   lives in the content area, never in bars: `activeStripSlot` sits above the
   content and `returnToGameSlot` above the bottom bar. Both are hidden when
@@ -86,6 +92,15 @@
     return fullScreen.onActiveChange((active) => (covered = active));
   });
 
+  // A modal layer (a sheet, a dialog) covers the bottom bar only.
+  // svelte-ignore state_referenced_locally
+  let barCovered = $state(fullScreen?.bottomBarHidden ?? false);
+  $effect(() => {
+    if (fullScreen === undefined) return;
+    barCovered = fullScreen.bottomBarHidden;
+    return fullScreen.onBottomBarChange((hidden) => (barCovered = hidden));
+  });
+
   let root = $state<HTMLElement>();
   let measured = $state<WindowClass>("compact");
 
@@ -107,6 +122,10 @@
   const sideNav = $derived(!native && size !== "compact");
   const rail = $derived(size === "medium" || theme.look === "android");
   const bottomBar = $derived(native || size === "compact");
+  /** The bottom bar floats over the content (iOS). */
+  const floating = $derived(bottomBar && (native || theme.look === "ios"));
+  let bottomHeight = $state(0);
+  const overlap = $derived(floating ? `${bottomHeight}px` : undefined);
   /** The strip is folded away for the keyboard (a short window). */
   let stripFolded = $state(false);
 </script>
@@ -119,7 +138,10 @@
   data-variant={variant}
   data-chrome={chrome}
   data-bottom-bar={bottomBar || undefined}
+  data-floating-bar={floating || undefined}
+  style:--wp-bar-overlap={overlap}
   data-covered={covered || undefined}
+  data-bar-covered={barCovered || undefined}
   data-strip-folded={stripFolded || undefined}
 >
   {#if sideNav}
@@ -150,17 +172,19 @@
       {/if}
     </div>
 
-    {#if returnToGameSlot !== undefined}
-      <div class="return">{@render returnToGameSlot()}</div>
-    {/if}
-
-    {#if bottomBar}
-      {#if theme.look === "android" && !native}
-        <NavigationBar items={nav} {value} label={navLabel} {onChange} {onReselect} />
-      {:else}
-        <TabBar items={nav} {value} {chrome} label={navLabel} {onChange} {onReselect} />
+    <div class="bottom" bind:clientHeight={bottomHeight}>
+      {#if returnToGameSlot !== undefined}
+        <div class="return">{@render returnToGameSlot()}</div>
       {/if}
-    {/if}
+
+      {#if bottomBar}
+        {#if theme.look === "android" && !native}
+          <NavigationBar items={nav} {value} label={navLabel} {onChange} {onReselect} />
+        {:else}
+          <TabBar items={nav} {value} {chrome} label={navLabel} {onChange} {onReselect} />
+        {/if}
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -178,7 +202,8 @@
 
   /* Hidden, not removed: out of the picture and the accessibility tree. */
   .shell[data-covered] :global(nav.side),
-  .shell[data-covered] :global(nav.bar) {
+  .shell[data-covered] :global(nav.bar),
+  .shell[data-bar-covered] :global(nav.bar) {
     visibility: hidden;
   }
 
@@ -218,6 +243,28 @@
   .strip,
   .return {
     flex: none;
+  }
+
+  .bottom {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+  }
+
+  /* A floating bar: the content runs on under it, and it is drawn over the
+     content. */
+  .shell[data-floating-bar] .main {
+    margin-block-end: calc(-1 * var(--wp-bar-overlap, 0px));
+  }
+
+  .shell[data-floating-bar] .bottom {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .shell[data-floating-bar] .bottom > :global(*) {
+    pointer-events: auto;
   }
 
   /* The strip is the top of the screen: it takes the top inset (its first

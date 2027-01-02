@@ -12,6 +12,7 @@
 <script lang="ts">
   import {
     Avatar,
+    Banner,
     Button,
     Card,
     Disclosure,
@@ -24,6 +25,7 @@
     ListSection,
     RunClock,
     Text,
+    type TextContent,
     useLook,
   } from "@jetlag/ui";
   import type { HomeRow, HomeView, LiveCard, LiveFacts } from "./games-home.ts";
@@ -52,9 +54,22 @@
     onJoin: () => void;
     onUnlock: () => void;
     onRetry: () => void;
+    /** A note left by another screen, such as a room that was deleted. */
+    notice?: TextContent | undefined;
+    onDismissNotice?: (() => void) | undefined;
   }
 
-  const { view, facts, onOpen, onCreate, onJoin, onUnlock, onRetry }: Props = $props();
+  const {
+    view,
+    facts,
+    onOpen,
+    onCreate,
+    onJoin,
+    onUnlock,
+    onRetry,
+    notice,
+    onDismissNotice,
+  }: Props = $props();
 
   const look = useLook();
   const empty = $derived(
@@ -194,6 +209,11 @@
 
 <div class="home" data-testid="games-home" data-look={look.value} data-empty={empty || undefined}>
   <div class="page">
+    {#if notice !== undefined}
+      <div data-testid="games-notice">
+        <Banner tone="info" title={notice} dismissible onDismiss={onDismissNotice} />
+      </div>
+    {/if}
     {#if view.failed === true}
       <div class="head" data-testid="games-actions">
         <span class="head-title"><Heading msg={{ key: "games.home.title" }} level={2} /></span>

@@ -9,7 +9,7 @@ import { MONACO } from "../src/accounts.ts";
 import { SimClockClient } from "../src/clock.ts";
 import { e2eEnv } from "../src/env.ts";
 import { fixAt } from "../src/accounts.ts";
-import type { Table } from "../src/game-setup.ts";
+import { shellIsUp, type Table } from "../src/game-setup.ts";
 import { carPhoto } from "../src/photo.ts";
 import {
   choose,
@@ -183,6 +183,6 @@ export async function passTime(
   }
   for (const page of pages) {
     await page.reload();
-    await expect(page.getByRole("navigation")).toBeVisible({ timeout: 20_000 });
+    await shellIsUp(page);
   }
 }

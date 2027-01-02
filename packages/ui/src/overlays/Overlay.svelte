@@ -80,6 +80,14 @@
     return fullScreen.onDismissTransients(() => onEscape?.());
   });
 
+  // A modal layer covers the bottom bar (the tab bar, the navigation bar), on
+  // every platform, so no sheet or dialog shows under it or hands out presses
+  // to it. The native tab bar hides through the same count.
+  $effect(() => {
+    if (fullScreen === undefined || !open || !modal) return;
+    return fullScreen.registerModal();
+  });
+
   /** The longest an exit may take before the layer is removed anyway. */
   const EXIT_LIMIT_MS = 1000;
 

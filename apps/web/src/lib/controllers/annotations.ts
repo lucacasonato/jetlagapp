@@ -146,6 +146,12 @@ export class AnnotationController {
   #started = false;
   #stopped = false;
   #runId: string | undefined;
+  /**
+   * How far the server's list has been read: set by a list, never by a frame
+   * or a receipt. A frame says what changed, not that nothing before it was
+   * missed (the socket was not yet subscribed for the one before it), so the
+   * next list must still ask from here.
+   */
   #head = 0;
   /** Bumped by anything that changes what the snapshot says. */
   #version = 0;
@@ -479,7 +485,6 @@ export class AnnotationController {
     let changed = false;
     for (const item of items) {
       if (item.runId !== this.#runId) continue;
-      this.#head = Math.max(this.#head, item.rev);
       const held = this.#stored.get(item.id)?.rev ?? this.#dead.get(item.id);
       if (held !== undefined && held >= item.rev) continue;
       if (item.shape === null) {

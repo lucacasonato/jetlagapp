@@ -25,6 +25,8 @@
     type TextContent,
   } from "@jetlag/ui";
   import BeforeYouStart from "./BeforeYouStart.svelte";
+  import ConfirmSheet from "./ConfirmSheet.svelte";
+  import DangerRow from "./DangerRow.svelte";
   import InviteSheet from "./InviteSheet.svelte";
   import type { Destination, InviteView, LobbyData } from "./lobby.ts";
   import OfflinePackCard from "./OfflinePackCard.svelte";
@@ -48,8 +50,14 @@
     onShare?: ((url: string) => void) | undefined;
     onResetInvite: () => void;
     onRetryInvite: () => void;
+    /** What the system says about notifications, while they are not on. */
+    notifications?: "notAsked" | "denied" | undefined;
+    /** The notifications row: the primer, or the system settings once it said no. */
+    onNotifications?: (() => void) | undefined;
     onOpenSettings: () => void;
     onOpenRules: (href: string) => void;
+    /** A player who is not the host leaves, after a hold or a swipe. */
+    onLeaveRoom: () => void;
     onDismissError: () => void;
   }
 
@@ -69,8 +77,11 @@
     onShare,
     onResetInvite,
     onRetryInvite,
+    notifications,
+    onNotifications,
     onOpenSettings,
     onOpenRules,
+    onLeaveRoom,
     onDismissError,
   }: Props = $props();
 
@@ -78,6 +89,7 @@
 
   let inviteOpen = $state(false);
   let confirmOpen = $state(false);
+  let leaveOpen = $state(false);
   /** The team the host is asked about, while the dialog is up. */
   let removing = $state<{ id: string; name: string; players: number } | undefined>();
   let removeOpen = $state(false);
@@ -124,6 +136,26 @@
           dismissible
           onDismiss={onDismissError}
         />
+      </div>
+    {/if}
+
+    {#if notifications !== undefined && onNotifications !== undefined}
+      <div class="wide first" data-testid="lobby-notifications" data-state={notifications}>
+        {#if notifications === "denied"}
+          <Banner
+            tone="warning"
+            title={{ key: "profile.notifications.permission.deniedTitle" }}
+            body={{ key: "profile.notifications.permission.deniedBody" }}
+            actions={[{ label: { key: "profile.notifications.permission.fix" }, onPress: onNotifications }]}
+          />
+        {:else}
+          <Banner
+            tone="info"
+            title={{ key: "profile.notifications.permission.offTitle" }}
+            body={{ key: "profile.notifications.permission.offBody" }}
+            actions={[{ label: { key: "profile.notifications.permission.turnOn" }, onPress: onNotifications }]}
+          />
+        {/if}
       </div>
     {/if}
 
@@ -231,7 +263,7 @@
             <Disclosure title={{ key: "lobby.room.label" }} level={2}>
               <Stack gap="200">
                 <RoomSettingsSummary room={data.settings} />
-                <div>
+                <div data-testid="open-settings">
                   <Button
                     label={{ key: "lobby.room.openSettings" }}
                     variant="secondary"
@@ -258,6 +290,11 @@
 
       <div class="pack"><OfflinePackCard pack={data.pack} /></div>
       <div class="before"><BeforeYouStart lines={data.before} onOpen={onOpenRules} /></div>
+      {#if !data.isHost}
+        <div class="leave" data-testid="leave-room">
+          <DangerRow label={{ key: "lobby.leave.label" }} name="leave-room-row" onPress={() => (leaveOpen = true)} />
+        </div>
+      {/if}
     </aside>
   </div>
 
@@ -319,6 +356,15 @@
     { label: { key: "common.action.cancel" }, cancel: true },
     { label: { key: "lobby.start.button" }, onPress: onStart },
   ]}
+/>
+
+<ConfirmSheet
+  bind:open={leaveOpen}
+  title={{ key: "lobby.leave.title" }}
+  label={{ key: "lobby.leave.label" }}
+  consequence={{ key: "lobby.leave.consequence" }}
+  disabled={busy.has("leave")}
+  onConfirm={onLeaveRoom}
 />
 
 {#if removing !== undefined}
@@ -402,6 +448,11 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--wp-space-300);
+  }
+
+  /* The last thing of the page, above the pinned foot. */
+  .leave {
+    order: 7;
   }
 
   .actions {

@@ -9,7 +9,14 @@ import { getContext, setContext } from "svelte";
 // An overlay registers while it is open. The count is what counts, not a flag:
 // one overlay can open while another is closing, or over another, and the bar
 // returns only when the last one has gone. Sheets and dialogs are not
-// registered: they leave the bar where it is.
+// registered here: they are modal layers (below).
+//
+// A modal layer (a sheet, a dialog, the reaction focus layer) covers the
+// bottom bar but not the side navigation: on a phone an iOS sheet, an Android
+// modal bottom sheet and a web dialog all sit over the tab bar, so the bar
+// hides while one is open (`bottomBarHidden`). On a wide window the sidebar or
+// the rail stays, under the scrim, as it does under any dialog. `Overlay`
+// registers every modal layer, so no sheet or dialog does it by itself.
 //
 // A blocking takeover (a pause, a rest, the start of a day, the end of a game)
 // also asks everything transient to go: menus, popovers, dismissible sheets
@@ -23,7 +30,9 @@ type Listener = () => void;
 
 export class FullScreenOverlays {
   #open = 0;
+  #modal = 0;
   readonly #listeners = new Set<Listener>();
+  readonly #barListeners = new Set<Listener>();
   readonly #dismissers = new Set<Listener>();
 
   /** How many full-screen overlays are open. */
@@ -48,6 +57,32 @@ export class FullScreenOverlays {
       released = true;
       this.#set(this.#open - 1);
     };
+  }
+
+  /** True while the bottom bar (the tab bar, the navigation bar) must not show. */
+  get bottomBarHidden(): boolean {
+    return this.#open > 0 || this.#modal > 0;
+  }
+
+  /**
+   * Counts one modal layer as open. It hides the bottom bar only. Returns the
+   * function that takes it back, which counts once however often it is called.
+   */
+  registerModal(): () => void {
+    let released = false;
+    this.#setModal(this.#modal + 1);
+    return () => {
+      if (released) return;
+      released = true;
+      this.#setModal(this.#modal - 1);
+    };
+  }
+
+  /** Calls `listener` whenever `bottomBarHidden` turns on or off. Returns the unsubscribe. */
+  onBottomBarChange(listener: (hidden: boolean) => void): () => void {
+    const wrapped: Listener = () => listener(this.bottomBarHidden);
+    this.#barListeners.add(wrapped);
+    return () => this.#barListeners.delete(wrapped);
   }
 
   /** Calls `listener` whenever `active` turns on or off. Returns the unsubscribe. */
@@ -82,9 +117,23 @@ export class FullScreenOverlays {
 
   #set(next: number): void {
     const was = this.#open > 0;
+    const barWas = this.bottomBarHidden;
     this.#open = next;
-    if (was === next > 0) return;
-    for (const listener of [...this.#listeners]) listener();
+    if (was !== next > 0) {
+      for (const listener of [...this.#listeners]) listener();
+    }
+    this.#barChanged(barWas);
+  }
+
+  #setModal(next: number): void {
+    const barWas = this.bottomBarHidden;
+    this.#modal = next;
+    this.#barChanged(barWas);
+  }
+
+  #barChanged(was: boolean): void {
+    if (was === this.bottomBarHidden) return;
+    for (const listener of [...this.#barListeners]) listener();
   }
 }
 

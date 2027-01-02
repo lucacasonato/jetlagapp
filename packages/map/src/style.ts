@@ -233,7 +233,6 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
     [SOURCES.halos]: geojson(),
     [SOURCES.eliminated]: geojson(),
     [SOURCES.candidates]: geojson(),
-    [SOURCES.qAreas]: geojson(),
     [SOURCES.qLines]: geojson(),
     [SOURCES.qPoints]: geojson(),
     [SOURCES.qLabels]: geojson(),
