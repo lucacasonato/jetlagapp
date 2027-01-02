@@ -488,6 +488,20 @@ export const mapRoutes = {
     cacheControl: "private, max-age=3600",
     errors: problemErrors("server.unavailable"),
   }),
+  placeZone: route({
+    method: "GET",
+    path: "/v1/map-places/zone",
+    summary: "The IANA time zone at a point, for a new map's default",
+    tags,
+    policy: authorPolicy,
+    input: z.object({
+      lon: z.coerce.number().min(-180).max(180),
+      lat: z.coerce.number().min(-90).max(90),
+    }).strict(),
+    output: z.object({ zone: z.string().nullable() }).strict(),
+    cacheControl: "private, max-age=86400",
+    errors: problemErrors("server.unavailable"),
+  }),
   draft: {
     get: route({
       method: "GET",

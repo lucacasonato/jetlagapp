@@ -103,6 +103,12 @@ export function startFixturePlaces(): FixturePlaces {
           headers: { "content-length": String(size) },
         });
       }
+      // The reverse lookup of a border's centre, for its time zone.
+      if (url.pathname === "/reverse") {
+        return Response.json({
+          address: { country: "Monaco", country_code: "mc" },
+        });
+      }
       if (url.pathname !== "/search") {
         return new Response("not found", { status: 404 });
       }

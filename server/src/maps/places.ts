@@ -12,6 +12,8 @@
 // ours), small enough for the draft: a border shape keeps at most 5,000
 // corners (`@jetlag/maps-protocol`).
 
+import { ZONES } from "./zones-data.ts";
+
 /** Nominatim's public instance. `PLACE_SEARCH_URL` points elsewhere. */
 export const NOMINATIM_URL = "https://nominatim.openstreetmap.org";
 
@@ -261,6 +263,30 @@ const cacheKey = (query: string, lang: string) =>
     query.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim()
   }`;
 
+/**
+ * The zone of a country at a point: its only zone, or the one whose
+ * principal place (tzdb's `zone.tab`) is nearest.
+ */
+export function zoneIn(
+  countryCode: string,
+  lon: number,
+  lat: number,
+): string | null {
+  const code = countryCode.toUpperCase();
+  let best: string | null = null;
+  let bestDistance = Infinity;
+  const k = Math.cos((lat * Math.PI) / 180);
+  for (const [country, zone, zLat, zLon] of ZONES) {
+    if (country !== code) continue;
+    const d = Math.hypot((zLon - lon) * k, zLat - lat);
+    if (d < bestDistance) {
+      best = zone;
+      bestDistance = d;
+    }
+  }
+  return best;
+}
+
 export class PlaceSearch {
   readonly #url: string;
   readonly #fetch: typeof fetch;
@@ -333,22 +359,91 @@ export class PlaceSearch {
   }
 
   /** Waits for its turn: one request a second, for the whole server. */
-  async #ask(query: string, lang: string): Promise<Place[]> {
+  #takeTurn(): Promise<() => void> {
+    if (this.#waiting >= this.#maxWaiting) {
+      return Promise.reject(
+        new PlaceSearchUnavailable("too many searches waiting"),
+      );
+    }
     this.#waiting++;
     const previous = this.#turn;
     const mine = Promise.withResolvers<void>();
     this.#turn = mine.promise;
-    try {
-      await previous;
-      if (this.#lastAsked !== undefined) {
-        const wait = this.#now().until(this.#lastAsked.add(this.#spacing));
-        if (wait.sign > 0) await this.#sleep(wait);
+    return (async () => {
+      try {
+        await previous;
+        if (this.#lastAsked !== undefined) {
+          const wait = this.#now().until(this.#lastAsked.add(this.#spacing));
+          if (wait.sign > 0) await this.#sleep(wait);
+        }
+        this.#lastAsked = this.#now();
+      } catch (error) {
+        mine.resolve();
+        throw error;
+      } finally {
+        this.#waiting--;
       }
-      this.#lastAsked = this.#now();
-    } finally {
-      this.#waiting--;
-      mine.resolve();
+      // The next waits until this request has gone out.
+      return () => mine.resolve();
+    })();
+  }
+
+  readonly #zones = new Map<string, string | null>();
+
+  /**
+   * The time zone at a point (a border's centre): Nominatim's reverse lookup
+   * names the country, and tzdb's table its zone; a country with several
+   * takes the one whose principal place is nearest. `null` at sea or when
+   * the country is not known. Asked once a point (to 0.1°), in the same
+   * one-a-second turn as the searches.
+   */
+  async zoneAt(lon: number, lat: number): Promise<string | null> {
+    const key = `${lon.toFixed(1)},${lat.toFixed(1)}`;
+    const known = this.#zones.get(key);
+    if (known !== undefined) return known;
+    const release = await this.#takeTurn();
+    const url = new URL(`${this.#url}/reverse`);
+    url.search = new URLSearchParams({
+      lat: String(lat),
+      lon: String(lon),
+      format: "jsonv2",
+      zoom: "3",
+      addressdetails: "1",
+    }).toString();
+    let response: Response;
+    try {
+      const sent = this.#fetch(url, {
+        headers: {
+          "user-agent": PLACE_SEARCH_USER_AGENT,
+          accept: "application/json",
+        },
+      });
+      release();
+      response = await sent;
+    } catch (error) {
+      throw new PlaceSearchUnavailable(
+        `reverse lookup failed: ${
+          error instanceof Error ? error.name : "error"
+        }`,
+      );
     }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new PlaceSearchUnavailable(
+        `reverse lookup answered ${response.status}`,
+      );
+    }
+    const body = await response.json().catch(() => null) as
+      | { address?: { country_code?: unknown } }
+      | null;
+    const code = body?.address?.country_code;
+    const zone = typeof code === "string" ? zoneIn(code, lon, lat) : null;
+    this.#zones.set(key, zone);
+    return zone;
+  }
+
+  async #ask(query: string, lang: string): Promise<Place[]> {
+    const release = await this.#takeTurn();
     const url = new URL(`${this.#url}/search`);
     url.search = new URLSearchParams({
       q: query,
@@ -362,12 +457,14 @@ export class PlaceSearch {
     }).toString();
     let response: Response;
     try {
-      response = await this.#fetch(url, {
+      const sent = this.#fetch(url, {
         headers: {
           "user-agent": PLACE_SEARCH_USER_AGENT,
           accept: "application/json",
         },
       });
+      release();
+      response = await sent;
     } catch (error) {
       throw new PlaceSearchUnavailable(
         `place search failed: ${error instanceof Error ? error.name : "error"}`,

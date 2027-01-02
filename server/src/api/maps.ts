@@ -277,6 +277,18 @@ export const mapsRouter = {
         nextCursor: page.nextCursor,
       };
     }),
+    placeZone: os.maps.placeZone.handler(async ({ context, input }) => {
+      const places = mapsOf(context).places;
+      if (places === undefined) throw problem("server.unavailable");
+      try {
+        return { zone: await places.zoneAt(input.lon, input.lat) };
+      } catch (error) {
+        if (error instanceof PlaceSearchUnavailable) {
+          throw problem("server.unavailable");
+        }
+        throw error;
+      }
+    }),
     places: os.maps.places.handler(async ({ context, input }) => {
       const places = mapsOf(context).places;
       if (places === undefined) throw problem("server.unavailable");

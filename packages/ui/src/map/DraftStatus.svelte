@@ -274,7 +274,8 @@
     align-items: stretch;
     margin-inline: calc(-1 * var(--wp-space-400));
     padding: var(--wp-space-300) var(--wp-space-400);
-    padding-block-end: calc(var(--wp-space-300) + var(--wp-inset-bottom, env(safe-area-inset-bottom, 0px)));
+    /* The sheet pads for the home indicator below this: not again here. */
+    padding-block-end: var(--wp-space-300);
     background: var(--wp-sys-surface-raised);
     border-block-start: 1px solid var(--wp-sys-border-subtle);
   }
