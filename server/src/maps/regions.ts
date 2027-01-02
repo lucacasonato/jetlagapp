@@ -11,12 +11,26 @@
 /** Geofabrik's download server. `GEOFABRIK_URL` points elsewhere (tests). */
 export const GEOFABRIK_URL = "https://download.geofabrik.de";
 
-/** How long a held index is kept after a failed read of a new one. */
-const RETRY_AFTER = Temporal.Duration.from({ minutes: 5 });
+/** How long to leave Geofabrik alone after a failed or refused request. */
+const RETRY_AFTER = Temporal.Duration.from({ minutes: 10 });
 
-/** Names the app, as Geofabrik asks of automated clients. */
-const USER_AGENT =
-  "JetLagHideAndSeek-MapEditor/1.0 (server-side region lookup)";
+/**
+ * Names the app and says where to reach its makers, as Geofabrik's usage
+ * policy asks of automated clients. Sent on every request to Geofabrik.
+ */
+export const USER_AGENT =
+  "JetLagHideAndSeek-MapEditor/1.0 (+https://github.com/lucacasonato/jetlagapp; server-side region lookup)";
+
+/** A request Geofabrik did not answer, or answered with a refusal. */
+export interface GeofabrikRefusal {
+  host: string;
+  status?: number | undefined;
+  errorName?: string | undefined;
+  errorMessage?: string | undefined;
+}
+
+/** Statuses that mean "go away" rather than "not found". */
+const REFUSING = new Set([403, 429, 451, 503]);
 
 type Pair = [number, number];
 type Polygon = Pair[][];
@@ -47,8 +61,12 @@ export interface RegionFinderOptions {
   url?: string;
   fetchFn?: typeof fetch;
   now?: () => Temporal.Instant;
-  /** How long the index is kept. Default a day. */
+  /** How long the index and extract sizes are kept. Default a day. */
   keepFor?: Temporal.Duration;
+  /** How long to wait after a failed request. Default 10 minutes. */
+  retryAfter?: Temporal.Duration;
+  /** Told once per refused or failed request (log `map.geofabrik.refused`). */
+  onRefused?: (refusal: GeofabrikRefusal) => void;
 }
 
 function bboxOf(
@@ -199,36 +217,73 @@ export function borderRings(doc: unknown): Pair[][] {
   return [];
 }
 
-/** Finds a border's region in Geofabrik's index, read once a day. */
+/**
+ * Finds a border's region in Geofabrik's index. Polite to Geofabrik: the
+ * index is read at most once a day (and revalidated with its ETag), one read
+ * at a time, and after a failure nothing is asked again for `retryAfter`;
+ * each extract's size is asked for (a HEAD) at most once a day.
+ */
 export class RegionFinder {
   readonly #url: string;
   readonly #fetch: typeof fetch;
   readonly #now: () => Temporal.Instant;
   readonly #keepFor: Temporal.Duration;
+  readonly #retryAfter: Temporal.Duration;
+  readonly #onRefused: ((refusal: GeofabrikRefusal) => void) | undefined;
   #index:
     | {
       readAt: Temporal.Instant;
+      etag: string | null;
+      lastModified: string | null;
       extracts: Extract[];
       byId: Map<string, Extract>;
     }
     | undefined;
   #reading: Promise<Extract[]> | undefined;
-  readonly #sizes = new Map<string, number | undefined>();
+  /** No index read before this, after a failed one. */
+  #indexRetryAt: Temporal.Instant | undefined;
+  #indexError: unknown;
+  readonly #sizes = new Map<
+    string,
+    { bytes: number | undefined; until: Temporal.Instant }
+  >();
+  readonly #sizing = new Map<string, Promise<number | undefined>>();
 
   constructor(options: RegionFinderOptions = {}) {
     this.#url = (options.url ?? GEOFABRIK_URL).replace(/\/+$/, "");
     this.#fetch = options.fetchFn ?? fetch;
     this.#now = options.now ?? (() => Temporal.Now.instant());
     this.#keepFor = options.keepFor ?? Temporal.Duration.from({ hours: 24 });
+    this.#retryAfter = options.retryAfter ?? RETRY_AFTER;
+    this.#onRefused = options.onRefused;
+  }
+
+  #refused(refusal: Omit<GeofabrikRefusal, "host">): void {
+    this.#onRefused?.({ host: new URL(this.#url).host, ...refusal });
+  }
+
+  #failed(error: unknown): void {
+    this.#refused({
+      errorName: error instanceof Error ? error.name : "unknown",
+      errorMessage: error instanceof Error ? error.message.slice(0, 200) : "",
+    });
   }
 
   async #extracts(): Promise<Extract[]> {
     const known = this.#index;
+    const now = this.#now();
     if (
       known !== undefined &&
-      Temporal.Instant.compare(this.#now(), known.readAt.add(this.#keepFor)) <
-        0
+      Temporal.Instant.compare(now, known.readAt.add(this.#keepFor)) < 0
     ) return known.extracts;
+    if (
+      this.#indexRetryAt !== undefined &&
+      Temporal.Instant.compare(now, this.#indexRetryAt) < 0
+    ) {
+      // Backing off: serve the old index, or the last error, without a request.
+      if (known !== undefined) return known.extracts;
+      throw this.#indexError;
+    }
     if (this.#reading === undefined) {
       // Cleared only once it has settled, and after it is stored here: a read
       // that fails at once (a `fetch` that throws) must not stay in `#reading`
@@ -242,39 +297,79 @@ export class RegionFinder {
   }
 
   /**
-   * Reads the index. When Geofabrik cannot be reached and an older index is
-   * held, the older one is used and the next read is tried after
-   * `RETRY_AFTER`, so an outage does not stop builds or hit Geofabrik on every
-   * call.
+   * Reads the index, asking only for a change when one is held (`ETag`). When
+   * Geofabrik cannot be reached and an older index is held, the older one is
+   * used; either way the next read waits for `retryAfter`.
    */
   async #read(): Promise<Extract[]> {
+    const old = this.#index;
     try {
-      const response = await this.#fetch(`${this.#url}/index-v1.json`, {
-        headers: { "user-agent": USER_AGENT },
-      });
+      const headers: Record<string, string> = { "user-agent": USER_AGENT };
+      if (old?.etag) headers["if-none-match"] = old.etag;
+      else if (old?.lastModified) {
+        headers["if-modified-since"] = old.lastModified;
+      }
+      let response: Response;
+      try {
+        response = await this.#fetch(`${this.#url}/index-v1.json`, {
+          headers,
+        });
+      } catch (error) {
+        this.#failed(error);
+        throw error;
+      }
+      if (response.status === 304 && old !== undefined) {
+        await response.body?.cancel();
+        old.readAt = this.#now();
+        this.#indexRetryAt = undefined;
+        return old.extracts;
+      }
       if (!response.ok) {
         await response.body?.cancel();
+        if (REFUSING.has(response.status)) {
+          this.#refused({ status: response.status });
+        }
         throw new Error(`geofabrik index: ${response.status}`);
       }
       const extracts = extractsOf(await response.json());
       this.#index = {
         readAt: this.#now(),
+        etag: response.headers.get("etag"),
+        lastModified: response.headers.get("last-modified"),
         extracts,
         byId: new Map(extracts.map((x) => [x.id, x])),
       };
+      this.#indexRetryAt = undefined;
       return extracts;
     } catch (error) {
-      const old = this.#index;
+      this.#indexRetryAt = this.#now().add(this.#retryAfter);
+      this.#indexError = error;
       if (old === undefined) throw error;
-      old.readAt = this.#now().add(RETRY_AFTER).subtract(this.#keepFor);
       return old.extracts;
     }
   }
 
-  /** The extract's size from Geofabrik, by a HEAD of it; kept. */
-  async #bytes(path: string): Promise<number | undefined> {
-    if (this.#sizes.has(path)) return this.#sizes.get(path);
+  /**
+   * The extract's size from Geofabrik, by a HEAD of it. Kept for a day (and a
+   * failure for `retryAfter`); one HEAD at a time per extract.
+   */
+  #bytes(path: string): Promise<number | undefined> {
+    const kept = this.#sizes.get(path);
+    if (
+      kept !== undefined &&
+      Temporal.Instant.compare(this.#now(), kept.until) < 0
+    ) return Promise.resolve(kept.bytes);
+    let pending = this.#sizing.get(path);
+    if (pending === undefined) {
+      pending = this.#head(path).finally(() => this.#sizing.delete(path));
+      this.#sizing.set(path, pending);
+    }
+    return pending;
+  }
+
+  async #head(path: string): Promise<number | undefined> {
     let bytes: number | undefined;
+    let ok = false;
     try {
       const response = await this.#fetch(
         `${this.#url}/${path}-latest.osm.pbf`,
@@ -282,13 +377,18 @@ export class RegionFinder {
       );
       await response.body?.cancel();
       const length = Number(response.headers.get("content-length"));
-      bytes = response.ok && Number.isFinite(length) && length > 0
-        ? length
-        : undefined;
-    } catch {
-      return undefined;
+      ok = response.ok;
+      bytes = ok && Number.isFinite(length) && length > 0 ? length : undefined;
+      if (REFUSING.has(response.status)) {
+        this.#refused({ status: response.status });
+      }
+    } catch (error) {
+      this.#failed(error);
     }
-    this.#sizes.set(path, bytes);
+    this.#sizes.set(path, {
+      bytes,
+      until: this.#now().add(ok ? this.#keepFor : this.#retryAfter),
+    });
     return bytes;
   }
 

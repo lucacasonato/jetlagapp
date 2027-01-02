@@ -315,7 +315,7 @@ test("a new map: a world map from the start, the border found by name, built and
   // Review: the region the server picked from the border, and its size.
   await step(page, /Review/);
   await expect(page.locator("[data-region]")).toContainText(
-    /Monaco\W+, \W*Europe\W* · 1 MB/,
+    /OpenStreetMap\W* · 1 MB/,
   );
   await expect(page.locator("[data-region]")).toHaveAttribute(
     "data-region",

@@ -22,6 +22,7 @@ import { CurationInputs } from "./curation.ts";
 
 export * from "./candidates.ts";
 export * from "./curation.ts";
+export * from "./osm-mirror.ts";
 export * from "./features.ts";
 import { TransitInputs } from "./transit.ts";
 

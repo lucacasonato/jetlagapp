@@ -15,6 +15,7 @@ import {
   type BuildRequest,
   type BuildStep,
   type BuildSummary,
+  MIRROR_REGION,
 } from "@jetlag/maps-protocol";
 import {
   encodeBundle,
@@ -36,6 +37,12 @@ import {
 } from "./features/output.ts";
 import { pad, runFeatureStep, withLandCoverage } from "./features/step.ts";
 import type { Logger } from "./log.ts";
+import {
+  fetchPieces,
+  mirrorFileName,
+  type MirrorSelection,
+  selectFromMirror,
+} from "./mirror/source.ts";
 import {
   basemapSource,
   bboxAreaKm2,
@@ -454,6 +461,7 @@ export async function runBuild(
 
   try {
     // 1. Which extract, and is the map small enough?
+    let mirror: MirrorSelection | undefined;
     const extract: ExtractRef = await step("snapshot", async () => {
       const area = bboxAreaKm2(inputs.border.bbox);
       if (area > config.limits.maxBboxAreaKm2) {
@@ -463,7 +471,37 @@ export async function runBuild(
           limitKm2: config.limits.maxBboxAreaKm2,
         });
       }
-      return { value: await resolveExtract(config, inputs, deps.fetchFn) };
+      if (inputs.region === MIRROR_REGION) {
+        // Our copy of the planet: the pieces the coast frame touches.
+        const selection = await selectFromMirror(
+          store,
+          frameBoxOf(inputs.border.bbox),
+        );
+        if (selection.bytes > config.limits.maxExtractBytes) {
+          throw new BuildFailure("map.too_large", {
+            what: "extract",
+            limitBytes: config.limits.maxExtractBytes,
+          });
+        }
+        mirror = selection;
+        logger.info("osm.mirror", {
+          sequence: selection.sequence,
+          pieces: selection.pieces.length,
+          bytes: selection.bytes,
+        });
+        return {
+          value: {
+            region: MIRROR_REGION,
+            date: selection.timestamp.toZonedDateTimeISO("UTC").toPlainDate()
+              .toString(),
+            url: "",
+            fileName: mirrorFileName(selection.sequence),
+          },
+        };
+      }
+      return {
+        value: await resolveExtract(config, inputs, deps.fetchFn, logger),
+      };
     });
 
     // Sources that need only the border's box and the extract date: the land
@@ -528,8 +566,23 @@ export async function runBuild(
             bytes: cut.bytes,
           });
         }
-        const sidecarBytes = cut ? null : await store.get(`${sourceKey}.json`);
-        let cached = cut !== null;
+        if (!cut && mirror) {
+          progress("extract", {
+            code: "extract.download",
+            bytes: 0,
+            totalBytes: mirror.bytes,
+          });
+          await fetchPieces(store, mirror, `${work}/pieces`, source);
+          progress("extract", {
+            code: "extract.download",
+            bytes: mirror.bytes,
+            totalBytes: mirror.bytes,
+          });
+        }
+        const sidecarBytes = cut || mirror
+          ? null
+          : await store.get(`${sourceKey}.json`);
+        let cached = cut !== null || mirror !== undefined;
         if (sidecarBytes) {
           const sidecar = JSON.parse(
             new TextDecoder().decode(sidecarBytes),
@@ -548,6 +601,7 @@ export async function runBuild(
           const got = await download(extract.url, source, {
             maxBytes: config.limits.maxExtractBytes,
             fetchFn: deps.fetchFn,
+            logger,
             onProgress: (bytes, total) => {
               const t = performance.now();
               if (t - last < PROGRESS_INTERVAL_MS) return;
@@ -592,6 +646,8 @@ export async function runBuild(
         });
         const timestamp = cut
           ? Temporal.Instant.from(cut.replicationTimestamp)
+          : mirror
+          ? mirror.timestamp
           : await tools.replicationTimestamp(source);
         // The build the basemap is cut from is part of the snapshot, so it is
         // fixed before the version id is. A pinned build that Protomaps no
@@ -613,6 +669,7 @@ export async function runBuild(
           basemapBuild.build,
           inputs.signals,
           feeds.map((f) => f.ref),
+          mirror?.sequence,
         );
         return {
           value: {

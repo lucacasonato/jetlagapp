@@ -1,6 +1,81 @@
 import { createHash } from "node:crypto";
 import type { BBoxDeg, BuildInputs } from "@jetlag/maps-protocol";
 import { BuildFailure } from "./errors.ts";
+import type { Logger } from "./log.ts";
+
+/**
+ * Names the pipeline and says where to reach its makers, as Geofabrik's usage
+ * policy asks of automated clients. Sent on every download and probe.
+ */
+export const USER_AGENT =
+  "JetLagHideAndSeek-MapPipeline/1.0 (+https://github.com/lucacasonato/jetlagapp; map builds)";
+
+/**
+ * Hosts that allow a file to be fetched in several ranges at once. Every
+ * other host, Geofabrik above all (its usage policy forbids parallel and
+ * segmented downloads), gets one connection and one sequential stream. Our
+ * own bucket is not listed: the store asks for parallel ranges itself.
+ * A host matches itself and its subdomains.
+ */
+export const PARALLEL_RANGE_HOSTS: readonly string[] = [
+  "copernicus-dem-30m.s3.amazonaws.com",
+  // OpenStreetMap on AWS (Open Data): the planet, for the mirror's bootstrap.
+  "osm-planet-eu-central-1.s3.amazonaws.com",
+  "osm-planet-us-west-2.s3.amazonaws.com",
+];
+
+/** Whether `url` may be fetched in parallel ranges: only listed hosts. */
+export function allowsParallelRanges(
+  url: string,
+  hosts: readonly string[] = PARALLEL_RANGE_HOSTS,
+): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return hosts.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
+/** Whether `url` is on Geofabrik's download server. */
+export function isGeofabrik(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "geofabrik.de" || host.endsWith(".geofabrik.de");
+  } catch {
+    return false;
+  }
+}
+
+/** Statuses that mean "go away" rather than "not found". */
+const REFUSING = new Set([403, 429, 451, 503]);
+
+/**
+ * Logs `map.geofabrik.refused` when Geofabrik cannot be reached or says no.
+ * Other hosts, and other statuses, are not its business.
+ */
+export function noteRefusal(
+  logger: Logger | undefined,
+  url: string,
+  why: { status: number } | { error: unknown },
+): void {
+  if (logger === undefined || !isGeofabrik(url)) return;
+  const host = new URL(url).host;
+  if ("status" in why) {
+    if (REFUSING.has(why.status)) {
+      logger.error("map.geofabrik.refused", { host, status: why.status });
+    }
+    return;
+  }
+  const error = why.error;
+  logger.error("map.geofabrik.refused", {
+    host,
+    error: error instanceof Error
+      ? `${error.name}: ${error.message}`.slice(0, 200)
+      : "unknown",
+  });
+}
 
 /** A resolved OSM extract: a concrete, dated file. */
 export interface ExtractRef {
@@ -38,6 +113,7 @@ export async function resolveExtract(
   settings: SourceSettings,
   inputs: BuildInputs,
   fetchFn: typeof fetch = fetch,
+  logger?: Logger,
 ): Promise<ExtractRef> {
   const base = baseUrl(settings.geofabrikBase);
   const name = inputs.region.split("/").at(-1)!;
@@ -62,14 +138,20 @@ export async function resolveExtract(
   for (let hop = 0; hop < 5; hop++) {
     let response: Response;
     try {
-      response = await fetchFn(current, { method: "HEAD", redirect: "manual" });
+      response = await fetchFn(current, {
+        method: "HEAD",
+        redirect: "manual",
+        headers: { "user-agent": USER_AGENT },
+      });
     } catch (error) {
+      noteRefusal(logger, current, { error });
       throw new BuildFailure("source.unavailable", { source: "osm" }, {
         cause: error,
       });
     }
     await response.body?.cancel();
     status = response.status;
+    noteRefusal(logger, current, { status });
     const location = response.headers.get("location");
     if (location === null) break;
     const next = new URL(location, current).toString();
@@ -103,18 +185,20 @@ export interface Downloaded {
 
 /**
  * Files at least this large are fetched as `RANGE_PARTS` range requests at
- * once, when the server allows ranges. One TCP stream over a long or lossy
- * path stays far below the link's speed; a few streams add up.
+ * once, when the server allows ranges and `parallel` is set (see
+ * `PARALLEL_RANGE_HOSTS`). One TCP stream over a long or lossy path stays far
+ * below the link's speed; a few streams add up.
  */
 export const RANGE_MIN_BYTES = 32 * 1024 * 1024;
-/** Streams per file: modest, as Geofabrik and osmdata ask of their users. */
+/** Streams per file, where parallel ranges are allowed. */
 export const RANGE_PARTS = 4;
 
 /** Makes the request for `url`, or for a byte range of it. */
 export type Requester = (headers: Record<string, string>) => Promise<Response>;
 
 /**
- * Writes the body of `response` (the whole object) to `path`. Large objects
+ * Writes the body of `response` (the whole object) to `path`. With `parallel`
+ * unset, it is one sequential stream. With it set, large objects
  * whose server takes ranges are fetched in `RANGE_PARTS` parts at once: the
  * first part comes from `response` itself, the others from range requests
  * with `If-Range`, so that every part is of the same version of the file.
@@ -126,6 +210,8 @@ export async function writeBody(
   path: string,
   options: {
     request: Requester;
+    /** May the file be fetched in parallel ranges? Default no: one stream. */
+    parallel?: boolean;
     maxBytes: number;
     onProgress?:
       | ((bytes: number, total: number | undefined) => void)
@@ -143,7 +229,8 @@ export async function writeBody(
   }
   const validator = response.headers.get("etag") ??
     response.headers.get("last-modified");
-  const ranged = total !== undefined && total >= RANGE_MIN_BYTES &&
+  const ranged = options.parallel === true && total !== undefined &&
+    total >= RANGE_MIN_BYTES &&
     response.status === 200 &&
     response.headers.get("accept-ranges") === "bytes" &&
     response.headers.get("content-encoding") === null && validator !== null;
@@ -248,14 +335,21 @@ export async function download(
     fetchFn?: typeof fetch;
     /** What is being downloaded, for the failure: `osm` (default) or `feed`. */
     source?: string;
+    /** Hosts that allow parallel ranges. Default `PARALLEL_RANGE_HOSTS`. */
+    parallelHosts?: readonly string[];
+    /** Told when Geofabrik refuses (`map.geofabrik.refused`). */
+    logger?: Logger;
   },
 ): Promise<Downloaded> {
   const source = options.source ?? "osm";
   const fetchFn = options.fetchFn ?? fetch;
   const request: Requester = async (headers) => {
     try {
-      return await fetchFn(url, { headers });
+      return await fetchFn(url, {
+        headers: { ...headers, "user-agent": USER_AGENT },
+      });
     } catch (error) {
+      noteRefusal(options.logger, url, { error });
       throw new BuildFailure("source.unavailable", { source }, {
         cause: error,
       });
@@ -266,10 +360,12 @@ export async function download(
     new BuildFailure("source.unavailable", { source, status });
   if (!response.ok || !response.body) {
     await response.body?.cancel();
+    noteRefusal(options.logger, url, { status: response.status });
     throw fail(response.status);
   }
   const bytes = await writeBody(response, path, {
     request,
+    parallel: allowsParallelRanges(url, options.parallelHosts),
     maxBytes: options.maxBytes,
     onProgress: options.onProgress,
     fail,

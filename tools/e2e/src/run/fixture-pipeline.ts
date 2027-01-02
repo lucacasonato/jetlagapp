@@ -14,6 +14,9 @@ import {
   CANDIDATES_FORMAT,
   CANDIDATES_FORMAT_VERSION,
   type CandidatesFile,
+  type MirrorCurrent,
+  mirrorKeys,
+  type PiecesManifest,
 } from "../../../../pipelines/maps/protocol/src/mod.ts";
 import { FsBlobStore } from "../../../../server/src/drivers/blob.ts";
 
@@ -189,6 +192,48 @@ function stationsOf(bundle: BundleStations): CandidatesFile["stations"] {
       lines: [...lines[i]!].sort(),
     };
   });
+}
+
+/**
+ * Puts a mirror of the OSM planet in the api's maps bucket (02 §2.2.1), so the
+ * api picks regions from it, as in production: one piece, the whole world,
+ * the size of the Monaco extract. Builds ignore it (they are the fixture).
+ */
+export async function seedFixtureMirror(blobDir: string): Promise<void> {
+  const store = new FsBlobStore(blobDir);
+  const sequence = 5224;
+  const timestamp = "2026-12-22T00:00:00Z";
+  const manifest: PiecesManifest = {
+    format: 1,
+    sequence,
+    timestamp,
+    createdAt: timestamp,
+    filterSha256: "0".repeat(64),
+    completeRelations: ["multipolygon", "boundary"],
+    pieces: [{
+      id: "0/0/0",
+      bbox: [-180, -90, 180, 90],
+      key: mirrorKeys.piece(sequence, "0/0/0"),
+      bytes: 662_000,
+      sha256: "0".repeat(64),
+    }],
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(manifest));
+  await store.put(`maps/${mirrorKeys.manifest(sequence)}`, bytes);
+  const current: MirrorCurrent = {
+    format: 1,
+    sequence,
+    timestamp,
+    updatedAt: timestamp,
+    filtered: { key: mirrorKeys.filtered(sequence), bytes: 662_000 },
+    manifest: { key: mirrorKeys.manifest(sequence), bytes: bytes.byteLength },
+    pieceCount: 1,
+    piecesBytes: 662_000,
+  };
+  await store.put(
+    `maps/${mirrorKeys.current}`,
+    new TextEncoder().encode(JSON.stringify(current)),
+  );
 }
 
 /**

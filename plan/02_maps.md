@@ -881,8 +881,8 @@ flowchart TB
 
 There is **no geo database** (no PostgreSQL/PostGIS; PLAN.md R3). Map builds
 are **batch jobs** in the separate `map-pipeline` container image (05). The
-container downloads per-region OSM extracts (Geofabrik; the planet file only
-for the rare continent-scale map) and filters them with `osmium`. All spatial
+container reads the pieces of our filtered copy of the OSM planet that its
+border touches (§2.2.1) and cuts them with `osmium`. All spatial
 SQL runs in **DuckDB-spatial** over GeoParquet/FlatGeobuf files, with GDAL
 for format conversion and `tippecanoe` for tiles. GTFS feeds (selected from the
 Transitous catalog first and fetched from the publishers' URLs, §2.9) are downloaded, validated and summarized in the
@@ -909,7 +909,7 @@ regions). Both are TypeScript modules over `@jetlag/geo`, with GEOS
 |---|---|---|---|---|
 | Basemap tiles | **Protomaps basemap** planet build (PMTiles, vector, z0–15) | host the file; each map version pins a `basemapBuild`; per-map extracts with `pmtiles extract` for offline packs | new build re-hosted monthly; old builds kept while referenced by a non-GC'd version | © OpenStreetMap contributors; Protomaps |
 | Basemap fallback | Hosted provider (Protomaps API, MapTiler, Stadia, or OpenFreeMap) | none | — | per provider |
-| OSM features | Per-region OSM PBF extracts (Geofabrik) | `osmium tags-filter` to needed tags → GeoParquet, loaded by DuckDB-spatial into narrow per-region tables (`stations`, `stops`, `routes`, `pois`, `admin_boundaries`, `water`, `rail_lines`, `bridges`, `streets`) | weekly, or daily diffs for popular regions | © OpenStreetMap contributors (ODbL) |
+| OSM features | Our copy of the planet (§2.2.1): the weekly planet from AWS Open Data, daily diffs, filtered and cut into pieces | `osmium tags-filter` to needed tags → GeoParquet, loaded by DuckDB-spatial into narrow per-region tables (`stations`, `stops`, `routes`, `pois`, `admin_boundaries`, `water`, `rail_lines`, `bridges`, `streets`) | weekly, or daily diffs for popular regions | © OpenStreetMap contributors (ODbL) |
 | Land/water polygons | osmdata.openstreetmap.de | split-polygon shapefiles → GeoParquet, queried by bbox | monthly | ODbL |
 | Admin index | OSM boundary relations admin_level 2–10 | names + level + bbox → SQLite FTS5 table for the authoring search box; simplified polygons per level as FlatGeobuf | weekly | ODbL |
 | Admin fallback | geoBoundaries gbOpen | on demand per country | yearly | CC BY 4.0 |
@@ -921,6 +921,100 @@ regions). Both are TypeScript modules over `@jetlag/geo`, with GEOS
 | Wikidata | weekly filtered dump subset (items with coordinates and P31 in our category class trees) | join on OSM `wikidata=*`, unmatched items → low-confidence suggestions; sitelink count as a signal | weekly | CC0 |
 | Time zones | timezone-boundary-builder | per-feature IANA tz (stations, POIs with hours) | per release | ODbL |
 | World countries | Natural Earth admin-0 10m (or simplified OSM admin_level=2) | global layer for Distant Cuisine distances | yearly | Public domain |
+
+#### 2.2.1 Our copy of the OSM planet
+
+Geofabrik refuses connections from our Railway IPs, and a region extract is
+much more than a build reads. So we keep **our own copy of the planet**,
+updated daily, and builds read small **pieces** of a filtered copy from the
+maps bucket. Code: `pipelines/maps/runner/src/mirror/`, keys and manifest
+schema in `@jetlag/maps-protocol` (`osm-mirror.ts`).
+
+**Bootstrap.** The newest weekly planet from "OpenStreetMap on AWS" (AWS
+Open Data, anonymous): bucket `osm-planet-eu-central-1` (or
+`osm-planet-us-west-2`), `planet/pbf/<yyyy>/planet-YYMMDD.osm.pbf` with a
+`.md5` beside it (planet-261228: 96.7 GB). It is fetched in 256 MB ranges,
+8 at a time (the host is on `PARALLEL_RANGE_HOSTS`), each retried on its
+own with `If-Match`, then checked against the md5. Its sequence is the
+newest daily replication state not after the PBF header's
+`osmosis_replication_timestamp`. A lost volume is restored from our bucket's
+copy (`osm/planet/<seq>/`) before AWS is asked.
+
+**Daily update.** `planet.openstreetmap.org/replication/day/` (`state.txt`,
+`AAA/BBB/CCC.osc.gz`; it redirects to the same AWS bucket): the diffs after
+the local sequence, one request at a time, with the pipeline's User-Agent,
+exponential backoff and `Retry-After`. Missed days are caught up, at most
+7 diffs per `osmium apply-changes` (one daily diff takes about 0.6 GB of
+memory). The diffs go to the **full** planet: a way's new nodes would be
+missing from a filtered file. Every file the mirror writes carries the day
+sequence and timestamp in its header.
+
+**Filter.** `osmium tags-filter` (keeping referenced objects) by
+`MIRROR_FILTER` (`mirror/filter.ts`): the union of every expression a layer
+hands `tags-filter` (transit, feature categories and their `disused:`
+forms, admin relations, water areas, borders, streets, rail, bridges).
+`filter.test.ts` fails when a layer constant, or any expression literal in
+the pipeline's source, is not covered.
+
+**Pieces.** An adaptive quadtree of the filtered planet: a tile over
+`OSM_PIECE_MAX_MB` (128 MB) is cut into its four children, down to z10, and
+empty children are dropped. Each piece is an `osmium extract --strategy=smart`
+(multipolygons and boundaries whole), so the pieces a frame touches, merged
+(`osmium merge` drops the copies), hold everything the frame's own extract
+of the planet holds. PBF, because every step of a build reads PBF with
+osmium; GeoParquet would need a conversion and lose the whole relations. A
+fixed grid does not fit OSM's density (a z6 tile is 1 GB in Germany and
+empty at sea), and country extracts need polygons we would have to keep
+and duplicate what crosses borders. `osmium extract` keeps about 4 GB of id
+sets per box on the planet (node ids span the whole range in every box), so
+a pass writes at most 4 boxes (`OSM_CUT_BOXES_PER_PASS`).
+
+**Storage** (maps bucket; the newest 2 versions are kept, older ones are
+deleted after `osm/current.json` names the new one):
+
+| Key | Size (planet, projected) |
+|---|---|
+| `osm/planet/<seq>/planet.osm.pbf` | ≈ 97 GB |
+| `osm/filtered/<seq>/filtered.osm.pbf` | ≈ 30–40 GB |
+| `osm/pieces/<seq>/<z>-<x>-<y>.osm.pbf`, `manifest.json` | ≈ 35–45 GB, ≈ 400 pieces |
+| `osm/current.json` | the version builds use; written last |
+
+About 350 GB for two versions.
+
+**Builds.** `region: "planet"` (`MIRROR_REGION`) reads `osm/current.json`
+and the manifest, takes the pieces that touch the coast frame (border box
+plus 50 km), downloads them 4 at a time from our bucket, checks their
+sha256 and merges them. The snapshot records `osmSequence`, which is part of
+the version id. A build from pieces publishes the same files as a build from
+the region's extract; only the bundle differs, by the version id and
+`osmSequence` (checked by `maps-pipeline selftest`, and for Monaco by hand).
+Other regions still read a Geofabrik-layout extract (`GEOFABRIK_BASE`: the
+fixtures, the dev stack).
+
+**Api.** `MirrorRegionFinder` reads the same manifest from the maps bucket:
+every border builds from `planet`, and the review step shows
+"OpenStreetMap" and the pieces' size. Only while the bucket has no mirror,
+and only with `MAP_REGIONS_GEOFABRIK_FALLBACK=1`, it asks Geofabrik's index
+(the dev stack sets it).
+
+**Where it runs.** A separate Railway cron service, `osm-mirror`: the same
+image, start command `maps-pipeline osm-update`, schedule `30 1 * * *` (the
+day's diff is published at about 00:20 UTC). It has the planet volume to
+itself, so it never takes disk or CPU from a build, and it is billed only
+while it runs. A lock file on the volume keeps a second run out (a lock
+older than 20 h is taken over); Railway also skips a cron run while the
+previous one runs.
+
+**Resources.** Measured on Monaco with the day diff of 2027-01-01 (93 MB,
+2.7 M nodes, 427 k ways) applied: apply 8 s and 0.63 GB, filter 39 MB to
+15 MB, cut into 10 pieces 16 s, with about 4 GB of memory per box per pass.
+Projected to the planet on 8 vCPU: disk peak ≈ 200 GB (the planet twice
+while a diff is applied; later planet + filtered + two levels of pieces), so
+a 300 GB volume; memory ≈ 17 GB in the cut (4 boxes per pass) and ≈ 5 GB
+for 7 diffs, so 32 GB of headroom; bootstrap ≈ 30–45 min (97 GB download and
+md5); a daily run ≈ 3–4 h (apply ≈ 1 h, filter ≈ 40 min, cut ≈ 1.5–2 h,
+uploads ≈ 20 min). These are estimates until the first run on Railway
+reports its `mirror.phase` timings.
 
 ### 2.3 Derived layers (rule-specific)
 

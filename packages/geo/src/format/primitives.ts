@@ -48,6 +48,11 @@ export type FeedVersionRef = z.infer<typeof FeedVersionRef>;
 /** Everything outside the author's inputs that a build depends on (02 §1.1). */
 export const SourceSnapshot = z.object({
   osmReplicationAt: InstantString,
+  /**
+   * Day replication sequence of our copy of the planet the OSM data came
+   * from (02 §2.2.1). Absent for builds from a Geofabrik extract.
+   */
+  osmSequence: z.int().min(0).optional(),
   feeds: z.array(FeedVersionRef),
   dem: z.string().min(1),
   basemapBuild: z.string().min(1),

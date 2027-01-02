@@ -9,12 +9,17 @@ import { FsStore, S3Store } from "./store.ts";
 import { ProcessTools } from "./tools.ts";
 import { canRunLayersInParallel, resources } from "./resources.ts";
 import { syncCatalog } from "./transit/catalog.ts";
+import { parseMirrorConfig } from "./mirror/config.ts";
+import { ReplicationClient } from "./mirror/replication.ts";
+import { ProcessMirrorTools } from "./mirror/tools.ts";
+import { runMirrorUpdate } from "./mirror/update.ts";
 
 const USAGE = `usage: maps-pipeline <command>
 
   serve                 HTTP service for the api (default)
   run <request.json>    run one build request, print its events as NDJSON
   catalog-sync [commit] store the Transitous feed catalog (newest commit, or the one given)
+  osm-update            bring our copy of the planet up to date and publish its pieces (cron)
   selftest              build the fixture map offline with the tools in this image
   doctor                print the versions of the tools in this image
 `;
@@ -97,6 +102,34 @@ async function catalogSync(commit: string | undefined): Promise<void> {
   });
 }
 
+async function osmUpdate(): Promise<void> {
+  const config = parseMirrorConfig(Deno.env.toObject());
+  const logger = createLogger(now);
+  const store = config.storeDir !== undefined
+    ? new FsStore(config.storeDir)
+    : new S3Store(config.s3!);
+  const result = await runMirrorUpdate(config.options, {
+    store,
+    tools: new ProcessMirrorTools(),
+    replication: new ReplicationClient({
+      base: config.options.replicationBase,
+    }),
+    now,
+    log: (event, data) => logger.info(event, data),
+  });
+  logger.info("mirror.done", {
+    sequence: result.sequence,
+    timestamp: result.timestamp,
+    applied: result.applied.length,
+    published: result.published,
+    pieces: result.pieces,
+    piecesBytes: result.piecesBytes,
+    filteredBytes: result.filteredBytes,
+    pruned: result.pruned,
+  });
+  console.log(JSON.stringify(result));
+}
+
 async function doctor(): Promise<void> {
   const versions = await new ProcessTools().versions();
   console.log(JSON.stringify(versions, null, 2));
@@ -116,6 +149,8 @@ async function main(): Promise<void> {
         return await runOne(rest[0]);
       case "catalog-sync":
         return await catalogSync(rest[0]);
+      case "osm-update":
+        return await osmUpdate();
       case "selftest":
         return await selftest(Deno.env.get("FIXTURES_DIR") ?? "/opt/fixtures");
       case "doctor":

@@ -393,6 +393,9 @@ export async function stack(options: StackOptions): Promise<void> {
           ? {}
           : { PLACE_SEARCH_URL: PLACE_SEARCH }),
         ...(GEOFABRIK === undefined ? {} : { GEOFABRIK_URL: GEOFABRIK }),
+        // A local stack has no OSM mirror unless `maps-pipeline osm-update`
+        // ran against its bucket: until then regions come from Geofabrik.
+        MAP_REGIONS_GEOFABRIK_FALLBACK: "1",
         ...(withWorker
           ? {
             MEDIA_WORKER_URL: MEDIA_WORKER_URL,

@@ -17,6 +17,8 @@ export interface ObjectStore {
   /** Uploads the file; large files in parts. */
   putFile(key: string, path: string, contentType: string): Promise<void>;
   list(prefix: string): Promise<ObjectInfo[]>;
+  /** Removes the object; a missing one is no error. */
+  delete(key: string): Promise<void>;
 }
 
 export class StoreError extends Error {
@@ -58,6 +60,11 @@ export class MemoryStore implements ObjectStore {
   async putFile(key: string, path: string): Promise<void> {
     this.objects.set(key, await Deno.readFile(path));
     this.writes.push(key);
+  }
+
+  delete(key: string): Promise<void> {
+    this.objects.delete(key);
+    return Promise.resolve();
   }
 
   list(prefix: string): Promise<ObjectInfo[]> {
@@ -133,6 +140,14 @@ export class FsStore implements ObjectStore {
     const partial = `${target}.partial`;
     await Deno.copyFile(path, partial);
     await Deno.rename(partial, target);
+  }
+
+  async delete(key: string): Promise<void> {
+    try {
+      await Deno.remove(this.#path(key));
+    } catch (error) {
+      if (!(error instanceof Deno.errors.NotFound)) throw error;
+    }
   }
 
   async list(prefix: string): Promise<ObjectInfo[]> {
@@ -243,9 +258,11 @@ export class S3Store implements ObjectStore {
       await response.body?.cancel();
       throw new StoreError(`GET ${key}`, response.status);
     }
-    // Large objects come in a few ranges at once (`writeBody`).
+    // Our own bucket: large objects come in a few ranges at once
+    // (`writeBody`).
     await writeBody(response, path, {
       request: (headers) => this.#send("GET", url, { headers }),
+      parallel: true,
       maxBytes: Number.MAX_SAFE_INTEGER,
       fail: (status) => new StoreError(`GET ${key}`, status),
       tooLarge: () => new StoreError(`GET ${key}`, 0),
@@ -383,6 +400,14 @@ export class S3Store implements ObjectStore {
       if (token !== undefined) token = unescapeXml(token);
     } while (token !== undefined);
     return out;
+  }
+
+  async delete(key: string): Promise<void> {
+    const response = await this.#send("DELETE", this.#url(key));
+    await response.body?.cancel();
+    if (!response.ok && response.status !== 404) {
+      throw new StoreError(`DELETE ${key}`, response.status);
+    }
   }
 
   async #ok(response: Response, what: string): Promise<void> {

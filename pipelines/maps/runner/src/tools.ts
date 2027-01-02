@@ -138,7 +138,7 @@ export function tailOf(stderr: string, stdout: string): string {
   return [...lines(stderr), ...lines(stdout)].slice(-8).join("\n");
 }
 
-async function exec(
+export async function exec(
   command: string,
   args: string[],
   env?: Record<string, string>,

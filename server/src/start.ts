@@ -43,6 +43,7 @@ import { MediaWorkerClient } from "./media/worker-client.ts";
 import { PipelineClient } from "./maps/pipeline-client.ts";
 import { PlaceSearch } from "./maps/places.ts";
 import { RegionFinder } from "./maps/regions.ts";
+import { MirrorRegionFinder } from "./maps/mirror-regions.ts";
 import type { RealtimeGateway, StreamCatchup } from "./realtime/mod.ts";
 import type { RoomService } from "./rooms/mod.ts";
 import type { MembershipLookup } from "./realtime/viewers.ts";
@@ -205,10 +206,20 @@ export function startServer(
     // Versions are read and signed from the maps bucket without the pipeline.
     store: options.mapsStore ?? drivers.blob,
     production: config.appEnv === "production",
-    // A build's region comes from its border (Geofabrik's index).
-    regions: new RegionFinder(
-      config.geofabrikUrl === undefined ? {} : { url: config.geofabrikUrl },
-    ),
+    // A build's region comes from its border: our OSM mirror's manifest in
+    // the maps bucket. Geofabrik's index only behind the fallback flag, while
+    // the bucket has no mirror yet.
+    regions: new MirrorRegionFinder({
+      store: options.mapsStore ?? drivers.blob,
+      fallback: config.geofabrikFallback
+        ? new RegionFinder({
+          ...(config.geofabrikUrl === undefined
+            ? {}
+            : { url: config.geofabrikUrl }),
+          onRefused: (refusal) => logger.warn("map.geofabrik.refused", refusal),
+        })
+        : undefined,
+    }),
     extractCapBytes: config.mapExtractCapBytes,
     // The border step's place search: Nominatim, from here, never the client.
     ...(config.placeSearchUrl !== undefined && {
